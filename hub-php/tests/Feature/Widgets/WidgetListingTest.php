@@ -115,6 +115,26 @@ class WidgetListingTest extends ModerationTestCase
         $this->get('/gallery?kind=widget&game=byar')->assertOk()->assertSee('Unit stats panel')->assertDontSee('Nothing matches that yet.');
     }
 
+    public function test_a_game_filter_keeps_widgets_made_for_no_particular_game(): void
+    {
+        $this->supabase();
+        $this->widget('cccccccc-0000-4000-8000-00000000000e', ['title' => 'Zero-K helper', 'created_at' => '2026-11-21 10:00:00.000000'], [self::ZK]);
+        $this->widget('cccccccc-0000-4000-8000-00000000000f', ['title' => 'Any game clock', 'created_at' => '2026-11-22 10:00:00.000000']);
+
+        $this->get('/gallery?game=byar')->assertOk()->assertSee('Unit stats panel')->assertSee('Any game clock')->assertDontSee('Zero-K helper');
+        $this->get('/gallery?kind=widget&game=zk')->assertOk()->assertSee('Zero-K helper')->assertSee('Any game clock')->assertDontSee('Unit stats panel');
+    }
+
+    public function test_the_page_names_a_declared_game_as_made_for_and_shows_nothing_for_no_game(): void
+    {
+        $this->supabase();
+        $this->get('/widget/'.self::WIDGET)->assertOk()->assertSee('Made for')->assertSee('Beyond All Reason');
+
+        DB::table('widget_game')->delete();
+        $this->get('/widget/'.self::WIDGET)->assertOk()->assertDontSee('Made for')->assertDontSee('Beyond All Reason');
+        $this->getJson('/api/v1/widgets/'.self::WIDGET)->assertOk()->assertJsonPath('games', []);
+    }
+
     public function test_filters_widgets_do_not_carry_leave_them_out(): void
     {
         $this->supabase();

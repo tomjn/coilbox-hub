@@ -17,7 +17,7 @@ This is the same rule as `update_url()` in `crates/coilbox-springlua/src/widget.
 ```json
 {
   "source_url": "https://gist.githubusercontent.com/someone/abc123/raw/unit_ranges.lua",
-  "games": ["byar"],
+  "games": [],
   "title": "Unit ranges",
   "description": "Draws weapon ranges around selected units",
   "author": "Someone",
@@ -28,13 +28,15 @@ This is the same rule as `update_url()` in `crates/coilbox-springlua/src/widget.
 | Field | What it is |
 |---|---|
 | `source_url` | The address in the file's `@updateURL` header, exactly as written there. At most 512 characters. |
-| `games` | A list of at least one game shortname, as `GET /api/v1/widgets/{id}` gives them. Repeats are ignored. |
+| `games` | Optional. The games the widget was made for, as a list of shortnames as `GET /api/v1/widgets/{id}` gives them. Most widgets work in any game, so leave it out, or send `[]` or `null`, unless the author says the widget was made for particular games. Do not ask the player for games. Repeats are ignored. |
 | `title` | The widget's `name` from `GetInfo()`. Required, 1 to 120 characters after trimming. |
 | `description` | Its `desc`. Optional, at most 2000 characters. Empty or null is no description. |
 | `author` | Its `author`. Required, 1 to 256 characters after trimming. |
 | `licence` | Its `license`. Optional, at most 256 characters. |
 
 The hub checks the body, the address, the games and whether the address is taken before it fetches anything.
+
+A listing with no games answers `"games": []`. It was made for no particular game, and the gallery shows it under every game filter (#720).
 
 ### The answer
 
@@ -48,7 +50,7 @@ A new listing is `201` with the same fields as `GET /api/v1/widgets/{id}`, and `
   "description": "Draws weapon ranges around selected units",
   "author": "Someone",
   "licence": "GNU GPL, v2 or later",
-  "games": ["byar"],
+  "games": [],
   "sha256": "77ab12c4d0e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d2e1f0a9b8c7d6e5f4a3",
   "size": 18234,
   "fetched_at": "2026-11-28T10:15:00Z",
@@ -66,7 +68,7 @@ A refusal has `error`, a sentence to show the player, and `reason`, a code to ac
 |---|---|---|
 | 401 | none | No bearer token, or one that is not valid. The body has only `error`, as on other routes. |
 | 400 | `invalid` | The body is not a JSON object, or a field is missing, the wrong type or too long. |
-| 422 | `unknown_game` | A shortname in `games` is not a game on the hub. |
+| 422 | `unknown_game` | A shortname in `games` is not a game on the hub. Leave out a game the hub does not have. Its author can add it from the listing's edit page once it is on the hub. |
 | 422 | `not_https` | The address, or an address it redirects to, does not start with `https://`. |
 | 422 | `private_address` | The address, or an address it redirects to, resolves to a private, loopback, link local or other address that is not public. Every redirect is checked, IPv4 and IPv6. |
 | 422 | `bad_address` | The address is not one the hub fetches: not a URL, a port other than 443, or a user name or password in it. |
