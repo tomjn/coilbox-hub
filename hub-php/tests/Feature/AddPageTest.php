@@ -11,9 +11,19 @@ class AddPageTest extends TestCase
     {
         $this->get('/add')
             ->assertOk()
-            ->assertSee('<title>Add your game or map', false)
+            ->assertSee('<title>Add your game, map or widget', false)
             ->assertSee('Share your maps and games')
             ->assertSee('Request ownership')
             ->assertSee('href="/sign-in"', false);
+    }
+
+    public function test_it_explains_adding_a_widget(): void
+    {
+        $this->get('/add')
+            ->assertOk()
+            ->assertSee('href="/widgets/new"', false)
+            ->assertSee('https://')
+            ->assertSee('-- @updateURL')
+            ->assertSee('Request ownership');
     }
 }
