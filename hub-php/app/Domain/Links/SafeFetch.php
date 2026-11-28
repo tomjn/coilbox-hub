@@ -33,10 +33,23 @@ final class SafeFetch
      */
     public function get(string $url, string $accept, int $maxBytes, ?Closure $enough = null): ?array
     {
+        $fetched = $this->fetch($url, $accept, $maxBytes, $enough);
+
+        return $fetched->failure === null ? ['url' => (string) $fetched->url, 'reply' => $fetched->reply] : null;
+    }
+
+    /**
+     * Like {@see get()}, but says why nothing came back. With `$httpsOnly`
+     * the URL and every redirect must be `https`.
+     *
+     * @param  (Closure(string): bool)|null  $enough
+     */
+    public function fetch(string $url, string $accept, int $maxBytes, ?Closure $enough = null, bool $httpsOnly = false): Fetched
+    {
         for ($hop = 0; $hop <= self::MAX_REDIRECTS; $hop++) {
-            $target = $this->target($url);
-            if ($target === null) {
-                return null;
+            $target = $this->check($url, $httpsOnly);
+            if (is_string($target)) {
+                return Fetched::failed($target, $url);
             }
 
             $reply = $this->network->get(
@@ -49,13 +62,13 @@ final class SafeFetch
                 $enough,
             );
             if ($reply === null) {
-                return null;
+                return Fetched::failed(Fetched::UNREACHABLE, $target['url']);
             }
 
             if (in_array($reply->status, [301, 302, 303, 307, 308], true)) {
                 $next = Urls::resolve($target['url'], (string) $reply->header('location'));
                 if ($next === null) {
-                    return null;
+                    return Fetched::failed(Fetched::REFUSED, $target['url'], $reply->status);
                 }
                 $url = $next;
 
@@ -63,11 +76,11 @@ final class SafeFetch
             }
 
             return $reply->status >= 200 && $reply->status < 300
-                ? ['url' => $target['url'], 'reply' => $reply]
-                : null;
+                ? new Fetched($target['url'], $reply)
+                : Fetched::failed(Fetched::STATUS, $target['url'], $reply->status);
         }
 
-        return null;
+        return Fetched::failed(Fetched::REDIRECTS, $url);
     }
 
     /**
@@ -76,29 +89,41 @@ final class SafeFetch
      *
      * @return array{url: string, host: string, port: int, ip: string}|null
      */
-    public function target(string $url): ?array
+    public function target(string $url, bool $httpsOnly = false): ?array
+    {
+        $checked = $this->check($url, $httpsOnly);
+
+        return is_array($checked) ? $checked : null;
+    }
+
+    /**
+     * {@see target()}, or the {@see Fetched} failure that refused it.
+     *
+     * @return array{url: string, host: string, port: int, ip: string}|string
+     */
+    private function check(string $url, bool $httpsOnly): array|string
     {
         $parts = parse_url($url);
         if ($parts === false || ! isset($parts['scheme'], $parts['host'])) {
-            return null;
+            return Fetched::REFUSED;
         }
         $scheme = strtolower($parts['scheme']);
-        if ($scheme !== 'http' && $scheme !== 'https') {
-            return null;
+        if ($scheme !== 'https' && ($httpsOnly || $scheme !== 'http')) {
+            return $httpsOnly ? Fetched::NOT_HTTPS : Fetched::REFUSED;
         }
         if (isset($parts['user']) || isset($parts['pass'])) {
-            return null;
+            return Fetched::REFUSED;
         }
         $port = $scheme === 'https' ? 443 : 80;
         if (isset($parts['port']) && $parts['port'] !== $port) {
-            return null;
+            return Fetched::REFUSED;
         }
 
         $host = strtolower(rtrim($parts['host'], '.'));
         if (str_starts_with($host, '[') && str_ends_with($host, ']')) {
             $literal = substr($host, 1, -1);
             if (filter_var($literal, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) === false) {
-                return null;
+                return Fetched::REFUSED;
             }
             $ips = [$literal];
             $urlHost = $host;
@@ -109,24 +134,24 @@ final class SafeFetch
             if (preg_match('/[^\x21-\x7e]/', $host) === 1) {
                 $ascii = idn_to_ascii($host, IDNA_DEFAULT, INTL_IDNA_VARIANT_UTS46);
                 if ($ascii === false) {
-                    return null;
+                    return Fetched::REFUSED;
                 }
                 $host = strtolower($ascii);
             }
             if (preg_match('/^[a-z0-9_.-]+$/D', $host) !== 1) {
-                return null;
+                return Fetched::REFUSED;
             }
             $ips = $this->network->resolve($host);
             $urlHost = $host;
         }
 
         if ($ips === []) {
-            return null;
+            return Fetched::NO_ADDRESS;
         }
         // One private answer refuses the host, so no answer can be picked to reach it.
         foreach ($ips as $ip) {
             if (! Addresses::isPublic($ip)) {
-                return null;
+                return Fetched::PRIVATE;
             }
         }
         // IPv4 first, for a server with no IPv6 route.
