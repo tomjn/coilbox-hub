@@ -40,6 +40,9 @@ final class WidgetSource
             return self::failed($fetched, $url);
         }
         $reply = $fetched->reply;
+        if (WidgetFile::isWebPage($reply->body)) {
+            return self::refuse('not_a_widget', 'That address is a web page, not the widget file. Give the raw address of the widget file.');
+        }
         if ($reply->truncated) {
             return self::refuse('too_large', 'The file is larger than '.intdiv($max, 1024).' KiB.');
         }
