@@ -2,6 +2,8 @@
 
 namespace App\Domain\Widgets;
 
+use App\Domain\Games\GameArt;
+use App\Domain\Games\RichText;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -25,7 +27,7 @@ final class WidgetAdd
     /**
      * Checks the address and games, then fetches the file once.
      *
-     * @param  mixed  $games  Game shortnames.
+     * @param  mixed  $games  Game shortnames, or null for none.
      * @return array{ok: true, source_url: string, game_ids: list<string>, games: list<string>, fetch: array<string, mixed>}|array<string, mixed>
      */
     public function check(mixed $url, mixed $games): array
@@ -124,14 +126,21 @@ final class WidgetAdd
     }
 
     /**
-     * The games a person can pick, by name.
+     * The games a person can pick, by name, with the logo and plain text
+     * description the picker shows beside each.
      *
-     * @return list<array{shortname: string, name: string}>
+     * @return list<array{shortname: string, name: string, description: string, logo: ?string}>
      */
     public static function gameChoices(): array
     {
-        return DB::table('game')->whereNull('hidden_at')->orderBy('shortname')->get(['shortname', 'display_name'])
-            ->map(fn ($g) => ['shortname' => (string) $g->shortname, 'name' => (string) ($g->display_name ?? $g->shortname)])
+        return DB::table('game')->whereNull('hidden_at')->orderBy('shortname')
+            ->get(['shortname', 'display_name', 'description', 'logo_path', 'logo_hash', 'logo_staged_tier'])
+            ->map(fn ($g) => [
+                'shortname' => (string) $g->shortname,
+                'name' => (string) ($g->display_name ?? $g->shortname),
+                'description' => $g->description === null ? '' : RichText::toPlainText((string) $g->description),
+                'logo' => GameArt::fromRow((array) $g, 'logo'),
+            ])
             ->sortBy(fn ($g) => mb_strtolower($g['name']))->values()->all();
     }
 
@@ -150,14 +159,19 @@ final class WidgetAdd
     }
 
     /**
-     * The picked games' ids, or a refusal when the list is empty or names a game the hub does not have.
+     * The picked games' ids, or a refusal when the list names a game the hub
+     * does not have. Most widgets run in any game, so none, or a missing list,
+     * is a widget made for no particular game (#720).
      *
      * @return array{ok: true, ids: list<string>, shortnames: list<string>}|array<string, mixed>
      */
     public static function games(mixed $games): array
     {
-        if (! is_array($games) || ! array_is_list($games) || $games === []) {
-            return self::invalid('Pick at least one game, as a list of shortnames in "games".');
+        if ($games === null || $games === []) {
+            return ['ok' => true, 'ids' => [], 'shortnames' => []];
+        }
+        if (! is_array($games) || ! array_is_list($games)) {
+            return self::invalid('"games" must be a list of game shortnames.');
         }
         foreach ($games as $game) {
             if (! is_string($game) || $game === '') {

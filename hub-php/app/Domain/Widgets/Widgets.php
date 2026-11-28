@@ -70,8 +70,10 @@ final class Widgets
         }
         $query = self::listed();
         if ($filters->game !== null) {
-            $query->whereIn('id', DB::table('widget_game as wg')->join('game as g', 'g.id', '=', 'wg.game_id')
-                ->where('g.shortname', $filters->game)->select('wg.widget_id'));
+            // A widget made for no particular game runs in any game, so it stays in (#720).
+            $query->where(fn (Builder $q) => $q->whereIn('id', DB::table('widget_game as wg')->join('game as g', 'g.id', '=', 'wg.game_id')
+                ->where('g.shortname', $filters->game)->select('wg.widget_id'))
+                ->orWhereNotIn('id', DB::table('widget_game')->select('widget_id')));
         }
         if ($filters->author !== []) {
             $query->whereIn('author', $filters->author);

@@ -12,7 +12,7 @@ use Illuminate\View\View;
 
 /**
  * `/widgets/new`, adding a widget listing from the web (#711) in two steps.
- * The first takes the address and games and fetches the file. The session
+ * The first takes the address and any games and fetches the file. The session
  * keeps what that fetch found, so the second, where the person checks the
  * details, saves without fetching again.
  */
@@ -75,7 +75,7 @@ class WidgetAddController extends Controller
         }
         $draft = self::draft($request, $userId);
         if ($draft === null) {
-            return redirect('/widgets/new')->with('widgetAddError', 'Give the widget\'s address and games first.');
+            return redirect('/widgets/new')->with('widgetAddError', 'Give the widget\'s address first.');
         }
         $fields = $request->only(array_keys(WidgetAdd::MAX));
         $details = WidgetAdd::details($fields);
