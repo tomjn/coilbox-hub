@@ -48,7 +48,7 @@
                 <dt class="text-neutral-400">Address</dt>
                 <dd class="break-all font-mono text-neutral-200">{{ $draft['source_url'] }}</dd>
                 <dt class="mt-2 text-neutral-400">Games</dt>
-                <dd class="text-neutral-200">{{ implode(', ', $draft['games']) }}</dd>
+                <dd class="text-neutral-200">{{ implode(', ', array_column(array_filter($games, fn ($g) => in_array($g['shortname'], $draft['games'], true)), 'name')) }}</dd>
             </dl>
             <p class="text-sm text-neutral-400">The hub filled in what it could find in the widget's GetInfo. Check each field, then save.</p>
             <form method="post" action="/widgets" class="flex flex-col gap-4">

@@ -265,6 +265,7 @@ class WidgetAddTest extends ModerationTestCase
         $this->signedIn()->get('/widgets/new')->assertOk()->assertSee('Add a widget')->assertSee('Zero-K')->assertSee('name="games[]"', false);
         $this->signedIn()->post('/widgets/new', ['source_url' => self::SOURCE, 'games' => ['zk']])->assertRedirect('/widgets/new');
         $this->get('/widgets/new')->assertOk()
+            ->assertSee('Zero-K')
             ->assertSee('value="Unit stats"', false)
             ->assertSee('Shows unit stats on hover')
             ->assertSee('value="Someone"', false)
