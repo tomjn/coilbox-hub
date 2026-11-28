@@ -3,6 +3,7 @@
 namespace App\Domain\Widgets;
 
 use App\Domain\Gallery\Filters;
+use App\Supabase\Local\StagedObjects;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -17,9 +18,29 @@ final class Widgets
     /** The gallery's kind filter value for widgets. Not a container kind. */
     public const KIND = 'widget';
 
+    /** Where the hub serves a widget's image, under the hash of its bytes so it can be cached for good. */
+    public const IMAGE_PREFIX = '/assets/widgets/';
+
     public static function pagePath(string $id): string
     {
         return '/widget/'.rawurlencode($id);
+    }
+
+    /**
+     * A listed widget's image bytes when its row names this hash, or null.
+     *
+     * @return array{bytes: string, mime: string}|null
+     */
+    public static function image(string $id, string $hash): ?array
+    {
+        $row = self::listed()->where('id', $id)->where('image_hash', $hash)->where('image_staged_tier', 'bucket')->first(['image_path']);
+        $bytes = $row === null ? null : StagedObjects::download((string) $row->image_path);
+        // The bytes are written before the row, so a replacement mid upload is not served under the old hash.
+        if ($bytes === null || hash('sha256', $bytes) !== $hash) {
+            return null;
+        }
+
+        return ['bytes' => $bytes, 'mime' => str_ends_with((string) $row->image_path, '.png') ? 'image/png' : 'image/webp'];
     }
 
     /**
@@ -145,6 +166,8 @@ final class Widgets
             'fetch_error' => $row->fetch_error,
             'fetch_error_at' => $time($row->fetch_error_at),
             'unreachable_since' => $failing($row) ? $time($row->fetch_error_at) : null,
+            'image_url' => $row->image_path !== null && $row->image_hash !== null && $row->image_staged_tier === 'bucket'
+                ? self::IMAGE_PREFIX.rawurlencode((string) $row->id).'/'.$row->image_hash : null,
             'owner_user_id' => $row->owner_user_id,
             'created_at' => $time($row->created_at),
         ], $rows);

@@ -6,6 +6,7 @@ use App\Domain\Assets\AssetPath;
 use App\Domain\Assets\Bucket;
 use App\Domain\Assets\StagedGameArt;
 use App\Domain\Games\GameArt;
+use App\Domain\Widgets\Widgets;
 use App\Http\Controllers\Controller;
 use App\Supabase\Supabase;
 use App\Supabase\SupabaseException;
@@ -50,6 +51,14 @@ class StagedPictureController extends Controller
         }
 
         return self::picture($picture['bytes'], AssetPath::isAssetMime($picture['mime']) ? $picture['mime'] : 'application/octet-stream');
+    }
+
+    /** A widget listing's image (#713), only under the hash it hashes to. */
+    public function widget(string $id, string $hash): Response
+    {
+        $image = preg_match(self::HASH, $hash) ? Widgets::image($id, $hash) : null;
+
+        return $image === null ? self::refused(404) : self::picture($image['bytes'], $image['mime']);
     }
 
     /** A game's logo, banner or card art before promotion, only under the hash it hashes to. */
