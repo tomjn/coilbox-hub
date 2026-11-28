@@ -82,7 +82,7 @@ class WidgetAddController extends Controller
         if (! $details['ok']) {
             return self::refused($details)->withInput($fields);
         }
-        $saved = WidgetAdd::save($userId, $draft, $details['values']);
+        $saved = WidgetAdd::save($draft, $details['values']);
         $request->session()->forget(self::DRAFT);
         if (! $saved['ok']) {
             return self::refused($saved);

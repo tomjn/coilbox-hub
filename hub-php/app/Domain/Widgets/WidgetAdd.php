@@ -92,18 +92,19 @@ final class WidgetAdd
      * @param  array{title: string, description: ?string, author: string, licence: ?string}  $values
      * @return array{ok: true, id: string}|array<string, mixed>
      */
-    public static function save(string $userId, array $checked, array $values): array
+    public static function save(array $checked, array $values): array
     {
         $id = (string) Str::uuid();
         $now = CarbonImmutable::now('UTC')->format('Y-m-d H:i:s.u');
         $fetch = $checked['fetch'];
         try {
-            DB::transaction(function () use ($id, $now, $fetch, $checked, $values, $userId) {
+            DB::transaction(function () use ($id, $now, $fetch, $checked, $values) {
                 DB::table('widget')->insert($values + [
                     'id' => $id,
                     'source_url' => $checked['source_url'],
                     'source_key' => hash('sha256', $checked['source_url']),
-                    'owner_user_id' => $userId,
+                    // Adding a listing gives no ownership. The author asks for it (#713).
+                    'owner_user_id' => null,
                     'state' => 'listed',
                     'sha256' => $fetch['sha256'],
                     'size' => $fetch['size'],

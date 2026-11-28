@@ -23,7 +23,7 @@ class WidgetOwnershipTest extends ModerationTestCase
 
     private const ZK = 'aaaaaaaa-1111-4000-8000-000000000002';
 
-    /** Added the listing, so owns it at first. */
+    /** Added the listing, which gives them no ownership. */
     private const ADDER = 'dddddddd-0000-4000-8000-00000000000a';
 
     /** The widget's real author. */
@@ -57,7 +57,7 @@ class WidgetOwnershipTest extends ModerationTestCase
         DB::table('widget')->insert([
             'id' => self::WIDGET, 'source_url' => self::SOURCE, 'source_key' => hash('sha256', self::SOURCE),
             'title' => 'Unit stats', 'description' => 'Shows unit stats', 'author' => 'Someone', 'licence' => 'GPL-2.0-or-later',
-            'owner_user_id' => self::ADDER, 'state' => 'listed', 'sha256' => str_repeat('ab', 32), 'size' => 100,
+            'owner_user_id' => null, 'state' => 'listed', 'sha256' => str_repeat('ab', 32), 'size' => 100,
             'fetched_at' => '2026-11-20 08:00:00.000000', 'created_at' => '2026-11-19 10:00:00.000000', 'updated_at' => '2026-11-20 08:00:00.000000',
         ]);
         DB::table('widget_game')->insert(['widget_id' => self::WIDGET, 'game_id' => self::BAR]);
@@ -84,6 +84,12 @@ class WidgetOwnershipTest extends ModerationTestCase
         ]]);
     }
 
+    /** As if a moderator had approved this account's request. */
+    private function ownedBy(string $userId): void
+    {
+        DB::table('widget')->where('id', self::WIDGET)->update(['owner_user_id' => $userId]);
+    }
+
     private function row(): object
     {
         return DB::table('widget')->where('id', self::WIDGET)->first();
@@ -108,8 +114,11 @@ class WidgetOwnershipTest extends ModerationTestCase
     public function test_the_page_offers_the_request_to_signed_in_visitors_who_do_not_own_it(): void
     {
         $this->get('/widget/'.self::WIDGET)->assertOk()->assertDontSee('Ask to own this widget')->assertDontSee('Edit listing');
-        $this->as(self::AUTHOR)->get('/widget/'.self::WIDGET)->assertOk()->assertSee('Ask to own this widget')->assertDontSee('Edit listing');
-        $this->as(self::ADDER)->get('/widget/'.self::WIDGET)->assertOk()->assertDontSee('Ask to own this widget')->assertSee('Edit listing');
+        // Adding a listing gives no ownership, so the adder asks like anyone else.
+        $this->as(self::ADDER)->get('/widget/'.self::WIDGET)->assertOk()->assertSee('Ask to own this widget')->assertDontSee('Edit listing');
+        $this->ownedBy(self::AUTHOR);
+        $this->as(self::AUTHOR)->get('/widget/'.self::WIDGET)->assertOk()->assertDontSee('Ask to own this widget')->assertSee('Edit listing');
+        $this->as(self::ADDER)->get('/widget/'.self::WIDGET)->assertOk()->assertSee('Ask to own this widget')->assertDontSee('Edit listing');
     }
 
     public function test_a_request_is_filed_once(): void
@@ -126,7 +135,8 @@ class WidgetOwnershipTest extends ModerationTestCase
 
     public function test_the_owner_cannot_ask_and_signed_out_visitors_are_sent_to_sign_in(): void
     {
-        $this->ask(self::ADDER);
+        $this->ownedBy(self::AUTHOR);
+        $this->ask(self::AUTHOR);
         $this->assertSame(0, DB::table('widget_ownership_request')->count());
         $this->flushSession()->post('/widget/'.self::WIDGET.'/ownership', ['note' => 'x'])->assertRedirect('/sign-in?next='.rawurlencode('/widget/'.self::WIDGET));
     }
@@ -166,12 +176,15 @@ class WidgetOwnershipTest extends ModerationTestCase
         $this->ask(self::AUTHOR);
         $this->decide($this->requestId(self::AUTHOR), true, self::STRANGER);
 
-        $this->assertSame(self::ADDER, $this->row()->owner_user_id);
+        $this->assertNull($this->row()->owner_user_id);
         $this->assertSame('open', DB::table('widget_ownership_request')->value('state'));
     }
 
     public function test_a_non_owner_is_refused_an_edit(): void
     {
+        $this->ownedBy(self::AUTHOR);
+        $this->as(self::ADDER)->get('/widget/'.self::WIDGET.'/edit')->assertForbidden();
+        $this->as(self::ADDER)->post('/widget/'.self::WIDGET.'/edit', ['title' => 'Mine now', 'author' => 'Me', 'games' => ['zk']])->assertForbidden();
         $this->as(self::STRANGER)->get('/widget/'.self::WIDGET.'/edit')->assertForbidden();
         $this->as(self::STRANGER)->post('/widget/'.self::WIDGET.'/edit', ['title' => 'Mine now', 'author' => 'Me', 'games' => ['zk']])->assertForbidden();
         $this->as(self::STRANGER)->post('/widget/'.self::WIDGET.'/image', ['image' => UploadedFile::fake()->createWithContent('a.png', $this->png())])->assertForbidden();
@@ -184,24 +197,26 @@ class WidgetOwnershipTest extends ModerationTestCase
 
     public function test_an_owner_edit_saves_the_details_and_games_and_never_the_source_address(): void
     {
-        $this->as(self::ADDER)->post('/widget/'.self::WIDGET.'/edit', [
+        $this->ownedBy(self::AUTHOR);
+        $this->as(self::AUTHOR)->post('/widget/'.self::WIDGET.'/edit', [
             'title' => ' Unit stats 2 ', 'description' => '', 'author' => 'Real Author', 'games' => ['zk', 'byar'],
             'source_url' => 'https://evil.example/other.lua', 'source_key' => str_repeat('0', 64), 'licence' => 'None', 'owner_user_id' => self::STRANGER,
         ])->assertRedirect('/widget/'.self::WIDGET.'/edit');
 
         $row = $this->row();
         $this->assertSame(['Unit stats 2', null, 'Real Author'], [$row->title, $row->description, $row->author]);
-        $this->assertSame([self::SOURCE, hash('sha256', self::SOURCE), 'GPL-2.0-or-later', self::ADDER], [$row->source_url, $row->source_key, $row->licence, $row->owner_user_id]);
+        $this->assertSame([self::SOURCE, hash('sha256', self::SOURCE), 'GPL-2.0-or-later', self::AUTHOR], [$row->source_url, $row->source_key, $row->licence, $row->owner_user_id]);
         $this->assertEqualsCanonicalizing([self::BAR, self::ZK], DB::table('widget_game')->where('widget_id', self::WIDGET)->pluck('game_id')->all());
-        $this->as(self::ADDER)->get('/widget/'.self::WIDGET.'/edit')->assertSee('Listing saved.');
+        $this->as(self::AUTHOR)->get('/widget/'.self::WIDGET.'/edit')->assertSee('Listing saved.');
     }
 
     public function test_an_edit_needs_a_title_and_a_game(): void
     {
-        $this->as(self::ADDER)->post('/widget/'.self::WIDGET.'/edit', ['title' => '', 'author' => 'X', 'games' => ['byar']]);
-        $this->as(self::ADDER)->get('/widget/'.self::WIDGET.'/edit')->assertSee('Give the widget&#039;s title.', false);
-        $this->as(self::ADDER)->post('/widget/'.self::WIDGET.'/edit', ['title' => 'T', 'author' => 'X']);
-        $this->as(self::ADDER)->post('/widget/'.self::WIDGET.'/edit', ['title' => 'T', 'author' => 'X', 'games' => ['nope']]);
+        $this->ownedBy(self::AUTHOR);
+        $this->as(self::AUTHOR)->post('/widget/'.self::WIDGET.'/edit', ['title' => '', 'author' => 'X', 'games' => ['byar']]);
+        $this->as(self::AUTHOR)->get('/widget/'.self::WIDGET.'/edit')->assertSee('Give the widget&#039;s title.', false);
+        $this->as(self::AUTHOR)->post('/widget/'.self::WIDGET.'/edit', ['title' => 'T', 'author' => 'X']);
+        $this->as(self::AUTHOR)->post('/widget/'.self::WIDGET.'/edit', ['title' => 'T', 'author' => 'X', 'games' => ['nope']]);
 
         $this->assertSame('Unit stats', $this->row()->title);
         $this->assertSame([self::BAR], DB::table('widget_game')->where('widget_id', self::WIDGET)->pluck('game_id')->all());
@@ -213,12 +228,13 @@ class WidgetOwnershipTest extends ModerationTestCase
         $this->as(self::MODERATOR)->post('/widget/'.self::WIDGET.'/edit', ['title' => 'Tidied', 'author' => 'Someone', 'games' => ['byar']])
             ->assertRedirect('/widget/'.self::WIDGET.'/edit');
 
-        $this->assertSame(['Tidied', self::ADDER, self::SOURCE], [$this->row()->title, $this->row()->owner_user_id, $this->row()->source_url]);
+        $this->assertSame(['Tidied', null, self::SOURCE], [$this->row()->title, $this->row()->owner_user_id, $this->row()->source_url]);
     }
 
     public function test_an_owner_adds_an_image_that_the_page_and_gallery_card_show(): void
     {
-        $this->as(self::ADDER)->post('/widget/'.self::WIDGET.'/image', ['image' => UploadedFile::fake()->createWithContent('a.png', $this->png())])
+        $this->ownedBy(self::AUTHOR);
+        $this->as(self::AUTHOR)->post('/widget/'.self::WIDGET.'/image', ['image' => UploadedFile::fake()->createWithContent('a.png', $this->png())])
             ->assertRedirect('/widget/'.self::WIDGET.'/edit');
 
         $row = $this->row();
@@ -235,9 +251,10 @@ class WidgetOwnershipTest extends ModerationTestCase
 
     public function test_replacing_the_image_with_another_type_removes_the_old_file(): void
     {
-        $this->as(self::ADDER)->post('/widget/'.self::WIDGET.'/image', ['image' => UploadedFile::fake()->createWithContent('a.png', $this->png())]);
+        $this->ownedBy(self::AUTHOR);
+        $this->as(self::AUTHOR)->post('/widget/'.self::WIDGET.'/image', ['image' => UploadedFile::fake()->createWithContent('a.png', $this->png())]);
         $webp = ImageAndCapsTest::webp(64, 64, true);
-        $this->as(self::ADDER)->post('/widget/'.self::WIDGET.'/image', ['image' => UploadedFile::fake()->createWithContent('a.webp', $webp)]);
+        $this->as(self::AUTHOR)->post('/widget/'.self::WIDGET.'/image', ['image' => UploadedFile::fake()->createWithContent('a.webp', $webp)]);
 
         $this->assertSame('widgets/'.self::WIDGET.'/image.webp', $this->row()->image_path);
         Storage::disk('staged')->assertMissing('widgets/'.self::WIDGET.'/image.png');
@@ -246,16 +263,18 @@ class WidgetOwnershipTest extends ModerationTestCase
 
     public function test_a_file_that_is_not_png_or_webp_is_refused(): void
     {
-        $this->as(self::ADDER)->post('/widget/'.self::WIDGET.'/image', ['image' => UploadedFile::fake()->createWithContent('a.png', 'not a picture')]);
+        $this->ownedBy(self::AUTHOR);
+        $this->as(self::AUTHOR)->post('/widget/'.self::WIDGET.'/image', ['image' => UploadedFile::fake()->createWithContent('a.png', 'not a picture')]);
 
-        $this->as(self::ADDER)->get('/widget/'.self::WIDGET.'/edit')->assertSee('This file is not a PNG or WebP picture.');
+        $this->as(self::AUTHOR)->get('/widget/'.self::WIDGET.'/edit')->assertSee('This file is not a PNG or WebP picture.');
         $this->assertNull($this->row()->image_path);
     }
 
     public function test_the_owner_removes_the_image(): void
     {
-        $this->as(self::ADDER)->post('/widget/'.self::WIDGET.'/image', ['image' => UploadedFile::fake()->createWithContent('a.png', $this->png())]);
-        $this->as(self::ADDER)->post('/widget/'.self::WIDGET.'/image/remove')->assertRedirect('/widget/'.self::WIDGET.'/edit');
+        $this->ownedBy(self::AUTHOR);
+        $this->as(self::AUTHOR)->post('/widget/'.self::WIDGET.'/image', ['image' => UploadedFile::fake()->createWithContent('a.png', $this->png())]);
+        $this->as(self::AUTHOR)->post('/widget/'.self::WIDGET.'/image/remove')->assertRedirect('/widget/'.self::WIDGET.'/edit');
 
         $this->assertNull($this->row()->image_path);
         $this->assertSame(0, DB::table('staged_object')->count());

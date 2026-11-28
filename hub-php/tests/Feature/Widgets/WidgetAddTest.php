@@ -99,7 +99,7 @@ class WidgetAddTest extends ModerationTestCase
         ]);
 
         $row = $this->listed();
-        $this->assertSame(self::MODERATOR, $row->owner_user_id);
+        $this->assertNull($row->owner_user_id);
         $this->assertSame('"v1"', $row->etag);
         $this->assertSame('listed', $row->state);
         $this->assertCount(1, $this->network->connections);

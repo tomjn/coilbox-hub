@@ -1,7 +1,7 @@
 {{--
     Asking to own a widget listing (#713), for a signed in visitor who does not
-    own it. Whoever added a listing owns it at first, so this is how the
-    widget's author takes it over. Rare, so it folds down to one quiet line.
+    own it. A listing has no owner until a request is approved, whoever
+    added it. Rare, so it folds down to one quiet line.
 --}}
 @use('App\Domain\Widgets\WidgetOwnership')
 @props(['path', 'asked'])

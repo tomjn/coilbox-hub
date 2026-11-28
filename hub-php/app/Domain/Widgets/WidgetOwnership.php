@@ -11,9 +11,10 @@ use Illuminate\Support\Facades\DB;
  * version of map ownership. Requests sit in `widget_ownership_request` and
  * show in the map ownership queue.
  *
- * Whoever added a listing owns it at first, and is often not the widget's
- * author. Any other signed in person may ask. Approving makes the requester
- * the only owner, replacing the one before, as approving an author does.
+ * A listing has no owner until a request is approved, because whoever added
+ * it is often not the widget's author. Any signed in person who does not own
+ * it may ask, including whoever added it. Approving makes the requester the
+ * only owner, replacing any owner before, as approving an author does.
  * Other open requests for the same widget stay open for a moderator to
  * decide one by one.
  */

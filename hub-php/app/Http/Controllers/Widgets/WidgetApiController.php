@@ -38,7 +38,7 @@ class WidgetApiController extends Controller
         if (! $checked['ok']) {
             return self::refused($checked);
         }
-        $saved = WidgetAdd::save($auth->userId, $checked, $details['values']);
+        $saved = WidgetAdd::save($checked, $details['values']);
         if (! $saved['ok']) {
             return self::refused($saved);
         }

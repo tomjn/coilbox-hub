@@ -80,4 +80,4 @@ A refusal has `error`, a sentence to show the player, and `reason`, a code to ac
 
 ## What the hub keeps
 
-`widget.sha256` and `widget.size` are of the bytes the hub fetched. `widget.etag` is the ETag of that answer, if it had one. `fetched_at` is when it fetched them. The signed in user is the listing's owner.
+`widget.sha256` and `widget.size` are of the bytes the hub fetched. `widget.etag` is the ETag of that answer, if it had one. `fetched_at` is when it fetched them. Adding a listing does not make the signed in user its owner. A listing has no owner until a moderator approves a request to own it on the hub.
