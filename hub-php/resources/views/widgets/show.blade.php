@@ -53,7 +53,7 @@
         <dl class="grid grid-cols-1 gap-6 border-t border-neutral-900 pt-6 sm:grid-cols-2">
             <div class="flex flex-col gap-1"><dt class="{{ $dt }}">Author</dt><dd class="text-sm text-neutral-100"><a href="{{ GalleryQuery::filterHref($filters, ['author' => [$widget['author']]]) }}" class="{{ $link }}">{{ $widget['author'] }}</a></dd></div>
             @if ($widget['games'] !== [])
-                <div class="flex flex-col gap-1"><dt class="{{ $dt }}">{{ count($widget['games']) === 1 ? 'Game' : 'Games' }}</dt><dd class="flex flex-wrap gap-x-3 text-sm text-neutral-100">
+                <div class="flex flex-col gap-1"><dt class="{{ $dt }}">Made for</dt><dd class="flex flex-wrap gap-x-3 text-sm text-neutral-100">
                     @foreach ($widget['games'] as $game)
                         <a href="{{ GalleryQuery::filterHref($filters, ['game' => $game['shortname']]) }}" class="{{ $link }}">{{ $game['name'] }}</a>
                     @endforeach

@@ -19,7 +19,7 @@
 
     <dl class="mt-auto flex flex-wrap gap-x-4 gap-y-1 text-sm text-neutral-400">
         @if ($widget['games'] !== [])
-            <div class="flex gap-1.5"><dt class="sr-only">Game</dt><dd class="flex flex-wrap gap-x-2">
+            <div class="flex gap-1.5"><dt class="sr-only">Made for</dt><dd class="flex flex-wrap gap-x-2">
                 @foreach ($widget['games'] as $game)
                     <a href="{{ GalleryQuery::filterHref($filters, ['game' => $game['shortname']]) }}" class="hover:text-neutral-200 active:text-neutral-200">{{ $game['name'] }}</a>
                 @endforeach
