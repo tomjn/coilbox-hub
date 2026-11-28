@@ -2,6 +2,10 @@
 @use('App\Domain\Gallery\GalleryQuery')
 @use('App\Domain\Widgets\Widgets')
 <article class="flex h-full flex-col gap-3 rounded-md border border-neutral-800 bg-card p-5">
+    @if ($widget['image_url'] !== null)
+        {{-- The same 3:2 box as the other cards' art. Decorative, because the title names the widget. --}}
+        <div class="aspect-[3/2] w-full shrink-0 overflow-hidden rounded-md border border-neutral-800 bg-black"><img src="{{ $widget['image_url'] }}" alt="" loading="lazy" decoding="async" class="size-full object-cover"></div>
+    @endif
     <div class="flex items-start justify-between gap-3">
         <h3 class="min-w-0 break-words text-base font-medium leading-snug">
             <a href="{{ Widgets::pagePath($widget['id']) }}" class="hover:underline active:underline">{{ $widget['title'] }}</a>

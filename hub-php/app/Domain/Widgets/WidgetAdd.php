@@ -57,15 +57,17 @@ final class WidgetAdd
     }
 
     /**
-     * The four details, trimmed, with empty optional ones as null.
+     * The details, trimmed, with empty optional ones as null. All four by
+     * default, or only the ones an owner may edit.
      *
      * @param  array<string, mixed>  $input
+     * @param  list<string>|null  $fields  Keys of {@see MAX}.
      * @return array{ok: true, values: array{title: string, description: ?string, author: string, licence: ?string}}|array<string, mixed>
      */
-    public static function details(array $input): array
+    public static function details(array $input, ?array $fields = null): array
     {
         $values = [];
-        foreach (self::MAX as $field => $max) {
+        foreach (array_intersect_key(self::MAX, array_flip($fields ?? array_keys(self::MAX))) as $field => $max) {
             $value = $input[$field] ?? null;
             if ($value !== null && ! is_string($value)) {
                 return self::invalid('"'.$field.'" must be text.');
@@ -146,8 +148,12 @@ final class WidgetAdd
         return self::refuse('duplicate', 'Another listing already has that address.', 409) + ['widget' => Widgets::find((string) $row->id)];
     }
 
-    /** @return array{ok: true, ids: list<string>, shortnames: list<string>}|array<string, mixed> */
-    private static function games(mixed $games): array
+    /**
+     * The picked games' ids, or a refusal when the list is empty or names a game the hub does not have.
+     *
+     * @return array{ok: true, ids: list<string>, shortnames: list<string>}|array<string, mixed>
+     */
+    public static function games(mixed $games): array
     {
         if (! is_array($games) || ! array_is_list($games) || $games === []) {
             return self::invalid('Pick at least one game, as a list of shortnames in "games".');

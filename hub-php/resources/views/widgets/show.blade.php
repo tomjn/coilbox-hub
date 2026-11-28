@@ -1,6 +1,7 @@
 @extends('layouts.app')
 @use('App\Domain\Gallery\GalleryQuery')
 @use('App\Support\Dates')
+@use('App\Support\Ui')
 @php
     $link = 'text-neutral-300 underline underline-offset-4 hover:text-white active:text-white';
     $dt = 'text-sm uppercase tracking-wide text-neutral-400';
@@ -16,6 +17,17 @@
                 <p class="whitespace-pre-wrap text-neutral-400">{{ $widget['description'] }}</p>
             @endif
         </div>
+
+        @if ($widget['image_url'] !== null)
+            <img src="{{ $widget['image_url'] }}" alt="" decoding="async" class="aspect-[3/2] w-full rounded-md border border-neutral-800 bg-black object-cover">
+        @endif
+
+        @if ($canEdit)
+            {{-- The owner's tools. #712 adds a button here to read the source again. --}}
+            <div class="flex flex-wrap items-center gap-3">
+                <a href="{{ $widgetPath }}/edit" class="{{ Ui::button() }}">Edit listing</a>
+            </div>
+        @endif
 
         @if ($widget['unreachable_since'] !== null)
             <p role="note" class="rounded-md border border-amber-900 bg-card p-4 text-sm text-amber-200">The source could not be reached since <time datetime="{{ $widget['unreachable_since'] }}">{{ Dates::format($widget['unreachable_since'], true) }} UTC</time>. Coilbox may not be able to install or update it until it is back.</p>
@@ -46,6 +58,10 @@
                 <div class="flex flex-col gap-1 sm:col-span-2"><dt class="{{ $dt }}">SHA-256</dt><dd class="break-all font-mono text-sm text-neutral-100">{{ $widget['sha256'] }}</dd></div>
             @endif
         </dl>
+
+        @if ($canAsk)
+            <x-widgets.ownership-ask :path="$widgetPath" :asked="$asked" />
+        @endif
     </div>
 </main>
 @endsection

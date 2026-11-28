@@ -1,5 +1,6 @@
 @extends('layouts.app', ['title' => 'Maps - Moderation'])
 @use('App\Domain\Moderation\MapModeration')
+@use('App\Domain\Widgets\Widgets')
 @use('App\Support\Ui')
 @php
     $input = 'rounded-md border border-neutral-800 bg-black px-3 py-2 text-sm text-neutral-200 placeholder:text-neutral-400 focus-visible:border-neutral-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400';
@@ -37,11 +38,11 @@
 
         <section class="flex flex-col gap-3 border-t border-neutral-900 pt-6" aria-labelledby="mod-map-owners">
             <h2 id="mod-map-owners" class="text-sm uppercase tracking-wide text-neutral-400">Ownership requests</h2>
-            <p class="text-sm text-neutral-400">People asking to own a map or every map by an author. An owner can say where a map can be downloaded, and their profile lists it. Approving an author covers every map credited to that author, now and later, and replaces any owner the author had.</p>
+            <p class="text-sm text-neutral-400">People asking to own a map, every map by an author, or a widget listing. An owner can say where a map can be downloaded, and their profile lists it. Approving an author covers every map credited to that author, now and later, and replaces any owner the author had. A widget's owner can edit its listing and add an image, and approving replaces the owner it had.</p>
             @if (session('mapOwnerError'))
                 <p role="alert" class="text-sm text-red-400">{{ session('mapOwnerError') }}</p>
             @endif
-            @if ($ownershipQueue === [])
+            @if ($ownershipQueue === [] && $widgetQueue === [])
                 <p class="text-sm text-neutral-400">Nobody is asking right now.</p>
             @else
                 <ul class="flex flex-col gap-4">
@@ -59,6 +60,23 @@
                                 @endif
                             </div>
                             <form method="post" action="/moderation/maps/decide-ownership" class="flex gap-2">
+                                @csrf
+                                <input type="hidden" name="request_id" value="{{ $request['id'] }}">
+                                <button type="submit" name="approve" value="true" class="{{ Ui::button('ghost', 'md') }}">Approve</button>
+                                <button type="submit" name="approve" value="false" class="{{ Ui::button('quiet', 'md') }}">Decline</button>
+                            </form>
+                        </li>
+                    @endforeach
+                    @foreach ($widgetQueue as $request)
+                        <li class="flex flex-col gap-3 rounded-md border border-neutral-900 p-4">
+                            <div class="flex flex-col gap-1">
+                                <a href="{{ Widgets::pagePath($request['widget_id']) }}" class="font-medium text-neutral-100 underline-offset-4 hover:underline active:underline">Widget: {{ $request['title'] }}</a>
+                                <p class="text-sm text-neutral-400">{{ $request['requested_by_name'] }}, <x-ui.date-time :value="$request['created_at']" /></p>
+                                @if ($request['note'])
+                                    <p class="text-sm text-neutral-300">{{ $request['note'] }}</p>
+                                @endif
+                            </div>
+                            <form method="post" action="/moderation/widgets/decide-ownership" class="flex gap-2">
                                 @csrf
                                 <input type="hidden" name="request_id" value="{{ $request['id'] }}">
                                 <button type="submit" name="approve" value="true" class="{{ Ui::button('ghost', 'md') }}">Approve</button>

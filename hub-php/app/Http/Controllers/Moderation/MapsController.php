@@ -8,9 +8,11 @@ use App\Domain\Moderation\GameDecisions;
 use App\Domain\Moderation\MapModeration;
 use App\Domain\Moderation\MapOwnership;
 use App\Domain\Moderation\Queue;
+use App\Domain\Widgets\WidgetOwnership;
 use App\Supabase\Supabase;
 use App\Supabase\SupabaseException;
 use App\Support\HubCache;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -49,10 +51,16 @@ class MapsController extends ModerationController
         } catch (SupabaseException) {
             $ownershipQueue = [];
         }
+        try {
+            $widgetQueue = WidgetOwnership::queue();
+        } catch (QueryException) {
+            $widgetQueue = [];
+        }
 
         return view('moderation.maps', [
             'term' => $term,
             'ownershipQueue' => $ownershipQueue,
+            'widgetQueue' => $widgetQueue,
             'conflicts' => MapModeration::conflicts(Supabase::admin()),
             'matches' => MapModeration::search($supabase, $term),
             'featured' => $featured,

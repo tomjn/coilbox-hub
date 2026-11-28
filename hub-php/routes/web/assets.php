@@ -17,3 +17,6 @@ Route::get('/assets/staged/{path}', [StagedPictureController::class, 'staged'])
 
 Route::get('/assets/games/{shortname}/{kind}/{hash}', [StagedPictureController::class, 'game'])
     ->withoutMiddleware($noSession);
+
+Route::get('/assets/widgets/{id}/{hash}', [StagedPictureController::class, 'widget'])
+    ->withoutMiddleware($noSession);

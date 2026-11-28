@@ -321,8 +321,8 @@ final class PictureFunctions
 
     /**
      * Staged objects nothing claims: no picture still holding its bytes, no
-     * promoted picture still waiting for its staged copy to go, and no game's
-     * logo, banner or card in the bucket.
+     * promoted picture still waiting for its staged copy to go, no game's
+     * logo, banner or card in the bucket, and no widget listing's image.
      *
      * @return list<array{object_path: string, bytes: int, created_at: string}>
      */
@@ -335,7 +335,8 @@ final class PictureFunctions
                 ->where(fn (Builder $holds) => $holds->where('a.moderation', '<>', 'rejected')
                     ->orWhere('a.rejection_kind', '<>', 'editorial')
                     ->orWhere('a.updated_at', '>=', $releasedBefore)))
-            ->whereNotExists(fn (Builder $queued) => $queued->from('asset as b')->whereColumn('b.blob_path', 'o.path'));
+            ->whereNotExists(fn (Builder $queued) => $queued->from('asset as b')->whereColumn('b.blob_path', 'o.path'))
+            ->whereNotExists(fn (Builder $widget) => $widget->from('widget as w')->whereColumn('w.image_path', 'o.path'));
         if ($gameArt !== []) {
             $query->whereNotIn('o.path', $gameArt);
         }
