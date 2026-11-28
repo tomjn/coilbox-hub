@@ -23,7 +23,7 @@
     <div class="relative z-10 mx-auto flex w-full max-w-5xl flex-col gap-8 px-6 py-12">
         <div class="flex flex-col gap-2">
             <h1 class="text-3xl font-semibold tracking-tight">{{ count($accounts) === 1 ? 'Gallery by '.$accounts[0]['name'] : 'Gallery' }}</h1>
-            <p class="text-neutral-400">Made by other players. Importing needs no account.</p>
+            <p class="text-neutral-400">Made by other players. Importing needs no account. Host a widget yourself? <a href="/widgets/new" class="text-neutral-200 underline underline-offset-4 transition-colors hover:text-white active:text-white">Add a widget</a>.</p>
         </div>
 
         <form class="group flex gap-2" action="/gallery" data-busy-form>

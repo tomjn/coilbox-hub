@@ -1,0 +1,88 @@
+<?php
+
+namespace App\Domain\Widgets;
+
+use App\Domain\Container\Container;
+use App\Domain\Links\Fetched;
+use App\Domain\Links\SafeFetch;
+use Carbon\CarbonImmutable;
+
+/**
+ * Fetches a widget's source address once and checks the file is a widget that
+ * names that address (#711). It writes nothing, so a scheduled refetch can
+ * call it too. The file itself is never kept.
+ */
+final class WidgetSource
+{
+    public function __construct(private readonly SafeFetch $fetch) {}
+
+    /**
+     * What the file says, or why the hub refuses it. `reason` is one of the
+     * codes in `docs/widget-listings.md`.
+     *
+     * @return array{ok: true, sha256: string, size: int, etag: ?string, fetched_at: string, details: array{title: ?string, description: ?string, author: ?string, licence: ?string}}|array{ok: false, reason: string, message: string}
+     */
+    public function check(string $url): array
+    {
+        if (! WidgetFile::isHttps($url)) {
+            return self::refuse('not_https', 'The address must start with https://.');
+        }
+        $max = Container::MAX_CONTAINER_BYTES;
+        $fetched = $this->fetch->fetch($url, 'text/plain, */*', $max, null, true);
+        if ($fetched->failure !== null) {
+            return self::failed($fetched, $url);
+        }
+        $reply = $fetched->reply;
+        if ($reply->truncated) {
+            return self::refuse('too_large', 'The file is larger than '.intdiv($max, 1024).' KiB.');
+        }
+        $body = $reply->body;
+        if (! WidgetFile::isText($body)) {
+            return self::refuse('not_a_widget', 'The file is not UTF-8 text.');
+        }
+        if (WidgetFile::getInfoAt($body) === null) {
+            return self::refuse('not_a_widget', 'The file has no GetInfo function, so it is not a widget.');
+        }
+        $named = WidgetFile::updateUrl($body);
+        if ($named === null || ! WidgetFile::isHttps($named)) {
+            return self::refuse('no_header', $named === null
+                ? 'The file has no "-- @updateURL https://..." line.'
+                : 'The file\'s first @updateURL line names '.$named.', which is not https.');
+        }
+        if ($named !== $url) {
+            return self::refuse('header_mismatch', 'The file\'s @updateURL line names '.$named.', not this address.');
+        }
+
+        return [
+            'ok' => true,
+            'sha256' => hash('sha256', $body),
+            'size' => strlen($body),
+            'etag' => $reply->header('etag'),
+            'fetched_at' => CarbonImmutable::now('UTC')->format('Y-m-d H:i:s.u'),
+            'details' => WidgetFile::details($body),
+        ];
+    }
+
+    /** @return array{ok: false, reason: string, message: string} */
+    private static function failed(Fetched $fetched, string $url): array
+    {
+        $redirected = $fetched->url !== $url;
+
+        return match ($fetched->failure) {
+            Fetched::NOT_HTTPS => self::refuse('not_https', 'The address redirects to '.$fetched->url.', which is not https.'),
+            Fetched::PRIVATE => self::refuse('private_address', ($redirected ? 'The address redirects to '.$fetched->url.', which points' : 'The address points')
+                .' at a private, loopback or link local network address.'),
+            Fetched::REFUSED => self::refuse('bad_address', ($redirected ? 'The address redirects to one the hub does not fetch.' : 'The hub does not fetch that address.')
+                .' It must be https on the usual port, with no user name or password.'),
+            Fetched::STATUS => self::refuse('unreachable', 'The address answered HTTP '.$fetched->status.'.'),
+            Fetched::REDIRECTS => self::refuse('unreachable', 'The address redirects more than '.SafeFetch::MAX_REDIRECTS.' times.'),
+            default => self::refuse('unreachable', 'The address could not be reached.'),
+        };
+    }
+
+    /** @return array{ok: false, reason: string, message: string} */
+    private static function refuse(string $reason, string $message): array
+    {
+        return ['ok' => false, 'reason' => $reason, 'message' => $message];
+    }
+}
