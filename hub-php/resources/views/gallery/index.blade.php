@@ -4,6 +4,7 @@
     use App\Domain\Container\Container;
     use App\Domain\Gallery\GalleryQuery;
     use App\Domain\Gallery\Labels;
+    use App\Domain\Widgets\Widgets;
     $chip = fn (bool $active) => $active
         ? 'rounded-full bg-neutral-100 px-3 py-1 text-sm font-medium text-neutral-900'
         : 'rounded-full border border-neutral-800 px-3 py-1 text-sm text-neutral-400 transition-colors hover:border-neutral-600 active:border-neutral-500 hover:text-neutral-200 active:text-neutral-200';
@@ -43,6 +44,8 @@
                     @php $active = in_array($kind, $filters->kind, true); @endphp
                     <a href="{{ GalleryQuery::filterHref($filters, ['kind' => $active ? [] : [$kind]]) }}" class="{{ $chip($active) }}">{{ Labels::kindPlural($kind) }}</a>
                 @endforeach
+                @php $active = in_array(Widgets::KIND, $filters->kind, true); @endphp
+                <a href="{{ GalleryQuery::filterHref($filters, ['kind' => $active ? [] : [Widgets::KIND]]) }}" class="{{ $chip($active) }}">{{ Labels::kindPlural(Widgets::KIND) }}</a>
             </div>
 
             @if (count($facets['games']) > 1 || $filters->game !== null)
@@ -85,15 +88,26 @@
             @endif
         </nav>
 
+        @if ($widgets !== [])
+            <section class="flex flex-col gap-4" aria-labelledby="gallery-widgets">
+                <h2 id="gallery-widgets" class="text-sm uppercase tracking-wide text-neutral-400">Widgets</h2>
+                <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    @foreach ($widgets as $widget)
+                        <li><x-gallery.widget-card :widget="$widget" :filters="$filters" /></li>
+                    @endforeach
+                </ul>
+            </section>
+        @endif
+
         @if ($page['error'] !== null)
             <p class="text-sm text-red-400">The gallery could not be read just now. Try again in a moment.</p>
-        @elseif ($items === [])
+        @elseif ($items === [] && $widgets === [])
             @php $filtered = ! $filters->isUnfiltered(); @endphp
             <div class="rounded-md border border-neutral-800 bg-card p-8 text-center">
                 <p class="text-sm text-neutral-400">{{ $filtered ? 'Nothing matches that yet.' : 'Nothing has been published yet.' }}</p>
                 <a href="{{ $filtered ? '/gallery' : '/publish' }}" class="mt-3 inline-block text-sm text-neutral-300 underline-offset-4 hover:underline active:underline">{{ $filtered ? 'Clear the filters' : 'Publish the first thing' }}</a>
             </div>
-        @else
+        @elseif ($items !== [])
             <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 @foreach ($items as $item)
                     <li>

@@ -19,6 +19,7 @@ final class Labels
         'blueprint' => 'Blueprint',
         'mod-project' => 'Project',
         'module' => 'Module',
+        'widget' => 'Widget',
     ];
 
     private const MODE = ['warpath' => 'Warpath', 'conquest' => 'Conquest'];
@@ -31,6 +32,7 @@ final class Labels
         'blueprint' => 'Blueprints',
         'mod-project' => 'Projects',
         'module' => 'Modules',
+        'widget' => 'Widgets',
     ];
 
     public static function item(string $kind, ?string $mode = null): string
