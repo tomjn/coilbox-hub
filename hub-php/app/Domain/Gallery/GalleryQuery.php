@@ -3,6 +3,7 @@
 namespace App\Domain\Gallery;
 
 use App\Domain\Container\Container;
+use App\Domain\Widgets\Widgets;
 use App\Supabase\Query;
 use App\Supabase\SupabaseException;
 use Closure;
@@ -190,7 +191,7 @@ final class GalleryQuery
         $sort = self::one($params['sort'] ?? null);
 
         return new Filters(
-            kind: array_values(array_filter(self::many($params['kind'] ?? null), fn ($k) => in_array($k, Container::GALLERY_KINDS, true))),
+            kind: array_values(array_filter(self::many($params['kind'] ?? null), fn ($k) => in_array($k, [...Container::GALLERY_KINDS, Widgets::KIND], true))),
             game: self::one($params['game'] ?? null),
             map: self::one($params['map'] ?? null),
             tag: array_map(mb_strtolower(...), self::many($params['tag'] ?? null)),

@@ -3,6 +3,7 @@
 namespace Tests\Feature\Gallery;
 
 use App\Domain\Container\Container;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -10,6 +11,9 @@ use Tests\TestCase;
 /** The gallery's public pages, with PostgREST faked. */
 class PagesTest extends TestCase
 {
+    // The gallery reads widget listings from the database (#710).
+    use RefreshDatabase;
+
     protected function setUp(): void
     {
         parent::setUp();

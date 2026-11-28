@@ -3,6 +3,7 @@
 namespace App\Domain\Gallery;
 
 use App\Domain\Profile\Author;
+use App\Domain\Widgets\Widgets;
 use App\Supabase\Supabase;
 use App\Supabase\SupabaseException;
 use App\Support\HubCache;
@@ -92,6 +93,16 @@ final class Listings
      * @return array{games: list<string>, maps: list<string>}
      */
     public static function facets(): array
+    {
+        $facets = self::itemFacets();
+        // Widgets are read fresh: they are few, and nothing invalidates a cache for them yet.
+        $facets['games'] = self::distinct([...$facets['games'], ...Widgets::gameKeys()]);
+
+        return $facets;
+    }
+
+    /** @return array{games: list<string>, maps: list<string>} */
+    private static function itemFacets(): array
     {
         return HubCache::remember('gallery:facets', [HubCache::ITEMS], HubCache::HOURS, function () {
             if (! Supabase::configured()) {

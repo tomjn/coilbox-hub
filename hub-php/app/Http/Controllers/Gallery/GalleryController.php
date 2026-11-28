@@ -6,6 +6,7 @@ use App\Domain\Gallery\GalleryQuery;
 use App\Domain\Gallery\Labels;
 use App\Domain\Gallery\Listings;
 use App\Domain\Gallery\SearchParams;
+use App\Domain\Widgets\Widgets;
 use App\Http\Controllers\Controller;
 use App\Support\Site;
 use Illuminate\Http\Request;
@@ -41,6 +42,8 @@ class GalleryController extends Controller
             'description' => Labels::kindsPlural().' shared by other players.',
             'filters' => $filters,
             'page' => $page,
+            // Above the first page of items. There are few enough not to page them.
+            'widgets' => $filters->page === 1 ? Widgets::forGallery($filters) : [],
             'facets' => Listings::facets(),
             'accounts' => $accounts,
             'lastPage' => max(1, (int) ceil($page['count'] / GalleryQuery::PAGE_SIZE)),
