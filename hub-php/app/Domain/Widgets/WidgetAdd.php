@@ -22,10 +22,12 @@ final class WidgetAdd
     /** As long as a map download address may be. */
     public const MAX_URL = 512;
 
-    public function __construct(private readonly WidgetSource $source) {}
+    public function __construct(private readonly WidgetSource $source, private readonly WidgetAddress $address) {}
 
     /**
-     * Checks the address and games, then fetches the file once.
+     * Checks the address and games, then fetches the file once. A gist page or
+     * GitHub file page is swapped for the raw address, which `source_url` in
+     * the answer holds.
      *
      * @param  mixed  $games  Game shortnames, or null for none.
      * @return array{ok: true, source_url: string, game_ids: list<string>, games: list<string>, fetch: array<string, mixed>}|array<string, mixed>
@@ -37,7 +39,7 @@ final class WidgetAdd
         }
         $url = trim($url);
         if (strlen($url) > self::MAX_URL) {
-            return self::invalid('The address may be at most '.self::MAX_URL.' characters.');
+            return self::tooLong();
         }
         if (! WidgetFile::isHttps($url)) {
             return self::refuse('not_https', 'The address must start with https://.');
@@ -50,8 +52,28 @@ final class WidgetAdd
         if (! $picked['ok']) {
             return $picked;
         }
+        $found = $this->address->resolve($url);
+        if (! $found['ok']) {
+            return $found + ['status' => 422];
+        }
+        $resolved = $found['url'] !== $url;
+        if ($resolved) {
+            $url = $found['url'];
+            if (strlen($url) > self::MAX_URL) {
+                return self::tooLong();
+            }
+            $taken = self::taken($url);
+            if ($taken !== null) {
+                return $taken;
+            }
+        }
         $fetch = $this->source->check($url);
         if (! $fetch['ok']) {
+            // The person gave another address, so say which one the refusal is about.
+            if ($resolved) {
+                $fetch['message'] = 'The hub read '.$url.'. '.$fetch['message'];
+            }
+
             return $fetch + ['status' => 422];
         }
 
@@ -192,6 +214,12 @@ final class WidgetAdd
     private static function refuse(string $reason, string $message, int $status = 422): array
     {
         return ['ok' => false, 'reason' => $reason, 'message' => $message, 'status' => $status];
+    }
+
+    /** @return array{ok: false, reason: string, message: string, status: int} */
+    private static function tooLong(): array
+    {
+        return self::invalid('The address may be at most '.self::MAX_URL.' characters.');
     }
 
     /** @return array{ok: false, reason: string, message: string, status: int} */

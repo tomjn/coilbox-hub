@@ -53,6 +53,19 @@ final class WidgetFile
         return mb_check_encoding($source, 'UTF-8') && ! str_contains($source, "\0");
     }
 
+    /**
+     * An HTML or XML page, by its first character. No Lua file starts with `<`.
+     * The content type is not read, because some hosts send Lua as HTML.
+     */
+    public static function isWebPage(string $source): bool
+    {
+        if (str_starts_with($source, "\u{FEFF}")) {
+            $source = substr($source, 3);
+        }
+
+        return str_starts_with(ltrim($source), '<');
+    }
+
     /** Where the file defines `GetInfo`, as `function widget:GetInfo(`, `function GetInfo(` or `GetInfo = function(`. */
     public static function getInfoAt(string $source): ?int
     {

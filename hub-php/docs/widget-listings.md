@@ -10,6 +10,19 @@ The header is the first line in the file that is `--`, optional spaces, `@update
 
 This is the same rule as `update_url()` in `crates/coilbox-springlua/src/widget.rs` in Coilbox. The hub's copy is `App\Domain\Widgets\WidgetFile::updateUrl()`. Change both together.
 
+## Page addresses
+
+Instead of the raw file address, `source_url` and the web form also take two page addresses (#722):
+
+| Given | The hub reads and lists |
+|---|---|
+| `https://gist.github.com/{user}/{id}`, with or without a trailing slash, a revision, a file anchor or a query | `https://gist.githubusercontent.com/{user}/{id}/raw/{filename}`, with no commit in it, whatever revision was given |
+| `https://github.com/{owner}/{repo}/blob/{ref}/{path}` | `https://raw.githubusercontent.com/{owner}/{repo}/{ref}/{path}` |
+
+The hub asks GitHub's gist API (`https://api.github.com/gists/{id}`) for a gist's files, with no token, so GitHub limits how often it answers. `{user}` is the owner as GitHub spells it. In a gist with more than one file, the hub uses the one `.lua` file whose `@updateURL` line names its own raw address, and refuses the gist if there is not exactly one.
+
+The raw address goes through every check below, its `@updateURL` line must name it, and it is the `source_url` the listing keeps and answers with. So the `source_url` in the answer can differ from the one sent. A refusal of the file found this way starts with the address the hub read. The web form shows the address on its second step, before saving. Fetching again never looks up a page address.
+
 ## Adding a listing
 
 `POST /api/v1/widgets` with the signed in user's bearer token, the same one Coilbox sends to `POST /api/v1/maps`, and a JSON body:
@@ -27,14 +40,14 @@ This is the same rule as `update_url()` in `crates/coilbox-springlua/src/widget.
 
 | Field | What it is |
 |---|---|
-| `source_url` | The address in the file's `@updateURL` header, exactly as written there. At most 512 characters. |
+| `source_url` | The address in the file's `@updateURL` header, exactly as written there, or a page address above. Both the address sent and the one it stands for may be at most 512 characters. |
 | `games` | Optional. The games the widget was made for, as a list of shortnames as `GET /api/v1/widgets/{id}` gives them. Most widgets work in any game, so leave it out, or send `[]` or `null`, unless the author says the widget was made for particular games. Do not ask the player for games. Repeats are ignored. |
 | `title` | The widget's `name` from `GetInfo()`. Required, 1 to 120 characters after trimming. |
 | `description` | Its `desc`. Optional, at most 2000 characters. Empty or null is no description. |
 | `author` | Its `author`. Required, 1 to 256 characters after trimming. |
 | `licence` | Its `license`. Optional, at most 256 characters. |
 
-The hub checks the body, the address, the games and whether the address is taken before it fetches anything.
+The hub checks the body, the address, the games and whether the address is taken before it fetches anything. For a gist page it asks GitHub for the files first, and then checks whether the raw address is taken.
 
 A listing with no games answers `"games": []`. It was made for no particular game, and the gallery shows it under every game filter (#720).
 
@@ -71,12 +84,12 @@ A refusal has `error`, a sentence to show the player, and `reason`, a code to ac
 | 422 | `unknown_game` | A shortname in `games` is not a game on the hub. Leave out a game the hub does not have. Its author can add it from the listing's edit page once it is on the hub. |
 | 422 | `not_https` | The address, or an address it redirects to, does not start with `https://`. |
 | 422 | `private_address` | The address, or an address it redirects to, resolves to a private, loopback, link local or other address that is not public. Every redirect is checked, IPv4 and IPv6. |
-| 422 | `bad_address` | The address is not one the hub fetches: not a URL, a port other than 443, or a user name or password in it. |
-| 422 | `unreachable` | The connection failed, the server answered with an error status, or it redirected more than 3 times. |
-| 422 | `too_large` | The file is larger than 512 KiB, the hub's ceiling on a container. |
-| 422 | `not_a_widget` | The file is not UTF-8 text, or has no `GetInfo` function. |
+| 422 | `bad_address` | The address is not one the hub fetches: not a URL, a port other than 443, or a user name or password in it. Also a gist of several files without exactly one that names its own address. |
+| 422 | `unreachable` | The connection failed, the server answered with an error status, or it redirected more than 3 times. For a gist page, also when GitHub would not list its files. |
+| 422 | `too_large` | The file is larger than 512 KiB, the hub's ceiling on a container. Also a gist whose file list is too large to read. |
+| 422 | `not_a_widget` | The address answered with a web page (its first character, after any white space, is `<`), or the file is not UTF-8 text or has no `GetInfo` function. |
 | 422 | `no_header` | The file has no `@updateURL` header, or its first one is not `https`. |
-| 422 | `header_mismatch` | The header names a different address from `source_url`. The two must be the same string. |
+| 422 | `header_mismatch` | The header names a different address from the one the hub read. The two must be the same string. |
 | 409 | `duplicate` | A listing already has this address. The answer carries it as `widget`, in the shape above, so Coilbox can link to it. |
 | 409 | `taken_down` | A listing with this address was taken down by a moderator. It cannot be added again. |
 

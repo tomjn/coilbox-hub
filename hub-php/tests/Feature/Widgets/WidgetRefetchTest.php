@@ -195,7 +195,7 @@ class WidgetRefetchTest extends ModerationTestCase
 
         $this->run_job();
 
-        $this->assertSame('The file has no GetInfo function, so it is not a widget.', $this->row()->fetch_error);
+        $this->assertSame('That address is a web page, not the widget file. Give the raw address of the widget file.', $this->row()->fetch_error);
         $this->assertSame('"v1"', $this->row()->etag);
     }
 
