@@ -178,7 +178,7 @@ To measure on the droplet, in `/srv/www/hub.coilbox.org/current`:
 
 ## Scheduled commands
 
-Laravel's scheduler, in `routes/console.php`, runs commands at set times. `deploy/hub-schedule.cron` runs `php artisan schedule:run` once a minute as `www-data`, and the scheduler starts whatever is due. Today that is `replays:data` every Monday at 04:00 UTC, which writes the files `/replays/data` links.
+Laravel's scheduler, in `routes/console.php`, runs commands at set times. `deploy/hub-schedule.cron` runs `php artisan schedule:run` once a minute as `www-data`, and the scheduler starts whatever is due. Today that is `widgets:fetch` every day at 03:00 UTC and `replays:data` every Monday at 04:00 UTC. Neither runs until the cron entry below is installed.
 
 ### Install the cron entry
 
@@ -186,9 +186,16 @@ Do this once, after the release that contains `deploy/hub-schedule.cron` has dep
 
 1. Copy it: `sudo cp /srv/www/hub.coilbox.org/current/deploy/hub-schedule.cron /etc/cron.d/hub-schedule`
 2. Make it owned by root and not group writable, or cron ignores it: `sudo chown root:root /etc/cron.d/hub-schedule && sudo chmod 644 /etc/cron.d/hub-schedule`
-3. In `/srv/www/hub.coilbox.org/current`, `php artisan schedule:list` shows `replays:data` and when it next runs.
+3. In `/srv/www/hub.coilbox.org/current`, `php artisan schedule:list` shows `widgets:fetch` and `replays:data` and when each next runs.
 
 A deploy does not copy the file. After a change to `deploy/hub-schedule.cron`, repeat steps 1 and 2. A change to the schedule in `routes/console.php` needs nothing, because each run reads `current`.
+
+### Widget listings
+
+`widgets:fetch` fetches every listed widget's source address again, so a listing shows a changed file, follows a moved address and says when the source cannot be reached. To fetch them now, without waiting for 03:00:
+
+1. `sudo -u www-data php artisan widgets:fetch --dry-run` says how many widgets it would fetch.
+2. `sudo -u www-data php artisan widgets:fetch` fetches them. It prints each one it could not read, and why.
 
 ### Replay data files
 
@@ -198,7 +205,7 @@ A deploy does not copy the file. After a change to `deploy/hub-schedule.cron`, r
 2. `sudo -u www-data php artisan replays:data` writes them, and prints each file's rows.
 3. `/replays/data` links the new set.
 
-If nothing appears on a Monday, `journalctl -u cron --since today | grep schedule:run` shows whether cron ran the scheduler, and `storage/logs/laravel-<date>.log` shows any error.
+If no set appears on a Monday, `journalctl -u cron --since today | grep schedule:run` shows whether cron ran the scheduler, and `storage/logs/laravel-<date>.log` shows any error.
 
 ## Game catalogue in MariaDB
 

@@ -618,3 +618,5 @@ Artisan::command('promotion:token', function () {
 
 // Run by `schedule:run` each minute, from deploy/hub-schedule.cron.
 Schedule::command('replays:data')->weeklyOn(1, '04:00')->withoutOverlapping();
+// Daily, so a widget that moved or went away shows within a day (#712).
+Schedule::command('widgets:fetch')->dailyAt('03:00')->withoutOverlapping();

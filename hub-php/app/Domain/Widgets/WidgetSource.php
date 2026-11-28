@@ -9,8 +9,8 @@ use Carbon\CarbonImmutable;
 
 /**
  * Fetches a widget's source address once and checks the file is a widget that
- * names that address (#711). It writes nothing, so a scheduled refetch can
- * call it too. The file itself is never kept.
+ * names that address (#711). It writes nothing, so {@see WidgetRefetch} calls
+ * it too. The file itself is never kept.
  */
 final class WidgetSource
 {
@@ -18,17 +18,24 @@ final class WidgetSource
 
     /**
      * What the file says, or why the hub refuses it. `reason` is one of the
-     * codes in `docs/widget-listings.md`.
+     * codes in `docs/widget-listings.md`. A `header_mismatch` also gives the
+     * address the file names, as `named`.
      *
-     * @return array{ok: true, sha256: string, size: int, etag: ?string, fetched_at: string, details: array{title: ?string, description: ?string, author: ?string, licence: ?string}}|array{ok: false, reason: string, message: string}
+     * With the ETag of a file that passed before, the server may answer that it
+     * has not changed. The answer is then `unchanged`, with nothing else read.
+     *
+     * @return array{ok: true, sha256: string, size: int, etag: ?string, fetched_at: string, details: array{title: ?string, description: ?string, author: ?string, licence: ?string}}|array{ok: true, unchanged: true, fetched_at: string}|array{ok: false, reason: string, message: string, named?: string}
      */
-    public function check(string $url): array
+    public function check(string $url, ?string $etag = null): array
     {
         if (! WidgetFile::isHttps($url)) {
             return self::refuse('not_https', 'The address must start with https://.');
         }
         $max = Container::MAX_CONTAINER_BYTES;
-        $fetched = $this->fetch->fetch($url, 'text/plain, */*', $max, null, true);
+        $fetched = $this->fetch->fetch($url, 'text/plain, */*', $max, null, true, $etag === null ? [] : ['If-None-Match' => $etag]);
+        if ($etag !== null && $fetched->failure === Fetched::STATUS && $fetched->status === 304) {
+            return ['ok' => true, 'unchanged' => true, 'fetched_at' => self::now()];
+        }
         if ($fetched->failure !== null) {
             return self::failed($fetched, $url);
         }
@@ -50,7 +57,7 @@ final class WidgetSource
                 : 'The file\'s first @updateURL line names '.$named.', which is not https.');
         }
         if ($named !== $url) {
-            return self::refuse('header_mismatch', 'The file\'s @updateURL line names '.$named.', not this address.');
+            return self::refuse('header_mismatch', 'The file\'s @updateURL line names '.$named.', not this address.') + ['named' => $named];
         }
 
         return [
@@ -58,9 +65,14 @@ final class WidgetSource
             'sha256' => hash('sha256', $body),
             'size' => strlen($body),
             'etag' => $reply->header('etag'),
-            'fetched_at' => CarbonImmutable::now('UTC')->format('Y-m-d H:i:s.u'),
+            'fetched_at' => self::now(),
             'details' => WidgetFile::details($body),
         ];
+    }
+
+    private static function now(): string
+    {
+        return CarbonImmutable::now('UTC')->format('Y-m-d H:i:s.u');
     }
 
     /** @return array{ok: false, reason: string, message: string} */

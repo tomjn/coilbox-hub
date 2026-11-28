@@ -123,6 +123,23 @@ final class Widgets
         ];
     }
 
+    /**
+     * When fetches of a listing's address began failing, as the row holds it,
+     * or null when the last one was good. An error older than the last good
+     * fetch is history, not the state of the source.
+     */
+    public static function failingSince(object $row): ?string
+    {
+        if ($row->fetch_error === null || $row->fetch_error_at === null) {
+            return null;
+        }
+        if ($row->fetched_at !== null && CarbonImmutable::parse((string) $row->fetch_error_at, 'UTC') < CarbonImmutable::parse((string) $row->fetched_at, 'UTC')) {
+            return null;
+        }
+
+        return (string) $row->fetch_error_at;
+    }
+
     private static function listed(): Builder
     {
         return DB::table('widget')->where('state', 'listed');
@@ -148,9 +165,6 @@ final class Widgets
             ];
         }
         $time = fn ($value) => $value === null ? null : CarbonImmutable::parse((string) $value, 'UTC')->utc()->format('Y-m-d\TH:i:s\Z');
-        // An error older than the last good fetch is history, not the state of the source.
-        $failing = fn ($row) => $row->fetch_error !== null && $row->fetch_error_at !== null
-            && ($row->fetched_at === null || CarbonImmutable::parse((string) $row->fetch_error_at, 'UTC') >= CarbonImmutable::parse((string) $row->fetched_at, 'UTC'));
 
         return array_map(fn ($row) => [
             'id' => (string) $row->id,
@@ -165,7 +179,7 @@ final class Widgets
             'fetched_at' => $time($row->fetched_at),
             'fetch_error' => $row->fetch_error,
             'fetch_error_at' => $time($row->fetch_error_at),
-            'unreachable_since' => $failing($row) ? $time($row->fetch_error_at) : null,
+            'unreachable_since' => $time(self::failingSince($row)),
             'image_url' => $row->image_path !== null && $row->image_hash !== null && $row->image_staged_tier === 'bucket'
                 ? self::IMAGE_PREFIX.rawurlencode((string) $row->id).'/'.$row->image_hash : null,
             'owner_user_id' => $row->owner_user_id,
