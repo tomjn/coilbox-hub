@@ -23,7 +23,7 @@ final class Listings
     public static function newest(): array
     {
         return HubCache::remember('gallery:newest', [HubCache::ITEMS, HubCache::ASSETS], HubCache::HOURS, function () {
-            if (! Supabase::configured()) {
+            if (! Supabase::readable()) {
                 return ['items' => [], ...self::NO_CARDS];
             }
             $supabase = Supabase::anon();
@@ -42,7 +42,7 @@ final class Listings
     public static function featured(): array
     {
         return HubCache::remember('gallery:featured', [HubCache::ITEMS, HubCache::ASSETS], HubCache::HOURS, function () {
-            if (! Supabase::configured()) {
+            if (! Supabase::readable()) {
                 return ['items' => [], ...self::NO_CARDS];
             }
             $supabase = Supabase::anon();
@@ -64,7 +64,7 @@ final class Listings
         $key = 'gallery:page:'.json_encode($filters->toArray());
 
         return HubCache::remember($key, [HubCache::ITEMS, HubCache::ASSETS], HubCache::HOURS, function () use ($filters) {
-            if (! Supabase::configured()) {
+            if (! Supabase::readable()) {
                 return ['items' => [], 'count' => 0, 'error' => null, ...self::NO_CARDS];
             }
             $supabase = Supabase::anon();
@@ -105,7 +105,7 @@ final class Listings
     private static function itemFacets(): array
     {
         return HubCache::remember('gallery:facets', [HubCache::ITEMS], HubCache::HOURS, function () {
-            if (! Supabase::configured()) {
+            if (! Supabase::readable()) {
                 return ['games' => [], 'maps' => []];
             }
             try {
@@ -152,7 +152,7 @@ final class Listings
     public static function accountName(string $userId): ?string
     {
         return HubCache::remember('gallery:account:'.$userId, [HubCache::ITEMS], HubCache::HOURS, function () use ($userId) {
-            return Supabase::configured() ? Author::displayName(Supabase::anon(), $userId) : null;
+            return Supabase::readable() ? Author::displayName(Supabase::anon(), $userId) : null;
         });
     }
 }

@@ -18,7 +18,7 @@ class ProfileController extends Controller
     public function show(string $id): Response|RedirectResponse
     {
         $accountId = Contributions::parseAccountId($id)
-            ?? (Supabase::configured() ? Author::idForName(Supabase::anon(), $id) : null);
+            ?? (Supabase::readable() ? Author::idForName(Supabase::anon(), $id) : null);
         $contributions = $accountId !== null ? Contributions::cached($accountId) : null;
         if ($contributions === null) {
             return response()->view('gallery.not-found', ['title' => 'Page not found'], 404);
