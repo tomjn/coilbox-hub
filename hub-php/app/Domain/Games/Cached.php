@@ -25,7 +25,7 @@ final class Cached
     public static function gamesListing(): array
     {
         return self::remember('games:listing', [HubCache::GAMES, HubCache::DOWNLOADS], function () {
-            if (! Supabase::configured()) {
+            if (! Supabase::readable()) {
                 return ['games' => [], 'error' => null];
             }
 
@@ -37,7 +37,7 @@ final class Cached
     public static function gameSides(array $shortnames): array
     {
         return self::remember('games:sides:'.implode(',', $shortnames), [HubCache::GAMES, HubCache::ASSETS], function () use ($shortnames) {
-            if (! Supabase::configured()) {
+            if (! Supabase::readable()) {
                 return [];
             }
 
@@ -50,7 +50,7 @@ final class Cached
     {
         // v4: downloads gained the hub mirrors' copies. Bump when the shape changes, so a deploy does not serve week old entries without them.
         return self::remember('games:page:v4:'.$shortname, [HubCache::GAMES, HubCache::DOWNLOADS], function () use ($shortname) {
-            if (! Supabase::configured()) {
+            if (! Supabase::readable()) {
                 return null;
             }
 
@@ -62,7 +62,7 @@ final class Cached
     public static function gameReleases(string $shortname): array
     {
         return self::remember('games:releases:'.$shortname, [HubCache::GAMES], function () use ($shortname) {
-            if (! Supabase::configured()) {
+            if (! Supabase::readable()) {
                 return [];
             }
 
@@ -81,7 +81,7 @@ final class Cached
     public static function unitGrid(string $shortname, array $filters): array
     {
         return self::remember('games:grid:'.$shortname.':'.json_encode($filters), [HubCache::GAMES, HubCache::ASSETS], function () use ($shortname, $filters) {
-            if (! Supabase::configured()) {
+            if (! Supabase::readable()) {
                 return ['units' => [], 'count' => 0, 'error' => null];
             }
             $supabase = Supabase::anon();
@@ -104,7 +104,7 @@ final class Cached
     public static function retiredUnitsHeld(string $shortname): bool
     {
         return self::remember('games:retired:'.$shortname, [HubCache::GAMES], function () use ($shortname) {
-            return Supabase::configured() && Units::hasRetiredUnits(Supabase::anon(), $shortname);
+            return Supabase::readable() && Units::hasRetiredUnits(Supabase::anon(), $shortname);
         });
     }
 
@@ -120,7 +120,7 @@ final class Cached
         $key = 'games:unit:'.$shortname.':'.$unitName.':'.($version ?? '');
 
         return self::remember($key, [HubCache::GAMES, HubCache::ASSETS, HubCache::unit($shortname, $unitName)], function () use ($shortname, $unitName, $version) {
-            if (! Supabase::configured()) {
+            if (! Supabase::readable()) {
                 return null;
             }
             $supabase = Supabase::anon();
@@ -170,7 +170,7 @@ final class Cached
     public static function unitCatalog(string $shortname): ?array
     {
         return self::rememberRead('games:catalog:'.$shortname, [HubCache::GAMES], function () use ($shortname) {
-            return Supabase::configured() ? Units::unitCatalog(Supabase::anon(), $shortname) : [];
+            return Supabase::readable() ? Units::unitCatalog(Supabase::anon(), $shortname) : [];
         });
     }
 
@@ -178,7 +178,7 @@ final class Cached
     public static function releaseCatalog(string $shortname, string $version): ?array
     {
         return self::rememberRead('games:release-catalog:'.json_encode([$shortname, $version]), [HubCache::GAMES], function () use ($shortname, $version) {
-            return Supabase::configured() ? Units::releaseCatalog(Supabase::anon(), $shortname, $version) : [];
+            return Supabase::readable() ? Units::releaseCatalog(Supabase::anon(), $shortname, $version) : [];
         });
     }
 
@@ -186,7 +186,7 @@ final class Cached
     public static function unitPictures(string $shortname): ?array
     {
         return self::rememberRead('games:unit-pictures:'.$shortname, [HubCache::GAMES, HubCache::ASSETS], function () use ($shortname) {
-            return Supabase::configured() ? AssetResolver::fetchGameUnitPictures(Supabase::anon(), $shortname) : [];
+            return Supabase::readable() ? AssetResolver::fetchGameUnitPictures(Supabase::anon(), $shortname) : [];
         });
     }
 
@@ -194,7 +194,7 @@ final class Cached
     public static function unitCompare(string $shortname, string $unitName, string $leftVersion, string $rightVersion): ?array
     {
         return self::remember('games:compare:'.json_encode([$shortname, $unitName, $leftVersion, $rightVersion]), [HubCache::GAMES], function () use ($shortname, $unitName, $leftVersion, $rightVersion) {
-            return Supabase::configured() ? Units::loadUnitComparison(Supabase::anon(), $shortname, $unitName, $leftVersion, $rightVersion) : null;
+            return Supabase::readable() ? Units::loadUnitComparison(Supabase::anon(), $shortname, $unitName, $leftVersion, $rightVersion) : null;
         });
     }
 
@@ -207,7 +207,7 @@ final class Cached
     public static function unitPair(string $shortname, string $nameA, string $nameB): ?array
     {
         return self::remember('games:pair:'.json_encode([$shortname, $nameA, $nameB]), [HubCache::GAMES, HubCache::ASSETS], function () use ($shortname, $nameA, $nameB) {
-            if (! Supabase::configured()) {
+            if (! Supabase::readable()) {
                 return null;
             }
             $supabase = Supabase::anon();
@@ -228,7 +228,7 @@ final class Cached
     public static function releaseChanges(string $shortname, string $from, string $to): ?array
     {
         return self::remember('games:changes:'.json_encode([$shortname, $from, $to]), [HubCache::GAMES], function () use ($shortname, $from, $to) {
-            return Supabase::configured() ? Changes::loadReleaseChanges(Supabase::anon(), $shortname, $from, $to) : null;
+            return Supabase::readable() ? Changes::loadReleaseChanges(Supabase::anon(), $shortname, $from, $to) : null;
         });
     }
 
@@ -236,7 +236,7 @@ final class Cached
     public static function gameFactions(string $shortname): array
     {
         return self::remember('games:factions:'.$shortname, [HubCache::GAMES], function () use ($shortname) {
-            return Supabase::configured() ? Units::gameFactions(Supabase::anon(), $shortname) : [];
+            return Supabase::readable() ? Units::gameFactions(Supabase::anon(), $shortname) : [];
         });
     }
 
@@ -244,7 +244,7 @@ final class Cached
     public static function unitNameLabels(string $shortname): array
     {
         return self::remember('games:labels:'.$shortname, [HubCache::GAMES], function () use ($shortname) {
-            return Supabase::configured() ? Units::unitNameLabels(Supabase::anon(), $shortname) : [];
+            return Supabase::readable() ? Units::unitNameLabels(Supabase::anon(), $shortname) : [];
         });
     }
 
@@ -252,7 +252,7 @@ final class Cached
     public static function unitRoles(string $shortname): array
     {
         return self::remember('games:roles:'.$shortname, [HubCache::GAMES], function () use ($shortname) {
-            return Supabase::configured() ? Units::unitRoles(Supabase::anon(), $shortname) : [];
+            return Supabase::readable() ? Units::unitRoles(Supabase::anon(), $shortname) : [];
         });
     }
 
@@ -260,7 +260,7 @@ final class Cached
     public static function treeUnitPictures(string $shortname, array $unitNames): array
     {
         return self::remember('games:treepics:'.$shortname.':'.sha1(json_encode($unitNames)), [HubCache::GAMES, HubCache::ASSETS], function () use ($shortname, $unitNames) {
-            if (! Supabase::configured()) {
+            if (! Supabase::readable()) {
                 return [];
             }
 
@@ -275,7 +275,7 @@ final class Cached
     public static function tree(string $shortname, ?string $version = null, ?string $factionKey = null): ?array
     {
         return self::remember('games:tree:'.json_encode([$shortname, $version, $factionKey]), [HubCache::GAMES], function () use ($shortname, $version, $factionKey) {
-            return Supabase::configured() ? Tree::loadTree(Supabase::anon(), $shortname, $version, $factionKey) : null;
+            return Supabase::readable() ? Tree::loadTree(Supabase::anon(), $shortname, $version, $factionKey) : null;
         });
     }
 

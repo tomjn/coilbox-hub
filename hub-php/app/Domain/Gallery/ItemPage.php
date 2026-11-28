@@ -39,7 +39,7 @@ final class ItemPage
     public static function public(string $id): ?array
     {
         $view = HubCache::remember('item:'.$id, [HubCache::ITEMS, HubCache::item($id), HubCache::ASSETS, HubCache::MAPS], HubCache::HOURS, function () use ($id) {
-            if (! Supabase::configured()) {
+            if (! Supabase::readable()) {
                 return null;
             }
             $supabase = Supabase::anon();

@@ -2,6 +2,7 @@
 
 namespace App\Supabase;
 
+use App\Supabase\Local\SignInStore;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 
@@ -11,9 +12,19 @@ use Illuminate\Support\Facades\Http;
  */
 class Supabase
 {
+    /** Whether the Supabase project is set, as sign in through Supabase needs. */
     public static function configured(): bool
     {
         return self::url() !== '' && config('hub.supabase.publishable_key') !== '';
+    }
+
+    /**
+     * Whether the hub can read its data: from Supabase, or with every area in
+     * MariaDB, as on a developer's machine with no Supabase set (#723).
+     */
+    public static function readable(): bool
+    {
+        return self::configured() || self::allLocal();
     }
 
     public static function anon(): Client
@@ -40,7 +51,7 @@ class Supabase
     public static function admin(): Client
     {
         $key = (string) config('hub.supabase.service_role_key');
-        if ($key === '') {
+        if ($key === '' && ! self::allLocal()) {
             throw new SupabaseException('SUPABASE_SERVICE_ROLE_KEY is not set', 500, 'CONFIG');
         }
 
@@ -73,6 +84,18 @@ class Supabase
         $user = $response->json();
 
         return is_array($user) && isset($user['id']) ? $user : null;
+    }
+
+    /** Every area the hub reads is in MariaDB, so the clients never reach Supabase for them. */
+    private static function allLocal(): bool
+    {
+        foreach (SignInStore::NEEDS as $store) {
+            if (! $store::local()) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public static function url(): string

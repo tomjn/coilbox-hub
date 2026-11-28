@@ -9,7 +9,11 @@ use Illuminate\Support\Facades\DB;
  * Which database holds one area: `supabase` until its copy, `frozen` while the
  * copy runs, then `mariadb`. The state is a row in `data_move`, so a copy
  * command switches every server process at once and no config reload is
- * needed. A config value fixes the state instead, for tests and local runs.
+ * needed. A config value fixes the state instead, for tests.
+ *
+ * An area with no row is in Supabase, so a copy command knows it has work
+ * to do, except with `APP_ENV=local`. A hub on a developer's machine keeps
+ * every area in MariaDB and never needs Supabase (#723).
  */
 abstract class DataMove
 {
@@ -55,7 +59,7 @@ abstract class DataMove
             throw new LocalException('Could not tell which database holds the '.static::area().': '.$e->getMessage(), 503, null);
         }
 
-        return is_string($state) ? $state : self::SUPABASE;
+        return is_string($state) ? $state : (app()->environment('local') ? self::MARIADB : self::SUPABASE);
     }
 
     /** The state the config fixes, overriding `data_move`, or null when `data_move` decides. */

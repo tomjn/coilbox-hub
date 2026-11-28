@@ -16,7 +16,20 @@ Each move has a row in the `data_move` table and a pair of commands, such as `ma
 
 To go back, switch in this order: sign in (`users:store supabase`), items, mirrors, maps, then games. Each `*:store supabase` command refuses while a move that depends on it is still in MariaDB.
 
-Locally, `scripts/local-services.sh up mariadb` starts MariaDB on port 3307, and `deploy/env.example` points at it. Tests run on SQLite in memory locally and on MariaDB in CI, so write queries both accept.
+Tests run on SQLite in memory locally and on MariaDB in CI, so write queries both accept.
+
+## Running the hub on your machine
+
+A local hub needs no Supabase (#723). With `APP_ENV=local`, an area with no `data_move` row is in MariaDB, so a new database has every area there. Anywhere else an area with no row is still in Supabase, which the `*:copy` commands and their tests rely on. Production has a `mariadb` row for every area, so the local default does not reach it.
+
+1. Run `scripts/local-services.sh up mariadb`. It starts MariaDB on port 3307, with database, user and password all `hub`.
+2. In `hub-php`, copy `deploy/env.example` to `.env` and run `php artisan key:generate`. Leave the `SUPABASE_*` and `*_CLIENT_*` values empty, and leave the `HUB_*_STORE` values unset.
+3. Run `php artisan migrate`, then `php artisan db:seed` for three made up games, one with a logo. The seeder refuses outside `APP_ENV=local`. If this checkout ran the hub against other data before, run `php artisan cache:clear` too, because the file cache keeps the old pages.
+4. Run `bun install` and `bun run build` if `public/build` is missing.
+5. Run `scripts/local-services.sh up dev` and open `http://localhost:8100`.
+6. Sign in on `/sign-in` with the local sign in form. Any name works, and the same name gives the same account. The form and `POST /auth/local` exist only with `APP_ENV=local`, and only answer a browser on the same machine.
+
+`scripts/local-services.sh up` with no argument starts MariaDB and the dev server, not Supabase. Pages ask `Supabase::readable()` before reading data, which is true when Supabase is set or every area is in MariaDB. `Supabase::configured()` is only for sign in through Supabase.
 
 ## The behaviour you must keep
 
@@ -26,7 +39,7 @@ The `/api/v1` responses are a contract with the Coilbox desktop app. A field ren
 
 ## Running things
 
-- The lead session starts and stops local services with `scripts/local-services.sh up` and `down`. `up dev` runs this app at `http://localhost:8100`, `up mariadb` starts MariaDB on port 3307 and `up supabase` starts local Supabase. Other sessions do not start, stop or restart them, and do not run `php artisan serve` themselves.
+- The lead session starts and stops local services with `scripts/local-services.sh up` and `down`. `up dev` runs this app at `http://localhost:8100`, `up mariadb` starts MariaDB on port 3307 and `up supabase` starts local Supabase, which a local hub no longer needs. Other sessions do not start, stop or restart them, and do not run `php artisan serve` themselves.
 - `php artisan test` runs the tests. Tests fake Supabase with `Http::fake()` and never call the network.
 - `bun run build` rebuilds the CSS after adding Tailwind classes in new files.
 - Run `vendor/bin/pint` only on your own files, with their paths or `--dirty`. Over the whole folder it reformats dozens of unrelated files. On `app/Supabase/Local/MirrorFunctions.php` it also rewrites unrelated imports, so revert those hunks.
