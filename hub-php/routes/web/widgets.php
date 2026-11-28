@@ -1,10 +1,13 @@
 <?php
 
+use App\Domain\Widgets\Widgets;
 use App\Http\Controllers\Widgets\WidgetAddController;
 use App\Http\Controllers\Widgets\WidgetEditController;
 use App\Http\Controllers\Widgets\WidgetsController;
 use Illuminate\Support\Facades\Route;
 
+// The gallery is where widgets are listed. Temporary, so this address can still become a page.
+Route::get('/widgets', fn () => redirect('/gallery?kind='.Widgets::KIND));
 Route::get('/widgets/new', [WidgetAddController::class, 'show']);
 Route::post('/widgets/new', [WidgetAddController::class, 'check']);
 Route::post('/widgets', [WidgetAddController::class, 'save']);
