@@ -24,10 +24,11 @@
         @if ($draft === null)
             <form method="post" action="/widgets/new" class="flex flex-col gap-4">
                 @csrf
-                <label class="flex flex-col gap-1.5 text-sm">
-                    <span class="text-neutral-400">The widget file's address</span>
-                    <input name="source_url" type="url" required maxlength="{{ $maxUrl }}" value="{{ $sourceUrl }}" placeholder="https://gist.githubusercontent.com/you/.../raw/my_widget.lua" autocomplete="off" spellcheck="false" class="{{ Ui::FIELD }} font-mono">
-                </label>
+                <div class="flex flex-col gap-1.5 text-sm">
+                    <label for="source-url" class="text-neutral-400">The widget file's address</label>
+                    <input id="source-url" name="source_url" type="url" required maxlength="{{ $maxUrl }}" value="{{ $sourceUrl }}" placeholder="https://gist.githubusercontent.com/you/.../raw/my_widget.lua" autocomplete="off" spellcheck="false" aria-describedby="source-url-hint" class="{{ Ui::FIELD }} font-mono">
+                    <span id="source-url-hint" class="text-neutral-400">The raw file address. A gist page or a GitHub file page works too.</span>
+                </div>
                 <x-widgets.game-picker :games="$games" :picked="$picked" />
                 <div>
                     <button type="submit" class="{{ Ui::button('primary') }}">Check the file</button>
@@ -35,7 +36,7 @@
             </form>
         @else
             <dl class="flex flex-col gap-1 text-sm">
-                <dt class="text-neutral-400">Address</dt>
+                <dt class="text-neutral-400">File address</dt>
                 <dd class="break-all font-mono text-neutral-200">{{ $draft['source_url'] }}</dd>
                 @if ($draft['games'] !== [])
                     <dt class="mt-2 text-neutral-400">Made for</dt>

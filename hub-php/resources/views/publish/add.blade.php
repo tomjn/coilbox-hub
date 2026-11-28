@@ -48,8 +48,8 @@
         <pre class="overflow-x-auto rounded-md border border-neutral-800 bg-card p-3 font-mono text-sm text-neutral-100"><code>-- @updateURL https://example.com/my_widget.lua</code></pre>
         <ol class="flex list-decimal flex-col gap-2 pl-6 text-neutral-300">
             <li>Open <a class="{{ $link }}" href="/widgets/new">the Add a widget form</a> and sign in if it asks.</li>
-            <li>Give the file&rsquo;s <code class="font-mono text-neutral-100">https://</code> address, whose first <code class="font-mono text-neutral-100">-- @updateURL</code> line names that same address, and press Check the file.</li>
-            <li>Check the details the hub found: the title, description, author and licence from the widget&rsquo;s GetInfo. Correct any that are wrong, then press Add the widget.</li>
+            <li>Give the file&rsquo;s <code class="font-mono text-neutral-100">https://</code> address and press Check the file. A gist page or a GitHub file page works too, and the hub finds the raw file address behind it. The file&rsquo;s <code class="font-mono text-neutral-100">-- @updateURL</code> line must name that raw address.</li>
+            <li>Check the file address and the details the hub found: the title, description, author and licence from the widget&rsquo;s GetInfo. Correct any that are wrong, then press Add the widget.</li>
         </ol>
         <p class="text-neutral-300">Adding a listing does not make you its owner. If you wrote the widget, open its page, open &ldquo;Ask to own this widget&rdquo;, say who you are, then press Send the request. A moderator checks it.</p>
     </section>
