@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Starts and stops the local Supabase stack, the hub's MariaDB and the PHP hub's dev server.
+# Starts and stops the hub's MariaDB, the PHP hub's dev server and the local Supabase stack.
+# `up` with no argument starts MariaDB and the dev server. A local hub keeps
+# everything in MariaDB (#723), so Supabase starts only with `up supabase`.
 # `down` only stops what `up` started, so it is safe to run when unsure.
 set -euo pipefail
 
@@ -191,7 +193,7 @@ wants() { [ "$target" = all ] || [ "$target" = "$1" ]; }
 mkdir -p "$STATE"
 case "$command" in
   up)
-    if wants supabase; then up_supabase; fi
+    if [ "$target" = supabase ]; then up_supabase; fi
     if wants mariadb; then up_mariadb; fi
     if wants dev; then up_dev; fi
     ;;

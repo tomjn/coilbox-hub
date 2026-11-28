@@ -25,7 +25,7 @@ Local Supabase, the hub's MariaDB and the PHP hub's dev server stay running afte
 4. Only the lead session starts services. A subagent that needs them asks the lead, or uses what is already running.
 5. Do not hand work back with services still running unless the owner asked to use them. If they did, say so in the final message.
 
-`up` starts Supabase without Studio, the mail catcher, realtime, edge functions and analytics, because the hub uses none of them. If the owner wants Studio, they run `supabase start` in their own terminal.
+`up` with no argument starts MariaDB and the dev server. A local hub needs no Supabase (#723), so only `up supabase` starts it, without Studio, the mail catcher, realtime, edge functions and analytics, because the hub uses none of them. If the owner wants Studio, they run `supabase start` in their own terminal.
 
 A `SessionEnd` hook runs `down` as a fallback when no other Claude session is open in this checkout. It writes what it did to `.local-services/session-end.log`.
 
