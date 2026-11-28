@@ -37,15 +37,7 @@
                     <span class="text-neutral-400">Author</span>
                     <input name="author" required maxlength="{{ $max['author'] }}" value="{{ $values['author'] }}" autocomplete="off" class="{{ Ui::FIELD }}">
                 </label>
-                <fieldset class="flex flex-col gap-2 text-sm">
-                    <legend class="mb-1.5 text-neutral-400">Games it is for</legend>
-                    @foreach ($games as $game)
-                        <label class="flex items-center gap-2">
-                            <input type="checkbox" name="games[]" value="{{ $game['shortname'] }}" @checked(in_array($game['shortname'], $picked, true)) class="size-4">
-                            {{ $game['name'] }}
-                        </label>
-                    @endforeach
-                </fieldset>
+                <x-widgets.game-picker :games="$games" :picked="$picked" later="You can add it here once the game is on the hub." />
                 <div>
                     <button type="submit" class="{{ Ui::button('primary') }}">Save the listing</button>
                 </div>

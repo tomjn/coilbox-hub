@@ -107,6 +107,21 @@ class WidgetAddTest extends ModerationTestCase
         $this->getJson('/api/v1/widgets/'.$id)->assertOk()->assertJsonPath('title', 'Unit stats');
     }
 
+    public function test_the_api_adds_a_listing_with_missing_or_empty_games(): void
+    {
+        $this->serve(self::SOURCE, self::widgetFile());
+        $other = 'https://widgets.example/clock.lua';
+        $this->serve($other, self::widgetFile($other));
+
+        $body = ['source_url' => self::SOURCE, 'title' => 'Unit stats', 'author' => 'Someone'];
+        $created = $this->call('POST', '/api/v1/widgets', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer access', 'CONTENT_TYPE' => 'application/json'], json_encode($body))
+            ->assertCreated()->assertJsonPath('games', []);
+        $this->submit(['source_url' => $other, 'games' => []])->assertCreated()->assertJsonPath('games', []);
+
+        $this->assertSame(0, DB::table('widget_game')->count());
+        $this->getJson('/api/v1/widgets/'.$created->json('id'))->assertOk()->assertJsonPath('games', []);
+    }
+
     public function test_the_api_needs_a_signed_in_hub_session(): void
     {
         $this->call('POST', '/api/v1/widgets', [], [], [], ['CONTENT_TYPE' => 'application/json'], '{}')->assertUnauthorized();
@@ -235,7 +250,7 @@ class WidgetAddTest extends ModerationTestCase
     public function test_the_api_checks_games_and_details_before_fetching(): void
     {
         $this->submit(['games' => ['nope']])->assertStatus(422)->assertJsonPath('reason', 'unknown_game');
-        $this->submit(['games' => []])->assertStatus(400)->assertJsonPath('reason', 'invalid');
+        $this->submit(['games' => ['byar', 42]])->assertStatus(400)->assertJsonPath('reason', 'invalid');
         $this->submit(['games' => 'byar'])->assertStatus(400);
         $this->submit(['title' => '  '])->assertStatus(400)->assertJsonPath('error', "Give the widget's title.");
         $this->submit(['author' => null])->assertStatus(400);
@@ -265,6 +280,7 @@ class WidgetAddTest extends ModerationTestCase
         $this->signedIn()->get('/widgets/new')->assertOk()->assertSee('Add a widget')->assertSee('Zero-K')->assertSee('name="games[]"', false);
         $this->signedIn()->post('/widgets/new', ['source_url' => self::SOURCE, 'games' => ['zk']])->assertRedirect('/widgets/new');
         $this->get('/widgets/new')->assertOk()
+            ->assertSee('Made for')
             ->assertSee('Zero-K')
             ->assertSee('value="Unit stats"', false)
             ->assertSee('Shows unit stats on hover')
@@ -282,6 +298,37 @@ class WidgetAddTest extends ModerationTestCase
         // Fetched once, at the first step.
         $this->assertCount(1, $this->network->connections);
         $this->get('/widget/'.$row->id)->assertOk()->assertSee('Unit stats, fixed');
+    }
+
+    public function test_the_form_asks_about_games_only_inside_a_closed_section(): void
+    {
+        $this->signedIn()->get('/widgets/new')->assertOk()
+            ->assertSeeInOrder(['<details', '<summary', 'Does this widget need a specific game?', '</summary>', 'name="games[]"', '</details>'], false)
+            ->assertDontSee('<details open', false)
+            ->assertSee('Check the file')
+            ->assertDontSee('Read the widget')
+            ->assertDontSee('Games it is for')
+            ->assertDontSee('at least one game');
+    }
+
+    public function test_the_form_adds_a_widget_with_no_game(): void
+    {
+        $this->serve(self::SOURCE, self::widgetFile());
+
+        $this->signedIn()->post('/widgets/new', ['source_url' => self::SOURCE])->assertRedirect('/widgets/new');
+        $this->get('/widgets/new')->assertOk()->assertSee('value="Unit stats"', false)->assertDontSee('Made for')->assertSee('Add the widget');
+        $this->post('/widgets', ['title' => 'Unit stats', 'author' => 'Someone']);
+
+        $row = $this->listed();
+        $this->assertNotNull($row);
+        $this->assertSame(0, DB::table('widget_game')->count());
+        $this->get('/widget/'.$row->id)->assertOk()->assertDontSee('Made for')->assertDontSee('Zero-K');
+    }
+
+    public function test_a_refused_check_keeps_the_picked_games_open(): void
+    {
+        $this->signedIn()->post('/widgets/new', ['source_url' => 'http://widgets.example/unit_stats.lua', 'games' => ['zk']]);
+        $this->get('/widgets/new')->assertOk()->assertSee('<details open', false)->assertSee('value="zk" checked', false);
     }
 
     public function test_the_form_shows_why_an_address_is_refused(): void

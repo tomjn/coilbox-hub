@@ -210,16 +210,29 @@ class WidgetOwnershipTest extends ModerationTestCase
         $this->as(self::AUTHOR)->get('/widget/'.self::WIDGET.'/edit')->assertSee('Listing saved.');
     }
 
-    public function test_an_edit_needs_a_title_and_a_game(): void
+    public function test_an_edit_needs_a_title_and_known_games(): void
     {
         $this->ownedBy(self::AUTHOR);
         $this->as(self::AUTHOR)->post('/widget/'.self::WIDGET.'/edit', ['title' => '', 'author' => 'X', 'games' => ['byar']]);
         $this->as(self::AUTHOR)->get('/widget/'.self::WIDGET.'/edit')->assertSee('Give the widget&#039;s title.', false);
-        $this->as(self::AUTHOR)->post('/widget/'.self::WIDGET.'/edit', ['title' => 'T', 'author' => 'X']);
         $this->as(self::AUTHOR)->post('/widget/'.self::WIDGET.'/edit', ['title' => 'T', 'author' => 'X', 'games' => ['nope']]);
 
         $this->assertSame('Unit stats', $this->row()->title);
         $this->assertSame([self::BAR], DB::table('widget_game')->where('widget_id', self::WIDGET)->pluck('game_id')->all());
+    }
+
+    public function test_an_edit_with_no_games_says_the_widget_is_for_no_particular_game(): void
+    {
+        $this->ownedBy(self::AUTHOR);
+        $this->as(self::AUTHOR)->get('/widget/'.self::WIDGET.'/edit')
+            ->assertSee('Does this widget need a specific game?')
+            ->assertSee('<details open', false);
+        $this->as(self::AUTHOR)->post('/widget/'.self::WIDGET.'/edit', ['title' => 'T', 'author' => 'X'])
+            ->assertRedirect('/widget/'.self::WIDGET.'/edit');
+
+        $this->assertSame(0, DB::table('widget_game')->where('widget_id', self::WIDGET)->count());
+        $this->as(self::AUTHOR)->get('/widget/'.self::WIDGET.'/edit')->assertSee('Listing saved.')->assertDontSee('<details open', false);
+        $this->as(self::AUTHOR)->get('/widget/'.self::WIDGET)->assertDontSee('Made for');
     }
 
     public function test_a_moderator_can_edit_any_listing(): void

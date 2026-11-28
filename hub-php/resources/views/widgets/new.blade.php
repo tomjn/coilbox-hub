@@ -28,29 +28,21 @@
                     <span class="text-neutral-400">The widget file's address</span>
                     <input name="source_url" type="url" required maxlength="{{ $maxUrl }}" value="{{ $sourceUrl }}" placeholder="https://gist.githubusercontent.com/you/.../raw/my_widget.lua" autocomplete="off" spellcheck="false" class="{{ Ui::FIELD }} font-mono">
                 </label>
-                <fieldset class="flex flex-col gap-2 text-sm">
-                    <legend class="mb-1.5 text-neutral-400">Games it is for</legend>
-                    @forelse ($games as $game)
-                        <label class="flex items-center gap-2">
-                            <input type="checkbox" name="games[]" value="{{ $game['shortname'] }}" @checked(in_array($game['shortname'], $picked, true)) class="size-4">
-                            {{ $game['name'] }}
-                        </label>
-                    @empty
-                        <p class="text-neutral-400">The hub has no games yet.</p>
-                    @endforelse
-                </fieldset>
+                <x-widgets.game-picker :games="$games" :picked="$picked" />
                 <div>
-                    <button type="submit" class="{{ Ui::button('primary') }}">Read the widget</button>
+                    <button type="submit" class="{{ Ui::button('primary') }}">Check the file</button>
                 </div>
             </form>
         @else
             <dl class="flex flex-col gap-1 text-sm">
                 <dt class="text-neutral-400">Address</dt>
                 <dd class="break-all font-mono text-neutral-200">{{ $draft['source_url'] }}</dd>
-                <dt class="mt-2 text-neutral-400">Games</dt>
-                <dd class="text-neutral-200">{{ implode(', ', array_column(array_filter($games, fn ($g) => in_array($g['shortname'], $draft['games'], true)), 'name')) }}</dd>
+                @if ($draft['games'] !== [])
+                    <dt class="mt-2 text-neutral-400">Made for</dt>
+                    <dd class="text-neutral-200">{{ implode(', ', array_column(array_filter($games, fn ($g) => in_array($g['shortname'], $draft['games'], true)), 'name')) }}</dd>
+                @endif
             </dl>
-            <p class="text-sm text-neutral-400">The hub filled in what it could find in the widget's GetInfo. Check each field, then save.</p>
+            <p class="text-sm text-neutral-400">The hub filled in what it could find in the widget's GetInfo. Check each field, then add the widget to the hub.</p>
             <form method="post" action="/widgets" class="flex flex-col gap-4">
                 @csrf
                 <label class="flex flex-col gap-1.5 text-sm">
@@ -70,7 +62,7 @@
                     <input name="licence" maxlength="{{ $max['licence'] }}" value="{{ $values['licence'] }}" autocomplete="off" placeholder="GPL-2.0-or-later" class="{{ Ui::FIELD }}">
                 </label>
                 <div class="flex flex-wrap items-center gap-4">
-                    <button type="submit" class="{{ Ui::button('primary') }}">Save the listing</button>
+                    <button type="submit" class="{{ Ui::button('primary') }}">Add the widget</button>
                     <a class="text-sm {{ $link }}" href="/widgets/new?again=1">Use a different address</a>
                 </div>
             </form>
