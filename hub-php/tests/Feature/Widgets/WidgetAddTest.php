@@ -303,4 +303,15 @@ class WidgetAddTest extends ModerationTestCase
     {
         $this->get('/gallery')->assertOk()->assertSee('href="/widgets/new"', false);
     }
+
+    public function test_the_widgets_address_goes_to_the_gallerys_widgets(): void
+    {
+        $this->get('/widgets')->assertStatus(302)->assertRedirect('/gallery?kind=widget');
+        $this->get('/widgets/')->assertStatus(302)->assertRedirect('/gallery?kind=widget');
+    }
+
+    public function test_publish_links_to_the_form(): void
+    {
+        $this->get('/publish')->assertOk()->assertSee('href="/widgets/new"', false);
+    }
 }

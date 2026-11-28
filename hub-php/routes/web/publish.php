@@ -7,10 +7,10 @@ use Illuminate\Support\Facades\Route;
 Route::get('/publish', [PublishController::class, 'show']);
 Route::post('/publish', [PublishController::class, 'publish']);
 
-// Games and maps come from Coilbox, not from Publish. This page says so.
+// Games and maps come from Coilbox and widgets from their own form, not from Publish. This page says so.
 Route::view('/add', 'publish.add', [
-    'title' => 'Add your game or map',
-    'description' => 'How a game or map gets onto Coilbox Hub, and how to claim a game you made.',
+    'title' => 'Add your game, map or widget',
+    'description' => 'How a game, map or widget gets onto Coilbox Hub, and how to claim a game you made.',
 ]);
 
 Route::get('/item/{id}/edit', [EditController::class, 'show']);

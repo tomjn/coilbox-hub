@@ -2,7 +2,7 @@
 
 This is how Coilbox adds a widget listing to the hub (#711), and what the hub checks. A listing names a single file LuaUI widget that its author hosts, by the address in the file's `@updateURL` header. The hub fetches the file once to check it, keeps its size, SHA-256 and ETag, and never keeps the file.
 
-People can also add a listing from the web, at `/widgets/new`, linked from the gallery. The checks are the same.
+People can also add a listing from the web, at `/widgets/new`, linked from the gallery, `/publish` and `/add`. The checks are the same. `/widgets` redirects to the gallery's widgets.
 
 ## The header
 
