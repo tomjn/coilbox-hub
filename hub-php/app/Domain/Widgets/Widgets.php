@@ -1,0 +1,152 @@
+<?php
+
+namespace App\Domain\Widgets;
+
+use App\Domain\Gallery\Filters;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Widget listings (#710): single file LuaUI widgets their authors host, listed
+ * by the address in the file's `@updateURL` header. The hub keeps what it saw
+ * at the last fetch, never the file.
+ */
+final class Widgets
+{
+    /** The gallery's kind filter value for widgets. Not a container kind. */
+    public const KIND = 'widget';
+
+    public static function pagePath(string $id): string
+    {
+        return '/widget/'.rawurlencode($id);
+    }
+
+    /**
+     * One listed widget, or null when there is none or it was taken down.
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function find(string $id): ?array
+    {
+        $row = self::listed()->where('id', $id)->first();
+
+        return $row === null ? null : self::shape([$row])[0];
+    }
+
+    /**
+     * The listed widgets a gallery page shows for these filters, newest first,
+     * or title order. Widgets have no map, tags or account, so any of those
+     * filters leaves them out, as does a kind filter that does not name them.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function forGallery(Filters $filters): array
+    {
+        if (($filters->kind !== [] && ! in_array(self::KIND, $filters->kind, true))
+            || $filters->map !== null || $filters->tag !== [] || $filters->account !== []) {
+            return [];
+        }
+        $query = self::listed();
+        if ($filters->game !== null) {
+            $query->whereIn('id', DB::table('widget_game as wg')->join('game as g', 'g.id', '=', 'wg.game_id')
+                ->where('g.shortname', $filters->game)->select('wg.widget_id'));
+        }
+        if ($filters->author !== []) {
+            $query->whereIn('author', $filters->author);
+        }
+        if ($filters->q !== null) {
+            // LOWER on both sides, because MariaDB compares these columns case sensitively.
+            $like = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_strtolower($filters->q)).'%';
+            $query->where(fn (Builder $q) => $q->whereRaw("LOWER(title) LIKE ? ESCAPE '!'", [$like])
+                ->orWhereRaw("LOWER(description) LIKE ? ESCAPE '!'", [$like]));
+        }
+        $filters->sort === 'title'
+            ? $query->orderBy('title')->orderBy('id')
+            : $query->orderByDesc('created_at')->orderBy('id');
+
+        return self::shape($query->get()->all());
+    }
+
+    /**
+     * The shortnames of every game a listed widget is for, for the gallery's game chips.
+     *
+     * @return list<string>
+     */
+    public static function gameKeys(): array
+    {
+        return DB::table('widget_game as wg')->join('game as g', 'g.id', '=', 'wg.game_id')
+            ->join('widget as w', 'w.id', '=', 'wg.widget_id')->where('w.state', 'listed')
+            ->distinct()->orderBy('g.shortname')->pluck('g.shortname')->map(fn ($s) => (string) $s)->all();
+    }
+
+    /**
+     * The answer to `GET /api/v1/widgets/{id}`, which Coilbox reads to install from `source_url`.
+     *
+     * @param  array<string, mixed>  $widget  From {@see find()}.
+     * @return array<string, mixed>
+     */
+    public static function api(array $widget): array
+    {
+        return [
+            'id' => $widget['id'],
+            'source_url' => $widget['source_url'],
+            'title' => $widget['title'],
+            'description' => $widget['description'],
+            'author' => $widget['author'],
+            'licence' => $widget['licence'],
+            'games' => array_column($widget['games'], 'shortname'),
+            'sha256' => $widget['sha256'],
+            'size' => $widget['size'],
+            'fetched_at' => $widget['fetched_at'],
+        ];
+    }
+
+    private static function listed(): Builder
+    {
+        return DB::table('widget')->where('state', 'listed');
+    }
+
+    /**
+     * @param  list<object>  $rows
+     * @return list<array<string, mixed>>
+     */
+    private static function shape(array $rows): array
+    {
+        if ($rows === []) {
+            return [];
+        }
+        $games = [];
+        $held = DB::table('widget_game as wg')->join('game as g', 'g.id', '=', 'wg.game_id')
+            ->whereIn('wg.widget_id', array_map(fn ($r) => $r->id, $rows))
+            ->orderBy('g.shortname')->get(['wg.widget_id', 'g.shortname', 'g.display_name']);
+        foreach ($held as $game) {
+            $games[(string) $game->widget_id][] = [
+                'shortname' => (string) $game->shortname,
+                'name' => (string) ($game->display_name ?? $game->shortname),
+            ];
+        }
+        $time = fn ($value) => $value === null ? null : CarbonImmutable::parse((string) $value, 'UTC')->utc()->format('Y-m-d\TH:i:s\Z');
+        // An error older than the last good fetch is history, not the state of the source.
+        $failing = fn ($row) => $row->fetch_error !== null && $row->fetch_error_at !== null
+            && ($row->fetched_at === null || CarbonImmutable::parse((string) $row->fetch_error_at, 'UTC') >= CarbonImmutable::parse((string) $row->fetched_at, 'UTC'));
+
+        return array_map(fn ($row) => [
+            'id' => (string) $row->id,
+            'source_url' => (string) $row->source_url,
+            'title' => (string) $row->title,
+            'description' => $row->description,
+            'author' => (string) $row->author,
+            'licence' => $row->licence,
+            'games' => $games[(string) $row->id] ?? [],
+            'sha256' => $row->sha256,
+            'size' => $row->size === null ? null : (int) $row->size,
+            'fetched_at' => $time($row->fetched_at),
+            'fetch_error' => $row->fetch_error,
+            'fetch_error_at' => $time($row->fetch_error_at),
+            'unreachable_since' => $failing($row) ? $time($row->fetch_error_at) : null,
+            'owner_user_id' => $row->owner_user_id,
+            'created_at' => $time($row->created_at),
+        ], $rows);
+    }
+}
