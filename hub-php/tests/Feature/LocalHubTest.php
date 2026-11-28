@@ -119,7 +119,7 @@ class LocalHubTest extends TestCase
         $this->withoutMiddleware(ValidateCsrfToken::class)
             ->post('/auth/local', ['name' => 'dev'])->assertRedirect('/');
         $this->assertSame($first, HubSession::userId());
-        $this->assertSame(1, DB::table('auth_user')->count());
+        $this->assertSame(1, DB::table('auth_identity')->where('provider', LocalSignIn::PROVIDER)->count());
     }
 
     public function test_local_sign_in_refuses_another_machine(): void
@@ -128,7 +128,7 @@ class LocalHubTest extends TestCase
         $this->withoutMiddleware(ValidateCsrfToken::class)
             ->withServerVariables(['REMOTE_ADDR' => '203.0.113.7'])
             ->post('/auth/local', ['name' => 'dev'])->assertNotFound();
-        $this->assertSame(0, DB::table('auth_user')->count());
+        $this->assertSame(0, DB::table('auth_identity')->where('provider', LocalSignIn::PROVIDER)->count());
     }
 
     public function test_local_sign_in_refuses_a_bad_name(): void
@@ -137,7 +137,7 @@ class LocalHubTest extends TestCase
         $this->withoutMiddleware(ValidateCsrfToken::class)
             ->post('/auth/local', ['name' => '<script>'])->assertRedirect();
         $this->assertNull(HubSession::userId());
-        $this->assertSame(0, DB::table('auth_user')->count());
+        $this->assertSame(0, DB::table('auth_identity')->where('provider', LocalSignIn::PROVIDER)->count());
     }
 
     public function test_the_seeder_gives_a_catalogue_with_a_logo(): void
