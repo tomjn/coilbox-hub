@@ -48,8 +48,8 @@
         <pre class="overflow-x-auto rounded-md border border-neutral-800 bg-card p-3 font-mono text-sm text-neutral-100"><code>-- @updateURL https://example.com/my_widget.lua</code></pre>
         <ol class="flex list-decimal flex-col gap-2 pl-6 text-neutral-300">
             <li>Open <a class="{{ $link }}" href="/widgets/new">the Add a widget form</a> and sign in if it asks.</li>
-            <li>Give the file&rsquo;s address and tick the games it is for, then press Read the widget.</li>
-            <li>The hub fills in the title, description, author and licence from the widget&rsquo;s GetInfo. Correct any that are wrong, then press Save the listing.</li>
+            <li>Give the file&rsquo;s address and, if it is made for particular games, the games.</li>
+            <li>The hub reads the file and fills in the title, description, author and licence from the widget&rsquo;s GetInfo. Correct any that are wrong, then press Save the listing.</li>
         </ol>
         <p class="text-neutral-300">Adding a listing does not make you its owner. If you wrote the widget, open its page, open &ldquo;Ask to own this widget&rdquo;, say who you are, then press Send the request. A moderator checks it.</p>
     </section>
