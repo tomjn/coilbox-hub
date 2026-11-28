@@ -8,16 +8,19 @@ use App\Domain\Moderation\Access;
 use App\Domain\Widgets\WidgetAdd;
 use App\Domain\Widgets\WidgetEdit;
 use App\Domain\Widgets\WidgetOwnership;
+use App\Domain\Widgets\WidgetRefetch;
 use App\Domain\Widgets\Widgets;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\View\View;
 
 /**
  * Claiming and editing a widget listing (#713): `/widget/{id}/edit` for its
  * owner or a moderator, the ownership request from its page, and the
- * moderator's answer from the ownership queue.
+ * moderator's answer from the ownership queue. The owner can also have the
+ * source fetched again (#712).
  */
 class WidgetEditController extends Controller
 {
@@ -79,6 +82,20 @@ class WidgetEditController extends Controller
         return redirect(self::editPath($widget['id']))->with('widgetImage', WidgetEdit::removeImage($widget['id']));
     }
 
+    public function fetch(WidgetRefetch $refetch, string $id): RedirectResponse
+    {
+        $widget = self::editable($id, Widgets::pagePath($id));
+        if ($widget instanceof RedirectResponse) {
+            return $widget;
+        }
+        // Per listing, so the hub asks its host no more often however many people press.
+        $answer = RateLimiter::hit('widget-fetch|'.$widget['id'], WidgetRefetch::BUTTON_SECONDS) > 1
+            ? ['ok' => false, 'message' => WidgetRefetch::TOO_SOON]
+            : $refetch->fetch($widget['id']) ?? abort(404);
+
+        return redirect(Widgets::pagePath($widget['id']))->with('widgetFetch', $answer);
+    }
+
     public function requestOwnership(Request $request, string $id): RedirectResponse
     {
         $userId = HubSession::userId();
@@ -103,11 +120,11 @@ class WidgetEditController extends Controller
     }
 
     /** @return array<string, mixed>|RedirectResponse */
-    private static function editable(string $id): array|RedirectResponse
+    private static function editable(string $id, ?string $next = null): array|RedirectResponse
     {
         $userId = HubSession::userId();
         if ($userId === null) {
-            return redirect('/sign-in?next='.rawurlencode(self::editPath($id)));
+            return redirect('/sign-in?next='.rawurlencode($next ?? self::editPath($id)));
         }
         $widget = Widgets::find($id) ?? abort(404);
 

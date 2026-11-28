@@ -23,9 +23,18 @@
         @endif
 
         @if ($canEdit)
-            {{-- The owner's tools. #712 adds a button here to read the source again. --}}
-            <div class="flex flex-wrap items-center gap-3">
-                <a href="{{ $widgetPath }}/edit" class="{{ Ui::button() }}">Edit listing</a>
+            {{-- The owner's tools. --}}
+            <div class="flex flex-col gap-3">
+                <div class="flex flex-wrap items-center gap-3">
+                    <a href="{{ $widgetPath }}/edit" class="{{ Ui::button() }}">Edit listing</a>
+                    <form method="post" action="{{ $widgetPath }}/fetch">
+                        @csrf
+                        <button type="submit" class="{{ Ui::button() }}">Fetch now</button>
+                    </form>
+                </div>
+                @if (is_array($fetched = session('widgetFetch')))
+                    <p role="{{ $fetched['ok'] ? 'status' : 'alert' }}" class="break-words text-sm {{ $fetched['ok'] ? 'text-neutral-300' : 'text-red-400' }}">{{ $fetched['message'] }}</p>
+                @endif
             </div>
         @endif
 
