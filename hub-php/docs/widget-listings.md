@@ -81,3 +81,15 @@ A refusal has `error`, a sentence to show the player, and `reason`, a code to ac
 ## What the hub keeps
 
 `widget.sha256` and `widget.size` are of the bytes the hub fetched. `widget.etag` is the ETag of that answer, if it had one. `fetched_at` is when it fetched them. Adding a listing does not make the signed in user its owner. A listing has no owner until a moderator approves a request to own it on the hub.
+
+## Fetching again
+
+`php artisan widgets:fetch` fetches every listed widget's address again (#712). The scheduler runs it every day at 03:00 UTC. The listing's owner, or a moderator, can also press "Fetch now" on its page, once a minute for each listing. A listing that was taken down is not fetched.
+
+Each fetch applies the same checks as adding a listing, and sends the kept ETag as `If-None-Match`. A `304` answer is a good fetch of the same file.
+
+- A good fetch updates `sha256`, `size`, `etag` and `fetched_at`. The title, description and other details stay as they are.
+- A failed fetch leaves those, and `source_url`, as they were. The listing stays up, and its page says the source could not be reached, from the first failure after the last good fetch.
+- A file whose `@updateURL` header names another address has moved. The hub fetches the new address, and `source_url` changes to it once that file passes the checks. It follows one move at a time. If the new address fails, or another listing has or had it, the listing keeps the old one and the fetch counts as failed.
+
+So `sha256`, `size`, `fetched_at` and `source_url` in the API answers can change after a listing is added. The answers do not say whether the last fetch failed.
