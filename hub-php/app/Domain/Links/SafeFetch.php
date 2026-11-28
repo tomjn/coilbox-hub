@@ -40,11 +40,13 @@ final class SafeFetch
 
     /**
      * Like {@see get()}, but says why nothing came back. With `$httpsOnly`
-     * the URL and every redirect must be `https`.
+     * the URL and every redirect must be `https`. `$headers` go with every
+     * request.
      *
      * @param  (Closure(string): bool)|null  $enough
+     * @param  array<string, string>  $headers
      */
-    public function fetch(string $url, string $accept, int $maxBytes, ?Closure $enough = null, bool $httpsOnly = false): Fetched
+    public function fetch(string $url, string $accept, int $maxBytes, ?Closure $enough = null, bool $httpsOnly = false, array $headers = []): Fetched
     {
         for ($hop = 0; $hop <= self::MAX_REDIRECTS; $hop++) {
             $target = $this->check($url, $httpsOnly);
@@ -57,7 +59,7 @@ final class SafeFetch
                 $target['host'],
                 $target['port'],
                 $target['ip'],
-                ['User-Agent' => self::userAgent(), 'Accept' => $accept],
+                ['User-Agent' => self::userAgent(), 'Accept' => $accept] + $headers,
                 $maxBytes,
                 $enough,
             );
