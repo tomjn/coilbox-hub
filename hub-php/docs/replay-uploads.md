@@ -23,8 +23,14 @@ Nothing is shown on the hub until the check in #663 has compared the summary wit
 | `game_id` | The game id from the replay's header, as 32 lower case hex characters. |
 | `sha256` | The SHA-256 of the `.sdfz` file, as 64 lower case hex characters. |
 | `size` | The file's size in bytes. The mirror refuses a file of any other size. |
-| `name` | The name the sender was in the battle under. It must be a player's or a spectator's `name` in the summary, with the same case. |
+| `name` | The name the sender was in the battle under. It must be a player's or a spectator's `name` in the summary, with the same case. A [seeder](#seeding-replays) who was not in the match sends their hub name. |
 | `summary` | What Coilbox worked out from the file, below. |
+
+### Seeding replays
+
+A seeder may send a match they did not play or watch, such as a public match on a common map. `can_seed_replays` in `GET /api/v1/profile` is true for a seeder. Moderators are seeders, and a moderator can give the grant to anyone on `/moderation/replay-seeders`.
+
+When a seeder's `name` is not in the summary, the hub does not check it against the summary or the file. Every other check still applies. When their `name` is in the summary, it is checked as for anyone else.
 
 The hub has no limit of its own on the body. The web server refuses bodies over 5 MB (`deploy/nginx.conf`).
 
@@ -37,7 +43,7 @@ The hub has no limit of its own on the body. The web server refuses bodies over 
 | `200` | `replay` | The hub already holds this match. Upload nothing. The sender is recorded. |
 | `409` | `reason: "uploading"` | Someone else is uploading this match. Ask again after `reserved_until`, in Unix seconds, or sooner. The sender is not recorded. |
 | `410` | `reason: "removed"` | A moderator took this match down (#671), or took down the same file under another game id. Upload nothing, and do not send it again. The sender is not recorded. |
-| `422` | `reason: "not_in_replay"` | `name` is not a player or spectator in the summary. |
+| `422` | `reason: "not_in_replay"` | `name` is not a player or spectator in the summary, and the sender is not a seeder. |
 | `400` | `reason: "bad_request"` | `error` says what is wrong. |
 | `401` | | Not signed in. |
 | `503` | `reason: "no_replay_mirror"` or `"not_configured"` | No mirror takes replays yet. |
@@ -142,7 +148,7 @@ The hub fetches the file from the mirror it went to and reads it. It refuses the
 - `start_positions` must have one entry for each team with a start position before the first frame, as 32 bit floats.
 - `build_orders` must hold each team's orders as Coilbox's `build_orders.rs` reads them, in order. A team with no orders may be left out.
 - For Beyond All Reason, each unit's `name` must be the one the replay's unit list gives its `unit_def_id`. For another game, when the hub's catalogue has the exact release in full, each `name` must be one of its units. Costs, `display_name`, `build_time` and `category` are not checked.
-- The first sender's `name` must be a player or spectator in the file. A later sender whose name is not is dropped from the replay's senders.
+- The first sender's `name` must be a player or spectator in the file, unless they seeded it. A later sender whose name is not, and who did not seed it, is dropped from the replay's senders.
 
 The hub refuses a remix, a copy of a replay that Coilbox has pointed at another game (#700). A file is a remix when the `[coilbox]` section of its start script's `[game]` has `remix=1`. A remix keeps the original match's game id and the hub holds one replay for each match, so it would take the original's place. This is a backstop, since Coilbox never sends a remix. The start request cannot tell one apart, so the check refuses it after the upload, and the original can then be sent.
 

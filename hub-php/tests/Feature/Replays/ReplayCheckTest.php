@@ -517,6 +517,30 @@ class ReplayCheckTest extends ModerationTestCase
         $this->assertRefused(self::SF, 'sender_not_in_replay', '"Mallory"');
     }
 
+    public function test_a_seeder_who_is_not_in_the_file_is_listed(): void
+    {
+        $this->uploaded(self::SF, 'sf-tumult', self::summary('sf-tumult'), 'Seeder');
+        DB::table('replay_sender')->update(['seeded' => true]);
+
+        $this->check(self::SF);
+
+        $this->assertSame('listed', DB::table('replay')->where('game_id', self::SF)->value('state'));
+        $this->assertSame(['Seeder'], DB::table('replay_sender')->pluck('name')->all());
+    }
+
+    public function test_a_later_seeder_who_is_not_in_the_file_is_kept(): void
+    {
+        $this->uploaded(self::BAR, 'bar-tangerine', self::summary('bar-tangerine'), 'Charlson');
+        DB::table('replay_sender')->insert([
+            'game_id' => self::BAR, 'user_id' => self::OTHER_USER, 'name' => 'Seeder', 'sent_at' => '2026-11-26 09:01:00.000000', 'seeded' => true,
+        ]);
+
+        $this->check(self::BAR);
+
+        $this->assertSame('listed', DB::table('replay')->where('game_id', self::BAR)->value('state'));
+        $this->assertSame(['Charlson', 'Seeder'], DB::table('replay_sender')->orderBy('name')->pluck('name')->all());
+    }
+
     public function test_a_later_sender_who_is_not_in_the_file_is_dropped(): void
     {
         $this->uploaded(self::BAR, 'bar-tangerine', self::summary('bar-tangerine'), 'Charlson');

@@ -5,6 +5,7 @@ namespace Tests\Feature\Replays;
 use App\Domain\Mirrors\B64;
 use App\Domain\Mirrors\Signing;
 use App\Domain\Replays\ReplayChecks;
+use App\Domain\Replays\ReplaySeeders;
 use App\Domain\Replays\ReplaySummary;
 use App\Jobs\CheckReplay;
 use Carbon\CarbonImmutable;
@@ -47,11 +48,16 @@ class ReplayUploadTest extends ModerationTestCase
             'takes_replays' => true, 'created_at' => '2026-11-17 12:00:00.000000',
         ]);
         Queue::fake();
-        // Each bearer token is one account: `alice` and `bob`.
+        $this->accounts();
+    }
+
+    /** Each bearer token is one account: `alice` and `bob`. Neither moderates unless `$moderator`. */
+    private function accounts(bool $moderator = false): void
+    {
         $this->supabase([
             '/auth/v1/user' => fn (Request $r) => self::reply(['id' => $r->header('Authorization')[0] === 'Bearer bob' ? self::BOB : self::ALICE]),
             'mirror.test/' => Http::response('', 200),
-        ]);
+        ], moderator: $moderator);
     }
 
     /** @return array<string, mixed> */
@@ -253,6 +259,47 @@ class ReplayUploadTest extends ModerationTestCase
             ->assertJsonPath('reason', 'not_in_replay')
             ->assertJsonPath('error', 'Nobody called "Mallory" played or watched this match.');
         $this->assertSame(0, DB::table('replay')->count());
+    }
+
+    public function test_a_seeder_may_send_a_match_they_were_not_in(): void
+    {
+        ReplaySeeders::grant(self::ALICE, self::BOB);
+
+        $this->send('alice', ['name' => 'Seeder'])->assertCreated();
+
+        $this->assertSame(self::ALICE, DB::table('replay')->value('uploader'));
+        $this->assertSame([['name' => 'Seeder', 'seeded' => 1]],
+            DB::table('replay_sender')->get(['name', 'seeded'])->map(fn ($r) => ['name' => $r->name, 'seeded' => (int) $r->seeded])->all());
+    }
+
+    public function test_a_moderator_may_seed_without_the_grant(): void
+    {
+        $this->accounts(moderator: true);
+
+        $this->send('alice', ['name' => 'Seeder'])->assertCreated();
+
+        $this->assertTrue((bool) DB::table('replay_sender')->value('seeded'));
+    }
+
+    public function test_a_seeder_who_was_in_the_match_is_an_ordinary_sender(): void
+    {
+        ReplaySeeders::grant(self::ALICE, self::BOB);
+
+        $this->send()->assertCreated();
+
+        $this->assertFalse((bool) DB::table('replay_sender')->value('seeded'));
+    }
+
+    public function test_a_later_seeder_is_recorded_as_seeding(): void
+    {
+        $this->send()->assertCreated();
+        $this->report([self::SHA])->assertOk();
+        ReplaySeeders::grant(self::BOB, self::ALICE);
+
+        $this->send('bob', ['name' => 'Seeder'])->assertOk()->assertJsonPath('replay.state', 'checking');
+
+        $this->assertTrue((bool) DB::table('replay_sender')->where('user_id', self::BOB)->value('seeded'));
+        $this->assertFalse((bool) DB::table('replay_sender')->where('user_id', self::ALICE)->value('seeded'));
     }
 
     public function test_only_mirrors_that_take_replays_are_given_uploads(): void
