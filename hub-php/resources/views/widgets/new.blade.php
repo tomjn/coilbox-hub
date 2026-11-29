@@ -26,8 +26,8 @@
                 @csrf
                 <div class="flex flex-col gap-1.5 text-sm">
                     <label for="source-url" class="text-neutral-400">The widget file's address</label>
-                    <input id="source-url" name="source_url" type="url" required maxlength="{{ $maxUrl }}" value="{{ $sourceUrl }}" placeholder="https://gist.githubusercontent.com/you/.../raw/my_widget.lua" autocomplete="off" spellcheck="false" aria-describedby="source-url-hint" class="{{ Ui::FIELD }} font-mono">
-                    <span id="source-url-hint" class="text-neutral-400">The raw file address. A gist page or a GitHub file page works too.</span>
+                    <input id="source-url" name="source_url" type="url" required maxlength="{{ $maxUrl }}" value="{{ $sourceUrl }}" placeholder="https://gist.github.com/you/..." autocomplete="off" spellcheck="false" aria-describedby="source-url-hint" class="{{ Ui::FIELD }} font-mono">
+                    <span id="source-url-hint" class="text-neutral-400">A gist address, a GitHub file page or the raw file address. The file's <code class="font-mono text-neutral-200">@updateURL</code> line must name the same one.</span>
                 </div>
                 <x-widgets.game-picker :games="$games" :picked="$picked" />
                 <div>
