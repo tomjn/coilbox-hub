@@ -55,7 +55,7 @@ class Supabase
             throw new SupabaseException('SUPABASE_SERVICE_ROLE_KEY is not set', 500, 'CONFIG');
         }
 
-        return new Client(self::url(), $key, null, self::timeout());
+        return new Client(self::url(), $key, null, self::timeout(), admin: true);
     }
 
     /**

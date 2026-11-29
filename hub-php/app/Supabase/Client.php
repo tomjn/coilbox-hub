@@ -57,24 +57,26 @@ class Client
         private readonly ?string $userId = null,
         private readonly bool $remoteOnly = false,
         private readonly ?string $sessionAal = null,
+        private readonly bool $admin = false,
     ) {}
 
     /** This client, asking Supabase even for tables that have moved. */
     public function remote(): self
     {
-        return new self($this->url, $this->apiKey, $this->accessToken, $this->timeout, $this->userId, true, $this->sessionAal);
+        return new self($this->url, $this->apiKey, $this->accessToken, $this->timeout, $this->userId, true, $this->sessionAal, $this->admin);
     }
 
     /** This client with another request timeout in seconds, 0 for none. */
     public function withTimeout(int $seconds): self
     {
-        return new self($this->url, $this->apiKey, $this->accessToken, $seconds, $this->userId, $this->remoteOnly, $this->sessionAal);
+        return new self($this->url, $this->apiKey, $this->accessToken, $seconds, $this->userId, $this->remoteOnly, $this->sessionAal, $this->admin);
     }
 
     /** `service_role`, `authenticated` or `anon`, as row level security sees the caller. */
     public function role(): string
     {
-        if ($this->apiKey !== '' && $this->apiKey === (string) config('hub.supabase.service_role_key')) {
+        // A local hub has no service role key, so the admin client says what it is (#739).
+        if ($this->admin || ($this->apiKey !== '' && $this->apiKey === (string) config('hub.supabase.service_role_key'))) {
             return 'service_role';
         }
 
