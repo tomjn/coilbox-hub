@@ -12,16 +12,20 @@ This is the same rule as `update_url()` in `crates/coilbox-springlua/src/widget.
 
 ## Page addresses
 
-Instead of the raw file address, `source_url` and the web form also take two page addresses (#722):
+A gist's own address and a GitHub file page are widget addresses (#725). The header names the page, the listing keeps it as `source_url`, and the hub reads the file from the page's raw address:
 
-| Given | The hub reads and lists |
-|---|---|
-| `https://gist.github.com/{user}/{id}`, with or without a trailing slash, a revision, a file anchor or a query | `https://gist.githubusercontent.com/{user}/{id}/raw/{filename}`, with no commit in it, whatever revision was given |
-| `https://github.com/{owner}/{repo}/blob/{ref}/{path}` | `https://raw.githubusercontent.com/{owner}/{repo}/{ref}/{path}` |
+| Address | Kept and compared as | The hub fetches |
+|---|---|---|
+| `https://gist.github.com/{user}/{id}`, with or without a trailing slash, a query or an anchor | `https://gist.github.com/{user}/{id}` | `https://gist.github.com/{user}/{id}/raw` |
+| `https://github.com/{owner}/{repo}/blob/{ref}/{path}`, with or without a query or an anchor | `https://github.com/{owner}/{repo}/blob/{ref}/{path}` | `https://github.com/{owner}/{repo}/raw/{ref}/{path}` |
 
-The hub asks GitHub's gist API (`https://api.github.com/gists/{id}`) for a gist's files, with no token, so GitHub limits how often it answers. `{user}` is the owner as GitHub spells it. In a gist with more than one file, the hub uses the one `.lua` file whose `@updateURL` line names its own raw address, and refuses the gist if there is not exactly one.
+Both the address sent and the header are put in the kept form before they are compared. The scheme, the host and `blob` must be in lower case. `{user}` is letters, digits and hyphens, and `{id}` is hexadecimal. A gist address with a revision after the id is not one of these, so the hub fetches it as it is and refuses the web page it gets.
 
-The raw address goes through every check below, its `@updateURL` line must name it, and it is the `source_url` the listing keeps and answers with. So the `source_url` in the answer can differ from the one sent. A refusal of the file found this way starts with the address the hub read. The web form shows the address on its second step, before saving. Fetching again never looks up a page address.
+GitHub redirects each raw address to the file. Neither uses the GitHub API. Every check below runs on the redirect and the file. The hub does not choose between a gist's files, so the widget should be the only file in the gist. If `/raw` answers with another file, that file fails the checks.
+
+Raw file addresses, including `gist.githubusercontent.com` and `raw.githubusercontent.com` ones, are kept and fetched as they are.
+
+This is the same rule as `widget_page()` in `crates/coilbox-springlua/src/widget.rs` in Coilbox. The hub's copy is `App\Domain\Widgets\WidgetAddress::page()`. Change both together.
 
 ## Adding a listing
 
@@ -29,7 +33,7 @@ The raw address goes through every check below, its `@updateURL` line must name 
 
 ```json
 {
-  "source_url": "https://gist.githubusercontent.com/someone/abc123/raw/unit_ranges.lua",
+  "source_url": "https://gist.github.com/someone/abc123",
   "games": [],
   "title": "Unit ranges",
   "description": "Draws weapon ranges around selected units",
@@ -40,14 +44,14 @@ The raw address goes through every check below, its `@updateURL` line must name 
 
 | Field | What it is |
 |---|---|
-| `source_url` | The address in the file's `@updateURL` header, exactly as written there, or a page address above. Both the address sent and the one it stands for may be at most 512 characters. |
+| `source_url` | The address in the file's `@updateURL` header. It must be the same string, apart from what a page address above drops. At most 512 characters. |
 | `games` | Optional. The games the widget was made for, as a list of shortnames as `GET /api/v1/widgets/{id}` gives them. Most widgets work in any game, so leave it out, or send `[]` or `null`, unless the author says the widget was made for particular games. Do not ask the player for games. Repeats are ignored. |
 | `title` | The widget's `name` from `GetInfo()`. Required, 1 to 120 characters after trimming. |
 | `description` | Its `desc`. Optional, at most 2000 characters. Empty or null is no description. |
 | `author` | Its `author`. Required, 1 to 256 characters after trimming. |
 | `licence` | Its `license`. Optional, at most 256 characters. |
 
-The hub checks the body, the address, the games and whether the address is taken before it fetches anything. For a gist page it asks GitHub for the files first, and then checks whether the raw address is taken.
+The hub checks the body, the address, the games and whether the address is taken before it fetches anything.
 
 A listing with no games answers `"games": []`. It was made for no particular game, and the gallery shows it under every game filter (#720).
 
@@ -58,7 +62,7 @@ A new listing is `201` with the same fields as `GET /api/v1/widgets/{id}`, and `
 ```json
 {
   "id": "6f1c2d3e-4b5a-4c6d-8e7f-901a2b3c4d5e",
-  "source_url": "https://gist.githubusercontent.com/someone/abc123/raw/unit_ranges.lua",
+  "source_url": "https://gist.github.com/someone/abc123",
   "title": "Unit ranges",
   "description": "Draws weapon ranges around selected units",
   "author": "Someone",
@@ -84,12 +88,12 @@ A refusal has `error`, a sentence to show the player, and `reason`, a code to ac
 | 422 | `unknown_game` | A shortname in `games` is not a game on the hub. Leave out a game the hub does not have. Its author can add it from the listing's edit page once it is on the hub. |
 | 422 | `not_https` | The address, or an address it redirects to, does not start with `https://`. |
 | 422 | `private_address` | The address, or an address it redirects to, resolves to a private, loopback, link local or other address that is not public. Every redirect is checked, IPv4 and IPv6. |
-| 422 | `bad_address` | The address is not one the hub fetches: not a URL, a port other than 443, or a user name or password in it. Also a gist of several files without exactly one that names its own address. |
-| 422 | `unreachable` | The connection failed, the server answered with an error status, or it redirected more than 3 times. For a gist page, also when GitHub would not list its files. |
-| 422 | `too_large` | The file is larger than 512 KiB, the hub's ceiling on a container. Also a gist whose file list is too large to read. |
+| 422 | `bad_address` | The address is not one the hub fetches: not a URL, a port other than 443, or a user name or password in it. |
+| 422 | `unreachable` | The connection failed, the server answered with an error status, or it redirected more than 3 times. |
+| 422 | `too_large` | The file is larger than 512 KiB, the hub's ceiling on a container. |
 | 422 | `not_a_widget` | The address answered with a web page (its first character, after any white space, is `<`), or the file is not UTF-8 text or has no `GetInfo` function. |
 | 422 | `no_header` | The file has no `@updateURL` header, or its first one is not `https`. |
-| 422 | `header_mismatch` | The header names a different address from the one the hub read. The two must be the same string. |
+| 422 | `header_mismatch` | The header names a different address from the one given. The two must be the same string in the kept form above. |
 | 409 | `duplicate` | A listing already has this address. The answer carries it as `widget`, in the shape above, so Coilbox can link to it. |
 | 409 | `taken_down` | A listing with this address was taken down by a moderator. It cannot be added again. |
 
@@ -101,7 +105,7 @@ A refusal has `error`, a sentence to show the player, and `reason`, a code to ac
 
 `php artisan widgets:fetch` fetches every listed widget's address again (#712). The scheduler runs it every day at 03:00 UTC. The listing's owner, or a moderator, can also press "Fetch now" on its page, once a minute for each listing. A listing that was taken down is not fetched.
 
-Each fetch applies the same checks as adding a listing, and sends the kept ETag as `If-None-Match`. A `304` answer is a good fetch of the same file.
+Each fetch applies the same checks as adding a listing, reads a page address from its raw address, and sends the kept ETag as `If-None-Match`. A `304` answer is a good fetch of the same file.
 
 - A good fetch updates `sha256`, `size`, `etag` and `fetched_at`. The title, description and other details stay as they are.
 - A failed fetch leaves those, and `source_url`, as they were. The listing stays up, and its page says the source could not be reached, from the first failure after the last good fetch.
