@@ -35,6 +35,11 @@ class OgImageController extends Controller
         return self::png(Cards::game($shortname));
     }
 
+    public function widget(string $id): Response
+    {
+        return self::png(Cards::widget($id) ?? abort(404));
+    }
+
     private static function png(string $bytes): Response
     {
         return new Response($bytes, 200, ['Content-Type' => 'image/png', 'Cache-Control' => self::CACHE_CONTROL]);
