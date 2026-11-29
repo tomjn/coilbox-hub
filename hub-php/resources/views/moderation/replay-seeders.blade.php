@@ -27,14 +27,14 @@
             @else
                 <ul class="flex flex-col gap-3">
                     @foreach ($grants as $g)
-                        @php $name = $names[$g['user_id']] ?? $g['user_id']; @endphp
+                        @php $name = ($names[$g['user_id']] ?? '') ?: $g['user_id']; @endphp
                         <li class="{{ $card }}">
                             <div class="flex flex-wrap items-baseline justify-between gap-3">
                                 <span class="font-medium text-neutral-100">{{ $name }}</span>
                                 <span class="text-neutral-400"><x-ui.date-time :value="$g['granted_at']" /></span>
                             </div>
                             <p class="break-all font-mono text-neutral-400">{{ $g['user_id'] }}</p>
-                            <p class="text-neutral-400">Granted by {{ $names[$g['granted_by']] ?? $g['granted_by'] }}</p>
+                            <p class="text-neutral-400">Granted by {{ ($names[$g['granted_by']] ?? '') ?: $g['granted_by'] }}</p>
                             <form method="post" action="/moderation/replay-seeders/revoke">
                                 @csrf
                                 <input type="hidden" name="user_id" value="{{ $g['user_id'] }}">

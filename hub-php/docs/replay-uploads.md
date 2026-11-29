@@ -30,7 +30,7 @@ Nothing is shown on the hub until the check in #663 has compared the summary wit
 
 A seeder may send a match they did not play or watch, such as a public match on a common map. `can_seed_replays` in `GET /api/v1/profile` is true for a seeder. Moderators are seeders, and a moderator can give the grant to anyone on `/moderation/replay-seeders`.
 
-When a seeder's `name` is not in the summary, the hub does not check it against the summary or the file. Every other check still applies. When their `name` is in the summary, it is checked as for anyone else.
+When a seeder's `name` is not in the summary, the hub takes the replay anyway, and the check does not look for that name in the file. Every other check still applies. When their `name` is in the summary, it is checked as for anyone else.
 
 The hub has no limit of its own on the body. The web server refuses bodies over 5 MB (`deploy/nginx.conf`).
 
