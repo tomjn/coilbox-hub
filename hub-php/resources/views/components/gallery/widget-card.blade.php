@@ -7,9 +7,9 @@
         <div class="aspect-[3/2] w-full shrink-0 overflow-hidden rounded-md border border-neutral-800 bg-black"><img src="{{ $widget['image_url'] }}" alt="" loading="lazy" decoding="async" class="size-full object-cover"></div>
     @endif
     <div class="flex items-start justify-between gap-3">
-        <h3 class="min-w-0 break-words text-base font-medium leading-snug">
+        <h2 class="min-w-0 break-words text-base font-medium leading-snug">
             <a href="{{ Widgets::pagePath($widget['id']) }}" class="hover:underline active:underline">{{ $widget['title'] }}</a>
-        </h3>
+        </h2>
         <a href="{{ GalleryQuery::filterHref($filters, ['kind' => [Widgets::KIND]]) }}" class="shrink-0 rounded border border-neutral-800 px-2 py-1 text-sm text-neutral-300 transition-colors hover:border-neutral-600 active:border-neutral-500 hover:text-white active:text-white">Widget</a>
     </div>
 

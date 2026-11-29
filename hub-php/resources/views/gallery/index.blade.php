@@ -9,7 +9,7 @@
         ? 'rounded-full bg-neutral-100 px-3 py-1 text-sm font-medium text-neutral-900'
         : 'rounded-full border border-neutral-800 px-3 py-1 text-sm text-neutral-400 transition-colors hover:border-neutral-600 active:border-neutral-500 hover:text-neutral-200 active:text-neutral-200';
     $rowLabel = 'w-12 shrink-0 text-sm uppercase tracking-wide text-neutral-400';
-    $items = $page['items'];
+    $cards = $page['cards'];
 @endphp
 
 @push('head')
@@ -88,34 +88,28 @@
             @endif
         </nav>
 
-        @if ($widgets !== [])
-            <section class="flex flex-col gap-4" aria-labelledby="gallery-widgets">
-                <h2 id="gallery-widgets" class="text-sm uppercase tracking-wide text-neutral-400">Widgets</h2>
-                <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    @foreach ($widgets as $widget)
-                        <li><x-gallery.widget-card :widget="$widget" :filters="$filters" /></li>
-                    @endforeach
-                </ul>
-            </section>
-        @endif
-
         @if ($page['error'] !== null)
             <p class="text-sm text-red-400">The gallery could not be read just now. Try again in a moment.</p>
-        @elseif ($items === [] && $widgets === [])
+        @elseif ($cards === [])
             @php $filtered = ! $filters->isUnfiltered(); @endphp
             <div class="rounded-md border border-neutral-800 bg-card p-8 text-center">
                 <p class="text-sm text-neutral-400">{{ $filtered ? 'Nothing matches that yet.' : 'Nothing has been published yet.' }}</p>
                 <a href="{{ $filtered ? '/gallery' : '/publish' }}" class="mt-3 inline-block text-sm text-neutral-300 underline-offset-4 hover:underline active:underline">{{ $filtered ? 'Clear the filters' : 'Publish the first thing' }}</a>
             </div>
-        @elseif ($items !== [])
+        @else
             <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                @foreach ($items as $item)
+                @foreach ($cards as $card)
                     <li>
-                        <x-gallery.item-card :item="$item" :filters="$filters" :origin="$origin"
-                            :picture="$item['map_name'] ? ($page['pictures'][$item['map_name']] ?? null) : null"
-                            :shape="$page['shapes'][$item['id']] ?? null"
-                            :counts="$page['counts'][$item['id']] ?? null"
-                            :title="$page['titles'][$item['id']] ?? null" />
+                        @isset($card['widget'])
+                            <x-gallery.widget-card :widget="$card['widget']" :filters="$filters" />
+                        @else
+                            @php $item = $card['item']; @endphp
+                            <x-gallery.item-card :item="$item" :filters="$filters" :origin="$origin"
+                                :picture="$item['map_name'] ? ($page['pictures'][$item['map_name']] ?? null) : null"
+                                :shape="$page['shapes'][$item['id']] ?? null"
+                                :counts="$page['counts'][$item['id']] ?? null"
+                                :title="$page['titles'][$item['id']] ?? null" />
+                        @endisset
                     </li>
                 @endforeach
             </ul>
