@@ -6,21 +6,19 @@ use App\Auth\HubSession;
 use App\Domain\Moderation\Access;
 use App\Domain\Moderation\GameDecisions;
 use App\Domain\Moderation\MapModeration;
-use App\Domain\Moderation\MapOwnership;
 use App\Domain\Moderation\Queue;
-use App\Domain\Widgets\WidgetOwnership;
 use App\Supabase\Supabase;
 use App\Supabase\SupabaseException;
 use App\Support\HubCache;
-use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
 
 /**
- * `/moderation/maps` and `/moderation/maps/<slug>`, with their writes and the map and author ownership requests,
- * from `app/moderation/maps` (issues #193 and #394).
+ * `/moderation/maps` and `/moderation/maps/<slug>`, with their writes, from
+ * `app/moderation/maps` (issues #193 and #394). Ownership requests are on
+ * `/moderation/ownership` (#732).
  *
  * Each write asks `is_moderator()` of the caller's own session, then writes
  * with the secret key: there is no map equivalent of `asset_event`, so there
@@ -44,23 +42,8 @@ class MapsController extends ModerationController
             $featured = [];
         }
 
-        try {
-            $ownershipQueue = $supabase->from('map_ownership_request')
-                ->select('id,note,created_at,requested_by_name,author_key,map(slug,map_name)')
-                ->eq('state', 'open')->order('created_at')->get();
-        } catch (SupabaseException) {
-            $ownershipQueue = [];
-        }
-        try {
-            $widgetQueue = WidgetOwnership::queue();
-        } catch (QueryException) {
-            $widgetQueue = [];
-        }
-
         return view('moderation.maps', [
             'term' => $term,
-            'ownershipQueue' => $ownershipQueue,
-            'widgetQueue' => $widgetQueue,
             'conflicts' => MapModeration::conflicts(Supabase::admin()),
             'matches' => MapModeration::search($supabase, $term),
             'featured' => $featured,
@@ -79,24 +62,6 @@ class MapsController extends ModerationController
         }
 
         return view('moderation.map', ['map' => $map]);
-    }
-
-    public function decideOwnership(Request $request): RedirectResponse
-    {
-        $session = HubSession::client();
-        $userId = HubSession::userId();
-        if ($session !== null && $userId !== null) {
-            try {
-                $admin = Supabase::admin();
-            } catch (SupabaseException) {
-                return $this->back('/moderation/maps');
-            }
-            if (! MapOwnership::decideRequest($session, $admin, $userId, (string) $request->input('request_id', ''), $request->input('approve') === 'true')) {
-                return redirect('/moderation/maps')->with('mapOwnerError', 'The request is approved, but the ownership change was not saved. The request has left the queue, so ask the requester to send it again.');
-            }
-        }
-
-        return redirect('/moderation/maps');
     }
 
     /** Forget what the hub holds about one map. One map per post, never several. */

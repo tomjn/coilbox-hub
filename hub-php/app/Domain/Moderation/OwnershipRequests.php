@@ -1,0 +1,202 @@
+<?php
+
+namespace App\Domain\Moderation;
+
+use App\Domain\Widgets\WidgetOwnership;
+use App\Domain\Widgets\Widgets;
+use App\Supabase\Client;
+use App\Supabase\SupabaseException;
+use Illuminate\Database\QueryException;
+
+/**
+ * Every request to own something, for `/moderation/ownership` (#732). The
+ * page, its filters, its decide route and its tests all read {@see KINDS},
+ * so a new kind of ownable thing is added here and nowhere else.
+ *
+ * Each kind keeps its own table and its own decision: games in
+ * `game_ownership_request` through {@see GameDecisions::decideRequest()},
+ * maps and authors in `map_ownership_request` through
+ * {@see MapOwnership::decideRequest()}, and widgets in
+ * `widget_ownership_request` through {@see WidgetOwnership::decide()}.
+ */
+final class OwnershipRequests
+{
+    public const PAGE = '/moderation/ownership';
+
+    /** The kinds, in the order the filters show them, with the filter's label. */
+    public const KINDS = [
+        'game' => 'Games',
+        'map' => 'Maps',
+        'author' => 'Authors',
+        'widget' => 'Widgets',
+    ];
+
+    /** The states, with open first because it is the default. */
+    public const STATES = [
+        'open' => 'Open',
+        'approved' => 'Approved',
+        'declined' => 'Declined',
+    ];
+
+    public const NOT_MOVED = 'The request is approved, but the ownership change was not saved. The request has left the queue, so ask the requester to send it again.';
+
+    public const NOT_SAVED = 'The hub could not save that decision. Try again in a few minutes.';
+
+    /** A kind from the address, or null for every kind. */
+    public static function kind(mixed $value): ?string
+    {
+        return is_string($value) && array_key_exists($value, self::KINDS) ? $value : null;
+    }
+
+    /** A state from the address, open when it is missing or unknown. */
+    public static function state(mixed $value): string
+    {
+        return is_string($value) && array_key_exists($value, self::STATES) ? $value : 'open';
+    }
+
+    /** The page's address with these filters, leaving out the defaults. */
+    public static function href(?string $kind, string $state): string
+    {
+        $query = http_build_query(array_filter(['kind' => $kind, 'state' => $state === 'open' ? null : $state]));
+
+        return self::PAGE.($query !== '' ? '?'.$query : '');
+    }
+
+    /**
+     * The requests in one state, newest first, for one kind or all of them.
+     * `$supabase` is the moderator's own client. `$admin` reads author owners,
+     * which no signed in account may read. A kind whose read failed is named
+     * in `failed` rather than showing as having no requests.
+     *
+     * @return array{rows: list<array{kind: string, id: string, what: string, href: string, requested_by_name: string, created_at: string, note: ?string, owner: ?string}>, failed: list<string>}
+     */
+    public static function list(Client $supabase, Client $admin, ?string $kind, string $state): array
+    {
+        $rows = [];
+        $failed = [];
+        foreach (array_keys(self::KINDS) as $each) {
+            if ($kind !== null && $kind !== $each) {
+                continue;
+            }
+            try {
+                array_push($rows, ...match ($each) {
+                    'game' => self::games($supabase, $state),
+                    'map' => self::maps($supabase, $state),
+                    'author' => self::authors($supabase, $admin, $state),
+                    'widget' => self::widgets($state),
+                });
+            } catch (SupabaseException|QueryException) {
+                $failed[] = $each;
+            }
+        }
+        usort($rows, fn (array $a, array $b) => strtotime($b['created_at']) <=> strtotime($a['created_at']));
+
+        return ['rows' => self::named($supabase, $rows), 'failed' => $failed];
+    }
+
+    /**
+     * A moderator's answer, through the kind's own decision, which checks the
+     * caller is a moderator. False only when an approval left the queue but
+     * ownership did not move.
+     */
+    public static function decide(Client $session, Client $admin, string $userId, string $kind, string $id, bool $approve): bool
+    {
+        if (! array_key_exists($kind, self::KINDS)) {
+            return true;
+        }
+
+        return match ($kind) {
+            'game' => self::always(fn () => GameDecisions::decideRequest($session, $admin, $userId, $id, $approve)),
+            'map', 'author' => MapOwnership::decideRequest($session, $admin, $userId, $id, $approve),
+            'widget' => self::always(fn () => ctype_digit($id) && Access::isModerator($session) && WidgetOwnership::decide($userId, (int) $id, $approve)),
+        };
+    }
+
+    /** For the decisions that answer nothing the moderator needs told. */
+    private static function always(callable $decide): bool
+    {
+        $decide();
+
+        return true;
+    }
+
+    /** @return list<array<string, mixed>> */
+    private static function games(Client $supabase, string $state): array
+    {
+        $found = $supabase->from('game_ownership_request')
+            ->select('id,note,created_at,requested_by_name,game(shortname,owner_user_id)')
+            ->eq('state', $state)->get();
+
+        return array_map(fn (array $r) => self::row('game', $r, 'Game: '.($r['game']['shortname'] ?? 'unknown'),
+            '/games/'.rawurlencode((string) ($r['game']['shortname'] ?? '')), $r['game']['owner_user_id'] ?? null), $found);
+    }
+
+    /** @return list<array<string, mixed>> */
+    private static function maps(Client $supabase, string $state): array
+    {
+        $found = $supabase->from('map_ownership_request')
+            ->select('id,note,created_at,requested_by_name,map(slug,map_name,owner_user_id)')
+            ->eq('state', $state)->not('map_id', 'is', 'null')->get();
+
+        return array_map(fn (array $r) => self::row('map', $r, 'Map: '.($r['map']['map_name'] ?? 'unknown'),
+            '/map/'.rawurlencode((string) ($r['map']['slug'] ?? '')), $r['map']['owner_user_id'] ?? null), $found);
+    }
+
+    /** @return list<array<string, mixed>> */
+    private static function authors(Client $supabase, Client $admin, string $state): array
+    {
+        $found = $supabase->from('map_ownership_request')
+            ->select('id,note,created_at,requested_by_name,author_key')
+            ->eq('state', $state)->not('author_key', 'is', 'null')->get();
+        $keys = array_values(array_unique(array_column($found, 'author_key')));
+        $owners = $keys === [] ? [] : array_column($admin->from('author_owner')->select('key,user_id')->in('key', $keys)->get(), 'user_id', 'key');
+
+        return array_map(fn (array $r) => self::row('author', $r, 'Every map by '.$r['author_key'],
+            '/maps?author='.rawurlencode((string) $r['author_key']), $owners[$r['author_key']] ?? null), $found);
+    }
+
+    /** @return list<array<string, mixed>> */
+    private static function widgets(string $state): array
+    {
+        return array_map(fn (array $r) => self::row('widget', $r, 'Widget: '.$r['title'], Widgets::pagePath($r['widget_id']), $r['owner_user_id']),
+            WidgetOwnership::requests($state));
+    }
+
+    /** @param array<string, mixed> $r */
+    private static function row(string $kind, array $r, string $what, string $href, ?string $ownerId): array
+    {
+        return [
+            'kind' => $kind,
+            'id' => (string) $r['id'],
+            'what' => $what,
+            'href' => $href,
+            'requested_by_name' => (string) $r['requested_by_name'],
+            'created_at' => (string) $r['created_at'],
+            'note' => isset($r['note']) && $r['note'] !== '' ? (string) $r['note'] : null,
+            'owner_id' => $ownerId,
+        ];
+    }
+
+    /**
+     * Swaps each owner's id for their display name. An owner with no profile
+     * shows as "Unknown", as a request from one does.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     */
+    private static function named(Client $supabase, array $rows): array
+    {
+        $ids = array_values(array_unique(array_filter(array_column($rows, 'owner_id'))));
+        try {
+            $names = $ids === [] ? [] : array_column($supabase->from('profile')->select('user_id,display_name')->in('user_id', $ids)->get(), 'display_name', 'user_id');
+        } catch (SupabaseException) {
+            $names = [];
+        }
+
+        return array_map(function (array $row) use ($names) {
+            $id = $row['owner_id'];
+            unset($row['owner_id']);
+
+            return $row + ['owner' => $id === null ? null : ($names[$id] ?? 'Unknown')];
+        }, $rows);
+    }
+}

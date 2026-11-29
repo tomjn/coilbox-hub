@@ -14,8 +14,8 @@ use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
- * `/moderation/games`: game ownership requests, offered downloads, hidden games and
- * releases, and featured games, from `app/moderation/games/page.tsx`. The
+ * `/moderation/games`: offered downloads, hidden games and releases, and
+ * featured games, from `app/moderation/games/page.tsx`. The
  * writes are the ones `app/games/actions.ts` makes, see {@see GameDecisions}.
  */
 class GamesController extends ModerationController
@@ -44,31 +44,12 @@ class GamesController extends ModerationController
             'flash' => $flash,
             // The secret key, because offers grant a browser session nothing.
             'offers' => Offers::fetchDownloadOffers(Supabase::admin()),
-            'queue' => $read(fn () => $supabase->from('game_ownership_request')
-                ->select('id,note,created_at,requested_by_name,game(shortname)')
-                ->eq('state', 'open')->order('created_at')->get()),
             'hiddenGames' => $read(fn () => $supabase->from('game')->select('shortname,hidden_at')->not('hidden_at', 'is', 'null')->get()),
             'hiddenVersions' => $read(fn () => $supabase->from('game_version')->select('version,hidden_at,game(shortname)')
                 ->not('hidden_at', 'is', 'null')->order('hidden_at', ascending: false)->get()),
             'featured' => $read(fn () => $supabase->from('game')->select('shortname,featured_at')
                 ->not('featured_at', 'is', 'null')->order('shortname')->get()),
         ]);
-    }
-
-    public function decide(Request $request): RedirectResponse
-    {
-        $session = HubSession::client();
-        $userId = HubSession::userId();
-        if ($session !== null && $userId !== null) {
-            try {
-                $admin = Supabase::admin();
-            } catch (SupabaseException) {
-                return $this->back(self::PAGE);
-            }
-            GameDecisions::decideRequest($session, $admin, $userId, (string) $request->input('request_id', ''), $request->input('approve') === 'true');
-        }
-
-        return redirect(self::PAGE);
     }
 
     public function visibility(Request $request): RedirectResponse

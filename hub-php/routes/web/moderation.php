@@ -8,6 +8,7 @@ use App\Http\Controllers\Moderation\MapPacksController;
 use App\Http\Controllers\Moderation\MapsController;
 use App\Http\Controllers\Moderation\MirrorsController;
 use App\Http\Controllers\Moderation\OpsController;
+use App\Http\Controllers\Moderation\OwnershipController;
 use App\Http\Controllers\Moderation\PicturesController;
 use App\Http\Controllers\Moderation\ReplaysController;
 use App\Http\Controllers\Moderation\ReportsController;
@@ -29,6 +30,9 @@ Route::post('/moderation/assets/reject', [PicturesController::class, 'reject']);
 Route::post('/moderation/assets/acknowledge', [PicturesController::class, 'acknowledge']);
 Route::get('/moderation/assets/{id}', [PicturesController::class, 'picture']);
 
+Route::get('/moderation/ownership', [OwnershipController::class, 'index']);
+Route::post('/moderation/ownership/decide', [OwnershipController::class, 'decide']);
+
 Route::get('/moderation/trail', [TrailController::class, 'index']);
 Route::post('/moderation/trail/return', [TrailController::class, 'return']);
 
@@ -36,7 +40,6 @@ Route::get('/moderation/maps', [MapsController::class, 'index']);
 Route::post('/moderation/maps/clear', [MapsController::class, 'clear']);
 Route::post('/moderation/maps/tags', [MapsController::class, 'tags']);
 Route::post('/moderation/maps/feature', [MapsController::class, 'feature']);
-Route::post('/moderation/maps/decide-ownership', [MapsController::class, 'decideOwnership']);
 Route::get('/moderation/maps/{slug}', [MapsController::class, 'show']);
 
 Route::get('/moderation/map-packs', [MapPacksController::class, 'index']);
@@ -55,7 +58,6 @@ Route::post('/moderation/authors/unmerge', [AuthorsController::class, 'unmerge']
 Route::get('/moderation/users', [UsersController::class, 'index']);
 
 Route::get('/moderation/games', [GamesController::class, 'index']);
-Route::post('/moderation/games/decide', [GamesController::class, 'decide']);
 Route::post('/moderation/games/visibility', [GamesController::class, 'visibility']);
 Route::post('/moderation/games/version-visibility', [GamesController::class, 'versionVisibility']);
 Route::post('/moderation/games/feature', [GamesController::class, 'feature']);

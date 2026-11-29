@@ -117,22 +117,6 @@ class MapsTest extends ModerationTestCase
         Http::assertSent(fn (Request $r) => str_contains(urldecode($r->url()), 'map_name=ilike.%comet\_%'));
     }
 
-    public function test_map_ownership_requests_are_decided_on_the_maps_page_not_the_games_page(): void
-    {
-        $this->supabase([
-            'GET /rest/v1/map_ownership_request' => self::reply([
-                ['id' => 1, 'note' => 'its me', 'created_at' => '2026-11-23T15:00:00Z', 'requested_by_name' => 'AF', 'author_key' => 'af', 'map' => null],
-                ['id' => 2, 'note' => null, 'created_at' => '2026-11-23T15:01:00Z', 'requested_by_name' => 'AF', 'author_key' => null, 'map' => ['slug' => 'mipmip8', 'map_name' => 'mipmip8 1.0']],
-            ]),
-        ]);
-
-        $this->signedIn()->get('/moderation/maps')->assertOk()
-            ->assertSee('Every map by af')
-            ->assertSee('href="/map/mipmip8"', false)
-            ->assertSee('action="/moderation/maps/decide-ownership"', false);
-        $this->signedIn()->get('/moderation/games')->assertOk()->assertDontSee('Every map by af');
-    }
-
     public function test_one_map_shows_its_curated_tags_for_editing_and_its_derived_tags_read_only(): void
     {
         $this->supabase([

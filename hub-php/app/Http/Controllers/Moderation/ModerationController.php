@@ -21,6 +21,7 @@ abstract class ModerationController extends Controller
     public const SECTIONS = [
         'reports' => ['label' => 'Reports', 'href' => '/moderation'],
         'pictures' => ['label' => 'Pictures', 'href' => '/moderation/assets'],
+        'ownership' => ['label' => 'Ownership', 'href' => '/moderation/ownership'],
         'maps' => ['label' => 'Maps', 'href' => '/moderation/maps'],
         'mapPacks' => ['label' => 'Map packs', 'href' => '/moderation/map-packs'],
         'games' => ['label' => 'Games', 'href' => '/moderation/games'],

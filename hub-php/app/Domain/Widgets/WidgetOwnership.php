@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Asking to own a widget listing and a moderator's answer (#713), the widget
  * version of map ownership. Requests sit in `widget_ownership_request` and
- * show in the map ownership queue.
+ * show on `/moderation/ownership` with every other kind.
  *
  * A listing has no owner until a request is approved, because whoever added
  * it is often not the widget's author. Any signed in person who does not own
@@ -69,20 +69,22 @@ final class WidgetOwnership
     }
 
     /**
-     * The open requests, oldest first, for the moderation queue.
+     * The requests in one state for listed widgets, oldest first, for the
+     * ownership page.
      *
-     * @return list<array{id: int, widget_id: string, title: string, requested_by_name: string, note: ?string, created_at: string}>
+     * @return list<array{id: int, widget_id: string, title: string, owner_user_id: ?string, requested_by_name: string, note: ?string, created_at: string}>
      */
-    public static function queue(): array
+    public static function requests(string $state): array
     {
         return DB::table('widget_ownership_request as r')->join('widget as w', 'w.id', '=', 'r.widget_id')
-            ->where('r.state', 'open')->where('w.state', 'listed')
+            ->where('r.state', $state)->where('w.state', 'listed')
             ->orderBy('r.created_at')->orderBy('r.id')
-            ->get(['r.id', 'r.widget_id', 'w.title', 'r.requested_by_name', 'r.note', 'r.created_at'])
+            ->get(['r.id', 'r.widget_id', 'w.title', 'w.owner_user_id', 'r.requested_by_name', 'r.note', 'r.created_at'])
             ->map(fn ($r) => [
                 'id' => (int) $r->id,
                 'widget_id' => (string) $r->widget_id,
                 'title' => (string) $r->title,
+                'owner_user_id' => $r->owner_user_id === null ? null : (string) $r->owner_user_id,
                 'requested_by_name' => (string) $r->requested_by_name,
                 'note' => $r->note,
                 'created_at' => CarbonImmutable::parse((string) $r->created_at, 'UTC')->utc()->format('Y-m-d\TH:i:s\Z'),

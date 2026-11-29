@@ -18,9 +18,9 @@ use Illuminate\View\View;
 
 /**
  * Claiming and editing a widget listing (#713): `/widget/{id}/edit` for its
- * owner or a moderator, the ownership request from its page, and the
- * moderator's answer from the ownership queue. The owner can also have the
- * source fetched again (#712).
+ * owner or a moderator, and the ownership request from its page. A
+ * moderator answers it on `/moderation/ownership`. The owner can also have
+ * the source fetched again (#712).
  */
 class WidgetEditController extends Controller
 {
@@ -106,17 +106,6 @@ class WidgetEditController extends Controller
         $answer = WidgetOwnership::request($userId, $id, is_string($note) ? $note : '');
 
         return redirect(Widgets::pagePath($id))->with('widgetOwnership', $answer);
-    }
-
-    public function decideOwnership(Request $request): RedirectResponse
-    {
-        $userId = HubSession::userId();
-        $id = (string) $request->input('request_id', '');
-        if ($userId !== null && ctype_digit($id) && Access::isModerator(HubSession::client())) {
-            WidgetOwnership::decide($userId, (int) $id, $request->input('approve') === 'true');
-        }
-
-        return redirect('/moderation/maps');
     }
 
     /** @return array<string, mixed>|RedirectResponse */

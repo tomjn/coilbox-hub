@@ -20,4 +20,3 @@ Route::post('/widget/{id}/image', [WidgetEditController::class, 'image']);
 Route::post('/widget/{id}/image/remove', [WidgetEditController::class, 'removeImage']);
 Route::post('/widget/{id}/fetch', [WidgetEditController::class, 'fetch']);
 Route::post('/widget/{id}/ownership', [WidgetEditController::class, 'requestOwnership']);
-Route::post('/moderation/widgets/decide-ownership', [WidgetEditController::class, 'decideOwnership']);

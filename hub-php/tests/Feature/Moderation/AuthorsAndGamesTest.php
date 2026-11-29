@@ -72,21 +72,19 @@ class AuthorsAndGamesTest extends ModerationTestCase
     {
         $this->supabase([
             'GET /rest/v1/game_download_offer' => self::reply([['id' => 5, 'kind' => 'github', 'value' => 'beyond-all-reason/Beyond-All-Reason', 'asset' => 'bar.sdz', 'filename' => null, 'created_at' => '2026-10-01T00:00:00Z', 'game' => ['shortname' => 'BYAR']]]),
-            'GET /rest/v1/game_ownership_request' => self::reply([['id' => 3, 'note' => 'I maintain it', 'created_at' => '2026-10-01T00:00:00Z', 'requested_by_name' => 'Tom', 'game' => ['shortname' => 'BA']]]),
             'GET /rest/v1/game?select=shortname,hidden_at' => self::reply([['shortname' => 'XTA', 'hidden_at' => '2026-10-01T00:00:00Z']]),
             'GET /rest/v1/game_version' => self::reply([['version' => '1.9.0', 'hidden_at' => '2026-10-01T00:00:00Z', 'game' => ['shortname' => 'BA']]]),
             'GET /rest/v1/game?select=shortname,featured_at' => self::reply([['shortname' => 'BYAR', 'featured_at' => '2026-10-01T00:00:00Z']]),
         ]);
     }
 
-    public function test_the_games_queue_draws_requests_offers_hidden_rows_and_features(): void
+    public function test_the_games_page_draws_offers_hidden_rows_and_features(): void
     {
         $this->gamesWorld();
 
         $html = $this->signedIn()->get('/moderation/games?visibility=game-shown')->assertOk()->getContent();
 
-        $this->assertStringContainsString('<title>Ownership requests - Moderation - Coilbox Hub</title>', $html);
-        $this->assertStringContainsString('I maintain it', $html);
+        $this->assertStringContainsString('<title>Games - Moderation - Coilbox Hub</title>', $html);
         $this->assertStringContainsString('BYAR · GitHub repo', $html);
         $this->assertStringContainsString('beyond-all-reason/Beyond-All-Reason, picking bar.sdz', $html);
         $this->assertStringContainsString('>Game shown again.</p>', $html);
@@ -109,7 +107,7 @@ class AuthorsAndGamesTest extends ModerationTestCase
             'PATCH /rest/v1/game?' => self::reply([]),
         ]);
 
-        $this->signedIn()->post('/moderation/games/decide', ['request_id' => '3', 'approve' => 'true'])->assertRedirect('/moderation/games');
+        $this->signedIn()->post('/moderation/ownership/decide', ['kind' => 'game', 'request_id' => '3', 'approve' => 'true'])->assertRedirect('/moderation/ownership');
 
         Http::assertSent(fn (Request $r) => $r->method() === 'PATCH' && str_contains($r->url(), 'game_ownership_request?id=eq.3')
             && $r->data()['state'] === 'approved' && $r->data()['decided_by'] === self::MODERATOR);
