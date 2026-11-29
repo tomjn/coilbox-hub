@@ -20,7 +20,8 @@
 <main id="main-content" tabindex="-1" class="relative flex-1">
     {{-- Fainter than the landing page's, behind a grid of real content. --}}
     <x-ui.art-backdrop drawing="hub" :strength="0.07" />
-    <div class="relative z-10 mx-auto flex w-full max-w-5xl flex-col gap-8 px-6 py-12">
+    {{-- Wider only from the width where a fourth column fits without cards getting narrower than three had at 64rem (#734). --}}
+    <div class="relative z-10 mx-auto flex w-full max-w-5xl flex-col gap-8 px-6 py-12 min-[85rem]:max-w-[88rem]">
         <div class="flex flex-col gap-2">
             <h1 class="text-3xl font-semibold tracking-tight">{{ count($accounts) === 1 ? 'Gallery by '.$accounts[0]['name'] : 'Gallery' }}</h1>
             <p class="text-neutral-400">Made by other players. Importing needs no account. Host a widget yourself? <a href="/widgets/new" class="text-neutral-200 underline underline-offset-4 transition-colors hover:text-white active:text-white">Add a widget</a>.</p>
@@ -97,7 +98,7 @@
                 <a href="{{ $filtered ? '/gallery' : '/publish' }}" class="mt-3 inline-block text-sm text-neutral-300 underline-offset-4 hover:underline active:underline">{{ $filtered ? 'Clear the filters' : 'Publish the first thing' }}</a>
             </div>
         @else
-            <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 min-[85rem]:grid-cols-4">
                 @foreach ($cards as $card)
                     <li>
                         @isset($card['widget'])
