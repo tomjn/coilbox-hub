@@ -207,4 +207,27 @@ class MixedGalleryTest extends ModerationTestCase
 
         $this->assertSame(['Lobster counter', 'Lobster rush'], $this->titles($this->get('/gallery?q=lobster')->assertOk()));
     }
+
+    public function test_screen_readers_still_hear_that_an_item_is_featured(): void
+    {
+        $this->item('Featured item', '2026-11-01 10:00:00.000000', ['featured_at' => '2026-11-02 10:00:00.000000']);
+
+        $this->get('/gallery')->assertOk()->assertSee('<span class="sr-only">Featured</span>', false);
+    }
+
+    public function test_each_cards_picture_links_where_its_title_does_but_only_for_the_pointer(): void
+    {
+        $this->item('A preset', '2026-11-01 10:00:00.000000');
+        $this->widget('A widget card', '2026-11-05 10:00:00.000000');
+        $this->widget('Pictured widget', '2026-11-06 10:00:00.000000', [], [
+            'image_path' => 'widgets/card.png', 'image_hash' => str_repeat('cd', 32), 'image_staged_tier' => 'bucket',
+        ]);
+
+        $html = (string) $this->get('/gallery')->assertOk()->getContent();
+
+        $this->assertMatchesRegularExpression('#<a href="/item/11111111-1111-4111-8111-000000000001" class="relative block" tabindex="-1" aria-hidden="true">(?:(?!</a>).)*<(?:img|svg|div)#s', $html);
+        $this->assertMatchesRegularExpression('#<a href="/widget/cccccccc-0000-4000-8000-000000000003" class="block" tabindex="-1" aria-hidden="true">(?:(?!</a>).)*<img #s', $html);
+        // A widget with no picture gets no empty link.
+        $this->assertSame(1, substr_count($html, 'href="/widget/cccccccc-0000-4000-8000-000000000002"'));
+    }
 }
