@@ -90,6 +90,16 @@ class GamePagesTest extends TestCase
             ->assertDontSee('Release changes');
     }
 
+    public function test_an_owner_address_is_labelled_with_its_host(): void
+    {
+        $this->fakeTables([
+            'game' => [['game_download_source' => [['kind' => 'url', 'value' => 'https://owner.test/ba.sdz', 'asset' => null, 'filename' => 'ba.sdz', 'sort_order' => 0]]] + self::GAME],
+            'game_browse?select=faction_count' => [['faction_count' => 1, 'unit_count' => 40, 'item_count' => 1]],
+        ]);
+
+        $this->get('/games/BA')->assertOk()->assertSee('Download ba.sdz from owner.test');
+    }
+
     public function test_a_game_page_shows_its_download_count(): void
     {
         $this->fakeTables([
