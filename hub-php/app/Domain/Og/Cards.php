@@ -11,6 +11,7 @@ use App\Domain\Games\GameArt;
 use App\Domain\Games\Labels as GameLabels;
 use App\Domain\Maps\Labels as MapLabels;
 use App\Domain\Maps\MapPage;
+use App\Domain\Widgets\Widgets;
 use App\Supabase\Supabase;
 use App\Support\HubCache;
 use App\Support\Site;
@@ -33,13 +34,13 @@ final class Cards
 
     /**
      * The card a page links to, by its path. Next took the nearest
-     * `opengraph-image` up the route tree, so every page under an item, a map
-     * or a game uses that card and every other page uses the hub's own.
+     * `opengraph-image` up the route tree, so every page under an item, a map,
+     * a game or a widget uses that card and every other page uses the hub's own.
      */
     public static function urlFor(string $path): string
     {
         $path = trim($path, '/');
-        if (preg_match('#^(item|map|games)/([^/]+)#', $path, $match)) {
+        if (preg_match('#^(item|map|games|widget)/([^/]+)#', $path, $match)) {
             return Site::absolute($match[1].'/'.$match[2].'/opengraph-image');
         }
 
@@ -119,6 +120,42 @@ final class Cards
         } catch (Throwable) {
             return null;
         }
+    }
+
+    /**
+     * Null when no listed widget has the id, as its page then answers 404. That
+     * is asked before the cache, because nothing clears it on a takedown.
+     */
+    public static function widget(string $id): ?string
+    {
+        if (Widgets::find($id) === null) {
+            return null;
+        }
+
+        return HubCache::remember('og:widget:'.$id, [HubCache::widget($id), HubCache::GAMES], HubCache::WEEKS, function () use ($id) {
+            $widget = Widgets::find($id);
+            if ($widget === null) {
+                return null;
+            }
+            $games = implode('  ·  ', array_column($widget['games'], 'name'));
+
+            return Card::standard('Widget', $widget['title'], $games, 'by '.$widget['author'], null, self::widgetImage($widget));
+        });
+    }
+
+    /**
+     * The listing's image at its own proportions, so the card shows all of it,
+     * or null to draw the card without one.
+     *
+     * @param  array<string, mixed>  $widget  From {@see Widgets::find()}.
+     * @return array{bytes: string, ratio: float}|null
+     */
+    private static function widgetImage(array $widget): ?array
+    {
+        $image = $widget['image_url'] === null ? null : Widgets::image($widget['id'], basename($widget['image_url']));
+        $size = $image === null ? false : @getimagesizefromstring($image['bytes']);
+
+        return $size === false || $size[1] === 0 ? null : ['bytes' => $image['bytes'], 'ratio' => $size[0] / $size[1]];
     }
 
     public static function game(string $shortname): string

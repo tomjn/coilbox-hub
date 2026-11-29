@@ -47,10 +47,11 @@ final class Card
     }
 
     /**
-     * The card the item, map and game pages share: a label beside the coil,
+     * The card the item, map, game and widget pages share: a label beside the coil,
      * the title with a line of facts under it, and a credit at the foot. A
      * logo, when given, sits left of the title block. A minimap, when given,
-     * fills the right of the card and the text takes what is left.
+     * fills the right of the card and the text takes what is left. A widget's
+     * image goes in the same place.
      *
      * @param  string|null  $logo  image bytes GD can decode
      * @param  array{bytes: string, ratio: float}|null  $minimap  image bytes and the map's width over its height

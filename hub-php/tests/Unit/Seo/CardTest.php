@@ -121,5 +121,7 @@ class CardTest extends TestCase
         $this->assertSame('https://hub.test/item/abc/opengraph-image', Cards::urlFor('item/abc/withdrawn'));
         $this->assertSame('https://hub.test/map/seed-map/opengraph-image', Cards::urlFor('map/seed-map'));
         $this->assertSame('https://hub.test/games/BYAR/opengraph-image', Cards::urlFor('games/BYAR/units/armcom'));
+        $this->assertSame('https://hub.test/widget/abc/opengraph-image', Cards::urlFor('widget/abc'));
+        $this->assertSame('https://hub.test/opengraph-image', Cards::urlFor('widgets/new'));
     }
 }

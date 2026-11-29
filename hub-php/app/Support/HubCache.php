@@ -15,8 +15,8 @@ use Illuminate\Support\Facades\Cache;
  * store, including the file store, which has no tag support of its own.
  *
  * Tag names match `lib/cache/tags.ts`: `items`, `item:<id>`, `maps`,
- * `map:<slug>`, `games`, `unit:<shortname>/<unit>`, `assets`. `downloads` is
- * the hub's own, for game entries that carry download lists.
+ * `map:<slug>`, `games`, `unit:<shortname>/<unit>`, `assets`. The hub's own are
+ * `downloads`, for game entries that carry download lists, and `widget:<id>`.
  */
 final class HubCache
 {
@@ -52,6 +52,11 @@ final class HubCache
     public static function map(string $slug): string
     {
         return 'map:'.$slug;
+    }
+
+    public static function widget(string $id): string
+    {
+        return 'widget:'.$id;
     }
 
     public static function unit(string $shortname, string $unit): string

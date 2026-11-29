@@ -6,6 +6,7 @@ use App\Domain\Assets\ImageHeader;
 use App\Domain\Games\ImageUpload;
 use App\Supabase\Local\LocalException;
 use App\Supabase\Local\StagedObjects;
+use App\Support\HubCache;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -72,6 +73,7 @@ final class WidgetEdit
             DB::table('widget_game')->where('widget_id', $id)->delete();
             DB::table('widget_game')->insert(array_map(fn (string $game) => ['widget_id' => $id, 'game_id' => $game], $picked['ids']));
         });
+        HubCache::invalidate([HubCache::widget($id)]);
 
         return ['ok' => true, 'message' => self::MESSAGES['saved']];
     }
@@ -108,6 +110,7 @@ final class WidgetEdit
             'image_staged_tier' => 'bucket',
             'updated_at' => self::now(),
         ]);
+        HubCache::invalidate([HubCache::widget($id)]);
         if (is_string($before) && $before !== $path) {
             StagedObjects::remove([$before]);
         }
@@ -121,6 +124,7 @@ final class WidgetEdit
     {
         $path = DB::table('widget')->where('id', $id)->value('image_path');
         DB::table('widget')->where('id', $id)->update(['image_path' => null, 'image_hash' => null, 'image_staged_tier' => null, 'updated_at' => self::now()]);
+        HubCache::invalidate([HubCache::widget($id)]);
         if (is_string($path)) {
             StagedObjects::remove([$path]);
         }
