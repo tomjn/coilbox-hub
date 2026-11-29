@@ -5,6 +5,7 @@ namespace App\Domain\Replays;
 use App\Domain\Mirrors\HubKeys;
 use App\Domain\Mirrors\Uploads;
 use App\Domain\Mirrors\UploadToken;
+use App\Domain\Moderation\Access;
 use App\Jobs\CheckReplay;
 use App\Support\Bearer;
 use App\Support\Site;
@@ -34,8 +35,9 @@ final class ReplayUploads
         if (is_string($request)) {
             return self::fail(400, $request, 'bad_request');
         }
-        // Only the summary can be checked now. #663 checks the name against the file.
-        if (! ReplaySummary::names($request['summary'], $request['name'])) {
+        // Only the summary can be checked now. #663 checks the name against the file, unless the sender seeded it.
+        $seeded = ! ReplaySummary::names($request['summary'], $request['name']);
+        if ($seeded && ! ReplaySeeders::has($auth->userId) && ! Access::isModerator($auth->client)) {
             return self::fail(422, 'Nobody called "'.$request['name'].'" played or watched this match.', 'not_in_replay');
         }
 
@@ -46,7 +48,7 @@ final class ReplayUploads
 
         try {
             // Two senders racing for a new match can deadlock on MariaDB. The retry then finds the winner's row.
-            return DB::transaction(fn () => self::begin($auth->userId, $request, $keys), 3);
+            return DB::transaction(fn () => self::begin($auth->userId, $request, $seeded, $keys), 3);
         } catch (UniqueConstraintViolationException) {
             // Another sender reserved the match between the check and the insert.
             return self::fail(409, 'Someone else is sending this match just now. Try again later.', 'uploading');
@@ -96,7 +98,7 @@ final class ReplayUploads
      * @param  array{game_id: string, sha256: string, size: int, name: string, summary: array<string, mixed>}  $request
      * @return array{status: int, body: array<string, mixed>}
      */
-    private static function begin(string $user, array $request, HubKeys $keys): array
+    private static function begin(string $user, array $request, bool $seeded, HubKeys $keys): array
     {
         $now = self::now();
         $gameId = $request['game_id'];
@@ -109,7 +111,7 @@ final class ReplayUploads
 
         if ($row !== null && $row->state !== 'uploading') {
             DB::table('replay_sender')->insertOrIgnore([
-                'game_id' => $gameId, 'user_id' => $user, 'name' => $request['name'], 'sent_at' => $now,
+                'game_id' => $gameId, 'user_id' => $user, 'name' => $request['name'], 'sent_at' => $now, 'seeded' => $seeded,
             ]);
 
             return ['status' => 200, 'body' => ['replay' => [
@@ -152,8 +154,8 @@ final class ReplayUploads
         }
         ReplayListing::holdersChanged($request['sha256'], ...($row === null ? [] : [(string) $row->sha256]));
         DB::table('replay_sender')->upsert(
-            [['game_id' => $gameId, 'user_id' => $user, 'name' => $request['name'], 'sent_at' => $now]],
-            ['game_id', 'user_id'], ['name', 'sent_at'],
+            [['game_id' => $gameId, 'user_id' => $user, 'name' => $request['name'], 'sent_at' => $now, 'seeded' => $seeded]],
+            ['game_id', 'user_id'], ['name', 'sent_at', 'seeded'],
         );
 
         $base = rtrim((string) $mirror->base_url, '/');

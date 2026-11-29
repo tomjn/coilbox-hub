@@ -284,7 +284,7 @@ class ItemsApiTest extends TestCase
         $response = $this->getJson('/api/v1/profile', ['Authorization' => 'Bearer good-token']);
 
         $response->assertOk();
-        $response->assertExactJson(['display_name' => 'Tom', 'can_upload_engines' => false]);
+        $response->assertExactJson(['display_name' => 'Tom', 'can_upload_engines' => false, 'can_seed_replays' => false]);
         $this->assertStringContainsString('private', $response->headers->get('Cache-Control'));
         $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
         $this->assertSame('*', $response->headers->get('Access-Control-Allow-Origin'));
@@ -299,7 +299,7 @@ class ItemsApiTest extends TestCase
         $response = $this->getJson('/api/v1/profile', ['Authorization' => 'Bearer good-token']);
 
         $response->assertOk();
-        $response->assertExactJson(['display_name' => null, 'can_upload_engines' => false]);
+        $response->assertExactJson(['display_name' => null, 'can_upload_engines' => false, 'can_seed_replays' => false]);
     }
 
     public function test_a_missing_token_is_a_401_that_tells_the_client_what_to_send(): void

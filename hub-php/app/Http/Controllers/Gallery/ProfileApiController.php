@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Gallery;
 use App\Domain\Engines\EngineUploaders;
 use App\Domain\Moderation\Access;
 use App\Domain\Profile\Author;
+use App\Domain\Replays\ReplaySeeders;
 use App\Http\Controllers\Controller;
 use App\Support\Api;
 use App\Support\Bearer;
@@ -30,9 +31,12 @@ class ProfileApiController extends Controller
             return $auth;
         }
 
+        $moderator = Access::isModerator($auth->client);
+
         return Api::json([
             'display_name' => Author::displayName($auth->client, $auth->userId),
-            'can_upload_engines' => Access::isModerator($auth->client) || EngineUploaders::has($auth->userId),
+            'can_upload_engines' => $moderator || EngineUploaders::has($auth->userId),
+            'can_seed_replays' => $moderator || ReplaySeeders::has($auth->userId),
         ], 200, 'private, no-store');
     }
 }

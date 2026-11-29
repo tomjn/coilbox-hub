@@ -93,9 +93,9 @@ final class ReplayChecks
         if ($difference !== null) {
             return ['summary_mismatch', $difference];
         }
-        $uploader = DB::table('replay_sender')->where('game_id', $row->game_id)->where('user_id', $row->uploader)->value('name');
-        if ($uploader !== null && ! in_array($uploader, ReplayCheck::names($replay), true)) {
-            return ['sender_not_in_replay', "The sender's name \"{$uploader}\" is not a player or spectator in the file."];
+        $uploader = DB::table('replay_sender')->where('game_id', $row->game_id)->where('user_id', $row->uploader)->first(['name', 'seeded']);
+        if ($uploader !== null && ! $uploader->seeded && ! in_array($uploader->name, ReplayCheck::names($replay), true)) {
+            return ['sender_not_in_replay', "The sender's name \"{$uploader->name}\" is not a player or spectator in the file."];
         }
 
         return null;
@@ -158,8 +158,8 @@ final class ReplayChecks
             $names = ReplayCheck::names($replay);
             [$game, $version] = self::gameAndVersion($script->gameType);
 
-            // A later sender's name was only checked against their own summary.
-            DB::table('replay_sender')->where('game_id', $gameId)->where('user_id', '<>', $row->uploader)
+            // A later sender's name was only checked against their own summary. A seeder's was not checked.
+            DB::table('replay_sender')->where('game_id', $gameId)->where('user_id', '<>', $row->uploader)->where('seeded', false)
                 ->get(['user_id', 'name'])->reject(fn ($s) => in_array($s->name, $names, true))
                 ->each(fn ($s) => DB::table('replay_sender')->where('game_id', $gameId)->where('user_id', $s->user_id)->delete());
 
