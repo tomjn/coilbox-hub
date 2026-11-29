@@ -42,7 +42,7 @@
 
     @foreach ($rows as $row)
         {{-- Absent rather than a heading over nothing. --}}
-        @if ($row['list']['items'] !== [])
+        @if ($row['list']['cards'] !== [])
             <section class="relative z-10 flex flex-col gap-4">
                 <div class="flex items-baseline justify-between">
                     <h2 class="text-sm uppercase tracking-wide text-neutral-400">{{ $row['heading'] }}</h2>
@@ -50,13 +50,18 @@
                     <a href="/gallery" class="text-sm text-neutral-400 transition-colors hover:text-white active:text-white">See all</a>
                 </div>
                 <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    @foreach ($row['list']['items'] as $item)
+                    @foreach ($row['list']['cards'] as $card)
                         <li>
-                            <x-gallery.item-card :item="$item" :filters="$filters" :origin="$origin"
-                                :picture="$item['map_name'] ? ($row['list']['pictures'][$item['map_name']] ?? null) : null"
-                                :shape="$row['list']['shapes'][$item['id']] ?? null"
-                                :counts="$row['list']['counts'][$item['id']] ?? null"
-                                :title="$row['list']['titles'][$item['id']] ?? null" />
+                            @isset($card['widget'])
+                                <x-gallery.widget-card :widget="$card['widget']" :filters="$filters" />
+                            @else
+                                @php $item = $card['item']; @endphp
+                                <x-gallery.item-card :item="$item" :filters="$filters" :origin="$origin"
+                                    :picture="$item['map_name'] ? ($row['list']['pictures'][$item['map_name']] ?? null) : null"
+                                    :shape="$row['list']['shapes'][$item['id']] ?? null"
+                                    :counts="$row['list']['counts'][$item['id']] ?? null"
+                                    :title="$row['list']['titles'][$item['id']] ?? null" />
+                            @endisset
                         </li>
                     @endforeach
                 </ul>

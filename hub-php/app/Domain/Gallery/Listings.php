@@ -20,8 +20,33 @@ final class Listings
 {
     private const NO_CARDS = ['pictures' => [], 'shapes' => [], 'counts' => [], 'titles' => []];
 
-    /** The newest six for the landing page: full rows at every grid width. */
+    /** How many cards the landing page's Newest row holds: full rows at every grid width. */
+    private const NEWEST = 6;
+
+    /**
+     * The newest six items and widgets for the landing page, by date alone (#727).
+     * Widgets are read fresh, as on the gallery.
+     */
     public static function newest(): array
+    {
+        $items = self::newestItems();
+        $widgets = Widgets::newest(self::NEWEST);
+        $cards = [];
+        $next = 0;
+        foreach ($items['items'] as $item) {
+            while ($next < count($widgets) && self::newer($widgets[$next], $item)) {
+                $cards[] = ['widget' => $widgets[$next++]];
+            }
+            $cards[] = ['item' => $item];
+        }
+        while ($next < count($widgets)) {
+            $cards[] = ['widget' => $widgets[$next++]];
+        }
+
+        return [...$items, 'cards' => array_slice($cards, 0, self::NEWEST)];
+    }
+
+    private static function newestItems(): array
     {
         return HubCache::remember('gallery:newest', [HubCache::ITEMS, HubCache::ASSETS], HubCache::HOURS, function () {
             if (! Supabase::readable()) {
@@ -30,7 +55,7 @@ final class Listings
             $supabase = Supabase::anon();
             try {
                 $items = $supabase->from('item')->select(GalleryQuery::ITEM_SUMMARY_COLUMNS)
-                    ->order('created_at', ascending: false)->limit(6)->get();
+                    ->order('created_at', ascending: false)->limit(self::NEWEST)->get();
             } catch (SupabaseException) {
                 $items = [];
             }
@@ -39,10 +64,10 @@ final class Listings
         });
     }
 
-    /** The top three a moderator has featured (#399). */
+    /** The top three a moderator has featured (#399). Widgets cannot be featured. */
     public static function featured(): array
     {
-        return HubCache::remember('gallery:featured', [HubCache::ITEMS, HubCache::ASSETS], HubCache::HOURS, function () {
+        $items = HubCache::remember('gallery:featured', [HubCache::ITEMS, HubCache::ASSETS], HubCache::HOURS, function () {
             if (! Supabase::readable()) {
                 return ['items' => [], ...self::NO_CARDS];
             }
@@ -57,6 +82,8 @@ final class Listings
 
             return ['items' => $items, ...Cards::forPage($supabase, $items)];
         });
+
+        return [...$items, 'cards' => array_map(fn (array $item) => ['item' => $item], $items['items'])];
     }
 
     /**
@@ -137,6 +164,15 @@ final class Listings
             return strcmp(mb_strtolower($widget['title']), mb_strtolower((string) $item['title'])) < 0;
         }
 
+        return self::newer($widget, $item);
+    }
+
+    /**
+     * @param  array<string, mixed>  $widget
+     * @param  array<string, mixed>  $item
+     */
+    private static function newer(array $widget, array $item): bool
+    {
         return CarbonImmutable::parse($widget['created_at'])->greaterThan(CarbonImmutable::parse((string) $item['created_at']));
     }
 

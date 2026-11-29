@@ -156,6 +156,16 @@ class MixedGalleryTest extends ModerationTestCase
         $this->assertSame(['apple', 'banana', 'Cherry'], $this->titles($this->get('/gallery?sort=title')->assertOk()));
     }
 
+    public function test_the_home_pages_newest_row_takes_a_new_widget_and_keeps_six_cards(): void
+    {
+        $this->fullPage(6);
+        $this->widget('New widget', '2026-11-20 10:00:00.000000');
+        $this->widget('Old widget', '2026-09-01 10:00:00.000000');
+
+        $titles = $this->titles($this->get('/')->assertOk()->assertDontSee('Featured'));
+        $this->assertSame(['Newest', 'New widget', 'Item 1', 'Item 2', 'Item 3', 'Item 4', 'Item 5'], $titles);
+    }
+
     public function test_the_kind_filter_with_both_kinds_present(): void
     {
         $this->item('A preset', '2026-11-01 10:00:00.000000');
