@@ -11,6 +11,7 @@ use App\Http\Controllers\Moderation\OpsController;
 use App\Http\Controllers\Moderation\OwnershipController;
 use App\Http\Controllers\Moderation\PicturesController;
 use App\Http\Controllers\Moderation\ReplaysController;
+use App\Http\Controllers\Moderation\ReplaySeedersController;
 use App\Http\Controllers\Moderation\ReportsController;
 use App\Http\Controllers\Moderation\TrailController;
 use App\Http\Controllers\Moderation\UsersController;
@@ -78,5 +79,8 @@ Route::post('/moderation/mirrors/requests/reject', [MirrorsController::class, 'r
 Route::get('/moderation/engines', [EngineUploadersController::class, 'index']);
 Route::post('/moderation/engines/grant', [EngineUploadersController::class, 'grant']);
 Route::post('/moderation/engines/revoke', [EngineUploadersController::class, 'revoke']);
+Route::get('/moderation/replay-seeders', [ReplaySeedersController::class, 'index']);
+Route::post('/moderation/replay-seeders/grant', [ReplaySeedersController::class, 'grant']);
+Route::post('/moderation/replay-seeders/revoke', [ReplaySeedersController::class, 'revoke']);
 
 Route::get('/ops', [OpsController::class, 'show']);
