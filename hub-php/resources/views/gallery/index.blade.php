@@ -98,7 +98,7 @@
                 <a href="{{ $filtered ? '/gallery' : '/publish' }}" class="mt-3 inline-block text-sm text-neutral-300 underline-offset-4 hover:underline active:underline">{{ $filtered ? 'Clear the filters' : 'Publish the first thing' }}</a>
             </div>
         @else
-            <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 min-[85rem]:grid-cols-4">
+            <ul class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 min-[85rem]:grid-cols-4">
                 @foreach ($cards as $card)
                     <li>
                         @isset($card['widget'])

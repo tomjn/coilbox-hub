@@ -49,7 +49,7 @@
                     {{-- The gallery already lists featured items first under any sort. --}}
                     <a href="/gallery" class="text-sm text-neutral-400 transition-colors hover:text-white active:text-white">See all</a>
                 </div>
-                <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <ul class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     @foreach ($row['list']['cards'] as $card)
                         <li>
                             @isset($card['widget'])
