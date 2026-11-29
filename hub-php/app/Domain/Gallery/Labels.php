@@ -3,42 +3,43 @@
 namespace App\Domain\Gallery;
 
 use App\Domain\Container\Container;
+use App\Domain\Widgets\Widgets;
 
 /**
  * What to call a thing on screen, from the Next app's `lib/gallery/label.ts`.
- * A challenge's mode is its label, since warpath and conquest are separate
- * things to a player. Anything unrecognised shows as itself.
+ * A challenge's mode leads its label, since warpath and conquest are separate
+ * things to a player. Any other unrecognised kind shows as itself.
  */
 final class Labels
 {
+    // The names Coilbox gives these kinds, from its `src/hub/api.ts`, so a chip
+    // here and a chip in the app offer the same thing under the same name.
     private const KIND = [
-        'preset' => 'Preset',
+        'preset' => 'Singleplayer preset',
         'challenge' => 'Challenge',
         'setup-pack' => 'Setup pack',
         'scenario' => 'Scenario',
-        'blueprint' => 'Blueprint',
-        'mod-project' => 'Project',
-        'module' => 'Module',
+        'blueprint' => 'Base blueprint',
+        'mod-project' => 'Unit tweak project',
+        'module' => 'Unit builder module',
         'widget' => 'Widget',
     ];
 
-    private const MODE = ['warpath' => 'Warpath', 'conquest' => 'Conquest'];
-
     private const KIND_PLURAL = [
-        'preset' => 'Presets',
+        'preset' => 'Singleplayer presets',
         'challenge' => 'Challenges',
         'setup-pack' => 'Setup packs',
         'scenario' => 'Scenarios',
-        'blueprint' => 'Blueprints',
-        'mod-project' => 'Projects',
-        'module' => 'Modules',
+        'blueprint' => 'Base blueprints',
+        'mod-project' => 'Unit tweak projects',
+        'module' => 'Unit builder modules',
         'widget' => 'Widgets',
     ];
 
     public static function item(string $kind, ?string $mode = null): string
     {
         if ($mode !== null && $mode !== '') {
-            return self::MODE[$mode] ?? $mode;
+            return ucfirst($mode).' challenge';
         }
 
         return self::KIND[$kind] ?? $kind;
@@ -50,10 +51,10 @@ final class Labels
         return self::KIND_PLURAL[$kind] ?? $kind;
     }
 
-    /** "Presets, challenges, ... and modules", built from the kinds carried so it cannot fall behind them. */
+    /** "Singleplayer presets, challenges, ... and widgets", built from the kinds listed so it cannot fall behind them. */
     public static function kindsPlural(): string
     {
-        $labels = array_map(self::kindPlural(...), Container::GALLERY_KINDS);
+        $labels = array_map(self::kindPlural(...), [...Container::GALLERY_KINDS, Widgets::KIND]);
         $words = [$labels[0], ...array_map(self::lower(...), array_slice($labels, 1))];
 
         return self::joined($words, 'and');
