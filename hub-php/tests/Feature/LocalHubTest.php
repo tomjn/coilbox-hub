@@ -13,6 +13,7 @@ use App\Supabase\Local\PictureStore;
 use App\Supabase\Local\SignInStore;
 use App\Supabase\Local\TokenStore;
 use App\Supabase\Supabase;
+use App\Supabase\SupabaseException;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -164,6 +165,45 @@ class LocalHubTest extends TestCase
         $this->get('/games')->assertOk()->assertSee('Sample Skirmish');
         $this->get('/api/v1/games')->assertOk()->assertJsonPath('games.0.shortname', 'sample-conquest');
         $this->assertSame([], Supabase::admin()->from('game')->select('id')->eq('shortname', 'nobody')->get());
+    }
+
+    public function test_with_no_supabase_settings_a_profile_page_loads(): void
+    {
+        $this->registerLocalRoutes('local');
+        config(['hub.supabase.url' => '', 'hub.supabase.publishable_key' => '', 'hub.supabase.service_role_key' => '']);
+        $this->withoutMiddleware(ValidateCsrfToken::class)->post('/auth/local', ['name' => 'Dev']);
+        $userId = HubSession::userId();
+
+        $this->followingRedirects()->get('/profile/'.$userId)->assertOk()->assertSee('Dev');
+    }
+
+    public function test_with_no_service_role_key_only_the_admin_client_is_the_service_role(): void
+    {
+        $this->app['env'] = 'local';
+        config(['hub.supabase.url' => '', 'hub.supabase.publishable_key' => '', 'hub.supabase.service_role_key' => '']);
+        $userId = '11111111-1111-4111-8111-111111111111';
+
+        $admin = Supabase::admin();
+        foreach ([$admin, $admin->remote(), $admin->withTimeout(1)] as $client) {
+            $this->assertSame('service_role', $client->role());
+        }
+        $others = [
+            'anon' => [Supabase::anon()],
+            'authenticated' => [Supabase::forToken('token', $userId), Supabase::forUser($userId, 'aal2')],
+        ];
+        foreach ($others as $role => $clients) {
+            foreach ($clients as $client) {
+                foreach ([$client, $client->remote(), $client->withTimeout(1)] as $copy) {
+                    $this->assertSame($role, $copy->role());
+                }
+                $this->assertThrows(
+                    fn () => $client->from('asset_licence')->select('*')->get(),
+                    SupabaseException::class,
+                    'permission denied for table asset_licence',
+                );
+            }
+        }
+        $this->assertIsArray($admin->from('asset_licence')->select('*')->get());
     }
 
     public function test_elsewhere_no_supabase_settings_still_means_nothing_to_read(): void
