@@ -112,3 +112,14 @@ Each fetch applies the same checks as adding a listing, reads a page address fro
 - A file whose `@updateURL` header names another address has moved. The hub fetches the new address, and `source_url` changes to it once that file passes the checks. It follows one move at a time. If the new address fails, or another listing has or had it, the listing keeps the old one and the fetch counts as failed.
 
 So `sha256`, `size`, `fetched_at` and `source_url` in the API answers can change after a listing is added. The answers do not say whether the last fetch failed.
+
+## Widgets in the item list
+
+`GET /api/v1/items` lists widgets beside items, in the gallery's order, when the request has `widgets=1` or a `kind=widget`. Without either it lists items only, because copies of Coilbox from before widgets open every row as an item. `widgets` takes only `1`. Anything else is a 400.
+
+A widget row has the item summary's fields. `kind` is `widget`, `mode`, `map_name`, `author_id` and `featured_at` are null, and `tags` is empty. `author_name` is the listing's author. `game_name` and `game_key` are set only when the widget is for exactly one game. Two more fields follow:
+
+- `image_url` is the full address of the listing's picture, or null when it has none.
+- `widget_url` is the listing's `GET /api/v1/widgets/{id}` address, which Coilbox reads to add it.
+
+`total` counts the widgets too. A map, tag or account filter leaves widgets out, as on the gallery.

@@ -7,6 +7,7 @@ use App\Domain\Downloads\Downloads;
 use App\Domain\Gallery\ApiItems;
 use App\Domain\Gallery\ApiPublish;
 use App\Domain\Gallery\GalleryQuery;
+use App\Domain\Gallery\Listings;
 use App\Domain\Gallery\Publisher;
 use App\Domain\Gallery\SearchParams;
 use App\Domain\Points\CommunityPoints;
@@ -40,10 +41,10 @@ class ItemsApiController extends Controller
         $filters = $parsed['filters'];
 
         $supabase = Supabase::anon();
-        $page = GalleryQuery::fetchPage(
+        $rows = fn (int $start, int $size) => GalleryQuery::fetchPage(
             fn () => GalleryQuery::applyFilters(
                 GalleryQuery::applyOrder($supabase->from('item')->select(GalleryQuery::ITEM_SUMMARY_COLUMNS, 'exact'), $filters->sort)
-                    ->range(($filters->page - 1) * GalleryQuery::PAGE_SIZE, $filters->page * GalleryQuery::PAGE_SIZE - 1),
+                    ->range($start, $start + $size - 1),
                 $filters,
             )->getWithCount(),
             fn () => GalleryQuery::applyFilters(
@@ -51,11 +52,28 @@ class ItemsApiController extends Controller
                 $filters,
             )->getWithCount(),
         );
+
+        if (! $parsed['widgets']) {
+            $page = $rows(($filters->page - 1) * GalleryQuery::PAGE_SIZE, GalleryQuery::PAGE_SIZE);
+            if ($page['error'] !== null) {
+                return Api::error('The gallery could not be read just now.', 503);
+            }
+
+            return Api::json(ApiItems::listBody($page['data'], $filters->page, $page['count']));
+        }
+
+        $page = Listings::mixed($filters, function (int $start, int $size) use ($rows) {
+            $page = $rows($start, $size);
+
+            return ['items' => $page['data'], 'count' => $page['count'], 'error' => $page['error']];
+        });
         if ($page['error'] !== null) {
             return Api::error('The gallery could not be read just now.', 503);
         }
+        $site = Site::url();
+        $items = array_map(fn (array $card) => isset($card['widget']) ? ApiItems::widgetRow($card['widget'], $site) : $card['item'], $page['cards']);
 
-        return Api::json(ApiItems::listBody($page['data'], $filters->page, $page['count']));
+        return Api::json(ApiItems::listBody($items, $filters->page, $page['count']));
     }
 
     /**
