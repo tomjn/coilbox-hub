@@ -7,6 +7,7 @@ use App\Domain\Widgets\Widgets;
 use App\Supabase\Supabase;
 use App\Supabase\SupabaseException;
 use App\Support\HubCache;
+use Carbon\CarbonImmutable;
 
 /**
  * The gallery's cached reads, from the Next app's `lib/gallery/cached.ts`.
@@ -19,8 +20,33 @@ final class Listings
 {
     private const NO_CARDS = ['pictures' => [], 'shapes' => [], 'counts' => [], 'titles' => []];
 
-    /** The newest six for the landing page: full rows at every grid width. */
+    /** How many cards the landing page's Newest row holds: full rows at every grid width. */
+    private const NEWEST = 6;
+
+    /**
+     * The newest six items and widgets for the landing page, by date alone (#727).
+     * Widgets are read fresh, as on the gallery.
+     */
     public static function newest(): array
+    {
+        $items = self::newestItems();
+        $widgets = Widgets::newest(self::NEWEST);
+        $cards = [];
+        $next = 0;
+        foreach ($items['items'] as $item) {
+            while ($next < count($widgets) && self::newer($widgets[$next], $item)) {
+                $cards[] = ['widget' => $widgets[$next++]];
+            }
+            $cards[] = ['item' => $item];
+        }
+        while ($next < count($widgets)) {
+            $cards[] = ['widget' => $widgets[$next++]];
+        }
+
+        return [...$items, 'cards' => array_slice($cards, 0, self::NEWEST)];
+    }
+
+    private static function newestItems(): array
     {
         return HubCache::remember('gallery:newest', [HubCache::ITEMS, HubCache::ASSETS], HubCache::HOURS, function () {
             if (! Supabase::readable()) {
@@ -29,7 +55,7 @@ final class Listings
             $supabase = Supabase::anon();
             try {
                 $items = $supabase->from('item')->select(GalleryQuery::ITEM_SUMMARY_COLUMNS)
-                    ->order('created_at', ascending: false)->limit(6)->get();
+                    ->order('created_at', ascending: false)->limit(self::NEWEST)->get();
             } catch (SupabaseException) {
                 $items = [];
             }
@@ -38,10 +64,10 @@ final class Listings
         });
     }
 
-    /** The top three a moderator has featured (#399). */
+    /** The top three a moderator has featured (#399). Widgets cannot be featured. */
     public static function featured(): array
     {
-        return HubCache::remember('gallery:featured', [HubCache::ITEMS, HubCache::ASSETS], HubCache::HOURS, function () {
+        $items = HubCache::remember('gallery:featured', [HubCache::ITEMS, HubCache::ASSETS], HubCache::HOURS, function () {
             if (! Supabase::readable()) {
                 return ['items' => [], ...self::NO_CARDS];
             }
@@ -56,14 +82,111 @@ final class Listings
 
             return ['items' => $items, ...Cards::forPage($supabase, $items)];
         });
+
+        return [...$items, 'cards' => array_map(fn (array $item) => ['item' => $item], $items['items'])];
     }
 
-    /** One page of the gallery for these filters. The filters are the cache key. */
+    /**
+     * One page of the gallery for these filters, items and widgets in one
+     * order (#727). Widgets are few, so every one the filters keep is read
+     * fresh, and items keep their ranged, cached query. The item rows read
+     * start early enough to hold every widget that could come before this
+     * page, which places each widget exactly without counting what is ahead of it.
+     *
+     * @return array{cards: list<array{widget?: array<string, mixed>, item?: array<string, mixed>}>, count: int, error: string|null, pictures: array, shapes: array, counts: array, titles: array}
+     */
     public static function page(Filters $filters): array
     {
-        $key = 'gallery:page:'.json_encode($filters->toArray());
+        $widgets = Widgets::forGallery($filters);
+        $offset = ($filters->page - 1) * GalleryQuery::PAGE_SIZE;
+        $start = $offset - min(count($widgets), $offset);
+        $size = GalleryQuery::PAGE_SIZE + $offset - $start;
+        $items = self::itemRows($filters, $start, $size);
 
-        return HubCache::remember($key, [HubCache::ITEMS, HubCache::ASSETS], HubCache::HOURS, function () use ($filters) {
+        return [
+            ...$items,
+            'cards' => self::mix($items['items'], $widgets, $start, $size, $offset, $filters->sort),
+            'count' => $items['count'] + count($widgets),
+        ];
+    }
+
+    /**
+     * Cards from `$offset` on, for one page. `$items` are the item rows from
+     * row `$start` on, `$size` of them asked for, and `$widgets` every widget
+     * the filters keep, both in the gallery's order.
+     *
+     * @param  list<array<string, mixed>>  $items
+     * @param  list<array<string, mixed>>  $widgets
+     * @return list<array{widget?: array<string, mixed>, item?: array<string, mixed>}>
+     */
+    public static function mix(array $items, array $widgets, int $start, int $size, int $offset, string $sort): array
+    {
+        $cards = [];
+        $at = $start;
+        $next = 0;
+        if ($start > 0) {
+            // Widgets ahead of the first item read are on an earlier page.
+            while ($next < count($widgets) && (! isset($items[0]) || self::widgetFirst($widgets[$next], $items[0], $sort))) {
+                $next++;
+                $at++;
+            }
+        }
+        foreach ($items as $item) {
+            while ($next < count($widgets) && self::widgetFirst($widgets[$next], $item, $sort)) {
+                $cards[] = ['widget' => $widgets[$next++]];
+            }
+            $cards[] = ['item' => $item];
+        }
+        // Widgets after the last item read come next only when the items ran out.
+        // Otherwise there are already enough cards ahead of them to fill the page.
+        if (count($items) < $size) {
+            while ($next < count($widgets)) {
+                $cards[] = ['widget' => $widgets[$next++]];
+            }
+        }
+
+        return array_slice($cards, $offset - $at, GalleryQuery::PAGE_SIZE);
+    }
+
+    /**
+     * Whether a widget sorts ahead of an item, by {@see GalleryQuery::applyOrder()}.
+     * Widgets are never featured, so featured items stay first. A tie goes to the item.
+     *
+     * @param  array<string, mixed>  $widget
+     * @param  array<string, mixed>  $item
+     */
+    private static function widgetFirst(array $widget, array $item, string $sort): bool
+    {
+        if ($item['featured_at'] !== null) {
+            return false;
+        }
+        if ($sort === 'title') {
+            return strcmp(mb_strtolower($widget['title']), mb_strtolower((string) $item['title'])) < 0;
+        }
+
+        return self::newer($widget, $item);
+    }
+
+    /**
+     * @param  array<string, mixed>  $widget
+     * @param  array<string, mixed>  $item
+     */
+    private static function newer(array $widget, array $item): bool
+    {
+        return CarbonImmutable::parse($widget['created_at'])->greaterThan(CarbonImmutable::parse((string) $item['created_at']));
+    }
+
+    /**
+     * Item rows from row `$start` on, with their card details. The filters and
+     * the range are the cache key.
+     *
+     * @return array{items: list<array<string, mixed>>, count: int, error: string|null, pictures: array, shapes: array, counts: array, titles: array}
+     */
+    private static function itemRows(Filters $filters, int $start, int $size): array
+    {
+        $key = 'gallery:page:'.json_encode($filters->toArray()).':'.$start.':'.$size;
+
+        return HubCache::remember($key, [HubCache::ITEMS, HubCache::ASSETS], HubCache::HOURS, function () use ($filters, $start, $size) {
             if (! Supabase::readable()) {
                 return ['items' => [], 'count' => 0, 'error' => null, ...self::NO_CARDS];
             }
@@ -71,7 +194,7 @@ final class Listings
             $page = GalleryQuery::fetchPage(
                 fn () => GalleryQuery::applyFilters(
                     GalleryQuery::applyOrder($supabase->from('item')->select(GalleryQuery::ITEM_SUMMARY_COLUMNS, 'exact'), $filters->sort)
-                        ->range(($filters->page - 1) * GalleryQuery::PAGE_SIZE, $filters->page * GalleryQuery::PAGE_SIZE - 1),
+                        ->range($start, $start + $size - 1),
                     $filters,
                 )->getWithCount(),
                 fn () => GalleryQuery::applyFilters(

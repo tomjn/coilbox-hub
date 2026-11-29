@@ -92,6 +92,16 @@ final class Widgets
     }
 
     /**
+     * The newest listed widgets, for the landing page.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function newest(int $limit): array
+    {
+        return self::shape(self::listed()->orderByDesc('created_at')->orderBy('id')->limit($limit)->get()->all());
+    }
+
+    /**
      * The shortnames of every game a listed widget is for, for the gallery's game chips.
      *
      * @return list<string>

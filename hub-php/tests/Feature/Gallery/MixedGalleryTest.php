@@ -1,0 +1,210 @@
+<?php
+
+namespace Tests\Feature\Gallery;
+
+use App\Domain\Container\Container;
+use App\Domain\Gallery\GalleryQuery;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Testing\TestResponse;
+use Tests\Feature\Moderation\ModerationTestCase;
+
+/** Widgets and items share one grid on `/gallery`, in one order, paged together (#727). */
+class MixedGalleryTest extends ModerationTestCase
+{
+    use RefreshDatabase;
+
+    private const BAR = 'aaaaaaaa-1111-4000-8000-000000000001';
+
+    private const ZK = 'aaaaaaaa-1111-4000-8000-000000000002';
+
+    private const AUTHOR = 'aaaaaaaa-0000-4000-8000-00000000000a';
+
+    private int $made = 0;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config([
+            'hub.games_store' => 'mariadb',
+            'hub.maps_store' => 'mariadb',
+            'hub.pictures_store' => 'mariadb',
+            'hub.mirrors_store' => 'mariadb',
+            'hub.items_store' => 'mariadb',
+            'app.url' => 'https://hub.test',
+        ]);
+        foreach ([self::BAR => ['byar', 'Beyond All Reason'], self::ZK => ['zk', 'Zero-K']] as $id => [$shortname, $name]) {
+            DB::table('game')->insert([
+                'id' => $id, 'shortname' => $shortname, 'display_name' => $name, 'links' => '[]', 'conquest_factions' => '[]',
+                'created_at' => '2026-10-01 10:00:00.000000', 'updated_at' => '2026-10-01 10:00:00.000000',
+            ]);
+        }
+        DB::table('profile')->insert(['user_id' => self::AUTHOR, 'display_name' => 'Owner', 'created_at' => '2026-10-01 10:00:00.000000', 'updated_at' => '2026-10-01 10:00:00.000000']);
+        $this->supabase();
+    }
+
+    /** @param array<string, mixed> $over */
+    private function item(string $title, string $createdAt, array $over = []): void
+    {
+        $this->made++;
+        DB::table('item')->insert($over + [
+            'id' => sprintf('11111111-1111-4111-8111-%012d', $this->made), 'kind' => 'preset',
+            'kind_version' => Container::SUPPORTED_KIND_VERSIONS['preset'], 'title' => $title, 'description' => '',
+            'game_name' => 'Beyond All Reason', 'game_key' => 'byar', 'map_name' => null, 'tags' => '[]',
+            'container' => json_encode(['format' => 'coilbox', 'container' => 1, 'kind' => 'preset', 'kindVersion' => Container::SUPPORTED_KIND_VERSIONS['preset'], 'payload' => (object) []]),
+            'author_id' => self::AUTHOR, 'author_name' => 'Owner',
+            'created_at' => $createdAt, 'updated_at' => $createdAt, 'import_count' => 0,
+        ]);
+    }
+
+    /** @param list<string> $games */
+    private function widget(string $title, string $createdAt, array $games = [], array $over = []): void
+    {
+        $this->made++;
+        $id = sprintf('cccccccc-0000-4000-8000-%012d', $this->made);
+        DB::table('widget')->insert($over + [
+            'id' => $id, 'source_url' => 'https://example.test/'.$this->made.'.lua', 'title' => $title, 'description' => 'A widget',
+            'author' => 'Someone', 'state' => 'listed', 'sha256' => str_repeat('ab', 32), 'size' => 100,
+            'fetched_at' => $createdAt, 'created_at' => $createdAt, 'updated_at' => $createdAt,
+        ]);
+        foreach ($games as $game) {
+            DB::table('widget_game')->insert(['widget_id' => $id, 'game_id' => $game]);
+        }
+    }
+
+    /** The card titles in the order the grid shows them. */
+    private function titles(TestResponse $response): array
+    {
+        preg_match_all('/<h2[^>]*>\s*(?:<a[^>]*>)?\s*([^<]+?)\s*</', (string) $response->getContent(), $m);
+
+        return $m[1];
+    }
+
+    /** A full page of items, item 1 the newest, each a day older than the last. */
+    private function fullPage(int $count = GalleryQuery::PAGE_SIZE): void
+    {
+        for ($i = 1; $i <= $count; $i++) {
+            $this->item('Item '.$i, sprintf('2026-10-%02d 10:00:00.000000', 31 - $i));
+        }
+    }
+
+    public function test_a_widget_newer_than_an_item_comes_before_it_in_the_same_grid(): void
+    {
+        $this->item('Older item', '2026-11-01 10:00:00.000000');
+        $this->widget('Newer widget', '2026-11-05 10:00:00.000000');
+        $this->item('Newest item', '2026-11-09 10:00:00.000000');
+
+        $response = $this->get('/gallery')->assertOk()->assertDontSee('gallery-widgets');
+        $this->assertSame(['Newest item', 'Newer widget', 'Older item'], $this->titles($response));
+        $this->assertSame(1, substr_count((string) $response->getContent(), '<ul class="grid'));
+    }
+
+    public function test_a_widget_older_than_a_full_first_page_is_on_the_second(): void
+    {
+        $this->fullPage(GalleryQuery::PAGE_SIZE + 1);
+        // Between the last item of page one and the item after it.
+        $this->widget('Old widget', '2026-10-06 22:00:00.000000');
+
+        $first = $this->get('/gallery')->assertOk()->assertSee('Page 1 of 2');
+        $this->assertCount(GalleryQuery::PAGE_SIZE, $this->titles($first));
+        $this->assertNotContains('Old widget', $this->titles($first));
+
+        $second = $this->get('/gallery?page=2')->assertOk();
+        $this->assertSame(['Old widget', 'Item 25'], $this->titles($second));
+    }
+
+    public function test_a_new_widget_pushes_the_last_item_of_page_one_onto_page_two(): void
+    {
+        $this->fullPage();
+        $this->widget('New widget', '2026-11-20 10:00:00.000000');
+
+        $first = $this->titles($this->get('/gallery')->assertOk());
+        $this->assertCount(GalleryQuery::PAGE_SIZE, $first);
+        $this->assertSame('New widget', $first[0]);
+        $this->assertNotContains('Item 24', $first);
+
+        $this->assertSame(['Item 24'], $this->titles($this->get('/gallery?page=2')->assertOk()));
+    }
+
+    public function test_widgets_after_the_last_item_fill_the_later_pages(): void
+    {
+        $this->item('Only item', '2026-11-20 10:00:00.000000');
+        for ($i = 1; $i <= GalleryQuery::PAGE_SIZE + 2; $i++) {
+            $this->widget('Widget '.$i, sprintf('2026-10-%02d 10:00:00.000000', 31 - $i));
+        }
+
+        $first = $this->titles($this->get('/gallery')->assertOk()->assertSee('Page 1 of 2'));
+        $this->assertSame('Only item', $first[0]);
+        $this->assertCount(GalleryQuery::PAGE_SIZE, $first);
+        $this->assertSame(['Widget 24', 'Widget 25', 'Widget 26'], $this->titles($this->get('/gallery?page=2')->assertOk()));
+    }
+
+    public function test_a_featured_item_stays_ahead_of_a_newer_widget(): void
+    {
+        $this->item('Featured item', '2026-11-01 10:00:00.000000', ['featured_at' => '2026-11-02 10:00:00.000000']);
+        $this->widget('Newer widget', '2026-11-05 10:00:00.000000');
+
+        $this->assertSame(['Featured item', 'Newer widget'], $this->titles($this->get('/gallery')->assertOk()));
+    }
+
+    public function test_title_order_places_widgets_by_title(): void
+    {
+        $this->item('Cherry', '2026-11-01 10:00:00.000000');
+        $this->item('apple', '2026-11-02 10:00:00.000000');
+        $this->widget('banana', '2026-11-03 10:00:00.000000');
+
+        $this->assertSame(['apple', 'banana', 'Cherry'], $this->titles($this->get('/gallery?sort=title')->assertOk()));
+    }
+
+    public function test_the_home_pages_newest_row_takes_a_new_widget_and_keeps_six_cards(): void
+    {
+        $this->fullPage(6);
+        $this->widget('New widget', '2026-11-20 10:00:00.000000');
+        $this->widget('Old widget', '2026-09-01 10:00:00.000000');
+
+        $titles = $this->titles($this->get('/')->assertOk()->assertDontSee('Featured'));
+        $this->assertSame(['Newest', 'New widget', 'Item 1', 'Item 2', 'Item 3', 'Item 4', 'Item 5'], $titles);
+    }
+
+    public function test_the_kind_filter_with_both_kinds_present(): void
+    {
+        $this->item('A preset', '2026-11-01 10:00:00.000000');
+        $this->widget('A widget card', '2026-11-05 10:00:00.000000');
+
+        $this->assertSame(['A widget card'], $this->titles($this->get('/gallery?kind=widget')->assertOk()));
+        $this->assertSame(['A preset'], $this->titles($this->get('/gallery?kind=preset')->assertOk()));
+        $this->assertSame(['A widget card', 'A preset'], $this->titles($this->get('/gallery?kind=preset&kind=widget')->assertOk()));
+    }
+
+    public function test_the_game_filter_with_both_kinds_present(): void
+    {
+        $this->item('BAR preset', '2026-11-01 10:00:00.000000');
+        $this->item('ZK preset', '2026-11-02 10:00:00.000000', ['game_key' => 'zk', 'game_name' => 'Zero-K']);
+        $this->widget('BAR widget', '2026-11-03 10:00:00.000000', [self::BAR]);
+        $this->widget('ZK widget', '2026-11-04 10:00:00.000000', [self::ZK]);
+        $this->widget('Any game widget', '2026-11-05 10:00:00.000000');
+
+        $this->assertSame(['Any game widget', 'BAR widget', 'BAR preset'], $this->titles($this->get('/gallery?game=byar')->assertOk()));
+        $this->assertSame(['Any game widget', 'ZK widget', 'ZK preset'], $this->titles($this->get('/gallery?game=zk')->assertOk()));
+    }
+
+    public function test_the_author_filter_with_both_kinds_present(): void
+    {
+        $this->item('Owner preset', '2026-11-01 10:00:00.000000');
+        $this->item('Other preset', '2026-11-02 10:00:00.000000', ['author_name' => 'Other']);
+        $this->widget('Owner widget', '2026-11-03 10:00:00.000000', [], ['author' => 'Owner']);
+        $this->widget('Someone widget', '2026-11-04 10:00:00.000000');
+
+        $this->assertSame(['Owner widget', 'Owner preset'], $this->titles($this->get('/gallery?author=Owner')->assertOk()));
+    }
+
+    public function test_the_search_filter_with_both_kinds_present(): void
+    {
+        $this->item('Lobster rush', '2026-11-01 10:00:00.000000');
+        $this->item('Turtle plan', '2026-11-02 10:00:00.000000');
+        $this->widget('Lobster counter', '2026-11-03 10:00:00.000000');
+        $this->widget('Clock', '2026-11-04 10:00:00.000000');
+
+        $this->assertSame(['Lobster counter', 'Lobster rush'], $this->titles($this->get('/gallery?q=lobster')->assertOk()));
+    }
+}
