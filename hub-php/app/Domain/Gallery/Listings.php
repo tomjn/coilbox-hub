@@ -97,11 +97,24 @@ final class Listings
      */
     public static function page(Filters $filters): array
     {
+        return self::mixed($filters, fn (int $start, int $size) => self::itemRows($filters, $start, $size));
+    }
+
+    /**
+     * {@see page()} with the item rows read by `$itemRows($start, $size)`, which
+     * returns at least `items` and `count`. The desktop app's list reads them
+     * without the cards' pictures and titles.
+     *
+     * @param  callable(int, int): array{items: list<array<string, mixed>>, count: int}  $itemRows
+     * @return array<string, mixed> What `$itemRows` returned, with `cards` and a `count` that takes in the widgets.
+     */
+    public static function mixed(Filters $filters, callable $itemRows): array
+    {
         $widgets = Widgets::forGallery($filters);
         $offset = ($filters->page - 1) * GalleryQuery::PAGE_SIZE;
         $start = $offset - min(count($widgets), $offset);
         $size = GalleryQuery::PAGE_SIZE + $offset - $start;
-        $items = self::itemRows($filters, $start, $size);
+        $items = $itemRows($start, $size);
 
         return [
             ...$items,

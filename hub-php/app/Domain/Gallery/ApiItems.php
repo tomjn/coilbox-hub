@@ -3,6 +3,7 @@
 namespace App\Domain\Gallery;
 
 use App\Domain\Container\Container;
+use App\Domain\Widgets\Widgets;
 
 /**
  * The desktop app's item list and item bodies, and the strict reading of their
@@ -21,10 +22,10 @@ final class ApiItems
 
     public const ITEM_VERSION = 1;
 
-    public const FILTER_KEYS = ['kind', 'game', 'map', 'tag', 'author', 'account', 'q', 'sort', 'page'];
+    public const FILTER_KEYS = ['kind', 'game', 'map', 'tag', 'author', 'account', 'q', 'sort', 'page', 'widgets'];
 
     /** Everything else may repeat. A second value of one of these is a client bug, so it is rejected. */
-    public const SINGLE_VALUE_KEYS = ['game', 'map', 'q', 'sort', 'page'];
+    public const SINGLE_VALUE_KEYS = ['game', 'map', 'q', 'sort', 'page', 'widgets'];
 
     private const ACCOUNT_ID = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i';
 
@@ -41,6 +42,38 @@ final class ApiItems
             'page_size' => GalleryQuery::PAGE_SIZE,
             'total' => $total,
             'items' => $items,
+        ];
+    }
+
+    /**
+     * A widget as a row of the list, in the item summary's shape so an app
+     * that reads items reads it too. `game_name` and `game_key` are set only
+     * for a widget made for one game. `widget_url` is where Coilbox reads the
+     * listing to add it, as `docs/widget-listings.md` says.
+     *
+     * @param  array<string, mixed>  $widget  From {@see Widgets::forGallery()}.
+     * @return array<string, mixed>
+     */
+    public static function widgetRow(array $widget, string $site): array
+    {
+        $only = count($widget['games']) === 1 ? $widget['games'][0] : null;
+
+        return [
+            'id' => $widget['id'],
+            'kind' => Widgets::KIND,
+            'mode' => null,
+            'title' => $widget['title'],
+            'description' => (string) ($widget['description'] ?? ''),
+            'game_name' => $only['name'] ?? null,
+            'game_key' => $only['shortname'] ?? null,
+            'map_name' => null,
+            'tags' => [],
+            'author_name' => $widget['author'],
+            'author_id' => null,
+            'created_at' => $widget['created_at'],
+            'featured_at' => null,
+            'image_url' => $widget['image_url'] !== null ? $site.$widget['image_url'] : null,
+            'widget_url' => $site.'/api/v1/widgets/'.rawurlencode($widget['id']),
         ];
     }
 
@@ -67,7 +100,11 @@ final class ApiItems
      * kind or sort, an account that is not a UUID and a page too large are all
      * errors.
      *
-     * @return array{ok: true, filters: Filters}|array{ok: false, error: string}
+     * Widgets are listed only when the client asks for them, with `widgets=1`
+     * or a `kind=widget`, because copies of Coilbox from before them open every
+     * row as an item.
+     *
+     * @return array{ok: true, filters: Filters, widgets: bool}|array{ok: false, error: string}
      */
     public static function parseFilters(SearchParams $params): array
     {
@@ -84,7 +121,7 @@ final class ApiItems
         }
 
         foreach ($params->getAll('kind') as $kind) {
-            if (! in_array($kind, Container::GALLERY_KINDS, true)) {
+            if (! in_array($kind, [...Container::GALLERY_KINDS, Widgets::KIND], true)) {
                 $hint = str_contains($kind, ',') ? '. Repeat kind for more than one, e.g. kind=preset&kind=blueprint.' : '';
 
                 return ['ok' => false, 'error' => 'Unknown kind: '.$kind.$hint];
@@ -97,6 +134,11 @@ final class ApiItems
             }
         }
 
+        $widgets = $params->get('widgets');
+        if ($widgets !== null && $widgets !== '1') {
+            return ['ok' => false, 'error' => 'Unknown widgets: '.$widgets.'. Send widgets=1 to list widgets.'];
+        }
+
         $sort = $params->get('sort');
         if ($sort !== null && $sort !== '' && ! in_array($sort, GalleryQuery::SORT_ORDERS, true)) {
             return ['ok' => false, 'error' => 'Unknown sort: '.$sort];
@@ -106,6 +148,10 @@ final class ApiItems
             return ['ok' => false, 'error' => 'page is too large. The highest page is '.GalleryQuery::maxPage(GalleryQuery::PAGE_SIZE).'.'];
         }
 
-        return ['ok' => true, 'filters' => GalleryQuery::parseFilters($params->toRecord())];
+        return [
+            'ok' => true,
+            'filters' => GalleryQuery::parseFilters($params->toRecord()),
+            'widgets' => $widgets === '1' || in_array(Widgets::KIND, $params->getAll('kind'), true),
+        ];
     }
 }
