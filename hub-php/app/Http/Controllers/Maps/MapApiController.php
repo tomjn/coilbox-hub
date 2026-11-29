@@ -6,6 +6,7 @@ use App\Domain\Downloads\Downloads;
 use App\Domain\Maps\Have;
 use App\Domain\Maps\Js;
 use App\Domain\Maps\Lookup;
+use App\Domain\Maps\MapEdits;
 use App\Domain\Maps\MapHave;
 use App\Domain\Maps\MapLookup;
 use App\Domain\Maps\MapPackList;
@@ -172,6 +173,41 @@ class MapApiController extends Controller
         }
 
         return new Response('', 204, Api::CORS_HEADERS);
+    }
+
+    /**
+     * A script adds one download address to one map (#738). 201 when it was
+     * added, 200 when the map already had it.
+     */
+    public function addDownloadSource(Request $request): JsonResponse
+    {
+        $auth = Bearer::authenticate($request);
+        if ($auth instanceof JsonResponse) {
+            return $auth;
+        }
+        if (! Js::parse($request->getContent(), $body) || ! is_object($body)) {
+            return Api::error('The request body must be a JSON object.', 400);
+        }
+        $name = $body->map_name ?? null;
+        if (! is_string($name) || $name === '' || mb_strlen($name) > 256) {
+            return Api::error('"map_name" must be a non-empty string of at most 256 characters.', 400);
+        }
+        foreach (['kind', 'value', 'filename'] as $field) {
+            if (! is_string($body->{$field} ?? null)) {
+                return Api::error('"'.$field.'" must be a string.', 400);
+            }
+        }
+
+        $result = MapEdits::addDownloadSource($auth->client, $name, $body->kind, $body->value, $body->filename);
+        if (! $result['ok']) {
+            return Api::error($result['error'], $result['status']);
+        }
+
+        return Api::json(
+            ['map_name' => $name, 'slug' => $result['slug'], 'outcome' => $result['outcome']],
+            $result['outcome'] === 'added' ? 201 : 200,
+            'no-store',
+        );
     }
 
     /** Every map pack, for coilbox's Map packs menu. A failed read is a 503, never an empty list. */
