@@ -4,7 +4,7 @@
 
 The hub is the Laravel app in `hub-php/`, served from `https://hub.coilbox.org`. It is the only hub. Read `hub-php/AGENTS.md` before working there. Page, style, copy and API changes go in `hub-php/`.
 
-The Next.js app in the repository root used to be the hub. It no longer serves visitors, and nothing is checked against it. On Vercel it only forwards traffic to `hub.coilbox.org`, set up in `next.config.ts`:
+The Next.js app in the repository root used to be the hub. It no longer serves visitors, and nothing is checked against it. Its only remaining job on Vercel is to forward traffic to `hub.coilbox.org`. The forwarding is set up in `next.config.ts` but is not live, because Vercel paused the project before it was deployed. Pushes no longer deploy to Vercel, as `vercel.json` turns Git deployments off. Once Vercel allows it, the owner deploys by hand with `vercel deploy --prod` from the repo root, and that first deploy puts the forwarding live. The forwarding does this:
 
 - Pages get a permanent redirect, keeping the path and query string.
 - `/api/v1/*` and `/i/*` are proxied, not redirected. Installed copies of Coilbox call `coilbox-hub.vercel.app`, and their HTTP client drops the `Authorization` header on a redirect to another host.
