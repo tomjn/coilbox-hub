@@ -62,7 +62,7 @@ class MapPagesTest extends TestCase
         $this->answers['map_mirror_host'] = [['name' => 'hakora', 'url_template' => 'http://hakora.xyz/{filename}', 'enabled' => true]];
     }
 
-    public function test_a_mirror_source_is_labelled_with_its_host(): void
+    public function test_owner_and_mirror_sources_are_labelled_with_their_host(): void
     {
         $this->holdComet();
         $facts = self::facts() + ['downloads' => [
@@ -76,7 +76,7 @@ class MapPagesTest extends TestCase
             ->assertOk()
             ->assertSee('Download comet.sd7 from mirror-a.test', false)
             ->assertSee('Download comet.sd7 from mirror-b.test', false)
-            ->assertDontSee('Download comet.sd7 from owner.test', false);
+            ->assertSee('Download comet.sd7 from owner.test', false);
     }
 
     public function test_a_slug_nothing_is_stored_under_is_not_found(): void
