@@ -107,8 +107,8 @@ class WidgetOwnershipTest extends ModerationTestCase
 
     private function decide(int $id, bool $approve, string $as = self::MODERATOR): void
     {
-        $this->as($as)->post('/moderation/widgets/decide-ownership', ['request_id' => (string) $id, 'approve' => $approve ? 'true' : 'false'])
-            ->assertRedirect('/moderation/maps');
+        $this->as($as)->post('/moderation/ownership/decide', ['kind' => 'widget', 'request_id' => (string) $id, 'approve' => $approve ? 'true' : 'false'])
+            ->assertRedirect('/moderation/ownership');
     }
 
     public function test_the_page_offers_the_request_to_signed_in_visitors_who_do_not_own_it(): void
@@ -144,14 +144,14 @@ class WidgetOwnershipTest extends ModerationTestCase
     public function test_the_queue_lists_the_request_and_approving_moves_ownership(): void
     {
         $this->ask(self::AUTHOR);
-        $this->as(self::MODERATOR)->get('/moderation/maps')->assertOk()->assertSee('Widget: Unit stats')->assertSee('Real Author')->assertSee('/moderation/widgets/decide-ownership', false);
+        $this->as(self::MODERATOR)->get('/moderation/ownership')->assertOk()->assertSee('Widget: Unit stats')->assertSee('Real Author')->assertSee('/moderation/ownership/decide', false);
 
         $this->decide($this->requestId(self::AUTHOR), true);
 
         $this->assertSame(self::AUTHOR, $this->row()->owner_user_id);
         $request = DB::table('widget_ownership_request')->first();
         $this->assertSame(['approved', self::MODERATOR], [$request->state, $request->decided_by]);
-        $this->as(self::MODERATOR)->get('/moderation/maps')->assertDontSee('Widget: Unit stats');
+        $this->as(self::MODERATOR)->get('/moderation/ownership')->assertDontSee('Widget: Unit stats');
         $this->as(self::AUTHOR)->get('/widget/'.self::WIDGET.'/edit')->assertOk();
         $this->as(self::ADDER)->get('/widget/'.self::WIDGET.'/edit')->assertForbidden();
     }

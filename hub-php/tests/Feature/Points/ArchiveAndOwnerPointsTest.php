@@ -148,7 +148,7 @@ class ArchiveAndOwnerPointsTest extends ModerationTestCase
     {
         // Only the moderator check goes to Supabase.
         $this->supabase();
-        $this->signedIn()->post('/moderation/games/decide', ['request_id' => (string) $id, 'approve' => $approve ? 'true' : 'false']);
+        $this->signedIn()->post('/moderation/ownership/decide', ['kind' => 'game', 'request_id' => (string) $id, 'approve' => $approve ? 'true' : 'false']);
     }
 
     public function test_approving_an_ownership_request_gives_100(): void

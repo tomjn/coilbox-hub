@@ -1,4 +1,4 @@
-@extends('layouts.app', ['title' => 'Ownership requests - Moderation'])
+@extends('layouts.app', ['title' => 'Games - Moderation'])
 @use('App\Support\Ui')
 @php
     $field = 'rounded-md border border-neutral-800 bg-card px-3 py-2 text-sm text-neutral-100 placeholder:text-neutral-400 focus-visible:border-neutral-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400';
@@ -9,34 +9,7 @@
 <main id="main-content" tabindex="-1" class="relative flex-1">
     <x-moderation.nav current="games" />
     <div class="mx-auto w-full max-w-3xl flex flex-col gap-6 px-6 py-12">
-        <div class="flex flex-col gap-2">
-            <h1 class="text-2xl font-semibold tracking-tight">Ownership requests</h1>
-            <p class="text-sm text-neutral-400">People asking to hold the pen on a game&rsquo;s page. Approving hands them the display name, description, links, snippets and images.</p>
-        </div>
-
-        @if ($queue === [])
-            <p class="text-sm text-neutral-400">Nobody is asking right now.</p>
-        @else
-            <ul class="flex flex-col gap-4">
-                @foreach ($queue as $request)
-                    <li class="flex flex-col gap-3 rounded-md border border-neutral-900 p-4">
-                        <div class="flex flex-col gap-1">
-                            <a href="/games/{{ $request['game']['shortname'] }}" class="font-medium text-neutral-100 underline-offset-4 hover:underline active:underline">{{ $request['game']['shortname'] }}</a>
-                            <p class="text-sm text-neutral-400">{{ $request['requested_by_name'] }}, <x-ui.date-time :value="$request['created_at']" /></p>
-                            @if ($request['note'])
-                                <p class="text-sm text-neutral-300">{{ $request['note'] }}</p>
-                            @endif
-                        </div>
-                        <form method="post" action="/moderation/games/decide" class="flex gap-2">
-                            @csrf
-                            <input type="hidden" name="request_id" value="{{ $request['id'] }}">
-                            <button type="submit" name="approve" value="true" class="{{ Ui::button('ghost', 'md') }}">Approve</button>
-                            <button type="submit" name="approve" value="false" class="{{ Ui::button('quiet', 'md') }}">Decline</button>
-                        </form>
-                    </li>
-                @endforeach
-            </ul>
-        @endif
+        <h1 class="text-2xl font-semibold tracking-tight">Games</h1>
 
         <section class="flex flex-col gap-3 border-t border-neutral-900 pt-6" aria-labelledby="mod-downloads">
             <h2 id="mod-downloads" class="text-sm uppercase tracking-wide text-neutral-400">Offered downloads</h2>

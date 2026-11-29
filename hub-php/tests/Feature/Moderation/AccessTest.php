@@ -121,7 +121,9 @@ class AccessTest extends ModerationTestCase
             'curated tags' => ['/moderation/maps/tags', ['map' => $id, 'slug' => 'comet', 'tags' => '1v1']],
             'merge' => ['/moderation/authors/merge', ['into' => 'a', 'key' => 'b']],
             'unmerge' => ['/moderation/authors/unmerge', ['from' => 'b']],
-            'decide request' => ['/moderation/games/decide', ['request_id' => '1', 'approve' => 'true']],
+            'decide game request' => ['/moderation/ownership/decide', ['kind' => 'game', 'request_id' => '1', 'approve' => 'true']],
+            'decide map request' => ['/moderation/ownership/decide', ['kind' => 'map', 'request_id' => '1', 'approve' => 'true']],
+            'decide author request' => ['/moderation/ownership/decide', ['kind' => 'author', 'request_id' => '1', 'approve' => 'true']],
         ];
     }
 
