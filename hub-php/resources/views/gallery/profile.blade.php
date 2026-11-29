@@ -71,7 +71,7 @@
                     <h2 id="gallery-heading" class="text-xl font-semibold">Gallery<span class="{{ $count }}">{{ $n($items['count']) }}</span></h2>
                     <a href="/gallery?account={{ $accountId }}" class="{{ $more }}">See everything they have published</a>
                 </div>
-                <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 min-[85rem]:grid-cols-4">
+                <ul class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 min-[85rem]:grid-cols-4">
                     @foreach ($items['recent'] as $item)
                         <li>
                             <x-gallery.item-card :item="$item" :filters="$galleryFilters" :origin="$origin"
