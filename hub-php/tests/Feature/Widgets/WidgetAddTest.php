@@ -27,9 +27,15 @@ class WidgetAddTest extends ModerationTestCase
 
     private const GIST = '4275c7ddfeaa80accb6e327d86bfd1ad';
 
-    private const GIST_API = 'https://api.github.com/gists/'.self::GIST;
+    private const GIST_PAGE = 'https://gist.github.com/tomjn/'.self::GIST;
 
-    private const GIST_RAW = 'https://gist.githubusercontent.com/tomjn/'.self::GIST.'/raw/';
+    private const GIST_FILE = 'https://gist.githubusercontent.com/tomjn/'.self::GIST.'/raw';
+
+    private const FILE_PAGE = 'https://github.com/someone/widgets/blob/main/LuaUI/Widgets/unit_stats.lua';
+
+    private const FILE_FETCH = 'https://github.com/someone/widgets/raw/main/LuaUI/Widgets/unit_stats.lua';
+
+    private const FILE_RAW = 'https://raw.githubusercontent.com/someone/widgets/main/LuaUI/Widgets/unit_stats.lua';
 
     private FakeNetwork $network;
 
@@ -51,7 +57,7 @@ class WidgetAddTest extends ModerationTestCase
             ]);
         }
         $this->network = new FakeNetwork(['widgets.example' => [self::PUBLIC_IP], 'inside.example' => ['10.0.0.5'], 'v6.example' => ['fe80::1']]
-            + array_fill_keys(['github.com', 'gist.github.com', 'api.github.com', 'gist.githubusercontent.com', 'raw.githubusercontent.com'], [self::PUBLIC_IP]));
+            + array_fill_keys(['github.com', 'gist.github.com', 'gist.githubusercontent.com', 'raw.githubusercontent.com'], [self::PUBLIC_IP]));
         $this->app->instance(Network::class, $this->network);
         $this->supabase(['GET /auth/v1/user' => self::reply(['id' => self::MODERATOR, 'email' => 'mod@example.com'])]);
     }
@@ -79,14 +85,18 @@ class WidgetAddTest extends ModerationTestCase
         ]));
     }
 
-    /** @param array<string, string> $files Contents by file name. */
-    private function serveGist(array $files, string $owner = 'tomjn'): void
+    /** A gist's `/raw`, which GitHub redirects to the file. */
+    private function serveGist(string $body): void
     {
-        $listing = [];
-        foreach ($files as $name => $content) {
-            $listing[$name] = ['filename' => $name, 'content' => $content, 'truncated' => false];
-        }
-        $this->serve(self::GIST_API, json_encode(['id' => self::GIST, 'owner' => ['login' => $owner], 'files' => $listing]), ['content-type' => 'application/json; charset=utf-8']);
+        $this->serve(self::GIST_PAGE.'/raw', '', ['location' => self::GIST_FILE], 301);
+        $this->serve(self::GIST_FILE, $body, ['etag' => '"gist"']);
+    }
+
+    /** A file page's `/raw`, which GitHub redirects to the file. */
+    private function serveFilePage(string $body): void
+    {
+        $this->serve(self::FILE_FETCH, '', ['location' => self::FILE_RAW], 302);
+        $this->serve(self::FILE_RAW, $body);
     }
 
     /** @return list<string> */
@@ -385,141 +395,116 @@ class WidgetAddTest extends ModerationTestCase
         $this->get('/publish')->assertOk()->assertSee('href="/widgets/new"', false);
     }
 
-    /** @return array<string, array{string}> */
+    /** @return array<string, array{string, string}> */
     public static function gistPages(): array
     {
-        $page = 'https://gist.github.com/tomjn/'.self::GIST;
+        $page = self::GIST_PAGE;
 
         return [
-            'plain' => [$page],
-            'a trailing slash' => [$page.'/'],
-            'a file anchor' => [$page.'#file-unit_stats-lua'],
-            'a revision' => [$page.'/ccbfbd7831fd14416aba11e87517e429bc118632'],
-            'the owner in another case' => ['https://gist.github.com/TomJN/'.self::GIST],
+            'plain' => [$page, $page],
+            'a trailing slash' => [$page.'/', $page],
+            'a file anchor' => [$page.'#file-unit_stats-lua', $page],
+            'a slash and a file anchor' => [$page.'/#file-unit_stats-lua', $page],
+            'a query' => [$page.'?permalink_comment_id=1', $page],
+            'a header with a slash and anchor' => [$page, $page.'/#file-unit_stats-lua'],
         ];
     }
 
     #[DataProvider('gistPages')]
-    public function test_a_gist_page_address_lists_the_file_at_its_raw_address(string $page): void
+    public function test_a_gist_address_is_the_listings_address(string $given, string $header): void
     {
-        $raw = self::GIST_RAW.'unit_stats.lua';
-        $this->serveGist(['unit_stats.lua' => self::widgetFile($raw)]);
-        $this->serve($raw, self::widgetFile($raw));
+        $body = self::widgetFile($header);
+        $this->serveGist($body);
 
-        $this->submit(['source_url' => $page])->assertCreated()->assertJsonPath('source_url', $raw);
+        $this->submit(['source_url' => $given])->assertCreated()->assertJsonPath('source_url', self::GIST_PAGE);
 
-        $this->assertSame(hash('sha256', $raw), $this->listed($raw)->source_key);
-        $this->assertSame([self::GIST_API, $raw], $this->fetchedUrls());
-        $this->assertStringStartsWith('CoilboxHub/', $this->network->connections[0]['headers']['User-Agent']);
-        $this->assertArrayNotHasKey('Authorization', $this->network->connections[0]['headers']);
+        $row = $this->listed(self::GIST_PAGE);
+        $this->assertSame(hash('sha256', self::GIST_PAGE), $row->source_key);
+        $this->assertSame([hash('sha256', $body), '"gist"'], [$row->sha256, $row->etag]);
+        $this->assertSame([self::GIST_PAGE.'/raw', self::GIST_FILE], $this->fetchedUrls());
     }
 
-    public function test_a_gist_of_several_files_uses_the_one_that_names_its_own_address(): void
+    public function test_a_gist_address_is_refused_when_the_header_names_the_raw_file(): void
     {
-        $raw = self::GIST_RAW.'unit_stats.lua';
-        $this->serveGist([
-            'README.md' => '-- @updateURL '.self::GIST_RAW."README.md\n",
-            'helper.lua' => "return {}\n",
-            'old.lua' => self::widgetFile($raw),
-            'unit_stats.lua' => self::widgetFile($raw),
+        $raw = self::GIST_FILE.'/unit_stats.lua';
+        $this->serveGist(self::widgetFile($raw));
+
+        $this->submit(['source_url' => self::GIST_PAGE])->assertStatus(422)->assertExactJson([
+            'error' => 'The file\'s @updateURL line names '.$raw.', not this address.',
+            'reason' => 'header_mismatch',
         ]);
+        $this->assertSame(0, DB::table('widget')->where('source_url', self::GIST_PAGE)->count());
+    }
+
+    public function test_a_gists_raw_file_address_is_read_as_it_is(): void
+    {
+        $raw = self::GIST_FILE.'/unit_stats.lua';
         $this->serve($raw, self::widgetFile($raw));
 
-        $this->submit(['source_url' => 'https://gist.github.com/tomjn/'.self::GIST])->assertCreated()->assertJsonPath('source_url', $raw);
-    }
-
-    /** @return array<string, array{list<string>}> */
-    public static function gistsWithNoOneWidget(): array
-    {
-        return ['none names itself' => [[]], 'two name themselves' => [['a.lua', 'b.lua']]];
-    }
-
-    /** @param list<string> $own */
-    #[DataProvider('gistsWithNoOneWidget')]
-    public function test_a_gist_of_several_files_without_exactly_one_such_file_is_refused(array $own): void
-    {
-        $files = [];
-        foreach (['a.lua', 'b.lua'] as $name) {
-            $files[$name] = in_array($name, $own, true) ? self::widgetFile(self::GIST_RAW.$name) : "return {}\n";
-        }
-        $this->serveGist($files);
-
-        $this->submit(['source_url' => 'https://gist.github.com/tomjn/'.self::GIST])->assertStatus(422)->assertExactJson([
-            'error' => 'The gist holds more than one file, and the hub needs exactly one .lua file whose @updateURL line names its own raw address. Give the raw address of the widget file instead.',
-            'reason' => 'bad_address',
-        ]);
-        $this->assertSame([self::GIST_API], $this->fetchedUrls());
-        $this->assertSame(0, DB::table('widget')->count());
-    }
-
-    /** @return array<string, array{int, string, string}> */
-    public static function gistListingFailures(): array
-    {
-        return [
-            'not found' => [404, '{}', 'GitHub has no gist at that address (HTTP 404).'],
-            'rate limited' => [403, '{}', 'GitHub would not list the gist\'s files (HTTP 403). It may be limiting how often the hub asks. Try again later, or give the raw address of the widget file.'],
-            'too many requests' => [429, '{}', 'GitHub would not list the gist\'s files (HTTP 429). It may be limiting how often the hub asks. Try again later, or give the raw address of the widget file.'],
-            'a server error' => [502, '', 'The hub could not list the gist\'s files on GitHub (HTTP 502). Try again later, or give the raw address of the widget file.'],
-            'not a listing' => [200, '<html></html>', 'GitHub did not answer with a list of the gist\'s files. Give the raw address of the widget file.'],
-        ];
-    }
-
-    #[DataProvider('gistListingFailures')]
-    public function test_a_gist_github_will_not_list_is_refused(int $status, string $body, string $message): void
-    {
-        $this->serve(self::GIST_API, $body, [], $status);
-
-        $this->submit(['source_url' => 'https://gist.github.com/tomjn/'.self::GIST])->assertStatus(422)
-            ->assertExactJson(['error' => $message, 'reason' => 'unreachable']);
-    }
-
-    public function test_a_gist_page_for_an_address_already_listed_is_refused_with_that_listing(): void
-    {
-        $raw = self::GIST_RAW.'unit_stats.lua';
-        $this->serveGist(['unit_stats.lua' => self::widgetFile($raw)]);
-        $this->serve($raw, self::widgetFile($raw));
-        $first = $this->submit(['source_url' => $raw])->assertCreated()->json('id');
-
-        $this->submit(['source_url' => 'https://gist.github.com/tomjn/'.self::GIST])->assertStatus(409)
-            ->assertJsonPath('reason', 'duplicate')->assertJsonPath('widget.id', $first);
-        $this->assertSame([$raw, self::GIST_API], $this->fetchedUrls());
-    }
-
-    public function test_a_gist_page_is_not_looked_up_when_the_games_are_wrong(): void
-    {
-        $this->submit(['source_url' => 'https://gist.github.com/tomjn/'.self::GIST, 'games' => ['nope']])
-            ->assertStatus(422)->assertJsonPath('reason', 'unknown_game');
-        $this->assertSame([], $this->network->connections);
-    }
-
-    public function test_a_repository_file_page_lists_the_raw_file(): void
-    {
-        $raw = 'https://raw.githubusercontent.com/someone/widgets/main/LuaUI/Widgets/unit_stats.lua';
-        $this->serve($raw, self::widgetFile($raw));
-
-        $this->submit(['source_url' => 'https://github.com/someone/widgets/blob/main/LuaUI/Widgets/unit_stats.lua?plain=1#L3'])
-            ->assertCreated()->assertJsonPath('source_url', $raw);
+        $this->submit(['source_url' => $raw])->assertCreated()->assertJsonPath('source_url', $raw);
         $this->assertSame([$raw], $this->fetchedUrls());
     }
 
-    public function test_a_refusal_of_a_found_file_says_which_address_was_read(): void
+    public function test_a_gist_revision_address_is_not_a_gist_address(): void
     {
-        $raw = 'https://raw.githubusercontent.com/someone/widgets/abc123/unit_stats.lua';
-        $this->serve($raw, self::widgetFile());
+        $revision = self::GIST_PAGE.'/ccbfbd7831fd14416aba11e87517e429bc118632';
+        $this->serve($revision, '<!DOCTYPE html><html></html>');
 
-        $this->submit(['source_url' => 'https://github.com/someone/widgets/blob/abc123/unit_stats.lua'])->assertStatus(422)->assertExactJson([
-            'error' => 'The hub read '.$raw.'. The file\'s @updateURL line names '.self::SOURCE.', not this address.',
-            'reason' => 'header_mismatch',
-        ]);
+        $this->submit(['source_url' => $revision])->assertStatus(422)->assertJsonPath('reason', 'not_a_widget');
+        $this->assertSame([$revision], $this->fetchedUrls());
     }
 
-    public function test_a_found_address_over_the_limit_is_refused(): void
+    public function test_a_gist_address_already_listed_is_refused_without_fetching(): void
     {
-        $start = 'https://github.com/someone/widgets/blob/main/';
-        $page = $start.str_repeat('a', 512 - strlen($start));
+        $this->serveGist(self::widgetFile(self::GIST_PAGE));
+        $first = $this->submit(['source_url' => self::GIST_PAGE])->assertCreated()->json('id');
 
-        $this->submit(['source_url' => $page])->assertStatus(400)->assertJsonPath('error', 'The address may be at most 512 characters.');
-        $this->assertSame([], $this->network->connections);
+        $this->submit(['source_url' => self::GIST_PAGE.'/#file-unit_stats-lua'])->assertStatus(409)
+            ->assertJsonPath('reason', 'duplicate')->assertJsonPath('widget.id', $first);
+        $this->assertCount(2, $this->network->connections);
+    }
+
+    public function test_a_gist_redirect_to_a_private_address_is_refused(): void
+    {
+        $this->serve(self::GIST_PAGE.'/raw', '', ['location' => 'https://inside.example/w.lua'], 301);
+
+        $this->submit(['source_url' => self::GIST_PAGE])->assertStatus(422)->assertJsonPath('reason', 'private_address')
+            ->assertJsonPath('error', 'The address redirects to https://inside.example/w.lua, which points at a private, loopback or link local network address.');
+        $this->assertCount(1, $this->network->connections);
+    }
+
+    public function test_an_error_from_a_gist_is_not_called_a_redirect(): void
+    {
+        $this->serve(self::GIST_PAGE.'/raw', '', [], 404);
+
+        $this->submit(['source_url' => self::GIST_PAGE])->assertStatus(422)->assertExactJson(['error' => 'The address answered HTTP 404.', 'reason' => 'unreachable']);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function filePages(): array
+    {
+        return ['plain' => [''], 'a query and a line' => ['?plain=1#L3']];
+    }
+
+    #[DataProvider('filePages')]
+    public function test_a_repository_file_page_is_the_listings_address(string $end): void
+    {
+        $this->serveFilePage(self::widgetFile(self::FILE_PAGE));
+
+        $this->submit(['source_url' => self::FILE_PAGE.$end])->assertCreated()->assertJsonPath('source_url', self::FILE_PAGE);
+
+        $this->assertSame(hash('sha256', self::FILE_PAGE), $this->listed(self::FILE_PAGE)->source_key);
+        $this->assertSame([self::FILE_FETCH, self::FILE_RAW], $this->fetchedUrls());
+    }
+
+    public function test_a_repository_file_page_is_refused_when_the_header_names_the_raw_file(): void
+    {
+        $this->serveFilePage(self::widgetFile(self::FILE_RAW));
+
+        $this->submit(['source_url' => self::FILE_PAGE])->assertStatus(422)->assertExactJson([
+            'error' => 'The file\'s @updateURL line names '.self::FILE_RAW.', not this address.',
+            'reason' => 'header_mismatch',
+        ]);
     }
 
     /** @return array<string, array{array<string, string>, string}> */
@@ -540,7 +525,7 @@ class WidgetAddTest extends ModerationTestCase
         $this->serve('https://github.com/', $body, $headers);
 
         $this->submit(['source_url' => 'https://github.com/'])->assertStatus(422)->assertExactJson([
-            'error' => 'That address is a web page, not the widget file. Give the raw address of the widget file.',
+            'error' => 'That address is a web page, not the widget file. Give the raw address of the widget file, a gist\'s own address or a GitHub file page.',
             'reason' => 'not_a_widget',
         ]);
     }
@@ -552,18 +537,15 @@ class WidgetAddTest extends ModerationTestCase
         $this->submit()->assertCreated();
     }
 
-    public function test_the_form_shows_the_found_address_before_saving(): void
+    public function test_the_form_shows_the_address_it_will_keep_before_saving(): void
     {
-        $raw = self::GIST_RAW.'unit_stats.lua';
-        $page = 'https://gist.github.com/tomjn/'.self::GIST;
-        $this->serveGist(['unit_stats.lua' => self::widgetFile($raw)]);
-        $this->serve($raw, self::widgetFile($raw));
+        $this->serveGist(self::widgetFile(self::GIST_PAGE));
 
-        $this->signedIn()->get('/widgets/new')->assertOk()->assertSee('A gist page or a GitHub file page works too.');
-        $this->signedIn()->post('/widgets/new', ['source_url' => $page])->assertRedirect('/widgets/new');
-        $this->get('/widgets/new')->assertOk()->assertSee('File address')->assertSee($raw);
+        $this->signedIn()->get('/widgets/new')->assertOk()->assertSee('A gist address, a GitHub file page or the raw file address.');
+        $this->signedIn()->post('/widgets/new', ['source_url' => self::GIST_PAGE.'/#file-unit_stats-lua'])->assertRedirect('/widgets/new');
+        $this->get('/widgets/new')->assertOk()->assertSee('File address')->assertSee(self::GIST_PAGE)->assertDontSee('#file-unit_stats-lua');
         $this->post('/widgets', ['title' => 'Unit stats', 'author' => 'Someone']);
 
-        $this->assertSame($raw, DB::table('widget')->value('source_url'));
+        $this->assertSame(self::GIST_PAGE, DB::table('widget')->value('source_url'));
     }
 }

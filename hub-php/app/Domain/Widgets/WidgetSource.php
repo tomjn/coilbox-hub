@@ -9,8 +9,9 @@ use Carbon\CarbonImmutable;
 
 /**
  * Fetches a widget's source address once and checks the file is a widget that
- * names that address (#711). It writes nothing, so {@see WidgetRefetch} calls
- * it too. The file itself is never kept.
+ * names that address (#711). A gist or GitHub file page is read from its raw
+ * address ({@see WidgetAddress}). It writes nothing, so {@see WidgetRefetch}
+ * calls it too. The file itself is never kept.
  */
 final class WidgetSource
 {
@@ -32,16 +33,17 @@ final class WidgetSource
             return self::refuse('not_https', 'The address must start with https://.');
         }
         $max = Container::MAX_CONTAINER_BYTES;
-        $fetched = $this->fetch->fetch($url, 'text/plain, */*', $max, null, true, $etag === null ? [] : ['If-None-Match' => $etag]);
+        $from = WidgetAddress::page($url)['raw'] ?? $url;
+        $fetched = $this->fetch->fetch($from, 'text/plain, */*', $max, null, true, $etag === null ? [] : ['If-None-Match' => $etag]);
         if ($etag !== null && $fetched->failure === Fetched::STATUS && $fetched->status === 304) {
             return ['ok' => true, 'unchanged' => true, 'fetched_at' => self::now()];
         }
         if ($fetched->failure !== null) {
-            return self::failed($fetched, $url);
+            return self::failed($fetched, $from);
         }
         $reply = $fetched->reply;
         if (WidgetFile::isWebPage($reply->body)) {
-            return self::refuse('not_a_widget', 'That address is a web page, not the widget file. Give the raw address of the widget file.');
+            return self::refuse('not_a_widget', 'That address is a web page, not the widget file. Give the raw address of the widget file, a gist\'s own address or a GitHub file page.');
         }
         if ($reply->truncated) {
             return self::refuse('too_large', 'The file is larger than '.intdiv($max, 1024).' KiB.');

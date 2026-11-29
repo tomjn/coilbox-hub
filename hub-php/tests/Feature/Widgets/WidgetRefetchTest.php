@@ -9,6 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Mockery;
+use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\Feature\Links\FakeNetwork;
 use Tests\Feature\Moderation\ModerationTestCase;
@@ -32,6 +33,10 @@ class WidgetRefetchTest extends ModerationTestCase
 
     private const PAGE = '/widget/'.self::WIDGET;
 
+    private const GIST = 'https://gist.github.com/tomjn/4275c7ddfeaa80accb6e327d86bfd1ad';
+
+    private const GIST_FILE = 'https://gist.githubusercontent.com/tomjn/4275c7ddfeaa80accb6e327d86bfd1ad/raw';
+
     private const ADDED = '2026-11-20 08:00:00.000000';
 
     private FakeNetwork $network;
@@ -52,7 +57,8 @@ class WidgetRefetchTest extends ModerationTestCase
             DB::table('profile')->insert(['user_id' => $id, 'display_name' => $name, 'created_at' => '2026-10-01 10:00:00.000000', 'updated_at' => '2026-10-01 10:00:00.000000']);
         }
         DB::table('user_capability')->insert(['user_id' => self::MODERATOR, 'capability' => 'can_moderate', 'granted_at' => '2026-10-01 10:00:00.000000']);
-        $this->network = new FakeNetwork(['widgets.example' => ['93.184.216.34'], 'inside.example' => ['10.0.0.5']]);
+        $this->network = new FakeNetwork(['inside.example' => ['10.0.0.5']]
+            + array_fill_keys(['widgets.example', 'github.com', 'gist.github.com', 'gist.githubusercontent.com', 'raw.githubusercontent.com'], ['93.184.216.34']));
         $this->app->instance(Network::class, $this->network);
         $this->supabase(['/auth/v1/user' => fn (Request $r) => self::reply([
             'id' => substr($r->header('Authorization')[0], strlen('Bearer ')),
@@ -195,7 +201,7 @@ class WidgetRefetchTest extends ModerationTestCase
 
         $this->run_job();
 
-        $this->assertSame('That address is a web page, not the widget file. Give the raw address of the widget file.', $this->row()->fetch_error);
+        $this->assertSame('That address is a web page, not the widget file. Give the raw address of the widget file, a gist\'s own address or a GitHub file page.', $this->row()->fetch_error);
         $this->assertSame('"v1"', $this->row()->etag);
     }
 
@@ -282,6 +288,54 @@ class WidgetRefetchTest extends ModerationTestCase
 
         $this->assertStringEndsWith('An address may be at most 512 characters.', $this->row()->fetch_error);
         $this->assertCount(1, $this->network->connections);
+    }
+
+    /** @return array<string, array{string, string, string}> */
+    public static function pageListings(): array
+    {
+        return [
+            'a gist' => [self::GIST, self::GIST.'/raw', self::GIST_FILE],
+            'a repository file page' => [
+                'https://github.com/someone/widgets/blob/main/a.lua',
+                'https://github.com/someone/widgets/raw/main/a.lua',
+                'https://raw.githubusercontent.com/someone/widgets/main/a.lua',
+            ],
+        ];
+    }
+
+    #[DataProvider('pageListings')]
+    public function test_a_page_address_is_fetched_again_from_its_raw_address(string $page, string $fetch, string $file): void
+    {
+        DB::table('widget')->delete();
+        $this->listing(self::WIDGET, $page);
+        $body = self::widgetFile($page, "-- new\n");
+        $this->serve($fetch, '', ['location' => $file], 301);
+        $this->serve($file, $body, ['etag' => '"v2"']);
+
+        $this->run_job();
+
+        $row = $this->row();
+        $this->assertSame([$fetch, $file], array_column($this->network->connections, 'url'));
+        $this->assertSame('"v1"', $this->network->connections[1]['headers']['If-None-Match']);
+        $this->assertSame([$page, hash('sha256', $page), hash('sha256', $body), '"v2"'], [$row->source_url, $row->source_key, $row->sha256, $row->etag]);
+        $this->assertNull($row->fetch_error);
+    }
+
+    public function test_a_raw_gist_listing_moves_when_its_header_names_the_gist(): void
+    {
+        $raw = self::GIST_FILE.'/unit_stats.lua';
+        DB::table('widget')->delete();
+        $this->listing(self::WIDGET, $raw);
+        $body = self::widgetFile(self::GIST);
+        $this->serve($raw, $body);
+        $this->serve(self::GIST.'/raw', '', ['location' => self::GIST_FILE], 301);
+        $this->serve(self::GIST_FILE, $body, ['etag' => '"gist"']);
+
+        $this->run_job();
+
+        $row = $this->row();
+        $this->assertSame([self::GIST, hash('sha256', self::GIST), '"gist"'], [$row->source_url, $row->source_key, $row->etag]);
+        $this->assertNull($row->fetch_error);
     }
 
     public function test_an_error_on_one_listing_does_not_stop_the_rest(): void

@@ -12,7 +12,8 @@ final class WidgetFile
 
     /**
      * The address in the file's first `@updateURL` line, whatever its scheme.
-     * The line is `--`, optional spaces, `@updateURL`, at least one space, one
+     * The address of a {@see WidgetAddress::page()} comes back as that spells
+     * it. The line is `--`, optional spaces, `@updateURL`, at least one space, one
      * address, then nothing but spaces. This is Coilbox's `update_url()` in
      * `crates/coilbox-springlua/src/widget.rs`, except that Coilbox also
      * refuses an address that is not `https`. Keep the two the same.
@@ -35,7 +36,7 @@ final class WidgetFile
             $address = trim($m[1], ' ');
             // Any Unicode white space, as Rust's char::is_whitespace.
             if ($address !== '' && preg_match('/[\s\p{Zs}\x{85}\x{2028}\x{2029}]/u', $address) === 0) {
-                return $address;
+                return WidgetAddress::page($address)['address'] ?? $address;
             }
         }
 

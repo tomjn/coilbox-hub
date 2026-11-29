@@ -22,12 +22,12 @@ final class WidgetAdd
     /** As long as a map download address may be. */
     public const MAX_URL = 512;
 
-    public function __construct(private readonly WidgetSource $source, private readonly WidgetAddress $address) {}
+    public function __construct(private readonly WidgetSource $source) {}
 
     /**
-     * Checks the address and games, then fetches the file once. A gist page or
-     * GitHub file page is swapped for the raw address, which `source_url` in
-     * the answer holds.
+     * Checks the address and games, then fetches the file once. `source_url`
+     * in the answer is the address as the listing keeps it, so a gist or GitHub
+     * file page loses its query and anchor ({@see WidgetAddress}).
      *
      * @param  mixed  $games  Game shortnames, or null for none.
      * @return array{ok: true, source_url: string, game_ids: list<string>, games: list<string>, fetch: array<string, mixed>}|array<string, mixed>
@@ -44,6 +44,7 @@ final class WidgetAdd
         if (! WidgetFile::isHttps($url)) {
             return self::refuse('not_https', 'The address must start with https://.');
         }
+        $url = WidgetAddress::page($url)['address'] ?? $url;
         $taken = self::taken($url);
         if ($taken !== null) {
             return $taken;
@@ -52,28 +53,8 @@ final class WidgetAdd
         if (! $picked['ok']) {
             return $picked;
         }
-        $found = $this->address->resolve($url);
-        if (! $found['ok']) {
-            return $found + ['status' => 422];
-        }
-        $resolved = $found['url'] !== $url;
-        if ($resolved) {
-            $url = $found['url'];
-            if (strlen($url) > self::MAX_URL) {
-                return self::tooLong();
-            }
-            $taken = self::taken($url);
-            if ($taken !== null) {
-                return $taken;
-            }
-        }
         $fetch = $this->source->check($url);
         if (! $fetch['ok']) {
-            // The person gave another address, so say which one the refusal is about.
-            if ($resolved) {
-                $fetch['message'] = 'The hub read '.$url.'. '.$fetch['message'];
-            }
-
             return $fetch + ['status' => 422];
         }
 
