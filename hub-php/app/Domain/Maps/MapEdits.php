@@ -176,6 +176,77 @@ final class MapEdits
     }
 
     /**
+     * Add one `url` source after a map's existing ones, for a script that
+     * knows the map by its versioned name (#738). The same people as the edit
+     * form may do it. A value the map already has adds nothing, so a batch
+     * job can run again safely.
+     *
+     * @return array{ok: true, outcome: 'added'|'already_there', slug: string}|array{ok: false, status: int, error: string}
+     */
+    public static function addDownloadSource(Client $session, string $mapName, string $kind, string $value, string $filename): array
+    {
+        if ($kind !== 'url') {
+            return self::refused('Only a "url" source can be added here.', 422);
+        }
+        $parsed = Download::parseDownload($kind, $value, '', $filename);
+        if (! $parsed['ok']) {
+            return self::refused($parsed['message'], 422);
+        }
+        if ($parsed['download'] === null) {
+            return self::refused('"value" must be the web address to download the map from.', 422);
+        }
+        $download = $parsed['download'];
+
+        try {
+            $map = $session->from('map')->select('id, slug')->eq('map_name', $mapName)->maybeSingle();
+        } catch (SupabaseException $e) {
+            Log::error("addDownloadSource: {$mapName} could not be read", ['error' => $e->getMessage()]);
+
+            return self::refused('The map catalog could not be read just now.', 503);
+        }
+        if ($map === null) {
+            return self::refused('The hub has no facts for that map. Send them to POST /api/v1/maps, then try again.', 404);
+        }
+        $slug = (string) $map['slug'];
+        if (! self::canEdit($session, (string) $map['id'])) {
+            return self::refused('Only the map\'s owner, an owner of its author, or a moderator can add its downloads.', 403);
+        }
+
+        try {
+            $held = $session->from('map_download_source')->select('value, sort_order')->eq('map_id', $map['id'])->get();
+        } catch (SupabaseException $e) {
+            Log::error("addDownloadSource: {$slug} sources could not be read", ['error' => $e->getMessage()]);
+
+            return self::refused('The map catalog could not be read just now.', 503);
+        }
+        if (in_array($download['value'], array_column($held, 'value'), true)) {
+            return ['ok' => true, 'outcome' => 'already_there', 'slug' => $slug];
+        }
+        if (count($held) >= Download::MAX_DOWNLOADS) {
+            return self::refused('A map holds at most '.Download::MAX_DOWNLOADS.' download sources.', 422);
+        }
+
+        $last = array_map('intval', array_column($held, 'sort_order'));
+        try {
+            $session->from('map_download_source')->insert([[
+                'map_id' => $map['id'],
+                'kind' => $download['kind'],
+                'value' => $download['value'],
+                'filename' => $download['filename'],
+                'sort_order' => $last === [] ? 0 : max($last) + 1,
+            ]])->execute();
+        } catch (SupabaseException $e) {
+            Log::error("addDownloadSource: {$slug} was not saved", ['error' => $e->getMessage()]);
+
+            return self::refused('The download could not be saved just now.', 503);
+        }
+
+        HubCache::invalidate([HubCache::map($slug)]);
+
+        return ['ok' => true, 'outcome' => 'added', 'slug' => $slug];
+    }
+
+    /**
      * What a signed in visitor may ask to own from this map's page: the map
      * when nobody owns it, and each credited author nobody owns.
      *
@@ -224,5 +295,10 @@ final class MapEdits
     private static function no(string $message): array
     {
         return ['ok' => false, 'message' => $message];
+    }
+
+    private static function refused(string $error, int $status): array
+    {
+        return ['ok' => false, 'status' => $status, 'error' => $error];
     }
 }
