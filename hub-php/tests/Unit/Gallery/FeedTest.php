@@ -21,7 +21,7 @@ class FeedTest extends TestCase
             'updated' => '2026-10-02T10:00:00.000Z',
             'author' => 'Ada',
             'summary' => 'Opens with two builders.',
-            'category' => ['term' => 'preset', 'label' => 'Singleplayer preset'],
+            'category' => ['term' => 'preset', 'label' => 'Preset'],
         ], $over);
     }
 
@@ -174,7 +174,7 @@ class FeedTest extends TestCase
         $this->assertStringContainsString('<author><name>Ada</name></author>', $entry);
         $this->assertStringContainsString('<link rel="alternate" type="text/html" href="https://hub.example/item/11111111-1111-4111-8111-111111111111"/>', $entry);
         $this->assertStringContainsString('<summary type="text">Opens with two builders.</summary>', $entry);
-        $this->assertStringContainsString('<category term="preset" label="Singleplayer preset"/>', $entry);
+        $this->assertStringContainsString('<category term="preset" label="Preset"/>', $entry);
     }
 
     public function test_user_text_is_escaped_as_text_and_never_becomes_markup(): void
@@ -327,7 +327,7 @@ class FeedTest extends TestCase
 
         $presets = Feed::gallery([$this->row()], 'preset', self::ORIGIN);
         $this->assertStringContainsString('<id>https://hub.example/feed.xml?kind=preset</id>', $presets);
-        $this->assertStringContainsString('<title type="text">Coilbox Hub: Singleplayer presets</title>', $presets);
+        $this->assertStringContainsString('<title type="text">Coilbox Hub: Presets</title>', $presets);
         $this->assertStringContainsString('href="https://hub.example/gallery?kind=preset"', $presets);
     }
 

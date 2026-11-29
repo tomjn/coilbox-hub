@@ -12,7 +12,7 @@ class LabelsTest extends TestCase
     public function test_the_kinds_read_as_a_sentence_in_the_plural(): void
     {
         $this->assertSame(
-            'Singleplayer presets, challenges, setup packs, scenarios, base blueprints, unit tweak projects, unit builder modules and widgets',
+            'Presets, challenges, setup packs, scenarios, blueprints, unit tweak projects, unit builder modules and widgets',
             Labels::kindsPlural(),
         );
     }
@@ -20,7 +20,7 @@ class LabelsTest extends TestCase
     public function test_the_kinds_read_as_a_sentence_in_the_singular_for_sharing_one_thing(): void
     {
         $this->assertSame(
-            'singleplayer preset, challenge, setup pack, scenario, base blueprint, unit tweak project or unit builder module',
+            'preset, challenge, setup pack, scenario, blueprint, unit tweak project or unit builder module',
             Labels::kindsSingular(),
         );
     }

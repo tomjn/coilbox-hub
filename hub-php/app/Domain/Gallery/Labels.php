@@ -15,22 +15,22 @@ final class Labels
     // The names Coilbox gives these kinds, from its `src/hub/api.ts`, so a chip
     // here and a chip in the app offer the same thing under the same name.
     private const KIND = [
-        'preset' => 'Singleplayer preset',
+        'preset' => 'Preset',
         'challenge' => 'Challenge',
         'setup-pack' => 'Setup pack',
         'scenario' => 'Scenario',
-        'blueprint' => 'Base blueprint',
+        'blueprint' => 'Blueprint',
         'mod-project' => 'Unit tweak project',
         'module' => 'Unit builder module',
         'widget' => 'Widget',
     ];
 
     private const KIND_PLURAL = [
-        'preset' => 'Singleplayer presets',
+        'preset' => 'Presets',
         'challenge' => 'Challenges',
         'setup-pack' => 'Setup packs',
         'scenario' => 'Scenarios',
-        'blueprint' => 'Base blueprints',
+        'blueprint' => 'Blueprints',
         'mod-project' => 'Unit tweak projects',
         'module' => 'Unit builder modules',
         'widget' => 'Widgets',
@@ -51,7 +51,7 @@ final class Labels
         return self::KIND_PLURAL[$kind] ?? $kind;
     }
 
-    /** "Singleplayer presets, challenges, ... and widgets", built from the kinds listed so it cannot fall behind them. */
+    /** "Presets, challenges, ... and widgets", built from the kinds listed so it cannot fall behind them. */
     public static function kindsPlural(): string
     {
         $labels = array_map(self::kindPlural(...), [...Container::GALLERY_KINDS, Widgets::KIND]);
