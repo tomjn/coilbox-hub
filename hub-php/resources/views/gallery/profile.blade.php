@@ -50,7 +50,7 @@
 @section('content')
 <main id="main-content" tabindex="-1" class="relative flex-1">
     <x-ui.art-backdrop drawing="games" :strength="0.09" />
-    <div class="relative z-10 mx-auto flex w-full max-w-6xl flex-col gap-12 px-6 py-12">
+    <div class="relative z-10 mx-auto flex w-full max-w-6xl flex-col gap-12 px-6 py-12 min-[85rem]:max-w-[88rem]">
         <header class="flex max-w-3xl flex-col gap-4">
             <h1 class="break-words text-4xl font-semibold tracking-tight text-balance sm:text-5xl">{{ $name }}</h1>
             <p class="text-lg leading-relaxed text-neutral-300">{!! $summary !!}</p>
@@ -71,7 +71,7 @@
                     <h2 id="gallery-heading" class="text-xl font-semibold">Gallery<span class="{{ $count }}">{{ $n($items['count']) }}</span></h2>
                     <a href="/gallery?account={{ $accountId }}" class="{{ $more }}">See everything they have published</a>
                 </div>
-                <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 min-[85rem]:grid-cols-4">
                     @foreach ($items['recent'] as $item)
                         <li>
                             <x-gallery.item-card :item="$item" :filters="$galleryFilters" :origin="$origin"
