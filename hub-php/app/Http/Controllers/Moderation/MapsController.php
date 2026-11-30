@@ -68,13 +68,17 @@ class MapsController extends ModerationController
     public function clear(Request $request): RedirectResponse
     {
         $id = (string) $request->input('map', '');
-        if (Access::moderatorClient() !== null && Queue::isUuid($id)) {
-            MapModeration::clearFacts(Supabase::admin(), $id);
-            // A map whose facts are gone has no page and leaves the listing.
-            HubCache::invalidate([HubCache::MAPS]);
+        if (Access::moderatorClient() === null || ! Queue::isUuid($id)) {
+            return $this->back('/moderation/maps');
         }
+        $cleared = MapModeration::clearFacts(Supabase::admin(), $id);
+        // A map whose facts are gone has no page and leaves the listing.
+        HubCache::invalidate([HubCache::MAPS]);
+        $name = trim((string) $request->input('name', '')) ?: 'the map';
 
-        return $this->back('/moderation/maps');
+        return $this->back('/moderation/maps')->with('mapsState', $cleared
+            ? ['ok' => true, 'message' => "Forgot what the hub held about {$name}. It comes back when a client reports it again."]
+            : ['ok' => false, 'message' => "The hub still holds what it had about {$name}. Nobody may disagree about it any more, or the hub could not save it."]);
     }
 
     /** The whole field is the answer, so deleting a word takes the tag off. */
@@ -82,12 +86,18 @@ class MapsController extends ModerationController
     {
         $id = (string) $request->input('map', '');
         $slug = (string) $request->input('slug', '');
-        if (Access::moderatorClient() !== null && Queue::isUuid($id)) {
-            MapModeration::setCuratedTags(Supabase::admin(), $id, MapModeration::parseCuratedTags((string) $request->input('tags', '')));
-            HubCache::invalidate([HubCache::map($slug), HubCache::MAPS]);
+        if (Access::moderatorClient() === null || ! Queue::isUuid($id)) {
+            return $this->back('/moderation/maps/'.rawurlencode($slug));
         }
+        $tags = MapModeration::parseCuratedTags((string) $request->input('tags', ''));
+        $saved = MapModeration::setCuratedTags(Supabase::admin(), $id, $tags);
+        HubCache::invalidate([HubCache::map($slug), HubCache::MAPS]);
 
-        return $this->back('/moderation/maps/'.rawurlencode($slug));
+        return $this->back('/moderation/maps/'.rawurlencode($slug))->with('tagsState', match (true) {
+            ! $saved => ['ok' => false, 'message' => 'The tags were not saved. Try again in a few minutes.'],
+            $tags === [] => ['ok' => true, 'message' => 'Saved. The map has no tags of its own now.'],
+            default => ['ok' => true, 'message' => 'Saved: '.implode(', ', $tags).'.'],
+        });
     }
 
     /** Put a map at the top of the catalog, or take it back down (#394). */

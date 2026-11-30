@@ -79,10 +79,27 @@ class MapsTest extends ModerationTestCase
     {
         $this->supabase(['POST /rpc/clear_map_facts' => self::reply(true)]);
 
-        $this->signedIn()->post('/moderation/maps/clear', ['map' => self::MAP_ID])->assertRedirect('/moderation/maps');
+        $this->signedIn()->post('/moderation/maps/clear', ['map' => self::MAP_ID, 'name' => 'Comet Catcher'])->assertRedirect('/moderation/maps')
+            ->assertSessionHas('mapsState', ['ok' => true, 'message' => 'Forgot what the hub held about Comet Catcher. It comes back when a client reports it again.']);
 
         Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/rpc/clear_map_facts')
             && $r->data() === ['p_map_id' => self::MAP_ID] && ! $r->hasHeader('Authorization'));
+    }
+
+    public function test_a_clear_the_database_refused_says_the_facts_are_still_held(): void
+    {
+        $this->supabase(['POST /rpc/clear_map_facts' => self::reply(false)]);
+
+        $this->signedIn()->post('/moderation/maps/clear', ['map' => self::MAP_ID, 'name' => 'Comet Catcher'])
+            ->assertSessionHas('mapsState', fn (array $state) => $state['ok'] === false && str_contains($state['message'], 'still holds'));
+    }
+
+    public function test_tags_that_were_not_saved_say_so(): void
+    {
+        $this->supabase(['PATCH /rest/v1/map?' => self::error()]);
+
+        $this->signedIn()->post('/moderation/maps/tags', ['map' => self::MAP_ID, 'slug' => 'comet', 'tags' => 'big'])
+            ->assertSessionHas('tagsState', ['ok' => false, 'message' => 'The tags were not saved. Try again in a few minutes.']);
     }
 
     public function test_saving_tags_writes_the_parsed_field(): void
@@ -90,7 +107,8 @@ class MapsTest extends ModerationTestCase
         $this->supabase(['PATCH /rest/v1/map?' => self::reply([])]);
 
         $this->signedIn()->post('/moderation/maps/tags', ['map' => self::MAP_ID, 'slug' => 'comet', 'tags' => 'Asymmetric, 1v1 , 1v1'])
-            ->assertRedirect('/moderation/maps/comet');
+            ->assertRedirect('/moderation/maps/comet')
+            ->assertSessionHas('tagsState', ['ok' => true, 'message' => 'Saved: asymmetric, 1v1.']);
 
         Http::assertSent(fn (Request $r) => $r->method() === 'PATCH' && $r->data() === ['curated_tags' => ['asymmetric', '1v1']]);
     }
