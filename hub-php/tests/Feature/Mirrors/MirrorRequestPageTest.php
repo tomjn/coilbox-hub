@@ -85,7 +85,13 @@ class MirrorRequestPageTest extends ModerationTestCase
         $this->signedIn()->get('/mirrors/new')->assertOk()
             ->assertSee('What happens when you send it')
             ->assertSee('not approved by the hub yet')
-            ->assertSee('data-busy-label', false);
+            ->assertSee('data-busy-label="Checking your mirror…"', false);
+    }
+
+    public function test_the_form_says_the_setup_page_filled_it_in_only_when_it_did(): void
+    {
+        $this->signedIn()->get('/mirrors/new')->assertOk()->assertDontSee('setup page filled these in');
+        $this->signedIn()->get('/mirrors/new?'.http_build_query($this->fields()))->assertOk()->assertSee('setup page filled these in');
     }
 
     public function test_a_refusal_marks_the_field_it_is_about(): void
