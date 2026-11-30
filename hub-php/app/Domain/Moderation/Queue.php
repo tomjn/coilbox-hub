@@ -131,6 +131,25 @@ final class Queue
         return ['source' => 'url', 'url' => AssetResolver::assetTierUrl((string) $row['tier'], (string) $row['path']), 'mime' => (string) $row['mime']];
     }
 
+    /**
+     * One picture's caption, for saying what was just decided. Null when the
+     * row cannot be read. Deliberately not `path`, as for the tiles.
+     */
+    public static function name(Client $admin, string $id): ?string
+    {
+        try {
+            $row = $admin->from('asset')->select(self::TILE_COLUMNS)->eq('id', $id)->maybeSingle();
+        } catch (SupabaseException) {
+            return null;
+        }
+        if ($row === null) {
+            return null;
+        }
+        $caption = self::caption($row);
+
+        return trim($caption['name'].' '.$caption['detail']);
+    }
+
     /** Whether a value off a form or query string may be used as an id at all. */
     public static function isUuid(mixed $value): bool
     {

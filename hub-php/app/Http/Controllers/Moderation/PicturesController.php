@@ -46,13 +46,23 @@ class PicturesController extends ModerationController
     public function approve(Request $request): RedirectResponse
     {
         $supabase = Access::moderatorClient();
-        if ($supabase !== null) {
-            Queue::approve($supabase, Queue::pictureIds((array) $request->input('asset', [])));
-            // Approving is what makes a picture public, wherever it is drawn.
-            HubCache::invalidate([HubCache::ASSETS]);
+        if ($supabase === null) {
+            return $this->back('/moderation/assets');
         }
+        $ids = Queue::pictureIds((array) $request->input('asset', []));
+        if ($ids === []) {
+            return $this->back('/moderation/assets')->with('picturesState', ['ok' => false, 'message' => 'Nothing was ticked, so nothing was approved.']);
+        }
+        $moved = Queue::approve($supabase, $ids);
+        // Approving is what makes a picture public, wherever it is drawn.
+        HubCache::invalidate([HubCache::ASSETS]);
+        $pictures = $moved === 1 ? '1 picture' : $moved.' pictures';
 
-        return $this->back('/moderation/assets');
+        return $this->back('/moderation/assets')->with('picturesState', match (true) {
+            $moved === 0 => ['ok' => false, 'message' => 'Nothing was approved. Another moderator may have decided them first, or the hub could not save it.'],
+            $moved < count($ids) => ['ok' => true, 'message' => "Approved {$pictures}. The rest had already been decided."],
+            default => ['ok' => true, 'message' => "Approved {$pictures}."],
+        });
     }
 
     /**
@@ -64,12 +74,19 @@ class PicturesController extends ModerationController
         $supabase = Access::moderatorClient();
         $ids = Queue::pictureIds((array) $request->input('asset', []));
         $kind = (string) $request->input('kind', '');
-        if ($supabase !== null && $ids !== [] && in_array($kind, Asset::MODERATOR_REJECTION_KINDS, true)) {
-            Queue::reject($supabase, $ids[0], $kind);
-            HubCache::invalidate([HubCache::ASSETS]);
+        if ($supabase === null || $ids === [] || ! in_array($kind, Asset::MODERATOR_REJECTION_KINDS, true)) {
+            return $this->back('/moderation/assets');
         }
+        if (! Queue::reject($supabase, $ids[0], $kind)) {
+            return $this->back('/moderation/assets')->with('picturesState', ['ok' => false, 'message' => 'That picture was not rejected. Another moderator may have decided it first.']);
+        }
+        HubCache::invalidate([HubCache::ASSETS]);
+        $name = Queue::name(Supabase::admin(), $ids[0]) ?? 'the picture';
 
-        return $this->back('/moderation/assets');
+        return $this->back('/moderation/assets')->with('picturesState', $kind === 'safety'
+            ? ['ok' => true, 'message' => "Marked {$name} as unsafe. This is final."]
+            // An editorial rejection can go back in the queue, so say how.
+            : ['ok' => true, 'message' => "Rejected {$name}.", 'undo' => $ids[0]]);
     }
 
     /** Take a disagreement off the list. The picture is untouched, so no cache moves. */
