@@ -149,6 +149,21 @@ body {
     }
 }
 
+/* The replay list hides who won until the visitor ticks "Show results" (#757). Done here so it works with scripting off. */
+[data-result] {
+    display: none;
+}
+body:has(#replays-show-results:checked) [data-result] {
+    display: block;
+}
+body:has(#replays-show-results:checked) span[data-winner],
+body:has(#replays-show-results:checked) div[data-winner] li > span:first-child {
+    @apply text-amber-400;
+}
+body:has(#replays-show-results:checked) div[data-winner] {
+    @apply border-amber-500;
+}
+
 #main-content:focus {
     outline: none;
 }

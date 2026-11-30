@@ -12,7 +12,7 @@
 @section('content')
 <main id="main-content" tabindex="-1" class="relative flex-1">
     <x-ui.art-backdrop drawing="skirmish" :strength="0.05" />
-    <div class="relative z-10 mx-auto flex w-full max-w-5xl flex-col gap-8 px-6 py-12">
+    <div class="relative z-10 mx-auto flex w-full max-w-7xl flex-col gap-8 px-6 py-12">
         <div class="flex flex-col gap-2">
             <h1 class="text-3xl font-semibold tracking-tight">Replays</h1>
             <p class="text-neutral-400">Matches that players shared from Coilbox, newest first. Each one is checked against its replay file.</p>
@@ -35,9 +35,9 @@
                 @endif
             </div>
         @else
-            <ul class="flex flex-col gap-4">
+            <ul class="grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-4">
                 @foreach ($replays as $replay)
-                    <li><x-replays.row :replay="$replay" :map="$maps[$replay['map']] ?? null" /></li>
+                    <li><x-replays.card :replay="$replay" :map="$maps[$replay['map']] ?? null" /></li>
                 @endforeach
             </ul>
 

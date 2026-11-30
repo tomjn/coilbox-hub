@@ -11,7 +11,24 @@
     $label = 'text-sm uppercase tracking-wide text-neutral-400';
     $chevron = '<svg aria-hidden="true" viewBox="0 0 16 16" class="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-neutral-400"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"></path></svg>';
     $focus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400';
-    $more = array_filter(array_intersect_key($filters, array_flip(['min_players', 'max_players', 'min_length', 'max_length', 'from', 'to', 'analysis', 'track'])), fn ($value) => $value !== null) !== [];
+    $length = ReplayList::lengthChoice($filters);
+    // A length a quick link set is shown by that link, so it does not open "More filters".
+    $hidden = ['min_players', 'max_players', ...($length === null ? ['min_length', 'max_length'] : []), 'from', 'to', 'analysis', 'track'];
+    $more = array_filter(array_intersect_key($filters, array_flip($hidden)), fn ($value) => $value !== null) !== [];
+    $chip = 'inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors '.$focus;
+    $chipOff = 'border-neutral-800 text-neutral-300 hover:border-neutral-600 hover:text-neutral-100 active:border-neutral-500 active:text-neutral-100';
+    $chipOn = 'border-neutral-200 bg-neutral-200 font-medium text-neutral-900';
+    $hint = fn (?int $min, ?int $max) => match (true) {
+        $min === null => 'under '.$max.' min',
+        $max === null => $min.' min or more',
+        default => $min.' to '.$max.' min',
+    };
+    $lengths = [['Any', null, null, null, $filters['min_length'] === null && $filters['max_length'] === null]];
+    foreach (ReplayList::LENGTHS as $key => [$min, $max]) {
+        $lengths[] = [ucfirst($key), $hint($min, $max), $min, $max, $length === $key];
+    }
+    $formats = ['Any' => null, '1v1' => '1v1', 'Teams' => 'teams', 'FFA' => 'ffa'];
+    $box = 'size-4 accent-amber-500 '.$focus;
     // A linked game or map with no replay stays chosen, so the next search keeps it.
     $choices = fn (array $held, ?string $chosen) => $chosen === null || in_array($chosen, $held, true) ? $held : [$chosen, ...$held];
     $numbers = [
@@ -70,4 +87,38 @@
             @endforeach
         </div>
     </details>
+
+    <div class="flex w-full flex-wrap items-center gap-x-6 gap-y-3">
+        <div role="group" aria-labelledby="replays-quick-length" class="flex flex-wrap items-center gap-1.5">
+            <span id="replays-quick-length" class="mr-1 text-xs uppercase tracking-wide text-neutral-400">Length</span>
+            @foreach ($lengths as [$title, $range, $min, $max, $on])
+                <a{!! $on ? ' aria-current="true"' : '' !!} class="{{ $chip }} {{ $on ? $chipOn : $chipOff }}" href="{{ ReplayList::href($filters, ['min_length' => $min, 'max_length' => $max]) }}">{{ $title }}@if ($range !== null)<span class="text-xs opacity-70">{{ $range }}</span>@endif</a>
+            @endforeach
+        </div>
+        <div role="group" aria-labelledby="replays-quick-format" class="flex flex-wrap items-center gap-1.5">
+            <span id="replays-quick-format" class="mr-1 text-xs uppercase tracking-wide text-neutral-400">Format</span>
+            @foreach ($formats as $title => $format)
+                <a{!! $filters['format'] === $format ? ' aria-current="true"' : '' !!} class="{{ $chip }} {{ $filters['format'] === $format ? $chipOn : $chipOff }}" href="{{ ReplayList::href($filters, ['format' => $format]) }}">{{ $title }}</a>
+            @endforeach
+        </div>
+        <label class="inline-flex min-h-8 cursor-pointer items-center gap-2 text-sm text-neutral-300">
+            <input type="checkbox" class="{{ $box }}" name="bots" value="no" {{ $filters['bots'] === 'no' ? 'checked ' : '' }}data-submit-on-change>
+            Hide games with bots
+        </label>
+        {{-- Not a filter, so it has no name: ticking it changes no link and keeps the page. --}}
+        <label class="inline-flex min-h-8 cursor-pointer items-center gap-2 text-sm text-neutral-300 sm:ml-auto">
+            <input type="checkbox" id="replays-show-results" class="{{ $box }}">
+            Show results
+        </label>
+        <script>
+            (() => {
+                // Remembers the choice for the next page and visit. Storage may be turned off, and then it is not remembered.
+                const box = document.getElementById('replays-show-results');
+                try {
+                    box.checked = localStorage.getItem('replays.show-results') === '1';
+                    box.addEventListener('change', () => localStorage.setItem('replays.show-results', box.checked ? '1' : '0'));
+                } catch {}
+            })();
+        </script>
+    </div>
 </form>
