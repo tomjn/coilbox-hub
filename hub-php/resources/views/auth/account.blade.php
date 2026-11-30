@@ -12,171 +12,192 @@
     $remove = session('remove', []);
     $mayChange = $authenticators === [] || $verified;
     $last = count($methods) <= 1;
-    $link = 'text-sm text-neutral-300 underline-offset-4 hover:underline active:underline';
-    $card = 'flex flex-col gap-3 rounded-md border border-neutral-800 bg-card p-5';
+    $card = Ui::CARD.' flex flex-col gap-4';
+    $heading = 'text-base font-semibold';
+    $notice = 'rounded-md border border-amber-900 bg-amber-950/40 px-3 py-2 text-sm text-amber-200';
+    $success = 'rounded-md border border-green-900 bg-green-950/40 px-3 py-2 text-sm text-green-300';
+    // A "Remove" that opens a confirmation instead of acting at once.
+    $summary = Ui::button('quiet', 'sm', 'ml-auto block w-fit cursor-pointer list-none [&::-webkit-details-marker]:hidden');
 @endphp
 
 @section('content')
 <main id="main-content" tabindex="-1" class="relative flex-1">
     <x-ui.art-backdrop drawing="games" :strength="0.09" />
-    <div class="relative z-10 mx-auto flex w-full max-w-2xl flex-col gap-8 px-6 py-12">
-        <div class="flex flex-col gap-2">
-            <h1 class="text-3xl font-semibold tracking-tight">Your account</h1>
-            <p class="text-neutral-400">Signed in as {{ $name }}, with {{ $published }} {{ $published === 1 ? 'thing' : 'things' }} published.</p>
-        </div>
+    <div class="relative z-10 {{ Ui::PAGE_FORM }} flex flex-col gap-8 py-12">
+        <x-ui.page-header title="Your account">
+            Signed in as {{ $name }}, with {{ $published }} {{ $published === 1 ? 'thing' : 'things' }} published.
+        </x-ui.page-header>
 
-        <div class="flex flex-col gap-3">
-            <a href="/profile/{{ $userId }}" class="{{ $link }}">Your public profile</a>
-            <a href="/gallery?account={{ $userId }}" class="{{ $link }}">Everything you have published</a>
-            <a href="/account/uploads" class="{{ $link }}">Maps and games you uploaded from Coilbox</a>
-            <form action="/auth/signout" method="post">
-                @csrf
-                <button type="submit" class="text-sm text-neutral-400 transition-colors hover:text-white active:text-white">Sign out</button>
-            </form>
-        </div>
+        <ul class="flex flex-col gap-2 text-sm">
+            <li><a href="/profile/{{ $userId }}" class="{{ Ui::LINK }}">Your public profile</a></li>
+            <li><a href="/gallery?account={{ $userId }}" class="{{ Ui::LINK }}">Everything you have published</a></li>
+            <li><a href="/account/uploads" class="{{ Ui::LINK }}">Maps and games you uploaded from Coilbox</a></li>
+        </ul>
 
-        <div class="{{ $card }}">
-            <h2 class="text-sm font-medium">Change your display name</h2>
+        <section aria-labelledby="name-heading" class="{{ $card }}">
+            <h2 id="name-heading" class="{{ $heading }}">Display name</h2>
             <form action="/account/rename" method="post" class="flex flex-col gap-3">
                 @csrf
                 <label class="flex flex-col gap-2">
-                    <span class="text-sm text-neutral-400">Display name</span>
-                    <input name="displayName" required value="{{ $rename['typed'] ?? $name }}" autocomplete="nickname" spellcheck="false" aria-describedby="display-name-help" class="{{ Ui::FIELD }}">
+                    <span class="text-sm text-neutral-400">The name other people see on what you publish</span>
+                    <input name="displayName" required value="{{ $rename['typed'] ?? $name }}" autocomplete="nickname" spellcheck="false" aria-describedby="display-name-help" @isset($rename['error']) aria-invalid="true" @endisset class="{{ Ui::FIELD }} aria-invalid:border-red-500">
                 </label>
                 <p id="display-name-help" class="text-sm text-neutral-400">{{ AccountRules::DISPLAY_NAME_MIN }} to {{ AccountRules::DISPLAY_NAME_MAX }} characters. Nobody else can hold the same name, whatever the capital letters.</p>
                 @isset($rename['error'])<p role="alert" class="text-sm text-red-400">{{ $rename['error'] }}</p>@endisset
-                @isset($rename['saved'])<p role="status" class="text-sm text-green-400">Saved. You are now {{ $rename['saved'] }}.</p>@endisset
+                @isset($rename['saved'])<p role="status" class="{{ $success }}">Saved. You are now {{ $rename['saved'] }}.</p>@endisset
                 <button type="submit" class="{{ Ui::button('ghost', 'base', 'self-start') }}">Save name</button>
             </form>
-        </div>
+        </section>
 
-        <div id="sign-in-methods" class="{{ $card }} scroll-mt-24">
-            <h2 class="text-sm font-medium">How you sign in</h2>
-            <p class="text-sm text-neutral-400">Any of these signs you in to this same account. With a second one linked, losing access to the first does not lose you your account or what you published.</p>
+        <section id="sign-in-methods" aria-labelledby="methods-heading" class="{{ $card }} scroll-mt-24">
+            <h2 id="methods-heading" class="{{ $heading }}">How you sign in</h2>
+            <p class="text-sm text-neutral-400">Each of these signs you in to this same account. Link a second one, so that losing access to one does not lose you your account or what you published.</p>
             @if ($linkFailure)<p role="alert" class="text-sm text-red-400">{{ $linkFailure }}</p>@endif
-            <div class="flex flex-col gap-4">
-                <ul class="flex flex-col gap-3">
-                    @foreach ($methods as $method)
-                        <li class="flex flex-col gap-1 text-sm">
-                            <div class="flex items-center justify-between gap-3">
-                                <span class="flex items-center gap-2">
-                                    @if (isset(\App\Auth\GoTrue::PROVIDERS[$method['provider']]))<x-provider-logo :provider="$method['provider']" />@endif
-                                    <span>{{ $method['label'] }}@if ($method['account'])<span class="text-neutral-400"> as {{ $method['account'] }}</span>@endif</span>
-                                </span>
-                                @if ($mayChange)
-                                    <form action="/account/unlink" method="post" class="flex items-center gap-3">
-                                        @csrf
-                                        <input type="hidden" name="identityId" value="{{ $method['identityId'] }}">
-                                        @if (($unlink['identityId'] ?? null) === $method['identityId'] && isset($unlink['error']))<span role="alert" class="text-red-400">{{ $unlink['error'] }}</span>@endif
-                                        <button type="submit" @disabled($last) @if ($last) aria-describedby="last-{{ $method['identityId'] }}" @endif class="{{ Ui::button('quiet', 'sm') }}">Remove<span class="sr-only"> {{ $method['label'] }}</span></button>
-                                    </form>
-                                @endif
-                            </div>
-                            @if ($mayChange && $last)<p id="last-{{ $method['identityId'] }}" class="text-neutral-400">{{ AccountRules::LAST_METHOD_REASON }}</p>@endif
-                        </li>
+            <ul class="flex flex-col divide-y divide-neutral-800">
+                @foreach ($methods as $method)
+                    @php $failed = ($unlink['identityId'] ?? null) === $method['identityId'] && isset($unlink['error']); @endphp
+                    <li class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3 text-sm first:pt-0 last:pb-0">
+                        <span class="flex min-w-0 items-center gap-2">
+                            @if (isset(\App\Auth\GoTrue::PROVIDERS[$method['provider']]))<x-provider-logo :provider="$method['provider']" />@endif
+                            <span class="min-w-0">{{ $method['label'] }}@if ($method['account'])<span class="break-all text-neutral-400"> as {{ $method['account'] }}</span>@endif</span>
+                        </span>
+                        @if ($mayChange && $last)
+                            <button type="button" disabled aria-describedby="last-{{ $method['identityId'] }}" class="{{ Ui::button('quiet', 'sm') }}">Remove<span class="sr-only"> {{ $method['label'] }}</span></button>
+                            <p id="last-{{ $method['identityId'] }}" class="basis-full text-neutral-400">{{ AccountRules::LAST_METHOD_REASON }}</p>
+                        @elseif ($mayChange)
+                            <details class="group ml-auto open:basis-full" @if ($failed) open @endif>
+                                <summary class="{{ $summary }}"><span class="group-open:hidden">Remove<span class="sr-only"> {{ $method['label'] }}</span></span><span class="hidden group-open:inline">Cancel</span></summary>
+                                <form action="/account/unlink" method="post" class="mt-3 flex flex-col gap-3 rounded-md border border-neutral-800 p-4">
+                                    @csrf
+                                    <input type="hidden" name="identityId" value="{{ $method['identityId'] }}">
+                                    <p class="text-neutral-300">You will not be able to sign in with {{ $method['label'] }} any more. You can link it again later.</p>
+                                    @if ($failed)<p role="alert" class="text-red-400">{{ $unlink['error'] }}</p>@endif
+                                    <button type="submit" class="{{ Ui::button('destructive', 'base', 'self-start') }}">Remove {{ $method['label'] }}</button>
+                                </form>
+                            </details>
+                        @endif
+                    </li>
+                @endforeach
+            </ul>
+            @if (! $mayChange)
+                <p class="text-sm text-neutral-400">To add or remove a way to sign in, <a href="{{ AccountController::stepUpPath('/account#sign-in-methods') }}" class="{{ Ui::LINK }}">enter a code from your authenticator</a>.</p>
+            @elseif ($linkable !== [])
+                <div class="flex flex-wrap gap-3">
+                    @foreach ($linkable as $id => $label)
+                        <form action="/auth/link" method="post">
+                            @csrf
+                            <input type="hidden" name="provider" value="{{ $id }}">
+                            <button type="submit" class="{{ Ui::button('ghost', 'sm', 'inline-flex items-center gap-2') }}"><x-provider-logo :provider="$id" />Link {{ $label }}</button>
+                        </form>
                     @endforeach
-                </ul>
-                @if (! $mayChange)
-                    <p class="text-sm text-neutral-400">To add or remove a way to sign in, <a href="{{ AccountController::stepUpPath('/account#sign-in-methods') }}" class="text-neutral-300 underline underline-offset-4">enter a code from your authenticator</a>.</p>
-                @elseif ($linkable !== [])
-                    <div class="flex flex-wrap gap-3">
-                        @foreach ($linkable as $id => $label)
-                            <form action="/auth/link" method="post">
-                                @csrf
-                                <input type="hidden" name="provider" value="{{ $id }}">
-                                <button type="submit" class="{{ Ui::button('ghost', 'sm', 'inline-flex items-center gap-2') }}"><x-provider-logo :provider="$id" />Link {{ $label }}</button>
-                            </form>
-                        @endforeach
-                    </div>
-                @endif
-            </div>
-        </div>
+                </div>
+            @endif
+        </section>
 
         @if ($showAuthenticators)
-            <div id="second-factor" class="{{ $card }} scroll-mt-24">
-                <h2 class="text-sm font-medium">Authenticator app</h2>
-                @if (in_array('verify', $access, true))
-                    <p role="status" class="text-sm text-amber-300">What you have been trusted with here, such as moderation, needs a code from your authenticator in this session. <a href="{{ AccountController::stepUpPath('/account') }}" class="underline underline-offset-4">Enter your code</a>.</p>
-                @elseif (in_array('enrol', $access, true))
-                    <p role="status" class="text-sm text-amber-300">What you have been trusted with here, such as moderation, now needs an authenticator. Set one up below to use it again.</p>
-                @elseif ($holdsCapability && $authenticators === [])
-                    <p class="text-sm text-amber-300">You have been trusted with things here, such as moderation. Set up an authenticator so that somebody who gets hold of your sign in cannot use them.</p>
+            <section id="second-factor" aria-labelledby="authenticator-heading" class="{{ $card }} scroll-mt-24">
+                <h2 id="authenticator-heading" class="{{ $heading }}">Authenticator app</h2>
+                @if ($confirm['done'] ?? false)
+                    <p role="status" class="{{ $success }}">{{ ($confirm['hub'] ?? false) ? 'Done. Your authenticator is set up.' : 'Done. Your authenticator is set up, and any other place you were signed in has been signed out.' }}</p>
                 @endif
-                <p class="text-sm text-neutral-400">An authenticator app gives you a code to type after signing in. Once you have one, moderation and anything else you have been trusted with needs that code as well as your sign in. If you lose your only authenticator, the hub&apos;s maintainer has to remove it before you can use those again, so adding a spare is worth it.</p>
-                <div class="flex flex-col gap-4">
-                    @if ($authenticators === [])
-                        <p class="text-sm text-neutral-400">You have no authenticator set up.</p>
-                    @else
-                        <ul class="flex flex-col gap-2">
-                            @foreach ($authenticators as $factor)
-                                <li class="flex items-center justify-between gap-3 text-sm">
-                                    <span>Authenticator added <x-ui.date-time :value="$factor['createdAt']" /></span>
-                                    @if ($verified)
-                                        <form action="/account/factor/remove" method="post" class="flex items-center gap-3">
+                @if (in_array('verify', $access, true))
+                    <p role="status" class="{{ $notice }}">What you have been trusted with here, such as moderation, needs a code from your authenticator in this session. <a href="{{ AccountController::stepUpPath('/account') }}" class="underline underline-offset-4">Enter your code</a>.</p>
+                @elseif (in_array('enrol', $access, true))
+                    <p role="status" class="{{ $notice }}">What you have been trusted with here, such as moderation, now needs an authenticator. Set one up below to use it again.</p>
+                @elseif ($holdsCapability && $authenticators === [] && ! $enrolment)
+                    <p class="{{ $notice }}">You have been trusted with things here, such as moderation. Set up an authenticator so that somebody who gets hold of your sign in cannot use them.</p>
+                @endif
+                @unless ($enrolment)
+                    <p class="text-sm text-neutral-400">An authenticator app on your phone gives you a code to type after signing in. Moderation and anything else you have been trusted with then needs that code as well as your sign in. If you lose your only authenticator, the hub&apos;s maintainer has to remove it before you can use those again, so add a spare.</p>
+                @endunless
+                @if ($authenticators !== [])
+                    <ul class="flex flex-col divide-y divide-neutral-800">
+                        @foreach ($authenticators as $factor)
+                            @php $failed = ($remove['factorId'] ?? null) === $factor['id'] && isset($remove['error']); @endphp
+                            <li class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3 text-sm first:pt-0 last:pb-0">
+                                <span>Authenticator added <x-ui.date-time :value="$factor['createdAt']" /></span>
+                                @if ($verified)
+                                    <details class="group ml-auto open:basis-full" @if ($failed) open @endif>
+                                        <summary class="{{ $summary }}"><span class="group-open:hidden">Remove<span class="sr-only"> this authenticator</span></span><span class="hidden group-open:inline">Cancel</span></summary>
+                                        <form action="/account/factor/remove" method="post" class="mt-3 flex flex-col gap-3 rounded-md border border-neutral-800 p-4">
                                             @csrf
                                             <input type="hidden" name="factorId" value="{{ $factor['id'] }}">
-                                            @if (($remove['factorId'] ?? null) === $factor['id'] && isset($remove['error']))<span role="alert" class="text-red-400">{{ $remove['error'] }}</span>@endif
-                                            <button type="submit" class="{{ Ui::button('quiet', 'sm') }}">Remove</button>
+                                            <p class="text-neutral-300">
+                                                Its codes will stop working on the hub.
+                                                @if (count($authenticators) === 1 && $holdsCapability) It is your only one, so moderation and anything else you have been trusted with will no longer need a code. @endif
+                                            </p>
+                                            @if ($failed)<p role="alert" class="text-red-400">{{ $remove['error'] }}</p>@endif
+                                            <button type="submit" class="{{ Ui::button('destructive', 'base', 'self-start') }}">Remove this authenticator</button>
                                         </form>
-                                    @endif
-                                </li>
-                            @endforeach
-                        </ul>
-                    @endif
-                    @if (! $mayChange)
-                        <p class="text-sm text-neutral-400">To add or remove an authenticator, <a href="{{ AccountController::stepUpPath('/account#second-factor') }}" class="text-neutral-300 underline underline-offset-4">enter a code from one you already have</a>.</p>
-                    @endif
-                    @if ($confirm['done'] ?? false)
-                        <p role="status" class="text-sm text-green-400">{{ ($confirm['hub'] ?? false) ? 'Done. Your authenticator is set up.' : 'Done. Your authenticator is set up, and any other place you were signed in has been signed out.' }}</p>
-                    @endif
-                    @if ($enrolment)
-                        <div class="flex flex-col gap-4 rounded-md border border-neutral-800 p-4">
-                            @if ($enrolment['qrCode'] !== '')
-                                <p class="text-sm text-neutral-400">Scan this with an authenticator app, then type the code it shows.</p>
-                                <img src="{{ $enrolment['qrCode'] }}" alt="QR code for your authenticator app" class="w-56 self-start rounded bg-white">
-                                @isset($enrolment['uri'])
-                                    <p class="text-sm text-neutral-400">If you cannot scan it, <a href="{{ $enrolment['uri'] }}" class="text-neutral-300 underline underline-offset-4">open this link to add the hub</a> on the device with your authenticator app. Or type this key into the app, choosing a time based code:</p>
-                                @else
-                                    <p class="text-sm text-neutral-400">If you cannot scan it, type this key into the app instead:</p>
-                                @endisset
-                            @else
-                                <p class="text-sm text-neutral-400">On the device with your authenticator app, <a href="{{ $enrolment['uri'] }}" class="text-neutral-300 underline underline-offset-4">open this link to add the hub</a>. Or type this key into the app, choosing a time based code:</p>
+                                    </details>
+                                @endif
+                            </li>
+                        @endforeach
+                    </ul>
+                @elseif (! $enrolment)
+                    <p class="text-sm text-neutral-400">You have no authenticator set up.</p>
+                @endif
+                @if (! $mayChange)
+                    <p class="text-sm text-neutral-400">To add or remove an authenticator, <a href="{{ AccountController::stepUpPath('/account#second-factor') }}" class="{{ Ui::LINK }}">enter a code from one you already have</a>.</p>
+                @endif
+                @if ($enrolment)
+                    @php $hasQr = $enrolment['qrCode'] !== ''; $uri = $enrolment['uri'] ?? null; @endphp
+                    <ol class="flex flex-col gap-6 border-t border-neutral-800 pt-5">
+                        <li class="flex flex-col gap-3">
+                            <h3 class="text-sm font-medium">1. Add the hub to your authenticator app</h3>
+                            @if ($uri)
+                                {{-- On a phone the app is usually on the same device, so a QR code cannot be scanned. --}}
+                                <a href="{{ $uri }}" class="{{ Ui::button('ghost', 'base', 'self-start'.($hasQr ? ' sm:hidden' : '')) }}">Open in your authenticator app</a>
                             @endif
-                            <code class="select-all break-all rounded bg-neutral-900 px-2 py-1 text-sm text-neutral-100">{{ $enrolment['secret'] }}</code>
+                            @if ($hasQr)
+                                @if ($uri)
+                                    <p class="text-sm text-neutral-400 sm:hidden">Or, if the app is on another device, scan this code with it.</p>
+                                @endif
+                                <p class="text-sm text-neutral-400 {{ $uri ? 'hidden sm:block' : '' }}">Scan this code with the app.</p>
+                                <img src="{{ $enrolment['qrCode'] }}" alt="QR code to add the hub to your authenticator app" class="w-48 self-start rounded bg-white sm:w-56">
+                                @if ($uri)
+                                    <p class="hidden text-sm text-neutral-400 sm:block">If you cannot scan it, <a href="{{ $uri }}" class="{{ Ui::LINK }}">open this link</a> on the device with your authenticator app.</p>
+                                @endif
+                            @endif
+                            <p class="text-sm text-neutral-400">Or type this key into the app, and choose a time based code:</p>
+                            {{-- Shown in groups of four, but copied as one key, because the groups are spans with no spaces between them. --}}
+                            <code class="select-all self-start rounded bg-neutral-900 px-3 py-2 font-mono text-base text-neutral-100">@foreach (str_split($enrolment['secret'], 4) as $chunk)<span class="mr-[0.5em] inline-block last:mr-0">{{ $chunk }}</span>@endforeach</code>
+                        </li>
+                        <li>
                             <form action="/account/factor/confirm" method="post" class="flex flex-col gap-3">
                                 @csrf
+                                <h3 class="text-sm font-medium">2. Type the code the app shows</h3>
                                 <input type="hidden" name="factorId" value="{{ $enrolment['factorId'] }}">
-                                @include('auth.code-field')
-                                @isset($confirm['error'])<p role="alert" class="text-sm text-red-400">{{ $confirm['error'] }}</p>@endisset
-                                <button type="submit" class="{{ Ui::button('ghost', 'base', 'self-start') }}">Finish setting up</button>
+                                @include('auth.code-field', ['error' => $confirm['error'] ?? null])
+                                <button type="submit" class="{{ Ui::button('primary', 'base', 'self-start') }}">Finish setting up</button>
                             </form>
-                        </div>
-                    @elseif ($mayChange)
-                        <form action="/account/factor/start" method="post" class="flex flex-col gap-3">
-                            @csrf
-                            @isset($enrol['error'])<p role="alert" class="text-sm text-red-400">{{ $enrol['error'] }}</p>@endisset
-                            <button type="submit" class="{{ Ui::button('ghost', 'base', 'self-start') }}">{{ $authenticators === [] ? 'Set up an authenticator' : 'Add a spare authenticator' }}</button>
-                        </form>
-                    @endif
-                </div>
-            </div>
+                        </li>
+                    </ol>
+                @elseif ($mayChange)
+                    <form action="/account/factor/start" method="post" class="flex flex-col gap-3">
+                        @csrf
+                        @isset($enrol['error'])<p role="alert" class="text-sm text-red-400">{{ $enrol['error'] }}</p>@endisset
+                        <button type="submit" class="{{ Ui::button('ghost', 'base', 'self-start') }}">{{ $authenticators === [] ? 'Set up an authenticator' : 'Add a spare authenticator' }}</button>
+                    </form>
+                @endif
+            </section>
         @endif
 
-        <div class="flex flex-col gap-3 rounded-md border border-red-950 bg-card p-5">
-            <h2 class="text-sm font-medium">Delete your account</h2>
-            <p class="text-sm text-neutral-400">This removes your account and everything you have published, including anything you had already withdrawn. Import links for those items stop working. It cannot be undone, and it is not the same as withdrawing something, which is reversible.</p>
-            <p class="text-sm text-neutral-400">If a moderator rejected a picture you uploaded for safety reasons, your display name and Discord username are kept with that record after your account is deleted, so it still says who uploaded it.</p>
-            @if ($published > 0)<p class="text-sm text-neutral-400">{{ $published }} {{ $published === 1 ? 'item' : 'items' }} will go with it.</p>@endif
+        <section aria-labelledby="delete-heading" class="flex flex-col gap-4 rounded-md border border-red-950 bg-card p-5">
+            <h2 id="delete-heading" class="{{ $heading }}">Delete your account</h2>
+            <p class="text-sm text-neutral-400">This removes your account and everything you have published, including anything you had already withdrawn. Import links for those items stop working. You cannot undo it. Withdrawing a single item is different, and you can undo that.</p>
+            <p class="text-sm text-neutral-400">If a moderator rejected a picture you uploaded for safety reasons, your display name and your username from the service you signed in with stay with that record, so it still says who uploaded it.</p>
+            @if ($published > 0)<p class="text-sm text-neutral-300">{{ $published }} {{ $published === 1 ? 'item' : 'items' }} will go with it.</p>@endif
             <form action="/account/delete" method="post" class="flex flex-col gap-3">
                 @csrf
                 <label class="flex flex-col gap-2">
                     <span class="text-sm text-neutral-400">To confirm, type <span class="text-neutral-100">{{ $name }}</span></span>
-                    <input name="confirm" required autocomplete="off" spellcheck="false" class="{{ Ui::FIELD }}">
+                    <input name="confirm" required autocomplete="off" spellcheck="false" @isset($delete['error']) aria-invalid="true" @endisset class="{{ Ui::FIELD }} aria-invalid:border-red-500">
                 </label>
                 @isset($delete['error'])<p role="alert" class="text-sm text-red-400">{{ $delete['error'] }}</p>@endisset
                 <button type="submit" class="{{ Ui::button('destructive', 'base', 'self-start') }}">Delete everything</button>
             </form>
-        </div>
+        </section>
     </div>
 </main>
 @endsection
