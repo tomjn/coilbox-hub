@@ -45,9 +45,9 @@
         @if ($row['list']['cards'] !== [])
             <section class="relative z-10 flex flex-col gap-4">
                 <div class="flex items-baseline justify-between">
-                    <h2 class="text-sm uppercase tracking-wide text-neutral-400">{{ $row['heading'] }}</h2>
+                    <h2 class="{{ App\Support\Ui::SECTION_LABEL }}">{{ $row['heading'] }}</h2>
                     {{-- The gallery already lists featured items first under any sort. --}}
-                    <a href="/gallery" class="text-sm text-neutral-400 transition-colors hover:text-white active:text-white">See all</a>
+                    <a href="/gallery" class="{{ App\Support\Ui::LINK }} text-sm">See all</a>
                 </div>
                 <ul class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     @foreach ($row['list']['cards'] as $card)
