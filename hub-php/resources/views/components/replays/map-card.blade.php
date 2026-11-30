@@ -27,13 +27,12 @@
     ]));
     // With more than one heat layer, the heat layers are links of their own.
     $keys = count($card['layers']) > 1 ? array_values(array_diff($shown, [$layer['label']])) : $shown;
-    $focus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400';
     $track = $card['track'] ?? null;
-    $control = 'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border border-neutral-700 px-3 text-sm text-neutral-200 transition-colors hover:border-neutral-500 active:border-neutral-400 '.$focus;
+    $control = 'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border border-neutral-700 px-3 text-sm text-neutral-200 transition-colors hover:border-neutral-500 active:border-neutral-400';
 @endphp
 <section class="flex min-w-0 flex-col gap-2" aria-labelledby="replay-map"
     @if ($track !== null) data-replay-units data-track="{{ $track['url'] }}" data-colours="{{ json_encode((object) $track['colours']) }}" @endif>
-    <{{ $tag }} id="replay-map" class="scroll-mt-4 text-sm font-medium">@if ($heading === null)Map &middot; @if ($href !== null)<a href="{{ $href }}" class="underline-offset-4 hover:underline active:underline {{ $focus }}">{{ $title }}</a>@else{{ $title }}@endif @else{{ $heading }}@endif</{{ $tag }}>
+    <{{ $tag }} id="replay-map" class="scroll-mt-4 text-sm font-medium">@if ($heading === null)Map &middot; @if ($href !== null)<a href="{{ $href }}" class="underline-offset-4 hover:underline active:underline">{{ $title }}</a>@else{{ $title }}@endif @else{{ $heading }}@endif</{{ $tag }}>
     <div class="flex flex-col gap-3 rounded-lg border border-neutral-800 bg-card p-3">
     <div class="flex flex-col gap-3 sm:flex-row sm:items-start">
         <figure class="relative mx-auto w-full max-w-[36rem] overflow-hidden rounded-md bg-black" style="aspect-ratio: {{ $ratio }}">
@@ -71,7 +70,7 @@
             @if ($track !== null)
                 <canvas data-units-canvas hidden class="absolute inset-0 size-full" role="img" aria-label="Units of the match over the minimap of {{ $title }}"></canvas>
                 <div data-units-failed hidden class="absolute inset-0 flex items-center justify-center bg-neutral-950/75 p-6">
-                    <p class="max-w-xs text-center text-sm text-neutral-200">The track could not be read from its mirror in this browser, so the units cannot play here. <a href="{{ $track['url'] }}" download class="font-medium text-white underline underline-offset-4 {{ $focus }}">Download the track</a> to watch it in Coilbox.</p>
+                    <p class="max-w-xs text-center text-sm text-neutral-200">The track could not be read from its mirror in this browser, so the units cannot play here. <a href="{{ $track['url'] }}" download class="font-medium text-white underline underline-offset-4">Download the track</a> to watch it in Coilbox.</p>
                 </div>
             @endif
             <figcaption class="sr-only">
@@ -83,8 +82,8 @@
         <div class="flex flex-col gap-3 text-sm sm:w-48 sm:shrink-0">
             @if ($track !== null)
                 <div data-units-modes hidden role="group" aria-label="Map mode" class="grid grid-cols-2 gap-1 rounded-lg bg-neutral-900 p-1">
-                    <button type="button" data-mode="heat" aria-pressed="true" class="rounded-md px-3 py-1.5 transition-colors {{ $focus }} aria-pressed:bg-neutral-700 aria-pressed:text-white text-neutral-400 hover:text-neutral-100">Heat</button>
-                    <button type="button" data-mode="units" aria-pressed="false" class="rounded-md px-3 py-1.5 transition-colors {{ $focus }} aria-pressed:bg-neutral-700 aria-pressed:text-white text-neutral-400 hover:text-neutral-100">Units</button>
+                    <button type="button" data-mode="heat" aria-pressed="true" class="rounded-md px-3 py-1.5 transition-colors aria-pressed:bg-neutral-700 aria-pressed:text-white text-neutral-400 hover:text-neutral-100">Heat</button>
+                    <button type="button" data-mode="units" aria-pressed="false" class="rounded-md px-3 py-1.5 transition-colors aria-pressed:bg-neutral-700 aria-pressed:text-white text-neutral-400 hover:text-neutral-100">Units</button>
                 </div>
                 <p data-units-view hidden class="text-xs text-neutral-400">Each unit is its footprint in its team's colour, pointing the way it faces, and faint while it is being built.</p>
             @endif
@@ -93,7 +92,7 @@
                 <nav aria-label="Heat layer">
                     <ul class="flex flex-col gap-1.5">
                         @foreach ($card['layers'] as $key => $l)
-                            <li><a href="{{ $layerHref($key) }}" @if ($key === $heat) aria-current="true" @endif class="block rounded-md px-3 py-1.5 transition-colors {{ $focus }} {{ $key === $heat ? 'bg-neutral-700 text-white' : 'bg-neutral-900 text-neutral-400 hover:text-neutral-100 active:text-neutral-100' }}">{{ $l['label'] }}</a></li>
+                            <li><a href="{{ $layerHref($key) }}" @if ($key === $heat) aria-current="true" @endif class="block rounded-md px-3 py-1.5 transition-colors {{ $key === $heat ? 'bg-neutral-700 text-white' : 'bg-neutral-900 text-neutral-400 hover:text-neutral-100 active:text-neutral-100' }}">{{ $l['label'] }}</a></li>
                         @endforeach
                     </ul>
                 </nav>
@@ -128,12 +127,12 @@
             <button type="button" data-play class="{{ $control }} w-20">Play</button>
             <label class="flex min-w-48 flex-1 items-center gap-2 text-xs text-neutral-400">
                 <span class="sr-only">Match time</span>
-                <input type="range" data-scrub min="0" max="0" step="1" value="0" class="h-9 w-full accent-amber-400 {{ $focus }}">
+                <input type="range" data-scrub min="0" max="0" step="1" value="0" class="h-9 w-full accent-amber-400">
             </label>
             <output data-time class="text-xs tabular-nums text-neutral-300">0:00 / 0:00</output>
             <label class="flex items-center gap-1.5 text-xs text-neutral-400">
                 Speed
-                <select data-speed class="min-h-9 rounded-md border border-neutral-700 bg-neutral-950 px-2 text-sm text-neutral-100 {{ $focus }}">
+                <select data-speed class="min-h-9 rounded-md border border-neutral-700 bg-neutral-950 px-2 text-sm text-neutral-100">
                     @foreach ([0.5, 1, 2, 4, 8, 16, 32] as $speed)
                         <option value="{{ $speed }}" @selected($speed === 1)>{{ $speed }}&times;</option>
                     @endforeach

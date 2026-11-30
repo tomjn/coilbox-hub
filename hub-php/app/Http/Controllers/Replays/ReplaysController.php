@@ -62,6 +62,8 @@ class ReplaysController extends Controller
             'heat' => isset($replay['map_card']['layers'][$heat]) ? $heat : array_key_first($replay['map_card']['layers']),
             // What the living value chart counts.
             'value' => $value === 'energy' ? 'energy' : 'metal',
+            // Read only for the tab that draws them.
+            'buildpics' => $tab === 'builds' ? ReplayPage::buildpics($replay) : [],
             'signedIn' => HubSession::userId() !== null,
             // A moderator sees the forms that hide chat and take the replay down.
             'moderator' => Access::isModerator(HubSession::client()),

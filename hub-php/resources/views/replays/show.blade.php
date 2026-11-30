@@ -4,7 +4,7 @@
 @endphp
 @extends('layouts.app', [
     'title' => 'Replay on '.$title,
-    'description' => $gameLine.' on '.$title.', '.App\Domain\Replays\ReplayPage::duration($replay['duration']).'. '.$replay['result'].'.',
+    'description' => $gameLine.' on '.$title.', '.App\Domain\Replays\ReplayPage::duration($replay['duration']).'.',
 ])
 @use('App\Domain\Replays\ReplayPage')
 @use('App\Support\Dates')
@@ -13,32 +13,35 @@
     $card = 'rounded-lg border border-neutral-800 bg-card';
     $h2 = 'text-sm font-medium';
     $muted = 'text-neutral-400';
-    $focus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400';
     $pill = 'rounded-full border border-neutral-800 px-2.5 py-0.5 text-xs text-neutral-400';
-    $button = 'inline-flex min-h-9 items-center gap-2 rounded-md border border-neutral-700 px-3 py-1.5 text-sm text-neutral-200 transition-colors hover:border-neutral-500 hover:text-white active:border-neutral-400 '.$focus;
+    $button = 'inline-flex min-h-9 items-center gap-2 rounded-md border border-neutral-700 px-3 py-1.5 text-sm text-neutral-200 transition-colors hover:border-neutral-500 hover:text-white active:border-neutral-400';
     $tabs = array_filter(ReplayPage::TABS, fn ($label, $key) => $key !== 'economy' || $replay['history'] !== null, ARRAY_FILTER_USE_BOTH);
     $tabHref = fn (string $key) => $key === 'summary' ? $base : $base.'?tab='.$key;
 @endphp
 
 @section('content')
 <main id="main-content" tabindex="-1" class="relative flex-1">
-    <div class="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-8 sm:px-6">
+    <div class="flex flex-col gap-4 py-8 {{ App\Support\Ui::PAGE_WIDE }}">
         {{-- The header: ReplayDetailPage's title block, with the downloads where Coilbox has Watch. --}}
         <header class="flex flex-wrap items-start justify-between gap-4">
             <div class="flex min-w-0 flex-col gap-2">
-                <a href="/replays" class="w-fit text-xs {{ $muted }} underline-offset-4 hover:text-neutral-200 hover:underline active:text-neutral-200 {{ $focus }}">&larr; Replays</a>
+                <x-ui.breadcrumb :crumbs="[['label' => 'Replays', 'href' => '/replays'], ['label' => $title]]" />
                 <h1 class="break-words text-2xl font-semibold tracking-tight">{{ $title }}</h1>
-                <ul aria-label="Replay facts" class="flex flex-wrap gap-1.5">
-                    @if ($replay['game_shortname'] !== null)
-                        <li><a href="/games/{{ $replay['game_shortname'] }}" class="{{ $pill }} block underline-offset-4 transition-colors hover:border-neutral-600 hover:text-neutral-100 hover:underline active:text-neutral-100 {{ $focus }}">{{ $gameLine }}</a></li>
-                    @else
-                        <li class="{{ $pill }}">{{ $gameLine }}</li>
-                    @endif
-                    <li class="{{ $pill }}"><span class="sr-only">Engine </span>{{ $replay['engine'] }}</li>
-                    <li class="{{ $pill }}"><x-ui.date-time :value="$replay['started_at']" /></li>
-                    <li class="{{ $pill }}"><span class="sr-only">Length </span>{{ ReplayPage::duration($replay['duration']) }}</li>
-                    <li class="{{ $pill }}">{{ $replay['result'] }}</li>
-                </ul>
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                    <ul aria-label="Replay facts" class="flex flex-wrap gap-1.5">
+                        @if ($replay['game_shortname'] !== null)
+                            <li><a href="/games/{{ $replay['game_shortname'] }}" class="{{ $pill }} block underline-offset-4 transition-colors hover:border-neutral-600 hover:text-neutral-100 hover:underline active:text-neutral-100">{{ $gameLine }}</a></li>
+                        @else
+                            <li class="{{ $pill }}">{{ $gameLine }}</li>
+                        @endif
+                        <li class="{{ $pill }}">Engine {{ $replay['engine'] }}</li>
+                        <li class="{{ $pill }}"><x-ui.date-time :value="$replay['started_at']" /></li>
+                        <li class="{{ $pill }}"><span class="sr-only">Length </span>{{ ReplayPage::duration($replay['duration']) }}</li>
+                        {{-- Who won stays hidden until the visitor ticks the box beside it, as on the list. --}}
+                        <li class="hidden rounded-full border border-amber-500/40 px-2.5 py-0.5 text-xs text-amber-400 [body:has(#replays-show-results:checked)_&]:block">{{ $replay['result'] }}</li>
+                    </ul>
+                    <x-replays.show-results label="Show who won" />
+                </div>
             </div>
             <div class="flex flex-wrap items-center gap-2">
                 @foreach ($replay['downloads']['tracks'] as $track)
@@ -53,25 +56,33 @@
         </header>
 
         <div class="flex flex-col gap-4 xl:grid xl:grid-cols-2 xl:items-start">
-            <x-replays.map-card :card="$replay['map_card']" :title="$title" :heat="$heat" :base="$base" :href="$replay['map_slug'] === null ? null : '/map/'.$replay['map_slug']" />
+            {{-- Stays in view beside a long tab, such as a build order or the units playing. --}}
+            <div class="min-w-0 xl:sticky xl:top-4">
+                <x-replays.map-card :card="$replay['map_card']" :title="$title" :heat="$heat" :base="$base" :href="$replay['map_slug'] === null ? null : '/map/'.$replay['map_slug']" />
+            </div>
 
             <section aria-label="Match" class="flex min-w-0 flex-col gap-4">
                 {{-- Coilbox's tabs, as links so each works without JavaScript and keeps its place in the address. --}}
                 <nav aria-label="Replay sections" class="w-fit max-w-full overflow-x-auto rounded-lg bg-neutral-900 p-1">
                     <ul class="flex gap-1 text-sm">
                         @foreach ($tabs as $key => $label)
-                            <li><a href="{{ $tabHref($key) }}" @if ($tab === $key) aria-current="page" @endif class="block whitespace-nowrap rounded-md px-3 py-1.5 transition-colors {{ $focus }} {{ $tab === $key ? 'bg-neutral-700 text-white' : 'text-neutral-400 hover:text-neutral-100 active:text-neutral-100' }}">{{ $label }}</a></li>
+                            <li><a href="{{ $tabHref($key) }}" @if ($tab === $key) aria-current="page" @endif class="block whitespace-nowrap rounded-md px-3 py-1.5 transition-colors {{ $tab === $key ? 'bg-neutral-700 text-white' : 'text-neutral-400 hover:text-neutral-100 active:text-neutral-100' }}">{{ $label }}</a></li>
                         @endforeach
                     </ul>
                 </nav>
 
                 @if ($tab === 'summary')
                     <div class="flex flex-col gap-5">
-                        <ul class="grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-3" aria-label="Headline figures">
+                        <ul class="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3" aria-label="Headline figures">
                             @foreach ($replay['tiles'] as $tile)
-                                <li class="flex flex-col gap-1 rounded-lg border border-neutral-800 bg-card p-4">
+                                <li class="flex flex-col gap-1 rounded-lg border border-neutral-800 bg-card p-3 sm:p-4">
                                     <span class="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide {{ $muted }}"><x-icon :name="$tile['icon']" class="size-3.5" />{{ $tile['label'] }}</span>
-                                    <span class="text-2xl font-semibold tabular-nums">{{ $tile['value'] }}</span>
+                                    @if ($tile['label'] === 'Result')
+                                        <span class="hidden text-2xl font-semibold [body:has(#replays-show-results:checked)_&]:block">{{ $tile['value'] }}</span>
+                                        <label for="replays-show-results" class="w-fit cursor-pointer text-sm text-neutral-300 underline underline-offset-4 hover:text-white [body:has(#replays-show-results:checked)_&]:hidden">Hidden. Show who won</label>
+                                    @else
+                                        <span class="text-2xl font-semibold tabular-nums">{{ $tile['value'] }}</span>
+                                    @endif
                                     @if ($tile['sub'] !== null)
                                         <span class="text-xs {{ $muted }}">{{ $tile['sub'] }}</span>
                                     @endif
@@ -82,7 +93,9 @@
                         <x-replays.roster :sides="$replay['sides']" :spectators="$replay['spectators']" />
 
                         @if ($replay['awards'] !== [])
-                            <section class="flex flex-col gap-2">
+                            {{-- Awards give the winner away, so they are hidden with the result. --}}
+                            <p class="text-sm {{ $muted }} [body:has(#replays-show-results:checked)_&]:hidden">Awards are hidden with the result. <label for="replays-show-results" class="cursor-pointer text-neutral-300 underline underline-offset-4 hover:text-white">Show who won</label></p>
+                            <section class="hidden flex-col gap-2 [body:has(#replays-show-results:checked)_&]:flex">
                                 <h2 class="{{ $h2 }}">Awards</h2>
                                 <dl class="{{ $card }} grid gap-3 p-3 text-sm sm:grid-cols-2">
                                     @foreach ($replay['awards'] as $award)
@@ -111,7 +124,7 @@
                             <h2 class="{{ $h2 }}">Details</h2>
                             <dl class="{{ $card }} grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-1.5 p-3 text-sm">
                                 <dt class="{{ $muted }}">Game id</dt><dd class="break-all font-mono text-xs leading-5">{{ $replay['game_id'] }}</dd>
-                                <dt class="{{ $muted }}">Map</dt><dd class="break-words">@if ($replay['map_slug'] !== null)<a href="/map/{{ $replay['map_slug'] }}" class="underline underline-offset-4 hover:text-white active:text-white {{ $focus }}">{{ $replay['map'] }}</a>@else{{ $replay['map'] }}@endif</dd>
+                                <dt class="{{ $muted }}">Map</dt><dd class="break-words">@if ($replay['map_slug'] !== null)<a href="/map/{{ $replay['map_slug'] }}" class="underline underline-offset-4 hover:text-white active:text-white">{{ $replay['map'] }}</a>@else{{ $replay['map'] }}@endif</dd>
                                 <dt class="{{ $muted }}">Played</dt><dd>{{ Dates::format($replay['started_at'], true) }} UTC</dd>
                                 <dt class="{{ $muted }}">File size</dt><dd>{{ number_format($replay['size'] / 1048576, 1) }} MB</dd>
                             </dl>
@@ -136,7 +149,7 @@
                         </div>
                     </section>
                 @elseif ($tab === 'builds')
-                    <x-replays.build-orders :builds="$replay['builds']" :units="$replay['units']" :minutes="$minutes" :action="$base" />
+                    <x-replays.build-orders :builds="$replay['builds']" :units="$replay['units']" :minutes="$minutes" :action="$base" :buildpics="$buildpics" />
                 @else
                     <x-replays.event-list :timeline="$replay['timeline']" :show="$show" :base="$base" :moderator="$moderator" :game-id="$replay['game_id']" />
                 @endif
