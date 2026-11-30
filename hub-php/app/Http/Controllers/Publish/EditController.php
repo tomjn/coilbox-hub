@@ -6,6 +6,7 @@ use App\Auth\HubSession;
 use App\Domain\Gallery\ItemPage;
 use App\Domain\Points\CommunityPoints;
 use App\Http\Controllers\Controller;
+use App\Supabase\Client;
 use App\Supabase\SupabaseException;
 use App\Support\HubCache;
 use Illuminate\Http\RedirectResponse;
@@ -27,7 +28,8 @@ class EditController extends Controller
         $supabase = HubSession::client();
         $userId = HubSession::userId();
         if ($supabase === null || $userId === null) {
-            return redirect('/publish');
+            // Back to this form once signed in.
+            return redirect('/sign-in?next='.rawurlencode('/item/'.$id.'/edit'));
         }
 
         // The read policy lets an author see their own withdrawn items, which
@@ -47,7 +49,7 @@ class EditController extends Controller
         $shared = ItemPage::public($id);
 
         return response()->view('publish.edit', [
-            'title' => $shared !== null ? 'Edit '.$shared['item']['title'] : 'Edit item',
+            'title' => (session('edit.problems') ? 'Error: ' : '').($shared !== null ? 'Edit '.$shared['item']['title'] : 'Edit item'),
             'item' => $item,
             'withdrawn' => ($item['deleted_at'] ?? null) !== null,
         ]);
@@ -56,8 +58,17 @@ class EditController extends Controller
     public function save(Request $request, string $id): RedirectResponse
     {
         $title = trim((string) $request->input('title', ''));
+        // What was typed comes back with an error, so nothing is lost.
+        $fail = fn (array $problems) => redirect('/item/'.$id.'/edit')->with('edit', [
+            'problems' => $problems,
+            'values' => [
+                'title' => (string) $request->input('title', ''),
+                'description' => (string) $request->input('description', ''),
+                'tags' => (string) $request->input('tags', ''),
+            ],
+        ]);
         if ($title === '') {
-            return redirect('/item/'.$id.'/edit')->with('edit', ['error' => 'It needs a title.']);
+            return $fail(['title' => 'Give it a title so people know what it is.']);
         }
         $supabase = HubSession::client();
         if ($supabase === null) {
@@ -71,7 +82,9 @@ class EditController extends Controller
                 'tags' => self::tags((string) $request->input('tags', '')),
             ])->eq('id', $id)->execute();
         } catch (SupabaseException $e) {
-            return redirect('/item/'.$id.'/edit')->with('edit', ['error' => 'Could not save it: '.$e->getMessage()]);
+            report($e);
+
+            return $fail(['form' => 'Your changes could not be saved. Try again.']);
         }
 
         // The author lands on the item a moment later and has to see what
@@ -95,12 +108,21 @@ class EditController extends Controller
                 $changed = $supabase->from('item')
                     ->update(['deleted_at' => $withdrawn ? now()->utc()->format('Y-m-d\TH:i:s.v\Z') : null])
                     ->eq('id', $id)->select('id')->get();
-                // The policy matches no row for somebody else's item and does not throw.
-                if ($changed !== []) {
-                    $this->settlePoints($supabase, $id, $withdrawn);
-                }
             } catch (SupabaseException $e) {
                 report($e);
+
+                // Landing on the withdrawn page would say it worked.
+                return redirect('/item/'.$id.'/edit')->with('edit', [
+                    'problems' => ['form' => $withdrawn ? 'It could not be withdrawn. Try again.' : 'It could not be put back. Try again.'],
+                ]);
+            }
+            // The policy matches no row for somebody else's item and does not throw.
+            if ($changed !== []) {
+                try {
+                    $this->settlePoints($supabase, $id, $withdrawn);
+                } catch (SupabaseException $e) {
+                    report($e);
+                }
             }
         }
 
@@ -111,7 +133,7 @@ class EditController extends Controller
     }
 
     /** The item's points follow whether it is live. The author is read back because a restore is the author's, not a moderator's. */
-    private function settlePoints(\App\Supabase\Client $supabase, string $id, bool $withdrawn): void
+    private function settlePoints(Client $supabase, string $id, bool $withdrawn): void
     {
         if ($withdrawn) {
             CommunityPoints::revoke(CommunityPoints::ITEM, $id);

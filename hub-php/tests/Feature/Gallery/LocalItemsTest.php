@@ -190,9 +190,9 @@ class LocalItemsTest extends ModerationTestCase
         $this->auth();
 
         $this->as(self::OWNER)->post('/publish', ['code' => $this->presetCode(), 'title' => 'From the site'])
-            ->assertRedirect('/publish')->assertSessionHas('publish.publishedId');
+            ->assertRedirect('/publish')->assertSessionHas('publish.published.id');
 
-        $this->assertSame('From the site', DB::table('item')->where('id', session('publish.publishedId'))->value('title'));
+        $this->assertSame('From the site', DB::table('item')->where('id', session('publish.published.id'))->value('title'));
         $this->assertSame([], $this->dataRequests());
     }
 
