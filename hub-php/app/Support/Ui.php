@@ -17,13 +17,32 @@ final class Ui
 
     private const VARIANTS = [
         'primary' => 'bg-neutral-100 font-medium text-neutral-900 hover:bg-white active:bg-neutral-300',
-        'ghost' => 'border border-neutral-800 text-neutral-300 hover:border-neutral-600 active:border-neutral-500 hover:text-white active:text-white',
-        'quiet' => 'border border-neutral-800 text-neutral-400 hover:border-neutral-600 active:border-neutral-500 hover:text-neutral-200 active:text-neutral-200',
-        'destructive' => 'border border-red-900 text-red-300 hover:border-red-700 active:border-red-600 hover:text-red-200 active:text-red-200',
+        'ghost' => 'border border-neutral-700 text-neutral-300 hover:border-neutral-500 active:border-neutral-400 hover:text-white active:text-white',
+        'quiet' => 'border border-neutral-700 text-neutral-400 hover:border-neutral-500 active:border-neutral-400 hover:text-neutral-200 active:text-neutral-200',
+        'destructive' => 'border border-red-800 text-red-300 hover:border-red-600 active:border-red-500 hover:text-red-200 active:text-red-200',
     ];
 
-    /** A text field, as the account forms draw one. */
-    public const FIELD = 'w-full rounded-md border border-neutral-800 bg-card px-3 py-2 text-sm text-neutral-100 placeholder:text-neutral-400 focus-visible:border-neutral-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400';
+    /** A text field. The border is neutral-500 so its edge has 3:1 contrast with the page. The focus ring comes from app.css. */
+    public const FIELD = 'w-full rounded-md border border-neutral-500 bg-card px-3 py-2 text-sm text-neutral-100 placeholder:text-neutral-400 hover:border-neutral-400';
+
+    /** Page widths. Forms, reading pages such as an item or a game, and wide pages such as lists and a replay. */
+    public const PAGE_FORM = 'mx-auto w-full max-w-2xl px-6';
+
+    public const PAGE_READING = 'mx-auto w-full max-w-5xl px-6';
+
+    public const PAGE_WIDE = 'mx-auto w-full max-w-7xl px-6';
+
+    /** A page's main heading. `<x-ui.page-header>` draws one. */
+    public const H1 = 'break-words text-3xl font-semibold tracking-tight text-balance';
+
+    /** A small heading over a section, such as "Featured" or "Factions". */
+    public const SECTION_LABEL = 'text-sm uppercase tracking-wide text-neutral-400';
+
+    /** A link inside text. Underlined, so it does not rely on colour alone. */
+    public const LINK = 'text-neutral-200 underline decoration-neutral-500 underline-offset-4 transition-colors hover:text-white hover:decoration-current active:text-white';
+
+    /** A box around a group of content or a form section. */
+    public const CARD = 'rounded-md border border-neutral-800 bg-card p-5';
 
     /** `buttonClass` in the Next app. */
     public static function button(string $variant = 'ghost', string $size = 'base', string $class = ''): string
