@@ -29,9 +29,11 @@ final class ReplaySeeders
         }
     }
 
-    /** False when the user held no grant. */
+    /** False when the user held no grant. Their autohost keys go with it. */
     public static function revoke(string $userId): bool
     {
+        AutohostKeys::revokeAllFor($userId);
+
         return DB::table('replay_seeder')->where('user_id', $userId)->delete() > 0;
     }
 

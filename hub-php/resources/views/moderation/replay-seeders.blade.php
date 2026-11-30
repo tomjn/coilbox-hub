@@ -18,6 +18,9 @@
 
         @if ($state)
             <p role="{{ $state['ok'] ? 'status' : 'alert' }}" class="text-sm {{ $state['ok'] ? 'text-green-400' : 'text-red-400' }}">{{ $state['message'] }}</p>
+            @if (isset($state['key']))
+                <p class="break-all rounded-md border border-neutral-800 bg-black p-3 font-mono text-sm text-neutral-100">{{ $state['key'] }}</p>
+            @endif
         @endif
 
         <section class="flex flex-col gap-4" aria-labelledby="seeders-grants">
@@ -40,6 +43,35 @@
                                 <input type="hidden" name="user_id" value="{{ $g['user_id'] }}">
                                 <button type="submit" class="{{ Ui::button('destructive') }}">Revoke {{ $name }}</button>
                             </form>
+                            <div class="flex flex-col gap-2 border-t border-neutral-900 pt-3">
+                                <h3 class="text-neutral-300">Autohost keys</h3>
+                                <p class="text-neutral-400">An autohost, such as a SPADS server, uses a key to send every finished match it hosts as {{ $name }}. Revoking the grant revokes its keys.</p>
+                                @foreach ($keys[$g['user_id']] ?? [] as $k)
+                                    <div class="flex flex-wrap items-center justify-between gap-3">
+                                        <span class="text-neutral-200">{{ $k['label'] }}</span>
+                                        <span class="text-neutral-400">
+                                            Made <x-ui.date-time :value="$k['created_at']" /> by {{ ($names[$k['created_by']] ?? '') ?: $k['created_by'] }}.
+                                            @if ($k['last_used_at'])
+                                                Last used <x-ui.date-time :value="$k['last_used_at']" />.
+                                            @else
+                                                Not used yet.
+                                            @endif
+                                        </span>
+                                        <form method="post" action="/moderation/replay-seeders/keys/revoke">
+                                            @csrf
+                                            <input type="hidden" name="id" value="{{ $k['id'] }}">
+                                            <button type="submit" class="{{ Ui::button('destructive') }}">Revoke {{ $k['label'] }}</button>
+                                        </form>
+                                    </div>
+                                @endforeach
+                                <form method="post" action="/moderation/replay-seeders/keys" class="flex flex-wrap gap-3">
+                                    @csrf
+                                    <input type="hidden" name="user_id" value="{{ $g['user_id'] }}">
+                                    <label class="sr-only" for="key-label-{{ $g['user_id'] }}">Autohost name</label>
+                                    <input id="key-label-{{ $g['user_id'] }}" name="label" maxlength="100" placeholder="Autohost name" class="{{ $input }} flex-1">
+                                    <button type="submit" class="{{ Ui::button() }}">Make a key</button>
+                                </form>
+                            </div>
                         </li>
                     @endforeach
                 </ul>
