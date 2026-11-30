@@ -90,6 +90,7 @@ class UnitsController extends Controller
             'previous' => $filters['page'] > 1 && $filters['page'] <= $lastPage ? $pageHref($filters['page'] - 1) : null,
             'next' => $filters['page'] < $lastPage ? $pageHref($filters['page'] + 1) : null,
             'shown' => $onPage > 0 ? ['from' => $from, 'to' => $from + $onPage - 1] : null,
+            'firstHref' => $pageHref(1),
             // Search and the retired box keep the chosen side, and clearing
             // them goes back to that side's first page.
             'clearHref' => $href(array_filter(['faction' => $filters['faction']], fn ($value) => $value !== null)),

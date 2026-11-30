@@ -78,6 +78,13 @@ class LocalGamePagesTest extends TestCase
             ->assertSee('>Retired<', false);
     }
 
+    public function test_a_page_past_the_end_links_to_the_first_page_of_the_same_search(): void
+    {
+        $this->get('/games/BA/units?faction=arm&q=com&retired=1&page=9')->assertOk()
+            ->assertSee('That page is past the last unit.')
+            ->assertSee('href="/games/BA/units?q=com&amp;retired=1&amp;faction=arm">Go to the first page', false);
+    }
+
     public function test_a_search_with_no_match_names_what_was_searched_for(): void
     {
         $this->get('/games/BA/units?faction=arm&q=zzz')->assertOk()

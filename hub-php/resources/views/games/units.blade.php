@@ -57,7 +57,7 @@
                 <x-ui.unit-art :game="$shortname" class="w-32" />
                 @if ($grid['count'] > 0)
                     <p class="text-sm text-neutral-300">That page is past the last unit.</p>
-                    <a class="{{ Ui::LINK }} text-sm" href="{{ $clearHref }}">Go to the first page</a>
+                    <a class="{{ Ui::LINK }} text-sm" href="{{ $firstHref }}">Go to the first page</a>
                 @elseif ($filters['q'] || $filters['retired'] || $filters['faction'])
                     <p class="text-sm text-neutral-300">
                         @if ($filters['q'])
