@@ -5,7 +5,7 @@
 @use('App\Domain\Replays\ReplayData')
 @use('App\Support\Site')
 @php
-    $link = 'text-neutral-100 underline underline-offset-4 transition-colors hover:text-white active:text-white';
+    $link = App\Support\Ui::LINK;
     $latest = $weeks[0] ?? null;
     $date = fn (string $week) => \Illuminate\Support\Carbon::parse($week)->format('j F Y');
     $size = fn (int $bytes) => $bytes < 1024 * 1024 ? max(1, (int) round($bytes / 1024)).' KB' : number_format($bytes / 1024 / 1024, 1).' MB';
@@ -13,18 +13,14 @@
 @endphp
 
 @section('content')
-<main id="main-content" tabindex="-1" class="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-10 px-6 py-12">
-    <header class="flex flex-col gap-3">
-        <a class="text-sm text-neutral-400 underline-offset-4 hover:underline active:underline" href="/replays">Replays</a>
-        <h1 class="text-3xl font-semibold tracking-tight">Replay data</h1>
-        <p class="text-neutral-300">
+<main id="main-content" tabindex="-1" class="flex flex-1 flex-col gap-10 py-12 {{ App\Support\Ui::PAGE_READING }}">
+    <x-ui.page-header title="Replay data" :crumbs="[['label' => 'Replays', 'href' => '/replays'], ['label' => 'Replay data']]">
+        <p>
             Every replay listed on the hub, as files you can open in a spreadsheet or load into a database such as DuckDB.
             A new set is written every Monday. The hub keeps the last {{ ReplayData::KEEP }} sets.
         </p>
-        <p class="text-neutral-300">
-            Chat is left out, and so are replays a moderator took down.
-        </p>
-    </header>
+        <p class="mt-3">Chat is left out, and so are replays a moderator took down.</p>
+    </x-ui.page-header>
 
     <section aria-labelledby="latest-heading" class="flex flex-col gap-4">
         <h2 id="latest-heading" class="text-xl font-semibold">Latest files</h2>
@@ -79,7 +75,8 @@
             <p class="text-neutral-300">{{ $what }}</p>
             <div class="overflow-x-auto rounded-lg border border-neutral-800 bg-card">
                 <table class="w-full text-sm" data-columns="{{ $file }}">
-                    <thead class="text-left text-xs text-neutral-400">
+                    {{-- On a phone each column's name sits above what it holds, so the text has the full width. --}}
+                    <thead class="text-left text-xs text-neutral-400 max-sm:sr-only">
                         <tr class="border-b border-neutral-800">
                             <th scope="col" class="px-3 py-2 font-medium">Column</th>
                             <th scope="col" class="px-3 py-2 font-medium">What it holds</th>
@@ -87,9 +84,9 @@
                     </thead>
                     <tbody>
                         @foreach ($columns[$file] as $column => $about)
-                            <tr class="border-b border-neutral-800 last:border-b-0 align-top">
-                                <th scope="row" class="whitespace-nowrap px-3 py-2 text-left font-normal"><code>{{ $column }}</code></th>
-                                <td class="px-3 py-2 text-neutral-300">{{ $about }}</td>
+                            <tr class="border-b border-neutral-800 align-top last:border-b-0 max-sm:flex max-sm:flex-col max-sm:py-2">
+                                <th scope="row" class="whitespace-nowrap px-3 py-2 text-left font-normal max-sm:py-0"><code>{{ $column }}</code></th>
+                                <td class="px-3 py-2 text-neutral-300 max-sm:pt-1 max-sm:pb-0">{{ $about }}</td>
                             </tr>
                         @endforeach
                     </tbody>

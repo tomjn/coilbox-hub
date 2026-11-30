@@ -68,8 +68,11 @@ final class ReplayData
     public static function columns(): array
     {
         $totals = [];
+        // The first says where the totals come from, and the rest point back to it, as `commands` does above.
         foreach (self::TOTALS as $key => $what) {
-            $totals['team_'.$key] = $what.' over the whole match, from the engine\'s last statistics sample. Empty when the engine took none.';
+            $totals['team_'.$key] = $totals === []
+                ? $what.' over the whole match, from the engine\'s last statistics sample. Empty when the engine took none.'
+                : $what.' over the whole match. Empty as for team_'.array_key_first(self::TOTALS).'.';
         }
 
         return [

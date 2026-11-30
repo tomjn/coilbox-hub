@@ -10,12 +10,11 @@
     $control = Ui::FIELD.' min-h-9';
     $label = 'text-sm uppercase tracking-wide text-neutral-400';
     $chevron = '<svg aria-hidden="true" viewBox="0 0 16 16" class="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-neutral-400"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"></path></svg>';
-    $focus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400';
     $length = ReplayList::lengthChoice($filters);
     // A length a quick link set is shown by that link, so it does not open "More filters".
     $hidden = ['min_players', 'max_players', ...($length === null ? ['min_length', 'max_length'] : []), 'from', 'to', 'analysis', 'track'];
     $more = array_filter(array_intersect_key($filters, array_flip($hidden)), fn ($value) => $value !== null) !== [];
-    $chip = 'inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors '.$focus;
+    $chip = 'inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors';
     $chipOff = 'border-neutral-800 text-neutral-300 hover:border-neutral-600 hover:text-neutral-100 active:border-neutral-500 active:text-neutral-100';
     $chipOn = 'border-neutral-200 bg-neutral-200 font-medium text-neutral-900';
     $hint = fn (?int $min, ?int $max) => match (true) {
@@ -28,7 +27,7 @@
         $lengths[] = [ucfirst($key), $hint($min, $max), $min, $max, $length === $key];
     }
     $formats = ['Any' => null, '1v1' => '1v1', 'Teams' => 'teams', 'FFA' => 'ffa'];
-    $box = 'size-4 accent-amber-500 '.$focus;
+    $box = 'size-4 accent-amber-500';
     // A linked game or map with no replay stays chosen, so the next search keeps it.
     $choices = fn (array $held, ?string $chosen) => $chosen === null || in_array($chosen, $held, true) ? $held : [$chosen, ...$held];
     $numbers = [
@@ -55,11 +54,11 @@
     <button type="submit" class="{{ Ui::button() }} min-h-9">Apply</button>
 
     @if (ReplayList::isFiltered($filters))
-        <a class="inline-flex min-h-9 items-center rounded-md px-2 text-sm text-neutral-400 hover:text-neutral-200 active:text-neutral-200 {{ $focus }}" href="/replays">Clear</a>
+        <a class="inline-flex min-h-9 items-center rounded-md px-2 text-sm text-neutral-400 hover:text-neutral-200 active:text-neutral-200" href="/replays">Clear</a>
     @endif
 
     <details{{ $more ? ' open' : '' }} class="open:w-full">
-        <summary class="inline-flex min-h-9 cursor-pointer items-center rounded-md px-2 text-sm text-neutral-300 hover:text-neutral-100 active:text-neutral-100 {{ $focus }}">More filters</summary>
+        <summary class="inline-flex min-h-9 cursor-pointer items-center rounded-md px-2 text-sm text-neutral-300 hover:text-neutral-100 active:text-neutral-100">More filters</summary>
         <div class="mt-2 grid grid-cols-2 gap-4 border-b border-neutral-900 pb-4 lg:grid-cols-4">
             @foreach ($numbers as $name => [$title, $lowest])
                 <div class="flex min-w-0 flex-col gap-1.5">
@@ -106,19 +105,6 @@
             Hide games with bots
         </label>
         {{-- Not a filter, so it has no name: ticking it changes no link and keeps the page. --}}
-        <label class="inline-flex min-h-8 cursor-pointer items-center gap-2 text-sm text-neutral-300 sm:ml-auto">
-            <input type="checkbox" id="replays-show-results" class="{{ $box }}">
-            Show results
-        </label>
-        <script>
-            (() => {
-                // Remembers the choice for the next page and visit. Storage may be turned off, and then it is not remembered.
-                const box = document.getElementById('replays-show-results');
-                try {
-                    box.checked = localStorage.getItem('replays.show-results') === '1';
-                    box.addEventListener('change', () => localStorage.setItem('replays.show-results', box.checked ? '1' : '0'));
-                } catch {}
-            })();
-        </script>
+        <x-replays.show-results class="sm:ml-auto" />
     </div>
 </form>
