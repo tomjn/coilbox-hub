@@ -4,6 +4,8 @@ namespace Tests\Feature\Games;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Tests\Concerns\SeedsGameCatalogue;
 use Tests\TestCase;
@@ -57,6 +59,48 @@ class LocalGamePagesTest extends TestCase
         $this->get('/games')->assertOk()->assertSee('Balanced Annihilation');
         $this->get('/games/BA/units')->assertOk()->assertSee('Arm Commander')->assertDontSee('Old Thing');
         $this->get('/games/BA/units?q=solar')->assertOk()->assertSee('Solar Collector')->assertDontSee('Core Commander');
+    }
+
+    public function test_the_unit_page_header_links_to_its_comparisons(): void
+    {
+        $this->get('/games/BA/units/armcom')->assertOk()
+            ->assertSee('href="#unit-compare"', false)
+            ->assertSee('href="#unit-versions"', false)
+            ->assertSee('id="unit-versions"', false);
+
+        // A game with one release has nothing to choose between, so no
+        // releases list and no link to it.
+        DB::table('game_version')->where('version', '2.0')->delete();
+        Cache::flush();
+        $this->get('/games/BA/units/armcom')->assertOk()
+            ->assertSee('href="#unit-compare"', false)
+            ->assertDontSee('href="#unit-versions"', false)
+            ->assertDontSee('id="unit-versions"', false);
+    }
+
+    public function test_a_release_comparison_says_how_far_a_number_moved_and_offers_the_swap(): void
+    {
+        $this->get('/games/BA/units/armcom/compare?left=1.0&right=2.0')->assertOk()
+            ->assertSee('Arm Commander: 1.0 vs 2.0')
+            ->assertSee('+500')
+            ->assertSee('href="/games/BA/units/armcom/compare?left=2.0&right=1.0"', false)
+            // Health and metal cost both differ, so there is nothing to hide.
+            ->assertDontSee('id="compare-differences"', false);
+    }
+
+    public function test_a_unit_comparison_offers_to_hide_the_stats_that_match(): void
+    {
+        $this->get('/games/BA/units/armcom/compare?with=armsolar')->assertOk()
+            ->assertDontSee('id="compare-differences"', false);
+
+        DB::table('game_unit')->where('unit_name', 'armsolar')->update(['stats' => '{"health":340,"metalCost":0}']);
+        DB::table('game_unit_revision')->insert(['id' => 9, 'unit_id' => 2, 'version' => '2.0', 'full_name' => 'Solar Collector', 'faction_key' => 'arm', 'build_options' => '[]', 'stats' => '{"health":340,"metalCost":0}', 'facts_digest' => 'x', 'recorded_at' => now(), 'morph_targets' => '[]']);
+        Cache::flush();
+
+        $this->get('/games/BA/units/armcom/compare?with=armsolar')->assertOk()
+            ->assertSee('Only show the stat that differs')
+            ->assertSee('-2,660')
+            ->assertSee('data-same', false);
     }
 
     public function test_unit_release_and_compare_pages(): void

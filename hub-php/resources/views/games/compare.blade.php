@@ -5,8 +5,7 @@
 @use('App\Support\Ui')
 
 @php
-    $link = 'underline-offset-4 hover:underline active:underline';
-    $h1 = 'text-3xl font-semibold tracking-tight';
+    $link = Ui::LINK;
     $countLabel = fn (int $n, string $one, string $many) => $n.' '.($n === 1 ? $one : $many);
     $compareHref = fn (string $other, string $of, ?string $release = null) => '/games/'.$shortname.'/units/'.Js::encodeURIComponent($of).'/compare?with='.Js::encodeURIComponent($other).($release ? '&release='.Js::encodeURIComponent($release) : '');
 
@@ -23,22 +22,26 @@
     }
 @endphp
 
+@php
+    $crumbs = [
+        ['label' => 'Games', 'href' => '/games'],
+        ['label' => $gameName, 'href' => '/games/'.$shortname],
+        ['label' => 'Units', 'href' => '/games/'.$shortname.'/units'],
+        ['label' => $unitLabel, 'href' => '/games/'.$shortname.'/units/'.$unit],
+        ['label' => 'Compare'],
+    ];
+@endphp
+
 @section('content')
 <main id="main-content" tabindex="-1" class="relative flex-1">
-    <div class="mx-auto flex w-full max-w-5xl flex-col gap-8 px-6 py-12">
-        <x-games.breadcrumb :crumbs="[
-            ['label' => 'Games', 'href' => '/games'],
-            ['label' => $gameName, 'href' => '/games/'.$shortname],
-            ['label' => 'Units', 'href' => '/games/'.$shortname.'/units'],
-            ['label' => $unitLabel, 'href' => '/games/'.$shortname.'/units/'.$unit],
-            ['label' => 'Compare'],
-        ]" />
-
+    <div class="{{ Ui::PAGE_READING }} flex flex-col gap-8 py-12">
         @if ($mode === 'releases')
-            <div class="flex flex-col gap-2">
-                <h1 class="{{ $h1 }}">{{ $left }} vs {{ $right }}</h1>
-                <p class="text-neutral-400">{{ $changed === 0 ? 'Every stat these two releases share reads the same.' : $countLabel($changed, 'stat differs', 'stats differ').' between these releases.' }}</p>
-            </div>
+            <x-ui.page-header :title="$unitLabel.': '.$left.' vs '.$right" :crumbs="$crumbs">
+                {{ $changed === 0 ? 'Every stat these two releases share reads the same.' : $countLabel($changed, 'stat differs', 'stats differ').' between these releases.' }}
+                <x-slot:actions>
+                    <a href="/games/{{ $shortname }}/units/{{ Js::encodeURIComponent($unit) }}/compare?left={{ Js::encodeURIComponent($right) }}&right={{ Js::encodeURIComponent($left) }}" class="{{ Ui::button('ghost', 'md') }}">Swap sides</a>
+                </x-slot:actions>
+            </x-ui.page-header>
 
             <x-games.compare-table :rows="$comparison['rows']">
                 <x-slot:left>{{ $left }}</x-slot:left>
@@ -50,7 +53,7 @@
             @endif
 
         @elseif ($mode === 'units-unresolved')
-            <h1 class="{{ $h1 }}">Compare {{ $unitLabel }} with another unit</h1>
+            <x-ui.page-header :title="'Compare '.$unitLabel.' with another unit'" :crumbs="$crumbs" />
             <div class="flex flex-col gap-3 text-neutral-300">
                 @if ($kind === 'none')
                     <p>Choose a unit from {{ $gameName }} to compare with {{ $unitLabel }}.</p>
@@ -73,10 +76,13 @@
             {!! $picker() !!}
 
         @elseif ($mode === 'units-unread')
-            <p class="text-sm text-red-400">The catalog could not be read just now. Try again in a moment.</p>
+            <x-ui.page-header :title="'Compare '.$unitLabel.' with '.$other['label']" :crumbs="$crumbs" />
+            <p class="text-sm text-red-400">The catalogue could not be read just now. Try again in a moment.</p>
 
         @elseif ($mode === 'units-no-release')
-            <h1 class="{{ $h1 }}">{{ $nameOf($a) }} vs {{ $nameOf($b) }}</h1>
+            <x-ui.page-header :title="$nameOf($a).' vs '.$nameOf($b)" :crumbs="$crumbs">
+                <x-slot:actions>{!! $swap !!}</x-slot:actions>
+            </x-ui.page-header>
             <div class="flex flex-col gap-3 text-neutral-300">
                 @if ($pick['unknownRelease'])
                     <p>The hub holds no release called &quot;{{ $askedRelease }}&quot;.</p>
@@ -94,16 +100,15 @@
                     <x-games.release-links :shortname="$shortname" :unit="$unit" :other="$other['name']" :releases="$pick['both']" />
                 @endif
             </div>
-            <div class="flex flex-col gap-4 border-t border-neutral-900 pt-6">
+            <div class="border-t border-neutral-900 pt-6">
                 {!! $picker() !!}
-                <div>{!! $swap !!}</div>
             </div>
 
         @else
-            <div class="flex flex-col gap-2">
-                <h1 class="{{ $h1 }}">{{ $nameOf($a) }} vs {{ $nameOf($b) }}</h1>
-                <p class="text-neutral-400">At release {{ $release }}. {{ $changed === 0 ? 'Every stat these two units share reads the same.' : $countLabel($changed, 'stat differs', 'stats differ').' between them.' }}</p>
-            </div>
+            <x-ui.page-header :title="$nameOf($a).' vs '.$nameOf($b)" :crumbs="$crumbs">
+                At release {{ $release }}. {{ $changed === 0 ? 'Every stat these two units share reads the same.' : $countLabel($changed, 'stat differs', 'stats differ').' between them.' }}
+                <x-slot:actions>{!! $swap !!}</x-slot:actions>
+            </x-ui.page-header>
 
             @php
                 // A unit's name at the release: that revision's, then its current one.
@@ -117,14 +122,13 @@
 
             @if (count($pick['both']) > 1)
                 <section class="flex flex-col gap-3" aria-labelledby="compare-release">
-                    <h2 id="compare-release" class="text-sm uppercase tracking-wide text-neutral-400">Release</h2>
+                    <h2 id="compare-release" class="{{ Ui::SECTION_LABEL }}">Compare at another release</h2>
                     <x-games.release-links :shortname="$shortname" :unit="$unit" :other="$other['name']" :releases="$pick['both']" :current="$release" />
                 </section>
             @endif
 
-            <div class="flex flex-col gap-4 border-t border-neutral-900 pt-6">
+            <div class="border-t border-neutral-900 pt-6">
                 {!! $picker() !!}
-                <div>{!! $swap !!}</div>
             </div>
         @endif
     </div>
