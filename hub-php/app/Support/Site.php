@@ -21,4 +21,23 @@ final class Site
     {
         return self::url().'/'.ltrim($path, '/');
     }
+
+    /**
+     * True for a link that stays on the hub: a path from the root, or a full
+     * http or https address on the hub's own host. False for anything else,
+     * such as `//elsewhere`, `/\elsewhere`, which browsers also read as
+     * another host, or `javascript:`.
+     */
+    public static function isOwnLink(string $url): bool
+    {
+        if (str_starts_with($url, '/')) {
+            return ! str_starts_with($url, '//') && ! str_starts_with($url, '/\\');
+        }
+        $parts = parse_url($url);
+        if ($parts === false || ! in_array(strtolower($parts['scheme'] ?? ''), ['http', 'https'], true) || isset($parts['user'])) {
+            return false;
+        }
+
+        return strcasecmp($parts['host'] ?? '', (string) parse_url(self::url(), PHP_URL_HOST)) === 0;
+    }
 }

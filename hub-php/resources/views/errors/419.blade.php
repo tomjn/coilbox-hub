@@ -1,0 +1,1 @@
+@extends('errors.page', ['status' => 419, 'heading' => 'This form has expired', 'message' => 'The page was open for too long, so the hub could not accept what you sent. Go back to the page, then send it again.', 'retry' => 'Go back to the form'])

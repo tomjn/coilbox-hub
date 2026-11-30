@@ -61,12 +61,23 @@
     --button-alt: #32363f;
     --button-alt-hover: #414853;
     --button-alt-active: #515c67;
+    /* The keyboard focus ring on every link, button and field. The brand
+       colour has 8.5:1 contrast with the page, so it shows on any surface. */
+    --focus: var(--brand);
 }
 
 @layer base {
     button:not(:disabled),
     [role='button']:not(:disabled) {
         cursor: pointer;
+    }
+
+    /* One focus ring for the whole site, shown for the keyboard and not for a
+       mouse click. A page that needs another look sets it with utilities,
+       which win over this layer. */
+    :focus-visible {
+        outline: 2px solid var(--focus);
+        outline-offset: 2px;
     }
 }
 
@@ -83,6 +94,7 @@
     --color-button-alt: var(--button-alt);
     --color-button-alt-hover: var(--button-alt-hover);
     --color-button-alt-active: var(--button-alt-active);
+    --color-focus: var(--focus);
     --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
     --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 }
