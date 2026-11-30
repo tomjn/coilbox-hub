@@ -87,6 +87,8 @@ class EnginePagesTest extends ModerationTestCase
     {
         $this->assertSame('43 bytes', Engines::size(43));
         $this->assertSame('2.0 KB', Engines::size(2048));
+        $this->assertSame('1,023.9 KB', Engines::size(1024 * 1024 - 110));
+        $this->assertSame('1.0 MB', Engines::size(1024 * 1024 - 1));
         $this->assertSame('27.3 MB', Engines::size(28649908));
     }
 

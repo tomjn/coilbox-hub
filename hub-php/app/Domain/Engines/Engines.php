@@ -36,7 +36,8 @@ final class Engines
     {
         return match (true) {
             $bytes < 1024 => number_format($bytes).' bytes',
-            $bytes < 1024 * 1024 => number_format($bytes / 1024, 1).' KB',
+            // Picked from the rounded value, so a file just under 1 MB reads 1.0 MB, not 1,024.0 KB.
+            round($bytes / 1024, 1) < 1024 => number_format($bytes / 1024, 1).' KB',
             default => number_format($bytes / 1024 / 1024, 1).' MB',
         };
     }
