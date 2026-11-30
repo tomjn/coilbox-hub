@@ -3,6 +3,7 @@
 namespace Tests\Feature\Gallery;
 
 use App\Domain\Container\Container;
+use App\Domain\Gallery\ApiItems;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -49,7 +50,7 @@ class PagesTest extends TestCase
     {
         $response = $this->get('/developers')->assertOk();
 
-        foreach (\App\Domain\Gallery\ApiItems::FILTER_KEYS as $name) {
+        foreach (ApiItems::FILTER_KEYS as $name) {
             $response->assertSee($name);
         }
         $response->assertSee('widgets=1');
@@ -90,8 +91,9 @@ class PagesTest extends TestCase
     {
         Http::fake();
 
-        $this->get('/profile/not-a-name')->assertNotFound();
-        $urls = Http::recorded()->map(fn ($pair) => $pair[0]->url())->all();
+        $this->get('/profile/not-a-name')->assertNotFound()->assertSee('Error 404');
+        // The hub's 404 page reads the games for its unit render, so only the people lookups are counted.
+        $urls = Http::recorded()->map(fn ($pair) => $pair[0]->url())->reject(fn (string $url) => str_contains($url, '/rest/v1/game_browse?'))->values()->all();
         $this->assertCount(1, $urls);
         $this->assertStringContainsString('/rest/v1/profile?', $urls[0]);
     }
@@ -101,5 +103,26 @@ class PagesTest extends TestCase
         $this->fakeEmpty();
 
         $this->get('/item/11111111-1111-4111-8111-111111111111')->assertNotFound();
+    }
+
+    public function test_a_missing_item_shows_the_hub_404_page_with_no_withdrawn_link_for_a_stranger(): void
+    {
+        $this->fakeEmpty();
+
+        $this->get('/item/11111111-1111-4111-8111-111111111111')
+            ->assertNotFound()
+            ->assertSee('Error 404')
+            ->assertDontSee('/withdrawn', false);
+    }
+
+    public function test_a_missing_item_points_a_signed_in_visitor_at_its_withdrawn_page(): void
+    {
+        $this->fakeEmpty();
+
+        $this->withSession(['nav' => ['id' => 'user-1', 'name' => 'Test reviewer', 'moderation' => 'none']])
+            ->get('/item/11111111-1111-4111-8111-111111111111')
+            ->assertNotFound()
+            ->assertSee('Error 404')
+            ->assertSee('href="/item/11111111-1111-4111-8111-111111111111/withdrawn"', false);
     }
 }

@@ -199,9 +199,14 @@ class ItemController extends Controller
         return null;
     }
 
+    /** A signed in visitor may have withdrawn the item, or moderate the hub, so their 404 links to the withdrawn page. */
     private function notFound(string $id): Response
     {
-        return response()->view('gallery.item-not-found', ['title' => 'Page not found', 'id' => $id], 404);
+        if (Nav::current() === null || request()->is('item/*/withdrawn')) {
+            abort(404);
+        }
+
+        return response()->view('gallery.item-not-found', ['id' => $id], 404);
     }
 
     private function admin(): ?\App\Supabase\Client
