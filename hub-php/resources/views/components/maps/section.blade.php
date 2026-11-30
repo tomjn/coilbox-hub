@@ -13,7 +13,7 @@
     <section class="flex flex-col gap-3" aria-labelledby="{{ $id }}">
         <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
             <h2 id="{{ $id }}" class="text-xl font-semibold">{{ $title }}</h2>
-            <a class="inline-flex min-h-9 items-center text-sm text-neutral-300 underline-offset-4 hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="{{ $moreHref }}">{{ $moreLabel }}</a>
+            <a class="inline-flex min-h-9 items-center text-sm {{ App\Support\Ui::LINK }}" href="{{ $moreHref }}">{{ $moreLabel }}</a>
         </div>
         <div class="map-row @container">
             <ul class="grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(200px,calc(50%_-_8px)),1fr))]">
