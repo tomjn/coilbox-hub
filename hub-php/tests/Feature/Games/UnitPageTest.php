@@ -96,6 +96,8 @@ class UnitPageTest extends TestCase
             ->assertSee('From the author')
             ->assertSee('Starts every match.')
             ->assertSeeInOrder(['Health', '3,700', 'Metal cost', '2,700', 'Weapons'])
+            // The weapons table scrolls on a phone, so a keyboard can reach it.
+            ->assertSee('tabindex="0" role="region" aria-label="Weapons"', false)
             ->assertSee('Nothing builds this.')
             ->assertSee('Solar Collector')
             ->assertSee('href="/games/BA/units/armcom@r1"', false)

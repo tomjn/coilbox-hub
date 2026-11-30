@@ -1,10 +1,12 @@
 {{-- A stat that is a list of records, such as a weapons summary, as a small
      table. `records` comes from Stats::tabularStatRows. It scrolls on its own
-     so a wide list never pushes the page sideways on a phone. --}}
-@props(['records'])
+     so a wide list never pushes the page sideways on a phone. The scrolling
+     box takes keyboard focus, so it can be scrolled with arrow keys, and
+     `label` names it for a screen reader. --}}
+@props(['records', 'label'])
 @use('App\Domain\Games\Stats')
 @php $columns = Stats::tabularColumns($records); @endphp
-<div class="max-w-full overflow-x-auto">
+<div class="max-w-full overflow-x-auto" tabindex="0" role="region" aria-label="{{ $label }}">
     <table class="text-sm tabular-nums">
         <thead>
             <tr>

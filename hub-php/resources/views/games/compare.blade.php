@@ -43,7 +43,7 @@
                 </x-slot:actions>
             </x-ui.page-header>
 
-            <x-games.compare-table :rows="$comparison['rows']">
+            <x-games.compare-table :rows="$comparison['rows']" :left-name="$left" :right-name="$right">
                 <x-slot:left>{{ $left }}</x-slot:left>
                 <x-slot:right>{{ $right }}</x-slot:right>
             </x-games.compare-table>
@@ -114,7 +114,7 @@
                 // A unit's name at the release: that revision's, then its current one.
                 $nameAt = fn (array $side) => collect($side['revisions'])->firstWhere('version', $release)['full_name'] ?? $side['full_name'] ?? $side['unit_name'];
             @endphp
-            <x-games.compare-table :rows="$rows">
+            <x-games.compare-table :rows="$rows" :left-name="$nameAt($a)" :right-name="$nameAt($b)">
                 <x-slot:left><x-games.compare-head :shortname="$shortname" :unit="$a['unit_name']" :label="$nameAt($a)" :picture="$pictures[$a['unit_name']] ?? null" :release="$release" /></x-slot:left>
                 <x-slot:right><x-games.compare-head :shortname="$shortname" :unit="$b['unit_name']" :label="$nameAt($b)" :picture="$pictures[$b['unit_name']] ?? null" :release="$release" /></x-slot:right>
             </x-games.compare-table>

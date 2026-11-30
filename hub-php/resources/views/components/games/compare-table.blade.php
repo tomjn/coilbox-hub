@@ -3,8 +3,9 @@
      an amber edge, and a number on the right says how far it moved. The
      "Only show differences" box hides the other rows with CSS alone, so it
      works without script. A list of records, such as weapons, draws as its own
-     small table in each cell. --}}
-@props(['rows'])
+     small table in each cell. `leftName` and `rightName` say in plain text
+     what each column is, to name those tables for a screen reader. --}}
+@props(['rows', 'leftName' => 'Left', 'rightName' => 'Right'])
 @use('App\Domain\Games\Stats')
 @php
     $differ = count(array_filter($rows, fn (array $row) => $row['changed']));
@@ -37,16 +38,16 @@
                         <th scope="row" class="border-l-2 py-2 pr-4 pl-3 text-left align-top font-normal {{ $row['changed'] ? 'border-amber-400 text-neutral-200' : 'border-transparent text-neutral-400' }}" title="{{ $row['key'] }}">{{ $row['label'] }}@if ($row['changed'])<span class="sr-only"> (differs)</span>@endif</th>
                         <td class="max-w-md py-2 pr-4 align-top text-neutral-100">
                             @if ($leftRecords !== null)
-                                <x-games.stat-records :records="$leftRecords" />
+                                <x-games.stat-records :records="$leftRecords" :label="$row['label'].', '.$leftName" />
                             @else
-                                <span class="break-words">{{ $row['left'] }}</span>
+                                <span class="wrap-anywhere">{{ $row['left'] }}</span>
                             @endif
                         </td>
                         <td class="max-w-md py-2 pr-4 align-top text-neutral-100">
                             @if ($rightRecords !== null)
-                                <x-games.stat-records :records="$rightRecords" />
+                                <x-games.stat-records :records="$rightRecords" :label="$row['label'].', '.$rightName" />
                             @else
-                                <span class="break-words">{{ $row['right'] }}</span>
+                                <span class="wrap-anywhere">{{ $row['right'] }}</span>
                                 @if ($delta !== null)
                                     <span class="ml-1.5 text-amber-300">{{ $delta }}</span>
                                 @endif

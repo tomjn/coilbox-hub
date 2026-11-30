@@ -14,7 +14,7 @@
             @if ($tabular !== null)
                 <div class="col-span-2 flex flex-col gap-1 border-b border-neutral-900 py-2">
                     <dt class="text-neutral-400" title="{{ $row['key'] }}">{{ $row['label'] }}</dt>
-                    <dd class="min-w-0"><x-games.stat-records :records="$tabular" /></dd>
+                    <dd class="min-w-0"><x-games.stat-records :records="$tabular" :label="$row['label']" /></dd>
                 </div>
             @else
                 <div class="col-span-2 grid grid-cols-subgrid border-b border-neutral-900 py-1.5">
