@@ -18,7 +18,6 @@ use Tests\TestCase;
  * PostgREST stand in that applies the filters the reads send, so a read that
  * sends `removed_at=eq.null` or an unfiltered embed fails here as it would
  * against the database.
- *
  */
 class UnitsTest extends TestCase
 {
@@ -602,7 +601,7 @@ class UnitsTest extends TestCase
             $rows[$row['key']] = $row;
         }
 
-        $this->assertSame(['3000', '4500', '6000'], $rows['health']['values']);
+        $this->assertSame(['3,000', '4,500', '6,000'], $rows['health']['values']);
         $this->assertTrue($rows['health']['changed']);
         $this->assertSame('Health', $rows['health']['label']);
         // Build power is the same at levels one and two and different at three, so the row still moves.
@@ -803,7 +802,7 @@ class UnitsTest extends TestCase
         $this->assertSame('Commander Mk I', $comparison['left']['full_name']);
         $this->assertSame(['armsolar'], $comparison['right']['build_options']);
         $this->assertSame(
-            [['health', '2200', '3000', true], ['buildpower', '-', '100', true]],
+            [['health', '2,200', '3,000', true], ['buildpower', '-', '100', true]],
             array_map(fn ($row) => [$row['key'], $row['left'], $row['right'], $row['changed']], $comparison['rows']),
         );
         $this->assertStringContainsString('game_unit_revision.order=version.desc', implode("\n", $this->sentUrls()));

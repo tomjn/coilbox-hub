@@ -61,9 +61,9 @@ class LocalGamePagesTest extends TestCase
 
     public function test_unit_release_and_compare_pages(): void
     {
-        $this->get('/games/BA/units/armcom')->assertOk()->assertSee('Arm Commander')->assertSee('3000');
-        $this->get('/games/BA/units/armcom@1.0')->assertOk()->assertSee('2500');
-        $this->get('/games/BA/units/armcom/compare?left=1.0&right=2.0')->assertOk()->assertSee('2500')->assertSee('3000');
+        $this->get('/games/BA/units/armcom')->assertOk()->assertSee('Arm Commander')->assertSee('3,000');
+        $this->get('/games/BA/units/armcom@1.0')->assertOk()->assertSee('2,500');
+        $this->get('/games/BA/units/armcom/compare?left=1.0&right=2.0')->assertOk()->assertSee('2,500')->assertSee('3,000');
         $this->get('/games/BA/units/armcom/compare?with=corcom')->assertOk()->assertSee('Core Commander');
         $this->get('/games/BA/units/secret')->assertNotFound();
     }
