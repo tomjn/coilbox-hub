@@ -8,7 +8,9 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 STATE="$ROOT/.local-services"
 PROJECT_ID="coilbox-hub" # project_id in supabase/config.toml
-PORT=8100 # the PHP hub, started with `php artisan serve` in hub-php
+# The PHP hub, started with `php artisan serve` in hub-php. A worktree sets
+# HUB_PORT so its own dev server can run beside the main checkout's.
+PORT="${HUB_PORT:-8100}"
 # The hub uses the database, auth, the REST API and storage. It uses none of these.
 EXCLUDE="realtime,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor"
 # The same MariaDB version as the droplet. Port 3307, because a MariaDB
