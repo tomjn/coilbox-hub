@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/moderation', [ReportsController::class, 'index']);
 Route::post('/moderation/reports', [ReportsController::class, 'act']);
+Route::post('/moderation/reports/reopen', [ReportsController::class, 'reopen']);
 Route::post('/moderation/replays/remove', [ReplaysController::class, 'remove']);
 Route::post('/moderation/replays/chat', [ReplaysController::class, 'hideChat']);
 

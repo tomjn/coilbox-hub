@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Moderation;
 
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -13,6 +14,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
  */
 class PagesTest extends ModerationTestCase
 {
+    use RefreshDatabase;
+
     private const ITEM = '11111111-1111-4111-8111-111111111111';
 
     private const ACCOUNT = '22222222-2222-4222-8222-222222222222';
@@ -25,8 +28,8 @@ class PagesTest extends ModerationTestCase
                     'item' => ['id' => self::ITEM, 'title' => 'Turtle preset', 'kind' => 'preset', 'deleted_at' => null], 'map' => null],
                 ['id' => 2, 'item_id' => null, 'map_id' => 'm1', 'kind' => 'crashes_engine', 'reason' => 'Closes on load', 'created_at' => '2026-10-02T00:00:00Z',
                     'item' => null, 'map' => ['slug' => 'comet', 'map_name' => 'Comet Catcher 1.8', 'display_name' => null]],
-                ['id' => 3, 'item_id' => self::ITEM, 'map_id' => null, 'kind' => null, 'reason' => 'Old', 'created_at' => '2026-10-03T00:00:00Z',
-                    'item' => ['id' => self::ITEM, 'title' => 'Gone preset', 'kind' => 'preset', 'deleted_at' => '2026-10-04T00:00:00Z'], 'map' => null],
+                ['id' => 3, 'item_id' => self::ACCOUNT, 'map_id' => null, 'kind' => null, 'reason' => 'Old', 'created_at' => '2026-10-03T00:00:00Z',
+                    'item' => ['id' => self::ACCOUNT, 'title' => 'Gone preset', 'kind' => 'preset', 'deleted_at' => '2026-10-04T00:00:00Z'], 'map' => null],
             ]),
             'GET /rest/v1/item' => self::reply([['id' => self::ITEM, 'title' => 'Featured preset', 'featured_at' => '2026-10-01T00:00:00Z']]),
         ]);
@@ -34,10 +37,10 @@ class PagesTest extends ModerationTestCase
         $html = $this->signedIn()->get('/moderation')->assertOk()->getContent();
 
         $this->assertStringContainsString('<title>Reports - Moderation - Coilbox Hub</title>', $html);
-        $this->assertStringContainsString('Map: Crashes the engine', $html);
+        $this->assertStringContainsString('>Crashes the engine</p>', $html);
         $this->assertStringContainsString('href="/map/comet"', $html);
         $this->assertSame(1, substr_count($html, 'Withdraw it'), 'a withdrawn item cannot be withdrawn again');
-        $this->assertStringContainsString('href="/item/'.self::ITEM.'/withdrawn"', $html);
+        $this->assertStringContainsString('href="/item/'.self::ACCOUNT.'/withdrawn"', $html);
         $this->assertStringContainsString('action="/item/'.self::ITEM.'/feature"', $html);
         $this->assertStringContainsString('>Featured preset</a>', $html);
     }
@@ -59,8 +62,77 @@ class PagesTest extends ModerationTestCase
         $this->signedIn()->post('/moderation/reports', ['report_id' => '1', 'item_id' => self::ITEM, 'withdraw' => 'true'])->assertRedirect('/moderation');
 
         Http::assertSent(fn (Request $r) => $r->method() === 'PATCH' && str_contains($r->url(), '/rest/v1/item?id=eq.'.self::ITEM) && isset($r->data()['deleted_at']));
-        Http::assertSent(fn (Request $r) => $r->method() === 'PATCH' && str_contains($r->url(), '/rest/v1/report?id=eq.1')
+        Http::assertSent(fn (Request $r) => $r->method() === 'PATCH' && str_contains(urldecode($r->url()), '/rest/v1/report?id=in.(1)')
             && $r->data()['handled_by'] === self::MODERATOR && $r->header('Authorization')[0] === 'Bearer access');
+    }
+
+    public function test_reports_on_the_same_item_are_one_card_with_their_reporters(): void
+    {
+        $item = ['id' => self::ITEM, 'title' => 'Turtle preset', 'kind' => 'preset', 'deleted_at' => null, 'author_name' => 'Ana'];
+        $this->supabase([
+            'GET /rest/v1/report' => self::reply([
+                ['id' => 1, 'item_id' => self::ITEM, 'map_id' => null, 'kind' => null, 'reason' => 'Spam', 'created_at' => '2026-10-02T00:00:00Z', 'reporter_id' => self::ACCOUNT, 'item' => $item, 'map' => null],
+                ['id' => 2, 'item_id' => self::ITEM, 'map_id' => null, 'kind' => null, 'reason' => 'Rude', 'created_at' => '2026-10-01T00:00:00Z', 'reporter_id' => null, 'item' => $item, 'map' => null],
+            ]),
+            'GET /rest/v1/profile' => self::reply([['user_id' => self::ACCOUNT, 'display_name' => 'Reporter Rae']]),
+            'GET /rest/v1/item' => self::reply([]),
+        ]);
+
+        $html = $this->signedIn()->get('/moderation')->assertOk()->getContent();
+
+        $this->assertSame(1, substr_count($html, '>Turtle preset</a>'));
+        $this->assertStringContainsString('2 reports on 1 thing', $html);
+        $this->assertStringContainsString('Preset by Ana', $html);
+        $this->assertStringContainsString('Reporter Rae,', $html);
+        $this->assertStringContainsString('An account that has closed,', $html);
+        $this->assertSame(2, substr_count($html, 'name="report_id[]" value="2"'), 'withdraw and dismiss both close every report on it');
+        $this->assertStringContainsString('Dismiss all 2', $html);
+    }
+
+    public function test_dismissing_reports_says_so_and_offers_an_undo(): void
+    {
+        $this->supabase(['PATCH /rest/v1/report' => self::reply([['id' => 1, 'reporter_id' => self::ACCOUNT], ['id' => 2, 'reporter_id' => null]])]);
+
+        $this->signedIn()->post('/moderation/reports', ['report_id' => ['1', '2'], 'title' => 'Turtle preset', 'outcome' => 'dismissed'])
+            ->assertRedirect('/moderation')
+            ->assertSessionHas('reportsState', ['ok' => true, 'message' => 'Dismissed 2 reports on Turtle preset.', 'undo' => [1, 2]]);
+        Http::assertSent(fn (Request $r) => $r->method() === 'PATCH' && str_contains(urldecode($r->url()), 'id=in.(1,2)') && $r->data()['outcome'] === 'dismissed');
+    }
+
+    public function test_withdrawing_says_so_and_offers_no_undo(): void
+    {
+        $this->supabase(['PATCH /rest/v1/item' => self::reply([]), 'PATCH /rest/v1/report' => self::reply([['id' => 1, 'reporter_id' => self::MODERATOR]])]);
+
+        $this->signedIn()->post('/moderation/reports', ['report_id' => ['1'], 'item_id' => self::ITEM, 'title' => 'Turtle preset', 'withdraw' => 'true'])
+            ->assertSessionHas('reportsState', ['ok' => true, 'message' => 'Withdrew Turtle preset and closed 1 report.']);
+    }
+
+    public function test_a_report_that_could_not_be_closed_says_so(): void
+    {
+        $this->supabase(['PATCH /rest/v1/report' => self::error()]);
+
+        $this->signedIn()->post('/moderation/reports', ['report_id' => '1', 'outcome' => 'dismissed'])
+            ->assertSessionHas('reportsState', fn (array $state) => $state['ok'] === false);
+    }
+
+    public function test_undo_puts_only_dismissed_reports_back_in_the_queue(): void
+    {
+        $this->supabase(['PATCH /rest/v1/report' => self::reply([['id' => 1]])]);
+
+        $this->signedIn()->post('/moderation/reports/reopen', ['report_id' => ['1', '2']])
+            ->assertRedirect('/moderation')
+            ->assertSessionHas('reportsState', ['ok' => true, 'message' => 'Put the reports back in the queue.']);
+        Http::assertSent(fn (Request $r) => $r->method() === 'PATCH' && str_contains(urldecode($r->url()), 'id=in.(1,2)')
+            && str_contains($r->url(), 'outcome=eq.dismissed') && $r->data()['handled_at'] === null);
+    }
+
+    public function test_a_stranger_cannot_reopen_reports(): void
+    {
+        $this->supabase(moderator: false);
+
+        $this->signedIn()->post('/moderation/reports/reopen', ['report_id' => ['1']]);
+
+        $this->assertSame([], $this->sentWrites());
     }
 
     public function test_leaving_a_report_withdraws_nothing(): void
@@ -162,6 +234,27 @@ class PagesTest extends ModerationTestCase
         $this->assertStringContainsString('16 Sept 2026', $html);
         $this->assertStringContainsString('>render</td>', $html);
         $this->assertStringContainsString('>never</dd>', $html);
+    }
+
+    public function test_the_bar_counts_what_is_waiting_and_leaves_out_a_count_it_could_not_read(): void
+    {
+        $this->supabase([
+            'HEAD /rest/v1/report' => Http::response('', 200, ['Content-Range' => '*/3']),
+            'HEAD /rest/v1/asset' => Http::response('', 200, ['Content-Range' => '*/0']),
+            'HEAD /rest/v1/game_ownership_request' => Http::response('', 200, ['Content-Range' => '*/1']),
+            'HEAD /rest/v1/map_ownership_request' => Http::response('', 200, ['Content-Range' => '*/1']),
+            'GET /rest/v1/map_source_conflict' => self::reply([['map_id' => 'a'], ['map_id' => 'a'], ['map_id' => 'b']]),
+            'GET /rest/v1/report' => self::reply([]),
+            'GET /rest/v1/item' => self::reply([]),
+        ]);
+
+        $html = $this->signedIn()->get('/moderation')->assertOk()->getContent();
+        preg_match('#<nav aria-label="Moderation".*?</nav>#s', $html, $nav);
+
+        $this->assertMatchesRegularExpression('#>Reports<span[^>]*>3<span class="sr-only"> waiting</span>#', $nav[0]);
+        $this->assertMatchesRegularExpression('#>Ownership<span[^>]*>2<span#', $nav[0]);
+        $this->assertMatchesRegularExpression('#>Maps<span[^>]*>2<span#', $nav[0], 'one count for each map, not each report');
+        $this->assertStringContainsString('>Pictures</a>', $nav[0], 'nothing waiting shows no number');
     }
 
     /** @return array<string, array{string, string}> */
