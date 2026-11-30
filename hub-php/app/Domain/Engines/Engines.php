@@ -19,6 +19,28 @@ final class Engines
 
     public const WARNING = 'Unofficial test build. Not made or supported by the Recoil team. It may crash, desync in multiplayer or damage your settings. Use it only if you know why you want it.';
 
+    /** What each platform in `EngineFilename::PLATFORMS` is, in words a player knows. */
+    public const PLATFORM_LABELS = [
+        'amd64-linux' => 'Linux',
+        'amd64-windows' => 'Windows',
+        'arm64-macos' => 'macOS on Apple silicon',
+    ];
+
+    public static function platformLabel(string $platform): string
+    {
+        return self::PLATFORM_LABELS[$platform] ?? $platform;
+    }
+
+    /** A file size people can read at a glance, in the units a file manager shows. */
+    public static function size(int $bytes): string
+    {
+        return match (true) {
+            $bytes < 1024 => number_format($bytes).' bytes',
+            $bytes < 1024 * 1024 => number_format($bytes / 1024, 1).' KB',
+            default => number_format($bytes / 1024 / 1024, 1).' MB',
+        };
+    }
+
     public static function pagePath(string $version, string $platform): string
     {
         return '/engines/'.rawurlencode($version).'/'.rawurlencode($platform);

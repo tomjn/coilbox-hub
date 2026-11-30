@@ -65,6 +65,52 @@ class EnginePagesTest extends ModerationTestCase
             ->assertSee('43 bytes');
     }
 
+    public function test_the_list_names_platforms_in_words_and_says_how_to_install(): void
+    {
+        $this->supabase(moderator: false);
+        $this->engine('2026.09.04', 'arm64-macos', mirror: null);
+
+        $this->get('/engines')->assertOk()
+            ->assertSee('macOS on Apple silicon')
+            ->assertSee('Hub test builds')
+            ->assertSee('No mirror holds this build right now.');
+    }
+
+    public function test_an_empty_list_says_so(): void
+    {
+        $this->supabase(moderator: false);
+
+        $this->get('/engines')->assertOk()->assertSee('No engine builds are listed right now.');
+    }
+
+    public function test_sizes_read_in_megabytes_with_the_exact_bytes_on_the_page(): void
+    {
+        $this->assertSame('43 bytes', Engines::size(43));
+        $this->assertSame('2.0 KB', Engines::size(2048));
+        $this->assertSame('27.3 MB', Engines::size(28649908));
+    }
+
+    public function test_the_page_leads_with_a_download_button_and_a_breadcrumb(): void
+    {
+        $this->supabase(moderator: false);
+        $this->engine();
+
+        $this->get('/engines/2026.09.03/amd64-linux')->assertOk()
+            ->assertSee('aria-label="Breadcrumb"', false)
+            ->assertSee('Recoil 2026.09.03')
+            ->assertSeeInOrder(['Get this build', 'Download from mirror.test'])
+            ->assertSee('(43 bytes)');
+    }
+
+    public function test_the_withdraw_button_says_it_is_permanent(): void
+    {
+        $this->supabase(moderator: false);
+        $this->engine();
+
+        $this->signedIn()->get('/engines/2026.09.03/amd64-linux')->assertOk()
+            ->assertSeeInOrder(['can never be uploaded again', 'Withdraw recoil_2026.09.03_amd64-linux.7z']);
+    }
+
     public function test_the_list_and_page_are_noindex_and_not_in_the_sitemap(): void
     {
         config(['hub.items_store' => 'mariadb']);
