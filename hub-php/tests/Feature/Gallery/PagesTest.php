@@ -45,6 +45,16 @@ class PagesTest extends TestCase
         $this->get('/')->assertOk();
     }
 
+    public function test_the_developers_page_documents_every_items_parameter(): void
+    {
+        $response = $this->get('/developers')->assertOk();
+
+        foreach (\App\Domain\Gallery\ApiItems::FILTER_KEYS as $name) {
+            $response->assertSee($name);
+        }
+        $response->assertSee('widgets=1');
+    }
+
     public function test_the_gallery_with_an_unknown_kind_still_renders(): void
     {
         $this->fakeEmpty();
