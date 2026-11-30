@@ -38,6 +38,8 @@ class AutohostReplayTest extends ModerationTestCase
         ]);
         $this->replayMirror();
         Queue::fake();
+        // Some test files without RefreshDatabase leave this account in auth_user through bearer requests.
+        DB::table('auth_user')->where('id', self::USER)->delete();
         DB::table('auth_user')->insert([
             'id' => self::USER, 'email' => 'host@example.test', 'email_confirmed_at' => '2026-01-01 00:00:00.000000',
             'app_metadata' => '{}', 'user_metadata' => '{}', 'is_anonymous' => false,
