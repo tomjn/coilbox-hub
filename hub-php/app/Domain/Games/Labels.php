@@ -27,10 +27,13 @@ final class Labels
     /** @return list<array{count: int, noun: string}> */
     public static function gameCountParts(array $game): array
     {
-        return [
-            ['count' => $game['faction_count'], 'noun' => $game['faction_count'] === 1 ? 'faction' : 'factions'],
-            ['count' => $game['unit_count'], 'noun' => 'units'],
-        ];
+        // A game whose sides nobody reported says nothing about them, rather than "0 factions".
+        $parts = $game['faction_count'] > 0
+            ? [['count' => $game['faction_count'], 'noun' => $game['faction_count'] === 1 ? 'faction' : 'factions']]
+            : [];
+        $parts[] = ['count' => $game['unit_count'], 'noun' => $game['unit_count'] === 1 ? 'unit' : 'units'];
+
+        return $parts;
     }
 
     /**

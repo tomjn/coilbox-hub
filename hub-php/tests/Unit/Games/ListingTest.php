@@ -45,6 +45,13 @@ class ListingTest extends TestCase
         $this->assertSame([['count' => 1, 'noun' => 'faction'], ['count' => 35, 'noun' => 'units']], Labels::gameCountParts(['faction_count' => 1, 'unit_count' => 35]));
     }
 
+    public function test_a_game_with_no_known_sides_counts_only_its_units(): void
+    {
+        $this->assertSame('19 units', Labels::gameCountLabel(['faction_count' => 0, 'unit_count' => 19]));
+        $this->assertSame('1 unit', Labels::gameCountLabel(['faction_count' => 0, 'unit_count' => 1]));
+        $this->assertSame('2 factions, 1 unit', Labels::gameCountLabel(['faction_count' => 2, 'unit_count' => 1]));
+    }
+
     public function test_community_counts_handle_the_singular_and_nothing(): void
     {
         $this->assertSame('0 community items', Labels::itemCountLabel(0));
