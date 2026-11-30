@@ -1,0 +1,1 @@
+@extends('errors.page', ['status' => $exception->getStatusCode(), 'heading' => 'Something went wrong', 'message' => 'The hub could not show this page. Try again in a moment.', 'retry' => true, 'plain' => true, 'detail' => true])
