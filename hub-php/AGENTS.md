@@ -45,7 +45,7 @@ The `/api/v1` responses are a contract with the Coilbox desktop app. A field ren
 - Run `vendor/bin/pint` only on your own files, with their paths or `--dirty`. Over the whole folder it reformats dozens of unrelated files. On `app/Supabase/Local/MirrorFunctions.php` it also rewrites unrelated imports, so revert those hunks.
 - Migration names are dated ahead of today. Check the latest name in `database/migrations` and date a new one after it.
 - Inside `hub-php`, a git-safe hook can reject `scripts/local-services.sh` by relative path. Call it by its absolute path.
-- To run a worktree's own dev server beside the main checkout's, run its copy of the script with a free port, such as `HUB_PORT=8101 scripts/local-services.sh up dev`, and stop it with the same `HUB_PORT` and `down dev`. It shares the main checkout's MariaDB. Only the lead session does this.
+- To run a worktree's own dev server beside the main checkout's, set `APP_URL` in the worktree's `.env` to a free port, such as `http://localhost:8101`. Then, from the worktree root, run `HUB_PORT=8101 scripts/local-services.sh up dev`, and stop it with the same `HUB_PORT` and `down dev`. Without the `APP_URL` change, links and sign in callbacks go to the main checkout. It shares the main checkout's MariaDB. Only the lead session does this.
 - A fresh worktree needs `composer install`, an `APP_KEY` (an env var, or a `.env` made from `deploy/env.example` plus `php artisan key:generate`, never committed) and `public/build` copied from the main checkout. Without them many tests fail.
 
 ## Deploys
