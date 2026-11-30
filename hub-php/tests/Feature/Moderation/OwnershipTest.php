@@ -213,6 +213,41 @@ class OwnershipTest extends ModerationTestCase
         $this->assertSame(self::OWNER, $this->owner($kind));
     }
 
+    public function test_each_kind_chip_counts_its_requests_whatever_the_filter(): void
+    {
+        $html = $this->as(self::MODERATOR)->get('/moderation/ownership?kind=game')->assertOk()->getContent();
+
+        $this->assertMatchesRegularExpression('#>All <span[^>]*>4</span></a>#', $html);
+        foreach (OwnershipRequests::KINDS as $label) {
+            $this->assertMatchesRegularExpression('#>'.$label.' <span[^>]*>1</span></a>#', $html);
+        }
+    }
+
+    public function test_a_request_for_something_owned_says_approving_takes_it_from_the_owner(): void
+    {
+        $this->as(self::MODERATOR)->get('/moderation/ownership?kind=game')->assertOk()
+            ->assertSee('Owned by Old Owner. Approving takes it from them.')
+            ->assertSee('Approve and replace Old Owner');
+    }
+
+    public function test_a_decision_says_what_happened(): void
+    {
+        $this->decide('game', true, extra: ['what' => 'Game: byar', 'asker' => 'Asker'])->assertSessionHas('ownershipDone', 'Approved. Asker now owns Game: byar.');
+        $this->decide('widget', false, extra: ['what' => 'Widget: Unit stats', 'asker' => 'Asker'])->assertSessionHas('ownershipDone', "Declined Asker's request for Widget: Unit stats.");
+
+        $this->as(self::MODERATOR)->get('/moderation/ownership')->assertSee("Declined Asker's request for Widget: Unit stats.");
+    }
+
+    public function test_a_request_decided_already_is_not_reported_as_decided_again(): void
+    {
+        $this->decide('game', false);
+
+        $this->decide('game', true, extra: ['what' => 'Game: byar', 'asker' => 'Asker'])
+            ->assertSessionMissing('ownershipDone')
+            ->assertSessionHas('ownershipError', OwnershipRequests::NOT_DECIDED);
+        $this->assertSame(self::OWNER, $this->owner('game'));
+    }
+
     public function test_approving_an_author_covers_every_map_credited_to_them(): void
     {
         $this->decide('author', true);

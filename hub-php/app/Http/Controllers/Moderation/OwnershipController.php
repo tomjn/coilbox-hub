@@ -26,11 +26,15 @@ class OwnershipController extends ModerationController
         }
         $kind = OwnershipRequests::kind($request->query('kind'));
         $state = OwnershipRequests::state($request->query('state'));
+        // Every kind is read, so each filter chip can say how many it holds.
+        $all = OwnershipRequests::list($supabase, Supabase::admin(), null, $state);
 
         return view('moderation.ownership', [
             'kind' => $kind,
             'state' => $state,
-            ...OwnershipRequests::list($supabase, Supabase::admin(), $kind, $state),
+            'counts' => array_count_values(array_column($all['rows'], 'kind')),
+            'rows' => $kind === null ? $all['rows'] : array_values(array_filter($all['rows'], fn (array $row) => $row['kind'] === $kind)),
+            'failed' => $kind === null ? $all['failed'] : array_values(array_intersect($all['failed'], [$kind])),
         ]);
     }
 
@@ -48,8 +52,22 @@ class OwnershipController extends ModerationController
         } catch (SupabaseException) {
             return $back->with('ownershipError', OwnershipRequests::NOT_SAVED);
         }
-        $moved = OwnershipRequests::decide($session, $admin, $userId, (string) $request->input('kind', ''), (string) $request->input('request_id', ''), $request->input('approve') === 'true');
+        $approve = $request->input('approve') === 'true';
+        $kind = (string) $request->input('kind', '');
+        $id = (string) $request->input('request_id', '');
+        $moved = OwnershipRequests::decide($session, $admin, $userId, $kind, $id, $approve);
+        if (! $moved) {
+            return $back->with('ownershipError', OwnershipRequests::NOT_MOVED);
+        }
+        if (OwnershipRequests::stateOf($admin, $kind, $id) !== ($approve ? 'approved' : 'declined')) {
+            return $back->with('ownershipError', OwnershipRequests::NOT_DECIDED);
+        }
+        // Named by the form, so the moderator reads what they just decided.
+        $what = trim((string) $request->input('what', '')) ?: 'it';
+        $asker = trim((string) $request->input('asker', '')) ?: 'The asker';
 
-        return $moved ? $back : $back->with('ownershipError', OwnershipRequests::NOT_MOVED);
+        return $back->with('ownershipDone', $approve
+            ? "Approved. {$asker} now owns {$what}."
+            : "Declined {$asker}'s request for {$what}.");
     }
 }
