@@ -20,19 +20,23 @@
         @else
             <p class="text-sm text-neutral-400">No chat is showing.</p>
         @endif
-        <form method="post" action="/moderation/replays/remove" class="flex flex-wrap items-end gap-3">
-            @csrf
-            <input type="hidden" name="game_id" value="{{ $gameId }}">
-            <label class="flex flex-col gap-1 text-sm text-neutral-400">
-                Why it is coming down
-                <select name="reason" required class="rounded-md border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-neutral-200">
-                    @foreach (ReplayModeration::REASONS as $code => $label)
-                        <option value="{{ $code }}">{{ $label }}</option>
-                    @endforeach
-                </select>
-            </label>
-            <button type="submit" class="{{ Ui::button() }}">Remove the replay</button>
-        </form>
+        {{-- A second step, as removing cannot be undone. --}}
+        <details class="w-full">
+            <summary class="{{ Ui::button('destructive', 'md', 'w-fit cursor-pointer list-none [&::-webkit-details-marker]:hidden') }}">Remove the replay</summary>
+            <form method="post" action="/moderation/replays/remove" class="mt-3 flex max-w-xl flex-col gap-3 rounded-md border border-neutral-800 p-4">
+                @csrf
+                <input type="hidden" name="game_id" value="{{ $gameId }}">
+                <label class="flex flex-col gap-1.5 text-sm text-neutral-300">
+                    Why it is coming down
+                    <select name="reason" required class="{{ Ui::FIELD }}">
+                        @foreach (ReplayModeration::REASONS as $code => $label)
+                            <option value="{{ $code }}">{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                <p class="text-sm text-neutral-300">Removing deletes the replay's players, chat and analyses, takes it out of map and game totals and tells mirrors to delete its files. Nobody can send the same match again. It cannot be undone.</p>
+                <button type="submit" class="{{ Ui::button('destructive', 'base', 'self-start') }}">Yes, remove the replay</button>
+            </form>
+        </details>
     </div>
-    <p class="text-xs text-neutral-400">Removing deletes the replay's players, chat and analyses, takes it out of map and game totals and tells mirrors to delete its files. Nobody can send the same match again. It cannot be undone.</p>
 </section>
