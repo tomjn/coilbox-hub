@@ -178,6 +178,16 @@ class UnitPageTest extends TestCase
             ->assertSee('has no unit called &quot;zzz&quot;', false);
     }
 
+    public function test_a_comparison_whose_pair_cannot_be_read_says_so(): void
+    {
+        $this->fakeUnitCatalog();
+        // The pair read answers with only one of the two units, as a failed
+        // or partial read does.
+        $this->get('/games/BA/units/armcom/compare?with=armsolar')->assertOk()
+            ->assertSee('Compare Commander with Solar Collector')
+            ->assertSee('The catalogue could not be read just now. Try again in a moment.');
+    }
+
     public function test_a_comparison_of_a_hidden_or_unknown_unit_is_not_found(): void
     {
         $this->fakeTables(['game' => [self::GAME]]);

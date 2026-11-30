@@ -76,7 +76,7 @@
             {!! $picker() !!}
 
         @elseif ($mode === 'units-unread')
-            <x-ui.page-header :title="'Compare '.$unitLabel.' with '.$other['label']" :crumbs="$crumbs" />
+            <x-ui.page-header :title="'Compare '.$unitLabel.' with '.$resolved['unit']['label']" :crumbs="$crumbs" />
             <p class="text-sm text-red-400">The catalogue could not be read just now. Try again in a moment.</p>
 
         @elseif ($mode === 'units-no-release')
