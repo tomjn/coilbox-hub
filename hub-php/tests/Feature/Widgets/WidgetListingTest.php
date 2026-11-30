@@ -73,7 +73,7 @@ class WidgetListingTest extends ModerationTestCase
             ->assertSee(str_repeat('ab', 32))
             ->assertSee('href="'.self::SOURCE.'"', false)
             ->assertSee('coilbox://import?url='.rawurlencode('https://hub.test/api/v1/widgets/'.self::WIDGET), false)
-            ->assertDontSee('could not be reached');
+            ->assertDontSee('has not been able to read');
     }
 
     public function test_the_page_says_since_when_the_source_could_not_be_reached(): void
@@ -83,7 +83,7 @@ class WidgetListingTest extends ModerationTestCase
 
         $this->get('/widget/'.self::WIDGET)->assertOk()
             ->assertSee('Unit stats panel')
-            ->assertSee('The source could not be reached since')
+            ->assertSee('The hub has not been able to read the widget file since')
             ->assertSee('datetime="2026-11-25T09:30:00Z"', false);
     }
 
@@ -92,7 +92,7 @@ class WidgetListingTest extends ModerationTestCase
         $this->supabase();
         DB::table('widget')->where('id', self::WIDGET)->update(['fetch_error' => 'HTTP 500', 'fetch_error_at' => '2026-11-18 09:30:00.000000']);
 
-        $this->get('/widget/'.self::WIDGET)->assertOk()->assertDontSee('could not be reached');
+        $this->get('/widget/'.self::WIDGET)->assertOk()->assertDontSee('has not been able to read');
     }
 
     public function test_a_missing_or_removed_listing_has_no_page(): void
