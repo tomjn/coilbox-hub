@@ -133,7 +133,7 @@ class MapEditTest extends TestCase
     public function test_a_map_with_no_sources_has_no_download_button_in_the_header(): void
     {
         $this->answers['map_facts'][0]['facts']['downloads'] = [];
-        $this->get('/map/comet')->assertOk()->assertDontSee('/map/comet/download/0', false);
+        $this->get('/map/comet')->assertOk()->assertDontSee('/map/comet/download/', false);
     }
 
     public function test_an_editor_sees_the_edit_link_and_no_ownership_ask(): void
