@@ -82,5 +82,7 @@ Route::post('/moderation/engines/revoke', [EngineUploadersController::class, 're
 Route::get('/moderation/replay-seeders', [ReplaySeedersController::class, 'index']);
 Route::post('/moderation/replay-seeders/grant', [ReplaySeedersController::class, 'grant']);
 Route::post('/moderation/replay-seeders/revoke', [ReplaySeedersController::class, 'revoke']);
+Route::post('/moderation/replay-seeders/keys', [ReplaySeedersController::class, 'createKey']);
+Route::post('/moderation/replay-seeders/keys/revoke', [ReplaySeedersController::class, 'revokeKey']);
 
 Route::get('/ops', [OpsController::class, 'show']);

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Moderation;
 
+use App\Domain\Replays\AutohostKeys;
 use App\Domain\Replays\ReplaySeeders;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -75,6 +76,41 @@ class ReplaySeedersTest extends ModerationTestCase
         $this->signedIn()->post('/moderation/replay-seeders/revoke', ['user_id' => self::USER])
             ->assertSessionHas('replaySeedersState.ok', false);
         $this->assertFalse(ReplaySeeders::has(self::USER));
+    }
+
+    public function test_a_moderator_makes_a_key_shown_once_and_revokes_it(): void
+    {
+        $this->supabase();
+        ReplaySeeders::grant(self::USER, self::MODERATOR);
+
+        $key = $this->signedIn()->post('/moderation/replay-seeders/keys', ['user_id' => self::USER, 'label' => 'SF autohost 1'])
+            ->assertSessionHas('replaySeedersState.ok', true)->getSession()->get('replaySeedersState')['key'];
+        $this->assertStringStartsWith(AutohostKeys::PREFIX, $key);
+        $row = DB::table('autohost_key')->first();
+        $this->assertSame([self::USER, 'SF autohost 1', self::MODERATOR, hash('sha256', $key)], [$row->user_id, $row->label, $row->created_by, $row->key_hash]);
+
+        $this->signedIn()->get('/moderation/replay-seeders')->assertOk()->assertSee($key);
+        $this->signedIn()->get('/moderation/replay-seeders')->assertOk()
+            ->assertSeeText('SF autohost 1')->assertSeeText('Not used yet.')->assertDontSee($key);
+
+        $this->signedIn()->post('/moderation/replay-seeders/keys/revoke', ['id' => $row->id])->assertSessionHas('replaySeedersState.ok', true);
+        $this->signedIn()->post('/moderation/replay-seeders/keys/revoke', ['id' => $row->id])->assertSessionHas('replaySeedersState.ok', false);
+        $this->assertSame(0, DB::table('autohost_key')->count());
+    }
+
+    public function test_keys_need_a_grant_and_a_name_and_only_moderators_make_them(): void
+    {
+        $this->supabase();
+        $this->signedIn()->post('/moderation/replay-seeders/keys', ['user_id' => self::USER, 'label' => 'host'])
+            ->assertSessionHas('replaySeedersState.ok', false);
+        ReplaySeeders::grant(self::USER, self::MODERATOR);
+        $this->signedIn()->post('/moderation/replay-seeders/keys', ['user_id' => self::USER, 'label' => ' '])
+            ->assertSessionHas('replaySeedersState.ok', false);
+        $this->assertSame(0, DB::table('autohost_key')->count());
+
+        $this->supabase(moderator: false);
+        $this->signedIn()->post('/moderation/replay-seeders/keys', ['user_id' => self::USER, 'label' => 'host']);
+        $this->assertSame(0, DB::table('autohost_key')->count());
     }
 
     public function test_profile_says_whether_the_caller_can_seed_replays(): void

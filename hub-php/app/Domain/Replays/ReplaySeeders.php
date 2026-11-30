@@ -29,10 +29,16 @@ final class ReplaySeeders
         }
     }
 
-    /** False when the user held no grant. */
+    /** False when the user held no grant. Their autohost keys go with it. */
     public static function revoke(string $userId): bool
     {
-        return DB::table('replay_seeder')->where('user_id', $userId)->delete() > 0;
+        // The grant goes first, so a key made meanwhile finds no grant to attach to.
+        return DB::transaction(function () use ($userId) {
+            $held = DB::table('replay_seeder')->where('user_id', $userId)->delete() > 0;
+            AutohostKeys::revokeAllFor($userId);
+
+            return $held;
+        });
     }
 
     /** @return list<array{user_id: string, granted_by: string, granted_at: string}> */

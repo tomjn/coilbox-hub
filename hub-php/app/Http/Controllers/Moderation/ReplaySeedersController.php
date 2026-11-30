@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Moderation;
 use App\Auth\HubSession;
 use App\Domain\Moderation\Access;
 use App\Domain\Moderation\Accounts;
+use App\Domain\Replays\AutohostKeys;
 use App\Domain\Replays\ReplaySeeders;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -26,14 +27,17 @@ class ReplaySeedersController extends ModerationController
         $found = $term === '' ? null : Accounts::fetch($supabase, $term, 0);
 
         $grants = ReplaySeeders::all();
+        $keys = AutohostKeys::all();
         $ids = array_values(array_unique(array_merge(
             array_column($grants, 'user_id'),
             array_column($grants, 'granted_by'),
+            array_column($keys, 'created_by'),
         )));
         $names = $ids === [] ? [] : DB::table('profile')->whereIn('user_id', $ids)->pluck('display_name', 'user_id')->all();
 
         return view('moderation.replay-seeders', [
             'grants' => $grants,
+            'keys' => collect($keys)->groupBy('user_id')->map->all()->all(),
             'names' => $names,
             'term' => $term,
             'found' => $found,
@@ -66,6 +70,38 @@ class ReplaySeedersController extends ModerationController
         $state = ReplaySeeders::revoke(trim((string) $request->input('user_id', '')))
             ? ['ok' => true, 'message' => 'That account can no longer send replays of matches it was not in. Replays it already sent stay listed.']
             : ['ok' => false, 'message' => 'That account had no grant.'];
+
+        return redirect()->back(fallback: '/moderation/replay-seeders')->with('replaySeedersState', $state);
+    }
+
+    /** A key for an autohost to send replays as a seeder (#751). It is shown once. */
+    public function createKey(Request $request): RedirectResponse
+    {
+        if (Access::moderatorClient() === null) {
+            return $this->back('/moderation/replay-seeders');
+        }
+        $userId = trim((string) $request->input('user_id', ''));
+        $label = trim((string) $request->input('label', ''));
+        if ($label === '' || mb_strlen($label) > 100) {
+            $state = ['ok' => false, 'message' => 'Name the autohost in 1 to 100 characters.'];
+        } else {
+            $key = AutohostKeys::create($userId, $label, (string) HubSession::userId());
+            $state = $key === null
+                ? ['ok' => false, 'message' => 'Only an account with the grant can have autohost keys.']
+                : ['ok' => true, 'message' => 'Copy the key for "'.$label.'" now. The hub will not show it again.', 'key' => $key];
+        }
+
+        return redirect()->back(fallback: '/moderation/replay-seeders')->with('replaySeedersState', $state);
+    }
+
+    public function revokeKey(Request $request): RedirectResponse
+    {
+        if (Access::moderatorClient() === null) {
+            return $this->back('/moderation/replay-seeders');
+        }
+        $state = AutohostKeys::revoke(trim((string) $request->input('id', '')))
+            ? ['ok' => true, 'message' => 'That autohost key no longer works. Replays it already sent stay listed.']
+            : ['ok' => false, 'message' => 'That key was already revoked.'];
 
         return redirect()->back(fallback: '/moderation/replay-seeders')->with('replaySeedersState', $state);
     }

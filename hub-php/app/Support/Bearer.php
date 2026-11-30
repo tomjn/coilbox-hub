@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Auth\AuthUsers;
 use App\Auth\HubAccounts;
 use App\Auth\HubTokens;
+use App\Domain\Replays\AutohostKeys;
 use App\Supabase\Client;
 use App\Supabase\Local\Profiles;
 use App\Supabase\Supabase;
@@ -23,11 +24,15 @@ use Illuminate\Http\Request;
  */
 final class Bearer
 {
-    /** @param array<string, mixed> $user */
+    /**
+     * @param  array<string, mixed>  $user
+     * @param  object{id: string, user_id: string, label: string}|null  $autohost  the autohost key the caller used, if any
+     */
     private function __construct(
         public readonly array $user,
         public readonly string $userId,
         public readonly Client $client,
+        public readonly ?object $autohost = null,
     ) {}
 
     public static function token(Request $request): ?string
@@ -41,12 +46,27 @@ final class Bearer
         return $token === '' ? null : $token;
     }
 
-    /** The caller, or the 401 the Next app answered with. */
-    public static function authenticate(Request $request): self|JsonResponse
+    /**
+     * The caller, or the 401 the Next app answered with. An autohost key
+     * (#751) is taken only where `$autohost` says the route allows one.
+     */
+    public static function authenticate(Request $request, bool $autohost = false): self|JsonResponse
     {
         $token = self::token($request);
         if ($token === null) {
             return Api::error('Send an access token as "Authorization: Bearer <token>".', 401);
+        }
+        if (AutohostKeys::isKey($token)) {
+            if (! $autohost) {
+                return Api::error('An autohost key can only send replays.', 401);
+            }
+            $key = AutohostKeys::use($token);
+            $user = $key === null ? null : HubAccounts::user($key->user_id);
+            if ($user === null) {
+                return Api::error('That autohost key is not valid. Ask a moderator for a new one.', 401);
+            }
+
+            return new self($user, $key->user_id, Supabase::forUser($key->user_id, 'aal1'), $key);
         }
         // The hub's own tokens (#602, part 3c). Supabase's still work until
         // they expire, and from copies of Coilbox that sign in with Supabase.
