@@ -2,7 +2,9 @@
 
 namespace App\Domain\Games;
 
+use App\Domain\Assets\Asset;
 use App\Domain\Assets\AssetResolver;
+use App\Domain\Assets\UnitArt;
 use App\Supabase\Supabase;
 use App\Supabase\SupabaseException;
 use App\Support\HubCache;
@@ -268,6 +270,46 @@ final class Cached
                 fn (string $name) => ['unit_name' => $name, 'full_name' => null, 'faction_key' => null],
                 $unitNames,
             ));
+        });
+    }
+
+    /**
+     * The approved angled render of each named unit, by game and unit name,
+     * in one batched read. A unit with no render of its own is left out,
+     * rather than standing in its buildpic.
+     *
+     * @param  array<string, list<string>>  $unitsByGame
+     * @return array<string, array<string, array{url: string, width: int, height: int}>>
+     */
+    public static function angledRenders(array $unitsByGame): array
+    {
+        $unitsByGame = array_filter($unitsByGame);
+        if ($unitsByGame === []) {
+            return [];
+        }
+
+        return self::remember('games:renders:v1:'.sha1(json_encode($unitsByGame)), [HubCache::GAMES, HubCache::ASSETS], function () use ($unitsByGame) {
+            if (! Supabase::readable()) {
+                return [];
+            }
+            $variant = Asset::unitRenderVariantPrefix().UnitArt::ANGLE;
+            $identities = [];
+            foreach ($unitsByGame as $game => $names) {
+                foreach ($names as $name) {
+                    $identities[] = AssetResolver::unit((string) $game, $name, $variant);
+                }
+            }
+            $held = AssetResolver::fetchHeldAssets(Supabase::anon(), $identities);
+
+            $renders = [];
+            foreach ($identities as $identity) {
+                $picture = AssetResolver::resolveAsset($identity, $held);
+                if ($picture['from'] !== 'placeholder' && ! $picture['substituted']) {
+                    $renders[$identity['game']][$identity['unitName']] = ['url' => $picture['url'], 'width' => (int) $picture['width'], 'height' => (int) $picture['height']];
+                }
+            }
+
+            return $renders;
         });
     }
 

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Games;
 
 use App\Domain\Downloads\Downloads;
 use App\Domain\Games\Cached;
+use App\Domain\Games\CardArt;
 use App\Domain\Games\GameArt;
 use App\Domain\Games\Js;
 use App\Domain\Games\Labels;
@@ -32,6 +33,7 @@ class GamesController extends Controller
             'error' => $listing['error'],
             'rows' => $rows,
             'sides' => $sides,
+            'art' => CardArt::forGames($rows, $sides),
             'featured' => $featured,
             'rest' => array_slice($rows, count($featured)),
         ]);
