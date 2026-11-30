@@ -1,11 +1,15 @@
 @php
     use App\Support\Nav;
-    $nav = Nav::current();
+    // `plain` is for the server error pages. They draw no account links, which
+    // read the session and the database that may be what failed.
+    $plain = $plain ?? false;
+    $nav = $plain ? null : Nav::current();
     // On a narrow screen the label sits under the icon and the link is at least
     // 44 pixels square. Below the lg width, or xl with the moderation link, the
     // sections take a row of their own, because they do not fit beside the logo.
     $navItem = 'flex min-h-11 min-w-11 flex-col items-center justify-center gap-0.5 rounded-md px-2 py-1.5 transition-colors hover:text-brand active:bg-neutral-900 active:text-brand sm:min-h-0 sm:min-w-0 sm:flex-row sm:gap-2 sm:whitespace-nowrap sm:px-3 sm:font-medium lg:px-2 xl:px-3';
-    $navCurrent = 'text-brand';
+    // A background as well as the colour, so the current section does not rely on colour alone.
+    $navCurrent = 'bg-white/5 text-brand';
     $sections = [
         ['href' => '/gallery', 'icon' => 'gallery', 'label' => 'Gallery'],
         ['href' => '/maps', 'icon' => 'maps', 'label' => 'Maps'],
@@ -38,12 +42,12 @@
 </head>
 <body class="min-h-full flex flex-col">
     <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-neutral-100 focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-neutral-900">Skip to content</a>
-    <header class="flex flex-wrap items-center gap-y-2 px-6 py-4 md:px-8 lg:gap-3 lg:not-has-[[data-moderator]]:flex-nowrap xl:flex-nowrap">
+    <header class="flex flex-wrap items-center gap-y-2 border-b border-neutral-800 px-6 py-4 md:px-8 lg:gap-3 lg:not-has-[[data-moderator]]:flex-nowrap xl:flex-nowrap">
         <a href="/" class="mr-auto flex items-center gap-2 text-base font-semibold text-nav transition-colors hover:text-white active:text-white">
             <x-coil-logo class="w-6" />
             Coilbox Hub
         </a>
-        <nav class="order-3 -mx-6 grid w-[calc(100%+3rem)] grid-cols-3 gap-y-1 text-[11px] text-nav has-[[data-moderator]]:grid-cols-4 min-[375px]:grid-cols-6 min-[430px]:has-[[data-moderator]]:grid-cols-7 max-sm:*:px-0 sm:mx-0 sm:flex sm:w-full sm:flex-wrap sm:items-center sm:justify-center sm:gap-0 sm:text-sm lg:flex-nowrap lg:not-has-[[data-moderator]]:order-none lg:not-has-[[data-moderator]]:w-auto xl:order-none xl:w-auto">
+        <nav aria-label="Sections" class="order-3 -mx-6 grid w-[calc(100%+3rem)] grid-cols-3 gap-y-1 px-2 text-[11px] text-nav has-[[data-moderator]]:grid-cols-4 min-[375px]:grid-cols-6 min-[430px]:has-[[data-moderator]]:grid-cols-7 max-sm:*:px-0 sm:mx-0 sm:flex sm:px-0sm:w-full sm:flex-wrap sm:items-center sm:justify-center sm:gap-0 sm:text-sm lg:flex-nowrap lg:not-has-[[data-moderator]]:order-none lg:not-has-[[data-moderator]]:w-auto xl:order-none xl:w-auto">
             @foreach ($sections as $section)
                 @php $current = $path === $section['href'] || str_starts_with($path, $section['href'].'/'); @endphp
                 <a href="{{ $section['href'] }}" class="{{ $navItem }} {{ $current ? $navCurrent : '' }}" @if ($current) aria-current="page" @endif>
@@ -57,7 +61,7 @@
                 <x-icon name="download" class="w-4" />
                 <span>Get Coilbox</span>
             </a>
-            @if (Nav::moderates())
+            @if (! $plain && Nav::moderates())
                 @php $current = str_starts_with($path, '/moderation'); @endphp
                 <a href="/moderation" class="{{ $navItem }} {{ $current ? $navCurrent : '' }}" data-moderator>
                     <x-icon name="moderation" class="w-4" />
@@ -69,7 +73,7 @@
             @if ($nav)
                 <a href="/account" class="{{ $navItem }}">
                     <x-icon name="account" class="w-4" />
-                    <span class="block max-w-20 truncate sm:max-w-32">{{ $nav['name'] ?? 'Your account' }}</span>
+                    <span class="block max-w-20 truncate sm:max-w-32 xl:max-w-48">{{ $nav['name'] ?? 'Your account' }}</span>
                 </a>
                 <form action="/auth/signout" method="post">
                     @csrf
@@ -78,7 +82,7 @@
                         <span>Sign out</span>
                     </button>
                 </form>
-            @else
+            @elseif (! $plain)
                 <form action="/auth/signin" method="post">
                     @csrf
                     <button type="submit" class="{{ $navItem }}">
@@ -90,7 +94,7 @@
         </div>
     </header>
     @yield('content')
-    <footer class="flex flex-wrap gap-x-6 px-6 py-6 text-sm text-neutral-400">
+    <footer class="flex flex-wrap gap-x-6 border-t border-neutral-800 px-6 py-6 text-sm text-neutral-400 md:px-8">
         <a href="/developers" class="py-2 transition-colors hover:text-white active:text-white">API</a>
         <a href="/feed.xml" class="py-2 transition-colors hover:text-white active:text-white">Atom feed</a>
         <a href="/privacy" class="py-2 transition-colors hover:text-white active:text-white">Privacy</a>
