@@ -152,7 +152,9 @@ class ReplayListTest extends ModerationTestCase
         $this->assertMatchesRegularExpression('#<p data-result[^>]*>Team 1 won</p>#', $html);
         $this->assertSame(2, substr_count($html, 'data-winner'));
         $this->assertStringNotContainsString('Winner', $html);
-        $this->assertStringContainsString('[data-result]', (string) file_get_contents(resource_path('css/app.css')));
+        $css = (string) file_get_contents(resource_path('css/app.css'));
+        $this->assertStringContainsString("[data-result] {\n    display: none;\n}", $css);
+        $this->assertStringContainsString("body:has(#replays-show-results:checked) [data-result] {\n    display: block;\n}", $css);
     }
 
     public function test_a_start_unit_with_no_faction_is_shown_by_the_catalogues_name_for_it(): void
@@ -188,7 +190,8 @@ class ReplayListTest extends ModerationTestCase
         $this->assertSame([self::SF], $this->listed('?format=1v1'));
         $this->assertSame([self::BAR], $this->listed('?format=teams'));
         $this->assertSame([], $this->listed('?format=ffa'));
-        $this->get('/replays?format=teams')->assertSee('href="/replays?format=teams"', false);
+        $this->get('/replays?format=teams')->assertSee('<a aria-current="true" class="', false);
+        $this->assertMatchesRegularExpression('#<a aria-current="true" class="[^"]*" href="/replays\?format=teams">Teams</a>#', $this->get('/replays?format=teams')->getContent());
 
         // Every one of the six players on a team of their own is a free for all.
         foreach (DB::table('replay_player')->where('game_id', self::BAR)->where('kind', 'player')->pluck('number') as $ally => $number) {

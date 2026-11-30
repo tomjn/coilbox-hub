@@ -8,14 +8,12 @@
 @props(['replay', 'map' => null])
 @use('App\Domain\Maps\Js')
 @use('App\Domain\Replays\ReplayList')
+@use('App\Domain\Replays\ReplayPage')
 @php
     $href = '/replays/'.$replay['game_id'];
     $picture = $map['picture'] ?? ReplayList::placeholder($replay['map']);
     $title = $map['title'] ?? $replay['map'];
-    $seconds = $replay['duration'];
-    $length = $seconds >= 3600
-        ? sprintf('%d:%02d:%02d', intdiv($seconds, 3600), intdiv($seconds, 60) % 60, $seconds % 60)
-        : sprintf('%d:%02d', intdiv($seconds, 60), $seconds % 60);
+    $length = ReplayPage::duration($replay['duration']);
     $bots = match ($replay['bots']) { 0 => null, 1 => '1 bot', default => $replay['bots'].' bots' };
     $label = fn (array $side) => $side['number'] === null ? 'No team' : 'Team '.$side['number'];
     $won = collect($replay['sides'])->where('won', true)->map($label)->join(', ', ' and ');

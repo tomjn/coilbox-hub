@@ -156,7 +156,8 @@ body {
 body:has(#replays-show-results:checked) [data-result] {
     display: block;
 }
-body:has(#replays-show-results:checked) span[data-winner] {
+body:has(#replays-show-results:checked) span[data-winner],
+body:has(#replays-show-results:checked) div[data-winner] li > span:first-child {
     @apply text-amber-400;
 }
 body:has(#replays-show-results:checked) div[data-winner] {
