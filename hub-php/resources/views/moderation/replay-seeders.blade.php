@@ -48,7 +48,7 @@
                                 <p class="text-neutral-400">An autohost, such as a SPADS server, uses a key to send every finished match it hosts as {{ $name }}. Revoking the grant revokes its keys.</p>
                                 @foreach ($keys[$g['user_id']] ?? [] as $k)
                                     <div class="flex flex-wrap items-center justify-between gap-3">
-                                        <span class="text-neutral-200">{{ $k['label'] }}</span>
+                                        <span class="break-all text-neutral-200">{{ $k['label'] }}</span>
                                         <span class="text-neutral-400">
                                             Made <x-ui.date-time :value="$k['created_at']" /> by {{ ($names[$k['created_by']] ?? '') ?: $k['created_by'] }}.
                                             @if ($k['last_used_at'])

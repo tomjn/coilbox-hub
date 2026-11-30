@@ -52,7 +52,13 @@ final class ReplayUploads
             return DB::transaction(fn () => self::begin($auth->userId, $request, $seeded, $keys), 3);
         } catch (UniqueConstraintViolationException) {
             // Another sender reserved the match between the check and the insert.
-            return self::fail(409, 'Someone else is sending this match just now. Try again later.', 'uploading');
+            $until = DB::table('replay')->where('game_id', $request['game_id'])->value('reserved_until');
+
+            return ['status' => 409, 'body' => [
+                'error' => 'Someone else is sending this match just now. Try again later.',
+                'reason' => 'uploading',
+                'reserved_until' => $until === null ? null : self::epoch((string) $until),
+            ]];
         }
     }
 

@@ -24,16 +24,19 @@ final class AutohostKeys
     /** The new key, shown once, or null when the account has no seeding grant. */
     public static function create(string $userId, string $label, string $createdBy): ?string
     {
-        if (! ReplaySeeders::has($userId)) {
-            return null;
-        }
-        $key = self::PREFIX.Str::random(40);
-        DB::table('autohost_key')->insert([
-            'id' => (string) Str::uuid(), 'user_id' => $userId, 'label' => $label,
-            'key_hash' => hash('sha256', $key), 'created_by' => $createdBy, 'created_at' => Values::now(),
-        ]);
+        // Locks the grant, so a revoke cannot land between the check and the insert.
+        return DB::transaction(function () use ($userId, $label, $createdBy) {
+            if (DB::table('replay_seeder')->where('user_id', $userId)->lockForUpdate()->doesntExist()) {
+                return null;
+            }
+            $key = self::PREFIX.Str::random(40);
+            DB::table('autohost_key')->insert([
+                'id' => (string) Str::uuid(), 'user_id' => $userId, 'label' => $label,
+                'key_hash' => hash('sha256', $key), 'created_by' => $createdBy, 'created_at' => Values::now(),
+            ]);
 
-        return $key;
+            return $key;
+        });
     }
 
     /** False when there was no such key. */
