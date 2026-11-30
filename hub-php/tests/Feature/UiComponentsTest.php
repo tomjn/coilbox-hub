@@ -33,6 +33,26 @@ class UiComponentsTest extends TestCase
         $this->assertStringContainsString('>Replays</h1>', $html);
     }
 
+    public function test_a_crumb_that_leaves_the_hub_is_not_a_link(): void
+    {
+        $crumbs = [
+            ['label' => 'Root path', 'href' => '/games'],
+            ['label' => 'Own host', 'href' => 'http://localhost/maps'],
+            ['label' => 'Other host', 'href' => 'https://evil.example/'],
+            ['label' => 'Protocol relative', 'href' => '//evil.example/'],
+            ['label' => 'Backslash', 'href' => '/\\evil.example/'],
+            ['label' => 'Script', 'href' => 'javascript:alert(1)'],
+            ['label' => 'Current page'],
+        ];
+        $html = Blade::render('<x-ui.breadcrumb :crumbs="$crumbs" />', ['crumbs' => $crumbs]);
+
+        $this->assertStringContainsString('href="/games"', $html);
+        $this->assertStringContainsString('href="http://localhost/maps"', $html);
+        $this->assertStringNotContainsString('evil.example', $html);
+        $this->assertStringNotContainsString('javascript:', $html);
+        $this->assertMatchesRegularExpression('#<span title="Other host"[^>]*>Other host</span>#', $html);
+    }
+
     public function test_the_games_breadcrumb_is_the_shared_one(): void
     {
         $html = Blade::render('<x-games.breadcrumb :crumbs="[[\'label\' => \'Games\', \'href\' => \'/games\'], [\'label\' => \'Test game\']]" />');
