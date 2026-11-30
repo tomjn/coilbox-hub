@@ -31,16 +31,21 @@ final class Stats
 
     /**
      * The name a stat is printed under. An unknown key reads as words, so
-     * `energyMake` and `energy_make` both print as "Energy make".
+     * `energyMake` and `energy_make` both print as "Energy make". A word in
+     * capitals stays in capitals, so `maxHP` prints as "Max HP".
      */
     public static function statLabel(string $key): string
     {
         if (isset(self::KNOWN[$key])) {
             return self::KNOWN[$key];
         }
-        $words = trim(strtolower((string) preg_replace(['/([a-z0-9])([A-Z])/', '/[_\s]+/'], ['$1 $2', ' '], $key)));
+        $spaced = (string) preg_replace(['/([a-z0-9])([A-Z])/', '/([A-Z]+)([A-Z][a-z])/', '/[_\s]+/'], ['$1 $2', '$1 $2', ' '], $key);
+        $words = array_map(
+            fn (string $word) => strlen($word) > 1 && ctype_upper($word) ? $word : strtolower($word),
+            array_values(array_filter(explode(' ', $spaced), fn (string $word) => $word !== '')),
+        );
 
-        return $words === '' ? $key : ucfirst($words);
+        return $words === [] ? $key : ucfirst(implode(' ', $words));
     }
 
     /**
@@ -76,14 +81,18 @@ final class Stats
      * One value as a cell prints it. Absent stays absent, as a dash, because
      * zero would claim the unit cannot take a hit. Numbers carry thousands
      * separators, a flag reads as yes or no, and structures print as compact
-     * JSON.
+     * JSON. A number or flag the catalog holds as a string prints the same as
+     * the real one, so two values {@see statValueChanged()} calls the same
+     * always look the same.
      */
     public static function formatStatValue(mixed $value): string
     {
+        $plain = self::plain($value);
+
         return match (true) {
-            is_int($value), is_float($value) => self::grouped(Js::number($value)),
-            is_bool($value) => $value ? 'Yes' : 'No',
-            default => self::plain($value),
+            is_bool($value), $plain === 'true', $plain === 'false' => $plain === 'true' ? 'Yes' : 'No',
+            is_int($value), is_float($value), is_string($value) => self::grouped($plain),
+            default => $plain,
         };
     }
 
@@ -110,9 +119,15 @@ final class Stats
         if ($delta == 0) {
             return null;
         }
-        // Rounded to the shortest digits that read back, so 0.1 + 0.2 does not
-        // print a tail of noise.
-        $delta = (float) sprintf('%.12g', $delta);
+        // Whole numbers subtract exactly. Otherwise round to the most decimal
+        // places either side was written with, so 0.3 - 0.1 prints 0.2 and not
+        // a tail of float noise, and no real digit is lost.
+        if (is_float($delta)) {
+            $places = max(self::places($left), self::places($right));
+            if ($places !== null) {
+                $delta = round($delta, $places);
+            }
+        }
 
         return ($delta > 0 ? '+' : '-').self::grouped(Js::number(abs($delta)));
     }
@@ -157,7 +172,9 @@ final class Stats
             }
         }
 
-        return $value;
+        // Records with no fields at all would draw a table with no columns, so
+        // they keep their JSON.
+        return self::tabularColumns($value) === [] ? null : $value;
     }
 
     /**
@@ -181,6 +198,21 @@ final class Stats
         return $columns;
     }
 
+    /**
+     * How many decimal places a number is written with, or null when it is
+     * written with an exponent and the count would mean nothing.
+     */
+    private static function places(int|float|string $value): ?int
+    {
+        $written = is_string($value) ? trim($value) : Js::number($value);
+        if (str_contains(strtolower($written), 'e')) {
+            return null;
+        }
+        $point = strpos($written, '.');
+
+        return $point === false ? 0 : strlen($written) - $point - 1;
+    }
+
     /** A value as the catalog holds it, for telling two apart. */
     private static function plain(mixed $value): string
     {
@@ -193,10 +225,13 @@ final class Stats
         };
     }
 
-    /** "75000" as "75,000". Exponent forms such as "1e+21" stay as they are. */
+    /**
+     * "75000" as "75,000". Exponent forms such as "1e+21", and text that only
+     * looks like a number such as "0123", stay as they are.
+     */
     private static function grouped(string $number): string
     {
-        if (! preg_match('/^(-?)(\d+)(\.\d+)?$/', $number, $parts)) {
+        if (! preg_match('/^(-?)(0|[1-9]\d*)(\.\d+)?$/', $number, $parts)) {
             return $number;
         }
 

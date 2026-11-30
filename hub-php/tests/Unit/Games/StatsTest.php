@@ -31,6 +31,8 @@ class StatsTest extends TestCase
         $this->assertSame('Range', Stats::statLabel('range'));
         $this->assertSame('Health', Stats::statLabel('health'));
         $this->assertSame('_', Stats::statLabel('_'));
+        $this->assertSame('Max HP', Stats::statLabel('maxHP'));
+        $this->assertSame('HP regen', Stats::statLabel('HPRegen'));
     }
 
     public function test_absent_stays_absent_and_structures_arrive_as_data(): void
@@ -61,6 +63,9 @@ class StatsTest extends TestCase
         $this->assertNull(Stats::tabularStatRows(['BeamLaser', 'DGun']));
         $this->assertNull(Stats::tabularStatRows([]));
         $this->assertNull(Stats::tabularStatRows([['ok' => true], 'not a record']));
+        // Records with no fields would draw a table with no columns.
+        $this->assertNull(Stats::tabularStatRows([[], []]));
+        $this->assertSame('[[],[]]', Stats::formatStatValue([[], []]));
     }
 
     public function test_columns_come_back_in_first_appearance_order_and_every_column_survives(): void
@@ -106,6 +111,18 @@ class StatsTest extends TestCase
         $this->assertSame('[{"range":2}]', $different[0]['right']);
     }
 
+    public function test_a_number_or_flag_held_as_a_string_prints_as_the_real_one(): void
+    {
+        $this->assertSame('4,500', Stats::formatStatValue('4500'));
+        $this->assertSame('Yes', Stats::formatStatValue('true'));
+        $this->assertSame('No', Stats::formatStatValue('false'));
+        $this->assertSame('0123', Stats::formatStatValue('0123'));
+        $this->assertSame('BeamLaser', Stats::formatStatValue('BeamLaser'));
+
+        $rows = Stats::compareStatRows(['health' => 4500, 'builder' => true], ['health' => '4500', 'builder' => 'true']);
+        $this->assertSame([[false, '4,500', '4,500'], [false, 'Yes', 'Yes']], array_map(fn ($row) => [$row['changed'], $row['left'], $row['right']], $rows));
+    }
+
     public function test_a_number_against_the_same_digits_as_a_string_is_not_marked_different(): void
     {
         $this->assertFalse(Stats::compareStatRows(['health' => 10], ['health' => '10'])[0]['changed']);
@@ -118,6 +135,9 @@ class StatsTest extends TestCase
         $this->assertSame('+3', Stats::statDelta(15006, 15009));
         $this->assertSame('-1,500', Stats::statDelta(2000, 500));
         $this->assertSame('+0.2', Stats::statDelta(0.1, 0.3));
+        $this->assertSame('+0.15', Stats::statDelta('0.15', 0.3));
+        $this->assertSame('+1,234,567,890,123', Stats::statDelta(0, 1234567890123));
+        $this->assertSame('+1,234,567,890.125', Stats::statDelta(0.5, 1234567890.625));
         $this->assertSame('+5', Stats::statDelta('10', 15));
         $this->assertNull(Stats::statDelta(5, 5));
         $this->assertNull(Stats::statDelta(null, 5));
