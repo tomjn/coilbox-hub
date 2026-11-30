@@ -47,18 +47,16 @@ final class ReplayUploads
             return self::fail(503, 'Uploads are not set up on this hub yet.', 'not_configured');
         }
 
-        try {
-            // Two senders racing for a new match can deadlock on MariaDB. The retry then finds the winner's row.
-            return DB::transaction(fn () => self::begin($auth->userId, $request, $seeded, $keys), 3);
-        } catch (UniqueConstraintViolationException) {
-            // Another sender reserved the match between the check and the insert.
-            $until = DB::table('replay')->where('game_id', $request['game_id'])->value('reserved_until');
-
-            return ['status' => 409, 'body' => [
-                'error' => 'Someone else is sending this match just now. Try again later.',
-                'reason' => 'uploading',
-                'reserved_until' => $until === null ? null : self::epoch((string) $until),
-            ]];
+        // Two senders racing for a new match can deadlock on MariaDB, or the loser's insert can hit the
+        // winner's row. Either way a second try finds that row and answers as for any held match.
+        for ($try = 1; ; $try++) {
+            try {
+                return DB::transaction(fn () => self::begin($auth->userId, $request, $seeded, $keys), 3);
+            } catch (UniqueConstraintViolationException) {
+                if ($try === 2) {
+                    return self::fail(409, 'Someone else is sending this match just now. Try again later.', 'uploading');
+                }
+            }
         }
     }
 
