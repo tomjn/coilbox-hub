@@ -23,6 +23,8 @@ class AutohostReplayTest extends ModerationTestCase
 
     private const SHA = '77ab12c4d0e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d2e1f0a9b8c7d6e5f4a3';
 
+    private const MF = '4c6cd26ab1dba4f017aa9248910cc3e0';
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -165,9 +167,26 @@ class AutohostReplayTest extends ModerationTestCase
         return array_column($built['units'], 'name', 'unit_def_id');
     }
 
+    /** @return list<string> the catalogue names `sfRelease` gives the units the fixture's faction picks name */
+    private static function sfPickedNames(): array
+    {
+        $replay = (new ReplayReader)->read(base_path('tests/Fixtures/replays/sf-tumult.sdfz'));
+        $names = [];
+        foreach ($replay->stream->luaMessagesOf('faction_pick') as $message) {
+            if ($message->value?->unitDefId !== null) {
+                $names[] = sprintf('U%03d', $message->value->unitDefId);
+            }
+        }
+
+        return array_values(array_unique($names));
+    }
+
     public function test_another_game_s_units_are_named_by_sorted_order_from_a_full_release(): void
     {
-        $this->sfRelease(140, true);
+        // Upper case start units, as a game may list them. The engine's names are lower case.
+        $picked = self::sfPickedNames();
+        $this->assertNotSame([], $picked);
+        $this->sfRelease(140, true, $picked);
 
         $built = FileSummary::of((new ReplayReader)->read(base_path('tests/Fixtures/replays/sf-tumult.sdfz')));
         $units = array_column($built['units'], null, 'unit_def_id');
@@ -180,14 +199,21 @@ class AutohostReplayTest extends ModerationTestCase
 
     public function test_another_game_s_units_stay_unnamed_when_the_catalogue_cannot_be_trusted(): void
     {
-        $this->sfRelease(140, false);
+        $this->sfRelease(140, true);
+        $this->assertSame([], self::sfNames(), 'a game with no start units to check picks against');
+
+        DB::table('game_unit_revision')->delete();
+        DB::table('game_unit')->delete();
+        DB::table('game_version')->delete();
+        DB::table('game')->delete();
+        $this->sfRelease(140, false, self::sfPickedNames());
         $this->assertSame([], self::sfNames(), 'a release not reported in full');
 
         DB::table('game_unit_revision')->delete();
         DB::table('game_unit')->delete();
         DB::table('game_version')->delete();
         DB::table('game')->delete();
-        $this->sfRelease(100, true);
+        $this->sfRelease(100, true, self::sfPickedNames());
         $this->assertSame([], self::sfNames(), 'fewer units than the highest id');
     }
 
@@ -215,12 +241,14 @@ class AutohostReplayTest extends ModerationTestCase
 
     public function test_a_replay_sent_with_no_summary_is_still_refused_when_unfinished(): void
     {
-        $this->uploaded(self::BAR, 'mf-valles', [], 'SF autohost 1');
+        $this->uploaded(self::MF, 'mf-valles', [], 'SF autohost 1');
         DB::table('replay')->update(['summary' => null]);
 
-        $this->check(self::BAR);
+        $this->check(self::MF);
 
-        $this->assertDatabaseMissing('replay', ['game_id' => self::BAR]);
-        $this->assertNull(DB::table('replay_refusal')->value('summary'));
+        $this->assertDatabaseMissing('replay', ['game_id' => self::MF]);
+        $refusal = DB::table('replay_refusal')->first();
+        $this->assertSame('no_game_over', $refusal->reason);
+        $this->assertNull($refusal->summary);
     }
 }

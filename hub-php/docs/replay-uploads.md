@@ -166,11 +166,11 @@ A refused replay is removed from the mirrors and its game id can be sent again. 
 
 ### Summaries from the file
 
-For a replay an autohost sent without a summary, the check skips the comparison and the sender's name. Every other check still applies. The hub then stores a summary in the shape below, worked out from the file the same way the comparison reads it, so a match is stored the same whoever sent it. Two parts differ from Coilbox's:
+For a replay an autohost sent without a summary, the check skips the comparison and the sender's name. Every other check still applies. The hub then stores a summary in the shape below, worked out from the file the same way the comparison reads it, so a match is stored the same whoever sent it. Its `units` differ from Coilbox's, and do not always keep the rule that every `unit_def_id` in `build_orders` is listed:
 
-- `units` lists every unit the build orders name, and the start units that faction picks name. `category` is always `null`.
-- Unit names for Beyond All Reason come from the replay's unit list. For another game they come from the catalogue, when it has the exact release in full. The engine numbers units from 1 in sorted order of their internal names, so unit `n` is the release's `n`th name in byte order. The hub does not use the catalogue's names when it lists fewer units than the replay's highest unit id, or when a faction pick would name a unit that is not one of the game's start units. Those two cases mean the catalogue's list is not the engine's. `display_name`, `metal`, `energy` and `build_time` come from the release's facts in the catalogue, or the game's latest facts, and are `null` or `0` when it has none.
-- With no names, `units` is empty, and the replay page shows unit numbers in the build orders.
+- `units` lists every unit the build orders name, and the start units that faction picks name, when the hub can name them. `category` is always `null`.
+- Unit names for Beyond All Reason come from the replay's unit list. For another game they come from the catalogue, when it has the exact release in full. The engine numbers units from 1 in sorted order of their internal names, so unit `n` is the release's `n`th name in byte order. The hub does not use the catalogue's names when it lists fewer units than the replay's highest unit id, or when a faction pick would name a unit that is not one of the game's start units. Those two cases mean the catalogue's list is not the engine's. Nor does it when the replay has faction picks and the game lists no start units, since nothing can confirm the names. `display_name`, `metal`, `energy` and `build_time` come from the release's facts in the catalogue, or the game's latest facts, and are `null` or `0` when it has none.
+- With no names, `units` is empty while `build_orders` still holds every order, and the replay page shows unit numbers in the build orders.
 
 Once a replay is listed, anybody signed in can send an analysis run for it, as [replay-analyses.md](replay-analyses.md) says. Once an analysis has passed, anybody signed in can send the replay's [track](#tracks).
 

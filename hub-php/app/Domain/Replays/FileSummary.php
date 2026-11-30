@@ -178,7 +178,7 @@ final class FileSummary
     /**
      * A faction pick names a start unit. When the release's names put a pick
      * on any other unit, the catalogue's list is not the engine's, so none of
-     * its names can be trusted.
+     * its names can be trusted. Nor can they when the game lists no start units.
      *
      * @param  array{game_id: string, version: string, full: bool}  $release
      * @param  list<string>  $names
@@ -189,12 +189,14 @@ final class FileSummary
         if ($picked === []) {
             return true;
         }
+        // With no start units to check against, the names cannot be confirmed.
         $starts = json_decode((string) DB::table('game')->where('id', $release['game_id'])->value('start_units'), true);
         if (! is_array($starts) || $starts === []) {
-            return true;
+            return false;
         }
+        $starts = array_map(fn ($s) => strtolower((string) $s), $starts);
         foreach ($picked as $id) {
-            if (! in_array($names[$id - 1] ?? null, $starts, true)) {
+            if (! in_array(strtolower($names[$id - 1] ?? ''), $starts, true)) {
                 return false;
             }
         }
