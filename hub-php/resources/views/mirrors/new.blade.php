@@ -37,7 +37,9 @@
         @unless ($sent)
             <form method="post" action="/mirrors/new" class="flex flex-col gap-5" @if ($wrong) data-focus-field="{{ $wrong }}" @endif>
                 @csrf
-                <p class="text-sm text-neutral-400">Your mirror's setup page filled these in. Check them before you send.</p>
+                @if (array_filter($values) !== [])
+                    <p class="text-sm text-neutral-400">Your mirror's setup page filled these in. Check them before you send.</p>
+                @endif
                 @foreach ($fields as $name => $field)
                     <div class="flex flex-col gap-1.5">
                         <label for="mirror-{{ $name }}" class="text-sm font-medium text-neutral-200">{{ $field['label'] }}</label>
