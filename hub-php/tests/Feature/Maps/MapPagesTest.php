@@ -110,7 +110,7 @@ class MapPagesTest extends TestCase
         $response->assertOk()
             ->assertSee('<title>Comet Catcher Remake - Coilbox Hub</title>', false)
             ->assertSee('<meta name="description" content="12 x 20, 1 player - A remake">', false)
-            ->assertSee('<h1 class="break-words text-3xl font-semibold tracking-tight">Comet Catcher Remake</h1>', false)
+            ->assertSee('<h1 class="break-words text-3xl font-semibold tracking-tight text-balance">Comet Catcher Remake</h1>', false)
             ->assertSee('5 to 25')
             ->assertSee('href="/maps?author=beherith"', false)
             ->assertSee('href="/maps?tag=water%20map"', false)

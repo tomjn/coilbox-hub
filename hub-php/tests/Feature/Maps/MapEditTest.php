@@ -111,6 +111,31 @@ class MapEditTest extends TestCase
         $this->get('/map/comet')->assertOk()->assertDontSee('<h2 class="text-xl font-semibold tracking-tight">Download</h2>', false)->assertSee('Look for it on hakora');
     }
 
+    public function test_the_best_source_is_the_main_button_beside_the_title(): void
+    {
+        $html = $this->get('/map/comet')->assertOk()->getContent();
+
+        // The first link to a download is in the page header, before the h1 closes its header.
+        $first = strpos($html, 'href="/map/comet/download/0"');
+        $this->assertNotFalse($first);
+        $this->assertLessThan(strpos($html, '</header>', strpos($html, '<h1')), $first);
+        $this->assertStringContainsString('bg-neutral-100', substr($html, $first, 400));
+    }
+
+    public function test_a_github_source_first_names_the_releases_in_the_header(): void
+    {
+        $this->answers['map_facts'][0]['facts']['downloads'] = [['kind' => 'github', 'value' => 'owner/comet']];
+        $html = $this->get('/map/comet')->assertOk()->getContent();
+        $header = substr($html, strpos($html, '<h1'), strpos($html, '</header>', strpos($html, '<h1')) - strpos($html, '<h1'));
+        $this->assertStringContainsString('Releases on GitHub', $header);
+    }
+
+    public function test_a_map_with_no_sources_has_no_download_button_in_the_header(): void
+    {
+        $this->answers['map_facts'][0]['facts']['downloads'] = [];
+        $this->get('/map/comet')->assertOk()->assertDontSee('/map/comet/download/0', false);
+    }
+
     public function test_an_editor_sees_the_edit_link_and_no_ownership_ask(): void
     {
         $this->canEdit = true;

@@ -1,9 +1,10 @@
 {{--
     Where the map's owner, an author's owner or a moderator says it can be
     downloaded, in the order to try. Nothing at all when there are none, and
-    the mirror guesses below stand on their own.
+    the mirror guesses below stand on their own. The first is also the main
+    button at the top of the page, so these are all secondary.
 --}}
-@use('App\Domain\Games\Download')
+@use('App\Support\Ui')
 @props(['downloads', 'slug'])
 @if ($downloads !== [])
     <section class="flex flex-col gap-3 border-t border-neutral-900 pt-6">
@@ -11,7 +12,7 @@
         <ul class="flex flex-wrap gap-3">
             @foreach ($downloads as $i => $download)
                 @php $host = parse_url($download['value'], PHP_URL_HOST); @endphp
-                <li><a href="/map/{{ $slug }}/download/{{ $i }}" rel="nofollow noreferrer" class="inline-block rounded bg-neutral-100 px-3 py-2 text-sm font-medium text-neutral-900 transition-colors hover:bg-white active:bg-neutral-300">{{ $download['kind'] === 'github' ? 'Releases on GitHub' : 'Download '.$download['filename'].($host ? ' from '.$host : '') }}</a></li>
+                <li><a href="/map/{{ $slug }}/download/{{ $i }}" rel="nofollow noreferrer" class="{{ Ui::button('ghost', 'base', 'inline-block break-words') }}">{{ $download['kind'] === 'github' ? 'Releases on GitHub' : 'Download '.$download['filename'].($host ? ' from '.$host : '') }}</a></li>
             @endforeach
         </ul>
     </section>
