@@ -5,6 +5,7 @@ namespace Tests\Feature\Games;
 use App\Domain\Games\GameEdits;
 use App\Domain\Games\ImageUpload;
 use App\Domain\Moderation\GameDecisions;
+use Illuminate\Foundation\Http\Middleware\TrimStrings;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
@@ -172,6 +173,10 @@ class GameEditTest extends TestCase
             ->assertRedirect('/games/BA/edit?visibility=game-hidden#details');
         $this->as(self::OWNER)->from('/games/BA/edit')->post('/games/BA/edit/image/remove', ['kind' => 'banner', '_form' => 'remove-banner'])
             ->assertRedirect('/games/BA/edit#picture-banner');
+        // A section name ending in a line break gets no anchor. The trimming
+        // middleware would remove the line break before the controller saw it.
+        $this->withoutMiddleware(TrimStrings::class)->as(self::OWNER)->from('/games/BA/edit')->post('/games/BA/edit/image/remove', ['kind' => "banner\n", '_form' => 'remove-banner'])
+            ->assertRedirect('/games/BA/edit');
         $this->as(self::OWNER)->from('/games/BA/units/armcom')->post('/games/BA/edit/details', ['_form' => 'details'])
             ->assertRedirect('/games/BA/units/armcom');
     }

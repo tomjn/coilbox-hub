@@ -222,7 +222,7 @@ class GameEditController extends ModerationController
     {
         $response = $this->answer($request, $state, self::page($shortname));
         $target = strtok($response->getTargetUrl(), '#');
-        if (parse_url($target, PHP_URL_PATH) === self::page($shortname) && preg_match('/^[\w-]+$/', $section) === 1) {
+        if (parse_url($target, PHP_URL_PATH) === self::page($shortname) && preg_match('/\A[\w-]+\z/', $section) === 1) {
             $response->setTargetUrl($target.'#'.$section);
         }
 
