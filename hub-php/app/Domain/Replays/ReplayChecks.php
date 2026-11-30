@@ -45,16 +45,19 @@ final class ReplayChecks
         }
         unset($bytes);
 
-        $summary = json_decode((string) $row->summary, true);
-        $refusal = self::refusal($replay, $row, is_array($summary) ? $summary : []);
+        // An autohost may send no summary (#751). Then there is nothing to compare, and the hub builds it.
+        $built = $row->summary === null;
+        $summary = $built ? null : json_decode((string) $row->summary, true);
+        $refusal = self::refusal($replay, $row, $built ? null : (is_array($summary) ? $summary : []));
         if ($refusal !== null) {
             return self::refuse($row, ...$refusal);
         }
 
         // Read before the transaction: the catalogue may be another database.
         $mapSize = ReplayPageFacts::mapSize($replay->script->map);
+        $summary ??= FileSummary::of($replay);
 
-        return self::store($replay, $row, $summary, $mapSize) ? 'listed' : null;
+        return self::store($replay, $row, $summary, $mapSize, $built) ? 'listed' : null;
     }
 
     /**
@@ -68,8 +71,11 @@ final class ReplayChecks
         return $row === null ? null : self::refuse($row, 'check_failed', 'The check did not finish: '.$why);
     }
 
-    /** @return array{0: string, 1: string}|null the reason and detail */
-    private static function refusal(Replay $replay, object $row, array $summary): ?array
+    /**
+     * @param  array<string, mixed>|null  $summary  null when the hub builds it from the file
+     * @return array{0: string, 1: string}|null the reason and detail
+     */
+    private static function refusal(Replay $replay, object $row, ?array $summary): ?array
     {
         if ($replay->header->gameId !== $row->game_id) {
             return ['wrong_game_id', "The file's game id is {$replay->header->gameId}, not the one reserved."];
@@ -86,12 +92,14 @@ final class ReplayChecks
         if ($replay->endOfGame === null) {
             return ['no_end_of_game', 'The file has no end of game block.'];
         }
-        if (ReplaySummary::parse($summary) !== $summary) {
-            return ['summary_mismatch', 'The summary kept for this replay is not one the hub reads.'];
-        }
-        $difference = ReplayCheck::difference($replay, $summary);
-        if ($difference !== null) {
-            return ['summary_mismatch', $difference];
+        if ($summary !== null) {
+            if (ReplaySummary::parse($summary) !== $summary) {
+                return ['summary_mismatch', 'The summary kept for this replay is not one the hub reads.'];
+            }
+            $difference = ReplayCheck::difference($replay, $summary);
+            if ($difference !== null) {
+                return ['summary_mismatch', $difference];
+            }
         }
         $uploader = DB::table('replay_sender')->where('game_id', $row->game_id)->where('user_id', $row->uploader)->first(['name', 'seeded']);
         if ($uploader !== null && ! $uploader->seeded && ! in_array($uploader->name, ReplayCheck::names($replay), true)) {
@@ -145,9 +153,9 @@ final class ReplayChecks
     }
 
     /** Writes what the file confirmed and lists the replay. False when it stopped being checked meanwhile. */
-    private static function store(Replay $replay, object $row, array $summary, ?array $mapSize): bool
+    private static function store(Replay $replay, object $row, array $summary, ?array $mapSize, bool $built): bool
     {
-        return DB::transaction(function () use ($replay, $row, $summary, $mapSize) {
+        return DB::transaction(function () use ($replay, $row, $summary, $mapSize, $built) {
             $gameId = $row->game_id;
             if (DB::table('replay')->where('game_id', $gameId)->where('state', 'checking')->lockForUpdate()->doesntExist()) {
                 return false;
@@ -174,7 +182,7 @@ final class ReplayChecks
                 'extra' => self::json($awards instanceof Awards ? ['bar.awards' => array_map(
                     fn ($a) => ['name' => $a->name, 'team' => $a->team, 'value' => $a->value], $awards->awards)] : (object) []),
                 'checked_at' => Values::now(),
-            ] + ReplayPageFacts::replay($replay, $mapSize));
+            ] + ($built ? ['summary' => self::json($summary)] : []) + ReplayPageFacts::replay($replay, $mapSize));
 
             $orders = [];
             foreach ($summary['build_orders'] as $entry) {

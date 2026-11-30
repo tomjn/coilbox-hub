@@ -65,6 +65,7 @@ Agents have no SSH access to the droplet. Deploys run only through the "Deploy t
 - Order positions are not stored. The order heat grid is counted at check time with `OrderHeat`.
 - `CheckReplay` has an 80 second timeout. A job that reads a whole replay must measure its real memory and timeout, and say in the pull request if `deploy/hub-queue.service` needs changing, because the owner copies that file by hand.
 - Test helpers are in `tests/Concerns/ChecksReplays`. Call `uploaded()` without a prior `$this->supabase()`, whose catch-all answers 500 to the mirror fetch. `uploaded()` takes an optional `$bytes` that replaces the fixture's file.
+- An autohost key (`AutohostKeys`, #751) may send a replay with no summary. `replay.summary` is then null until `ReplayChecks` stores the one `FileSummary` builds from the file. A change to what the comparison in `ReplayCheck` reads from a file belongs in `FileSummary` too.
 - Upload, summary and analysis shapes are defined by the hub in `docs/replay-uploads.md` and `docs/replay-analyses.md`, and Coilbox builds to them. Keep those docs exact, and file a tomjn/coilbox issue for anything Coilbox must change.
 
 ## Checking a change

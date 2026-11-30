@@ -31,12 +31,13 @@ final class ReplayUploads
         if (json_last_error() !== JSON_ERROR_NONE) {
             return self::fail(400, 'The request body must be JSON.', 'bad_request');
         }
-        $request = self::parse($json);
+        $request = self::parse($json, $auth->autohost?->label);
         if (is_string($request)) {
             return self::fail(400, $request, 'bad_request');
         }
         // Only the summary can be checked now. #663 checks the name against the file, unless the sender seeded it.
-        $seeded = ! ReplaySummary::names($request['summary'], $request['name']);
+        // An autohost that sends no summary seeds the match, and the check builds the summary from the file (#751).
+        $seeded = $request['summary'] === null || ! ReplaySummary::names($request['summary'], $request['name']);
         if ($seeded && ! ReplaySeeders::has($auth->userId) && ! Access::isModerator($auth->client)) {
             return self::fail(422, 'Nobody called "'.$request['name'].'" played or watched this match.', 'not_in_replay');
         }
@@ -95,7 +96,7 @@ final class ReplayUploads
     }
 
     /**
-     * @param  array{game_id: string, sha256: string, size: int, name: string, summary: array<string, mixed>}  $request
+     * @param  array{game_id: string, sha256: string, size: int, name: string, summary: array<string, mixed>|null}  $request
      * @return array{status: int, body: array<string, mixed>}
      */
     private static function begin(string $user, array $request, bool $seeded, HubKeys $keys): array
@@ -138,7 +139,8 @@ final class ReplayUploads
         $until = CarbonImmutable::now('UTC')->addSeconds((int) config('hub.mirrors.reservation'));
         $fields = [
             'state' => 'uploading', 'uploader' => $user, 'sha256' => $request['sha256'], 'size' => $request['size'],
-            'upload_mirror_id' => $mirror->id, 'summary' => json_encode($request['summary'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION),
+            'upload_mirror_id' => $mirror->id,
+            'summary' => $request['summary'] === null ? null : json_encode($request['summary'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION),
             'reserved_until' => $until->format('Y-m-d H:i:s.u'), 'received_at' => null, 'updated_at' => $now,
         ];
         // The same sender asking again for the same file keeps the upload id, so the mirror resumes what it holds.
@@ -196,8 +198,13 @@ final class ReplayUploads
         return $mirrors === [] ? null : $mirrors[array_rand($mirrors)];
     }
 
-    /** @return array{game_id: string, sha256: string, size: int, name: string, summary: array<string, mixed>}|string */
-    private static function parse(mixed $json): array|string
+    /**
+     * An autohost, named by `$autohost`, may leave out `name`, which is then
+     * its key's label, and `summary`, which is then null.
+     *
+     * @return array{game_id: string, sha256: string, size: int, name: string, summary: array<string, mixed>|null}|string
+     */
+    private static function parse(mixed $json, ?string $autohost): array|string
     {
         if (! is_array($json) || ($json !== [] && array_is_list($json))) {
             return 'Send the replay as a JSON object.';
@@ -214,11 +221,11 @@ final class ReplayUploads
         if (! is_int($size) || $size < 1) {
             return 'size must be a whole number of bytes, at least 1.';
         }
-        $name = $json['name'] ?? null;
+        $name = $json['name'] ?? $autohost;
         if (! is_string($name) || trim($name) === '' || mb_strlen($name) > 255) {
             return 'name must be the name you were in the battle under, 1 to 255 characters.';
         }
-        $summary = ReplaySummary::parse($json['summary'] ?? null);
+        $summary = $autohost !== null && ! array_key_exists('summary', $json) ? null : ReplaySummary::parse($json['summary'] ?? null);
         if (is_string($summary)) {
             return $summary;
         }

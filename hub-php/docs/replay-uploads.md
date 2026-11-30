@@ -32,6 +32,14 @@ A seeder may send a match they did not play or watch, such as a public match on 
 
 When a seeder's `name` is not in the summary, the hub takes the replay anyway, and the check does not look for that name in the file. Every other check still applies. When their `name` is in the summary, it is checked as for anyone else.
 
+### Autohosts
+
+An autohost, such as a SPADS server, sends every finished match it hosts with an autohost key (#751). A moderator makes one for a seeder on `/moderation/replay-seeders`. The key starts `cbah_`, is shown once, and the hub keeps only its hash. It works as `Authorization: Bearer <key>` on this route and the [status route](#asking-what-became-of-a-replay), and is refused on every other route. It stops working when a moderator revokes it, when the account loses the seeding grant, or when the account is banned.
+
+With an autohost key, `name` and `summary` may be left out. The sender's name is then the key's label, and the upload is seeded. With no `summary`, the check compares nothing and builds the summary from the file instead, as [Summaries from the file](#summaries-from-the-file) says. An autohost that sends a `summary` is checked as Coilbox is.
+
+`integrations/spads/` in this repository is a SPADS plugin that does this.
+
 The hub has no limit of its own on the body. The web server refuses bodies over 5 MB (`deploy/nginx.conf`).
 
 ### Answers
@@ -155,6 +163,14 @@ The hub refuses a remix, a copy of a replay that Coilbox has pointed at another 
 The unit list and the end of game awards are Lua messages in the replay too. The hub reads them only from a game whose type starts with `Beyond All Reason `, and only when sent to LuaRules (script `100`), as Coilbox does. Any other replay has no unit list and no awards.
 
 A refused replay is removed from the mirrors and its game id can be sent again. Moderators find the reason in `replay_refusal`, and everyone who sent it can [ask why](#asking-what-became-of-a-replay).
+
+### Summaries from the file
+
+For a replay an autohost sent without a summary, the check skips the comparison and the sender's name. Every other check still applies. The hub then stores a summary in the shape below, worked out from the file the same way the comparison reads it, so a match is stored the same whoever sent it. Two parts differ from Coilbox's:
+
+- `units` lists every unit the build orders name, and the start units that faction picks name. `category` is always `null`.
+- Unit names for Beyond All Reason come from the replay's unit list. For another game they come from the catalogue, when it has the exact release in full. The engine numbers units from 1 in sorted order of their internal names, so unit `n` is the release's `n`th name in byte order. The hub does not use the catalogue's names when it lists fewer units than the replay's highest unit id, or when a faction pick would name a unit that is not one of the game's start units. Those two cases mean the catalogue's list is not the engine's. `display_name`, `metal`, `energy` and `build_time` come from the release's facts in the catalogue, or the game's latest facts, and are `null` or `0` when it has none.
+- With no names, `units` is empty, and the replay page shows unit numbers in the build orders.
 
 Once a replay is listed, anybody signed in can send an analysis run for it, as [replay-analyses.md](replay-analyses.md) says. Once an analysis has passed, anybody signed in can send the replay's [track](#tracks).
 
