@@ -119,7 +119,7 @@ class ArchivesTest extends ModerationTestCase
             ->assertSee('Not Comet')
             ->assertSee('Download from jj.darkstars.co.uk')
             ->assertSee('Dismiss the reports')
-            ->assertSee('Remove Newer.sd7')
+            ->assertSee('Remove it for good<span class="sr-only">, Newer.sd7</span>', false)
             ->assertSee('No healthy mirror holds a copy right now.')
             ->assertSee(Removal::MODERATOR_REASONS['other']);
 

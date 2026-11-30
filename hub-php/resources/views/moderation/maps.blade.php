@@ -23,7 +23,7 @@
 
         @if ($term !== '')
             @if ($matches === [])
-                <p class="text-sm text-neutral-400">No map has a name containing &ldquo;{{ $term }}&rdquo;.</p>
+                <p class="text-sm text-neutral-400">No map has a name containing "{{ $term }}".</p>
             @else
                 <ul class="flex flex-col gap-1">
                     @foreach ($matches as $match)
