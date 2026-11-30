@@ -231,11 +231,12 @@ class MapEditTest extends TestCase
         ];
 
         $this->signedIn()->get('/map/comet/edit')->assertOk()
-            ->assertSeeInOrder(['Hub mirrors', 'comet_new.sd7', 'Listed', '12 Nov 2026', 'One: holds it, linked', 'Sick: holds it, not linked until the mirror passes its health check', 'href="/account/uploads"',
+            // The sources come first, because they are what an owner comes to change.
+            ->assertSeeInOrder(['Downloads', 'Save downloads', 'Hub mirrors', 'comet_new.sd7', 'Listed', '12 Nov 2026', 'One: holds it, linked', 'Sick: holds it, not linked until the mirror passes its health check', 'href="/account/uploads"',
                 'comet_sent.sd7', 'Uploading', 'It is listed once a mirror reports holding it.',
-                'comet_old.sd7', 'Removed', 'Withdrawn by its uploader or the game&#039;s owner', 'Downloads'], false)
+                'comet_old.sd7', 'Removed', 'Withdrawn by its uploader or the game&#039;s owner'], false)
             // The hand-added list says the mirror copy is the download rather than claiming there is none.
-            ->assertSee('data-empty="No other sources. The hub mirror copy above is the download."', false);
+            ->assertSee('data-empty="No other sources. The hub mirror copy below is the download."', false);
         Http::assertSent(fn (Request $r) => str_contains($r->url(), '/rpc/map_mirror_status') && $r['p_map_id'] === 'map-1');
     }
 
