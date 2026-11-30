@@ -144,7 +144,7 @@ sub sendToMirror {
 
   my $asked = $http->get($upload->{upload_url}, { headers => { 'X-Mirror-Token' => $upload->{token} } });
   my $held = decoded($json, $asked->{content});
-  return 'the mirror already has the whole file' if $held->{complete};
+  return '' if $held->{complete};
   my $offset = $held->{received} // 0;
 
   my $boundary = 'CoilboxReplays' . join('', map { int(rand(10)) } 1 .. 24);

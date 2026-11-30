@@ -1,6 +1,6 @@
 # Coilbox replays for SPADS
 
-This SPADS plugin sends the replay of every match your autohost finishes to the Coilbox hub at `https://hub.coilbox.org`. The match then appears in the hub's replay list, with its players, economy and build orders, without anybody sending it from Coilbox.
+This SPADS plugin sends the replay of every match your autohost finishes to the Coilbox hub at `https://hub.coilbox.org`. The match then appears in the hub's replay list, with its players, economy and build orders, without anybody sending it from Coilbox. For a release the hub has no full unit list for, such as Splinter Faction 0.1.93, the build orders show unit numbers rather than unit names.
 
 The hub only lists finished matches. A match that stops before the game over is refused after it is sent, and that does no harm.
 

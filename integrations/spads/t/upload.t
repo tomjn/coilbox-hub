@@ -82,6 +82,17 @@ subtest 'an upload resumes from what the mirror holds' => sub {
   ok(CoilboxReplays::uploadReplay(\%conf, $fixture, $http)->{ok});
 };
 
+subtest 'a mirror that already has the whole file counts as sent' => sub {
+  my $http = FakeHttp->new(
+    sub { (200, { upload => $upload }) },
+    sub { (200, { v => 1, max_chunk_bytes => length $bytes }) },
+    sub { (200, { received => length $bytes, complete => JSON::PP::true }) },
+  );
+  my $out = CoilboxReplays::uploadReplay(\%conf, $fixture, $http);
+  ok($out->{ok}, $out->{message});
+  is(scalar @{$http->{requests}}, 3, 'no chunk is sent');
+};
+
 subtest 'a match the hub holds is not sent' => sub {
   my $http = FakeHttp->new(sub { (200, { replay => { game_id => $gameId, state => 'listed' } }) });
   my $out = CoilboxReplays::uploadReplay(\%conf, $fixture, $http);
