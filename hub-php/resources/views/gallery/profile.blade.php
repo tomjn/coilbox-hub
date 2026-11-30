@@ -36,7 +36,7 @@
     $sectionHead = 'flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1';
     $count = 'ml-1.5 font-normal tabular-nums text-neutral-400';
     $aside = 'text-sm text-neutral-400';
-    $more = 'inline-flex min-h-9 items-center text-sm text-neutral-300 underline underline-offset-4 hover:text-neutral-100 active:text-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400';
+    $more = 'inline-flex min-h-9 items-center text-sm text-neutral-300 underline underline-offset-4 hover:text-neutral-100 active:text-neutral-100';
     $shown = fn (array $kind) => $kind['count'] > count($kind['recent']) ? 'Newest '.count($kind['recent']).' of '.$n($kind['count']) : null;
 @endphp
 
@@ -69,12 +69,16 @@
             <section id="gallery" aria-labelledby="gallery-heading" class="flex scroll-mt-8 flex-col gap-3">
                 <div class="{{ $sectionHead }}">
                     <h2 id="gallery-heading" class="text-xl font-semibold">Gallery<span class="{{ $count }}">{{ $n($items['count']) }}</span></h2>
-                    <a href="/gallery?account={{ $accountId }}" class="{{ $more }}">See everything they have published</a>
+                    <span class="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                        @if ($shown($items))<span class="{{ $aside }}">{{ $shown($items) }}</span>@endif
+                        <a href="/gallery?account={{ $accountId }}" class="{{ $more }}">See everything they have published</a>
+                    </span>
                 </div>
                 <ul class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 min-[85rem]:grid-cols-4">
                     @foreach ($items['recent'] as $item)
                         <li>
-                            <x-gallery.item-card :item="$item" :filters="$galleryFilters" :origin="$origin"
+                            {{-- The name on the item can be an old one. This page is about who they are now. --}}
+                            <x-gallery.item-card :item="array_merge($item, ['author_name' => $name])" :filters="$galleryFilters" :origin="$origin"
                                 :picture="$item['map_name'] ? ($items['cards']['pictures'][$item['map_name']] ?? null) : null"
                                 :shape="$items['cards']['shapes'][$item['id']] ?? null"
                                 :counts="$items['cards']['counts'][$item['id']] ?? null"

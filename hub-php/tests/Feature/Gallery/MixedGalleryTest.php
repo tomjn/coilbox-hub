@@ -230,4 +230,35 @@ class MixedGalleryTest extends ModerationTestCase
         // A widget with no picture gets no empty link.
         $this->assertSame(1, substr_count($html, 'href="/widget/cccccccc-0000-4000-8000-000000000002"'));
     }
+
+    public function test_a_filtered_gallery_says_how_many_things_match(): void
+    {
+        $this->item('Lobster rush', '2026-11-01 10:00:00.000000');
+        $this->widget('Lobster counter', '2026-11-03 10:00:00.000000');
+        $this->widget('Clock', '2026-11-04 10:00:00.000000');
+
+        $this->get('/gallery?q=lobster')->assertOk()->assertSee('2 matches');
+        $this->get('/gallery')->assertOk()->assertDontSee('matches');
+    }
+
+    public function test_a_unit_tweak_project_and_a_widget_with_no_picture_show_their_kind_glyph(): void
+    {
+        $this->item('No AKs', '2026-11-01 10:00:00.000000', ['kind' => 'mod-project']);
+        $this->widget('Plain widget', '2026-11-02 10:00:00.000000');
+
+        $html = (string) $this->get('/gallery')->assertOk()->getContent();
+
+        // The empty art box of each card carries an icon, not nothing.
+        $this->assertSame(2, preg_match_all('#justify-center[^"]*bg-neutral-900"[^>]*>\s*<svg #', $html));
+    }
+
+    public function test_a_profile_shows_its_cards_under_the_accounts_name_now(): void
+    {
+        $this->item('Renamed plan', '2026-11-01 10:00:00.000000', ['author_name' => 'Old name']);
+
+        $this->followingRedirects()->get('/profile/'.self::AUTHOR)->assertOk()
+            ->assertSee('Renamed plan')
+            ->assertSee('>Owner</a>', false)
+            ->assertDontSee('Old name');
+    }
 }
