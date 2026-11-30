@@ -125,18 +125,34 @@ class ReplayListTest extends ModerationTestCase
             ->assertSee('maps/tangerine.webp')
             ->assertSee('alt="Minimap of Tangerine_Remake 1.0"', false)
             ->assertSee('Beyond All Reason test-32071-e1cbffe')
-            ->assertSeeInOrder(['Team 1', 'Winner', 'Charlson', 'legcom', '[Error]NoHorny', 'Cortex', '[Error]MarketMaker', 'Team 2', 'Harith23', 'Armada', 'Manathan', 'ex0rc1st'])
+            ->assertSeeInOrder(['Team 1', 'Charlson', 'legcom', '[Error]NoHorny', 'Cortex', '[Error]MarketMaker', 'Team 2', 'Harith23', 'Armada', 'Manathan', 'ex0rc1st'])
             ->assertSee('15:35')
+            ->assertSee('3 v 3')
             ->assertSee('datetime="2026-11-26T20:10:37Z"', false)
-            ->assertSee('6 players')
             ->assertSee('href="/replays?player=Charlson"', false)
             ->assertSee('href="/replays?player=%5BError%5DNoHorny"', false)
             ->assertDontSee('Slimelamp')
             ->assertDontSee('SKALLBAG')
             ->assertDontSee('No winner')
             ->assertDontSee('>Analysis</li>', false)
+            ->assertDontSee('bot</span>', false)
+            ->assertDontSee('bots</span>', false)
             ->assertSee('Page 1 of 1, 1 replay');
-        $this->assertSame(1, substr_count($this->get('/replays')->getContent(), '>Winner</span>'));
+        $this->assertSame(1, substr_count($this->get('/replays')->getContent(), 'Team 1 won'));
+    }
+
+    public function test_the_result_is_hidden_until_the_visitor_asks_for_it(): void
+    {
+        $this->listBar();
+        $html = $this->get('/replays')->assertOk()->getContent();
+
+        // The checkbox is not a filter, so it has no name and is never sent.
+        $this->assertMatchesRegularExpression('#<input type="checkbox" id="replays-show-results" class="[^"]*">#', $html);
+        // Every mark of the result is one the page's style hides until the checkbox is ticked.
+        $this->assertMatchesRegularExpression('#<p data-result[^>]*>Team 1 won</p>#', $html);
+        $this->assertSame(2, substr_count($html, 'data-winner'));
+        $this->assertStringNotContainsString('Winner', $html);
+        $this->assertStringContainsString('[data-result]', (string) file_get_contents(resource_path('css/app.css')));
     }
 
     public function test_a_start_unit_with_no_faction_is_shown_by_the_catalogues_name_for_it(): void
@@ -157,11 +173,62 @@ class ReplayListTest extends ModerationTestCase
         DB::table('replay_player')->where('game_id', self::SF)->update(['faction' => null]);
 
         $html = $this->get('/replays')->assertOk()
-            ->assertSeeInOrder(['Team 1', 'Winner', 'Player', 'Team 2', 'Enemy (AI)'])
-            ->assertSee('1 player')
+            ->assertSeeInOrder(['Team 1', 'Player', 'Team 2', 'Enemy (AI)'])
+            ->assertSee('1 v 1')
+            ->assertSee('1 bot')
             ->assertDontSee('player=Enemy', false)
             ->getContent();
-        $this->assertMatchesRegularExpression('#>Player</a>\s*</li>#', $html);
+        $this->assertMatchesRegularExpression('#>Player</span>\s*</li>#', $html);
+    }
+
+    public function test_the_format_filter_counts_ais_as_seats(): void
+    {
+        $this->listBoth();
+
+        $this->assertSame([self::SF], $this->listed('?format=1v1'));
+        $this->assertSame([self::BAR], $this->listed('?format=teams'));
+        $this->assertSame([], $this->listed('?format=ffa'));
+        $this->get('/replays?format=teams')->assertSee('href="/replays?format=teams"', false);
+
+        // Every one of the six players on a team of their own is a free for all.
+        foreach (DB::table('replay_player')->where('game_id', self::BAR)->where('kind', 'player')->pluck('number') as $ally => $number) {
+            DB::table('replay_player')->where('game_id', self::BAR)->where('number', $number)->update(['ally_team' => $ally]);
+        }
+        $this->assertSame([self::BAR], $this->listed('?format=ffa'));
+        $this->assertSame([], $this->listed('?format=teams'));
+        $this->get('/replays')->assertSee('6 way FFA');
+
+        $this->assertSame([self::BAR, self::SF], $this->listed('?format=2v2'));
+    }
+
+    public function test_the_bots_filter(): void
+    {
+        $this->listBoth();
+
+        $this->assertSame([self::BAR], $this->listed('?bots=no'));
+        $this->assertSame([self::SF], $this->listed('?bots=yes'));
+        $this->get('/replays?bots=no')->assertSee('name="bots" value="no" checked', false)->assertSee('Clear');
+        $this->get('/replays')->assertSee('name="bots" value="no" data-submit-on-change>', false);
+    }
+
+    public function test_the_quick_length_and_format_links_keep_the_other_filters_and_mark_the_current_one(): void
+    {
+        $this->listBoth();
+
+        $this->get('/replays?game=SplinterFaction&min_length=15&max_length=30')->assertOk()
+            ->assertSee('<a aria-current="true" class="', false)
+            ->assertSee('href="/replays?game=SplinterFaction&amp;max_length=15"', false)
+            ->assertSee('href="/replays?game=SplinterFaction&amp;min_length=30"', false)
+            ->assertSee('href="/replays?game=SplinterFaction&amp;min_length=15&amp;max_length=30&amp;format=1v1"', false)
+            ->assertSeeInOrder(['Medium', '15 to 30 min'])
+            // A length a quick link chose leaves "More filters" closed.
+            ->assertDontSee('<details open', false);
+        // Medium, and Any format.
+        $this->assertSame(2, substr_count($this->get('/replays?min_length=15&max_length=30')->getContent(), 'aria-current="true"'));
+
+        // A length no quick link gives selects none of them, so only Any format is marked, and opens "More filters".
+        $this->get('/replays?min_length=5')->assertSee('<details open', false);
+        $this->assertSame(1, substr_count($this->get('/replays?min_length=5')->getContent(), 'aria-current="true"'));
     }
 
     public function test_a_map_the_catalogue_does_not_publish_gets_a_drawing(): void

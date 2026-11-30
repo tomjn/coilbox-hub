@@ -22,9 +22,10 @@ document.addEventListener('keydown', (event) => {
     input.select();
 });
 
-// Picking a sort order applies it at once, so the bar needs no Filter button.
-for (const select of document.querySelectorAll('select[data-submit-on-change]')) {
-    select.addEventListener('change', () => select.form?.requestSubmit());
+// Picking a sort order, or ticking a box such as the replays' "Hide games
+// with bots", applies it at once without the Apply button.
+for (const field of document.querySelectorAll('[data-submit-on-change]')) {
+    field.addEventListener('change', () => field.form?.requestSubmit());
 }
 
 // A submitted form dims its button until the next page arrives, as

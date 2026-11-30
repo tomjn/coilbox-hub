@@ -21,19 +21,28 @@ use Illuminate\Support\Facades\DB;
  *
  * Filters are an array with `game`, `map`, `player`, `min_players`,
  * `max_players`, `min_length` and `max_length` (minutes), `from` and `to`
- * (days in UTC, both included), `analysis` and `track` (`yes` or `no`) and
- * `page`.
+ * (days in UTC, both included), `analysis`, `track` and `bots` (`yes` or
+ * `no`), `format` (one of FORMATS) and `page`.
  */
 final class ReplayList
 {
     public const PAGE_SIZE = GalleryQuery::PAGE_SIZE;
 
-    /** What the `analysis` and `track` filters may say. */
+    /** What the `analysis`, `track` and `bots` filters may say. */
     public const HAS = ['yes', 'no'];
+
+    /**
+     * The quick length choices (#757), as the minutes `min_length` and
+     * `max_length` they set.
+     */
+    public const LENGTHS = ['short' => [null, 15], 'medium' => [15, 30], 'long' => [30, null]];
+
+    /** What the `format` filter may say. AIs count as seats. */
+    public const FORMATS = ['1v1', 'teams', 'ffa'];
 
     private const COUNTS = ['min_players', 'max_players', 'min_length', 'max_length'];
 
-    private const KEYS = ['game', 'map', 'player', 'min_players', 'max_players', 'min_length', 'max_length', 'from', 'to', 'analysis', 'track', 'page'];
+    private const KEYS = ['game', 'map', 'player', 'min_players', 'max_players', 'min_length', 'max_length', 'from', 'to', 'analysis', 'track', 'format', 'bots', 'page'];
 
     /**
      * Reads filters out of the query string. A value this cannot make sense of
@@ -60,10 +69,11 @@ final class ReplayList
             $day = $value === null ? false : DateTimeImmutable::createFromFormat('!Y-m-d', $value);
             $filters[$key] = $day !== false && $day->format('Y-m-d') === $value ? $value : null;
         }
-        foreach (['analysis', 'track'] as $key) {
+        foreach (['analysis', 'track', 'bots'] as $key) {
             $value = $one($key);
             $filters[$key] = in_array($value, self::HAS, true) ? $value : null;
         }
+        $filters['format'] = in_array($one('format'), self::FORMATS, true) ? $one('format') : null;
         $filters['page'] = GalleryQuery::parsePage($one('page'), self::PAGE_SIZE) ?? 1;
 
         return $filters;
@@ -94,6 +104,19 @@ final class ReplayList
     public static function playerHref(string $name): string
     {
         return self::href([], ['player' => $name]);
+    }
+
+    /**
+     * The quick length choice the length filters match, or null when they
+     * match none, as a length from "More filters" may not.
+     *
+     * @param  array<string, string|int|null>  $filters
+     */
+    public static function lengthChoice(array $filters): ?string
+    {
+        $chosen = array_search([$filters['min_length'], $filters['max_length']], self::LENGTHS, true);
+
+        return $chosen === false ? null : $chosen;
     }
 
     /** @param array<string, string|int|null> $filters */
@@ -143,8 +166,12 @@ final class ReplayList
                 ];
             }
 
+            $sizes = array_map(fn (array $side) => count($side['players']), array_values($sides));
+
             return [
                 'game_id' => $row->game_id,
+                'format' => self::formatLabel($sizes),
+                'bots' => count(array_filter(array_merge(...array_column(array_values($sides), 'players')), fn (array $player) => $player['ai'])),
                 'game' => $row->game,
                 'game_version' => $row->game_version,
                 'map' => $row->map,
@@ -236,6 +263,26 @@ final class ReplayList
         }
     }
 
+    /**
+     * How a match was played, from each side's seats: "3 v 3", "6 way FFA",
+     * or a player count when everybody was on one side.
+     *
+     * @param  list<int>  $sizes
+     */
+    public static function formatLabel(array $sizes): string
+    {
+        if (count($sizes) <= 1) {
+            $seats = array_sum($sizes);
+
+            return $seats === 1 ? '1 player' : $seats.' players';
+        }
+        if (count($sizes) >= 3 && max($sizes) === 1) {
+            return count($sizes).' way FFA';
+        }
+
+        return implode(' v ', $sizes);
+    }
+
     /** The drawing that stands in for a map with no picture here. @return array<string, mixed> */
     public static function placeholder(string $mapName): array
     {
@@ -280,6 +327,25 @@ final class ReplayList
                 'and',
                 $filters['analysis'] === 'no',
             );
+        }
+        if ($filters['bots'] !== null) {
+            $query->whereExists(
+                fn (Builder $q) => $q->from('replay_player as b')->whereColumn('b.game_id', 'r.game_id')->where('b.kind', 'ai'),
+                'and',
+                $filters['bots'] === 'no',
+            );
+        }
+        if ($filters['format'] !== null) {
+            // Each side's seats, players and AIs alike. A seat with no ally team is a side of its own.
+            $sides = DB::table('replay_player')->whereIn('kind', ['player', 'ai'])
+                ->groupBy('game_id', DB::raw('coalesce(ally_team, -1)'))->select('game_id', DB::raw('count(*) as seats'));
+            [$count, $largest] = match ($filters['format']) {
+                '1v1' => ['= 2', '= 1'],
+                'teams' => ['>= 2', '>= 2'],
+                'ffa' => ['>= 3', '= 1'],
+            };
+            $query->whereIn('r.game_id', DB::query()->fromSub($sides, 's')->groupBy('s.game_id')
+                ->havingRaw('count(*) '.$count)->havingRaw('max(s.seats) '.$largest)->select('s.game_id'));
         }
         // A track that is still on its way or being checked is not there to download.
         if ($filters['track'] !== null) {
