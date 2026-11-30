@@ -11,6 +11,11 @@
     $link = App\Support\Ui::LINK;
     $dt = 'text-sm uppercase tracking-wide text-neutral-400';
     $minimap = $pictures['map'] !== null;
+    // What it is in one line under the title, such as "Preset for Beyond All Reason, on Comet Catcher".
+    // A project's game is only the build its author had (#419), so it is left out here.
+    $what = Labels::item($item['kind'], $item['mode'])
+        .($item['game_name'] && ! $project ? ' for '.$item['game_name'] : '')
+        .($item['map_name'] ? ($item['game_name'] && ! $project ? ',' : '').' on '.$item['map_name'] : '');
 @endphp
 
 @push('head')
@@ -23,31 +28,20 @@
     <div class="{{ App\Support\Ui::PAGE_READING }} relative z-10 flex flex-col gap-8 py-12">
         {{-- The kind crumb lands on the gallery showing only that kind. --}}
         <x-ui.page-header :title="$item['title']" :crumbs="[['label' => 'Gallery', 'href' => '/gallery'], ['label' => Labels::kindPlural($item['kind']), 'href' => '/gallery?kind='.$item['kind']], ['label' => $item['title']]]">
+            <p class="text-neutral-300">{{ $what }}</p>
             @if ($item['description'])
-                <p class="whitespace-pre-wrap">{{ $item['description'] }}</p>
+                <p class="mt-2 whitespace-pre-wrap">{{ $item['description'] }}</p>
             @endif
-        </x-ui.page-header>
-
-        {{-- Before the preview, so the way to use it is on the first screen, even past a project's two hundred changes.
-             Coilbox first: it applies every edit, the commands only what a lobby carries. --}}
-        <div @if ($commands !== null) class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,26rem),1fr))] items-start gap-6" @else class="max-w-2xl" @endif>
-            <div id="coilbox" class="flex min-w-0 flex-col gap-4 rounded-md border border-neutral-800 bg-card p-5">
-                @if ($commands !== null)
-                    <div class="flex flex-col gap-1.5">
-                        <h2 class="text-lg font-semibold tracking-tight">Open it in Coilbox</h2>
-                        <p class="text-sm text-neutral-400">{{ $project ? 'Coilbox applies every edit, to any game it runs, and lets you change them.' : 'Coilbox sets the whole thing up, colours and factions included, and lets you change it.' }}</p>
-                    </div>
+            {{-- One compact action beside the title, so the page says what this is before it asks for anything.
+                 The width cap keeps the help it shows when Coilbox does not open from squeezing the title. --}}
+            <x-slot:actions>
+                <div class="w-full max-w-xs sm:w-auto"><x-ui.import-link :share-url="$shareUrl" variant="solid" /></div>
+                @if ($commands !== null && ($commands['lines'] ?? []) !== [])
+                    {{-- A project's changes can run to two hundred rows, so this jumps past them. --}}
+                    <a href="#lobby" class="{{ App\Support\Ui::button('ghost', 'lg') }} self-start">Autohost commands</a>
                 @endif
-                <x-ui.import-link :share-url="$shareUrl" variant="solid" />
-                <div class="flex flex-col gap-1.5">
-                    <span class="text-sm text-neutral-400">Or share this link. It opens in Coilbox and needs no account.</span>
-                    <code class="break-all rounded border border-neutral-800 bg-black px-3 py-2 text-sm text-neutral-400">{{ $shareUrl }}</code>
-                </div>
-            </div>
-            @if ($commands !== null)
-                <x-gallery.lobby-commands :commands="$commands" />
-            @endif
-        </div>
+            </x-slot:actions>
+        </x-ui.page-header>
 
         @if ($item['kind'] === 'setup-pack')
             <x-gallery.setup-pack-contents :item="$item" :maps="$packMaps" :units="$pictures['units']" :roles="$roles" />
@@ -62,6 +56,20 @@
         @else
             <x-gallery.item-preview :item="$item" :units="$pictures['units']" :names="$names" :roles="$roles" />
         @endif
+
+        {{-- After the preview: the link to pass on, and for a project or preset the commands. Coilbox first, because it applies every edit and the commands only what a lobby carries. --}}
+        <div @if ($commands !== null) class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,26rem),1fr))] items-start gap-6" @else class="max-w-2xl" @endif>
+            <div id="coilbox" class="flex min-w-0 flex-col gap-4 rounded-md border border-neutral-800 bg-card p-5">
+                <div class="flex flex-col gap-1.5">
+                    <h2 class="text-lg font-semibold tracking-tight">Share it</h2>
+                    <p class="text-sm text-neutral-400">This link opens it in Coilbox and needs no account.{{ $commands === null ? '' : ($project ? ' Coilbox applies every edit, to any game it runs, and lets you change them.' : ' Coilbox sets the whole thing up, colours and factions included, and lets you change it.') }}</p>
+                </div>
+                <code class="break-all rounded border border-neutral-800 bg-black px-3 py-2 text-sm text-neutral-400">{{ $shareUrl }}</code>
+            </div>
+            @if ($commands !== null)
+                <x-gallery.lobby-commands :commands="$commands" />
+            @endif
+        </div>
 
         @if ($controls['owner'])
             <div class="flex items-center justify-between rounded-md border border-neutral-800 bg-card px-5 py-3 text-sm">
