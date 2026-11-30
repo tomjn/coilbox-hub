@@ -93,7 +93,7 @@ final class Section
             $key = strtolower(trim(self::until($s, $i, $n, "=;\n{}")));
             if ($i < $n && $s[$i] === '=') {
                 $i++;
-                $value = trim(self::until($s, $i, $n, ";\n}"));
+                $value = trim(self::until($s, $i, $n, ";\n"));
                 if ($i < $n && $s[$i] === ';') {
                     $i++;
                 }

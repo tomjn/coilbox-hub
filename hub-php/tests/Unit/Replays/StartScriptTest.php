@@ -41,6 +41,26 @@ class StartScriptTest extends TestCase
         $this->assertSame([], $script->mapOptions);
     }
 
+    /** Zero-K's modoptions hold `startboxes=return { };`, and a value runs to its `;` as in the engine. */
+    public function test_a_brace_inside_a_value_does_not_close_its_section(): void
+    {
+        $script = StartScript::parse(<<<'TXT'
+            [game]
+            {
+                [modoptions]
+                {
+                    startboxes=return { };
+                }
+                gametype=Zero-K v1.14.10.3;
+                mapname=Supreme Strait v1.3;
+            }
+            TXT);
+
+        $this->assertSame('Supreme Strait v1.3', $script->map);
+        $this->assertSame('Zero-K v1.14.10.3', $script->gameType);
+        $this->assertSame(['startboxes' => 'return { }'], $script->modOptions);
+    }
+
     public function test_text_that_is_not_a_script_gives_an_empty_one(): void
     {
         $script = StartScript::parse("\0\xFF}}{[[==;;");
