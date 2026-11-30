@@ -22,11 +22,11 @@
     <x-games.tree-row :game="$game" :node="$node" :picture="$pictures[$node['name']] ?? null" fit />
     @if (count($children) > 0)
         <details open="" class="group">
-            <summary class="ml-1 inline cursor-pointer list-none text-sm text-neutral-400 transition-colors hover:text-neutral-300 active:text-neutral-300">
+            <summary class="ml-1 inline-block cursor-pointer list-none py-1 pr-2 text-sm text-neutral-400 transition-colors hover:text-neutral-200 active:text-neutral-200">
                 <span aria-hidden="true" class="mr-1 inline-block text-center transition-transform group-open:rotate-45">+</span>
                 builds {{ count($children) }}
             </summary>
-            <ul class="ml-6 mt-1 flex flex-col gap-1.5 border-l border-neutral-800 pl-5">
+            <ul class="ml-2 flex flex-col gap-1.5 border-l border-neutral-800 pl-3 sm:ml-6 sm:pl-5">
                 @if (count($leaves) > 0)
                     <li class="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] items-center gap-x-3 gap-y-1 py-0.5">
                         @foreach ([...$armedLeaves, ...$quietLeaves] as $entry)

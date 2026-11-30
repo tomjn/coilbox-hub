@@ -92,6 +92,13 @@ class TreePageTest extends TestCase
         $this->assertStringContainsString('href="/games/tg/units/tank"', $html);
     }
 
+    public function test_it_says_what_the_borders_mean(): void
+    {
+        $this->get('/games/tg/tree')->assertOk()
+            ->assertSeeInOrder(['Builds other units', 'Armed, builds nothing', 'Neither'])
+            ->assertSee('<a href="/games/tg/units" class', false);
+    }
+
     public function test_the_faction_toggles_link_to_the_tree_with_the_faction_chosen(): void
     {
         $html = $this->get('/games/tg/tree')->getContent();
