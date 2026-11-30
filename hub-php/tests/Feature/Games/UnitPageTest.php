@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Games;
 
+use App\Support\Ui;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -90,11 +91,11 @@ class UnitPageTest extends TestCase
         $this->get('/games/BA/units/armcom')->assertOk()
             ->assertSee('<title>Commander - Balanced Annihilation - Coilbox Hub</title>', false)
             ->assertSee('rel="canonical" href="'.url('/games/BA/units/armcom').'"', false)
-            ->assertSee('<h1 class="text-3xl font-semibold tracking-tight">Commander</h1>', false)
+            ->assertSee('<h1 class="'.Ui::H1.'">Commander</h1>', false)
             ->assertSee('Facts as of release r2.')
             ->assertSee('From the author')
             ->assertSee('Starts every match.')
-            ->assertSeeInOrder(['Health', '3700', 'Metal cost', '2700', 'weapons'])
+            ->assertSeeInOrder(['Health', '3,700', 'Metal cost', '2,700', 'Weapons'])
             ->assertSee('Nothing builds this.')
             ->assertSee('Solar Collector')
             ->assertSee('href="/games/BA/units/armcom@r1"', false)
