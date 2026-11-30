@@ -12,7 +12,7 @@
         ? '/profile/'.$item['author_id']
         : GalleryQuery::filterHref($filters, ['author' => [$item['author_name']]]);
 @endphp
-<article class="flex h-full flex-col overflow-hidden rounded-md border border-neutral-800 bg-card">
+<article class="relative flex h-full flex-col overflow-hidden rounded-md border border-neutral-800 bg-card">
     {{-- Over the picture, so a featured card keeps the same shape as the rest (#395). --}}
     <a href="/item/{{ $item['id'] }}" class="relative block" tabindex="-1" aria-hidden="true">
         <x-gallery.item-card-art :item="$item" :picture="$picture" :shape="$shape" />
@@ -24,13 +24,10 @@
         @if ($item['featured_at'])
             <span class="sr-only">Featured</span>
         @endif
-        <div class="flex items-start justify-between gap-3">
-            {{-- A title can be one long word, which would drag the grid sideways. --}}
-            <h2 class="min-w-0 break-words text-base font-medium leading-snug">
-                <a href="/item/{{ $item['id'] }}" class="hover:underline active:underline">{{ $cardTitle['title'] }}@if ($cardTitle['tail'] !== null)<span class="text-neutral-400"> #{{ $cardTitle['tail'] }}</span>@endif</a>
-            </h2>
-            <a href="{{ GalleryQuery::filterHref($filters, ['kind' => [$item['kind']]]) }}" class="flex shrink-0 items-center gap-1.5 rounded border border-neutral-800 px-2 py-1 text-sm text-neutral-300 transition-colors hover:border-neutral-600 active:border-neutral-500 hover:text-white active:text-white"><x-gallery.kind-icon :kind="$item['kind']" :mode="$item['mode']" class="w-3.5" />{{ Labels::item($item['kind'], $item['mode']) }}</a>
-        </div>
+        {{-- A title can be one long word, which would drag the grid sideways. --}}
+        <h2 class="min-w-0 break-words text-base font-medium leading-snug">
+            <a href="/item/{{ $item['id'] }}" class="hover:underline active:underline">{{ $cardTitle['title'] }}@if ($cardTitle['tail'] !== null)<span class="text-neutral-400"> #{{ $cardTitle['tail'] }}</span>@endif</a>
+        </h2>
 
         @if ($item['description'])
             <p class="line-clamp-3 text-sm text-neutral-400">{{ $item['description'] }}</p>
@@ -40,17 +37,24 @@
             <p class="text-sm text-neutral-400">{{ $countLine }}</p>
         @endif
 
-        <dl class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-neutral-400">
-            @if ($item['game_name'])
-                <div class="flex gap-1"><dt class="sr-only">Game</dt><dd>{{ $item['game_name'] }}</dd></div>
+        {{-- What it is for on one line, who and when on the next, so every card in a row reads the same way. --}}
+        <div class="flex flex-col gap-1 text-sm text-neutral-400">
+            @if ($item['game_name'] || $item['map_name'])
+                <dl class="flex flex-wrap gap-x-4 gap-y-1">
+                    @if ($item['game_name'])
+                        <div><dt class="sr-only">Game</dt><dd>{{ $item['game_name'] }}</dd></div>
+                    @endif
+                    @if ($item['map_name'])
+                        <div><dt class="sr-only">Map</dt><dd>{{ $item['map_name'] }}</dd></div>
+                    @endif
+                </dl>
             @endif
-            @if ($item['map_name'])
-                <div class="flex gap-1"><dt class="sr-only">Map</dt><dd>{{ $item['map_name'] }}</dd></div>
-            @endif
-            <div class="flex gap-1"><dt class="sr-only">Published by</dt><dd>by <a href="{{ $authorHref }}" class="transition-colors hover:text-neutral-200 active:text-neutral-200">{{ $item['author_name'] }}</a></dd></div>
-            {{-- Newest first says nothing on its own about this week or last year. --}}
-            <div class="flex gap-1"><dt class="sr-only">Published</dt><dd><x-ui.date-time :value="$item['created_at']" /></dd></div>
-        </dl>
+            <dl class="flex flex-wrap gap-x-4 gap-y-1">
+                <div><dt class="sr-only">Published by</dt><dd>by <a href="{{ $authorHref }}" class="transition-colors hover:text-neutral-200 active:text-neutral-200">{{ $item['author_name'] }}</a></dd></div>
+                {{-- Newest first says nothing on its own about this week or last year. --}}
+                <div><dt class="sr-only">Published</dt><dd><x-ui.date-time :value="$item['created_at']" /></dd></div>
+            </dl>
+        </div>
 
         @if ($item['tags'] !== [])
             <ul class="flex flex-wrap gap-1.5">
@@ -65,4 +69,6 @@
             <x-ui.import-link :share-url="$origin.'/i/'.$item['id']" />
         </div>
     </div>
+    {{-- Over the picture's corner too, so the title has the card's full width. Last in the source, so the keyboard reaches the title first. --}}
+    <a href="{{ GalleryQuery::filterHref($filters, ['kind' => [$item['kind']]]) }}" class="absolute right-2 top-2 flex items-center gap-1.5 rounded border border-neutral-700 bg-black/80 px-2 py-1 text-sm text-neutral-200 transition-colors hover:border-neutral-500 active:border-neutral-400 hover:text-white active:text-white"><x-gallery.kind-icon :kind="$item['kind']" :mode="$item['mode']" class="w-3.5" />{{ Labels::item($item['kind'], $item['mode']) }}</a>
 </article>

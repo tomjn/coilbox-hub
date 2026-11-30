@@ -30,9 +30,8 @@ import {
   warpathRunMap,
 } from "./draw";
 
-/** A gallery card's art frame, from `components/ItemCardArt.tsx`. */
-const FRAME =
-  "aspect-[3/2] w-full shrink-0 overflow-hidden rounded-md border border-neutral-800 bg-black";
+/** A gallery card's art frame, the same as `components/gallery/item-card-art.blade.php`. */
+const FRAME = "aspect-[3/2] w-full shrink-0 overflow-hidden border-b border-neutral-800 bg-black";
 
 /** The box a card draws a blueprint in, in CSS pixels. */
 const CARD_BOX = { width: 315, height: 210 };
