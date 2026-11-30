@@ -91,4 +91,26 @@ class ErrorPagesTest extends TestCase
             ->assertSee('This form has expired')
             ->assertSee('href="http://localhost/account"', false);
     }
+
+    public function test_an_expired_form_never_links_back_to_another_site(): void
+    {
+        config(['app.debug' => false]);
+        Route::middleware('web')->post('/test-form', fn () => abort(419));
+
+        foreach (['https://evil.example/phish', '//evil.example/phish', 'javascript:alert(1)', 'http://localhost.evil.example/'] as $referer) {
+            $html = $this->withHeader('referer', $referer)->post('/test-form')->assertStatus(419)->getContent();
+
+            // Laravel reads a referer that is not a URL as a path on the hub, which is safe to link.
+            $this->assertMatchesRegularExpression('#<a href="(/|http://localhost/[^"]*)" class="[^"]*">Go back to the form</a>#', $html, $referer);
+            $this->assertStringNotContainsString('evil.example', $html, $referer);
+            $this->assertStringNotContainsString('href="javascript:', $html, $referer);
+        }
+    }
+
+    public function test_a_wrong_method_on_an_api_address_keeps_its_json_405(): void
+    {
+        $this->getJson('/api/v1/auth/token')
+            ->assertStatus(405)
+            ->assertExactJson(['error' => 'The GET method is not supported for route api/v1/auth/token. Supported methods: POST, OPTIONS.']);
+    }
 }
