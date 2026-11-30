@@ -133,7 +133,7 @@ class GameEditController extends ModerationController
         ), '/games/'.$shortname);
     }
 
-    /** Silent either way, as in the Next app. A signed out visitor is sent to sign in. */
+    /** The game page says what happened. A signed out visitor is sent to sign in. */
     public function requestOwnership(Request $request, string $shortname): RedirectResponse
     {
         $session = HubSession::client();
@@ -141,9 +141,11 @@ class GameEditController extends ModerationController
         if ($session === null || $userId === null) {
             return redirect('/sign-in?next='.rawurlencode('/games/'.$shortname));
         }
-        GameEdits::requestOwnership($session, $userId, $shortname, self::text($request, 'note'));
+        $answer = GameEdits::requestOwnership($session, $userId, $shortname, self::text($request, 'note'));
+        $back = redirect('/games/'.$shortname.'#ownership')->with('gameOwnership', $answer);
 
-        return redirect('/games/'.$shortname);
+        // A refused request keeps the note, so it can be sent again.
+        return in_array($answer, ['sent', 'already'], true) ? $back : $back->withInput($request->only('note'));
     }
 
     /**

@@ -446,9 +446,42 @@ class GameEditTest extends TestCase
     public function test_asking_to_own_a_game_inserts_the_request_as_the_visitor(): void
     {
         $this->supabase(self::STRANGER, ['POST /rest/v1/game_ownership_request' => self::reply([])]);
-        $this->as(self::STRANGER)->post('/games/BA/ownership', ['note' => ' I made it. '])->assertRedirect('/games/BA');
+        $this->as(self::STRANGER)->post('/games/BA/ownership', ['note' => ' I made it. '])->assertRedirect('/games/BA#ownership')
+            ->assertSessionHas('gameOwnership', 'sent');
         Http::assertSent(fn (Request $r) => $r->method() === 'POST' && str_contains($r->url(), 'game_ownership_request')
             && $r->data() === ['game_id' => 'game-ba', 'requested_by' => self::STRANGER, 'note' => 'I made it.'] && $r->header('Authorization')[0] === 'Bearer access');
+    }
+
+    public function test_a_second_ownership_ask_says_it_is_already_open_and_a_failed_one_keeps_the_note(): void
+    {
+        // One fake for the whole test, because a second Http::fake() only adds to the first.
+        $code = '23505';
+        $this->supabase(self::STRANGER, ['POST /rest/v1/game_ownership_request' => function () use (&$code) {
+            return self::reply(['code' => $code, 'message' => 'refused'], $code === '23505' ? 409 : 403);
+        }]);
+        $this->as(self::STRANGER)->post('/games/BA/ownership', ['note' => 'Again'])->assertSessionHas('gameOwnership', 'already');
+
+        $code = '42501';
+        $this->as(self::STRANGER)->post('/games/BA/ownership', ['note' => 'Keep me'])
+            ->assertSessionHas('gameOwnership', 'notSaved')->assertSessionHasInput('note', 'Keep me');
+
+        $this->as(self::STRANGER)->post('/games/XX/ownership', ['note' => 'x'])->assertSessionHas('gameOwnership', 'notSent');
+    }
+
+    public function test_the_game_page_confirms_a_sent_ask_and_says_so_again_while_it_is_open(): void
+    {
+        $this->owner = null;
+        $nav = ['nav' => ['id' => self::STRANGER, 'name' => 'S', 'moderation' => 'none']];
+
+        $this->supabase(self::STRANGER, ['GET /rest/v1/game_ownership_request' => self::reply([['id' => 1]])]);
+        $this->withSession($nav)->withSession(['gameOwnership' => 'sent'])->get('/games/BA')
+            ->assertSee(GameEdits::OWNERSHIP_MESSAGES['sent'])->assertDontSee('Send the request');
+
+        $this->flushSession();
+        $this->as(self::STRANGER)->withSession($nav)->get('/games/BA')
+            ->assertSee(GameEdits::OWNERSHIP_MESSAGES['already'])->assertDontSee('Send the request');
+        Http::assertSent(fn (Request $r) => str_contains(urldecode($r->url()), 'game_ownership_request') && str_contains(urldecode($r->url()), 'requested_by=eq.'.self::STRANGER)
+            && str_contains(urldecode($r->url()), 'state=eq.open'));
     }
 
     public function test_a_signed_out_ownership_ask_is_sent_to_sign_in(): void
@@ -462,7 +495,7 @@ class GameEditTest extends TestCase
     {
         $this->supabase(self::OWNER);
         $this->withSession(['nav' => ['id' => self::OWNER, 'name' => 'Owner', 'moderation' => 'none']])->get('/games/BA')
-            ->assertSee('Edit this game')->assertSee('Hide this game')->assertDontSee('Request ownership');
+            ->assertSee('Edit this game')->assertSee('Hide this game')->assertDontSee('Ask to own it');
         $this->withSession(['nav' => ['id' => self::STRANGER, 'name' => 'S', 'moderation' => 'verify']])->get('/games/BA')
             ->assertDontSee('Edit this game');
         $this->withSession(['nav' => ['id' => self::MODERATOR, 'name' => 'M', 'moderation' => 'granted']])->get('/games/BA')
@@ -474,8 +507,8 @@ class GameEditTest extends TestCase
         $this->owner = null;
         $this->supabase(self::STRANGER);
         $this->withSession(['nav' => ['id' => self::STRANGER, 'name' => 'S', 'moderation' => 'none']])->get('/games/BA')
-            ->assertSee('Request ownership')->assertDontSee('Edit this game');
+            ->assertSee('Ask to own it')->assertSee('Send the request')->assertDontSee('Edit this game');
         $this->flushSession();
-        $this->get('/games/BA')->assertDontSee('Request ownership');
+        $this->get('/games/BA')->assertDontSee('Ask to own it');
     }
 }
