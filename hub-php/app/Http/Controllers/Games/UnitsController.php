@@ -58,17 +58,20 @@ class UnitsController extends Controller
             ];
         }
 
+        $pageHref = fn (int $step) => $href($base + array_filter([
+            'faction' => $filters['faction'],
+            'page' => $step > 1 ? (string) $step : null,
+        ], fn ($value) => $value !== null));
         $pages = [];
         if ($lastPage > 1) {
             foreach (GalleryQuery::pageNumbers($filters['page'], $lastPage) as $step) {
                 $pages[] = $step === GalleryQuery::PAGE_GAP
                     ? ['gap' => true]
-                    : ['number' => $step, 'current' => $step === $filters['page'], 'href' => $href($base + array_filter([
-                        'faction' => $filters['faction'],
-                        'page' => $step > 1 ? (string) $step : null,
-                    ], fn ($value) => $value !== null))];
+                    : ['number' => $step, 'current' => $step === $filters['page'], 'href' => $pageHref($step)];
             }
         }
+        $onPage = count($grid['units']);
+        $from = ($filters['page'] - 1) * Units::UNIT_PAGE_SIZE + 1;
 
         $name = Labels::gameTitle($game);
 
@@ -84,6 +87,12 @@ class UnitsController extends Controller
             'chosenFaction' => $chosenFaction,
             'grid' => $grid,
             'pages' => $pages,
+            'previous' => $filters['page'] > 1 && $filters['page'] <= $lastPage ? $pageHref($filters['page'] - 1) : null,
+            'next' => $filters['page'] < $lastPage ? $pageHref($filters['page'] + 1) : null,
+            'shown' => $onPage > 0 ? ['from' => $from, 'to' => $from + $onPage - 1] : null,
+            // Search and the retired box keep the chosen side, and clearing
+            // them goes back to that side's first page.
+            'clearHref' => $href(array_filter(['faction' => $filters['faction']], fn ($value) => $value !== null)),
         ]);
     }
 }

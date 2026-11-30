@@ -204,7 +204,7 @@ class UnitsTest extends TestCase
 
         $urls = implode("\n", $this->sentUrls());
         $this->assertStringContainsString('game.shortname=eq.BA', $urls);
-        $this->assertStringContainsString('select=unit_name,full_name,faction_key,game!inner(shortname)', $urls);
+        $this->assertStringContainsString('select=unit_name,full_name,faction_key,removed_at,game!inner(shortname)', $urls);
     }
 
     public function test_asking_for_retired_units_shows_the_one_that_was_removed(): void

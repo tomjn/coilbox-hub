@@ -61,6 +61,52 @@ class LocalGamePagesTest extends TestCase
         $this->get('/games/BA/units?q=solar')->assertOk()->assertSee('Solar Collector')->assertDontSee('Core Commander');
     }
 
+    public function test_the_units_grid_says_how_many_units_it_holds_and_marks_retired_ones(): void
+    {
+        $this->get('/games/BA/units')->assertOk()
+            ->assertSee('3 units')
+            ->assertDontSee('>Retired<', false)
+            ->assertDontSee('Clear search');
+
+        $this->get('/games/BA/units?q=solar')->assertOk()
+            ->assertSee('1 unit')
+            ->assertSee('matching &ldquo;solar&rdquo;', false)
+            ->assertSee('Clear search');
+
+        $this->get('/games/BA/units?retired=1')->assertOk()
+            ->assertSee('Old Thing')
+            ->assertSee('>Retired<', false);
+    }
+
+    public function test_a_search_with_no_match_names_what_was_searched_for(): void
+    {
+        $this->get('/games/BA/units?faction=arm&q=zzz')->assertOk()
+            ->assertSee('No unit matches &ldquo;zzz&rdquo;.', false)
+            ->assertSee('href="/games/BA/units?faction=arm">Clear the search', false);
+    }
+
+    public function test_the_units_grid_pages_with_previous_and_next_links(): void
+    {
+        DB::table('game_unit')->insert(array_map(fn (int $n) => [
+            'id' => 100 + $n, 'game_id' => self::GAME, 'unit_name' => sprintf('armzz%02d', $n), 'full_name' => null, 'faction_key' => 'arm',
+            'build_options' => '[]', 'stats' => '{}', 'facts_digest' => 'x', 'source_version' => '2.0', 'removed_at' => null,
+            'last_seen_at' => now(), 'created_at' => now(), 'updated_at' => now(), 'snippet' => null, 'morph_targets' => '[]',
+        ], range(1, 50)));
+        // The grid leaves out units nothing builds, so the commander builds
+        // these and no longer the solar collector.
+        DB::table('game_unit')->where('unit_name', 'armcom')->update(['build_options' => json_encode(array_map(fn (int $n) => sprintf('armzz%02d', $n), range(1, 50)))]);
+
+        $this->get('/games/BA/units')->assertOk()
+            ->assertSee('1 to 48 of 52 units')
+            ->assertSee('href="/games/BA/units?page=2" rel="next"', false)
+            ->assertDontSee('rel="prev"', false);
+
+        $this->get('/games/BA/units?page=2')->assertOk()
+            ->assertSee('49 to 52 of 52 units')
+            ->assertSee('href="/games/BA/units" rel="prev"', false)
+            ->assertDontSee('rel="next"', false);
+    }
+
     public function test_the_unit_page_header_links_to_its_comparisons(): void
     {
         $this->get('/games/BA/units/armcom')->assertOk()
