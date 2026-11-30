@@ -11,13 +11,17 @@ if (report) {
     const error = report.querySelector('[data-map-report-error]');
     const cancel = report.querySelector('[data-map-report-cancel]');
 
+    // Focus follows the form, so a keyboard reader lands on its first choice
+    // and goes back to the button when they cancel.
     open?.addEventListener('click', () => {
         open.hidden = true;
         form.hidden = false;
+        form.querySelector('input[name="kind"]')?.focus();
     });
     cancel?.addEventListener('click', () => {
         form.hidden = true;
         open.hidden = false;
+        open.focus();
     });
 
     // Posted in place, so the reader stays where they are. A failure to reach
