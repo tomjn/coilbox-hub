@@ -20,7 +20,7 @@ class StageStripTest extends TestCase
         ]]);
 
         $this->assertStringContainsString('Reached from Pawn on these terms:', $html);
-        $this->assertMatchesRegularExpression('#<dt>[^<]+</dt><dd class="text-neutral-200">30</dd>#', $html);
+        $this->assertMatchesRegularExpression('#<dt>Time</dt><dd class="text-neutral-200">30</dd>#', $html);
     }
 
     public function test_a_stage_with_no_terms_says_so(): void
