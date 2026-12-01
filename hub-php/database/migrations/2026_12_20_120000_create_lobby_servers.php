@@ -56,6 +56,8 @@ return new class extends Migration
             // Senders of equal standing named different servers, so the server is unknown.
             $table->boolean('lobby_conflict')->default(false);
             $table->index(['lobby_host', 'lobby_port']);
+            // The moderation page and bar count and list conflicts, newest first.
+            $table->index(['lobby_conflict', 'created_at']);
         });
 
         Schema::table('replay_player', function (Blueprint $table) {
@@ -70,6 +72,7 @@ return new class extends Migration
             $table->dropColumn('account_id');
         });
         Schema::table('replay', function (Blueprint $table) {
+            $table->dropIndex(['lobby_conflict', 'created_at']);
             $table->dropIndex(['lobby_host', 'lobby_port']);
             $table->dropColumn(['lobby_host', 'lobby_port', 'lobby_conflict']);
         });

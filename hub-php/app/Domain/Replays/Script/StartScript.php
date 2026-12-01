@@ -122,7 +122,8 @@ final readonly class StartScript
     private static function accountId(?string $v): ?int
     {
         $v = ltrim(trim((string) $v), '0');
-        $id = filter_var($v, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        // Digits only, so text such as `+123` is not taken for account 123.
+        $id = ctype_digit($v) ? filter_var($v, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) : false;
 
         return $id === false ? null : $id;
     }
