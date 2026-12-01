@@ -58,7 +58,7 @@ final class MilestoneTimes
             }
             ksort($rows);
             ksort($old);
-            $help = is_array($firsts) ? self::help($gameId, $facts['given'] ?? []) : [];
+            $help = is_array($firsts) ? self::help($gameId, $facts, (int) DB::table('replay_analysis')->where('game_id', $gameId)->value('logger_version')) : [];
             $oldHelp = DB::table('replay_team_help')->where('game_id', $gameId)->orderBy('team')->pluck('seconds', 'team')
                 ->map(fn ($s) => (int) $s)->all();
             // Unchanged, so the figures' time stays as it was.
@@ -415,20 +415,26 @@ final class MilestoneTimes
 
     /**
      * The earliest time each team may have been given units or resources by
-     * another team, by team. Units come from the analysis. Resources come from
-     * the replay's statistics, which hold only running totals at each sample,
-     * so a gift counts from the sample before the first total above nothing.
+     * another team, by team. Units come from the analysis, exactly. Resources
+     * come from its `resource_transfer` lines when the logger wrote them
+     * (logger version 9), which give the frame of each share. A log from an
+     * older logger has none, so resources come from the replay's statistics.
+     * Those hold only running totals at each sample, so a gift counts from the
+     * sample before the first total above nothing, which can be early.
      *
-     * @param  mixed  $given  the analysis facts' `given`
+     * @param  array<string, mixed>  $facts  the analysis facts
      * @return array<int, int>
      */
-    private static function help(string $gameId, mixed $given): array
+    private static function help(string $gameId, array $facts, int $loggerVersion): array
     {
         $out = [];
-        foreach (is_array($given) ? $given : [] as $row) {
-            $out[(int) $row['team']] = (int) $row['seconds'];
+        $units = is_array($facts['given'] ?? null) ? $facts['given'] : [];
+        // Facts kept before the line was read have no `transfers`, so they keep the fallback.
+        $exact = $loggerVersion >= AnalysisLog::TRANSFER_LOGGER_VERSION && is_array($facts['transfers'] ?? null);
+        foreach (array_merge($units, $exact ? $facts['transfers'] : []) as $row) {
+            $out[(int) $row['team']] = min($out[(int) $row['team']] ?? PHP_INT_MAX, (int) $row['seconds']);
         }
-        foreach (DB::table('replay_team')->where('game_id', $gameId)->whereNotNull('history')->get(['team', 'history']) as $team) {
+        foreach ($exact ? [] : DB::table('replay_team')->where('game_id', $gameId)->whereNotNull('history')->get(['team', 'history']) as $team) {
             $history = json_decode((string) $team->history, true);
             $frames = $history['frame'] ?? [];
             foreach ($frames as $i => $frame) {

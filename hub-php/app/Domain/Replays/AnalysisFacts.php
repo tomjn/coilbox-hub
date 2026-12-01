@@ -75,7 +75,40 @@ final class AnalysisFacts
             'firsts' => self::firsts($lines, $units, $allies),
             // Added within version 1 too. `replays:milestone-times` fills it in.
             'given' => self::given($lines, $allies),
+            // Added within version 1 too. Logs from logger version 9 have the lines, and older facts lack the key.
+            'transfers' => self::transfers($lines, $allies),
         ];
+    }
+
+    /**
+     * When an ally first shared metal or energy with each team, in game
+     * seconds from the start. The line's frame is when the share was
+     * asked for. Teams never sent any are left out. The line is tomjn/coilbox#5585.
+     *
+     * @param  list<array<string, mixed>>  $lines
+     * @param  array<int, int>  $allies
+     * @return list<array{team: int, seconds: int}>
+     */
+    private static function transfers(array $lines, array $allies): array
+    {
+        $start = self::num(self::first($lines, 'game_start')['frame'] ?? null) ?? 0;
+        $out = [];
+        foreach ($lines as $line) {
+            $frame = self::num($line['frame'] ?? null);
+            $team = self::num($line['team'] ?? null);
+            $from = self::num($line['from'] ?? null);
+            $amount = self::num($line['amount'] ?? null);
+            if ($line['kind'] !== 'resource_transfer' || ! in_array($line['resource'] ?? null, ['metal', 'energy'], true)
+                || $frame === null || $team === null || $from === null || $amount === null || $amount <= 0
+                || (int) $team === (int) $from || ! isset($allies[(int) $team], $allies[(int) $from]) || $allies[(int) $team] !== $allies[(int) $from]) {
+                continue;
+            }
+            $seconds = max(0, intdiv((int) ($frame - $start), self::FRAMES_PER_SECOND));
+            $out[(int) $team] = min($out[(int) $team] ?? PHP_INT_MAX, $seconds);
+        }
+        ksort($out);
+
+        return array_map(fn ($team, $seconds) => ['team' => $team, 'seconds' => $seconds], array_keys($out), array_values($out));
     }
 
     /**

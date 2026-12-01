@@ -15,6 +15,9 @@ final class AnalysisLog
     /** The log format the logger writes and this reader reads. */
     public const FORMAT = 1;
 
+    /** The first logger version that writes `resource_transfer` lines. An older log has none, whether or not teams shared. */
+    public const TRANSFER_LOGGER_VERSION = 9;
+
     /** `GAME_SPEED` in the engine. */
     private const FRAMES_PER_SECOND = 30;
 
