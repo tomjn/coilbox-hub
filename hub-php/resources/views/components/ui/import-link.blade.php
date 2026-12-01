@@ -4,11 +4,14 @@
      and the link to copy. That help is drawn hidden here and shown by the
      script below. --}}
 @php
-    $fallbackAction = 'rounded border border-neutral-800 px-2 py-1 text-neutral-300 transition-colors hover:border-neutral-600 active:border-neutral-500 hover:text-white active:text-white';
+    $fallbackAction = App\Support\Ui::button('ghost', 'xs');
     $solid = $variant === 'solid';
+    // The page's main action is the site's white primary button. On a card,
+    // where the whole card is a link, the import is a small bordered button so
+    // it reads as a second thing to press and not as a line of details.
     $class = $solid
-        ? 'inline-flex items-center gap-2 self-start rounded-md bg-neutral-100 px-5 py-2.5 text-sm font-medium text-neutral-900 transition-colors hover:bg-white active:bg-neutral-300'
-        : '-my-1 inline-flex items-center gap-1.5 self-start py-1 text-sm text-neutral-300 underline-offset-4 hover:underline active:underline';
+        ? App\Support\Ui::button('primary', 'lg', 'inline-flex items-center gap-2 self-start')
+        : App\Support\Ui::button('ghost', 'sm', 'inline-flex items-center gap-1.5 self-start');
 @endphp
 <div class="flex flex-col gap-2" data-import-link data-share-url="{{ $shareUrl }}">
     <a href="coilbox://import?url={{ rawurlencode($shareUrl) }}" class="{{ $class }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="{{ $solid ? 'size-4' : 'size-3.5' }}"><path d="M12 5v14M5 12h14"></path></svg>Import into Coilbox</a>
