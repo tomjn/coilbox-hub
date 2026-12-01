@@ -24,9 +24,11 @@
     // Inside a card it stays black, like the pictures beside it. On its own it is a faint
     // panel a little lighter than the page, so a missing picture does not read as a big black hole.
     $surface = $quiet || $flush ? 'bg-black' : 'bg-white/[0.03]';
+    // A map with no minimap gets a small drawing on its own, because its square says nothing a reader needs.
+    $drawing = $of['keyedOn'] === 'map' && ! $quiet && ! $flush ? 'max-w-20' : 'max-w-32';
 @endphp
 <div class="flex flex-col items-center justify-center gap-3{{ $flush ? '' : ' rounded-md border border-neutral-800' }} {{ $surface }} p-4{{$class !== '' ? ' '.$class : '' }}">
-    <svg viewBox="0 0 {{ $width }} {{ $height }}" class="w-full max-w-32 text-neutral-300" style="aspect-ratio:{{ $width }} / {{ $height }}" role="img" aria-label="{{ Placeholder::label($of) }}">
+    <svg viewBox="0 0 {{ $width }} {{ $height }}" class="w-full {{ $drawing }} text-neutral-300" style="aspect-ratio:{{ $width }} / {{ $height }}" role="img" aria-label="{{ Placeholder::label($of) }}">
         <rect x="{{ $inset }}" y="{{ $inset }}" width="{{ Placeholder::jsNumber($box['width'] - $inset * 2) }}" height="{{ Placeholder::jsNumber($box['height'] - $inset * 2) }}" rx="4" fill="currentColor" fill-opacity="0.15" stroke="currentColor" stroke-opacity="0.62" stroke-width="1.25" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"></rect>
         @if ($pending)
             <title>{{ Placeholder::label($of) }}</title>
