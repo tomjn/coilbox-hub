@@ -27,6 +27,7 @@ final class PlayerClaims
     public const MESSAGES = [
         'saved' => 'Settings saved.',
         'removed' => 'The claim is removed.',
+        'notRemoved' => 'The claim was not removed, because it changed hands. Reload the page to see who holds it.',
     ];
 
     /**
@@ -44,9 +45,9 @@ final class PlayerClaims
             // claims sent at once cannot both be approved.
             DB::table('lobby_server')->where('id', $serverId)->lockForUpdate()->first(['id']);
             $claims = self::onAccount($serverId, $accountId)->whereIn('state', ['open', 'approved'])->get(['user_id', 'state']);
-            // A claim a moderator took away is not given back without one.
-            $removed = self::onAccount($serverId, $accountId)->where('state', 'removed')->where('user_id', $userId)
-                ->where('decided_by', '!=', $userId)->exists();
+            // A claim a moderator took away is not given back without one. Only this user's latest claim counts.
+            $last = self::onAccount($serverId, $accountId)->where('user_id', $userId)->orderByDesc('id')->first(['state', 'decided_by']);
+            $removed = $last !== null && $last->state === 'removed' && $last->decided_by !== $userId;
             if ($claims->contains(fn ($c) => $c->user_id === $userId && $c->state === 'approved')) {
                 return self::CLAIMED;
             }
@@ -106,14 +107,18 @@ final class PlayerClaims
      */
     public static function save(string $userId, int $serverId, int $accountId, array $settings): bool
     {
-        $held = fn () => self::onAccount($serverId, $accountId)->where('state', 'approved')->where('user_id', $userId);
-        if (! $held()->exists()) {
-            return false;
-        }
-        // Not the update's row count, which MariaDB gives as 0 when the settings did not change.
-        $held()->update(['hide_page' => $settings['hide_page'], 'hide_names' => $settings['hide_names'], 'show_owner' => $settings['show_owner']]);
+        return DB::transaction(function () use ($userId, $serverId, $accountId, $settings) {
+            // Under the server's lock, so a moderator cannot move the claim between the check and the write.
+            DB::table('lobby_server')->where('id', $serverId)->lockForUpdate()->first(['id']);
+            $held = fn () => self::onAccount($serverId, $accountId)->where('state', 'approved')->where('user_id', $userId);
+            if (! $held()->exists()) {
+                return false;
+            }
+            // Not the update's row count, which MariaDB gives as 0 when the settings did not change.
+            $held()->update(['hide_page' => $settings['hide_page'], 'hide_names' => $settings['hide_names'], 'show_owner' => $settings['show_owner']]);
 
-        return true;
+            return true;
+        });
     }
 
     /**

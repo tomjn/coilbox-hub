@@ -66,7 +66,8 @@ class PlayersController extends Controller
         $player = $number === null ? null : Players::find($server, $number);
         $claimView = ['path' => $path, 'claim' => $claim, 'claimant' => $claim === null ? null : self::claimant($claim), 'owner' => $owner, 'moderator' => $moderator];
         if ($player === null) {
-            return self::unknown(claim: $claim === null ? [] : $claimView);
+            // Shown on any named server, so the note after removing a claim still appears.
+            return self::unknown(claim: $serverId === null ? [] : $claimView);
         }
         $page = $request->query('page');
         $page = GalleryQuery::parsePage(is_string($page) ? $page : null, PlayerPage::REPLAYS) ?? 1;
@@ -116,9 +117,9 @@ class PlayersController extends Controller
             abort(403);
         }
         // A moderator removes whichever claim stands. An owner removes only their own, in case it changed hands since the check.
-        PlayerClaims::remove($userId, $serverId, $number, $claim->user_id === $userId ? $userId : null);
+        $removed = PlayerClaims::remove($userId, $serverId, $number, $claim->user_id === $userId ? $userId : null);
 
-        return redirect($path)->with('playerClaim', 'removed');
+        return redirect($path)->with('playerClaim', $removed ? 'removed' : 'notRemoved');
     }
 
     /**

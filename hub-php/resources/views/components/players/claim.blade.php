@@ -10,7 +10,8 @@
     $box = 'size-4 shrink-0 accent-amber-500';
 @endphp
 @if (is_string($done) && isset(PlayerClaims::MESSAGES[$done]))
-    <p role="status" class="text-sm text-neutral-300">{{ PlayerClaims::MESSAGES[$done] }}</p>
+    @php $ok = $done !== 'notRemoved'; @endphp
+    <p role="{{ $ok ? 'status' : 'alert' }}" class="text-sm {{ $ok ? 'text-neutral-300' : 'text-red-400' }}">{{ PlayerClaims::MESSAGES[$done] }}</p>
 @endif
 @if ($claim !== null)
     <section aria-labelledby="player-claim" class="flex flex-col gap-4 rounded-md border border-neutral-800 bg-card p-4">

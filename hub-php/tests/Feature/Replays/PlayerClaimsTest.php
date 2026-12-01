@@ -186,6 +186,7 @@ class PlayerClaimsTest extends ModerationTestCase
         $this->as(self::MODERATOR)->post($page.'/claim/remove')->assertRedirect($page);
 
         $this->assertSame(0, DB::table('player_claim')->where('state', 'approved')->count());
+        $this->as(self::MODERATOR)->get($page)->assertNotFound()->assertSeeText('The claim is removed.');
     }
 
     public function test_a_claim_a_moderator_removed_waits_for_one_when_made_again(): void
@@ -198,6 +199,22 @@ class PlayerClaimsTest extends ModerationTestCase
         $this->claim(self::STRANGER, ['host' => self::HOST, 'port' => 8200, 'account' => 4002])->assertJson(['state' => 'claimed']);
         $this->as(self::STRANGER)->post('/players/bar/4002/claim/remove')->assertRedirect('/players/bar/4002');
         $this->claim(self::STRANGER, ['host' => self::HOST, 'port' => 8200, 'account' => 4002])->assertJson(['state' => 'claimed']);
+        // Once a moderator approves it again, only the latest decision counts.
+        $this->decide(self::ALICE, true);
+        $this->as(self::ALICE)->post(self::PAGE.'/claim/remove');
+        $this->claim(self::ALICE)->assertJson(['state' => 'claimed']);
+    }
+
+    public function test_a_removal_by_the_old_owner_after_a_handoff_removes_nothing(): void
+    {
+        $this->claim(self::ALICE);
+        $this->claim(self::STRANGER);
+        $this->decide(self::STRANGER, true);
+
+        // The race the controller's own check cannot close: Alice was the holder when it looked.
+        $this->assertFalse(PlayerClaims::remove(self::ALICE, $this->serverId, 4001, self::ALICE));
+        $this->assertSame([[self::ALICE, 'removed'], [self::STRANGER, 'approved']], $this->claims());
+        $this->as(self::ALICE)->post(self::PAGE.'/claim/remove')->assertForbidden();
     }
 
     public function test_an_owner_removes_only_their_own_claim(): void

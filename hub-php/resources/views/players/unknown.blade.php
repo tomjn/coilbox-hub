@@ -20,6 +20,6 @@
 </main>
 @endsection
 
-@if (($claimView ?? []) !== [])
+@if (($claimView['claim'] ?? null) !== null)
     <x-ui.busy-submit />
 @endif
