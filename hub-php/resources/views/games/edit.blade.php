@@ -3,6 +3,7 @@
 @use('App\Domain\Games\GameArt')
 @use('App\Domain\Games\GameEdits')
 @use('App\Domain\Games\ImageUpload')
+@use('App\Domain\Games\Milestones')
 @use('App\Supabase\Local\GameStore')
 @use('App\Support\Ui')
 
@@ -40,6 +41,7 @@
         'downloads' => 'Downloads',
         'factions' => 'Conquest factions',
         'faction-descriptions' => $showFactionText ? 'Faction descriptions' : null,
+        'milestones' => 'Milestones',
         'visibility' => 'Visibility',
     ]);
 @endphp
@@ -230,6 +232,89 @@
                 @endforeach
             </section>
         @endif
+
+        <section id="milestones" aria-labelledby="milestones-heading" class="{{ $section }}">
+            <h2 id="milestones-heading" class="{{ $heading }}">Milestones</h2>
+            <x-games.form-answer form="milestones" />
+            <p class="{{ $hint }}">The hub times when players first finish these units in replays. Every game has the general milestones, worked out from the units&apos; facts. Add your own for builds that matter in this game, such as a fusion reactor. A release without the unit skips that milestone.</p>
+            @if ($milestones === null)
+                <p role="alert" class="rounded-md border border-red-800 bg-red-950/40 px-3 py-2 text-sm text-red-300">The milestones could not be read. Reload the page in a few minutes.</p>
+            @else
+                @php
+                    $unitNames = array_column($milestones['pickable'], 'full_name', 'unit_name');
+                    $shown = fn (string $unit) => ($unitNames[$unit] ?? null) ? $unitNames[$unit].' ('.$unit.')' : $unit;
+                    $inRelease = array_merge([], ...array_column($milestones['all'], 'units'));
+                @endphp
+                <h3 class="mt-2 font-medium text-neutral-100">General milestones{{ $milestones['release'] !== null ? ' in release '.$milestones['release'] : '' }}</h3>
+                @php($general = array_values(array_filter($milestones['all'], fn ($m) => ! str_starts_with($m['key'], Milestones::UNIT_KEY))))
+                @if ($general === [])
+                    <p class="{{ $hint }}">The hub has no units for this game yet, so there are none.</p>
+                @else
+                    <ul class="flex flex-col divide-y divide-neutral-800 border-y border-neutral-800 text-sm">
+                        @foreach ($general as $milestone)
+                            <li class="py-2">
+                                <details>
+                                    <summary class="cursor-pointer text-neutral-200">{{ $milestone['label'] }} <span class="text-neutral-400">({{ count($milestone['units']) }} {{ count($milestone['units']) === 1 ? 'unit' : 'units' }})</span></summary>
+                                    <p class="mt-2 text-neutral-400">{{ implode(', ', array_map($shown, $milestone['units'])) }}</p>
+                                </details>
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
+
+                <h3 class="mt-2 font-medium text-neutral-100">Your milestones</h3>
+                @if ($milestones['chosen'] === [])
+                    <p class="{{ $hint }}">None yet.</p>
+                @else
+                    <ul class="flex flex-col divide-y divide-neutral-800 border-y border-neutral-800 text-sm">
+                        @foreach ($milestones['chosen'] as $i => $pick)
+                            <li class="flex flex-wrap items-end justify-between gap-3 py-3">
+                                <form method="post" action="{{ $base }}/milestones/rename" class="flex flex-wrap items-end gap-3">
+                                    @csrf
+                                    <input type="hidden" name="_form" value="milestones">
+                                    <input type="hidden" name="unit_name" value="{{ $pick['unit_name'] }}">
+                                    <div class="flex flex-col gap-1.5">
+                                        <label for="milestone-{{ $i }}-label" class="{{ $label }}">Label for {{ $shown($pick['unit_name']) }}</label>
+                                        <input id="milestone-{{ $i }}-label" name="milestone_label" value="{{ $pick['label'] }}" required maxlength="{{ Milestones::LABEL_MAX }}" autocomplete="off" class="{{ Ui::FIELD }}">
+                                    </div>
+                                    <button type="submit" class="{{ Ui::button('ghost', 'sm') }}">Rename</button>
+                                </form>
+                                <form method="post" action="{{ $base }}/milestones/remove">
+                                    @csrf
+                                    <input type="hidden" name="_form" value="milestones">
+                                    <input type="hidden" name="unit_name" value="{{ $pick['unit_name'] }}">
+                                    <button type="submit" class="{{ Ui::button('quiet', 'sm') }}">Remove {{ $pick['label'] }}</button>
+                                </form>
+                                @if (! in_array($pick['unit_name'], $inRelease, true))
+                                    <p class="w-full {{ $hint }}">Not in release {{ $milestones['release'] ?? 'the current catalogue' }}, so it is skipped there.</p>
+                                @endif
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
+
+                @if ($milestones['pickable'] !== [])
+                    <form method="post" action="{{ $base }}/milestones/add" class="flex flex-wrap items-end gap-3">
+                        @csrf
+                        <input type="hidden" name="_form" value="milestones">
+                        <div class="flex flex-col gap-1.5">
+                            <label for="milestone-unit" class="{{ $label }}">Unit</label>
+                            <select id="milestone-unit" name="unit_name" required class="{{ Ui::FIELD }}">
+                                <option value="">Pick a unit</option>
+                                @foreach ($milestones['pickable'] as $unit)
+                                    <option value="{{ $unit['unit_name'] }}" @selected(old('unit_name') === $unit['unit_name'])>{{ $shown($unit['unit_name']) }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="flex flex-col gap-1.5">
+                            <label for="milestone-label" class="{{ $label }}">Label</label>
+                            <input id="milestone-label" name="milestone_label" value="{{ old('milestone_label') }}" required maxlength="{{ Milestones::LABEL_MAX }}" placeholder="Fusion" autocomplete="off" class="{{ Ui::FIELD }}">
+                        </div>
+                        <button type="submit" class="{{ Ui::button('ghost', 'base') }}">Add milestone</button>
+                    </form>
+                @endif
+            @endif
+        </section>
 
         <section id="visibility" aria-labelledby="visibility-heading" class="{{ $section }}">
             <h2 id="visibility-heading" class="{{ $heading }}">Visibility</h2>

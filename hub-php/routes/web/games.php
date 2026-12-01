@@ -35,4 +35,7 @@ Route::post('/games/{shortname}/edit/visibility', [GameEditController::class, 'v
 Route::post('/games/{shortname}/edit/version-visibility', [GameEditController::class, 'versionVisibility']);
 Route::post('/games/{shortname}/edit/offer', [GameEditController::class, 'offer']);
 Route::post('/games/{shortname}/edit/snippet', [GameEditController::class, 'snippet']);
+Route::post('/games/{shortname}/edit/milestones/add', [GameEditController::class, 'addMilestone']);
+Route::post('/games/{shortname}/edit/milestones/rename', [GameEditController::class, 'renameMilestone']);
+Route::post('/games/{shortname}/edit/milestones/remove', [GameEditController::class, 'removeMilestone']);
 Route::post('/games/{shortname}/ownership', [GameEditController::class, 'requestOwnership']);
