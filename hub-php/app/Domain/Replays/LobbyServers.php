@@ -66,6 +66,13 @@ final class LobbyServers
             ->first(['s.id', 's.label']);
     }
 
+    /** The server holding this address, as {@see address} keeps one, or null when no server does. */
+    public static function at(string $host, int $port): ?object
+    {
+        return DB::table('lobby_server_address as a')->join('lobby_server as s', 's.id', '=', 'a.lobby_server_id')
+            ->where('a.host', $host)->where('a.port', $port)->first(['s.id', 's.slug']);
+    }
+
     /** Works out which address stands for a replay from its senders. Call after any change to them. */
     public static function settle(string $gameId): void
     {

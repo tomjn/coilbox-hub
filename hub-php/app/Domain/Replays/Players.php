@@ -16,6 +16,9 @@ use Illuminate\Support\Facades\DB;
  */
 final class Players
 {
+    /** The kind {@see Figures::stamp} keeps a player's time under, named `server id:account`. */
+    private const FIGURES = 'player';
+
     /**
      * Makes the players hold what this replay says now: adds its seats when it
      * is listed on a known server, and takes them out otherwise. A player left
@@ -71,6 +74,15 @@ final class Players
             foreach ($ids as $id) {
                 self::recount($id);
             }
+            // In the order of the keys, for the same reason as the upsert.
+            $left = DB::table('player')->whereIn('id', array_values($ids))->pluck('id')->flip();
+            foreach ($keys as [$serverId, $accountId]) {
+                if (isset($left[$ids[$serverId.':'.$accountId]])) {
+                    Figures::stamp(self::FIGURES, $serverId.':'.$accountId);
+                } else {
+                    DB::table('replay_figures_time')->where('kind', self::FIGURES)->where('name', $serverId.':'.$accountId)->delete();
+                }
+            }
         });
     }
 
@@ -92,6 +104,18 @@ final class Players
         return DB::table('player as p')->join('lobby_server as s', 's.id', '=', 'p.lobby_server_id')
             ->where('s.slug', $slug)->where('p.account_id', $accountId)
             ->first(['p.id', 'p.lobby_server_id', 's.slug', 's.label', 'p.account_id', 'p.name', 'p.first_seen', 'p.last_seen', 'p.replays']);
+    }
+
+    /** The player with this account number on this server, or null when there is none. */
+    public static function onServer(int $serverId, int $accountId): ?object
+    {
+        return DB::table('player')->where('lobby_server_id', $serverId)->where('account_id', $accountId)->first(['id']);
+    }
+
+    /** When this player's replays last changed, in UTC, or null for a player not counted since #793. */
+    public static function workedOut(object $player): ?string
+    {
+        return Figures::workedOut(self::FIGURES, $player->lobby_server_id.':'.$player->account_id);
     }
 
     /**

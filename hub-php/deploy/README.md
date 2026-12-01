@@ -218,6 +218,8 @@ Only replays sent with a lobby address on a server in the moderation page's "Lob
 
 3. On the moderation page's "Lobby servers" list, give each server an address name. Player pages need it for their addresses.
 
+Run both commands once more after the release with player pages (#793) is live, even if you ran them before. It records when each player's figures were last worked out, and a player page shows no date until it has been recorded.
+
 ## Game catalogue in MariaDB
 
 Games, releases, sides and units live in MariaDB once `php artisan games:copy` has run. Until then the hub reads them from Supabase. Run these in `/srv/www/hub.coilbox.org/current`:

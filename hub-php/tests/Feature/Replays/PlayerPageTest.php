@@ -1,0 +1,300 @@
+<?php
+
+namespace Tests\Feature\Replays;
+
+use App\Domain\Replays\LobbyServers;
+use App\Domain\Replays\ReplayListing;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
+use Tests\Concerns\ChecksReplays;
+use Tests\Feature\Moderation\ModerationTestCase;
+
+/**
+ * A player's page and the lookup address (#793). The real SplinterFaction
+ * replay is put through the real check once, and each match here is its row
+ * under another game id, with the seats and teams the test needs, listed the
+ * real way.
+ */
+class PlayerPageTest extends ModerationTestCase
+{
+    use ChecksReplays;
+    use RefreshDatabase;
+
+    private const HOST = 'server4.beyondallreason.info';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config([
+            'hub.games_store' => 'mariadb', 'hub.maps_store' => 'mariadb', 'hub.pictures_store' => 'mariadb',
+            'hub.mirrors_store' => 'mariadb', 'hub.items_store' => 'mariadb', 'app.url' => 'https://hub.test',
+            'hub.mirrors.secret_key' => self::fixtureKeys()['hub_secret_key'], 'hub.mirrors.next_secret_key' => '',
+        ]);
+        $this->replayMirror();
+        Queue::fake();
+        $this->travelTo('2026-11-30 12:00:00');
+        $this->catalogue();
+        $this->uploaded(self::SF, 'sf-tumult', self::summary('sf-tumult'), 'Player');
+        $this->check(self::SF);
+        $this->assertSame('listed', DB::table('replay')->where('game_id', self::SF)->value('state'));
+    }
+
+    /** The catalogue's Tumult, 7168 elmos square, with a licence to show it. */
+    private function catalogue(): void
+    {
+        $now = '2026-10-01 10:00:00.000000';
+        DB::table('map')->insert([
+            'id' => 'aaaaaaaa-0000-4000-8000-000000000001', 'map_name' => 'Tumult', 'slug' => 'tumult', 'display_name' => 'Tumult',
+            'width_elmos' => 7168, 'height_elmos' => 7168, 'world_height_min' => 0.0, 'world_height_max' => 100.0,
+            'appearance' => '{}', 'curated_tags' => '[]', 'source_hash' => 'h', 'source_archive' => 'tumult',
+            'catalog_version' => 1, 'facts_digest' => 'd', 'seen_at' => $now, 'created_at' => $now, 'updated_at' => $now,
+        ]);
+        DB::table('asset_licence')->insert([
+            'id' => 'bbbbbbbb-0000-4000-8000-000000000001', 'all_maps' => true, 'checked_at' => $now, 'checked_by' => 'test',
+            'redistribute_extracted' => 'allowed', 'redistribute_rendered' => 'allowed', 'created_at' => $now, 'updated_at' => $now,
+        ]);
+    }
+
+    private function server(?string $slug = 'bar'): int
+    {
+        $this->assertNull(LobbyServers::create('Beyond All Reason', self::HOST, 8200, self::MODERATOR));
+        $id = (int) DB::table('lobby_server')->value('id');
+        if ($slug !== null) {
+            $this->assertNull(LobbyServers::setSlug($id, $slug));
+        }
+
+        return $id;
+    }
+
+    /**
+     * Lists a match of two teams of one. The first seat is account 4001 on
+     * team 0, the second account 4002 on team 1.
+     *
+     * @param  array{id: int, at?: string, name?: string, game?: string, map?: string, duration?: int, winner?: ?int, faction?: ?string, start?: ?array{0: int, 1: int}}  $match
+     */
+    private function match(array $match): string
+    {
+        $match += ['at' => '2026-11-24 18:00:00', 'name' => 'Alice', 'game' => 'SplinterFaction', 'map' => 'Tumult',
+            'duration' => 600, 'winner' => 0, 'faction' => 'Federation', 'start' => [1000, 1000]];
+        $gameId = str_pad(dechex($match['id']), 32, '0', STR_PAD_LEFT);
+        $replay = (array) DB::table('replay')->where('game_id', self::SF)->first();
+        DB::table('replay')->insert([
+            'game_id' => $gameId, 'state' => 'checking', 'sha256' => hash('sha256', $gameId), 'lobby_host' => self::HOST, 'lobby_port' => 8200,
+            'started_at' => $match['at'], 'game' => $match['game'], 'map' => $match['map'], 'duration' => $match['duration'],
+            'winners' => json_encode($match['winner'] === null ? [] : [$match['winner']]),
+        ] + $replay);
+        foreach ([[$match['name'], 4001, $match['faction'], $match['start']], ['Bob', 4002, 'Loz', [6000, 6000]]] as $team => [$name, $account, $faction, $start]) {
+            DB::table('replay_team')->insert([
+                'game_id' => $gameId, 'team' => $team, 'ally_team' => $team, 'won' => $match['winner'] === $team,
+                'start_x' => $start[0] ?? null, 'start_z' => $start[1] ?? null, 'build_orders' => '[]',
+            ]);
+            DB::table('replay_player')->insert([
+                'game_id' => $gameId, 'kind' => 'player', 'number' => $team, 'name' => $name, 'account_id' => $account,
+                'team' => $team, 'ally_team' => $team, 'faction' => $faction, 'won' => $match['winner'] === $team,
+            ]);
+        }
+        $this->assertTrue(ReplayListing::publish($gameId));
+
+        return $gameId;
+    }
+
+    public function test_a_player_with_one_replay_has_a_page(): void
+    {
+        $this->server();
+        $game = $this->match(['id' => 1, 'duration' => 3723]);
+
+        $this->get('/players/bar/4001')->assertOk()
+            ->assertSeeInOrder(['Alice', 'Beyond All Reason'])
+            ->assertSeeInOrder(['Games', '1', 'Time played', '1:02:03', 'First game', '24 Nov 2026', 'Last game'])
+            ->assertSeeText('From 1 replay.')
+            ->assertSeeText('Figures last worked out')
+            ->assertSeeInOrder(['By game', 'SplinterFaction', '100% (1 of 1)'])
+            ->assertSeeInOrder(['By team size', '1 v 1', '100% (1 of 1)'])
+            ->assertSeeInOrder(['By faction', 'Federation', '100% (1 of 1)'])
+            ->assertSeeInOrder(['Most played maps', 'Tumult', 'won 1 of 1'])
+            ->assertSee('href="/replays/'.$game.'"', false)
+            ->assertSee('href="/replays?server=bar&amp;account=4001"', false)
+            ->assertDontSeeText('Other names')
+            ->assertDontSee('aria-label="Pages"', false);
+    }
+
+    public function test_a_player_with_replays_in_two_games_shows_both_games(): void
+    {
+        $this->server();
+        $this->match(['id' => 1]);
+        $this->match(['id' => 2, 'winner' => 1]);
+        $this->match(['id' => 3, 'game' => 'Metal Factions', 'winner' => null, 'faction' => 'Federation']);
+
+        $this->get('/players/bar/4001')->assertOk()
+            ->assertSeeInOrder(['By game', 'SplinterFaction', '2', '50% (1 of 2)', 'Metal Factions', '1', 'No data'])
+            // One faction name in two games is two rows.
+            ->assertSeeInOrder(['By faction', 'Federation', 'SplinterFaction', 'Federation', 'Metal Factions'])
+            ->assertSeeText('A match nobody won is not counted in a win rate.');
+    }
+
+    public function test_a_match_nobody_won_is_no_loss_wherever_it_comes(): void
+    {
+        $this->server();
+        $this->match(['id' => 1, 'winner' => null]);
+        $this->match(['id' => 2]);
+
+        $this->get('/players/bar/4001')->assertOk()->assertSeeInOrder(['By game', 'SplinterFaction', '2', '100% (1 of 1)']);
+    }
+
+    public function test_unknown_factions_are_left_out_and_said(): void
+    {
+        $this->server();
+        $this->match(['id' => 1, 'faction' => null]);
+
+        $this->get('/players/bar/4001')->assertOk()
+            ->assertSeeInOrder(['By faction', 'No data', '1 replay had no known faction and is left out.']);
+    }
+
+    public function test_other_names_are_shown_with_their_dates(): void
+    {
+        $this->server();
+        $this->match(['id' => 1, 'at' => '2026-10-02 18:00:00', 'name' => 'OldName']);
+        $this->match(['id' => 2, 'at' => '2026-10-09 18:00:00', 'name' => 'OldName']);
+        $this->match(['id' => 3, 'name' => 'NewName']);
+
+        $this->get('/players/bar/4001')->assertOk()
+            ->assertSee('<h1', false)
+            ->assertSeeInOrder(['NewName', 'Other names', 'OldName', '2 Oct 2026', '9 Oct 2026', '2 replays']);
+    }
+
+    public function test_the_last_twelve_weeks_are_counted_and_an_empty_week_says_no_data(): void
+    {
+        $this->server();
+        // This week, the week before last, and one too old to chart.
+        $this->match(['id' => 1, 'at' => '2026-11-30 01:00:00']);
+        $this->match(['id' => 2, 'at' => '2026-11-22 23:00:00']);
+        $this->match(['id' => 3, 'at' => '2026-11-16 00:00:00']);
+        $this->match(['id' => 4, 'at' => '2026-09-13 23:00:00']);
+
+        $this->get('/players/bar/4001')->assertOk()
+            ->assertSeeInOrder(['Games per week', '14 Sept', 'No data', '9 Nov', 'No data', '16 Nov', '2', '23 Nov', 'No data', '30 Nov', '1', 'From 3 replays.'])
+            ->assertDontSeeText('7 Sept');
+    }
+
+    public function test_a_player_with_no_recent_replay_has_no_weekly_data(): void
+    {
+        $this->server();
+        $this->match(['id' => 1, 'at' => '2026-01-05 18:00:00']);
+
+        $this->get('/players/bar/4001')->assertOk()->assertSeeInOrder(['Games per week', 'No data', 'By game']);
+    }
+
+    public function test_starts_are_counted_in_the_map_pages_start_areas(): void
+    {
+        $this->server();
+        // Only the checked replay's own starts are on the map besides these.
+        DB::table('replay_map_share')->where('game_id', self::SF)->update(['starts' => '[]']);
+        $this->match(['id' => 1]);
+        $this->match(['id' => 2, 'winner' => 1]);
+        $this->match(['id' => 3, 'start' => null]);
+
+        // Bob's area was taken three times, and Alice's twice.
+        $this->get('/players/bar/4002')->assertOk()
+            ->assertSeeInOrder(['Most played maps', 'Tumult', '3', 'Start area 1', 'won 1 of 3', 'From 3 replays.']);
+        $this->get('/players/bar/4001')->assertOk()
+            ->assertSeeInOrder(['Most played maps', 'Tumult', '3', 'Start area 2', 'won 1 of 2', 'From 2 replays.'])
+            ->assertDontSeeText('Start area 1');
+    }
+
+    public function test_a_map_the_catalogue_lacks_has_games_and_no_start_areas(): void
+    {
+        $this->server();
+        $this->match(['id' => 1, 'map' => 'Nowhere Flats']);
+
+        $this->get('/players/bar/4001')->assertOk()
+            ->assertSeeInOrder(['Most played maps', 'Nowhere Flats', '100% (1 of 1)', 'The hub\'s map catalogue does not have this map']);
+    }
+
+    public function test_only_the_five_most_played_maps_are_shown(): void
+    {
+        $this->server();
+        foreach (range(1, 6) as $i) {
+            $this->match(['id' => $i, 'map' => 'Map '.$i]);
+        }
+        $this->match(['id' => 7, 'map' => 'Map 6']);
+
+        $this->get('/players/bar/4001')->assertOk()
+            ->assertSeeText('The 5 most played of 6 maps.')
+            ->assertViewHas('figures', fn (array $figures) => array_column($figures['maps'], 'name') === ['Map 6', 'Map 1', 'Map 2', 'Map 3', 'Map 4']);
+    }
+
+    public function test_more_replays_than_a_page_are_paged_newest_first(): void
+    {
+        $this->server();
+        $ids = [];
+        foreach (range(1, 13) as $i) {
+            $ids[$i] = $this->match(['id' => $i, 'at' => sprintf('2026-11-%02d 18:00:00', $i)]);
+        }
+
+        $this->get('/players/bar/4001')->assertOk()
+            ->assertSeeInOrder(['/replays/'.$ids[13], '/replays/'.$ids[2]], false)
+            ->assertDontSee('href="/replays/'.$ids[1].'"', false)
+            ->assertSee('href="/players/bar/4001?page=2#player-replays"', false)
+            ->assertSeeText('Page 1 of 2, 13 replays');
+        $this->get('/players/bar/4001?page=2')->assertOk()
+            ->assertSee('href="/replays/'.$ids[1].'"', false)
+            ->assertDontSee('href="/replays/'.$ids[2].'"', false)
+            // The figures stay about every replay.
+            ->assertSeeText('From 13 replays.');
+        $this->get('/players/bar/4001?page=3')->assertOk()->assertSeeText('That page is past the last replay.');
+        $this->get('/players/bar/4001?page[]=x')->assertOk()->assertSee('href="/replays/'.$ids[13].'"', false);
+    }
+
+    public function test_the_figures_say_when_the_players_replays_last_changed(): void
+    {
+        $this->server();
+        $this->travelTo('2026-11-20 10:00:00');
+        $this->match(['id' => 1]);
+        $second = $this->match(['id' => 2]);
+        $this->travelTo('2026-11-25 10:00:00');
+        $this->assertTrue(ReplayListing::remove($second, 'rights'));
+
+        $this->get('/players/bar/4001')->assertOk()->assertSee('2026-11-25T10:00:00Z')->assertDontSee('2026-11-20T10:00:00Z');
+
+        $this->assertTrue(ReplayListing::remove(str_pad('1', 32, '0', STR_PAD_LEFT), 'rights'));
+        $this->get('/players/bar/4001')->assertNotFound();
+        $this->assertSame(0, DB::table('replay_figures_time')->where('kind', 'player')->count());
+    }
+
+    public function test_the_lookup_address_reaches_the_players_page(): void
+    {
+        $this->server();
+        $this->match(['id' => 1]);
+
+        $this->get('/players/lookup?host='.self::HOST.'&port=8200&account=4001')->assertRedirect('/players/bar/4001')->assertStatus(302);
+        $this->get('/players/lookup?host=SERVER4.BeyondAllReason.info.&port=8200&account=4001')->assertRedirect('/players/bar/4001');
+    }
+
+    public function test_an_unknown_address_or_account_says_the_hub_has_no_replays_of_that_player(): void
+    {
+        $this->server();
+        $this->match(['id' => 1]);
+        $host = 'host='.self::HOST;
+
+        foreach ([
+            'host=elsewhere.example.org&port=8200&account=4001', $host.'&port=8201&account=4001', $host.'&port=8200&account=9',
+            $host.'&port=8200', $host.'&account=4001', 'port=8200&account=4001', $host.'&port=x&account=4001',
+            $host.'&port=8200&account=-1', $host.'&port=8200&account=99999999999999999999', 'host[]=a&port[]=1&account[]=2',
+        ] as $query) {
+            $this->get('/players/lookup?'.$query)->assertNotFound()->assertSeeText('The hub has no replays of that player.');
+        }
+        foreach (['/players/bar/9', '/players/nowhere/4001', '/players/bar/99999999999999999999'] as $path) {
+            $this->get($path)->assertNotFound()->assertSeeText('The hub has no replays of that player.');
+        }
+    }
+
+    public function test_a_server_with_no_address_name_has_no_player_pages(): void
+    {
+        $this->server(null);
+        $this->match(['id' => 1]);
+
+        $this->get('/players/lookup?host='.self::HOST.'&port=8200&account=4001')->assertNotFound()
+            ->assertSeeText('The hub has replays of that player, but no page for them yet.');
+    }
+}
