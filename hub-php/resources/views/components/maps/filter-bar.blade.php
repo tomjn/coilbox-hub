@@ -19,7 +19,7 @@
     $chipOn = 'border-amber-500 text-amber-400';
     $sizeLabels = ['small' => 'Small, up to 12 squares', 'medium' => 'Medium, up to 20 squares', 'large' => 'Large, over 20 squares'];
     $sortLabels = ['name' => 'Name', 'size' => 'Longer edge largest first', 'players' => 'Players most first', 'added' => 'Recently added', 'uploaded' => 'Upload date', 'popular-month' => 'Popular this month', 'popular-6-months' => 'Popular, last 6 months', 'played-month' => 'Most matches this month', 'played-6-months' => 'Most matches, last 6 months'];
-    $playedLabels = ['1v1' => '1v1', 'small' => 'Small teams, up to 5 a side', 'large' => 'Large teams, 6 or more a side', 'ffa' => 'Free for all'];
+    $playedLabels = ['1v1' => '1v1', 'small' => 'Small teams, 2 to 5 a side', 'large' => 'Large teams, 6 or more a side', 'ffa' => 'Free for all'];
     $chipTags = ['water map', 'tidal', 'windy'];
     $keptTags = array_values(array_intersect($filters['tag'], $chipTags));
     $freeTags = array_values(array_diff($filters['tag'], $chipTags));
