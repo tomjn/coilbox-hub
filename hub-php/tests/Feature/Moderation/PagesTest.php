@@ -354,6 +354,29 @@ class PagesTest extends ModerationTestCase
         $this->assertSame(2, $reads(), 'a decision reads them again');
     }
 
+    public function test_counts_missing_a_queue_are_not_kept(): void
+    {
+        $this->supabase($this->waitingRoutes(['HEAD /rest/v1/asset' => Http::response('', 500)]));
+        $reads = fn () => count(array_filter($this->sent, fn (Request $r) => $r->method() === 'HEAD' && str_contains($r->url(), '/rest/v1/report')));
+
+        $this->bar();
+        $this->bar();
+
+        $this->assertSame(2, $reads(), 'a partial set is read again on the next page');
+    }
+
+    public function test_an_undo_that_failed_to_save_keeps_the_counts(): void
+    {
+        $this->supabase($this->waitingRoutes(['PATCH /rest/v1/report' => self::error()]));
+        $reads = fn () => count(array_filter($this->sent, fn (Request $r) => $r->method() === 'HEAD' && str_contains($r->url(), '/rest/v1/report')));
+
+        $this->bar();
+        $this->signedIn()->post('/moderation/reports/reopen', ['report_id' => ['1']]);
+        $this->bar();
+
+        $this->assertSame(1, $reads(), 'nothing changed, so the counts still hold');
+    }
+
     /** @return array<string, array{string, string}> */
     public static function sections(): array
     {

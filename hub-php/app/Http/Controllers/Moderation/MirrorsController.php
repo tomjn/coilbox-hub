@@ -68,8 +68,6 @@ class MirrorsController extends ModerationController
         }
         $state = Registry::remove($supabase, (string) $request->input('mirror_id', ''));
 
-        Waiting::forget();
-
         return redirect()->back(fallback: '/moderation/mirrors')->with('mirrorsState', $state);
     }
 
@@ -80,8 +78,6 @@ class MirrorsController extends ModerationController
             return $this->back('/moderation/mirrors');
         }
         $state = Registry::enable($supabase, (string) $request->input('mirror_id', ''));
-
-        Waiting::forget();
 
         return redirect()->back(fallback: '/moderation/mirrors')->with('mirrorsState', $state);
     }
@@ -98,8 +94,6 @@ class MirrorsController extends ModerationController
         $state = $mirror === null
             ? ['ok' => false, 'message' => 'That mirror no longer exists.']
             : MirrorRequests::checkMirror($mirror, app(Identity::class));
-
-        Waiting::forget();
 
         return redirect()->back(fallback: '/moderation/mirrors')->with('mirrorsState', $state);
     }

@@ -7,8 +7,8 @@ use App\Domain\Widgets\WidgetOwnership;
 use App\Supabase\Client;
 use App\Supabase\Supabase;
 use App\Supabase\SupabaseException;
-use App\Support\HubCache;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * How much is waiting in each queue, for the counts on the moderation bar.
@@ -23,7 +23,7 @@ use Illuminate\Database\QueryException;
  */
 final class Waiting
 {
-    public const TAG = 'moderation-waiting';
+    private const KEY = 'moderation:waiting';
 
     public const SECONDS = 60;
 
@@ -34,16 +34,30 @@ final class Waiting
      */
     public static function counts(Client $moderator): array
     {
-        return HubCache::remember('moderation:waiting', [self::TAG], self::SECONDS, fn () => self::read($moderator));
+        $kept = Cache::get(self::KEY);
+        if (is_array($kept)) {
+            return $kept;
+        }
+        ['counts' => $counts, 'complete' => $complete] = self::read($moderator);
+        // Only a full set is kept, so one failed read does not hide that queue's number for a minute.
+        if ($complete) {
+            Cache::put(self::KEY, $counts, self::SECONDS);
+        }
+
+        return $counts;
     }
 
     /** After any decision that changes what is waiting. */
     public static function forget(): void
     {
-        HubCache::invalidate([self::TAG]);
+        Cache::forget(self::KEY);
     }
 
-    /** @return array<string, int> */
+    /**
+     * Each queue's count, and whether every one of them could be read.
+     *
+     * @return array{counts: array<string, int>, complete: bool}
+     */
     private static function read(Client $moderator): array
     {
         $head = fn (Client $client, string $table, callable $filter): ?int => $filter($client->from($table)->select('id', 'exact', head: true))->getWithCount()['count'];
@@ -75,7 +89,7 @@ final class Waiting
             }
         }
 
-        return $counts;
+        return ['counts' => $counts, 'complete' => count($counts) === count($reads)];
     }
 
     /**

@@ -150,7 +150,6 @@ class ReportsController extends ModerationController
             return $this->back('/moderation');
         }
         try {
-            Waiting::forget();
             $reopened = $supabase->from('report')->update(['handled_at' => null, 'handled_by' => null, 'outcome' => null])
                 ->in('id', $ids)->eq('outcome', 'dismissed')->select('id')->get();
         } catch (SupabaseException $e) {
@@ -158,6 +157,7 @@ class ReportsController extends ModerationController
 
             return redirect('/moderation')->with('reportsState', ['ok' => false, 'message' => self::NOT_SAVED]);
         }
+        Waiting::forget();
 
         return redirect('/moderation')->with('reportsState', match (true) {
             $reopened === [] => ['ok' => false, 'message' => 'Nothing went back in the queue. Another moderator may have decided those reports since.'],
