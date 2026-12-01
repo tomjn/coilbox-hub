@@ -195,10 +195,10 @@ final class LobbyServers
     }
 
     /**
-     * Adds a server with its first address and its address name. A `slug` key that is empty or missing from `$input` says "work one
-     * out from the name": the name as a slug, cut to 40 characters, with
-     * `-2`, `-3` and so on after it while another server has it, or the host
-     * when the name has no letters or digits. No `slug` key leaves the
+     * Adds a server with its first address and its address name. An empty `slug` says "work one out
+     * from the name": the name as a slug, cut to 40 characters, with `-2`,
+     * `-3` and so on after it while another server has it, or the host when
+     * the name has no letters or digits. A missing `slug` key leaves the
      * server without one. A slug given by a moderator that another server has
      * is refused, not changed.
      *

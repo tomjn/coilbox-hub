@@ -37,7 +37,7 @@ class LobbyServersController extends ModerationController
         if (Access::moderatorClient() === null) {
             return $this->back(self::PAGE);
         }
-        $fields = array_map(fn ($v) => is_string($v) ? $v : '', $request->only(['label', 'host', 'port', 'slug']));
+        $fields = array_map(fn ($v) => is_string($v) ? $v : '', $request->only(['label', 'host', 'slug']));
         $added = LobbyServers::add([
             'label' => $fields['label'] ?? '', 'host' => $fields['host'] ?? '', 'port' => self::port($request), 'slug' => $fields['slug'] ?? '',
         ], (string) HubSession::userId());
