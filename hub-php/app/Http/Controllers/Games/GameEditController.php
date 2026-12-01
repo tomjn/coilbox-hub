@@ -18,6 +18,7 @@ use App\Supabase\SupabaseException;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
 
 /**
@@ -78,7 +79,8 @@ class GameEditController extends ModerationController
                 'chosen' => Milestones::chosen($editable['id']),
                 'pickable' => Milestones::pickable($editable['id']),
             ];
-        } catch (QueryException) {
+        } catch (QueryException $e) {
+            Log::error("edit: milestones for {$shortname} could not be read", ['error' => $e->getMessage()]);
             $milestones = null;
         }
 
@@ -154,14 +156,14 @@ class GameEditController extends ModerationController
     public function addMilestone(Request $request, string $shortname): RedirectResponse
     {
         return $this->answerAt($request, Milestones::add(
-            HubSession::client(), HubSession::userId(), $shortname, self::text($request, 'unit_name'), self::text($request, 'label'),
+            HubSession::client(), HubSession::userId(), $shortname, self::text($request, 'unit_name'), self::text($request, 'milestone_label'),
         ), $shortname, 'milestones');
     }
 
     public function renameMilestone(Request $request, string $shortname): RedirectResponse
     {
         return $this->answerAt($request, Milestones::rename(
-            HubSession::client(), HubSession::userId(), $shortname, self::text($request, 'unit_name'), self::text($request, 'label'),
+            HubSession::client(), HubSession::userId(), $shortname, self::text($request, 'unit_name'), self::text($request, 'milestone_label'),
         ), $shortname, 'milestones');
     }
 

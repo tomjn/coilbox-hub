@@ -166,7 +166,7 @@ final class Milestones
     public static function add(?Client $session, ?string $userId, string $shortname, string $unitName, string $label): array
     {
         return self::write($session, $userId, $shortname, $unitName, $label, function (string $gameId, string $unitName, string $label) {
-            if (! DB::table('game_unit')->where('game_id', $gameId)->where('unit_name', $unitName)->exists()) {
+            if (! DB::table('game_unit')->where('game_id', $gameId)->where('unit_name', $unitName)->whereNull('removed_at')->exists()) {
                 return self::no('unknownUnit');
             }
             if (DB::table('game_milestone_unit')->where('game_id', $gameId)->where('unit_name', $unitName)->exists()) {

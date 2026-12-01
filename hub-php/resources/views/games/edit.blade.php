@@ -275,7 +275,7 @@
                                     <input type="hidden" name="unit_name" value="{{ $pick['unit_name'] }}">
                                     <div class="flex flex-col gap-1.5">
                                         <label for="milestone-{{ $i }}-label" class="{{ $label }}">Label for {{ $shown($pick['unit_name']) }}</label>
-                                        <input id="milestone-{{ $i }}-label" name="label" value="{{ $pick['label'] }}" required maxlength="{{ Milestones::LABEL_MAX }}" autocomplete="off" class="{{ Ui::FIELD }}">
+                                        <input id="milestone-{{ $i }}-label" name="milestone_label" value="{{ $pick['label'] }}" required maxlength="{{ Milestones::LABEL_MAX }}" autocomplete="off" class="{{ Ui::FIELD }}">
                                     </div>
                                     <button type="submit" class="{{ Ui::button('ghost', 'sm') }}">Rename</button>
                                 </form>
@@ -308,7 +308,7 @@
                         </div>
                         <div class="flex flex-col gap-1.5">
                             <label for="milestone-label" class="{{ $label }}">Label</label>
-                            <input id="milestone-label" name="label" value="{{ old('label') }}" required maxlength="{{ Milestones::LABEL_MAX }}" placeholder="Fusion" autocomplete="off" class="{{ Ui::FIELD }}">
+                            <input id="milestone-label" name="milestone_label" value="{{ old('milestone_label') }}" required maxlength="{{ Milestones::LABEL_MAX }}" placeholder="Fusion" autocomplete="off" class="{{ Ui::FIELD }}">
                         </div>
                         <button type="submit" class="{{ Ui::button('ghost', 'base') }}">Add milestone</button>
                     </form>

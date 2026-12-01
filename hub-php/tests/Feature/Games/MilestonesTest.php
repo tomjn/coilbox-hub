@@ -143,7 +143,7 @@ class MilestonesTest extends TestCase
         $this->fakeSupabaseRemainder();
         Http::fake(['https://sb.test/*' => Http::response([])]);
 
-        $this->as(self::OWNER)->post('/games/BA/edit/milestones/add', ['_form' => 'milestones', 'unit_name' => 'armfus', 'label' => '  Fusion  '])
+        $this->as(self::OWNER)->post('/games/BA/edit/milestones/add', ['_form' => 'milestones', 'unit_name' => 'armfus', 'milestone_label' => '  Fusion  '])
             ->assertRedirect('/games/BA/edit#milestones')->assertSessionHas('toggle.message', Milestones::MESSAGES['added']);
         $this->assertSame([['unit_name' => 'armfus', 'label' => 'Fusion']], Milestones::chosen(self::GAME));
 
@@ -153,7 +153,7 @@ class MilestonesTest extends TestCase
             ->assertSee('value="Fusion"', false)
             ->assertSee('Remove Fusion');
 
-        $this->as(self::OWNER)->post('/games/BA/edit/milestones/rename', ['unit_name' => 'armfus', 'label' => 'Big power'])
+        $this->as(self::OWNER)->post('/games/BA/edit/milestones/rename', ['unit_name' => 'armfus', 'milestone_label' => 'Big power'])
             ->assertSessionHas('toggle.message', Milestones::MESSAGES['renamed']);
         $this->assertSame('Big power', Milestones::chosen(self::GAME)[0]['label']);
 
@@ -166,7 +166,7 @@ class MilestonesTest extends TestCase
     {
         $this->fakeSupabaseRemainder(['https://sb.test/rest/v1/rpc/is_moderator' => Http::response('true')]);
 
-        $this->as(self::MODERATOR)->post('/games/BA/edit/milestones/add', ['unit_name' => 'armfus', 'label' => 'Fusion'])
+        $this->as(self::MODERATOR)->post('/games/BA/edit/milestones/add', ['unit_name' => 'armfus', 'milestone_label' => 'Fusion'])
             ->assertSessionHas('toggle.message', Milestones::MESSAGES['added']);
         $this->assertCount(1, Milestones::chosen(self::GAME));
     }
@@ -176,9 +176,9 @@ class MilestonesTest extends TestCase
         $this->fakeSupabaseRemainder();
         DB::table('game_milestone_unit')->insert(['game_id' => self::GAME, 'unit_name' => 'armfus', 'label' => 'Fusion', 'created_at' => now(), 'updated_at' => now()]);
 
-        $this->as(self::STRANGER)->post('/games/BA/edit/milestones/add', ['unit_name' => 'armlab', 'label' => 'Lab'])
+        $this->as(self::STRANGER)->post('/games/BA/edit/milestones/add', ['unit_name' => 'armlab', 'milestone_label' => 'Lab'])
             ->assertSessionHas('toggle.message', Milestones::MESSAGES['notAllowed']);
-        $this->as(self::STRANGER)->post('/games/BA/edit/milestones/rename', ['unit_name' => 'armfus', 'label' => 'Mine'])
+        $this->as(self::STRANGER)->post('/games/BA/edit/milestones/rename', ['unit_name' => 'armfus', 'milestone_label' => 'Mine'])
             ->assertSessionHas('toggle.message', Milestones::MESSAGES['notAllowed']);
         $this->as(self::STRANGER)->post('/games/BA/edit/milestones/remove', ['unit_name' => 'armfus'])
             ->assertSessionHas('toggle.message', Milestones::MESSAGES['notAllowed']);
@@ -193,21 +193,35 @@ class MilestonesTest extends TestCase
     {
         $this->fakeSupabaseRemainder();
 
-        $this->as(self::OWNER)->post('/games/BA/edit/milestones/add', ['unit_name' => 'armfus', 'label' => '   '])
+        $this->as(self::OWNER)->post('/games/BA/edit/milestones/add', ['unit_name' => 'armfus', 'milestone_label' => '   '])
             ->assertSessionHas('toggle.message', Milestones::MESSAGES['noLabel']);
-        $this->as(self::OWNER)->post('/games/BA/edit/milestones/add', ['unit_name' => 'armfus', 'label' => str_repeat('x', Milestones::LABEL_MAX + 1)])
+        $this->as(self::OWNER)->post('/games/BA/edit/milestones/add', ['unit_name' => 'armfus', 'milestone_label' => str_repeat('x', Milestones::LABEL_MAX + 1)])
             ->assertSessionHas('toggle.message', Milestones::MESSAGES['noLabel']);
-        $this->as(self::OWNER)->post('/games/BA/edit/milestones/add', ['unit_name' => 'secret', 'label' => 'Not ours'])
+        $this->as(self::OWNER)->post('/games/BA/edit/milestones/add', ['unit_name' => 'secret', 'milestone_label' => 'Not ours'])
             ->assertSessionHas('toggle.message', Milestones::MESSAGES['unknownUnit']);
-        $this->as(self::OWNER)->post('/games/BA/edit/milestones/add', ['unit_name' => '', 'label' => 'Nothing'])
+        $this->as(self::OWNER)->post('/games/BA/edit/milestones/add', ['unit_name' => 'armold', 'milestone_label' => 'Retired'])
+            ->assertSessionHas('toggle.message', Milestones::MESSAGES['unknownUnit']);
+        $this->as(self::OWNER)->post('/games/BA/edit/milestones/add', ['unit_name' => '', 'milestone_label' => 'Nothing'])
             ->assertSessionHas('toggle.message', Milestones::MESSAGES['notSent']);
-        $this->as(self::OWNER)->post('/games/BA/edit/milestones/rename', ['unit_name' => 'armfus', 'label' => 'Fusion'])
+        $this->as(self::OWNER)->post('/games/BA/edit/milestones/rename', ['unit_name' => 'armfus', 'milestone_label' => 'Fusion'])
             ->assertSessionHas('toggle.message', Milestones::MESSAGES['missing']);
 
-        $this->as(self::OWNER)->post('/games/BA/edit/milestones/add', ['unit_name' => 'armfus', 'label' => 'Fusion']);
-        $this->as(self::OWNER)->post('/games/BA/edit/milestones/add', ['unit_name' => 'armfus', 'label' => 'Again'])
+        $this->as(self::OWNER)->post('/games/BA/edit/milestones/add', ['unit_name' => 'armfus', 'milestone_label' => 'Fusion']);
+        $this->as(self::OWNER)->post('/games/BA/edit/milestones/add', ['unit_name' => 'armfus', 'milestone_label' => 'Again'])
             ->assertSessionHas('toggle.message', Milestones::MESSAGES['already']);
 
         $this->assertSame([['unit_name' => 'armfus', 'label' => 'Fusion']], Milestones::chosen(self::GAME));
+    }
+
+    public function test_a_refused_milestone_keeps_its_label_and_leaves_the_details_links_alone(): void
+    {
+        $this->fakeSupabaseRemainder();
+        Http::fake(['https://sb.test/*' => Http::response([])]);
+
+        $this->as(self::OWNER)->post('/games/BA/edit/milestones/add', ['unit_name' => 'secret', 'milestone_label' => 'Kept label']);
+
+        $this->as(self::OWNER)->get('/games/BA/edit')->assertOk()
+            ->assertSee('name="milestone_label" value="Kept label"', false)
+            ->assertDontSee('placeholder="Forum" value="Kept label"', false);
     }
 }
