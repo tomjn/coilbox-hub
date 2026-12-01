@@ -57,7 +57,7 @@
         @else
             <ul class="flex flex-col gap-4">
                 @foreach ($rows as $request)
-                    @php $replaces = $request['owner'] !== null && $request['owner'] !== $request['requested_by_name']; @endphp
+                    @php $replaces = $request['replaces']; @endphp
                     <li class="{{ Ui::CARD }} flex flex-col gap-3">
                         <div class="flex flex-col gap-1">
                             <a href="{{ $request['href'] }}" class="min-w-0 break-words text-lg font-medium text-neutral-100 underline-offset-4 hover:underline active:underline">{{ $request['what'] }}</a>

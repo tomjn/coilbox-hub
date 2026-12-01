@@ -74,20 +74,21 @@ final class LobbyServerOwnership
     /**
      * The requests in one state, oldest first, for the ownership page.
      *
-     * @return list<array{id: int, label: string, slug: ?string, server_id: int, owner_user_id: ?string, requested_by_name: string, note: ?string, created_at: string}>
+     * @return list<array{id: int, label: string, slug: ?string, server_id: int, owner_user_id: ?string, requested_by: string, requested_by_name: string, note: ?string, created_at: string}>
      */
     public static function requests(string $state): array
     {
         return DB::table('lobby_server_ownership_request as r')->join('lobby_server as s', 's.id', '=', 'r.lobby_server_id')
             ->where('r.state', $state)
             ->orderBy('r.created_at')->orderBy('r.id')
-            ->get(['r.id', 'r.lobby_server_id', 's.label', 's.slug', 's.owner_user_id', 'r.requested_by_name', 'r.note', 'r.created_at'])
+            ->get(['r.id', 'r.lobby_server_id', 's.label', 's.slug', 's.owner_user_id', 'r.requested_by', 'r.requested_by_name', 'r.note', 'r.created_at'])
             ->map(fn ($r) => [
                 'id' => (int) $r->id,
                 'server_id' => (int) $r->lobby_server_id,
                 'label' => (string) $r->label,
                 'slug' => $r->slug === null ? null : (string) $r->slug,
                 'owner_user_id' => $r->owner_user_id === null ? null : (string) $r->owner_user_id,
+                'requested_by' => (string) $r->requested_by,
                 'requested_by_name' => (string) $r->requested_by_name,
                 'note' => $r->note,
                 'created_at' => CarbonImmutable::parse((string) $r->created_at, 'UTC')->utc()->format('Y-m-d\TH:i:s\Z'),

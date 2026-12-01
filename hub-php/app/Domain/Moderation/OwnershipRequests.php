@@ -77,7 +77,7 @@ final class OwnershipRequests
      * which no signed in account may read. A kind whose read failed is named
      * in `failed` rather than showing as having no requests.
      *
-     * @return array{rows: list<array{kind: string, id: string, what: string, href: string, requested_by_name: string, created_at: string, note: ?string, owner: ?string}>, failed: list<string>}
+     * @return array{rows: list<array{kind: string, id: string, what: string, href: string, requested_by: string, requested_by_name: string, created_at: string, note: ?string, owner: ?string, replaces: bool}>, failed: list<string>}
      */
     public static function list(Client $supabase, Client $admin, ?string $kind, string $state): array
     {
@@ -162,7 +162,7 @@ final class OwnershipRequests
     private static function games(Client $supabase, string $state): array
     {
         $found = $supabase->from('game_ownership_request')
-            ->select('id,note,created_at,requested_by_name,game(shortname,owner_user_id)')
+            ->select('id,note,created_at,requested_by,requested_by_name,game(shortname,owner_user_id)')
             ->eq('state', $state)->get();
 
         return array_map(fn (array $r) => self::row('game', $r, 'Game: '.($r['game']['shortname'] ?? 'unknown'),
@@ -173,7 +173,7 @@ final class OwnershipRequests
     private static function maps(Client $supabase, string $state): array
     {
         $found = $supabase->from('map_ownership_request')
-            ->select('id,note,created_at,requested_by_name,map(slug,map_name,owner_user_id)')
+            ->select('id,note,created_at,requested_by,requested_by_name,map(slug,map_name,owner_user_id)')
             ->eq('state', $state)->not('map_id', 'is', 'null')->get();
 
         return array_map(fn (array $r) => self::row('map', $r, 'Map: '.($r['map']['map_name'] ?? 'unknown'),
@@ -184,7 +184,7 @@ final class OwnershipRequests
     private static function authors(Client $supabase, Client $admin, string $state): array
     {
         $found = $supabase->from('map_ownership_request')
-            ->select('id,note,created_at,requested_by_name,author_key')
+            ->select('id,note,created_at,requested_by,requested_by_name,author_key')
             ->eq('state', $state)->not('author_key', 'is', 'null')->get();
         $keys = array_values(array_unique(array_column($found, 'author_key')));
         $owners = $keys === [] ? [] : array_column($admin->from('author_owner')->select('key,user_id')->in('key', $keys)->get(), 'user_id', 'key');
@@ -221,6 +221,7 @@ final class OwnershipRequests
             'id' => (string) $r['id'],
             'what' => $what,
             'href' => $href,
+            'requested_by' => (string) $r['requested_by'],
             'requested_by_name' => (string) $r['requested_by_name'],
             'created_at' => (string) $r['created_at'],
             'note' => isset($r['note']) && $r['note'] !== '' ? (string) $r['note'] : null,
@@ -230,7 +231,9 @@ final class OwnershipRequests
 
     /**
      * Swaps each owner's id for their display name. An owner with no profile
-     * shows as "Unknown", as a request from one does.
+     * shows as "Unknown", as a request from one does. Whether approving takes
+     * the thing from someone is decided here, on account ids, because display
+     * names are not unique across a request's snapshot and the profile.
      *
      * @param  list<array<string, mixed>>  $rows
      */
@@ -247,7 +250,10 @@ final class OwnershipRequests
             $id = $row['owner_id'];
             unset($row['owner_id']);
 
-            return $row + ['owner' => $id === null ? null : ($names[$id] ?? 'Unknown')];
+            return $row + [
+                'owner' => $id === null ? null : ($names[$id] ?? 'Unknown'),
+                'replaces' => $id !== null && $id !== $row['requested_by'],
+            ];
         }, $rows);
     }
 }
