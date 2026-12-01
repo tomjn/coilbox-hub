@@ -117,7 +117,14 @@ final class ReplayUploads
         }
 
         if ($row !== null && $row->state !== 'uploading') {
-            if (DB::table('replay_sender')->insertOrIgnore($sender) > 0) {
+            $added = DB::table('replay_sender')->insertOrIgnore($sender) > 0;
+            // A sender seen before who names a lobby server now replaces the one they sent before, as for an upload in
+            // progress. One who names none keeps it. Nothing else about their first send changes.
+            if (! $added && $request['lobby'] !== null) {
+                DB::table('replay_sender')->where('game_id', $gameId)->where('user_id', $user)
+                    ->update(['lobby_host' => $request['lobby']['host'], 'lobby_port' => $request['lobby']['port']]);
+            }
+            if ($added || $request['lobby'] !== null) {
                 LobbyServers::settle($gameId);
             }
 

@@ -4,6 +4,7 @@ namespace Tests\Feature\Replays;
 
 use App\Domain\Replays\AutohostKeys;
 use App\Domain\Replays\LobbyServers;
+use App\Domain\Replays\Players;
 use App\Domain\Replays\ReplaySeeders;
 use App\Domain\Replays\ReplaySummary;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -164,6 +165,70 @@ class LobbyServersTest extends ModerationTestCase
         $this->send('alice')->assertOk();
 
         $this->assertSame([self::S4, 8200, false], self::stood());
+    }
+
+    /** The match is listed, as after a check, with two seats that have account numbers (#832). */
+    private function listed(): void
+    {
+        DB::table('replay')->update(['state' => 'listed', 'reserved_until' => null]);
+        foreach ([['Alice', 4001], ['Bob', 4002]] as $number => [$name, $account]) {
+            DB::table('replay_player')->insert(['game_id' => self::GAME_ID, 'kind' => 'player', 'number' => $number, 'name' => $name, 'account_id' => $account]);
+        }
+    }
+
+    public function test_a_listed_replay_sent_again_with_a_server_belongs_to_it_and_makes_its_players(): void
+    {
+        $this->bar(self::S4);
+        $this->send('alice')->assertCreated();
+        $this->listed();
+        $this->assertSame([null, null, false], self::stood());
+        $this->assertSame(0, DB::table('player')->count());
+
+        $this->send('alice', ['lobby_host' => self::S4, 'lobby_port' => 8200])->assertOk()
+            ->assertJsonPath('replay.game_id', self::GAME_ID)->assertJsonPath('replay.state', 'listed')
+            ->assertJsonPath('replay.url', 'https://hub.test/replays/'.self::GAME_ID);
+
+        $this->assertSame([self::S4, 8200, false], self::stood());
+        $this->assertSame('Beyond All Reason', LobbyServers::of(self::GAME_ID)?->label);
+        $this->assertSame([4001, 4002], DB::table('player')->orderBy('account_id')->pluck('account_id')->map(fn ($a) => (int) $a)->all());
+        $this->assertSame(1, DB::table('replay_sender')->count());
+    }
+
+    public function test_a_listed_replay_sent_again_with_no_server_keeps_the_one_sent_before(): void
+    {
+        $this->bar(self::S4);
+        $this->send('alice', ['lobby_host' => self::S4, 'lobby_port' => 8200])->assertCreated();
+        $this->listed();
+        Players::refresh(self::GAME_ID);
+
+        $this->send('alice')->assertOk()->assertJsonPath('replay.state', 'listed');
+
+        $this->assertSame([self::S4, 8200, false], self::stood());
+        $this->assertSame(2, DB::table('player')->count());
+    }
+
+    public function test_a_listed_replay_sent_again_with_another_server_replaces_that_senders_server(): void
+    {
+        $this->bar(self::S4, self::S5);
+        $this->send('alice', ['lobby_host' => self::S4, 'lobby_port' => 8200])->assertCreated();
+        $this->listed();
+
+        $this->send('alice', ['lobby_host' => self::S5, 'lobby_port' => 8200])->assertOk();
+
+        $this->assertSame([self::S5, 8200, false], self::stood());
+        $this->assertSame(self::S5, DB::table('replay_sender')->where('user_id', self::USER)->value('lobby_host'));
+    }
+
+    public function test_a_listed_replay_sent_again_with_a_server_that_disagrees_with_another_sender_is_a_conflict(): void
+    {
+        $this->send('alice')->assertCreated();
+        $this->listed();
+        $this->send('bob', ['lobby_host' => self::S4, 'lobby_port' => 8200])->assertOk();
+        $this->assertSame([self::S4, 8200, false], self::stood());
+
+        $this->send('alice', ['lobby_host' => self::S5, 'lobby_port' => 8200])->assertOk();
+
+        $this->assertSame([null, null, true], self::stood());
     }
 
     public function test_an_autohost_s_server_stands_over_coilbox_s(): void
