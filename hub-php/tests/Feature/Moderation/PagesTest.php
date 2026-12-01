@@ -2,8 +2,10 @@
 
 namespace Tests\Feature\Moderation;
 
+use App\Domain\Moderation\ReportQueue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -115,9 +117,58 @@ class PagesTest extends ModerationTestCase
             ->assertSessionHas('reportsState', fn (array $state) => $state['ok'] === false);
     }
 
+    public function test_only_open_reports_are_decided_and_a_stale_page_is_told_so(): void
+    {
+        $this->supabase(['PATCH /rest/v1/report' => self::reply([])]);
+
+        $this->signedIn()->post('/moderation/reports', ['report_id' => ['1'], 'title' => 'Turtle preset', 'outcome' => 'dismissed'])
+            ->assertSessionHas('reportsState', fn (array $state) => $state['ok'] === false && str_contains($state['message'], 'already decided'));
+        Http::assertSent(fn (Request $r) => $r->method() === 'PATCH' && str_contains($r->url(), 'handled_at=is.null'));
+    }
+
+    public function test_reports_about_nothing_the_hub_holds_get_a_card_each(): void
+    {
+        $groups = ReportQueue::group([
+            ['id' => 1, 'item_id' => null, 'map_id' => null],
+            ['id' => 2, 'item_id' => null, 'map_id' => null],
+            ['id' => 3, 'item_id' => self::ITEM, 'map_id' => null],
+            ['id' => 4, 'item_id' => self::ITEM, 'map_id' => null],
+        ]);
+
+        $this->assertSame([[1], [2], [3, 4]], array_map(fn ($g) => array_column($g['reports'], 'id'), $groups));
+    }
+
+    /** The columns a replay row needs that this page never reads. */
+    private static function replayColumns(): array
+    {
+        return ['uploader' => self::ACCOUNT, 'sha256' => str_repeat('b', 64), 'size' => 1, 'upload_id' => 'u1',
+            'created_at' => '2026-10-01 00:00:00', 'updated_at' => '2026-10-01 00:00:00'];
+    }
+
+    public function test_removing_a_replay_takes_a_second_click(): void
+    {
+        DB::table('replay')->insert(['game_id' => str_repeat('a', 32), 'state' => 'listed', 'map' => 'Comet', 'game' => 'BYAR'] + self::replayColumns());
+        $this->supabase([
+            'GET /rest/v1/report' => self::reply([['id' => 1, 'item_id' => null, 'map_id' => null, 'replay_id' => str_repeat('a', 32), 'kind' => null, 'reason' => 'Rude', 'created_at' => '2026-10-01T00:00:00Z', 'item' => null, 'map' => null]]),
+            'GET /rest/v1/item' => self::reply([]),
+        ]);
+
+        $html = $this->signedIn()->get('/moderation')->assertOk()->getContent();
+
+        $this->assertMatchesRegularExpression('#<details\s*>\s*<summary[^>]*>Remove the replay.*?action="/moderation/replays/remove".*?Yes, remove it</button>.*?</details>#s', $html);
+    }
+
+    public function test_undo_says_when_nothing_went_back(): void
+    {
+        $this->supabase(['PATCH /rest/v1/report' => self::reply([])]);
+
+        $this->signedIn()->post('/moderation/reports/reopen', ['report_id' => ['1', '2']])
+            ->assertSessionHas('reportsState', fn (array $state) => $state['ok'] === false && str_contains($state['message'], 'Nothing went back'));
+    }
+
     public function test_undo_puts_only_dismissed_reports_back_in_the_queue(): void
     {
-        $this->supabase(['PATCH /rest/v1/report' => self::reply([['id' => 1]])]);
+        $this->supabase(['PATCH /rest/v1/report' => self::reply([['id' => 1], ['id' => 2]])]);
 
         $this->signedIn()->post('/moderation/reports/reopen', ['report_id' => ['1', '2']])
             ->assertRedirect('/moderation')
@@ -236,9 +287,10 @@ class PagesTest extends ModerationTestCase
         $this->assertStringContainsString('>never</dd>', $html);
     }
 
-    public function test_the_bar_counts_what_is_waiting_and_leaves_out_a_count_it_could_not_read(): void
+    /** @param array<string, mixed> $overrides */
+    private function waitingRoutes(array $overrides = []): array
     {
-        $this->supabase([
+        return $overrides + [
             'HEAD /rest/v1/report' => Http::response('', 200, ['Content-Range' => '*/3']),
             'HEAD /rest/v1/asset' => Http::response('', 200, ['Content-Range' => '*/0']),
             'HEAD /rest/v1/game_ownership_request' => Http::response('', 200, ['Content-Range' => '*/1']),
@@ -246,15 +298,60 @@ class PagesTest extends ModerationTestCase
             'GET /rest/v1/map_source_conflict' => self::reply([['map_id' => 'a'], ['map_id' => 'a'], ['map_id' => 'b']]),
             'GET /rest/v1/report' => self::reply([]),
             'GET /rest/v1/item' => self::reply([]),
-        ]);
+        ];
+    }
 
-        $html = $this->signedIn()->get('/moderation')->assertOk()->getContent();
-        preg_match('#<nav aria-label="Moderation".*?</nav>#s', $html, $nav);
+    private function bar(): string
+    {
+        preg_match('#<nav aria-label="Moderation".*?</nav>#s', $this->signedIn()->get('/moderation')->assertOk()->getContent(), $nav);
 
-        $this->assertMatchesRegularExpression('#>Reports<span[^>]*>3<span class="sr-only"> waiting</span>#', $nav[0]);
-        $this->assertMatchesRegularExpression('#>Ownership<span[^>]*>2<span#', $nav[0]);
-        $this->assertMatchesRegularExpression('#>Maps<span[^>]*>2<span#', $nav[0], 'one count for each map, not each report');
-        $this->assertStringContainsString('>Pictures</a>', $nav[0], 'nothing waiting shows no number');
+        return $nav[0];
+    }
+
+    public function test_the_bar_counts_what_is_waiting(): void
+    {
+        $this->supabase($this->waitingRoutes());
+
+        $nav = $this->bar();
+
+        $this->assertMatchesRegularExpression('#>Reports<span[^>]*>3<span class="sr-only"> waiting</span>#', $nav);
+        $this->assertMatchesRegularExpression('#>Ownership<span[^>]*>2<span#', $nav);
+        $this->assertMatchesRegularExpression('#>Maps<span[^>]*>2<span#', $nav, 'one count for each map, not each report');
+        $this->assertStringContainsString('>Pictures</a>', $nav, 'nothing waiting shows no number');
+        // The maps page lists the newest conflicts, so the count reads the same rows.
+        Http::assertSent(fn (Request $r) => str_contains(urldecode($r->url()), '/rest/v1/map_source_conflict?select=map_id&order=at.desc'));
+    }
+
+    public function test_the_bar_leaves_out_a_count_it_could_not_read(): void
+    {
+        $this->supabase($this->waitingRoutes([
+            // Answered, but with no count to read.
+            'HEAD /rest/v1/report' => Http::response('', 200),
+            'HEAD /rest/v1/asset' => Http::response('', 500),
+            // One part of the ownership total failing leaves the whole total out.
+            'HEAD /rest/v1/map_ownership_request' => Http::response('', 500),
+        ]));
+
+        $nav = $this->bar();
+
+        $this->assertStringContainsString('>Reports</a>', $nav);
+        $this->assertStringContainsString('>Pictures</a>', $nav);
+        $this->assertStringContainsString('>Ownership</a>', $nav);
+        $this->assertMatchesRegularExpression('#>Maps<span[^>]*>2<span#', $nav);
+    }
+
+    public function test_the_counts_are_read_once_and_again_after_a_decision(): void
+    {
+        $this->supabase($this->waitingRoutes(['PATCH /rest/v1/report' => self::reply([['id' => 1, 'reporter_id' => null]])]));
+        $reads = fn () => count(array_filter($this->sent, fn (Request $r) => $r->method() === 'HEAD' && str_contains($r->url(), '/rest/v1/report')));
+
+        $this->bar();
+        $this->bar();
+        $this->assertSame(1, $reads(), 'a second page within the minute reuses the counts');
+
+        $this->signedIn()->post('/moderation/reports', ['report_id' => '1', 'outcome' => 'dismissed']);
+        $this->bar();
+        $this->assertSame(2, $reads(), 'a decision reads them again');
     }
 
     /** @return array<string, array{string, string}> */

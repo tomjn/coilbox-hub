@@ -7,6 +7,7 @@ use App\Domain\Widgets\WidgetOwnership;
 use App\Supabase\Client;
 use App\Supabase\Supabase;
 use App\Supabase\SupabaseException;
+use App\Support\HubCache;
 use Illuminate\Database\QueryException;
 
 /**
@@ -14,9 +15,18 @@ use Illuminate\Database\QueryException;
  * Only pages a moderator has already been let into draw the bar, so this
  * reads nothing for anybody else. A count that fails to read is left out
  * rather than shown as nothing waiting.
+ *
+ * Every moderator sees the same queues, so the counts are shared and kept for
+ * a minute, rather than read again on every moderation page. A decision in
+ * any queue calls {@see forget()}, so the moderator who made it sees the new
+ * count at once. New reports and uploads show within the minute.
  */
 final class Waiting
 {
+    public const TAG = 'moderation-waiting';
+
+    public const SECONDS = 60;
+
     /**
      * Keyed by the bar's section ids, see `ModerationController::SECTIONS`.
      *
@@ -24,25 +34,57 @@ final class Waiting
      */
     public static function counts(Client $moderator): array
     {
-        $counts = [];
-        $count = function (string $section, callable $read) use (&$counts) {
-            try {
-                $counts[$section] = (int) $read();
-            } catch (SupabaseException|QueryException) {
-                // Left out, so the bar shows no number rather than a wrong one.
-            }
-        };
+        return HubCache::remember('moderation:waiting', [self::TAG], self::SECONDS, fn () => self::read($moderator));
+    }
 
-        $count('reports', fn () => $moderator->from('report')->select('id', 'exact', head: true)->is('handled_at', null)->getWithCount()['count']);
-        $count('pictures', fn () => Supabase::admin()->from('asset')->select('id', 'exact', head: true)->eq('moderation', 'pending')->getWithCount()['count']);
-        $count('ownership', fn () => $moderator->from('game_ownership_request')->select('id', 'exact', head: true)->eq('state', 'open')->getWithCount()['count']
-            + $moderator->from('map_ownership_request')->select('id', 'exact', head: true)->eq('state', 'open')->getWithCount()['count']
-            + count(WidgetOwnership::requests('open')));
-        // One card per map on the maps page, so maps rather than reports.
-        $count('maps', fn () => count(array_unique(array_column(
-            Supabase::admin()->from('map_source_conflict')->select('map_id')->limit(MapModeration::CONFLICT_PAGE_SIZE)->get(), 'map_id'))));
-        $count('mirrors', fn () => count(MirrorRequests::pending()));
+    /** After any decision that changes what is waiting. */
+    public static function forget(): void
+    {
+        HubCache::invalidate([self::TAG]);
+    }
+
+    /** @return array<string, int> */
+    private static function read(Client $moderator): array
+    {
+        $head = fn (Client $client, string $table, callable $filter): ?int => $filter($client->from($table)->select('id', 'exact', head: true))->getWithCount()['count'];
+        $reads = [
+            'reports' => fn () => $head($moderator, 'report', fn ($q) => $q->is('handled_at', null)),
+            'pictures' => fn () => $head(Supabase::admin(), 'asset', fn ($q) => $q->eq('moderation', 'pending')),
+            'ownership' => fn () => self::sum([
+                $head($moderator, 'game_ownership_request', fn ($q) => $q->eq('state', 'open')),
+                $head($moderator, 'map_ownership_request', fn ($q) => $q->eq('state', 'open')),
+                count(WidgetOwnership::requests('open')),
+            ]),
+            // One card per map on the maps page, read as that page reads them.
+            'maps' => fn () => count(array_unique(array_column(
+                Supabase::admin()->from('map_source_conflict')->select('map_id')
+                    ->order('at', ascending: false)->limit(MapModeration::CONFLICT_PAGE_SIZE)->get(), 'map_id'))),
+            'mirrors' => fn () => count(MirrorRequests::pending()),
+        ];
+
+        $counts = [];
+        foreach ($reads as $section => $read) {
+            try {
+                $count = $read();
+            } catch (SupabaseException|QueryException) {
+                $count = null;
+            }
+            // Left out when unknown, so the bar shows no number rather than a wrong one.
+            if ($count !== null) {
+                $counts[$section] = $count;
+            }
+        }
 
         return $counts;
+    }
+
+    /**
+     * A total, or null when any part of it is unknown.
+     *
+     * @param  list<int|null>  $parts
+     */
+    private static function sum(array $parts): ?int
+    {
+        return in_array(null, $parts, true) ? null : array_sum($parts);
     }
 }

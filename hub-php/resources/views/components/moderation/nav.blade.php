@@ -12,7 +12,7 @@
     $waiting = $client === null ? [] : \App\Domain\Moderation\Waiting::counts($client);
     $link = '-mb-px flex items-center gap-1.5 whitespace-nowrap border-b-2 px-2 py-2 text-sm transition-colors';
 @endphp
-<nav aria-label="Moderation" class="relative z-10 overflow-x-auto border-b border-neutral-900 px-6">
+<nav aria-label="Moderation" class="relative z-10 overflow-x-auto border-b border-neutral-900 px-6 pb-px">
     <ul class="-mx-2 flex items-center">
         @foreach ($sections as $id => $section)
             <li class="shrink-0">

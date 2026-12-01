@@ -100,19 +100,24 @@
 
                         <div class="flex flex-wrap items-start gap-3">
                             @if ($group['target'] === 'replay' && $listed)
-                                <form method="post" action="/moderation/replays/remove" class="flex flex-wrap items-end gap-3">
-                                    @csrf
-                                    <input type="hidden" name="game_id" value="{{ $first['replay_id'] }}">
-                                    <label class="flex flex-col gap-1 text-sm text-neutral-400">
-                                        Why it is coming down
-                                        <select name="reason" required class="{{ Ui::FIELD }} w-auto">
-                                            @foreach (ReplayModeration::REASONS as $code => $label)
-                                                <option value="{{ $code }}">{{ $label }}</option>
-                                            @endforeach
-                                        </select>
-                                    </label>
-                                    <button type="submit" class="{{ Ui::button('destructive') }}">Remove the replay</button>
-                                </form>
+                                <x-moderation.confirm label="Remove the replay" :name="$title">
+                                    <p>It leaves the hub, and every mirror deletes its files on the next sync. The same match can never be uploaded again. Every open report on it is upheld.</p>
+                                    <form method="post" action="/moderation/replays/remove" class="flex flex-col gap-3">
+                                        @csrf
+                                        <input type="hidden" name="game_id" value="{{ $first['replay_id'] }}">
+                                        <label class="flex flex-col gap-1.5 text-sm text-neutral-300">
+                                            Why it is coming down
+                                            <select name="reason" required class="{{ Ui::FIELD }}">
+                                                @foreach (ReplayModeration::REASONS as $code => $label)
+                                                    <option value="{{ $code }}">{{ $label }}</option>
+                                                @endforeach
+                                            </select>
+                                        </label>
+                                        <div>
+                                            <button type="submit" class="{{ Ui::button('destructive') }}">Yes, remove it</button>
+                                        </div>
+                                    </form>
+                                </x-moderation.confirm>
                             @elseif ($group['target'] === 'map')
                                 <form method="post" action="/moderation/reports">
                                     @csrf

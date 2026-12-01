@@ -11,7 +11,8 @@ final class ReportQueue
 {
     /**
      * Groups open reports by what they are about, keeping the newest report's
-     * order. Each group lists its reports newest first.
+     * order. Each group lists its reports newest first. A report about nothing
+     * the hub still holds is a group of its own.
      *
      * @param  list<array<string, mixed>>  $reports
      * @return list<array{target: 'item'|'map'|'replay', reports: list<array<string, mixed>>}>
@@ -23,7 +24,9 @@ final class ReportQueue
             [$target, $id] = match (true) {
                 ($report['replay_id'] ?? null) !== null => ['replay', $report['replay_id']],
                 ($report['map_id'] ?? null) !== null => ['map', $report['map_id']],
-                default => ['item', $report['item_id'] ?? 'none'],
+                ($report['item_id'] ?? null) !== null => ['item', $report['item_id']],
+                // About nothing the hub still holds, so it shares a card with no other report.
+                default => ['item', 'report:'.($report['id'] ?? count($groups))],
             };
             $groups[$target.':'.$id] ??= ['target' => $target, 'reports' => []];
             $groups[$target.':'.$id]['reports'][] = $report;

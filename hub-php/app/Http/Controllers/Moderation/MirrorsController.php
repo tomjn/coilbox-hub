@@ -8,6 +8,7 @@ use App\Domain\Mirrors\Identity;
 use App\Domain\Mirrors\MirrorRequests;
 use App\Domain\Mirrors\Registry;
 use App\Domain\Moderation\Access;
+use App\Domain\Moderation\Waiting;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -67,6 +68,8 @@ class MirrorsController extends ModerationController
         }
         $state = Registry::remove($supabase, (string) $request->input('mirror_id', ''));
 
+        Waiting::forget();
+
         return redirect()->back(fallback: '/moderation/mirrors')->with('mirrorsState', $state);
     }
 
@@ -77,6 +80,8 @@ class MirrorsController extends ModerationController
             return $this->back('/moderation/mirrors');
         }
         $state = Registry::enable($supabase, (string) $request->input('mirror_id', ''));
+
+        Waiting::forget();
 
         return redirect()->back(fallback: '/moderation/mirrors')->with('mirrorsState', $state);
     }
@@ -94,6 +99,8 @@ class MirrorsController extends ModerationController
             ? ['ok' => false, 'message' => 'That mirror no longer exists.']
             : MirrorRequests::checkMirror($mirror, app(Identity::class));
 
+        Waiting::forget();
+
         return redirect()->back(fallback: '/moderation/mirrors')->with('mirrorsState', $state);
     }
 
@@ -105,6 +112,8 @@ class MirrorsController extends ModerationController
         }
         $state = MirrorRequests::approve($supabase, (string) $request->input('public_key', ''), app(Identity::class));
 
+        Waiting::forget();
+
         return redirect()->back(fallback: '/moderation/mirrors')->with('mirrorsState', $state);
     }
 
@@ -114,6 +123,8 @@ class MirrorsController extends ModerationController
             return $this->back('/moderation/mirrors');
         }
         $state = MirrorRequests::reject((string) $request->input('public_key', ''));
+
+        Waiting::forget();
 
         return redirect()->back(fallback: '/moderation/mirrors')->with('mirrorsState', $state);
     }
