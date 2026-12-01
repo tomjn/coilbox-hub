@@ -19,14 +19,12 @@
     $layer = $heat === null ? null : $card['layers'][$heat];
     $gradient = $layer === null ? '' : implode(', ', array_map(fn ($c, $i) => $c.' '.round($i / (count($layer['ramp']) - 1) * 100).'%', $layer['ramp'], array_keys($layer['ramp'])));
     $layerHref = fn (string $key) => $base.'?'.http_build_query(array_merge(request()->query(), ['heat' => $key])).$anchor;
-    $startsLabel = $card['starts_label'] ?? 'Start positions';
+    $startsLabel = $card['starts_label'] ?? "Start positions, in each player's colour";
     $shown = array_keys(array_filter([
         $layer['label'] ?? '' => $layer !== null,
         'Start boxes' => $card['boxes'] !== [],
         $startsLabel => $card['starts'] !== [],
     ]));
-    // With more than one heat layer, the heat layers are links of their own.
-    $keys = count($card['layers']) > 1 ? array_values(array_diff($shown, [$layer['label']])) : $shown;
     $track = $card['track'] ?? null;
     $control = 'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border border-neutral-700 px-3 text-sm text-neutral-200 transition-colors hover:border-neutral-500 active:border-neutral-400';
 @endphp
@@ -97,13 +95,6 @@
                     </ul>
                 </nav>
             @endif
-            @if ($keys !== [])
-                <ul class="flex flex-col gap-1.5" aria-label="Layers">
-                    @foreach ($keys as $key)
-                        <li class="rounded-md bg-neutral-900 px-3 py-1.5 text-neutral-200">{{ $key }}</li>
-                    @endforeach
-                </ul>
-            @endif
             @if ($layer !== null)
                 <div class="flex flex-col gap-1">
                     <p class="text-xs font-medium">{{ $layer['title'] }}</p>
@@ -114,6 +105,27 @@
                 <p class="text-xs text-neutral-400">The hub's map catalogue does not have this map, so there is no heat and no start positions.</p>
             @else
                 <p class="text-xs text-neutral-400">{{ $card['no_heat'] }}</p>
+            @endif
+            @if ($card['boxes'] !== [] || $card['starts'] !== [])
+                {{-- A key to the marks on the map, each beside a small copy of its mark. The heat has its own above. --}}
+                <ul class="flex flex-col gap-1.5 text-xs text-neutral-400">
+                    @if ($card['boxes'] !== [])
+                        <li class="flex items-center gap-2">
+                            <span class="size-3.5 shrink-0 border-2 border-neutral-300 bg-neutral-300/20" aria-hidden="true"></span>
+                            Start boxes, numbered by ally team
+                        </li>
+                    @endif
+                    @if ($card['starts'] !== [])
+                        <li class="flex items-center gap-2">
+                            @if (isset($card['starts'][0]['number']))
+                                <span class="flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-white px-1 text-[10px] font-bold leading-none text-neutral-950" aria-hidden="true">1</span>
+                            @else
+                                <span class="size-3 shrink-0 rounded-full border-2 border-white bg-neutral-500" aria-hidden="true"></span>
+                            @endif
+                            {{ $startsLabel }}
+                        </li>
+                    @endif
+                </ul>
             @endif
             @if ($card['boxes'] === [] && $card['no_boxes'] !== null)
                 <p class="text-xs text-neutral-400">{{ $card['no_boxes'] }}</p>
