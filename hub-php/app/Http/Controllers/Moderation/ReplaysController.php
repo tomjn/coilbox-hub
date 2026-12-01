@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Moderation;
 use App\Auth\HubSession;
 use App\Domain\Moderation\Access;
 use App\Domain\Moderation\Meters;
+use App\Domain\Moderation\Waiting;
 use App\Domain\Points\CommunityPoints;
 use App\Domain\Replays\ReplayModeration;
 use App\Supabase\SupabaseException;
@@ -51,6 +52,8 @@ class ReplaysController extends ModerationController
         } catch (SupabaseException $e) {
             report($e);
         }
+
+        Waiting::forget();
 
         return redirect('/moderation')->with('replayModeration', ['ok' => true, 'message' => 'The replay is down. Mirrors delete its files on their next sync.']);
     }

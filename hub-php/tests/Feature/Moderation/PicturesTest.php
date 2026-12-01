@@ -115,6 +115,61 @@ class PicturesTest extends ModerationTestCase
             && $r->data() === ['asset_id' => self::ID, 'kind' => 'safety']);
     }
 
+    public function test_approving_says_how_many_moved(): void
+    {
+        $this->supabase(['POST /rpc/approve_assets' => self::reply(1)]);
+
+        $this->signedIn()->post('/moderation/assets/approve', ['asset' => [self::ID, self::OTHER]])
+            ->assertSessionHas('picturesState', ['ok' => true, 'message' => 'Approved 1 picture. The rest had already been decided.']);
+    }
+
+    public function test_approving_nothing_ticked_says_so_and_writes_nothing(): void
+    {
+        $this->supabase();
+
+        $this->signedIn()->post('/moderation/assets/approve', [])
+            ->assertSessionHas('picturesState', ['ok' => false, 'message' => 'Nothing was ticked, so nothing was approved.']);
+        $this->assertSame([], $this->sentWrites());
+    }
+
+    public function test_an_editorial_rejection_names_the_picture_and_offers_to_put_it_back(): void
+    {
+        $this->supabase([
+            'POST /rpc/reject_asset' => self::reply(true),
+            'GET /rest/v1/asset?' => self::reply([['id' => self::ID, 'game' => 'bar', 'unit_name' => 'armsolar', 'map_name' => null, 'faction_key' => null, 'variant' => 'buildpic']]),
+        ]);
+
+        $this->signedIn()->post('/moderation/assets/reject', ['asset' => self::ID, 'kind' => 'editorial'])
+            ->assertSessionHas('picturesState', ['ok' => true, 'message' => 'Rejected armsolar bar buildpic.', 'undo' => self::ID]);
+    }
+
+    public function test_an_unsafe_rejection_says_it_is_final_and_offers_no_undo(): void
+    {
+        $this->supabase(['POST /rpc/reject_asset' => self::reply(true), 'GET /rest/v1/asset?' => self::reply([])]);
+
+        $this->signedIn()->post('/moderation/assets/reject', ['asset' => self::ID, 'kind' => 'safety'])
+            ->assertSessionHas('picturesState', ['ok' => true, 'message' => 'Marked the picture as unsafe. This is final.']);
+    }
+
+    public function test_a_rejection_that_did_not_land_says_so(): void
+    {
+        $this->supabase(['POST /rpc/reject_asset' => self::reply(false)]);
+
+        $this->signedIn()->post('/moderation/assets/reject', ['asset' => self::ID, 'kind' => 'editorial'])
+            ->assertSessionHas('picturesState', fn (array $state) => $state['ok'] === false);
+    }
+
+    public function test_the_contact_sheet_draws_the_undo_after_a_rejection(): void
+    {
+        $this->supabase(['GET /rest/v1/asset?' => self::reply([], 200, ['Content-Range' => '*/0']), 'POST /rpc/approved_source_conflicts' => self::reply([])]);
+
+        $html = $this->signedIn()->withSession(['picturesState' => ['ok' => true, 'message' => 'Rejected armsolar.', 'undo' => self::ID]])
+            ->get('/moderation/assets')->assertOk()->getContent();
+
+        $this->assertStringContainsString('Rejected armsolar.', $html);
+        $this->assertMatchesRegularExpression('#action="/moderation/trail/return">.*?name="asset" value="'.self::ID.'"[^>]*>Put it back</button>#s', $html);
+    }
+
     public function test_a_rejection_of_a_kind_nobody_knows_is_dropped_rather_than_guessed(): void
     {
         $this->supabase();
@@ -162,8 +217,28 @@ class PicturesTest extends ModerationTestCase
         $this->assertDoesNotMatchRegularExpression('/value="'.self::OTHER.'"\s+checked/', $html);
         $this->assertStringContainsString('Same archive, different bytes', $html);
         $this->assertStringContainsString('uploaded, 20 kB', $html);
-        $this->assertStringNotContainsString('path', strtolower(implode(' ', array_map(fn (Request $r) => urldecode($r->url()), array_filter($this->sent, fn (Request $r) => str_contains($r->url(), 'rest/v1/asset?')))))
-            , 'the queue read must never select path');
+        $this->assertStringNotContainsString('path', strtolower(implode(' ', array_map(fn (Request $r) => urldecode($r->url()), array_filter($this->sent, fn (Request $r) => str_contains($r->url(), 'rest/v1/asset?'))))), 'the queue read must never select path');
+    }
+
+    public function test_a_queue_that_could_not_be_read_is_not_shown_as_an_all_clear(): void
+    {
+        $this->supabase([
+            'GET /rest/v1/asset?' => self::error(),
+            'POST /rpc/approved_source_conflicts' => self::reply([]),
+        ]);
+
+        $html = $this->signedIn()->get('/moderation/assets')->assertOk()->getContent();
+
+        $this->assertStringContainsString('The pictures waiting could not be read, so this is not an all clear.', $html);
+        $this->assertStringNotContainsString('Nothing waiting.', $html);
+    }
+
+    public function test_putting_back_a_picture_that_could_not_be_put_back_does_not_guess_why(): void
+    {
+        $this->supabase(['POST /rpc/return_asset' => self::reply(false)]);
+
+        $this->signedIn()->post('/moderation/trail/return', ['asset' => self::ID])
+            ->assertSessionHas('picturesState', ['ok' => false, 'message' => 'That picture could not be put back. It may be a safety rejection, which is final, or no longer rejected, or the hub could not save it.']);
     }
 
     public function test_a_disagreement_list_that_failed_says_so(): void

@@ -2,7 +2,6 @@
 @use('App\Domain\Moderation\AuthorMerge')
 @use('App\Support\Ui')
 @php
-    $input = 'rounded-md border border-neutral-800 bg-black px-3 py-2 text-sm text-neutral-200 placeholder:text-neutral-400 focus-visible:border-neutral-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400';
     $rowClass = 'flex flex-col gap-1 rounded-md border border-neutral-800 bg-card p-4 text-sm';
     $choice = 'flex min-w-0 items-baseline gap-3 py-1 text-sm text-neutral-300';
     $pageHref = $search === '' ? '/moderation/authors' : '/moderation/authors?'.http_build_query(['q' => $search]);
@@ -20,8 +19,8 @@
 <main id="main-content" tabindex="-1" class="relative flex-1">
     <x-ui.art-backdrop drawing="archives" :strength="0.08" />
     <x-moderation.nav current="authors" />
-    <div class="relative z-10 mx-auto flex w-full max-w-3xl flex-col gap-6 px-6 py-12">
-        <h1 class="text-3xl font-semibold tracking-tight">Authors</h1>
+    <div class="relative z-10 {{ Ui::PAGE_READING }} flex flex-col gap-6 py-12">
+        <x-ui.page-header title="Authors" />
 
         <p class="text-sm text-neutral-400">Each line is one author, under the key their credits fold to once case and clan tags are removed. A credit like <span class="font-mono">original from Beherith</span> folds to a key of its own. Search for a name, tick every key that is that person, and merge them.</p>
 
@@ -63,12 +62,12 @@
                         </label>
                     @endforeach
                     <label class="mt-2 flex flex-col gap-1 text-sm text-neutral-400" for="typed-name">Or type a name, which wins over the one picked above</label>
-                    <input id="typed-name" name="typed_name" maxlength="256" placeholder="Beherith" class="{{ $input }}">
+                    <input id="typed-name" name="typed_name" maxlength="256" placeholder="Beherith" class="{{ Ui::FIELD }}">
                 </fieldset>
 
                 <div class="flex flex-col gap-1">
                     <label class="text-sm text-neutral-400" for="merge-note">Why they are one person, for whoever reads this in a year</label>
-                    <input id="merge-note" name="note" class="{{ $input }}">
+                    <input id="merge-note" name="note" class="{{ Ui::FIELD }}">
                 </div>
 
                 <div class="flex flex-wrap items-center gap-3">
@@ -81,7 +80,7 @@
         <form action="/moderation/authors" class="flex flex-wrap items-end gap-3">
             <div class="flex min-w-48 flex-1 flex-col gap-1.5">
                 <label for="author-search" class="text-sm text-neutral-400">Find keys containing</label>
-                <input id="author-search" type="search" name="q" value="{{ $search }}" placeholder="beherith" class="{{ $input }}">
+                <input id="author-search" type="search" name="q" value="{{ $search }}" placeholder="beherith" class="{{ Ui::FIELD }}">
             </div>
             <button type="submit" class="{{ Ui::button('ghost') }}">Search</button>
             @if ($search !== '')
@@ -98,7 +97,7 @@
         </h2>
 
         @if ($authors === [])
-            <p class="rounded-md border border-neutral-800 bg-card p-6 text-sm text-neutral-400">{{ $search !== '' ? 'No key contains "'.$search.'".' : 'The catalog credits nobody yet.' }}</p>
+            <p class="{{ Ui::CARD }} text-sm text-neutral-400">{{ $search !== '' ? 'No key contains "'.$search.'".' : 'The catalog credits nobody yet.' }}</p>
         @else
             {{-- A GET back to this page with the ticked keys, which opens the merge form above. --}}
             <form action="/moderation/authors" class="flex flex-col gap-3">

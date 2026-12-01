@@ -7,6 +7,7 @@ use App\Domain\Widgets\Widgets;
 use App\Supabase\Client;
 use App\Supabase\SupabaseException;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Every request to own something, for `/moderation/ownership` (#732). The
@@ -41,6 +42,10 @@ final class OwnershipRequests
     public const NOT_MOVED = 'The request is approved, but the ownership change was not saved. The request has left the queue, so ask the requester to send it again.';
 
     public const NOT_SAVED = 'The hub could not save that decision. Try again in a few minutes.';
+
+    public const NOT_DECIDED = 'That request was not decided. Another moderator may have decided it first, so check the list below.';
+
+    public const NOT_CHECKED = 'The decision was sent, but the hub could not check whether it saved. Reload the page to see where the request stands.';
 
     /** A kind from the address, or null for every kind. */
     public static function kind(mixed $value): ?string
@@ -101,15 +106,41 @@ final class OwnershipRequests
      */
     public static function decide(Client $session, Client $admin, string $userId, string $kind, string $id, bool $approve): bool
     {
-        if (! array_key_exists($kind, self::KINDS)) {
+        // Every kind's ids are whole numbers, and a cast would read "5abc" as request 5.
+        if (! array_key_exists($kind, self::KINDS) || ! ctype_digit($id)) {
             return true;
         }
 
         return match ($kind) {
-            'game' => self::always(fn () => GameDecisions::decideRequest($session, $admin, $userId, $id, $approve)),
+            'game' => GameDecisions::decideRequest($session, $admin, $userId, $id, $approve),
             'map', 'author' => MapOwnership::decideRequest($session, $admin, $userId, $id, $approve),
-            'widget' => self::always(fn () => ctype_digit($id) && Access::isModerator($session) && WidgetOwnership::decide($userId, (int) $id, $approve)),
+            'widget' => self::always(fn () => Access::isModerator($session) && WidgetOwnership::decide($userId, (int) $id, $approve)),
         };
+    }
+
+    /**
+     * The state one request is in now, read after a decision because a
+     * decision that changed nothing, such as one on a request another
+     * moderator decided first, is silent. `missing` when there
+     * is no such request, and null only when it could not be read.
+     */
+    public static function stateOf(Client $admin, string $kind, string $id): ?string
+    {
+        if (! ctype_digit($id)) {
+            return 'missing';
+        }
+        try {
+            $state = match ($kind) {
+                'game' => $admin->from('game_ownership_request')->select('state')->eq('id', (int) $id)->maybeSingle()['state'] ?? null,
+                'map', 'author' => $admin->from('map_ownership_request')->select('state')->eq('id', (int) $id)->maybeSingle()['state'] ?? null,
+                'widget' => DB::table('widget_ownership_request')->where('id', (int) $id)->value('state'),
+                default => 'missing',
+            };
+        } catch (SupabaseException|QueryException) {
+            return null;
+        }
+
+        return is_string($state) ? $state : 'missing';
     }
 
     /** For the decisions that answer nothing the moderator needs told. */

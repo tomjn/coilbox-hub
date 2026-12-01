@@ -8,11 +8,11 @@
 @section('content')
 <main id="main-content" tabindex="-1" class="relative flex-1">
     <x-moderation.nav current="games" />
-    <div class="mx-auto w-full max-w-3xl flex flex-col gap-6 px-6 py-12">
-        <h1 class="text-2xl font-semibold tracking-tight">Games</h1>
+    <div class="{{ Ui::PAGE_READING }} flex flex-col gap-6 py-12">
+        <x-ui.page-header title="Games" />
 
         <section class="flex flex-col gap-3 border-t border-neutral-900 pt-6" aria-labelledby="mod-downloads">
-            <h2 id="mod-downloads" class="text-sm uppercase tracking-wide text-neutral-400">Offered downloads</h2>
+            <h2 id="mod-downloads" class="{{ Ui::SECTION_LABEL }}">Offered downloads</h2>
             <p class="text-sm text-neutral-400">Where a coilbox client says a game can be fetched from. A reader sees none of these until somebody adds one, and adding puts it at the end of that game&rsquo;s list rather than over anything already there.</p>
             @if ($offers === [])
                 <p class="text-sm text-neutral-400">Nothing offered right now.</p>
@@ -22,7 +22,7 @@
         </section>
 
         <section class="flex flex-col gap-3 border-t border-neutral-900 pt-6" aria-labelledby="mod-visibility">
-            <h2 id="mod-visibility" class="text-sm uppercase tracking-wide text-neutral-400">Visibility</h2>
+            <h2 id="mod-visibility" class="{{ Ui::SECTION_LABEL }}">Visibility</h2>
             @if ($flash)
                 <p role="status" class="text-sm text-neutral-300">{{ $flash }}</p>
             @endif
@@ -77,7 +77,7 @@
         </section>
 
         <section class="flex flex-col gap-3 border-t border-neutral-900 pt-6" aria-labelledby="mod-featured">
-            <h2 id="mod-featured" class="text-sm uppercase tracking-wide text-neutral-400">Featured</h2>
+            <h2 id="mod-featured" class="{{ Ui::SECTION_LABEL }}">Featured</h2>
             <p class="text-sm text-neutral-400">A featured game sits above the rule on the games listing. Inside that block the order is alphabetical, so there is no rank to keep in order.</p>
 
             <x-moderation.toggle-form action="/moderation/games/feature" :fields="['featured' => 'true']" label="Feature" form-class="flex flex-wrap items-end gap-2" :button-class="Ui::button('ghost', 'base')">

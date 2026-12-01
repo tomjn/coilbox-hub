@@ -2,12 +2,14 @@
 
 namespace Tests\Feature\Moderation;
 
+use App\Domain\Games\Cached;
 use App\Domain\Moderation\OwnershipRequests;
 use App\Domain\Points\CommunityPoints;
 use App\Supabase\Supabase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -213,12 +215,80 @@ class OwnershipTest extends ModerationTestCase
         $this->assertSame(self::OWNER, $this->owner($kind));
     }
 
+    #[DataProvider('kinds')]
+    public function test_an_id_with_trailing_letters_decides_nothing(string $kind): void
+    {
+        $this->as(self::MODERATOR)->post('/moderation/ownership/decide', ['kind' => $kind, 'request_id' => $this->ids[$kind].'abc', 'approve' => 'true'])
+            ->assertSessionMissing('ownershipDone');
+
+        $this->assertSame('open', $this->state($kind));
+        $this->assertSame(self::OWNER, $this->owner($kind));
+    }
+
+    public function test_each_kind_chip_counts_its_requests_whatever_the_filter(): void
+    {
+        $html = $this->as(self::MODERATOR)->get('/moderation/ownership?kind=game')->assertOk()->getContent();
+
+        $this->assertMatchesRegularExpression('#>All <span[^>]*>4</span></a>#', $html);
+        foreach (OwnershipRequests::KINDS as $label) {
+            $this->assertMatchesRegularExpression('#>'.$label.' <span[^>]*>1</span></a>#', $html);
+        }
+    }
+
+    public function test_a_request_for_something_owned_says_approving_takes_it_from_the_owner(): void
+    {
+        $html = $this->as(self::MODERATOR)->get('/moderation/ownership?kind=game')->assertOk()
+            ->assertSee('Owned by Old Owner. Approving takes it from them.')->getContent();
+
+        // A second click, because nothing gives it back.
+        $this->assertMatchesRegularExpression('#<details\s*>\s*<summary[^>]*>Approve and replace Old Owner.*?name="approve" value="true"[^>]*>Yes, give it to Asker</button>.*?</details>#s', $html);
+    }
+
+    public function test_a_kind_that_could_not_be_read_shows_no_count_and_no_total(): void
+    {
+        Schema::drop('widget_ownership_request');
+
+        $html = $this->as(self::MODERATOR)->get('/moderation/ownership')->assertOk()->getContent();
+
+        $this->assertMatchesRegularExpression('#>Games <span[^>]*>1</span></a>#', $html);
+        $this->assertMatchesRegularExpression('#>Widgets\s*</a>#', $html);
+        $this->assertMatchesRegularExpression('#>All\s*</a>#', $html);
+    }
+
+    public function test_a_decision_says_what_happened(): void
+    {
+        $this->decide('game', true, extra: ['what' => 'Game: byar', 'asker' => 'Asker'])->assertSessionHas('ownershipDone', 'Approved. Asker now owns Game: byar.');
+        $this->decide('widget', false, extra: ['what' => 'Widget: Unit stats', 'asker' => 'Asker'])->assertSessionHas('ownershipDone', "Declined Asker's request for Widget: Unit stats.");
+
+        $this->as(self::MODERATOR)->get('/moderation/ownership')->assertSee("Declined Asker's request for Widget: Unit stats.");
+    }
+
+    public function test_a_request_decided_already_is_not_reported_as_decided_again(): void
+    {
+        $this->decide('game', false);
+
+        $this->decide('game', true, extra: ['what' => 'Game: byar', 'asker' => 'Asker'])
+            ->assertSessionMissing('ownershipDone')
+            ->assertSessionHas('ownershipError', OwnershipRequests::NOT_DECIDED);
+        $this->assertSame(self::OWNER, $this->owner('game'));
+    }
+
     public function test_approving_an_author_covers_every_map_credited_to_them(): void
     {
         $this->decide('author', true);
 
         $this->assertSame([self::ASKER], DB::table('author_owner')->where('key', 'beherith')->pluck('user_id')->all());
         $this->assertTrue(Supabase::forToken(self::ASKER)->rpc('can_edit_map', ['p_map_id' => self::OTHER_MAP]));
+    }
+
+    public function test_approving_a_game_clears_its_cached_page_so_the_new_owner_gets_the_edit_controls(): void
+    {
+        $page = Cached::gamePage('byar');
+        $this->assertSame(self::OWNER, $page['owner_user_id'] ?? null);
+
+        $this->decide('game', true);
+
+        $this->assertSame(self::ASKER, Cached::gamePage('byar')['owner_user_id'] ?? null);
     }
 
     public function test_approving_a_game_moves_its_owner_points(): void

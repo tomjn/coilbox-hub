@@ -3,7 +3,7 @@
 @use('App\Support\Ui')
 @php
     $row = 'flex flex-col gap-1 rounded-md border border-neutral-800 bg-card p-4 text-sm';
-    $empty = 'rounded-md border border-neutral-800 bg-card p-6 text-sm text-neutral-400';
+    $empty = Ui::CARD.' text-sm text-neutral-400';
     $when = fn (string $at) => substr(str_replace('T', ' ', $at), 0, 16);
     $accountLink = fn (string $id, string $label) => '<a href="/moderation/trail?account='.e($id).'" title="'.e($label.' '.$id).'" class="text-neutral-400 underline decoration-neutral-700 underline-offset-2 transition-colors hover:text-neutral-200 active:text-neutral-200">'.e($label.' '.substr($id, 0, 8)).'</a>';
     $pictureLink = fn (string $assetId, string $name, string $detail) => '<a href="/moderation/assets/'.e($assetId).'" class="font-medium text-neutral-200 hover:underline active:underline">'.e($name).($detail !== '' ? '<span class="text-neutral-400"> '.e($detail).'</span>' : '').'</a>';
@@ -18,11 +18,10 @@
 <main id="main-content" tabindex="-1" class="relative flex-1">
     <x-ui.art-backdrop drawing="archives" :strength="0.08" />
     <x-moderation.nav current="pictures" />
-    <div class="relative z-10 mx-auto flex w-full max-w-3xl flex-col gap-6 px-6 py-12">
-        <div class="flex flex-col gap-1">
-            <x-moderation.crumb parent="pictures">Trail</x-moderation.crumb>
-            <h1 class="text-3xl font-semibold tracking-tight">Trail</h1>
-        </div>
+    <div class="relative z-10 {{ Ui::PAGE_READING }} flex flex-col gap-6 py-12">
+        <x-ui.page-header title="Trail" :crumbs="[['label' => 'Moderation', 'href' => '/moderation'], ['label' => 'Pictures', 'href' => '/moderation/assets'], ['label' => 'Trail']]" />
+
+        <x-moderation.notice :state="session('picturesState')" />
 
         @if ($trail && $focus)
             <div class="flex flex-wrap items-baseline justify-between gap-3">
