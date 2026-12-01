@@ -15,6 +15,7 @@
         ['href' => '/maps', 'icon' => 'maps', 'label' => 'Maps'],
         ['href' => '/games', 'icon' => 'games', 'label' => 'Games'],
         ['href' => '/replays', 'icon' => 'replays', 'label' => 'Replays'],
+        ['href' => '/players', 'icon' => 'users', 'label' => 'Players'],
         ['href' => '/publish', 'icon' => 'publish', 'label' => 'Publish'],
     ];
     $path = '/'.ltrim(request()->path(), '/');

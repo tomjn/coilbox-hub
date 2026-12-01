@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Replays;
 
 use App\Domain\Gallery\GalleryQuery;
+use App\Domain\Gallery\SearchParams;
 use App\Domain\Replays\LobbyServers;
 use App\Domain\Replays\PlayerPage;
 use App\Domain\Replays\Players;
@@ -11,10 +12,35 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\View\View;
 
-/** `/players/{server}/{account}` and the lookup address Coilbox opens (#793). */
+/** The player search (#795), `/players/{server}/{account}` and the lookup address Coilbox opens (#793). */
 class PlayersController extends Controller
 {
+    public function index(Request $request): View
+    {
+        $params = SearchParams::fromRequest($request);
+        // Not `?:`, which would drop a search for "0".
+        [$name, $slug] = array_map(function (string $key) use ($params) {
+            $value = trim($params->get($key) ?? '');
+
+            return $value === '' ? null : $value;
+        }, ['q', 'server']);
+        $server = $slug === null ? null : (LobbyServers::named($slug) ?? abort(404));
+        $page = GalleryQuery::parsePage($params->get('page'), Players::PAGE_SIZE) ?? 1;
+        $found = Players::search($name, $server?->slug, $page);
+
+        return view('players.index', [
+            'name' => $name,
+            'server' => $server,
+            'players' => $found['players'],
+            'count' => $found['count'],
+            'workedOut' => Players::latestChange($found['players']),
+            'page' => $page,
+            'lastPage' => max(1, (int) ceil($found['count'] / Players::PAGE_SIZE)),
+        ]);
+    }
+
     public function show(Request $request, string $server, string $account): Response
     {
         $number = self::number($account);
