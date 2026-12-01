@@ -31,6 +31,12 @@ final class GameTotals
 
     private const OPENINGS_SHOWN = 5;
 
+    /** How many maps the page lists (#802). */
+    private const MAPS_SHOWN = 10;
+
+    /** How far back "the last 30 days" of maps goes. */
+    public const MAPS_DAYS = 30;
+
     /**
      * Makes the totals hold what this replay says now: adds a newly listed
      * one, swaps its share when its facts change, and takes it out once it is
@@ -70,11 +76,12 @@ final class GameTotals
     /**
      * What the game's page shows, or null when no listed replay is of the
      * game. `$version` narrows it to one version, and a version with no replays
-     * shows every version. Each figure comes with the replays behind it.
+     * shows every version. `$lately` narrows the maps alone to matches of the
+     * last {@see MAPS_DAYS} days. Each figure comes with the replays behind it.
      *
      * @return array<string, mixed>|null
      */
-    public static function page(string $game, ?string $version = null): ?array
+    public static function page(string $game, ?string $version = null, bool $lately = false): ?array
     {
         try {
             $rows = DB::table('replay_game_total')->where('game', $game)->get();
@@ -173,6 +180,7 @@ final class GameTotals
             'median' => self::median($lengths, $matches),
             'shortest' => (int) array_key_first($lengths),
             'longest' => (int) array_key_last($lengths),
+            'maps' => self::maps($game, $selected, $lately),
             'sizes' => self::sizes($sum),
             'factions' => self::factions($sum, $faction),
             'factions_from' => $from('factions'),
@@ -194,6 +202,40 @@ final class GameTotals
             // Only some games record awards, so only their pages can lack them.
             'records_awards' => collect(LuaDecoders::for($game.' '))->contains(fn ($d) => $d instanceof BarAwards),
             'worked_out_at' => Figures::workedOut('game', $game, $selected),
+        ];
+    }
+
+    /**
+     * The maps the game's listed replays were played on, the most played first,
+     * each with its team sizes. `replays` is how many replays name a map, and
+     * `count` how many maps they name, listed or not. Counted from the map
+     * shares, because the game's totals keep no map or date.
+     *
+     * @return array{month: bool, replays: int, count: int, rows: list<array{map: string, matches: int, sizes: list<array{size: string, replays: int}>}>}
+     */
+    private static function maps(string $game, ?string $version, bool $lately): array
+    {
+        $shares = DB::table('replay_map_share as s')->join('replay as r', 'r.game_id', '=', 's.game_id')
+            ->where('r.state', 'listed')->where('r.game', $game)
+            ->when($version !== null, fn ($q) => $q->where('r.game_version', $version))
+            ->when($lately, fn ($q) => $q->where('r.started_at', '>=', now('UTC')->subDays(self::MAPS_DAYS)->format('Y-m-d H:i:s')))
+            ->select('s.map', 's.figures')->cursor();
+        $maps = [];
+        foreach ($shares as $share) {
+            $maps[$share->map] ??= ['map' => (string) $share->map, 'matches' => 0, 'sum' => []];
+            $maps[$share->map]['matches']++;
+            self::add($maps[$share->map]['sum'], json_decode((string) $share->figures, true) ?: [], 1);
+        }
+        usort($maps, fn ($a, $b) => [$b['matches'], $a['map']] <=> [$a['matches'], $b['map']]);
+
+        return [
+            'month' => $lately,
+            'replays' => array_sum(array_column($maps, 'matches')),
+            'count' => count($maps),
+            'rows' => array_map(
+                fn ($m) => ['map' => $m['map'], 'matches' => $m['matches'], 'sizes' => self::sizes($m['sum'])],
+                array_slice($maps, 0, self::MAPS_SHOWN),
+            ),
         ];
     }
 
