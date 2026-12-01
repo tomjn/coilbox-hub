@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Moderation;
 
+use App\Domain\Games\Cached;
 use App\Domain\Moderation\OwnershipRequests;
 use App\Domain\Points\CommunityPoints;
 use App\Supabase\Supabase;
@@ -278,6 +279,16 @@ class OwnershipTest extends ModerationTestCase
 
         $this->assertSame([self::ASKER], DB::table('author_owner')->where('key', 'beherith')->pluck('user_id')->all());
         $this->assertTrue(Supabase::forToken(self::ASKER)->rpc('can_edit_map', ['p_map_id' => self::OTHER_MAP]));
+    }
+
+    public function test_approving_a_game_clears_its_cached_page_so_the_new_owner_gets_the_edit_controls(): void
+    {
+        $page = Cached::gamePage('byar');
+        $this->assertSame(self::OWNER, $page['owner_user_id'] ?? null);
+
+        $this->decide('game', true);
+
+        $this->assertSame(self::ASKER, Cached::gamePage('byar')['owner_user_id'] ?? null);
     }
 
     public function test_approving_a_game_moves_its_owner_points(): void

@@ -95,6 +95,8 @@ final class GameDecisions
         if ($moved === []) {
             return false;
         }
+        // The cached game page holds the owner, which decides who sees the edit controls.
+        HubCache::invalidate([HubCache::GAMES]);
         // Ownership pays one account at a time, so the old owner's points go first.
         CommunityPoints::revoke(CommunityPoints::GAME_OWNER, (string) $request['game_id']);
         CommunityPoints::award($request['requested_by'], CommunityPoints::GAME_OWNER, (string) $request['game_id']);
