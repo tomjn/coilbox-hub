@@ -11,6 +11,7 @@ use App\Domain\Games\Offers;
 use App\Domain\Games\Page;
 use App\Domain\Moderation\GameDecisions;
 use App\Http\Controllers\Moderation\ModerationController;
+use App\Supabase\Client;
 use App\Supabase\Supabase;
 use App\Supabase\SupabaseException;
 use Illuminate\Http\RedirectResponse;
@@ -82,48 +83,48 @@ class GameEditController extends ModerationController
 
     public function details(Request $request, string $shortname): RedirectResponse
     {
-        return $this->answer($request, GameEdits::editGameDetails(
+        return $this->answerAt($request, GameEdits::editGameDetails(
             HubSession::client(), HubSession::userId(), $shortname,
             self::text($request, 'display_name'), self::text($request, 'description'),
             self::list($request, 'label'), self::list($request, 'url'),
-        ), self::page($shortname));
+        ), $shortname, 'details');
     }
 
     public function factions(Request $request, string $shortname): RedirectResponse
     {
-        return $this->answer($request, GameEdits::editConquestFactions(
+        return $this->answerAt($request, GameEdits::editConquestFactions(
             HubSession::client(), HubSession::userId(), $shortname, self::text($request, 'factions'),
-        ), self::page($shortname));
+        ), $shortname, 'factions');
     }
 
     public function factionText(Request $request, string $shortname): RedirectResponse
     {
-        return $this->answer($request, GameEdits::editFactionText(
+        return $this->answerAt($request, GameEdits::editFactionText(
             HubSession::client(), HubSession::userId(), $shortname,
             self::text($request, 'faction_key'), self::text($request, 'faction_tagline'), self::text($request, 'faction_description'),
-        ), self::page($shortname));
+        ), $shortname, 'faction-'.self::text($request, 'faction_key'));
     }
 
     public function downloads(Request $request, string $shortname): RedirectResponse
     {
-        return $this->answer($request, GameEdits::editDownloadSources(
+        return $this->answerAt($request, GameEdits::editDownloadSources(
             HubSession::client(), HubSession::userId(), $shortname, self::text($request, 'downloads'),
-        ), self::page($shortname));
+        ), $shortname, 'downloads');
     }
 
     public function image(Request $request, string $shortname): RedirectResponse
     {
-        return $this->answer($request, GameEdits::uploadGameImage(
+        return $this->answerAt($request, GameEdits::uploadGameImage(
             HubSession::client(), HubSession::userId(), $shortname, self::text($request, 'kind'),
             $request->file('image'), self::text($request, 'note'),
-        ), self::page($shortname));
+        ), $shortname, 'picture-'.self::text($request, 'kind'));
     }
 
     public function removeImage(Request $request, string $shortname): RedirectResponse
     {
-        return $this->answer($request, GameEdits::removeGameImage(
+        return $this->answerAt($request, GameEdits::removeGameImage(
             HubSession::client(), HubSession::userId(), $shortname, self::text($request, 'kind'),
-        ), self::page($shortname));
+        ), $shortname, 'picture-'.self::text($request, 'kind'));
     }
 
     public function snippet(Request $request, string $shortname): RedirectResponse
@@ -133,7 +134,7 @@ class GameEditController extends ModerationController
         ), '/games/'.$shortname);
     }
 
-    /** Silent either way, as in the Next app. A signed out visitor is sent to sign in. */
+    /** The game page says what happened. A signed out visitor is sent to sign in. */
     public function requestOwnership(Request $request, string $shortname): RedirectResponse
     {
         $session = HubSession::client();
@@ -141,9 +142,12 @@ class GameEditController extends ModerationController
         if ($session === null || $userId === null) {
             return redirect('/sign-in?next='.rawurlencode('/games/'.$shortname));
         }
-        GameEdits::requestOwnership($session, $userId, $shortname, self::text($request, 'note'));
+        $answer = GameEdits::requestOwnership($session, $userId, $shortname, self::text($request, 'note'));
 
-        return redirect('/games/'.$shortname);
+        $back = redirect('/games/'.$shortname.'#ownership')->with('gameOwnership', $answer);
+
+        // A refused request keeps the note, so it can be sent again.
+        return in_array($answer, ['sent', 'already'], true) ? $back : $back->withInput($request->only('note'));
     }
 
     /**
@@ -161,7 +165,7 @@ class GameEditController extends ModerationController
     public function versionVisibility(Request $request, string $shortname): RedirectResponse
     {
         if (self::text($request, 'version') === '') {
-            return $this->answer($request, ['ok' => false, 'message' => GameDecisions::VISIBILITY_MESSAGES['notSent']], self::page($shortname));
+            return $this->answerAt($request, ['ok' => false, 'message' => GameDecisions::VISIBILITY_MESSAGES['notSent']], $shortname, 'visibility');
         }
 
         return $this->hideOrShow($request, $shortname, fn ($session, $admin, $userId) => GameDecisions::setVersionVisibility(
@@ -180,29 +184,49 @@ class GameEditController extends ModerationController
             default => GameDecisions::decideOffer($session, $offerId, $request->input('accept') === 'true'),
         };
 
-        return $this->answer($request, $state, self::page($shortname));
+        return $this->answerAt($request, $state, $shortname, 'downloads');
     }
 
-    /** @param callable(\App\Supabase\Client, \App\Supabase\Client, string): array{ok: bool, message: string, flash?: string} $write */
+    /** @param callable(Client, Client, string): array{ok: bool, message: string, flash?: string} $write */
     private function hideOrShow(Request $request, string $shortname, callable $write): RedirectResponse
     {
         $messages = GameDecisions::VISIBILITY_MESSAGES;
         $session = HubSession::client();
         $userId = HubSession::userId();
         if ($session === null || $userId === null) {
-            return $this->answer($request, ['ok' => false, 'message' => $messages['signedOut']], self::page($shortname));
+            return $this->answerAt($request, ['ok' => false, 'message' => $messages['signedOut']], $shortname, 'visibility');
         }
         try {
             $admin = Supabase::admin();
         } catch (SupabaseException) {
-            return $this->answer($request, ['ok' => false, 'message' => $messages['notSaved']], self::page($shortname));
+            return $this->answerAt($request, ['ok' => false, 'message' => $messages['notSaved']], $shortname, 'visibility');
         }
         $state = $write($session, $admin, $userId);
         if ($state['ok'] && $request->input('onSuccess') === 'edit') {
-            return redirect(self::page($shortname).'?visibility='.$state['flash']);
+            return redirect(self::page($shortname).'?visibility='.$state['flash'].'#visibility');
         }
 
-        return $this->answer($request, $state, self::page($shortname));
+        return $this->answerAt($request, $state, $shortname, 'visibility');
+    }
+
+    /**
+     * The form's answer, back on the page it was sent from and scrolled to the
+     * form's own section, where the answer is drawn. The edit page is long, so
+     * without the anchor a save near the end reloads at the top and its answer
+     * is out of sight. A form sent from another page, such as the game page's
+     * hide button, goes back there without an anchor.
+     *
+     * @param  array{ok: bool, message: string}  $state
+     */
+    private function answerAt(Request $request, array $state, string $shortname, string $section): RedirectResponse
+    {
+        $response = $this->answer($request, $state, self::page($shortname));
+        $target = strtok($response->getTargetUrl(), '#');
+        if (parse_url($target, PHP_URL_PATH) === self::page($shortname) && preg_match('/\A[\w-]+\z/', $section) === 1) {
+            $response->setTargetUrl($target.'#'.$section);
+        }
+
+        return $response;
     }
 
     private static function page(string $shortname): string
