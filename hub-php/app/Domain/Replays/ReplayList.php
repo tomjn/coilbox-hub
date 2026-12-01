@@ -4,6 +4,7 @@ namespace App\Domain\Replays;
 
 use App\Domain\Assets\AssetResolver;
 use App\Domain\Gallery\GalleryQuery;
+use App\Domain\Games\Factions;
 use App\Domain\Maps\Labels;
 use App\Domain\Maps\Listing;
 use App\Domain\Maps\Lookup;
@@ -22,8 +23,11 @@ use Illuminate\Support\Facades\DB;
  * Filters are an array with `game`, `map`, `player`, `min_players`,
  * `max_players`, `min_length` and `max_length` (minutes), `from` and `to`
  * (days in UTC, both included), `analysis`, `track` and `bots` (`yes` or
- * `no`), `format` (one of FORMATS) and `page`. `server` (a lobby server's slug)
- * and `account` (a number on it) together name one player (#798).
+ * `no`), `format` (one of FORMATS) and `page`. `server` is a lobby server's
+ * slug (#799). With `account`, a number on that server, it names one player
+ * (#798). `faction` is what a player played, as `replay_player.faction` holds
+ * it, and `version` is a game version, so a replay matches when any player
+ * played that faction or it was played on that version.
  */
 final class ReplayList
 {
@@ -46,7 +50,7 @@ final class ReplayList
 
     private const COUNTS = ['min_players', 'max_players', 'min_length', 'max_length'];
 
-    private const KEYS = ['game', 'map', 'player', 'server', 'account', 'min_players', 'max_players', 'min_length', 'max_length', 'from', 'to', 'analysis', 'track', 'format', 'bots', 'page'];
+    private const KEYS = ['game', 'map', 'player', 'server', 'account', 'faction', 'version', 'min_players', 'max_players', 'min_length', 'max_length', 'from', 'to', 'analysis', 'track', 'format', 'bots', 'page'];
 
     /**
      * Reads filters out of the query string. A value this cannot make sense of
@@ -63,11 +67,12 @@ final class ReplayList
 
             return $value === '' ? null : $value;
         };
-        $filters = ['game' => $one('game'), 'map' => $one('map'), 'player' => $one('player')];
+        $filters = ['game' => $one('game'), 'map' => $one('map'), 'player' => $one('player'), 'server' => $one('server')];
         $account = $one('account') === null ? null : Players::number($one('account'));
-        $server = $one('server');
-        // A player is a server and an account number on it, so neither filters without the other.
-        [$filters['server'], $filters['account']] = $server === null || $account === null ? [null, null] : [$server, $account];
+        // A player is a server and an account number on it, so an account filters only with its server.
+        $filters['account'] = $filters['server'] === null ? null : $account;
+        $filters['faction'] = $one('faction');
+        $filters['version'] = $one('version');
         foreach (self::COUNTS as $key) {
             $value = $one($key);
             $filters[$key] = $value !== null && ctype_digit($value) ? (int) $value : null;
@@ -224,11 +229,19 @@ final class ReplayList
     }
 
     /**
-     * The games and maps that have a listed replay, for the filter lists.
+     * What the filter lists offer. `games` and `maps` are those with a listed
+     * replay, and `servers` the listed lobby servers with one, by slug. A
+     * chosen server stays in the list, listed or not. `factions` and
+     * `versions` are those of the chosen game's listed replays, and empty
+     * until a game is chosen. A faction is a side name or a unit name, as
+     * `replay_player.faction` holds it, and is shown by the game's name for it.
+     * Versions are newest first as release numbers say, as the game's page
+     * lists them.
      *
-     * @return array{games: list<string>, maps: list<string>}
+     * @param  array<string, string|int|null>  $filters
+     * @return array{games: list<string>, maps: list<string>, servers: array<string, string>, factions: array<string, string>, versions: list<string>}
      */
-    public static function options(): array
+    public static function options(array $filters = []): array
     {
         $held = function (string $column): array {
             $values = DB::table('replay')->where('state', 'listed')->distinct()->pluck($column)->filter()->all();
@@ -236,8 +249,70 @@ final class ReplayList
 
             return array_values($values);
         };
+        $game = $filters['game'] ?? null;
 
-        return ['games' => $held('game'), 'maps' => $held('map')];
+        return [
+            'games' => $held('game'),
+            'maps' => $held('map'),
+            'servers' => self::servers($filters['server'] ?? null),
+            'factions' => $game === null ? [] : self::factions($game),
+            'versions' => $game === null ? [] : self::versions($game),
+        ];
+    }
+
+    /**
+     * The names of the listed servers that have listed replays, by slug, and
+     * the chosen one. A server with no slug cannot be named in an address, so
+     * it is not offered.
+     *
+     * @return array<string, string>
+     */
+    private static function servers(?string $chosen): array
+    {
+        $rows = DB::table('lobby_server')->whereNotNull('slug')->where(fn (Builder $q) => $q->where('listed', true)->when($chosen !== null, fn (Builder $w) => $w->orWhere('slug', $chosen)))
+            ->orderBy('label')->orderBy('id')->get(['id', 'slug', 'label', 'listed']);
+        $held = LobbyServerPages::held($rows->pluck('id')->map(fn ($id) => (int) $id)->all());
+        $servers = [];
+        foreach ($rows as $row) {
+            if ($row->slug === $chosen || (bool) $row->listed && isset($held[$row->id])) {
+                $servers[(string) $row->slug] = (string) $row->label;
+            }
+        }
+
+        return $servers;
+    }
+
+    /**
+     * What players of the game's listed replays played, as the faction a
+     * filter takes and the name to show for it, by name. A random side is no
+     * faction.
+     *
+     * @return array<string, string>
+     */
+    private static function factions(string $game): array
+    {
+        $keys = DB::table('replay_player as p')->join('replay as r', 'r.game_id', '=', 'p.game_id')
+            ->where('r.state', 'listed')->where('r.game', $game)->where('p.kind', 'player')->whereNotNull('p.faction')
+            ->distinct()->pluck('p.faction')->filter(fn ($key) => ! Factions::isRandomFaction(['key' => $key, 'name' => $key]))
+            ->map(fn ($key) => (string) $key)->values()->all();
+        $names = self::unitNames([(object) ['game' => $game]], $keys)[$game] ?? [];
+        $factions = [];
+        foreach ($keys as $key) {
+            $factions[$key] = $names[$key] ?? $key;
+        }
+        uasort($factions, strnatcasecmp(...));
+
+        return $factions;
+    }
+
+    /** @return list<string> */
+    private static function versions(string $game): array
+    {
+        $versions = DB::table('replay')->where('state', 'listed')->where('game', $game)->whereNotNull('game_version')->where('game_version', '!=', '')
+            ->distinct()->pluck('game_version')->map(fn ($version) => (string) $version)->all();
+        usort($versions, fn (string $a, string $b) => strnatcasecmp($b, $a));
+
+        return $versions;
     }
 
     /**
@@ -345,6 +420,18 @@ final class ReplayList
             $query->whereIn('r.game_id', DB::table('player_replay as pr')->join('player as pl', 'pl.id', '=', 'pr.player_id')
                 ->join('lobby_server as s', 's.id', '=', 'pl.lobby_server_id')
                 ->where('s.slug', $filters['server'])->where('pl.account_id', $filters['account'])->select('pr.game_id'));
+        }
+        if ($filters['server'] !== null) {
+            $query->whereExists(fn (Builder $q) => $q->from('lobby_server_address as a')->join('lobby_server as sv', 'sv.id', '=', 'a.lobby_server_id')
+                ->whereColumn('a.host', 'r.lobby_host')->whereColumn('a.port', 'r.lobby_port')->where('sv.slug', $filters['server']));
+        }
+        // Any human player. A seat's AI and spectators are not players.
+        if ($filters['faction'] !== null) {
+            $query->whereExists(fn (Builder $q) => $q->from('replay_player as f')->whereColumn('f.game_id', 'r.game_id')
+                ->where('f.kind', 'player')->where('f.faction', $filters['faction']));
+        }
+        if ($filters['version'] !== null) {
+            $query->where('r.game_version', $filters['version']);
         }
         if ($filters['min_players'] !== null) {
             $query->where('r.player_count', '>=', $filters['min_players']);

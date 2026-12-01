@@ -29,8 +29,8 @@
     }
     $formats = ['Any' => null, '1v1' => '1v1', 'Teams' => 'teams', 'FFA' => 'ffa'];
     $box = 'size-4 accent-amber-500';
-    // A linked game or map with no replay stays chosen, so the next search keeps it.
-    $choices = fn (array $held, ?string $chosen) => $chosen === null || in_array($chosen, $held, true) ? $held : [$chosen, ...$held];
+    // A linked game or map with no replay stays chosen, so the next search keeps it. Choices are labels by value.
+    $choices = fn (array $held, ?string $chosen) => $chosen === null || isset($held[$chosen]) ? $held : [$chosen => $chosen] + $held;
     $numbers = [
         'min_players' => ['Players, at least', 1],
         'max_players' => ['Players, at most', 1],
@@ -50,22 +50,45 @@
                     Replays of <a class="{{ Ui::LINK }} inline-block py-1 font-medium" href="{{ Players::href($player->slug, (int) $player->account_id) }}">{{ $player->name }}</a> on {{ $player->label }}, under every name they have used.
                 @endif
             </p>
-            <a class="inline-flex min-h-8 items-center text-neutral-400 underline underline-offset-4 hover:text-neutral-200 active:text-neutral-200 sm:ml-auto" href="{{ ReplayList::href($filters, ['server' => null, 'account' => null]) }}">Show every player</a>
+            <a class="inline-flex min-h-8 items-center text-neutral-400 underline underline-offset-4 hover:text-neutral-200 active:text-neutral-200 sm:ml-auto" href="{{ ReplayList::href($filters, ['account' => null]) }}">Show every player</a>
         </div>
     @endif
 
-    <input type="search" name="player" value="{{ $filters['player'] ?? '' }}" placeholder="Player name..." aria-label="Player name" aria-keyshortcuts="/" class="{{ $control }} min-w-0 sm:w-auto sm:flex-1" data-search-shortcut>
+    <input type="search" name="player" value="{{ $filters['player'] ?? '' }}" placeholder="Player name..." aria-label="Player name" aria-keyshortcuts="/" class="{{ $control }} min-w-0 sm:w-auto sm:min-w-44 sm:flex-1" data-search-shortcut>
 
-    @foreach ([['game', 'Game', 'Any game', $options['games']], ['map', 'Map', 'Any map', $options['maps']]] as [$name, $title, $any, $held])
+    @php
+        $selects = [
+            ['game', 'Game', 'Any game', array_combine($options['games'], $options['games'])],
+            ['map', 'Map', 'Any map', array_combine($options['maps'], $options['maps'])],
+        ];
+        // A server with an account is the player's server, shown in the player's block above.
+        if ($filters['account'] === null) {
+            $selects[] = ['server', 'Lobby server', 'Any lobby server', $options['servers'] + ($filters['server'] === null ? [] : [$filters['server'] => $filters['server']])];
+        }
+        // These choices come from the chosen game, so they wait for one.
+        if ($filters['game'] !== null) {
+            $selects[] = ['faction', 'Faction', 'Any faction', $options['factions']];
+            $selects[] = ['version', 'Game version', 'Any version', array_combine($options['versions'], $options['versions'])];
+        }
+    @endphp
+    @foreach ($selects as [$name, $title, $any, $held])
         <div class="relative w-full sm:w-52">
             <select name="{{ $name }}" aria-label="{{ $title }}" class="{{ $control }} appearance-none pr-9">
                 <option value="">{{ $any }}</option>
-                @foreach ($choices($held, $filters[$name]) as $value)
-                    <option value="{{ $value }}" @selected($filters[$name] === $value)>{{ $value }}</option>
+                @foreach ($choices($held, $filters[$name]) as $value => $text)
+                    <option value="{{ $value }}" @selected($filters[$name] === (string) $value)>{{ $text }}</option>
                 @endforeach
             </select>{!! $chevron !!}
         </div>
     @endforeach
+    {{-- Without a game there is no list to choose from, so a link's faction or version is kept as it is. --}}
+    @if ($filters['game'] === null)
+        @foreach (['faction', 'version'] as $name)
+            @if ($filters[$name] !== null)
+                <input type="hidden" name="{{ $name }}" value="{{ $filters[$name] }}">
+            @endif
+        @endforeach
+    @endif
 
     <button type="submit" class="{{ Ui::button() }} min-h-9">Apply</button>
 

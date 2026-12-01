@@ -389,8 +389,8 @@ class PlayerPageTest extends ModerationTestCase
         $this->get('/replays?server=bar&account=4001&format=1v1')->assertOk()
             ->assertSeeTextInOrder(['Replays of', 'NewName', 'on Beyond All Reason'])
             ->assertSee('href="/players/bar/4001"', false)
-            // Clearing the player keeps the other filters.
-            ->assertSee('href="/replays?format=1v1"', false)
+            // Clearing the player keeps the other filters, and the server.
+            ->assertSee('href="/replays?server=bar&amp;format=1v1"', false)
             ->assertSeeText('Show every player')
             // Applying the form and the quick links keep the player.
             ->assertSee('<input type="hidden" name="server" value="bar">', false)
@@ -425,14 +425,17 @@ class PlayerPageTest extends ModerationTestCase
         }
     }
 
-    public function test_a_server_or_account_alone_or_a_number_that_is_not_one_is_not_applied(): void
+    public function test_an_account_without_a_server_or_a_number_that_is_not_one_is_not_applied(): void
     {
         $this->server();
         $game = $this->match(['id' => 1]);
 
-        foreach (['?account=4001', '?server=bar', '?server=bar&account=alice', '?server=bar&account=-1', '?server=bar&account=99999999999999999999'] as $query) {
-            $this->assertSame([$game, self::SF], $this->listed($query), $query);
-            $this->get('/replays'.$query)->assertDontSeeText('Show every player')->assertDontSee('>Clear</a>', false);
+        $this->assertSame([$game, self::SF], $this->listed('?account=4001'));
+        $this->get('/replays?account=4001')->assertDontSeeText('Show every player')->assertDontSee('>Clear</a>', false);
+        // The server still filters the list, but there is no player.
+        foreach (['?server=bar&account=alice', '?server=bar&account=-1', '?server=bar&account=99999999999999999999'] as $query) {
+            $this->assertSame([$game], $this->listed($query), $query);
+            $this->get('/replays'.$query)->assertDontSeeText('Show every player');
         }
     }
 }

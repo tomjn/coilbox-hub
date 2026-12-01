@@ -22,6 +22,12 @@ class ReplaysController extends Controller
     public function index(Request $request): View
     {
         $filters = ReplayList::parseFilters(SearchParams::fromRequest($request)->toRecord());
+        $options = ReplayList::options($filters);
+        // A faction or version the chosen game has no replay of is left over from another game, so it is not applied.
+        if ($filters['game'] !== null) {
+            $filters['faction'] = isset($options['factions'][$filters['faction']]) ? $filters['faction'] : null;
+            $filters['version'] = in_array($filters['version'], $options['versions'], true) ? $filters['version'] : null;
+        }
         $page = ReplayList::page($filters);
 
         return view('replays.index', [
@@ -31,7 +37,7 @@ class ReplaysController extends Controller
             'replays' => $page['replays'],
             'count' => $page['count'],
             'maps' => ReplayList::maps(array_column($page['replays'], 'map')),
-            'options' => ReplayList::options(),
+            'options' => $options,
             'lastPage' => max(1, (int) ceil($page['count'] / ReplayList::PAGE_SIZE)),
         ]);
     }
