@@ -42,12 +42,12 @@
 </head>
 <body class="min-h-full flex flex-col">
     <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-neutral-100 focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-neutral-900">Skip to content</a>
-    <header class="flex flex-wrap items-center gap-y-2 border-b border-neutral-800 px-6 py-4 md:px-8 lg:gap-3 lg:not-has-[[data-moderator]]:flex-nowrap xl:flex-nowrap">
+    <header class="flex flex-wrap items-center gap-y-1 border-b border-neutral-800 px-6 py-3 sm:gap-y-2 sm:py-4 md:px-8 lg:gap-3 lg:not-has-[[data-moderator]]:flex-nowrap xl:flex-nowrap">
         <a href="/" class="mr-auto flex items-center gap-2 text-base font-semibold text-nav transition-colors hover:text-white active:text-white">
             <x-coil-logo class="w-6" />
             Coilbox Hub
         </a>
-        <nav aria-label="Sections" class="order-3 -mx-6 grid w-[calc(100%+3rem)] grid-cols-3 gap-y-1 px-2 text-[11px] text-nav has-[[data-moderator]]:grid-cols-4 min-[375px]:grid-cols-6 min-[430px]:has-[[data-moderator]]:grid-cols-7 max-sm:*:px-0 sm:mx-0 sm:flex sm:px-0sm:w-full sm:flex-wrap sm:items-center sm:justify-center sm:gap-0 sm:text-sm lg:flex-nowrap lg:not-has-[[data-moderator]]:order-none lg:not-has-[[data-moderator]]:w-auto xl:order-none xl:w-auto">
+        <nav aria-label="Sections" class="order-3 -mx-6 grid w-[calc(100%+3rem)] grid-cols-3 gap-y-1 px-2 text-[11px] text-nav min-[375px]:grid-cols-5 min-[375px]:has-[[data-moderator]]:grid-cols-6 max-sm:*:px-0 sm:mx-0 sm:flex sm:w-full sm:px-0 sm:flex-wrap sm:items-center sm:justify-center sm:gap-0 sm:text-sm lg:flex-nowrap lg:not-has-[[data-moderator]]:order-none lg:not-has-[[data-moderator]]:w-auto xl:order-none xl:w-auto">
             @foreach ($sections as $section)
                 @php $current = $path === $section['href'] || str_starts_with($path, $section['href'].'/'); @endphp
                 <a href="{{ $section['href'] }}" class="{{ $navItem }} {{ $current ? $navCurrent : '' }}" @if ($current) aria-current="page" @endif>
@@ -56,8 +56,10 @@
                 </a>
             @endforeach
             {{-- The only outbound link in the nav. A new tab, so following it
-                 from an item page does not lose the item being imported. --}}
-            <a href="{{ config('hub.coilbox_url') }}" target="_blank" rel="noreferrer" class="{{ $navItem }}">
+                 from an item page does not lose the item being imported.
+                 Coilbox is a desktop app, so a phone has it in the footer
+                 instead, which leaves the sections room. --}}
+            <a href="{{ config('hub.coilbox_url') }}" target="_blank" rel="noreferrer" class="{{ $navItem }} max-sm:hidden">
                 <x-icon name="download" class="w-4" />
                 <span>Get Coilbox</span>
             </a>
@@ -98,6 +100,7 @@
         <a href="/developers" class="py-2 transition-colors hover:text-white active:text-white">API</a>
         <a href="/feed.xml" class="py-2 transition-colors hover:text-white active:text-white">Atom feed</a>
         <a href="/privacy" class="py-2 transition-colors hover:text-white active:text-white">Privacy</a>
+        <a href="{{ config('hub.coilbox_url') }}" target="_blank" rel="noreferrer" class="py-2 transition-colors hover:text-white active:text-white sm:hidden">Get Coilbox</a>
     </footer>
     @stack('scripts')
 </body>
