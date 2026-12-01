@@ -40,7 +40,7 @@
                         {{-- Who won stays hidden until the visitor ticks the box beside it, as on the list. --}}
                         <li class="hidden rounded-full border border-amber-500/40 px-2.5 py-0.5 text-xs text-amber-400 [body:has(#replays-show-results:checked)_&]:block">{{ $replay['result'] }}</li>
                     </ul>
-                    <x-replays.show-results label="Show who won" />
+                    <x-replays.show-results />
                 </div>
             </div>
             <div class="flex flex-wrap items-center gap-2">

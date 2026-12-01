@@ -3,7 +3,7 @@
     it, then the map, the game and the players. `map` is the catalogue's entry
     for the map, or null when it publishes none. Every mark of the result has
     `data-result` or `data-winner`, which the page's style hides until the
-    visitor ticks "Show results".
+    visitor ticks "Show who won".
 --}}
 @props(['replay', 'map' => null])
 @use('App\Domain\Maps\Js')

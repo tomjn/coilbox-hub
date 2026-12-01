@@ -147,7 +147,8 @@ class ReplayListTest extends ModerationTestCase
         $html = $this->get('/replays')->assertOk()->getContent();
 
         // The checkbox is not a filter, so it has no name and is never sent.
-        $this->assertMatchesRegularExpression('#<input type="checkbox" id="replays-show-results" class="[^"]*">#', $html);
+        // It has the same label as the box on a replay's page, as it is the same choice.
+        $this->assertMatchesRegularExpression('#<input type="checkbox" id="replays-show-results" class="[^"]*">\s*Show who won#', $html);
         // Every mark of the result is one the page's style hides until the checkbox is ticked.
         $this->assertMatchesRegularExpression('#<p data-result[^>]*>Team 1 won</p>#', $html);
         $this->assertSame(2, substr_count($html, 'data-winner'));
