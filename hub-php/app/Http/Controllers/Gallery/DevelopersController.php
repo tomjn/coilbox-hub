@@ -138,13 +138,10 @@ class DevelopersController extends Controller
                 'page' => $origin.'/servers/example',
                 'icon' => $origin.'/assets/lobby-servers/1/icon/'.str_repeat('0', 64),
                 'banner' => null,
-                'addresses' => [[
-                    'host' => 'lobby.example.org',
-                    'port' => 8200,
-                    'protocol' => 'tasserver',
-                    'tls' => 'stls',
-                    'self_signed' => true,
-                ]],
+                'addresses' => [
+                    ['host' => 'lobby.example.org', 'port' => 443, 'protocol' => 'tachyon', 'tls' => 'direct', 'self_signed' => false],
+                    ['host' => 'lobby.example.org', 'port' => 8200, 'protocol' => 'tasserver', 'tls' => 'stls', 'self_signed' => true],
+                ],
                 'games' => [['name' => 'Tab Test Game', 'shortname' => 'tabtest']],
             ]],
         ];

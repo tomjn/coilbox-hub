@@ -37,13 +37,13 @@ final class LobbyServerList
                 'page' => Site::absolute('/servers/'.$s->slug),
                 'icon' => $picture($s, 'icon'),
                 'banner' => $picture($s, 'banner'),
-                // Protocol and TLS are one setting for the whole server, repeated so each address stands alone.
+                // Each address has its own protocol and TLS (#835), so Beyond All Reason's plain and TLS addresses can differ.
                 'addresses' => ($addresses[$s->id] ?? collect())->map(fn (object $a) => [
                     'host' => (string) $a->host,
                     'port' => (int) $a->port,
-                    'protocol' => $s->protocol,
-                    'tls' => $s->tls,
-                    'self_signed' => (bool) $s->self_signed,
+                    'protocol' => $a->protocol,
+                    'tls' => $a->tls,
+                    'self_signed' => (bool) $a->self_signed,
                 ])->values()->all(),
                 'games' => array_map(fn (array $g) => ['name' => $g['name'], 'shortname' => $g['shortname']], $held[$s->id]['games'] ?? []),
             ])->all(),

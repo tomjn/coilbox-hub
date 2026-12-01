@@ -40,7 +40,7 @@ class LobbyServersController extends ModerationController
         $fields = array_map(fn ($v) => is_string($v) ? $v : '', $request->only(['label', 'host', 'slug']));
         $added = LobbyServers::add([
             'label' => $fields['label'] ?? '', 'host' => $fields['host'] ?? '', 'port' => self::port($request), 'slug' => $fields['slug'] ?? '',
-        ], (string) HubSession::userId());
+        ] + self::connection($request), (string) HubSession::userId());
         if ($added['errors'] !== []) {
             Waiting::forget();
 
@@ -48,7 +48,7 @@ class LobbyServersController extends ModerationController
                 ->with('lobbyServersState', ['ok' => false, 'message' => 'The server was not added. Check the fields marked below.'])
                 // A plain array, because sessions are stored as JSON and a message bag does not survive that.
                 ->with('lobbyServersProblems', $added['errors'])
-                ->withInput($request->only(['label', 'host', 'port', 'slug']));
+                ->withInput($request->only(['label', 'host', 'port', 'slug', 'protocol', 'tls', 'self_signed']));
         }
 
         return $this->done(null, 'Server added. Replays sent with its address now belong to it. Its address name is '.$added['slug'].'.');
@@ -90,9 +90,19 @@ class LobbyServersController extends ModerationController
         if (Access::moderatorClient() === null) {
             return $this->back(self::PAGE);
         }
-        $error = LobbyServers::addAddress((int) $request->input('id', 0), (string) $request->input('host', ''), self::port($request));
+        $error = LobbyServers::addAddress((int) $request->input('id', 0), (string) $request->input('host', ''), self::port($request), self::connection($request));
 
         return $this->done($error, 'Address added. Replays sent with it now belong to this server.');
+    }
+
+    public function setConnection(Request $request): RedirectResponse
+    {
+        if (Access::moderatorClient() === null) {
+            return $this->back(self::PAGE);
+        }
+        $error = LobbyServers::setConnection((int) $request->input('id', 0), self::connection($request));
+
+        return $this->done($error, 'Protocol and TLS saved for that address.');
     }
 
     public function removeAddress(Request $request): RedirectResponse
@@ -120,8 +130,8 @@ class LobbyServersController extends ModerationController
         if (Access::moderatorClient() === null) {
             return $this->back(self::PAGE);
         }
-        $input = $request->only(['label', 'description', 'website', 'discord', 'protocol', 'tls', 'self_signed', 'listed']);
-        $saved = LobbyServerEdit::save((int) $id, $input);
+        $input = $request->only(['label', 'description', 'website', 'discord', 'listed']);
+        $saved = LobbyServerEdit::saveBranding((int) $id, $input);
         $back = $this->onPage($saved, self::PAGE.'/'.$id);
 
         return $saved['ok'] ? $back : $back->withInput($input);
@@ -158,6 +168,17 @@ class LobbyServersController extends ModerationController
         $state = $error === null ? ['ok' => true, 'message' => $message] : ['ok' => false, 'message' => $error];
 
         return redirect()->back(fallback: self::PAGE)->with('lobbyServersState', $state);
+    }
+
+    /**
+     * What the form says about how to connect. Anything that is not text is kept as it
+     * came, so the domain class refuses it.
+     *
+     * @return array{protocol: mixed, tls: mixed, self_signed: bool}
+     */
+    private static function connection(Request $request): array
+    {
+        return ['protocol' => $request->input('protocol'), 'tls' => $request->input('tls'), 'self_signed' => $request->boolean('self_signed')];
     }
 
     private static function port(Request $request): int

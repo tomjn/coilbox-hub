@@ -1,6 +1,5 @@
 @extends('layouts.app', ['title' => 'Edit '.$server->label.' - Moderation'])
 @use('App\Domain\Replays\LobbyServerEdit')
-@use('App\Domain\Replays\LobbyServerPages')
 @use('App\Domain\Replays\LobbyServers')
 @use('App\Support\Ui')
 @php
@@ -18,7 +17,7 @@
     <x-moderation.nav current="lobbyServers" />
     <div class="relative z-10 {{ Ui::PAGE_FORM }} flex flex-col gap-6 py-12">
         <x-ui.page-header :title="'Edit '.$server->label" :crumbs="$crumbs">
-            What the public page shows. Addresses and the address name are changed on the <a href="/moderation/lobby-servers" class="{{ Ui::LINK }}">list of servers</a>.
+            What the public page shows. Addresses, how to connect to each one and the address name are changed on the <a href="/moderation/lobby-servers" class="{{ Ui::LINK }}">list of servers</a>.
         </x-ui.page-header>
 
         @if ($server->slug === null)
@@ -50,24 +49,6 @@
                 <label class="{{ $label }}">
                     <span class="text-neutral-400">Discord invite, optional</span>
                     <input type="url" name="discord" maxlength="{{ LobbyServerEdit::URL_MAX }}" value="{{ $value('discord') }}" placeholder="https://discord.gg/" class="{{ Ui::FIELD }}">
-                </label>
-                @foreach (['protocol' => ['Protocol', LobbyServerPages::PROTOCOLS], 'tls' => ['TLS', LobbyServerPages::TLS]] as $field => [$name, $options])
-                    <label class="{{ $label }}">
-                        <span class="text-neutral-400">{{ $name }}</span>
-                        <select name="{{ $field }}" class="{{ Ui::FIELD }}">
-                            <option value="">Not given</option>
-                            @foreach ($options as $key => $option)
-                                <option value="{{ $key }}" @selected($value($field) === $key)>{{ $option }}</option>
-                            @endforeach
-                        </select>
-                    </label>
-                @endforeach
-                <label class="flex items-start gap-3 text-sm">
-                    <input type="checkbox" name="self_signed" value="1" @checked($checked('self_signed')) class="mt-0.5 size-6 shrink-0">
-                    <span class="flex flex-col gap-1">
-                        <span class="text-neutral-200">Self-signed certificate</span>
-                        <span class="text-neutral-400">Tick when the server's TLS certificate is its own and no authority signed it, as uberserver's is. Coilbox can then be told to accept it.</span>
-                    </span>
                 </label>
                 <label class="flex items-start gap-3 text-sm">
                     <input type="checkbox" name="listed" value="1" @checked($checked('listed')) class="mt-0.5 size-6 shrink-0">
