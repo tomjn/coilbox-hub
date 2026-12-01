@@ -44,7 +44,6 @@
                             <p class="text-sm text-neutral-400">Somebody else uploaded this to a game you own.</p>
                         @endunless
                         @if ($a['state'] === 'removed')
-                            {{-- inline-flex drops the newline the date component leaves before the full stop. --}}
                             <p class="text-sm text-neutral-400">{{ Removal::LABELS[$a['removal_reason']] ?? 'Removed' }}, <x-ui.date-time :value="$a['removed_at']" />.</p>
                         @elseif ($a['state'] === 'listed')
                             <details class="group">
