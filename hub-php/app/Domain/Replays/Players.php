@@ -141,14 +141,15 @@ final class Players
      */
     public static function search(?string $name, ?string $slug, int $page): array
     {
-        $query = DB::table('player as p')->join('lobby_server as s', 's.id', '=', 'p.lobby_server_id')->whereNotNull('s.slug');
+        $query = PlayerClaims::leaveOutHidden(DB::table('player as p')->join('lobby_server as s', 's.id', '=', 'p.lobby_server_id')->whereNotNull('s.slug'), 'p');
         if ($slug !== null) {
             $query->where('s.slug', $slug);
         }
         if ($name !== null) {
             // `instr` rather than `like`, as `_` is common in names and each database escapes it differently.
-            $query->whereExists(fn ($q) => $q->from('player_name as n')->whereColumn('n.player_id', 'p.id')
-                ->whereRaw('instr(lower(n.name), ?) > 0', [mb_strtolower($name)]));
+            // A claimant who hid their old names is found only by the name they use now.
+            $query->whereExists(fn ($q) => PlayerClaims::shownNames($q->from('player_name as n')->whereColumn('n.player_id', 'p.id')
+                ->whereRaw('instr(lower(n.name), ?) > 0', [mb_strtolower($name)]), 'n', 'p'));
         }
         $count = $query->count();
         // The id makes the order total, so paging never shows one player twice or skips one.
@@ -160,16 +161,17 @@ final class Players
 
     /**
      * The player page of each seat in these replays that has one, found in one
-     * query for the whole page of them.
+     * query for the whole page of them. A hidden page is left out, so the
+     * name shows without a link to it (#797).
      *
      * @param  list<string>  $gameIds
      * @return array<string, array<int, string>> by game id and seat number
      */
     public static function links(array $gameIds): array
     {
-        $seats = DB::table('player_replay as r')->join('player as p', 'p.id', '=', 'r.player_id')
+        $seats = PlayerClaims::leaveOutHidden(DB::table('player_replay as r')->join('player as p', 'p.id', '=', 'r.player_id')
             ->join('lobby_server as s', 's.id', '=', 'p.lobby_server_id')
-            ->whereIn('r.game_id', $gameIds)->whereNotNull('s.slug')->get(['r.game_id', 'r.number', 's.slug', 'p.account_id']);
+            ->whereIn('r.game_id', $gameIds)->whereNotNull('s.slug'), 'p')->get(['r.game_id', 'r.number', 's.slug', 'p.account_id']);
         $links = [];
         foreach ($seats as $seat) {
             $links[$seat->game_id][(int) $seat->number] = self::href($seat->slug, (int) $seat->account_id);
