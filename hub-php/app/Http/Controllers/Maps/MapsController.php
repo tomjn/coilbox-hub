@@ -11,6 +11,7 @@ use App\Domain\Maps\MapEdits;
 use App\Domain\Maps\MapPage;
 use App\Domain\Replays\HeatPicture;
 use App\Domain\Replays\MapTotals;
+use App\Domain\Replays\MilestoneTimes;
 use App\Domain\Replays\ReplayList;
 use App\Http\Controllers\Controller;
 use App\Support\Nav;
@@ -74,6 +75,7 @@ class MapsController extends Controller
             'ownershipTargets' => $ownershipTargets,
             'replayCount' => ReplayList::countOf('map', $page['mapName']),
             'replayTotals' => $totals,
+            'milestoneTimes' => $totals === null ? null : MilestoneTimes::page($page['mapName'], $facts, array_map(fn (string $key) => $request->query($key), MilestoneTimes::PARAMS)),
             // The map card's heat layer, the first it has when the address names none it has.
             'heat' => isset($totals['card']['layers'][$heat]) ? $heat : array_key_first($totals['card']['layers'] ?? []),
             // Read outside the cached page, which a download ping never refreshes.

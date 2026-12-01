@@ -99,6 +99,7 @@
                     </div>
                     @if ($replayTotals)
                         <x-maps.replay-totals :totals="$replayTotals" :title="$title" :heat="$heat" :base="'/map/'.rawurlencode($slug)" />
+                        <x-maps.milestone-times :times="$milestoneTimes" :action="'/map/'.rawurlencode($slug)" :heat="is_string(request()->query('heat')) ? request()->query('heat') : null" />
                     @endif
                 </section>
             @endif
