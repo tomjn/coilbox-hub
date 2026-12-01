@@ -31,16 +31,42 @@ final class LobbyServerEdit
 
     private const GONE = 'That server is not in the list.';
 
+    /** The text fields an owner may change (#809). How to connect, the addresses and the address name stay with moderators. */
+    private const BRANDING = ['label', 'description', 'website', 'discord'];
+
     /**
-     * Saves every text field, and whether the server is listed and its certificate self-signed.
+     * A moderator's save: every text field, and whether the server is listed and its certificate self-signed.
      *
      * @param  array<string, mixed>  $input
      * @return array{ok: bool, message: string}
      */
     public static function save(int $id, array $input): array
     {
+        return self::write($id, $input, [...self::BRANDING, 'protocol', 'tls'], ['listed', 'self_signed']);
+    }
+
+    /**
+     * An owner's save: the name, description, links and whether the server is
+     * listed. Anything else in the input is ignored.
+     *
+     * @param  array<string, mixed>  $input
+     * @return array{ok: bool, message: string}
+     */
+    public static function saveBranding(int $id, array $input): array
+    {
+        return self::write($id, $input, self::BRANDING, ['listed']);
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     * @param  list<string>  $fields  text fields to write
+     * @param  list<string>  $ticks  checkboxes to write, false when absent
+     * @return array{ok: bool, message: string}
+     */
+    private static function write(int $id, array $input, array $fields, array $ticks): array
+    {
         $values = [];
-        foreach (['label', 'description', 'website', 'discord', 'protocol', 'tls'] as $field) {
+        foreach ($fields as $field) {
             $value = $input[$field] ?? '';
             if (! is_string($value)) {
                 return self::no('Send the '.$field.' as text.');
@@ -59,17 +85,20 @@ final class LobbyServerEdit
         if ($values['discord'] !== '' && ! self::address($values['discord'], ['https'], self::DISCORD_HOSTS)) {
             return self::no('Give the Discord link as an invite address starting https://discord.gg/ or https://discord.com/.');
         }
-        if ($values['protocol'] !== '' && ! isset(LobbyServerPages::PROTOCOLS[$values['protocol']])) {
+        if (($values['protocol'] ?? '') !== '' && ! isset(LobbyServerPages::PROTOCOLS[$values['protocol']])) {
             return self::no('Pick a protocol from the list.');
         }
-        if ($values['tls'] !== '' && ! isset(LobbyServerPages::TLS[$values['tls']])) {
+        if (($values['tls'] ?? '') !== '' && ! isset(LobbyServerPages::TLS[$values['tls']])) {
             return self::no('Pick a TLS setting from the list.');
         }
         if (DB::table('lobby_server')->where('id', $id)->doesntExist()) {
             return self::no(self::GONE);
         }
-        DB::table('lobby_server')->where('id', $id)->update(array_map(fn ($v) => $v === '' ? null : $v, $values)
-            + ['listed' => (bool) ($input['listed'] ?? false), 'self_signed' => (bool) ($input['self_signed'] ?? false)]);
+        $checked = [];
+        foreach ($ticks as $tick) {
+            $checked[$tick] = (bool) ($input[$tick] ?? false);
+        }
+        DB::table('lobby_server')->where('id', $id)->update(array_map(fn ($v) => $v === '' ? null : $v, $values) + $checked);
 
         return ['ok' => true, 'message' => 'Server saved.'];
     }

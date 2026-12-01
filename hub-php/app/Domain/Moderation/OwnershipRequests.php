@@ -2,6 +2,7 @@
 
 namespace App\Domain\Moderation;
 
+use App\Domain\Replays\LobbyServerOwnership;
 use App\Domain\Widgets\WidgetOwnership;
 use App\Domain\Widgets\Widgets;
 use App\Supabase\Client;
@@ -17,8 +18,10 @@ use Illuminate\Support\Facades\DB;
  * Each kind keeps its own table and its own decision: games in
  * `game_ownership_request` through {@see GameDecisions::decideRequest()},
  * maps and authors in `map_ownership_request` through
- * {@see MapOwnership::decideRequest()}, and widgets in
- * `widget_ownership_request` through {@see WidgetOwnership::decide()}.
+ * {@see MapOwnership::decideRequest()}, widgets in
+ * `widget_ownership_request` through {@see WidgetOwnership::decide()}, and
+ * lobby servers in `lobby_server_ownership_request` through
+ * {@see LobbyServerOwnership::decide()}.
  */
 final class OwnershipRequests
 {
@@ -30,6 +33,7 @@ final class OwnershipRequests
         'map' => 'Maps',
         'author' => 'Authors',
         'widget' => 'Widgets',
+        'server' => 'Lobby servers',
     ];
 
     /** The states, with open first because it is the default. */
@@ -89,6 +93,7 @@ final class OwnershipRequests
                     'map' => self::maps($supabase, $state),
                     'author' => self::authors($supabase, $admin, $state),
                     'widget' => self::widgets($state),
+                    'server' => self::servers($state),
                 });
             } catch (SupabaseException|QueryException) {
                 $failed[] = $each;
@@ -115,6 +120,7 @@ final class OwnershipRequests
             'game' => GameDecisions::decideRequest($session, $admin, $userId, $id, $approve),
             'map', 'author' => MapOwnership::decideRequest($session, $admin, $userId, $id, $approve),
             'widget' => self::always(fn () => Access::isModerator($session) && WidgetOwnership::decide($userId, (int) $id, $approve)),
+            'server' => self::always(fn () => Access::isModerator($session) && LobbyServerOwnership::decide($userId, (int) $id, $approve)),
         };
     }
 
@@ -134,6 +140,7 @@ final class OwnershipRequests
                 'game' => $admin->from('game_ownership_request')->select('state')->eq('id', (int) $id)->maybeSingle()['state'] ?? null,
                 'map', 'author' => $admin->from('map_ownership_request')->select('state')->eq('id', (int) $id)->maybeSingle()['state'] ?? null,
                 'widget' => DB::table('widget_ownership_request')->where('id', (int) $id)->value('state'),
+                'server' => DB::table('lobby_server_ownership_request')->where('id', (int) $id)->value('state'),
                 default => 'missing',
             };
         } catch (SupabaseException|QueryException) {
@@ -191,6 +198,19 @@ final class OwnershipRequests
     {
         return array_map(fn (array $r) => self::row('widget', $r, 'Widget: '.$r['title'], Widgets::pagePath($r['widget_id']), $r['owner_user_id']),
             WidgetOwnership::requests($state));
+    }
+
+    /**
+     * A server with no address name has no public page, so its request links
+     * to the moderators' form instead.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function servers(string $state): array
+    {
+        return array_map(fn (array $r) => self::row('server', $r, 'Lobby server: '.$r['label'],
+            $r['slug'] !== null ? '/servers/'.rawurlencode($r['slug']) : '/moderation/lobby-servers/'.$r['server_id'], $r['owner_user_id']),
+            LobbyServerOwnership::requests($state));
     }
 
     /** @param array<string, mixed> $r */
