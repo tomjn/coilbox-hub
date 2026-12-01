@@ -10,6 +10,7 @@
         <x-ui.page-header :title="$player->name">
             <p>Player on {{ $player->label }}. These figures come only from replays that players shared from Coilbox, so they may not cover every match.</p>
         </x-ui.page-header>
+        <x-players.claim :path="$path" :claim="$claim" :claimant="$claimant" :owner="$owner" :moderator="$moderator" />
 
         {{-- One component for each section, so more can be added between them. --}}
         <x-players.games :figures="$figures" :worked-out="$workedOut" />
@@ -20,6 +21,10 @@
     </div>
 </main>
 @endsection
+
+@if ($claim !== null)
+    <x-ui.busy-submit />
+@endif
 
 @push('scripts')
     @vite('resources/js/maps/listing.js')

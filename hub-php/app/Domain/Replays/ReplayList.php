@@ -415,11 +415,11 @@ final class ReplayList
             $query->whereExists(fn (Builder $q) => $q->from('replay_player as p')->whereColumn('p.game_id', 'r.game_id')
                 ->where('p.kind', 'player')->whereRaw('lower(p.name) = ?', [mb_strtolower($filters['player'])]));
         }
-        // Every replay the player is in, whatever name they played under.
+        // Every replay the player is in, whatever name they played under. None for a player who hid their page (#797).
         if ($filters['account'] !== null) {
-            $query->whereIn('r.game_id', DB::table('player_replay as pr')->join('player as pl', 'pl.id', '=', 'pr.player_id')
+            $query->whereIn('r.game_id', PlayerClaims::leaveOutHidden(DB::table('player_replay as pr')->join('player as pl', 'pl.id', '=', 'pr.player_id')
                 ->join('lobby_server as s', 's.id', '=', 'pl.lobby_server_id')
-                ->where('s.slug', $filters['server'])->where('pl.account_id', $filters['account'])->select('pr.game_id'));
+                ->where('s.slug', $filters['server'])->where('pl.account_id', $filters['account']), 'pl')->select('pr.game_id'));
         }
         if ($filters['server'] !== null) {
             $query->whereExists(fn (Builder $q) => $q->from('lobby_server_address as a')->join('lobby_server as sv', 'sv.id', '=', 'a.lobby_server_id')
