@@ -16,6 +16,9 @@ use Illuminate\Support\Facades\DB;
  */
 final class Players
 {
+    /** The kind {@see Figures::stamp} keeps a player's time under, named `server id:account`. */
+    private const FIGURES = 'player';
+
     /**
      * Makes the players hold what this replay says now: adds its seats when it
      * is listed on a known server, and takes them out otherwise. A player left
@@ -27,7 +30,7 @@ final class Players
             // Locked first, so two changes to one replay cannot both add it.
             $replay = DB::table('replay')->where('game_id', $gameId)->lockForUpdate()->first();
             $old = DB::table('player_replay as r')->join('player as p', 'p.id', '=', 'r.player_id')->where('r.game_id', $gameId)
-                ->get(['p.lobby_server_id', 'p.account_id']);
+                ->orderBy('r.number')->get(['p.lobby_server_id', 'p.account_id', 'r.number', 'r.name', 'r.played_at']);
             DB::table('player_replay')->where('game_id', $gameId)->delete();
 
             $server = $replay?->state === 'listed' ? LobbyServers::of($gameId) : null;
@@ -36,12 +39,14 @@ final class Players
             $seats = $server === null ? collect() : DB::table('replay_player')->where('game_id', $gameId)->where('kind', 'player')
                 ->whereNotNull('account_id')->orderBy('number')->get(['number', 'name', 'account_id']);
 
-            $keys = [];
+            $keys = $before = $after = [];
             foreach ($old as $p) {
                 $keys[$p->lobby_server_id.':'.$p->account_id] = [(int) $p->lobby_server_id, (int) $p->account_id];
+                $before[$p->lobby_server_id.':'.$p->account_id][] = [(int) $p->number, (string) $p->name, substr((string) $p->played_at, 0, 19)];
             }
             foreach ($seats as $seat) {
                 $keys[$server->id.':'.$seat->account_id] = [(int) $server->id, (int) $seat->account_id];
+                $after[$server->id.':'.$seat->account_id][] = [(int) $seat->number, (string) $seat->name, $playedAt];
             }
             if ($keys === []) {
                 return;
@@ -71,6 +76,16 @@ final class Players
             foreach ($ids as $id) {
                 self::recount($id);
             }
+            // In the order of the keys, for the same reason as the upsert.
+            $left = DB::table('player')->whereIn('id', array_values($ids))->pluck('id')->flip();
+            foreach ($keys as [$serverId, $accountId]) {
+                $key = $serverId.':'.$accountId;
+                if (! isset($left[$ids[$key]])) {
+                    DB::table('replay_figures_time')->where('kind', self::FIGURES)->where('name', $key)->delete();
+                } elseif (($before[$key] ?? []) !== ($after[$key] ?? []) || Figures::workedOut(self::FIGURES, $key) === null) {
+                    Figures::stamp(self::FIGURES, $key);
+                }
+            }
         });
     }
 
@@ -92,6 +107,18 @@ final class Players
         return DB::table('player as p')->join('lobby_server as s', 's.id', '=', 'p.lobby_server_id')
             ->where('s.slug', $slug)->where('p.account_id', $accountId)
             ->first(['p.id', 'p.lobby_server_id', 's.slug', 's.label', 'p.account_id', 'p.name', 'p.first_seen', 'p.last_seen', 'p.replays']);
+    }
+
+    /** The player with this account number on this server, or null when there is none. */
+    public static function onServer(int $serverId, int $accountId): ?object
+    {
+        return DB::table('player')->where('lobby_server_id', $serverId)->where('account_id', $accountId)->first(['id']);
+    }
+
+    /** When this player's replays last changed, in UTC, or null for a player not counted since #793. */
+    public static function workedOut(object $player): ?string
+    {
+        return Figures::workedOut(self::FIGURES, $player->lobby_server_id.':'.$player->account_id);
     }
 
     /**

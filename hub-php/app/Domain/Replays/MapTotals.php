@@ -4,6 +4,7 @@ namespace App\Domain\Replays;
 
 use App\Supabase\Local\Values;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -68,7 +69,7 @@ final class MapTotals
     public static function page(string $slug, string $mapName, array $facts, array $picture): ?array
     {
         try {
-            $shares = DB::table('replay_map_share')->where('map', $mapName)->orderBy('game_id')->get(['game_id', 'duration', 'starts']);
+            $shares = self::shares($mapName);
         } catch (QueryException) {
             return null;
         }
@@ -76,15 +77,8 @@ final class MapTotals
             return null;
         }
 
-        $starts = [];
-        $withStarts = 0;
-        foreach ($shares as $share) {
-            $of = json_decode($share->starts, true) ?: [];
-            $withStarts += $of === [] ? 0 : 1;
-            foreach ($of as [$x, $z, $won]) {
-                $starts[] = ['game_id' => $share->game_id, 'x' => (float) $x, 'z' => (float) $z, 'won' => $won];
-            }
-        }
+        $starts = self::startsIn($shares);
+        $withStarts = count(array_unique(array_column($starts, 'game_id')));
         [$width, $height] = [$facts['width_elmos'], $facts['height_elmos']];
         $areas = StartAreas::of($starts, $facts['points']['start'] ?? [], $width, $height);
 
@@ -128,6 +122,35 @@ final class MapTotals
                 'no_boxes' => null,
             ],
         ];
+    }
+
+    /**
+     * Every start the listed replays on this map recorded, which its start
+     * areas are made from.
+     *
+     * @return list<array{game_id: string, x: float, z: float, won: ?bool}>
+     */
+    public static function starts(string $mapName): array
+    {
+        return self::startsIn(self::shares($mapName));
+    }
+
+    private static function shares(string $mapName): Collection
+    {
+        return DB::table('replay_map_share')->where('map', $mapName)->orderBy('game_id')->get(['game_id', 'duration', 'starts']);
+    }
+
+    /** @return list<array{game_id: string, x: float, z: float, won: ?bool}> */
+    private static function startsIn(Collection $shares): array
+    {
+        $starts = [];
+        foreach ($shares as $share) {
+            foreach (json_decode($share->starts, true) ?: [] as [$x, $z, $won]) {
+                $starts[] = ['game_id' => (string) $share->game_id, 'x' => (float) $x, 'z' => (float) $z, 'won' => $won];
+            }
+        }
+
+        return $starts;
     }
 
     /**
