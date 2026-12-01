@@ -21,6 +21,9 @@
                 <x-servers.icon :url="$server['icon']" :name="$server['name']" class="size-16" />
                 <h1 class="{{ Ui::H1 }} min-w-0">{{ $server['name'] }}</h1>
             </div>
+            @if ($canEdit)
+                <p><a href="/servers/{{ rawurlencode($server['slug']) }}/edit" class="{{ Ui::button() }} inline-block">Edit server page</a></p>
+            @endif
             @if ($server['description'] !== null)
                 <p class="max-w-prose whitespace-pre-line break-words text-neutral-300">{{ $server['description'] }}</p>
             @endif
@@ -79,6 +82,13 @@
                 </x-replays.figures>
             </div>
         </section>
+
+        @if ($canAsk)
+            <div class="border-t border-neutral-900 pt-6">
+                <x-servers.ownership-ask :path="'/servers/'.rawurlencode($server['slug'])" :asked="$asked" />
+            </div>
+        @endif
     </div>
 </main>
+<x-ui.busy-submit />
 @endsection

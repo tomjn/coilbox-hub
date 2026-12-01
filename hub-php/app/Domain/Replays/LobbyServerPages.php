@@ -56,6 +56,8 @@ final class LobbyServerPages
         $catalogue = ReplayList::maps($maps->pluck('map')->map(fn ($m) => (string) $m)->all());
 
         return self::withFigures([$row])[0] + [
+            // For the page's edit and ownership controls (#809).
+            'owner_user_id' => $row->owner_user_id,
             'addresses' => DB::table('lobby_server_address')->where('lobby_server_id', $row->id)->orderBy('host')->orderBy('port')->get()
                 ->map(fn ($a) => ['host' => (string) $a->host, 'port' => (int) $a->port])->all(),
             // Not the rows below, which stop at the most played.
