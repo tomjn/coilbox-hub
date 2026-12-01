@@ -76,7 +76,8 @@ class GamesController extends Controller
 
         $version = $request->query('version');
         // Read outside the cached page too, for the same reason.
-        $replayTotals = self::withUnitLinks($page['shortname'], $name === '' ? null : GameTotals::page($name, is_string($version) ? $version : null));
+        $totals = $name === '' ? null : GameTotals::page($name, is_string($version) ? $version : null, $request->query('maps') === 'month');
+        $replayTotals = self::withMapPages(self::withUnitLinks($page['shortname'], $totals));
         $banner = GameArt::fromRow($page, 'banner');
 
         return view('games.show', [
@@ -123,6 +124,26 @@ class GamesController extends Controller
             foreach ($totals[$section] as $i => $row) {
                 $totals[$section][$i]['unit'] = $catalogue[Js::lower($row['key'])]['name'] ?? null;
             }
+        }
+
+        return $totals;
+    }
+
+    /**
+     * The replay maps, each with `page` set to its catalogue title and slug when
+     * the catalogue publishes it, else null.
+     *
+     * @param  array<string, mixed>|null  $totals
+     * @return array<string, mixed>|null
+     */
+    private static function withMapPages(?array $totals): ?array
+    {
+        if ($totals === null) {
+            return null;
+        }
+        $maps = ReplayList::maps(array_column($totals['maps']['rows'], 'map'));
+        foreach ($totals['maps']['rows'] as $i => $row) {
+            $totals['maps']['rows'][$i]['page'] = $maps[$row['map']] ?? null;
         }
 
         return $totals;

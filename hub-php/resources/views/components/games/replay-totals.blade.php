@@ -1,5 +1,5 @@
 {{--
-    What the shared replays say about this game (#670): matches, factions,
+    What the shared replays say about this game (#670): matches, maps, factions,
     units, openings and the game's own awards. `totals` is GameTotals::page.
     Figures follow the rule in App\Domain\Replays\Figures. A unit the catalogue
     knows links to its page, with its buildpic from `pictures` when the hub
@@ -9,9 +9,17 @@
 @use('App\Domain\Games\UnitRelease')
 @use('App\Domain\Replays\Figures')
 @use('App\Domain\Replays\GameTotals')
+@use('App\Domain\Replays\MapTotals')
 @use('App\Domain\Replays\ReplayPage')
 @use('App\Support\Ui')
 @php
+    $maps = $totals['maps'];
+    // Each choice of version or of map dates keeps the other.
+    $href = function (?string $version, bool $month, string $anchor) use ($base) {
+        $query = http_build_query(array_filter(['version' => $version, 'maps' => $month ? 'month' : null], fn ($v) => $v !== null), '', '&', PHP_QUERY_RFC3986);
+
+        return $base.($query === '' ? '' : '?'.$query).$anchor;
+    };
     $term = 'text-sm uppercase tracking-wide text-neutral-400';
     $value = 'text-sm text-neutral-100';
     $note = 'text-sm text-pretty text-neutral-400';
@@ -33,9 +41,9 @@
         @if (count($totals['versions']) > 1)
             <nav aria-label="Game version">
                 <ul class="flex flex-wrap gap-2">
-                    <li><a href="{{ $base }}#replay-figures" @if ($totals['version'] === null) aria-current="true" @endif class="{{ Ui::button($totals['version'] === null ? 'primary' : 'ghost', 'md') }}">All versions ({{ number_format($totals['all']) }})</a></li>
+                    <li><a href="{{ $href(null, $maps['month'], '#replay-figures') }}" @if ($totals['version'] === null) aria-current="true" @endif class="{{ Ui::button($totals['version'] === null ? 'primary' : 'ghost', 'md') }}">All versions ({{ number_format($totals['all']) }})</a></li>
                     @foreach ($totals['versions'] as $version => $count)
-                        <li><a href="{{ $base }}?version={{ rawurlencode((string) $version) }}#replay-figures" @if ($totals['version'] === (string) $version) aria-current="true" @endif class="{{ Ui::button($totals['version'] === (string) $version ? 'primary' : 'ghost', 'md') }}">{{ $version }} ({{ number_format($count) }})</a></li>
+                        <li><a href="{{ $href((string) $version, $maps['month'], '#replay-figures') }}" @if ($totals['version'] === (string) $version) aria-current="true" @endif class="{{ Ui::button($totals['version'] === (string) $version ? 'primary' : 'ghost', 'md') }}">{{ $version }} ({{ number_format($count) }})</a></li>
                     @endforeach
                 </ul>
             </nav>
@@ -51,6 +59,39 @@
                 <div class="flex flex-col gap-1"><dt class="{{ $term }}">Longest</dt><dd class="{{ $value }}">{{ ReplayPage::duration($totals['longest']) }}</dd></div>
             </dl>
             <x-slot:note>Factions, units and openings count human players only.</x-slot:note>
+        </x-replays.figures>
+    </div>
+
+    <div id="replay-maps" class="flex flex-col gap-3">
+        <h3 id="replay-maps-title" class="text-sm font-medium">Maps played</h3>
+        <nav aria-label="Dates of the maps played">
+            <ul class="flex flex-wrap gap-2">
+                @foreach (['All time' => false, 'Last '.GameTotals::MAPS_DAYS.' days' => true] as $label => $month)
+                    <li><a href="{{ $href($totals['version'], $month, '#replay-maps') }}" @if ($maps['month'] === $month) aria-current="true" @endif class="{{ Ui::button($maps['month'] === $month ? 'primary' : 'ghost', 'md') }}">{{ $label }}</a></li>
+                @endforeach
+            </ul>
+        </nav>
+        <x-replays.figures :games="$maps['replays']">
+            <table class="w-full text-sm" aria-labelledby="replay-maps-title">
+                <thead class="text-neutral-400"><tr class="{{ $head }}"><th scope="col" class="{{ $th }}">Map</th><th scope="col" class="{{ $th }}">Most common team size</th><th scope="col" class="{{ $num }} font-normal">Matches</th></tr></thead>
+                <tbody>
+                    @foreach ($maps['rows'] as $map)
+                        @php $sized = array_sum(array_column($map['sizes'], 'replays')); @endphp
+                        <tr class="{{ $row }}">
+                            <th scope="row" class="{{ $name }}">
+                                @if ($map['page'] !== null)
+                                    <a href="/map/{{ rawurlencode($map['page']['slug']) }}" class="inline-block py-0.5 underline underline-offset-4 decoration-neutral-500 hover:decoration-current">{{ $map['page']['title'] }}</a>
+                                @else
+                                    {{ $map['map'] }}
+                                @endif
+                            </th>
+                            <td class="py-2 pr-4 text-neutral-100">{{ $sized === 0 ? Figures::NONE : (MapTotals::mostPlayed($map['sizes']) ?? 'No size ahead, from '.Figures::replays($sized)) }}</td>
+                            <td class="{{ $num }} text-neutral-100">{{ number_format($map['matches']) }}</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+            <x-slot:note>@if ($maps['count'] > count($maps['rows']))The {{ count($maps['rows']) }} most played of {{ number_format($maps['count']) }} maps.@endif</x-slot:note>
         </x-replays.figures>
     </div>
 
