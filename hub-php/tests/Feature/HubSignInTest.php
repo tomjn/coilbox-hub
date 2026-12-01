@@ -423,7 +423,10 @@ class HubSignInTest extends TestCase
         $factorId = $enrolment['factorId'];
         $this->post('/account/verify', ['factorId' => $factorId, 'code' => '111111', 'next' => '/moderation'])->assertSessionHas('verify.error');
         // The code the setup used is spent.
-        $this->post('/account/verify', ['factorId' => $factorId, 'code' => self::codeFor($enrolment['secret']), 'next' => '/moderation'])->assertSessionHas('verify.error');
+        $spentStep = (int) DB::table('auth_factor')->where('id', $factorId)->value('last_step');
+        $this->assertNotSame(0, $spentStep);
+        $spentCode = Totp::code(Totp::decode($enrolment['secret']), $spentStep);
+        $this->post('/account/verify', ['factorId' => $factorId, 'code' => $spentCode, 'next' => '/moderation'])->assertSessionHas('verify.error');
         DB::table('auth_factor')->update(['last_step' => Totp::step(time()) - 5]);
         $this->post('/account/verify', ['factorId' => $factorId, 'code' => self::codeFor($enrolment['secret']), 'next' => '/moderation'])->assertRedirect('/moderation');
         $this->assertSame('aal2', session('hub.aal'));
