@@ -450,6 +450,17 @@ class GameTotalsTest extends ModerationTestCase
         $this->get('/games/sf')->assertOk()->assertSee('From 12 replays. The 10 most played of 12 maps.')->assertDontSee('Map 20');
     }
 
+    public function test_a_share_counted_before_team_sizes_still_counts_as_a_match(): void
+    {
+        $this->listed();
+        $this->another(str_repeat('a', 32), self::PAIRS);
+        // A map share kept before #800, until `replays:map-totals` counts it again.
+        DB::table('replay_map_share')->where('game_id', self::SF)->update(['game' => null, 'sides' => null, 'largest_side' => null, 'figures' => null]);
+
+        $maps = $this->page()['maps'];
+        $this->assertSame([['map' => 'Tumult', 'matches' => 2, 'sizes' => [['size' => '2 v 2', 'replays' => 1]]]], $maps['rows']);
+    }
+
     public function test_a_map_with_no_size_ahead_or_none_recorded_says_so(): void
     {
         $this->listed();
