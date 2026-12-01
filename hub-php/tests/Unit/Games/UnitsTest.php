@@ -742,6 +742,13 @@ class UnitsTest extends TestCase
         ], Units::unitNameLabels($this->supabase, 'BA'));
     }
 
+    public function test_a_failed_unit_name_read_is_null_rather_than_no_units(): void
+    {
+        Http::fake(['*' => Http::response(['message' => 'boom'], 500)]);
+
+        $this->assertNull(Units::unitNameLabels($this->supabase, 'BA'));
+    }
+
     private const NO_STATS = [
         'build_options' => [],
         'builder' => null,

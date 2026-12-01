@@ -243,12 +243,15 @@ final class Cached
         });
     }
 
-    /** What the catalog calls every unit of a game, keyed on the lower cased def. */
+    /**
+     * What the catalog calls every unit of a game, keyed on the lower cased
+     * def. A failed read is not kept, and reads as no units for this request.
+     */
     public static function unitNameLabels(string $shortname): array
     {
-        return self::remember('games:labels:'.$shortname, [HubCache::GAMES], function () use ($shortname) {
+        return self::rememberRead('games:labels:'.$shortname, [HubCache::GAMES], function () use ($shortname) {
             return Supabase::readable() ? Units::unitNameLabels(Supabase::anon(), $shortname) : [];
-        });
+        }) ?? [];
     }
 
     /** What every unit of a game does, for colouring a blueprint's buildings. */
