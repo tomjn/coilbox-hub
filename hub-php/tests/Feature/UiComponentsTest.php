@@ -53,6 +53,30 @@ class UiComponentsTest extends TestCase
         $this->assertMatchesRegularExpression('#<span title="Other host"[^>]*>Other host</span>#', $html);
     }
 
+    public function test_a_date_draws_no_space_before_the_text_after_it(): void
+    {
+        $html = Blade::render('(<x-ui.date-time value="2026-01-01T00:00:00Z" />). (<x-ui.date-time value="2026-01-02T00:00:00Z" />).');
+
+        $this->assertStringContainsString('>1 Jan 2026</time>).', $html);
+        $this->assertStringContainsString('>2 Jan 2026</time>).', $html);
+        $this->assertStringContainsString('(<time datetime="2026-01-01T00:00:00Z"', $html);
+    }
+
+    public function test_on_a_phone_the_breadcrumb_leaves_out_the_current_page_and_its_separator(): void
+    {
+        $html = Blade::render('<x-ui.breadcrumb :crumbs="[[\'label\' => \'Games\', \'href\' => \'/games\'], [\'label\' => \'Test game\']]" />');
+
+        $this->assertMatchesRegularExpression('#<li class="[^"]*max-sm:hidden[^"]*">\s*<span title="Test game"#', $html);
+        $this->assertMatchesRegularExpression('#>Games</a>\s*<span aria-hidden="true" class="[^"]*max-sm:hidden[^"]*">/</span>#', $html);
+    }
+
+    public function test_a_single_crumb_shows_on_a_phone(): void
+    {
+        $html = Blade::render('<x-ui.breadcrumb :crumbs="[[\'label\' => \'Games\']]" />');
+
+        $this->assertStringNotContainsString('max-sm:hidden', $html);
+    }
+
     public function test_the_games_breadcrumb_is_the_shared_one(): void
     {
         $html = Blade::render('<x-games.breadcrumb :crumbs="[[\'label\' => \'Games\', \'href\' => \'/games\'], [\'label\' => \'Test game\']]" />');

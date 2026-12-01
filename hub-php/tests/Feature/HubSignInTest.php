@@ -445,7 +445,54 @@ class HubSignInTest extends TestCase
         $this->get('/account')->assertOk()
             ->assertSee('src="'.$enrolment['qrCode'].'"', false)
             ->assertSee('href="'.e($enrolment['uri']).'"', false)
-            ->assertSee($enrolment['secret']);
+            // The whole key is shown in groups of four, with nothing between them that would be copied.
+            ->assertSee(implode('', array_map(fn ($chunk) => '<span class="mr-[0.5em] inline-block last:mr-0">'.$chunk.'</span>', str_split($enrolment['secret'], 4))), false)
+            ->assertSee('Open in your authenticator app');
+    }
+
+    public function test_removing_a_provider_or_an_authenticator_asks_first(): void
+    {
+        $this->account(self::ALICE, 'alice@example.test', [['github', '1'], ['discord', '2']]);
+        DB::table('profile')->insert(['user_id' => self::ALICE, 'display_name' => 'Alice', 'created_at' => now(), 'updated_at' => now()]);
+        Factors::start(self::ALICE, 'Alice');
+        DB::table('auth_factor')->update(['status' => 'verified']);
+
+        $this->asAlice('aal2')->get('/account')->assertOk()
+            ->assertSeeInOrder(['<details', '<summary', 'Remove<span class="sr-only"> Discord</span>', 'You will not be able to sign in with Discord any more.', 'Remove Discord</button>'], false)
+            ->assertSee('Cancel<span class="sr-only"> removing Discord</span>', false)
+            ->assertSeeInOrder(['<summary', 'Remove<span class="sr-only"> this authenticator</span>', 'Its codes will stop working on the hub.', 'Remove this authenticator</button>'], false);
+    }
+
+    public function test_a_refused_display_name_is_tied_to_its_field(): void
+    {
+        $this->account(self::ALICE, 'alice@example.test', [['github', '1']]);
+        DB::table('profile')->insert(['user_id' => self::ALICE, 'display_name' => 'Alice', 'created_at' => now(), 'updated_at' => now()]);
+
+        $this->asAlice()->post('/account/rename', ['displayName' => 'x'])->assertRedirect('/account');
+        $this->get('/account')->assertOk()
+            ->assertSeeInOrder(['name="displayName"', 'aria-describedby="display-name-help display-name-error"', 'aria-invalid="true"'], false)
+            ->assertSee('<p id="display-name-error" role="alert"', false);
+    }
+
+    public function test_a_wrong_code_is_tied_to_the_code_field(): void
+    {
+        $this->account(self::ALICE, 'alice@example.test', [['github', '1']]);
+        Factors::start(self::ALICE, 'Alice');
+        DB::table('auth_factor')->update(['status' => 'verified']);
+
+        $this->asAlice()->from('/account/verify?next=%2Faccount')->post('/account/verify', ['code' => 'abc'])
+            ->assertRedirect('/account/verify?next=%2Faccount');
+        $this->get('/account/verify?next=%2Faccount')->assertOk()
+            ->assertSee('aria-invalid="true" aria-describedby="code-error"', false)
+            ->assertSee('<p id="code-error" role="alert" class="text-sm text-red-400">Type the code from your authenticator app, digits only.</p>', false)
+            ->assertSee('admin@tomjn.com');
+    }
+
+    public function test_the_sign_in_page_says_why_to_sign_in_and_links_to_privacy(): void
+    {
+        $this->get('/sign-in')->assertOk()
+            ->assertSee('You can browse and download without an account.')
+            ->assertSee('href="/privacy"', false);
     }
 
     public function test_removing_an_authenticator_needs_a_code_this_session(): void

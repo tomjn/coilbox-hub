@@ -3,7 +3,7 @@
     it, then the map, the game and the players. `map` is the catalogue's entry
     for the map, or null when it publishes none. Every mark of the result has
     `data-result` or `data-winner`, which the page's style hides until the
-    visitor ticks "Show results".
+    visitor ticks "Show who won".
 --}}
 @props(['replay', 'map' => null])
 @use('App\Domain\Maps\Js')
@@ -17,11 +17,10 @@
     $bots = match ($replay['bots']) { 0 => null, 1 => '1 bot', default => $replay['bots'].' bots' };
     $label = fn (array $side) => $side['number'] === null ? 'No team' : 'Team '.$side['number'];
     $won = collect($replay['sides'])->where('won', true)->map($label)->join(', ', ' and ');
-    $focus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400';
     // Joined here, as Blade would put a space before each comma. Every name is escaped.
     $names = fn (array $side) => collect($side['players'])->map(fn (array $player) => $player['ai']
         ? e($player['name']).' (AI)'
-        : '<a class="underline-offset-4 hover:underline active:underline '.$focus.'" href="'.e(ReplayList::playerHref($player['name'])).'">'.e($player['name']).'</a>')->join(', ');
+        : '<a class="underline-offset-4 hover:underline active:underline" href="'.e(ReplayList::playerHref($player['name'])).'">'.e($player['name']).'</a>')->join(', ');
     $tag = 'absolute rounded bg-black/75 px-1.5 text-xs tabular-nums text-neutral-100';
 @endphp
 <article class="group/card flex h-full min-w-0 flex-col overflow-hidden rounded-md border border-neutral-800 bg-card transition-colors focus-within:border-neutral-700 hover:border-neutral-700">
@@ -52,7 +51,7 @@
     </a>
 
     <div class="flex min-w-0 flex-1 flex-col gap-1 p-3">
-        <h2 class="min-w-0 break-words text-base font-medium leading-snug"><a class="hover:underline active:underline {{ $focus }}" href="{{ $href }}">{{ $title }}</a></h2>
+        <h2 class="min-w-0 break-words text-base font-medium leading-snug"><a class="hover:underline active:underline" href="{{ $href }}">{{ $title }}</a></h2>
         <p class="truncate text-sm text-neutral-400">{{ trim($replay['game'].' '.$replay['game_version']) }}</p>
         <p class="mt-1 line-clamp-2 break-words text-sm text-neutral-300">
             @foreach ($replay['sides'] as $side)

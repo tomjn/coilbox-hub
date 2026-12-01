@@ -161,7 +161,7 @@ body {
     }
 }
 
-/* The replay list hides who won until the visitor ticks "Show results" (#757). Done here so it works with scripting off. */
+/* The replay list hides who won until the visitor ticks "Show who won" (#757). Done here so it works with scripting off. */
 [data-result] {
     display: none;
 }

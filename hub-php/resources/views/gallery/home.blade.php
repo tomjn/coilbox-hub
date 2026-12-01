@@ -17,6 +17,15 @@
 @endpush
 
 @section('content')
+@if ($notice !== null)
+    {{-- Directly under the header, which has a bottom border. --}}
+    <div class="border-b bg-card {{ $notice['error'] ? 'border-red-950' : 'border-neutral-800' }}">
+        <p role="{{ $notice['error'] ? 'alert' : 'status' }}" class="{{ App\Support\Ui::PAGE_READING }} flex flex-wrap items-center gap-x-4 gap-y-1 py-3 text-sm {{ $notice['error'] ? 'text-red-300' : 'text-neutral-200' }}">
+            {{ $notice['text'] }}
+            @if ($notice['error'])<a href="/sign-in" class="{{ App\Support\Ui::LINK }}">Sign in again</a>@endif
+        </p>
+    </div>
+@endif
 <main id="main-content" tabindex="-1" class="relative mx-auto flex w-full max-w-5xl flex-1 flex-col gap-12 px-6 py-16">
     {{-- Fixed to the viewport, so it stays put as the page scrolls. The mask
          fades it from full at the bottom to nothing at the top. --}}
@@ -45,9 +54,9 @@
         @if ($row['list']['cards'] !== [])
             <section class="relative z-10 flex flex-col gap-4">
                 <div class="flex items-baseline justify-between">
-                    <h2 class="text-sm uppercase tracking-wide text-neutral-400">{{ $row['heading'] }}</h2>
+                    <h2 class="{{ App\Support\Ui::SECTION_LABEL }}">{{ $row['heading'] }}</h2>
                     {{-- The gallery already lists featured items first under any sort. --}}
-                    <a href="/gallery" class="text-sm text-neutral-400 transition-colors hover:text-white active:text-white">See all</a>
+                    <a href="/gallery" class="{{ App\Support\Ui::LINK }} text-sm">See all</a>
                 </div>
                 <ul class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     @foreach ($row['list']['cards'] as $card)

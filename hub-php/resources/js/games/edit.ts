@@ -16,6 +16,8 @@ interface Column {
   placeholder: string;
   label: (index: number) => string;
   wrapper: string;
+  /** A visible label over the box, for rows whose placeholders alone do not say what each box is. */
+  heading?: string;
   maxLength?: number;
   pattern?: string;
 }
@@ -136,7 +138,8 @@ const LISTS: Record<string, ListKind> = {
     max: 12,
     noun: "faction",
     empty: "No factions named yet.",
-    rowClass: "flex items-center gap-2",
+    // Wraps on a phone, so the name gets a line of its own.
+    rowClass: "flex flex-wrap items-end gap-2",
     blank: () => ({ name: "", color: "", side: "" }),
     fromStored: (stored) => ({ name: text(stored.name), color: text(stored.color), side: text(stored.side) }),
     toPayload: (rows) =>
@@ -151,9 +154,9 @@ const LISTS: Record<string, ListKind> = {
           })),
       ),
     columns: () => [
-      { key: "name", placeholder: "Faction name", label: (i) => `Faction ${i + 1} name`, wrapper: "w-40", maxLength: 256 },
-      { key: "color", placeholder: "#rrggbb", label: (i) => `Faction ${i + 1} colour`, wrapper: "w-28", pattern: "^#[0-9a-fA-F]{6}$" },
-      { key: "side", placeholder: "In-game side", label: (i) => `Faction ${i + 1} in-game side`, wrapper: "w-32", maxLength: 64 },
+      { key: "name", heading: "Name", placeholder: "Faction name", label: (i) => `Faction ${i + 1} name`, wrapper: "min-w-40 flex-1 basis-full sm:basis-0", maxLength: 256 },
+      { key: "color", heading: "Colour", placeholder: "#rrggbb", label: (i) => `Faction ${i + 1} colour`, wrapper: "w-28", pattern: "^#[0-9a-fA-F]{6}$" },
+      { key: "side", heading: "In-game side", placeholder: "Optional", label: (i) => `Faction ${i + 1} in-game side`, wrapper: "min-w-28 flex-1 sm:w-32 sm:flex-none", maxLength: 64 },
     ],
   },
 };
@@ -213,7 +216,13 @@ function listEditor(root: HTMLElement): void {
         line.append(box);
       }
       for (const column of kind.columns(row)) {
-        const box = element("div", column.wrapper);
+        // A labelled box is a label element, so a click on its words focuses the input.
+        const box = column.heading ? element("label", `${column.wrapper} flex flex-col gap-1`) : element("div", column.wrapper);
+        if (column.heading) {
+          const words = element("span", "text-sm text-neutral-400");
+          words.textContent = column.heading;
+          box.append(words);
+        }
         const input = element("input", control);
         input.value = row[column.key];
         input.placeholder = column.placeholder;
@@ -227,6 +236,8 @@ function listEditor(root: HTMLElement): void {
         box.append(input);
         line.append(box);
       }
+      // The row's buttons wrap as one group, so none is left alone on a line.
+      const actions = element("div", "flex shrink-0 gap-2");
       const button = (name: string, label: string, disabled: boolean, act: () => void) => {
         const made = element("button", rowButton);
         made.type = "button";
@@ -235,7 +246,7 @@ function listEditor(root: HTMLElement): void {
         made.dataset.action = name;
         made.setAttribute("aria-label", label);
         made.addEventListener("click", act);
-        line.append(made);
+        actions.append(made);
       };
       const move = (delta: number) => {
         const target = index + delta;
@@ -251,6 +262,7 @@ function listEditor(root: HTMLElement): void {
         render();
         add.focus();
       });
+      line.append(actions);
       container.append(line);
     });
     if (rows.length === 0) {
@@ -292,6 +304,22 @@ function imageForm(form: HTMLFormElement): void {
   const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]');
   const refusal = form.querySelector<HTMLElement>("[data-refusal]");
   if (!input || !note || !submit || !refusal) return;
+
+  // The game edit page shows the chosen file beside the current picture
+  // before it is sent. Pages with no preview box skip this.
+  const preview = form.closest("[data-picture]")?.querySelector<HTMLElement>("[data-preview]");
+  const previewImage = preview?.querySelector("img");
+  let previewUrl = "";
+  if (preview && previewImage) {
+    input.addEventListener("change", () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      const file = input.files?.[0];
+      previewUrl = file && file.type.startsWith("image/") ? URL.createObjectURL(file) : "";
+      previewImage.src = previewUrl;
+      preview.classList.toggle("hidden", !previewUrl);
+      preview.classList.toggle("flex", Boolean(previewUrl));
+    });
+  }
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();

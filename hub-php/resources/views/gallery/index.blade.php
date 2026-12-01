@@ -5,9 +5,10 @@
     use App\Domain\Gallery\GalleryQuery;
     use App\Domain\Gallery\Labels;
     use App\Domain\Widgets\Widgets;
+    use App\Support\Ui;
     $chip = fn (bool $active) => $active
         ? 'rounded-full bg-neutral-100 px-3 py-1 text-sm font-medium text-neutral-900'
-        : 'rounded-full border border-neutral-800 px-3 py-1 text-sm text-neutral-400 transition-colors hover:border-neutral-600 active:border-neutral-500 hover:text-neutral-200 active:text-neutral-200';
+        : 'rounded-full border border-neutral-700 px-3 py-1 text-sm text-neutral-300 transition-colors hover:border-neutral-500 active:border-neutral-400 hover:text-white active:text-white';
     $rowLabel = 'w-12 shrink-0 text-sm uppercase tracking-wide text-neutral-400';
     $cards = $page['cards'];
 @endphp
@@ -22,10 +23,9 @@
     <x-ui.art-backdrop drawing="hub" :strength="0.07" />
     {{-- Wider only from the width where a fourth column fits without cards getting narrower than three had at 64rem (#734). --}}
     <div class="relative z-10 mx-auto flex w-full max-w-5xl flex-col gap-8 px-6 py-12 min-[85rem]:max-w-[88rem]">
-        <div class="flex flex-col gap-2">
-            <h1 class="text-3xl font-semibold tracking-tight">{{ count($accounts) === 1 ? 'Gallery by '.$accounts[0]['name'] : 'Gallery' }}</h1>
-            <p class="text-neutral-400">Made by other players. Importing needs no account. Host a widget yourself? <a href="/widgets/new" class="text-neutral-200 underline underline-offset-4 transition-colors hover:text-white active:text-white">Add a widget</a>.</p>
-        </div>
+        <x-ui.page-header :title="$heading">
+            Made by other players. Importing needs no account. Host a widget yourself? <a href="/widgets/new" class="{{ Ui::LINK }}">Add a widget</a>.
+        </x-ui.page-header>
 
         <form class="group flex gap-2" action="/gallery" data-busy-form>
             @foreach ($filters->kind as $kind)<input type="hidden" name="kind" value="{{ $kind }}">@endforeach
@@ -34,8 +34,8 @@
             @foreach ($filters->tag as $tag)<input type="hidden" name="tag" value="{{ $tag }}">@endforeach
             @foreach ($filters->author as $author)<input type="hidden" name="author" value="{{ $author }}">@endforeach
             @foreach ($filters->account as $account)<input type="hidden" name="account" value="{{ $account }}">@endforeach
-            <input id="gallery-q" type="search" name="q" aria-keyshortcuts="/" aria-label="Search titles and descriptions" value="{{ $filters->q ?? '' }}" placeholder="Search titles and descriptions" class="w-full rounded-md border border-neutral-800 bg-card px-3 py-2 text-sm text-neutral-100 placeholder:text-neutral-400 focus-visible:border-neutral-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400">
-            <button type="submit" class="{{ App\Support\Ui::button('ghost', 'base', 'shrink-0') }}">Search</button>
+            <input id="gallery-q" type="search" name="q" aria-keyshortcuts="/" aria-label="Search titles and descriptions" value="{{ $filters->q ?? '' }}" placeholder="Search titles and descriptions" class="{{ Ui::FIELD }}">
+            <button type="submit" class="{{ Ui::button('ghost', 'base', 'shrink-0') }}">Search</button>
         </form>
 
         <nav class="flex flex-col gap-3 border-b border-neutral-900 pb-6">
@@ -93,11 +93,20 @@
             <p class="text-sm text-red-400">The gallery could not be read just now. Try again in a moment.</p>
         @elseif ($cards === [])
             @php $filtered = ! $filters->isUnfiltered(); @endphp
-            <div class="rounded-md border border-neutral-800 bg-card p-8 text-center">
-                <p class="text-sm text-neutral-400">{{ $filtered ? 'Nothing matches that yet.' : 'Nothing has been published yet.' }}</p>
-                <a href="{{ $filtered ? '/gallery' : '/publish' }}" class="mt-3 inline-block text-sm text-neutral-300 underline-offset-4 hover:underline active:underline">{{ $filtered ? 'Clear the filters' : 'Publish the first thing' }}</a>
+            <div class="flex flex-col items-center gap-4 rounded-md border border-neutral-800 bg-card p-8 text-center">
+                <x-ui.unit-art :game="$filters->game" class="w-40" />
+                <p class="text-neutral-300">{{ $filtered ? 'Nothing matches that yet.' : 'Nothing has been published yet.' }}</p>
+                <div class="flex flex-wrap justify-center gap-3">
+                    @if ($filtered)
+                        <a href="/gallery" class="{{ Ui::button('ghost', 'base') }}">Clear the filters</a>
+                    @endif
+                    <a href="/publish" class="{{ Ui::button($filtered ? 'quiet' : 'primary', 'base') }}">{{ $filtered ? 'Publish something' : 'Publish the first thing' }}</a>
+                </div>
             </div>
         @else
+            @unless ($filters->isUnfiltered())
+                <p class="text-sm text-neutral-400" role="status">{{ number_format($page['count']) }} {{ $page['count'] === 1 ? 'match' : 'matches' }}</p>
+            @endunless
             <ul class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 min-[85rem]:grid-cols-4">
                 @foreach ($cards as $card)
                     <li>
@@ -116,19 +125,19 @@
             </ul>
 
             @if ($lastPage > 1)
-                <div class="flex items-center justify-between text-sm text-neutral-400">
-                    @if ($filters->page > 1)
-                        <a href="{{ GalleryQuery::filterHref($filters, ['page' => $filters->page - 1]) }}" class="hover:text-neutral-200 active:text-neutral-200"><span class="transition-opacity">Newer</span></a>
-                    @else
-                        <span></span>
-                    @endif
-                    <span>Page {{ $filters->page }} of {{ $lastPage }}</span>
-                    @if ($filters->page < $lastPage)
-                        <a href="{{ GalleryQuery::filterHref($filters, ['page' => $filters->page + 1]) }}" class="hover:text-neutral-200 active:text-neutral-200"><span class="transition-opacity">Older</span></a>
-                    @else
-                        <span></span>
-                    @endif
-                </div>
+                <nav aria-label="Pages" class="grid grid-cols-3 items-center text-sm text-neutral-400">
+                    <span>
+                        @if ($filters->page > 1)
+                            <a href="{{ GalleryQuery::filterHref($filters, ['page' => $filters->page - 1]) }}" rel="prev" class="{{ Ui::button('ghost', 'base', 'inline-block') }}">Newer</a>
+                        @endif
+                    </span>
+                    <span class="text-center">Page {{ $filters->page }} of {{ $lastPage }}</span>
+                    <span class="text-right">
+                        @if ($filters->page < $lastPage)
+                            <a href="{{ GalleryQuery::filterHref($filters, ['page' => $filters->page + 1]) }}" rel="next" class="{{ Ui::button('ghost', 'base', 'inline-block') }}">Older</a>
+                        @endif
+                    </span>
+                </nav>
             @endif
         @endif
     </div>

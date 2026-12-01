@@ -132,6 +132,60 @@ class ReplayPageTest extends ModerationTestCase
         $this->assertMatchesRegularExpression('#aria-current="page"\s+class="block whitespace-nowrap[^"]*">Summary</a>#', $page->getContent());
     }
 
+    public function test_who_won_is_hidden_until_the_visitor_asks(): void
+    {
+        $this->listBar();
+        $shown = '[body:has(#replays-show-results:checked)_&]';
+
+        $page = $this->get('/replays/'.self::BAR)->assertOk()->getContent();
+        // The box the list has, remembered across both pages.
+        $this->assertMatchesRegularExpression('#<input type="checkbox" id="replays-show-results" class="[^"]*">\s*Show who won#', $page);
+        $this->assertStringContainsString("localStorage.getItem('replays.show-results')", $page);
+        // Each mark of the result is drawn only once it is ticked.
+        $this->assertMatchesRegularExpression('#<li class="hidden [^"]*'.preg_quote($shown, '#').':block">Team 1 won</li>#', $page);
+        $this->assertMatchesRegularExpression('#<span class="hidden [^"]*'.preg_quote($shown, '#').':block">Team 1 won</span>#', $page);
+        $this->assertStringContainsString('<label for="replays-show-results"', $page);
+        $this->assertMatchesRegularExpression('#<th scope="col" class="hidden [^"]*'.preg_quote($shown, '#').':table-cell">Result</th>#', $page);
+        $this->assertMatchesRegularExpression('#class="ml-2 hidden [^"]*'.preg_quote($shown, '#').':inline-flex[^"]*">.*Winner</span>#s', $page);
+        $this->assertStringContainsString('Awards are hidden with the result.', $page);
+        $this->assertMatchesRegularExpression('#<section class="hidden flex-col gap-2 '.preg_quote($shown, '#').':flex">\s*<h2[^>]*>Awards</h2>#', $page);
+        // Link previews and search results do not say who won.
+        $this->assertDoesNotMatchRegularExpression('#<meta name="description" content="[^"]*won#', $page);
+
+        $events = $this->get('/replays/'.self::BAR.'?tab=events')->getContent();
+        $this->assertMatchesRegularExpression('#Game over\.\s*<span class="hidden '.preg_quote($shown, '#').':inline">Team 1 won</span>#', $events);
+    }
+
+    public function test_build_orders_follow_the_roster_and_show_buildpics(): void
+    {
+        $this->listBar();
+        $page = $this->get('/replays/'.self::BAR.'?tab=builds')->assertOk()->getContent();
+        // No game page, so no buildpics and no empty slots for them.
+        $this->assertStringNotContainsString('class="size-5 shrink-0 overflow-hidden', $page);
+
+        // Teams by side, as the roster lists them, whatever their team numbers.
+        $sides = DB::table('replay_team')->where('game_id', self::BAR)->orderBy('ally_team')->orderBy('team')->pluck('team')->all();
+        $built = DB::table('replay_team')->where('game_id', self::BAR)->where('build_orders', '!=', '[]')->pluck('team')->all();
+        $names = DB::table('replay_player')->where('game_id', self::BAR)->where('kind', 'player')->pluck('name', 'team')->all();
+        $this->get('/replays/'.self::BAR.'?tab=builds')->assertSeeInOrder(array_values(array_map(fn ($t) => $names[$t], array_values(array_intersect($sides, $built)))));
+
+        DB::table('game')->insert($this->gameRow('dddddddd-0000-4000-8000-000000000001', 'BYAR', ['display_name' => 'Beyond All Reason']));
+        $now = '2026-10-01 10:00:00.000000';
+        DB::table('asset')->insert([
+            'id' => 'cccccccc-0000-4000-8000-000000000099', 'game' => 'BYAR', 'unit_name' => 'cflegkark', 'variant' => 'buildpic',
+            'source_hash' => 'raw', 'hash' => str_repeat('9', 64), 'encode_profile' => 'webp', 'path' => 'units/cflegkark.webp',
+            'origin' => 'extracted', 'tier' => 'static', 'mime' => 'image/webp', 'bytes' => 40, 'width' => 64, 'height' => 64,
+            'source_archive' => 'bar', 'seen_at' => $now, 'moderation' => 'approved', 'created_at' => $now, 'updated_at' => $now,
+        ]);
+
+        $page = $this->get('/replays/'.self::BAR.'?tab=builds')->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('#<img src="[^"]*units/cflegkark\.webp" alt="" width="20" height="20"#', $page);
+        // A unit with no buildpic keeps an empty slot, so the names line up.
+        $this->assertMatchesRegularExpression('#<span class="size-5 shrink-0 overflow-hidden rounded-sm bg-neutral-900"></span>#', $page);
+        // Only the build orders tab reads them.
+        $this->assertStringNotContainsString('units/cflegkark.webp', $this->get('/replays/'.self::BAR)->getContent());
+    }
+
     public function test_the_game_and_map_link_to_their_pages(): void
     {
         $this->listBar();
@@ -159,7 +213,7 @@ class ReplayPageTest extends ModerationTestCase
         $page = $this->get('/replays/'.self::BAR.'?tab=events')->assertOk()
             ->assertSee('Events and chat')
             ->assertSee(e($allies->name.' to allies: '.$allies->text), false)
-            ->assertSee('Game over. Team 1 won')
+            ->assertSeeInOrder(['Game over.', 'Team 1 won', 'Show who won'])
             ->assertDontSee(e($hidden->name.': '.$hidden->text), false)
             // 45 visible messages, the leaves, the deaths and one game over.
             ->assertSee('51 of 51 entries match.');
@@ -176,7 +230,7 @@ class ReplayPageTest extends ModerationTestCase
         $this->get('/replays/'.self::BAR.'?tab=builds')->assertOk()
             ->assertSee('Build orders')
             ->assertSee('Cost by kind of unit')
-            ->assertSee('Opening length in minutes')
+            ->assertSee('Or up to minute')
             ->assertSeeInOrder(['Opening', '0:15', 'cfaa'], false)
             ->assertDontSee('All orders');
 

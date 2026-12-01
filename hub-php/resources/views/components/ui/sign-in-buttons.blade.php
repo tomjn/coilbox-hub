@@ -2,7 +2,7 @@
 {{-- components/SignInButtons.tsx. One form post per provider, so it works
      with scripting off. `next` is where to come back to. --}}
 @php
-    $button = 'inline-flex items-center gap-2.5 rounded-md px-5 py-2.5 text-sm font-medium transition-colors';
+    $button = 'flex w-full items-center gap-2.5 rounded-md px-5 py-2.5 text-sm font-medium transition-colors';
     // Google's branding rules ask for its mark on white with dark text.
     $colours = [
         'discord' => 'text-white bg-[#5865F2] hover:bg-[#4752c4] active:bg-[#3b45a3]',
@@ -11,7 +11,8 @@
         'twitch' => 'text-white bg-[#9146FF] hover:bg-[#772ce8] active:bg-[#5c16c5]',
     ];
 @endphp
-<div class="flex flex-wrap gap-3">
+{{-- One column of equal width buttons, so the four read as one choice. --}}
+<div class="flex w-full max-w-xs flex-col gap-3">
     @foreach (\App\Auth\HubSignIn::offered() as $id => $label)
         <form action="/auth/signin" method="post">
             @csrf

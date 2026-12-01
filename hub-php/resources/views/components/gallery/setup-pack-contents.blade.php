@@ -10,6 +10,10 @@
 @if (is_array($payload))
     @php
         $games = Previews::setupPackGameNames($payload);
+        // One game, the one the page's details already name, is not said twice.
+        if ($games === [$item['game_name']]) {
+            $games = [];
+        }
         $engine = Previews::setupPackEngine($payload);
         $hasBlueprints = is_array($payload['blueprints'] ?? null) && $payload['blueprints'] !== [];
     @endphp

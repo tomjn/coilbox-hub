@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Games;
 
+use App\Support\Ui;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -90,11 +91,13 @@ class UnitPageTest extends TestCase
         $this->get('/games/BA/units/armcom')->assertOk()
             ->assertSee('<title>Commander - Balanced Annihilation - Coilbox Hub</title>', false)
             ->assertSee('rel="canonical" href="'.url('/games/BA/units/armcom').'"', false)
-            ->assertSee('<h1 class="text-3xl font-semibold tracking-tight">Commander</h1>', false)
+            ->assertSee('<h1 class="'.Ui::H1.'">Commander</h1>', false)
             ->assertSee('Facts as of release r2.')
             ->assertSee('From the author')
             ->assertSee('Starts every match.')
-            ->assertSeeInOrder(['Health', '3700', 'Metal cost', '2700', 'weapons'])
+            ->assertSeeInOrder(['Health', '3,700', 'Metal cost', '2,700', 'Weapons'])
+            // The weapons table scrolls on a phone, so a keyboard can reach it.
+            ->assertSee('tabindex="0" role="region" aria-label="Weapons"', false)
             ->assertSee('Nothing builds this.')
             ->assertSee('Solar Collector')
             ->assertSee('href="/games/BA/units/armcom@r1"', false)
@@ -175,6 +178,16 @@ class UnitPageTest extends TestCase
 
         $this->get('/games/BA/units/armcom/compare?with=zzz&with=armsolar')->assertOk()
             ->assertSee('has no unit called &quot;zzz&quot;', false);
+    }
+
+    public function test_a_comparison_whose_pair_cannot_be_read_says_so(): void
+    {
+        $this->fakeUnitCatalog();
+        // The pair read answers with only one of the two units, as a failed
+        // or partial read does.
+        $this->get('/games/BA/units/armcom/compare?with=armsolar')->assertOk()
+            ->assertSee('Compare Commander with Solar Collector')
+            ->assertSee('The catalogue could not be read just now. Try again in a moment.');
     }
 
     public function test_a_comparison_of_a_hidden_or_unknown_unit_is_not_found(): void

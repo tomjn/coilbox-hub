@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Domain\Container\Container;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -25,7 +26,7 @@ class PublishTest extends TestCase
             'hub.supabase.service_role_key' => 'service-key',
             'app.url' => 'https://hub.test',
         ]);
-        $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class);
+        $this->withoutMiddleware(ValidateCsrfToken::class);
     }
 
     private function signedIn(): static
@@ -66,7 +67,7 @@ class PublishTest extends TestCase
 
         $this->get('/publish')
             ->assertOk()
-            ->assertSee('Signing in is only needed to publish')
+            ->assertSee('Sign in to publish')
             ->assertSee('Sign in with Discord')
             ->assertSee('<input type="hidden" name="next" value="/publish">', false)
             ->assertDontSee('name="code"', false);
@@ -90,7 +91,7 @@ class PublishTest extends TestCase
 
         $this->signedIn()->post('/publish', ['code' => $this->presetCode(), 'title' => 'Mine'])
             ->assertRedirect('/publish')
-            ->assertSessionHas('publish.error', 'Sign in before publishing.')
+            ->assertSessionHas('publish.problems', ['form' => 'Sign in before publishing.'])
             ->assertSessionHas('publish.values.title', 'Mine');
         Http::assertNotSent(fn (Request $r) => str_contains($r->url(), '/rest/v1/item'));
     }
@@ -102,9 +103,33 @@ class PublishTest extends TestCase
         $this->signedIn()->post('/publish', ['code' => 'nonsense', 'title' => 'Mine', 'description' => 'A long description', 'tags' => 'eco'])
             ->assertRedirect('/publish')
             ->assertSessionHas('publish.values.description', 'A long description');
-        $this->assertStringContainsString('not something coilbox made', session('publish.error'));
+        $this->assertStringContainsString('not something coilbox made', session('publish.problems.code'));
 
-        $this->get('/publish')->assertSee('A long description')->assertSee('role="alert"', false);
+        $this->get('/publish')
+            ->assertSee('<title>Error: Publish', false)
+            ->assertSee('There is a problem')
+            ->assertSee('href="#code"', false)
+            ->assertSee('id="code-error"', false)
+            ->assertSee('aria-describedby="code-hint code-error"', false)
+            ->assertSee('A long description');
+    }
+
+    public function test_a_bad_code_and_no_title_are_both_reported(): void
+    {
+        Http::fake([self::URL.'/auth/v1/user' => Http::response(['id' => self::USER])]);
+
+        $this->signedIn()->post('/publish', ['code' => '', 'title' => ' '])
+            ->assertRedirect('/publish')
+            ->assertSessionHas('publish.problems', [
+                'code' => 'Paste a share link or code first.',
+                'title' => 'Give it a title so people know what it is.',
+            ]);
+
+        $this->get('/publish')
+            ->assertSee('href="#title"', false)
+            ->assertSee('id="title-error"', false)
+            ->assertSee('aria-describedby="title-error"', false)
+            ->assertSee('aria-invalid="true"', false);
     }
 
     public function test_publishing_inserts_as_the_user_and_shows_the_share_link(): void
@@ -116,22 +141,29 @@ class PublishTest extends TestCase
 
         $this->signedIn()->post('/publish', ['code' => $this->presetCode(), 'title' => 'Mine', 'tags' => ' Eco, ,8V8 '])
             ->assertRedirect('/publish')
-            ->assertSessionHas('publish.publishedId', self::ID)
-            ->assertSessionHas('publish.shareUrl', 'https://hub.test/i/'.self::ID);
+            ->assertSessionHas('publish.published.id', self::ID)
+            ->assertSessionHas('publish.published.kind', 'Preset')
+            ->assertSessionHas('publish.published.shareUrl', 'https://hub.test/i/'.self::ID);
 
         $insert = Http::recorded(fn (Request $r) => $r->method() === 'POST' && str_contains($r->url(), '/rest/v1/item'))->first()[0];
         $this->assertSame(self::USER, $insert->data()['author_id']);
         $this->assertSame(['eco', '8v8'], $insert->data()['tags']);
         $this->assertSame('Bearer access', $insert->header('Authorization')[0]);
 
-        $this->get('/publish')->assertSee('https://hub.test/i/'.self::ID)->assertSee('Publish another');
+        $this->get('/publish')
+            ->assertSee('<title>Published: Mine', false)
+            ->assertSee('Preset published')
+            ->assertSee('value="https://hub.test/i/'.self::ID.'"', false)
+            ->assertSee('href="/item/'.self::ID.'/edit"', false)
+            ->assertSee('Publish something else')
+            ->assertSee('Copy link');
     }
 
-    public function test_the_edit_page_sends_a_signed_out_visitor_to_publish(): void
+    public function test_the_edit_page_sends_a_signed_out_visitor_to_sign_in_and_back(): void
     {
         Http::fake();
 
-        $this->get('/item/'.self::ID.'/edit')->assertRedirect('/publish');
+        $this->get('/item/'.self::ID.'/edit')->assertRedirect('/sign-in?next='.rawurlencode('/item/'.self::ID.'/edit'));
     }
 
     public function test_the_edit_page_is_not_found_for_somebody_elses_item(): void
@@ -153,6 +185,42 @@ class PublishTest extends TestCase
             ->assertSee('<input type="hidden" name="withdrawn" value="true">', false);
     }
 
+    public function test_the_edit_title_is_escaped_once(): void
+    {
+        $this->fakeEditRead(['title' => "Tom's & co"] + $this->editable());
+
+        $this->signedIn()->get('/item/'.self::ID.'/edit')
+            ->assertOk()
+            ->assertSee('Edit Tom&#039;s &amp; co</h1>', false);
+    }
+
+    public function test_saving_signed_out_sends_the_author_to_sign_in_and_back(): void
+    {
+        Http::fake();
+
+        $this->post('/item/'.self::ID.'/edit', ['title' => 'New'])
+            ->assertRedirect('/sign-in?next='.rawurlencode('/item/'.self::ID.'/edit'));
+    }
+
+    public function test_a_title_of_only_non_breaking_spaces_is_reported_with_a_bad_code(): void
+    {
+        Http::fake([self::URL.'/auth/v1/user' => Http::response(['id' => self::USER])]);
+
+        $this->signedIn()->post('/publish', ['code' => 'nonsense', 'title' => "\u{00A0}\u{FEFF}"])
+            ->assertSessionHas('publish.problems.title', 'Give it a title so people know what it is.');
+    }
+
+    public function test_a_form_problem_shows_to_a_visitor_who_is_now_signed_out(): void
+    {
+        Http::fake();
+
+        $this->withSession(['publish' => ['problems' => ['form' => 'Sign in before publishing.']]])
+            ->get('/publish')
+            ->assertSee('There is a problem')
+            ->assertSee('Sign in before publishing.')
+            ->assertSee('Sign in to publish');
+    }
+
     public function test_a_withdrawn_item_offers_to_put_it_back(): void
     {
         $this->fakeEditRead($this->editable(deletedAt: '2026-11-01T00:00:00Z'));
@@ -169,13 +237,30 @@ class PublishTest extends TestCase
 
         $this->signedIn()->post('/item/'.self::ID.'/edit', ['title' => '  '])
             ->assertRedirect('/item/'.self::ID.'/edit')
-            ->assertSessionHas('edit.error', 'It needs a title.');
+            ->assertSessionHas('edit.problems', ['title' => 'Give it a title so people know what it is.']);
         Http::assertNothingSent();
+    }
+
+    public function test_a_refused_save_keeps_what_was_typed(): void
+    {
+        $this->fakeEditRead($this->editable());
+
+        $this->signedIn()->withSession(['edit' => [
+            'problems' => ['title' => 'Give it a title so people know what it is.'],
+            'values' => ['title' => '', 'description' => 'New words', 'tags' => 'new, tags'],
+        ]])->get('/item/'.self::ID.'/edit')
+            ->assertOk()
+            ->assertSee('<title>Error: ', false)
+            ->assertSee('There is a problem')
+            ->assertSee('id="title-error"', false)
+            ->assertSee('New words')
+            ->assertSee('value="new, tags"', false)
+            ->assertDontSee('value="Old"', false);
     }
 
     public function test_saving_updates_the_words_and_goes_to_the_item(): void
     {
-        Http::fake([self::URL.'/rest/v1/item*' => Http::response(null, 204)]);
+        Http::fake([self::URL.'/rest/v1/item*' => Http::response([['deleted_at' => null]])]);
 
         $this->signedIn()->post('/item/'.self::ID.'/edit', ['title' => ' New ', 'description' => ' More ', 'tags' => 'A,b,,c,d,e,f,g,h,i'])
             ->assertRedirect('/item/'.self::ID);
@@ -185,13 +270,33 @@ class PublishTest extends TestCase
         $this->assertSame(['title' => 'New', 'description' => 'More', 'tags' => ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']], $patch->data());
     }
 
+    public function test_a_save_that_matches_no_item_says_it_was_not_saved(): void
+    {
+        Http::fake([self::URL.'/rest/v1/item*' => Http::response([])]);
+
+        $this->signedIn()->post('/item/'.self::ID.'/edit', ['title' => 'New', 'description' => 'Kept'])
+            ->assertRedirect('/item/'.self::ID.'/edit')
+            ->assertSessionHas('edit.problems', ['form' => 'Your changes could not be saved. Try again.'])
+            ->assertSessionMissing('itemSaved');
+    }
+
     public function test_a_failed_save_says_why(): void
     {
         Http::fake([self::URL.'/rest/v1/item*' => Http::response(['message' => 'permission denied for column container', 'code' => '42501'], 403)]);
 
-        $this->signedIn()->post('/item/'.self::ID.'/edit', ['title' => 'New'])
-            ->assertRedirect('/item/'.self::ID.'/edit');
-        $this->assertStringStartsWith('Could not save it: ', session('edit.error'));
+        $this->signedIn()->post('/item/'.self::ID.'/edit', ['title' => 'New', 'description' => 'Kept'])
+            ->assertRedirect('/item/'.self::ID.'/edit')
+            ->assertSessionHas('edit.problems', ['form' => 'Your changes could not be saved. Try again.'])
+            ->assertSessionHas('edit.values.description', 'Kept');
+    }
+
+    public function test_a_failed_withdraw_goes_back_to_the_form_and_says_so(): void
+    {
+        Http::fake([self::URL.'/rest/v1/item*' => Http::response(['message' => 'boom', 'code' => '500'], 500)]);
+
+        $this->signedIn()->post('/item/'.self::ID.'/withdraw', ['withdrawn' => 'true'])
+            ->assertRedirect('/item/'.self::ID.'/edit')
+            ->assertSessionHas('edit.problems', ['form' => 'It could not be withdrawn. Try again.']);
     }
 
     public function test_withdrawing_sets_deleted_at_and_goes_to_the_withdrawn_page(): void

@@ -5,23 +5,32 @@
     $path = Widgets::pagePath($widget['id']);
     $edit = session('widgetEdit');
     $image = session('widgetImage');
-    $link = 'text-neutral-100 underline underline-offset-4 transition-colors hover:text-white active:text-white';
     $section = 'flex flex-col gap-4 border-t border-neutral-900 pt-6';
-    $heading = 'text-sm uppercase tracking-wide text-neutral-400';
     $answer = fn ($a) => is_array($a) ? '<p role="'.($a['ok'] ? 'status' : 'alert').'" class="text-sm '.($a['ok'] ? 'text-neutral-300' : 'text-red-400').'">'.e($a['message']).'</p>' : '';
+    $crumbs = [
+        ['label' => 'Gallery', 'href' => '/gallery'],
+        ['label' => 'Widgets', 'href' => '/gallery?kind='.Widgets::KIND],
+        ['label' => $widget['title'], 'href' => $path],
+        ['label' => 'Edit'],
+    ];
 @endphp
 
 @section('content')
 <main id="main-content" tabindex="-1" class="relative flex-1">
-    <div class="relative z-10 mx-auto flex w-full max-w-2xl flex-col gap-6 px-6 py-12">
-        <div class="flex flex-col gap-2">
-            <a href="{{ $path }}" class="self-start text-sm {{ $link }}">Back to the listing</a>
-            <h1 class="break-words text-3xl font-semibold tracking-tight">Edit {{ $widget['title'] }}</h1>
-            <p class="text-neutral-400">Coilbox installs this widget from <span class="break-all font-mono text-neutral-200">{{ $widget['source_url'] }}</span>. To move it, change the <code class="font-mono text-neutral-200">@updateURL</code> line in the file itself.</p>
-        </div>
+    <div class="relative z-10 {{ Ui::PAGE_FORM }} flex flex-col gap-6 py-12">
+        <x-ui.page-header title="Edit listing" :crumbs="$crumbs">
+            The address and licence come from the widget file. To move the widget, change the <code class="font-mono text-neutral-200">@updateURL</code> line in the file itself.
+        </x-ui.page-header>
+
+        <dl class="flex flex-col gap-1 text-sm">
+            <dt class="text-neutral-400">File address</dt>
+            <dd class="break-all font-mono text-neutral-200">{{ $widget['source_url'] }}</dd>
+            <dt class="mt-3 text-neutral-400">Licence</dt>
+            <dd class="text-neutral-200">{{ $widget['licence'] ?? 'Not given' }}</dd>
+        </dl>
 
         <section class="{{ $section }}" aria-labelledby="widget-details">
-            <h2 id="widget-details" class="{{ $heading }}">Details</h2>
+            <h2 id="widget-details" class="{{ Ui::SECTION_LABEL }}">Details</h2>
             {!! $answer($edit) !!}
             <form method="post" action="{{ $path }}/edit" class="flex flex-col gap-4">
                 @csrf
@@ -39,13 +48,13 @@
                 </label>
                 <x-widgets.game-picker :games="$games" :picked="$picked" later="You can add it here once the game is on the hub." />
                 <div>
-                    <button type="submit" class="{{ Ui::button('primary') }}">Save the listing</button>
+                    <button type="submit" class="{{ Ui::button('primary') }}" data-busy-label="Saving…">Save the listing</button>
                 </div>
             </form>
         </section>
 
         <section class="{{ $section }}" aria-labelledby="widget-image">
-            <h2 id="widget-image" class="{{ $heading }}">Image</h2>
+            <h2 id="widget-image" class="{{ Ui::SECTION_LABEL }}">Image</h2>
             <p class="text-sm text-neutral-400">Shown on the listing and its gallery card, cropped to 3 by 2. PNG or WebP, up to {{ $maxImageKb }} KB. A larger picture or a JPEG is shrunk or converted before it is sent.</p>
             @if ($widget['image_url'] !== null)
                 <img src="{{ $widget['image_url'] }}" alt="The current image" class="aspect-[3/2] w-full max-w-sm rounded-md border border-neutral-800 bg-black object-cover">
@@ -56,11 +65,12 @@
                 @csrf
                 <input type="hidden" name="kind" value="card">
                 <input type="hidden" name="note" value="">
-                <div class="flex flex-wrap items-end gap-3">
-                    <input type="file" name="image" accept="image/png,image/webp,image/jpeg" required aria-label="Image file" class="text-sm text-neutral-300">
+                <label for="widget-image-file" class="text-sm text-neutral-400">Image file</label>
+                <input id="widget-image-file" type="file" name="image" accept="image/png,image/webp,image/jpeg" required class="{{ App\Support\Ui::FILE }}">
+                <p role="alert" class="hidden text-sm text-red-400" data-refusal></p>
+                <div class="flex flex-wrap items-center gap-3">
                     <button type="submit" class="{{ Ui::button() }}" data-label="{{ $widget['image_url'] === null ? 'Upload image' : 'Replace image' }}">{{ $widget['image_url'] === null ? 'Upload image' : 'Replace image' }}</button>
                 </div>
-                <p role="alert" class="hidden text-sm text-red-400" data-refusal></p>
             </form>
             @if ($widget['image_url'] !== null)
                 <form method="post" action="{{ $path }}/image/remove">
@@ -72,4 +82,5 @@
     </div>
 </main>
 @vite('resources/js/games/edit.ts')
+<x-ui.busy-submit />
 @endsection

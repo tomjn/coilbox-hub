@@ -133,7 +133,8 @@ final class GameTotals
         $units = function (string $section) use ($sum, $unit) {
             $out = [];
             foreach ($sum[$section] ?? [] as $name => [$amount, $replays]) {
-                $out[] = ['name' => $unit((string) $name), 'amount' => $amount, 'replays' => $replays];
+                // `key` is the unit name the replay sent, which the page checks against the catalogue before it links.
+                $out[] = ['name' => $unit((string) $name), 'key' => (string) $name, 'amount' => $amount, 'replays' => $replays];
             }
             usort($out, fn ($a, $b) => [$b['amount'], $b['replays'], $a['name']] <=> [$a['amount'], $a['replays'], $b['name']]);
 

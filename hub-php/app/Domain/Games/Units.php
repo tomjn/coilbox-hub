@@ -74,7 +74,7 @@ final class Units
      * start unit heads (#280), plus the morph levels that are not a base, kept
      * off the shelf.
      *
-     * Returns `['units' => list of ['unit_name', 'full_name', 'faction_key'],
+     * Returns `['units' => list of ['unit_name', 'full_name', 'faction_key', 'removed_at'],
      * 'count' => int, 'error' => ?string]`.
      *
      * @param  array{q: ?string, retired: bool, faction: ?string, page: int}  $filters
@@ -88,7 +88,7 @@ final class Units
 
         $listing = function () use ($supabase, $shortname, $filters, $exclude, $excluding): Query {
             $query = $supabase->from('game_unit')
-                ->select('unit_name,full_name,faction_key,game!inner(shortname)', count: 'exact')
+                ->select('unit_name,full_name,faction_key,removed_at,game!inner(shortname)', count: 'exact')
                 ->eq('game.shortname', $shortname);
 
             // `is`, not `eq`: PostgREST refuses `removed_at=eq.null` outright (#255).
@@ -440,10 +440,11 @@ final class Units
      * Every unit of a game the catalog holds, keyed on the lower cased def, each
      * as `['name' => as stored, 'label' => full name or name]`. Keying lower
      * cased makes a blueprint's roster join case insensitive by construction.
+     * Null when the read fails, so the cache does not keep a short list.
      *
-     * @return array<string, array{name: string, label: string}>
+     * @return array<string, array{name: string, label: string}>|null
      */
-    public static function unitNameLabels(Client $supabase, string $shortname): array
+    public static function unitNameLabels(Client $supabase, string $shortname): ?array
     {
         // Paged, because a name this misses is a blueprint entry that quietly
         // loses its link.
@@ -452,8 +453,11 @@ final class Units
             ->eq('game.shortname', $shortname)
             ->order('unit_name'));
 
+        if ($rows === null) {
+            return null;
+        }
         $names = [];
-        foreach ($rows ?? [] as $row) {
+        foreach ($rows as $row) {
             $names[Js::lower($row['unit_name'])] = [
                 'name' => $row['unit_name'],
                 'label' => $row['full_name'] ?? $row['unit_name'],
@@ -471,11 +475,12 @@ final class Units
      * Reads only the stats the rule looks at and the first weapon, because every
      * unit carries a stats blob of up to 8,192 bytes and this reads them all.
      * Retired units are kept, as a layout made before a balance patch still
-     * names them.
+     * names them. Null when the read fails, so the cache does not keep a
+     * game with no roles.
      *
-     * @return array<string, string>
+     * @return array<string, string>|null
      */
-    public static function unitRoles(Client $supabase, string $shortname): array
+    public static function unitRoles(Client $supabase, string $shortname): ?array
     {
         $rows = ReadAll::rows(fn () => $supabase->from('game_unit')
             ->select(
@@ -488,8 +493,11 @@ final class Units
             ->eq('game.shortname', $shortname)
             ->order('unit_name'));
 
+        if ($rows === null) {
+            return null;
+        }
         $roles = [];
-        foreach ($rows ?? [] as $row) {
+        foreach ($rows as $row) {
             $role = self::buildingRole($row);
             if ($role !== 'other') {
                 $roles[Js::lower($row['unit_name'])] = $role;

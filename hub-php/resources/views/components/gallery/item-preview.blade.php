@@ -30,7 +30,7 @@
                                 @endforeach
                             </div>
                             @if ($index < count($composition['teams']) - 1)
-                                <span class="self-center text-sm text-neutral-400">v</span>
+                                <span class="self-center text-sm text-neutral-400"><span aria-hidden="true">vs</span><span class="sr-only">versus</span></span>
                             @endif
                         </div>
                     @endforeach

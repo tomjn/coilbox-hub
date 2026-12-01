@@ -2,7 +2,10 @@
 
 namespace App\Domain\Games;
 
+use App\Domain\Assets\Asset;
 use App\Domain\Assets\AssetResolver;
+use App\Domain\Assets\Have;
+use App\Domain\Assets\UnitArt;
 use App\Supabase\Supabase;
 use App\Supabase\SupabaseException;
 use App\Support\HubCache;
@@ -240,20 +243,25 @@ final class Cached
         });
     }
 
-    /** What the catalog calls every unit of a game, keyed on the lower cased def. */
+    /**
+     * What the catalog calls every unit of a game, keyed on the lower cased
+     * def. A failed read is not kept, and reads as no units for this request.
+     */
     public static function unitNameLabels(string $shortname): array
     {
-        return self::remember('games:labels:'.$shortname, [HubCache::GAMES], function () use ($shortname) {
+        // v2: a failed read is no longer kept. The new key drops an empty list kept before that fix.
+        return self::rememberRead('games:labels:v2:'.$shortname, [HubCache::GAMES], function () use ($shortname) {
             return Supabase::readable() ? Units::unitNameLabels(Supabase::anon(), $shortname) : [];
-        });
+        }) ?? [];
     }
 
     /** What every unit of a game does, for colouring a blueprint's buildings. */
     public static function unitRoles(string $shortname): array
     {
-        return self::remember('games:roles:'.$shortname, [HubCache::GAMES], function () use ($shortname) {
+        // v2: a failed read is no longer kept. The new key drops an empty list kept before that fix.
+        return self::rememberRead('games:roles:v2:'.$shortname, [HubCache::GAMES], function () use ($shortname) {
             return Supabase::readable() ? Units::unitRoles(Supabase::anon(), $shortname) : [];
-        });
+        }) ?? [];
     }
 
     /** The buildpics for a tree's units, keyed by unit name, one batched read. @param list<string> $unitNames */
@@ -269,6 +277,55 @@ final class Cached
                 $unitNames,
             ));
         });
+    }
+
+    /**
+     * The approved angled render of each named unit, by game and unit name,
+     * in batched reads. A unit with no render of its own is left out, rather
+     * than standing in its buildpic. A failed read is not kept, so the next
+     * page view asks again instead of showing no renders for a week.
+     *
+     * @param  array<string, list<string>>  $unitsByGame
+     * @return array<string, array<string, array{url: string, width: int, height: int}>>
+     */
+    public static function angledRenders(array $unitsByGame): array
+    {
+        $unitsByGame = array_filter($unitsByGame);
+        if ($unitsByGame === []) {
+            return [];
+        }
+
+        return self::rememberRead('games:renders:v2:'.sha1(json_encode($unitsByGame)), [HubCache::GAMES, HubCache::ASSETS], function () use ($unitsByGame) {
+            if (! Supabase::readable()) {
+                return [];
+            }
+            $variant = Asset::unitRenderVariantPrefix().UnitArt::ANGLE;
+            $identities = [];
+            foreach ($unitsByGame as $game => $names) {
+                foreach ($names as $name) {
+                    $identities[] = AssetResolver::unit((string) $game, $name, $variant);
+                }
+            }
+
+            $renders = [];
+            foreach (Have::queryChunks($identities) as $chunk) {
+                try {
+                    $rows = Supabase::anon()->from('asset')
+                        ->select('game, unit_name, tier, path, width, height')
+                        ->eq('moderation', 'approved')
+                        ->is('bytes_missing_at', null)
+                        ->or(implode(',', array_map(Have::identityFilter(...), $chunk)))
+                        ->get();
+                } catch (SupabaseException) {
+                    return null;
+                }
+                foreach ($rows as $row) {
+                    $renders[$row['game']][$row['unit_name']] = ['url' => AssetResolver::assetTierUrl($row['tier'], $row['path']), 'width' => (int) $row['width'], 'height' => (int) $row['height']];
+                }
+            }
+
+            return $renders;
+        }) ?? [];
     }
 
     /** One game's build tree, current or as a release said, scoped to one faction when the reader picked one. */

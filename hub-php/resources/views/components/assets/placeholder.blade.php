@@ -1,5 +1,6 @@
 {{--
-    A picture the hub does not have, drawn rather than fetched. components/AssetPlaceholder.tsx in the Next app.
+    A picture the hub does not have, drawn rather than fetched. It began as components/AssetPlaceholder.tsx
+    in the Next app, and now differs from it in its surface, its caption and the size of a map's drawing.
 
     `of` is a placeholder from AssetResolver::resolveAsset() or Placeholder::missingPicture().
     `quiet` drops the caption, for callers that print the name right below.
@@ -21,9 +22,15 @@
     $pending = Placeholder::pending($of);
     // The hourglass is 40 percent of the shorter side, centred.
     $glass = min($box['width'], $box['height']) * 0.4;
+    // Inside a card it stays black, like the pictures beside it. On its own it is a faint
+    // panel a little lighter than the page, so a missing picture does not read as a big black hole.
+    $surface = $quiet || $flush ? 'bg-black' : 'bg-white/[0.03]';
+    // A map with no minimap gets a small drawing on its own, because its square says nothing a reader needs.
+    // One awaiting approval keeps the full size, so its hourglass stays readable.
+    $drawing = $of['keyedOn'] === 'map' && ! $pending && ! $quiet && ! $flush ? 'max-w-20' : 'max-w-32';
 @endphp
-<div class="flex flex-col items-center justify-center gap-3{{ $flush ? '' : ' rounded-md border border-neutral-800' }} bg-black p-4{{$class !== '' ? ' '.$class : '' }}">
-    <svg viewBox="0 0 {{ $width }} {{ $height }}" class="w-full max-w-32 text-neutral-300" style="aspect-ratio:{{ $width }} / {{ $height }}" role="img" aria-label="{{ Placeholder::label($of) }}">
+<div class="flex flex-col items-center justify-center gap-3{{ $flush ? '' : ' rounded-md border border-neutral-800' }} {{ $surface }} p-4{{$class !== '' ? ' '.$class : '' }}">
+    <svg viewBox="0 0 {{ $width }} {{ $height }}" class="w-full {{ $drawing }} text-neutral-300" style="aspect-ratio:{{ $width }} / {{ $height }}" role="img" aria-label="{{ Placeholder::label($of) }}">
         <rect x="{{ $inset }}" y="{{ $inset }}" width="{{ Placeholder::jsNumber($box['width'] - $inset * 2) }}" height="{{ Placeholder::jsNumber($box['height'] - $inset * 2) }}" rx="4" fill="currentColor" fill-opacity="0.15" stroke="currentColor" stroke-opacity="0.62" stroke-width="1.25" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"></rect>
         @if ($pending)
             <title>{{ Placeholder::label($of) }}</title>
@@ -34,8 +41,8 @@
     </svg>
     @unless ($quiet)
         <p class="flex max-w-full flex-col items-center gap-0.5 text-center text-sm">
-            <span class="break-all text-neutral-300">{{ $of['name'] }}</span>
-            <span class="break-all text-neutral-400">{{ Placeholder::caption($of) }}</span>
+            <span class="text-neutral-300">{{ Placeholder::caption($of) }}</span>
+            <span class="break-all text-neutral-400">{{ $of['name'] }}</span>
         </p>
     @endunless
 </div>

@@ -32,12 +32,24 @@ final class MirrorRequests
         'unavailable' => 'The hub could not check its mirrors just now. Try again.',
     ];
 
-    /** @return array{ok: bool, message: string} */
+    /** The form field each refusal is about, so the form can mark it. */
+    private const FIELDS = [
+        'bad_id' => 'id', 'id_taken' => 'id', 'wrong_id' => 'id',
+        'bad_name' => 'name',
+        'bad_url' => 'url', 'private_address' => 'url', 'unreachable' => 'url', 'bad_answer' => 'url', 'wrong_url' => 'url',
+        'bad_key' => 'key', 'key_taken' => 'key', 'wrong_key' => 'key', 'bad_signature' => 'key',
+    ];
+
+    /**
+     * A refusal names the field it is about in `field`, when there is one.
+     *
+     * @return array{ok: bool, message: string, field?: string}
+     */
     public static function submit(string $userId, string $id, string $name, string $url, string $key, Identity $identity): array
     {
         $invalid = self::invalid($id, $name, $url, $key);
         if ($invalid !== null) {
-            return self::answer(false, $invalid);
+            return self::refuse($invalid);
         }
 
         try {
@@ -47,16 +59,16 @@ final class MirrorRequests
         }
         foreach (is_array($mirrors) ? $mirrors : [] as $mirror) {
             if (($mirror['id'] ?? null) === $id) {
-                return self::answer(false, 'id_taken');
+                return self::refuse('id_taken');
             }
             if (($mirror['public_key'] ?? null) === $key) {
-                return self::answer(false, 'key_taken');
+                return self::refuse('key_taken');
             }
         }
 
         $failed = $identity->check($url, $id, $key);
         if ($failed !== null) {
-            return self::answer(false, $failed);
+            return self::refuse($failed);
         }
 
         $now = self::now();
@@ -150,6 +162,14 @@ final class MirrorRequests
     private static function now(): string
     {
         return now()->format('Y-m-d H:i:s.u');
+    }
+
+    /** @return array{ok: bool, message: string, field?: string} */
+    private static function refuse(string $code): array
+    {
+        $answer = self::answer(false, $code);
+
+        return isset(self::FIELDS[$code]) ? $answer + ['field' => self::FIELDS[$code]] : $answer;
     }
 
     /** @return array{ok: bool, message: string} */

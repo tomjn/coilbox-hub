@@ -5,19 +5,18 @@
 @use('App\Domain\Gallery\GalleryQuery')
 @use('App\Domain\Replays\ReplayList')
 @php
-    $step = 'flex min-h-9 min-w-9 items-center justify-center rounded-md border border-neutral-800 px-2 transition-colors hover:border-neutral-600 active:border-neutral-500 hover:text-neutral-200 active:text-neutral-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400';
+    $step = 'flex min-h-9 min-w-9 items-center justify-center rounded-md border border-neutral-800 px-2 transition-colors hover:border-neutral-600 active:border-neutral-500 hover:text-neutral-200 active:text-neutral-200';
     $empty = 'mt-3 inline-block py-1 text-sm text-neutral-300 underline-offset-4 hover:underline active:underline';
 @endphp
 
 @section('content')
 <main id="main-content" tabindex="-1" class="relative flex-1">
     <x-ui.art-backdrop drawing="skirmish" :strength="0.05" />
-    <div class="relative z-10 mx-auto flex w-full max-w-7xl flex-col gap-8 px-6 py-12">
-        <div class="flex flex-col gap-2">
-            <h1 class="text-3xl font-semibold tracking-tight">Replays</h1>
-            <p class="text-neutral-400">Matches that players shared from Coilbox, newest first. Each one is checked against its replay file.</p>
-            <p class="text-sm text-neutral-400">To analyse them yourself, <a class="text-neutral-200 underline underline-offset-4 transition-colors hover:text-white active:text-white" href="/replays/data">download the replay data</a>.</p>
-        </div>
+    <div class="relative z-10 flex flex-col gap-8 py-12 {{ App\Support\Ui::PAGE_WIDE }}">
+        <x-ui.page-header title="Replays">
+            <p>Matches that players shared from Coilbox, newest first. Each one is checked against its replay file.</p>
+            <p class="mt-1 text-sm">To analyse them yourself, <a class="{{ App\Support\Ui::LINK }}" href="/replays/data">download the replay data</a>.</p>
+        </x-ui.page-header>
 
         <x-replays.filter-bar :filters="$filters" :options="$options" />
 
@@ -28,9 +27,11 @@
                     <p class="text-sm text-neutral-400">That page is past the last replay.</p>
                     <a class="{{ $empty }}" href="{{ ReplayList::href($filters) }}">Back to the first page</a>
                 @elseif (ReplayList::isFiltered($filters))
+                    <x-ui.unit-art class="mx-auto mb-4 w-48" />
                     <p class="text-sm text-neutral-400">No replay matches that.</p>
                     <a class="{{ $empty }}" href="/replays">Clear the filters</a>
                 @else
+                    <x-ui.unit-art class="mx-auto mb-4 w-48" />
                     <p class="text-sm text-neutral-400">Nobody has shared a replay yet. Replays shared from Coilbox appear here.</p>
                 @endif
             </div>

@@ -62,11 +62,23 @@ class ArchivesTest extends ModerationTestCase
 
         $this->signedIn()->get('/account/uploads')
             ->assertOk()
-            ->assertSee('Withdraw Comet Catcher.sd7')
+            ->assertSeeInOrder(['<summary', 'Withdraw<span class="sr-only"> Comet Catcher.sd7</span>', 'You cannot undo this.', 'Withdraw Comet Catcher.sd7</button>'], false)
             ->assertSee('Map: Comet Catcher, version 1.0.')
-            ->assertSee(Removal::LABELS['rights'])
+            ->assertSee(e(Removal::LABELS['rights']).', <time', false)
+            ->assertSee('</time>.</p>', false)
+            ->assertSee('Cancel<span class="sr-only"> withdrawing Comet Catcher.sd7</span>', false)
             ->assertSee('Somebody else uploaded this to a game you own.')
             ->assertDontSee('Withdraw old.sdz');
+    }
+
+    public function test_with_no_uploads_the_page_says_where_uploads_come_from(): void
+    {
+        $this->supabase(['POST /rpc/my_archives' => self::reply([])]);
+
+        $this->signedIn()->get('/account/uploads')
+            ->assertOk()
+            ->assertSee('open its page in Coilbox and upload it from there')
+            ->assertSee('href="'.config('hub.coilbox_url').'"', false);
     }
 
     public function test_withdrawing_sends_withdrawn_says_so_and_drops_cached_pages(): void

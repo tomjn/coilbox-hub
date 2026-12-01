@@ -224,7 +224,7 @@ final class Cards
     private static function rolesFor(Client $supabase, string $game): array
     {
         try {
-            return Units::unitRoles($supabase, $game);
+            return Units::unitRoles($supabase, $game) ?? [];
         } catch (SupabaseException) {
             return [];
         }

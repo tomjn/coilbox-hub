@@ -330,7 +330,12 @@ class WidgetAddTest extends ModerationTestCase
         $this->assertSame([self::ZK], DB::table('widget_game')->where('widget_id', $row->id)->pluck('game_id')->all());
         // Fetched once, at the first step.
         $this->assertCount(1, $this->network->connections);
-        $this->get('/widget/'.$row->id)->assertOk()->assertSee('Unit stats, fixed');
+        $this->get('/widget/'.$row->id)->assertOk()->assertSee('Unit stats, fixed')
+            ->assertSee('Widget added.')
+            ->assertSee('Adding a widget does not make you its owner.')
+            ->assertSeeInOrder(['<details open>', 'Ask to own this widget'], false);
+        // Only once, straight after adding.
+        $this->get('/widget/'.$row->id)->assertOk()->assertDontSee('Widget added.')->assertDontSee('<details open>', false);
     }
 
     public function test_the_form_asks_about_games_only_inside_a_closed_section(): void
@@ -369,7 +374,9 @@ class WidgetAddTest extends ModerationTestCase
         $this->signedIn()->post('/widgets/new', ['source_url' => 'http://widgets.example/unit_stats.lua', 'games' => ['byar']])
             ->assertRedirect('/widgets/new');
         $this->get('/widgets/new')->assertOk()->assertSee('The address must start with https://.')
-            ->assertSee('value="http://widgets.example/unit_stats.lua"', false);
+            ->assertSee('value="http://widgets.example/unit_stats.lua"', false)
+            ->assertSee('aria-describedby="source-url-hint source-url-error"', false)
+            ->assertSee('aria-invalid="true"', false);
         $this->assertSame([], $this->network->connections);
     }
 

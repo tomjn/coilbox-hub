@@ -3,6 +3,7 @@
 namespace Tests\Feature\Gallery;
 
 use App\Domain\Container\Container;
+use App\Domain\Gallery\ApiItems;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -45,6 +46,17 @@ class PagesTest extends TestCase
         $this->get('/')->assertOk();
     }
 
+    public function test_the_developers_page_documents_every_items_parameter(): void
+    {
+        $response = $this->get('/developers')->assertOk();
+
+        foreach (ApiItems::FILTER_KEYS as $name) {
+            // The parameter's own row, because a short name such as q appears all over the page.
+            $response->assertSee('<dt class="font-mono text-neutral-100">'.$name.' <span', false);
+        }
+        $response->assertSee('widgets=1');
+    }
+
     public function test_the_gallery_with_an_unknown_kind_still_renders(): void
     {
         $this->fakeEmpty();
@@ -80,8 +92,9 @@ class PagesTest extends TestCase
     {
         Http::fake();
 
-        $this->get('/profile/not-a-name')->assertNotFound();
-        $urls = Http::recorded()->map(fn ($pair) => $pair[0]->url())->all();
+        $this->get('/profile/not-a-name')->assertNotFound()->assertSee('Error 404');
+        // The hub's 404 page reads the games for its unit render, so only the people lookups are counted.
+        $urls = Http::recorded()->map(fn ($pair) => $pair[0]->url())->reject(fn (string $url) => str_contains($url, '/rest/v1/game_browse?'))->values()->all();
         $this->assertCount(1, $urls);
         $this->assertStringContainsString('/rest/v1/profile?', $urls[0]);
     }
@@ -91,5 +104,37 @@ class PagesTest extends TestCase
         $this->fakeEmpty();
 
         $this->get('/item/11111111-1111-4111-8111-111111111111')->assertNotFound();
+    }
+
+    public function test_a_missing_item_shows_the_hub_404_page_with_no_withdrawn_link_for_a_stranger(): void
+    {
+        $this->fakeEmpty();
+
+        $this->get('/item/11111111-1111-4111-8111-111111111111')
+            ->assertNotFound()
+            ->assertSee('Error 404')
+            ->assertDontSee('/withdrawn', false);
+    }
+
+    public function test_a_missing_item_points_a_signed_in_visitor_at_its_withdrawn_page(): void
+    {
+        $this->fakeEmpty();
+
+        $this->withSession(['nav' => ['id' => 'user-1', 'name' => 'Test reviewer', 'moderation' => 'none']])
+            ->get('/item/11111111-1111-4111-8111-111111111111')
+            ->assertNotFound()
+            ->assertSee('Error 404')
+            ->assertSee('href="/item/11111111-1111-4111-8111-111111111111/withdrawn"', false);
+    }
+
+    public function test_the_home_page_says_when_signing_in_failed_or_an_account_was_deleted(): void
+    {
+        $this->fakeEmpty();
+
+        $this->get('/?error=sign_in_failed&provider=github')->assertOk()->assertSee('Signing in with GitHub did not work.');
+        $this->get('/?error=sign_in_failed&provider=nope')->assertOk()->assertSee('Signing in did not work.');
+        $this->get('/?error=no_code')->assertOk()->assertSee('Signing in was not finished.');
+        $this->get('/?deleted=1')->assertOk()->assertSee('Your account has been deleted.');
+        $this->get('/')->assertOk()->assertDontSee('role="alert"', false)->assertDontSee('role="status"', false);
     }
 }

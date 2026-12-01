@@ -130,18 +130,20 @@ final class Publisher
      * security runs as that user.
      *
      * @param  array{code: string, title: string, description: string, tags: list<string>}  $fields
-     * @return array{ok: true, item: array<string, mixed>}|array{ok: false, reason: string, status: string}
+     *                                                                                               `field` names the form field a refusal is about, so the form can show
+     *                                                                                               the reason beside it. It is null when no one field is at fault.
+     * @return array{ok: true, item: array<string, mixed>}|array{ok: false, reason: string, status: string, field: 'code'|'title'|null}
      */
     public static function publish(Client $supabase, string $authorId, array $fields): array
     {
         $result = self::accept($fields['code']);
         if (! $result['ok']) {
-            return ['ok' => false, 'reason' => $result['reason'], 'status' => 'invalid'];
+            return ['ok' => false, 'reason' => $result['reason'], 'status' => 'invalid', 'field' => 'code'];
         }
 
         $title = Container::trim($fields['title']);
         if ($title === '') {
-            return ['ok' => false, 'reason' => 'Give it a title so people know what it is.', 'status' => 'invalid'];
+            return ['ok' => false, 'reason' => 'Give it a title so people know what it is.', 'status' => 'invalid', 'field' => 'title'];
         }
 
         $tags = [];
@@ -174,7 +176,7 @@ final class Publisher
             // 53400 is the rate limit trigger's errcode, passed through by PostgREST.
             $status = $e->errorCode === '53400' ? 'rate_limited' : 'storage_error';
 
-            return ['ok' => false, 'reason' => 'Could not publish it: '.$e->getMessage(), 'status' => $status];
+            return ['ok' => false, 'reason' => 'Could not publish it: '.$e->getMessage(), 'status' => $status, 'field' => null];
         }
 
         return ['ok' => true, 'item' => $item];
