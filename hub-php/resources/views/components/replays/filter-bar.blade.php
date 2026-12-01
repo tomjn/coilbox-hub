@@ -54,7 +54,7 @@
         </div>
     @endif
 
-    <input type="search" name="player" value="{{ $filters['player'] ?? '' }}" placeholder="Player name..." aria-label="Player name" aria-keyshortcuts="/" class="{{ $control }} min-w-0 sm:w-auto sm:flex-1" data-search-shortcut>
+    <input type="search" name="player" value="{{ $filters['player'] ?? '' }}" placeholder="Player name..." aria-label="Player name" aria-keyshortcuts="/" class="{{ $control }} min-w-0 sm:w-auto sm:min-w-44 sm:flex-1" data-search-shortcut>
 
     @php
         $selects = [
