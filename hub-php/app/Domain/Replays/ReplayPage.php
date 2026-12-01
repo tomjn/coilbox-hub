@@ -2,6 +2,7 @@
 
 namespace App\Domain\Replays;
 
+use App\Domain\Games\Cached;
 use App\Domain\Replays\Stream\ChatMessage;
 use App\Domain\Replays\Stream\Event;
 use App\Domain\Replays\Stream\Stream;
@@ -341,7 +342,7 @@ final class ReplayPage
      * The summary's units by unit def id, each with the name to show and its
      * cost. A unit with neither cost is not priced.
      *
-     * @return array<int, array{label: string, metal: float, energy: float, priced: bool, category: ?string}>
+     * @return array<int, array{label: string, name: ?string, metal: float, energy: float, priced: bool, category: ?string}>
      */
     private static function units(?string $game, array $units): array
     {
@@ -353,6 +354,7 @@ final class ReplayPage
             $energy = (float) ($u['energy'] ?? 0);
             $out[(int) $u['unit_def_id']] = [
                 'label' => $u['display_name'] ?? $full[$u['name']] ?? $u['name'],
+                'name' => $u['name'] ?? null,
                 'metal' => $metal, 'energy' => $energy, 'priced' => $metal > 0 || $energy > 0,
                 'category' => $u['category'] ?? null,
             ];
@@ -363,14 +365,15 @@ final class ReplayPage
 
     /**
      * Each team's build orders, with repeats of one unit folded into one entry
-     * as `collapseOrders` folds them.
+     * as `collapseOrders` folds them. Teams come by side, as the roster lists
+     * them.
      *
      * @return list<array{team: int, name: string, colour: ?string, orders: list<array{frame: int, unit_def_id: int}>}>
      */
     private static function builds($teams, callable $teamName): array
     {
         $out = [];
-        foreach ($teams as $team) {
+        foreach ($teams->sortBy([['ally_team', 'asc'], ['team', 'asc']]) as $team) {
             $orders = json_decode((string) $team->build_orders, true) ?: [];
             if ($orders === []) {
                 continue;
@@ -382,12 +385,46 @@ final class ReplayPage
     }
 
     /**
+     * The buildpic address for each unit in the build orders, by unit name,
+     * from the game's catalogue. A unit with no buildpic is left out, and so
+     * is every unit when the game has no page.
+     *
+     * @param  array<string, mixed>  $replay  as {@see load()} gives it
+     * @return array<string, string>
+     */
+    public static function buildpics(array $replay): array
+    {
+        if ($replay['game_shortname'] === null) {
+            return [];
+        }
+        $ids = [];
+        foreach ($replay['builds'] as $build) {
+            foreach ($build['orders'] as $order) {
+                $ids[(int) $order['unit_def_id']] = true;
+            }
+        }
+        $names = array_values(array_unique(array_filter(array_map(fn ($id) => $replay['units'][$id]['name'] ?? null, array_keys($ids)))));
+        sort($names);
+        if ($names === []) {
+            return [];
+        }
+        $urls = [];
+        foreach (Cached::treeUnitPictures($replay['game_shortname'], $names) as $name => $picture) {
+            if (($picture['from'] ?? 'placeholder') !== 'placeholder' && isset($picture['url'])) {
+                $urls[$name] = $picture['url'];
+            }
+        }
+
+        return $urls;
+    }
+
+    /**
      * Orders up to a minute of match time, folded into entries, with what they
      * cost by kind of unit (`ReplayOpeningSplit`). Null minutes is every order.
      *
      * @param  list<array{frame: int, unit_def_id: int}>  $orders
-     * @param  array<int, array{label: string, metal: float, energy: float, priced: bool, category: ?string}>  $units
-     * @return array{entries: list<array{time: string, label: string, count: int}>, metal: float, energy: float, unpriced: int, split: array<string, array{metal: float, energy: float}>}
+     * @param  array<int, array{label: string, name: ?string, metal: float, energy: float, priced: bool, category: ?string}>  $units
+     * @return array{entries: list<array{time: string, label: string, name: ?string, count: int}>, metal: float, energy: float, unpriced: int, split: array<string, array{metal: float, energy: float}>}
      */
     public static function opening(array $orders, array $units, ?float $minutes): array
     {
@@ -396,7 +433,8 @@ final class ReplayPage
             $orders = array_values(array_filter($orders, fn ($o) => $o['frame'] <= $last));
         }
         $entries = array_map(fn ($e) => [
-            'time' => self::time($e['frame']), 'label' => $units[$e['unit_def_id']]['label'] ?? 'Unit '.$e['unit_def_id'], 'count' => $e['count'],
+            'time' => self::time($e['frame']), 'label' => $units[$e['unit_def_id']]['label'] ?? 'Unit '.$e['unit_def_id'],
+            'name' => $units[$e['unit_def_id']]['name'] ?? null, 'count' => $e['count'],
         ], self::folded($orders));
         $split = array_fill_keys(['economy', 'defence', 'offence', 'other', 'unclassified'], ['metal' => 0.0, 'energy' => 0.0]);
         $metal = $energy = 0.0;
@@ -446,9 +484,11 @@ final class ReplayPage
 
     /**
      * Events and chat in match order, as `ReplayEventList` lists them. Chat a
-     * moderator hid is left out, and private messages were never kept.
+     * moderator hid is left out, and private messages were never kept. The
+     * game over's winner is in `result`, apart from its text, so the page can
+     * hide it until the visitor asks.
      *
-     * @return list<array{frame: int, time: string, kind: string, text: string, seq: ?int}>
+     * @return list<array{frame: int, time: string, kind: string, text: string, result: ?string, seq: ?int}>
      */
     private static function timeline(string $gameId, array $events, $seats, callable $teamName): array
     {
@@ -476,11 +516,12 @@ final class ReplayPage
                 Event::RESIGN => $name.' resigned',
                 Event::GIVE_AWAY => $name.' gave units to '.$teamName((int) ($e['data']['to_team'] ?? -1)),
                 Event::TEAM_DIED => $teamName((int) ($e['data']['team'] ?? -1)).' died',
-                Event::GAME_OVER => 'Game over. '.self::result($e['data']['winning_ally_teams'] ?? []),
+                Event::GAME_OVER => 'Game over.',
                 default => null,
             };
             if ($text !== null) {
-                $rows[] = ['frame' => (int) $e['frame'], 'order' => [0, $i], 'kind' => 'Player', 'text' => $text, 'seq' => null];
+                $result = $e['type'] === Event::GAME_OVER ? self::result($e['data']['winning_ally_teams'] ?? []) : null;
+                $rows[] = ['frame' => (int) $e['frame'], 'order' => [0, $i], 'kind' => 'Player', 'text' => $text, 'result' => $result, 'seq' => null];
             }
         }
         $chat = DB::table('replay_chat')->where('game_id', $gameId)->whereNull('hidden_at')->orderBy('seq')->get();
@@ -488,11 +529,11 @@ final class ReplayPage
             $to = match ($m->audience) {
                 ChatMessage::ALLIES => ' to allies', ChatMessage::SPECTATORS => ' to spectators', default => '',
             };
-            $rows[] = ['frame' => (int) $m->frame, 'order' => [1, (int) $m->seq], 'kind' => 'Chat', 'text' => ($m->name !== '' ? $m->name : 'Player '.$m->player).$to.': '.$m->text, 'seq' => (int) $m->seq];
+            $rows[] = ['frame' => (int) $m->frame, 'order' => [1, (int) $m->seq], 'kind' => 'Chat', 'text' => ($m->name !== '' ? $m->name : 'Player '.$m->player).$to.': '.$m->text, 'result' => null, 'seq' => (int) $m->seq];
         }
         usort($rows, fn ($a, $b) => [$a['frame'], $a['order']] <=> [$b['frame'], $b['order']]);
 
-        return array_map(fn ($r) => ['frame' => $r['frame'], 'time' => self::time($r['frame']), 'kind' => $r['kind'], 'text' => $r['text'], 'seq' => $r['seq']], $rows);
+        return array_map(fn ($r) => ['frame' => $r['frame'], 'time' => self::time($r['frame']), 'kind' => $r['kind'], 'text' => $r['text'], 'result' => $r['result'], 'seq' => $r['seq']], $rows);
     }
 
     /**

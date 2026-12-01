@@ -112,6 +112,9 @@ class ReplayModerationTest extends ModerationTestCase
 
         $this->moderator()->get('/moderation')->assertOk()
             ->assertSee('Replay on Tangerine_Remake 1.0')->assertSee('I played in this and want it taken down')->assertSee('Remove the replay');
+        // On the replay's page, removing asks once more, as it cannot be undone.
+        $this->moderator()->get('/replays/'.self::BAR)->assertOk()
+            ->assertSeeInOrder(['Remove the replay</summary>', 'Why it is coming down', 'It cannot be undone.', 'Yes, remove the replay'], false);
     }
 
     public function test_a_moderator_removes_a_reported_replay_and_its_files_are_listed_as_removed(): void

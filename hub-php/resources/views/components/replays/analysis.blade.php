@@ -10,7 +10,6 @@
 @use('App\Domain\Replays\ReplayPage')
 @php
     $muted = 'text-neutral-400';
-    $focus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400';
     $living = $analysis['living'];
     $labels = ['economy' => 'Economy', 'defence' => 'Defence', 'offence' => 'Offence', 'other' => 'Builders, factories, sensors and transports', 'unclassified' => 'Unclassified'];
     // `SPLIT_COLOURS.dark`.
@@ -43,7 +42,7 @@
             <nav aria-label="Cost in">
                 <ul class="flex gap-1 rounded-lg bg-neutral-900 p-1 text-xs">
                     @foreach (['metal' => 'Metal', 'energy' => 'Energy'] as $key => $label)
-                        <li><a href="{{ $valueHref($key) }}" @if ($value === $key) aria-current="true" @endif class="block rounded-md px-2.5 py-1 transition-colors {{ $focus }} {{ $value === $key ? 'bg-neutral-700 text-white' : $muted.' hover:text-neutral-100 active:text-neutral-100' }}">{{ $label }}</a></li>
+                        <li><a href="{{ $valueHref($key) }}" @if ($value === $key) aria-current="true" @endif class="block rounded-md px-2.5 py-1 transition-colors {{ $value === $key ? 'bg-neutral-700 text-white' : $muted.' hover:text-neutral-100 active:text-neutral-100' }}">{{ $label }}</a></li>
                     @endforeach
                 </ul>
             </nav>
