@@ -17,10 +17,10 @@ use Illuminate\Support\Facades\DB;
  */
 final class LobbyServerPages
 {
-    /** The wire protocols Coilbox speaks, by the names its server list uses. */
-    public const PROTOCOLS = ['tasserver' => 'TASServer (the Spring lobby protocol)', 'tachyon' => 'Tachyon', 'zerok' => 'Zero-K'];
+    /** The wire protocols Coilbox speaks, by the names its server list uses. The stored `tasserver` is shown as Uberserver. */
+    public const PROTOCOLS = ['tasserver' => 'Uberserver', 'tachyon' => 'Tachyon', 'zerok' => 'Zero-K'];
 
-    /** How a connection is encrypted. TASServer servers start TLS in two ways that do not work with each other. */
+    /** How a connection is encrypted. Uberserver servers start TLS in two ways that do not work with each other. */
     public const TLS = ['none' => 'No TLS', 'stls' => 'TLS, started with STLS on a plain connection', 'direct' => 'TLS from the start of the connection'];
 
     public const PICTURES = ['icon', 'banner'];
@@ -59,7 +59,10 @@ final class LobbyServerPages
             // For the page's edit and ownership controls (#809).
             'owner_user_id' => $row->owner_user_id,
             'addresses' => DB::table('lobby_server_address')->where('lobby_server_id', $row->id)->orderBy('host')->orderBy('port')->get()
-                ->map(fn ($a) => ['host' => (string) $a->host, 'port' => (int) $a->port])->all(),
+                ->map(fn ($a) => [
+                    'host' => (string) $a->host, 'port' => (int) $a->port,
+                    'protocol' => self::PROTOCOLS[$a->protocol] ?? null, 'tls' => self::TLS[$a->tls] ?? null, 'self_signed' => (bool) $a->self_signed,
+                ])->all(),
             // Not the rows below, which stop at the most played.
             'map_replays' => self::replays([$row->id])->whereNotNull('r.map')->count(),
             'maps' => $maps->map(fn ($m) => [
@@ -171,8 +174,6 @@ final class LobbyServerPages
                 'description' => $s->description,
                 'website' => $s->website,
                 'discord' => $s->discord,
-                'protocol' => self::PROTOCOLS[$s->protocol] ?? null,
-                'tls' => self::TLS[$s->tls] ?? null,
                 'listed' => (bool) $s->listed,
                 'icon' => self::pictureUrl($s, 'icon'),
                 'banner' => self::pictureUrl($s, 'banner'),

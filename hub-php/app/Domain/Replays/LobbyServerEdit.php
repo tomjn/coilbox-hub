@@ -10,8 +10,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Editing what a lobby server's page shows (#808). The address name and the
- * addresses are changed on the list, through {@see LobbyServers}.
+ * Editing what a lobby server's page shows (#808). The address name, the
+ * addresses and how to connect to each are changed on the list, through
+ * {@see LobbyServers}.
  *
  * The icon and banner are kept as game art and widget images are: in the
  * staging store on the droplet's disk, at a fixed path each upload replaces,
@@ -35,19 +36,10 @@ final class LobbyServerEdit
     private const BRANDING = ['label', 'description', 'website', 'discord'];
 
     /**
-     * A moderator's save: every text field, and whether the server is listed and its certificate self-signed.
-     *
-     * @param  array<string, mixed>  $input
-     * @return array{ok: bool, message: string}
-     */
-    public static function save(int $id, array $input): array
-    {
-        return self::write($id, $input, [...self::BRANDING, 'protocol', 'tls'], ['listed', 'self_signed']);
-    }
-
-    /**
-     * An owner's save: the name, description, links and whether the server is
-     * listed. Anything else in the input is ignored.
+     * A moderator's or an owner's save: the name, description, links and
+     * whether the server is listed. Anything else in the input is ignored.
+     * Protocol, TLS and the self-signed setting are kept for each address, and
+     * moderators change them through {@see LobbyServers::setConnection()} (#835).
      *
      * @param  array<string, mixed>  $input
      * @return array{ok: bool, message: string}
@@ -84,12 +76,6 @@ final class LobbyServerEdit
         }
         if ($values['discord'] !== '' && ! self::address($values['discord'], ['https'], self::DISCORD_HOSTS)) {
             return self::no('Give the Discord link as an invite address starting https://discord.gg/ or https://discord.com/.');
-        }
-        if (($values['protocol'] ?? '') !== '' && ! isset(LobbyServerPages::PROTOCOLS[$values['protocol']])) {
-            return self::no('Pick a protocol from the list.');
-        }
-        if (($values['tls'] ?? '') !== '' && ! isset(LobbyServerPages::TLS[$values['tls']])) {
-            return self::no('Pick a TLS setting from the list.');
         }
         if (DB::table('lobby_server')->where('id', $id)->doesntExist()) {
             return self::no(self::GONE);

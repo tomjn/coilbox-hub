@@ -173,7 +173,7 @@
         <p class="text-neutral-300">
             Returns the lobby servers on the <a class="underline underline-offset-2" href="/servers">servers page</a>, ordered by
             name. It takes no parameters and is not paged. A server the hub does not list is left out. Protocol, TLS and the
-            certificate setting are kept once for each server, so every address of a server has the same values.
+            certificate setting belong to each address, so one server's addresses can differ.
         </p>
         <x-developers.code label="Example request">curl {{ $origin }}/api/v1/lobby-servers</x-developers.code>
         <x-developers.sub>Response</x-developers.sub>
@@ -192,7 +192,7 @@
             <x-developers.field name="servers[].addresses" type="array">Where to connect, ordered by host and then port. It can be empty, and no address is marked as the main one.</x-developers.field>
             <x-developers.field name="servers[].addresses[].host" type="string">A host name in lower case.</x-developers.field>
             <x-developers.field name="servers[].addresses[].port" type="number">The port, from 1 to 65535.</x-developers.field>
-            <x-developers.field name="servers[].addresses[].protocol" type="string or null">One of {{ $protocols }}. Null when the hub has not been told.</x-developers.field>
+            <x-developers.field name="servers[].addresses[].protocol" type="string or null">One of {{ $protocols }}. The hub's pages call <x-developers.inline>tasserver</x-developers.inline> Uberserver. Null when the hub has not been told.</x-developers.field>
             <x-developers.field name="servers[].addresses[].tls" type="string or null"><x-developers.inline>none</x-developers.inline> for no TLS, <x-developers.inline>stls</x-developers.inline> for TLS started with STLS on a plain connection, or <x-developers.inline>direct</x-developers.inline> for TLS from the start of the connection. Null when the hub has not been told.</x-developers.field>
             <x-developers.field name="servers[].addresses[].self_signed" type="boolean">True when the server's TLS certificate is self-signed, so a client has to accept it without a certificate authority's check.</x-developers.field>
             <x-developers.field name="servers[].games" type="array">The games in the replays the hub lists from this server, most replays first. Empty when there are none.</x-developers.field>

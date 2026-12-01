@@ -16,7 +16,7 @@
     <x-ui.art-backdrop drawing="archives" :strength="0.08" />
     <x-moderation.nav current="lobbyServers" />
     <div class="relative z-10 {{ Ui::PAGE_READING }} flex flex-col gap-6 py-12">
-        <x-ui.page-header title="Lobby servers">The hub tells players apart by lobby server and account number, not by name, because the same number on two servers is two different people. A replay does not say which server it was played on, so Coilbox and autohosts send the host and port they were connected to. A replay belongs to the server that has that address. One server can have several addresses.</x-ui.page-header>
+        <x-ui.page-header title="Lobby servers">The hub tells players apart by lobby server and account number, not by name, because the same number on two servers is two different people. A replay does not say which server it was played on, so Coilbox and autohosts send the host and port they were connected to. A replay belongs to the server that has that address. One server can have several addresses, each with its own protocol and TLS, as Beyond All Reason has a plain Uberserver address and a Tachyon one with TLS.</x-ui.page-header>
 
         @if ($state)
             <x-moderation.notice :state="$state" />
@@ -89,18 +89,28 @@
                                 <button type="submit" class="{{ Ui::button() }}">Set the address name</button>
                             </form>
                             <p id="slug-help-{{ $s['id'] }}" class="text-neutral-400">1 to 40 lower case letters, digits and single hyphens. {{ $s['slug'] === null ? 'Player pages on this server need an address name. So does the server\'s own page, which is missing until then.' : 'Player pages on this server use it in their addresses, as does the server\'s own page. Changing it changes those addresses.' }}</p>
-                            <ul class="flex flex-col gap-2">
+                            <ul class="flex flex-col gap-3">
                                 @foreach ($s['addresses'] as $a)
-                                    <li class="flex flex-wrap items-center justify-between gap-3">
-                                        <span><span class="break-all font-mono text-neutral-200">{{ $a['host'] }}:{{ $a['port'] }}</span> <span class="text-neutral-400">{{ $replays($a['replays']) }}</span></span>
-                                        <x-moderation.confirm label="Remove" :name="$a['host'].':'.$a['port']" size="sm">
-                                            <p>{{ $a['replays'] === 0 ? 'No replay was sent with this address.' : 'The '.$replays($a['replays']).' sent with it keep the address, but belong to no server until one has it again.' }}</p>
-                                            <form method="post" action="/moderation/lobby-servers/addresses/remove">
-                                                @csrf
-                                                <input type="hidden" name="id" value="{{ $a['id'] }}">
-                                                <button type="submit" class="{{ Ui::button('destructive') }}">Remove {{ $a['host'] }}:{{ $a['port'] }}</button>
-                                            </form>
-                                        </x-moderation.confirm>
+                                    <li class="flex flex-col gap-2 border-t border-neutral-900 pt-3 first:border-t-0 first:pt-0">
+                                        <div class="flex flex-wrap items-center justify-between gap-3">
+                                            <span><span class="break-all font-mono text-neutral-200">{{ $a['host'] }}:{{ $a['port'] }}</span> <span class="text-neutral-400">{{ $replays($a['replays']) }}</span></span>
+                                            <x-moderation.confirm label="Remove" :name="$a['host'].':'.$a['port']" size="sm">
+                                                <p>{{ $a['replays'] === 0 ? 'No replay was sent with this address.' : 'The '.$replays($a['replays']).' sent with it keep the address, but belong to no server until one has it again.' }}</p>
+                                                <form method="post" action="/moderation/lobby-servers/addresses/remove">
+                                                    @csrf
+                                                    <input type="hidden" name="id" value="{{ $a['id'] }}">
+                                                    <button type="submit" class="{{ Ui::button('destructive') }}">Remove {{ $a['host'] }}:{{ $a['port'] }}</button>
+                                                </form>
+                                            </x-moderation.confirm>
+                                        </div>
+                                        <form method="post" action="/moderation/lobby-servers/addresses/connection" class="flex flex-wrap items-end gap-3">
+                                            @csrf
+                                            <input type="hidden" name="id" value="{{ $a['id'] }}">
+                                            <div class="min-w-0 flex-1 basis-full sm:basis-0">
+                                                <x-moderation.lobby-connection :for="$a['host'].':'.$a['port']" :protocol="$a['protocol']" :tls="$a['tls']" :self-signed="$a['self_signed']" />
+                                            </div>
+                                            <button type="submit" class="{{ Ui::button() }}">Save<span class="sr-only"> how to connect to {{ $a['host'] }}:{{ $a['port'] }}</span></button>
+                                        </form>
                                     </li>
                                 @endforeach
                             </ul>
@@ -113,6 +123,7 @@
                                 <label class="w-24"><span class="sr-only">Port for {{ $s['label'] }}</span>
                                     <input name="port" inputmode="numeric" placeholder="Port" class="{{ Ui::FIELD }}">
                                 </label>
+                                <div class="basis-full text-sm"><x-moderation.lobby-connection :for="'the new address of '.$s['label']" /></div>
                                 <button type="submit" class="{{ Ui::button() }}">Add an address</button>
                             </form>
                             <x-moderation.confirm label="Remove server" :name="$s['label']" size="sm">
@@ -149,6 +160,7 @@
                                             <option value="{{ $s['id'] }}">{{ $s['label'] }}</option>
                                         @endforeach
                                     </select>
+                                    <div class="basis-full text-sm"><x-moderation.lobby-connection :for="$u['host'].':'.$u['port']" /></div>
                                     <button type="submit" class="{{ Ui::button() }}">Add to that server</button>
                                 </form>
                             @endif
@@ -158,6 +170,7 @@
                                 <input type="hidden" name="port" value="{{ $u['port'] }}">
                                 <label class="sr-only" for="unknown-label-{{ $i }}">New server name for {{ $u['host'] }}:{{ $u['port'] }}</label>
                                 <input id="unknown-label-{{ $i }}" name="label" maxlength="{{ LobbyServers::LABEL_MAX }}" placeholder="New server name" class="{{ Ui::FIELD }} w-auto min-w-0 flex-1 basis-48">
+                                <div class="basis-full text-sm"><x-moderation.lobby-connection :for="'the new server at '.$u['host'].':'.$u['port']" /></div>
                                 <button type="submit" class="{{ Ui::button() }}">Make a server</button>
                             </form>
                         </li>
@@ -184,6 +197,11 @@
                         <input name="port" inputmode="numeric" value="{{ old('port', '8200') }}" @if ($problem('port')) aria-invalid="true" aria-describedby="add-error-port" @endif class="{{ Ui::FIELD }}">
                         @if ($problem('port')) <span id="add-error-port" class="{{ $wrong }}">{{ $problem('port') }}</span> @endif
                     </label>
+                </div>
+                <div class="text-sm">
+                    <x-moderation.lobby-connection for="the new server" :protocol="old('protocol')" :tls="old('tls')" :self-signed="(bool) old('self_signed')" />
+                    @if ($problem('protocol')) <span class="{{ $wrong }}">{{ $problem('protocol') }}</span> @endif
+                    @if ($problem('tls')) <span class="{{ $wrong }}">{{ $problem('tls') }}</span> @endif
                 </div>
                 <label class="flex flex-col gap-1 text-sm text-neutral-300">Address name, optional
                     <input name="slug" maxlength="40" value="{{ old('slug') }}" placeholder="bar" aria-describedby="add-slug-help{{ $problem('slug') ? ' add-error-slug' : '' }}" @if ($problem('slug')) aria-invalid="true" @endif class="{{ Ui::FIELD }} font-mono">

@@ -121,7 +121,7 @@ final class LobbyServers
     /**
      * Every server with its addresses and how many replays each address holds.
      *
-     * @return list<array{id: int, label: string, slug: ?string, listed: bool, created_at: string, addresses: list<array{id: int, host: string, port: int, replays: int}>}>
+     * @return list<array{id: int, label: string, slug: ?string, listed: bool, created_at: string, addresses: list<array{id: int, host: string, port: int, protocol: ?string, tls: ?string, self_signed: bool, replays: int}>}>
      */
     public static function all(): array
     {
@@ -136,6 +136,7 @@ final class LobbyServers
             'created_at' => (string) $s->created_at,
             'addresses' => ($addresses[$s->id] ?? collect())->map(fn ($a) => [
                 'id' => (int) $a->id, 'host' => (string) $a->host, 'port' => (int) $a->port,
+                'protocol' => $a->protocol, 'tls' => $a->tls, 'self_signed' => (bool) $a->self_signed,
                 'replays' => $counts[$a->host.':'.$a->port] ?? 0,
             ])->values()->all(),
         ])->all();
@@ -202,7 +203,9 @@ final class LobbyServers
      * server without one. A slug given by a moderator that another server has
      * is refused, not changed.
      *
-     * @param  array{label?: string, host?: string, port?: int, slug?: string}  $input
+     * The address also takes `protocol`, `tls` and `self_signed`, as {@see connection} reads them.
+     *
+     * @param  array{label?: string, host?: string, port?: int, slug?: string, protocol?: ?string, tls?: ?string, self_signed?: mixed}  $input
      * @return array{errors: array<string, string>, slug: ?string} what is wrong by field name, and the address name the server got
      */
     public static function add(array $input, string $by): array
@@ -212,7 +215,8 @@ final class LobbyServers
         $port = $input['port'] ?? 0;
         $slug = isset($input['slug']) ? strtolower(trim($input['slug'])) : null;
 
-        $errors = array_filter([
+        $connection = self::connection($input);
+        $errors = $connection['errors'] + array_filter([
             'label' => $label === '' || mb_strlen($label) > self::LABEL_MAX ? self::badLabel() : null,
             'host' => self::address($host, 1) === null ? 'Give a host name, such as server4.beyondallreason.info.' : null,
             'port' => $port < 1 || $port > 65535 ? 'Give a port from 1 to 65535.' : null,
@@ -223,7 +227,7 @@ final class LobbyServers
         }
         $address = self::address($host, $port);
 
-        return DB::transaction(function () use ($label, $address, $by, $slug) {
+        return DB::transaction(function () use ($label, $address, $by, $slug, $connection) {
             $errors = [];
             if (self::taken($address)) {
                 $errors['host'] = self::takenMessage($address);
@@ -237,7 +241,7 @@ final class LobbyServers
                 return ['errors' => $errors, 'slug' => null];
             }
             $id = DB::table('lobby_server')->insertGetId(['label' => $label, 'slug' => $slug, 'created_by' => $by, 'created_at' => Values::now()]);
-            DB::table('lobby_server_address')->insert(['lobby_server_id' => $id, ...$address]);
+            DB::table('lobby_server_address')->insert(['lobby_server_id' => $id, ...$address, ...$connection['values']]);
             self::resettle($address);
             Players::refreshAddress($address['host'], $address['port']);
 
@@ -328,27 +332,81 @@ final class LobbyServers
         });
     }
 
-    /** @return string|null what is wrong, or null when the address was added */
-    public static function addAddress(int $serverId, string $host, int $port): ?string
+    /**
+     * @param  array{protocol?: ?string, tls?: ?string, self_signed?: mixed}  $settings  as {@see connection} reads them
+     * @return string|null what is wrong, or null when the address was added
+     */
+    public static function addAddress(int $serverId, string $host, int $port, array $settings = []): ?string
     {
         $address = self::address($host, $port);
         if ($address === null) {
             return self::badAddress();
         }
+        $connection = self::connection($settings);
+        if ($connection['errors'] !== []) {
+            return reset($connection['errors']);
+        }
 
-        return DB::transaction(function () use ($serverId, $address) {
+        return DB::transaction(function () use ($serverId, $address, $connection) {
             if (DB::table('lobby_server')->where('id', $serverId)->doesntExist()) {
                 return 'That server is not in the list.';
             }
             if (self::taken($address)) {
                 return self::takenMessage($address);
             }
-            DB::table('lobby_server_address')->insert(['lobby_server_id' => $serverId, ...$address]);
+            DB::table('lobby_server_address')->insert(['lobby_server_id' => $serverId, ...$address, ...$connection['values']]);
             self::resettle($address);
             Players::refreshAddress($address['host'], $address['port']);
 
             return null;
         });
+    }
+
+    /**
+     * Sets how to connect to one address: its protocol, its TLS and whether
+     * its certificate is self-signed (#835).
+     *
+     * @param  array{protocol?: ?string, tls?: ?string, self_signed?: mixed}  $settings  as {@see connection} reads them
+     * @return string|null what is wrong, or null when they were set
+     */
+    public static function setConnection(int $addressId, array $settings): ?string
+    {
+        $connection = self::connection($settings);
+        if ($connection['errors'] !== []) {
+            return reset($connection['errors']);
+        }
+
+        if (DB::table('lobby_server_address')->where('id', $addressId)->doesntExist()) {
+            return 'That address is not in the list.';
+        }
+        DB::table('lobby_server_address')->where('id', $addressId)->update($connection['values']);
+
+        return null;
+    }
+
+    /**
+     * An address's connection settings from a form or request. Blank or missing
+     * protocol and TLS are null, which the pages call "not given".
+     *
+     * @param  array<string, mixed>  $input
+     * @return array{values: array{protocol: ?string, tls: ?string, self_signed: bool}, errors: array<string, string>}
+     */
+    private static function connection(array $input): array
+    {
+        $values = [];
+        $errors = [];
+        foreach (['protocol' => [LobbyServerPages::PROTOCOLS, 'Pick a protocol from the list.'], 'tls' => [LobbyServerPages::TLS, 'Pick a TLS setting from the list.']] as $field => [$options, $message]) {
+            $value = $input[$field] ?? null;
+            if ($value !== null && ! is_string($value)) {
+                $errors[$field] = $message;
+            } elseif ($value !== null && trim($value) !== '' && ! isset($options[trim($value)])) {
+                $errors[$field] = $message;
+            }
+            $values[$field] = is_string($value) && trim($value) !== '' ? trim($value) : null;
+        }
+        $values['self_signed'] = (bool) ($input['self_signed'] ?? false);
+
+        return ['values' => $values, 'errors' => $errors];
     }
 
     /** False when there was no such address. */
