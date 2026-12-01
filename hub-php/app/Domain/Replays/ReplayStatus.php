@@ -80,6 +80,7 @@ final class ReplayStatus
             'url' => $state === 'listed' ? Site::absolute(ReplayUploads::pagePath($gameId)) : null,
             'reserved_until' => $reservedUntil,
             'refusal' => $refusal,
+            'lobby' => $state === 'listed' ? LobbyServers::addressOf($gameId) : null,
         ]]];
     }
 }

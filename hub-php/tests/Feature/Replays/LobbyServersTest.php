@@ -194,6 +194,62 @@ class LobbyServersTest extends ModerationTestCase
         $this->assertSame(1, DB::table('replay_sender')->count());
     }
 
+    private function ask(string $token = 'alice'): TestResponse
+    {
+        return $this->call('GET', '/api/v1/replays/'.self::GAME_ID.'/uploads/status', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$token]);
+    }
+
+    public function test_a_listed_replay_with_a_settled_server_says_where_it_was_played_in_its_status_and_its_resend(): void
+    {
+        $this->bar(self::S4);
+        $this->send('alice', ['lobby_host' => self::S4, 'lobby_port' => 8200])->assertCreated();
+        $this->listed();
+
+        $this->ask()->assertOk()->assertJsonPath('replay.state', 'listed')
+            ->assertJsonPath('replay.lobby', ['host' => self::S4, 'port' => 8200]);
+        $this->send('bob')->assertOk()->assertJsonPath('replay.lobby', ['host' => self::S4, 'port' => 8200]);
+    }
+
+    public function test_a_listed_replay_with_no_server_has_a_null_lobby(): void
+    {
+        $this->bar(self::S4);
+        $this->send('alice')->assertCreated();
+        $this->listed();
+
+        $this->ask()->assertOk()->assertJsonPath('replay.state', 'listed')->assertJsonPath('replay.lobby', null);
+        $this->send('bob')->assertOk()->assertJsonPath('replay.lobby', null);
+    }
+
+    public function test_a_listed_replay_on_an_address_no_server_holds_has_a_null_lobby(): void
+    {
+        $this->send('alice', ['lobby_host' => 'lobby.springfightclub.com', 'lobby_port' => 8200])->assertCreated();
+        $this->listed();
+
+        $this->ask()->assertOk()->assertJsonPath('replay.lobby', null);
+    }
+
+    public function test_a_replay_that_is_not_listed_has_a_null_lobby_even_with_a_server(): void
+    {
+        $this->bar(self::S4);
+        $this->send('alice', ['lobby_host' => self::S4, 'lobby_port' => 8200])->assertCreated();
+
+        $this->ask()->assertOk()->assertJsonPath('replay.state', 'uploading')->assertJsonPath('replay.lobby', null);
+        $this->arrived();
+        $this->ask()->assertOk()->assertJsonPath('replay.state', 'checking')->assertJsonPath('replay.lobby', null);
+        $this->send('bob')->assertOk()->assertJsonPath('replay.lobby', null);
+    }
+
+    public function test_a_guessed_server_counts_as_the_replay_s_server(): void
+    {
+        $this->assertNull(LobbyServers::create('Zero-K', 'zero-k.info', 8200, self::MODERATOR));
+        $this->send('alice')->assertCreated();
+        $this->listed();
+        DB::table('replay')->update(['game' => 'Zero-K']);
+        $this->assertSame(['zero-k.info', 8200], array_values(LobbyServers::guess(self::GAME_ID) ?? []));
+
+        $this->ask()->assertOk()->assertJsonPath('replay.lobby', ['host' => 'zero-k.info', 'port' => 8200]);
+    }
+
     public function test_a_listed_replay_sent_again_with_no_server_keeps_the_one_sent_before(): void
     {
         $this->bar(self::S4);

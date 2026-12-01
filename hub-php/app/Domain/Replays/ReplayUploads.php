@@ -132,6 +132,7 @@ final class ReplayUploads
                 'game_id' => $gameId,
                 'state' => $row->state,
                 'url' => $row->state === 'listed' ? Site::absolute(self::pagePath($gameId)) : null,
+                'lobby' => $row->state === 'listed' ? LobbyServers::addressOf($gameId) : null,
             ]]];
         }
 

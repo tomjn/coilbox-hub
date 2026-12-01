@@ -90,10 +90,10 @@ The token's kind is `replay`. The upload must start by `start_by`. If it has not
 `replay` is:
 
 ```json
-{ "game_id": "9f2c4b1ad07e5386c1f4a92b6e8d0375", "state": "checking", "url": null }
+{ "game_id": "9f2c4b1ad07e5386c1f4a92b6e8d0375", "state": "checking", "url": null, "lobby": null }
 ```
 
-`state` is `checking` while #663 checks the file, and `listed` once it passes. `url` is the replay's hub page once it is listed, and `null` until then.
+`state` is `checking` while #663 checks the file, and `listed` once it passes. `url` is the replay's hub page once it is listed, and `null` until then. `lobby` is [the replay's lobby server](#the-lobby-server-of-a-listed-replay).
 
 ## When the upload has finished
 
@@ -122,7 +122,8 @@ Coilbox sends nothing more. The mirror reports the file's hash to the hub, as it
       "reason": "summary_mismatch",
       "message": "What was sent about the match does not agree with the replay file.",
       "refused_at": 1794787900
-    }
+    },
+    "lobby": null
   }
 }
 ```
@@ -136,7 +137,13 @@ Coilbox sends nothing more. The mirror reports the file's hash to the hub, as it
 | `refused` | The check refused the replay, as `refusal` says. The game id can be sent again. | Show `refusal.message`. |
 | `removed` | A moderator took the replay down (#671). Only its senders see this. To anyone else the match is `not_sent`. | Tell the player it was removed, and do not send it again. |
 
-`url` is `null` unless `state` is `listed`. `reserved_until`, in Unix seconds, is `null` unless `state` is `uploading` or `lapsed`. `refusal` is `null` unless `state` is `refused`.
+`url` is `null` unless `state` is `listed`. `reserved_until`, in Unix seconds, is `null` unless `state` is `uploading` or `lapsed`. `refusal` is `null` unless `state` is `refused`. `lobby` is `null` unless `state` is `listed`.
+
+### The lobby server of a listed replay
+
+`lobby` is `{ "host": "server4.beyondallreason.info", "port": 8200 }` when the replay is listed and the hub has settled which lobby server it was played on, and `null` otherwise. Use it to link a player to `/players/lookup?host=&port=&account=`. The host is lower case with no trailing dot.
+
+It is `null` for a replay that is not listed, a replay whose senders named no server, one whose senders disagree, and one whose server the moderators' list does not hold. A server the hub guessed from the replay's game counts, because the hub's own replay page and player pages treat it as the replay's server. The answer can change after a listed replay is sent again, or when moderators change the list, so ask again rather than keeping it.
 
 While the hub holds the match for you, you get its current state. Otherwise your latest refusal for this game id comes before somebody else's listed copy.
 
