@@ -41,7 +41,10 @@ class OwnershipTest extends ModerationTestCase
         'map' => 'Map: Comet Catcher',
         'author' => 'Every map by beherith',
         'widget' => 'Widget: Unit stats',
+        'server' => 'Lobby server: Beyond All Reason',
     ];
+
+    private int $server;
 
     /** @var array<string, int> each kind's open request */
     private array $ids = [];
@@ -77,6 +80,9 @@ class OwnershipTest extends ModerationTestCase
             'owner_user_id' => self::OWNER, 'state' => 'listed', 'sha256' => str_repeat('ab', 32), 'size' => 100,
             'fetched_at' => self::AT, 'created_at' => self::AT, 'updated_at' => self::AT,
         ]);
+        $this->server = DB::table('lobby_server')->insertGetId([
+            'label' => 'Beyond All Reason', 'slug' => 'bar', 'created_by' => self::MODERATOR, 'created_at' => self::AT, 'owner_user_id' => self::OWNER,
+        ]);
         foreach ([self::OWNER => 'Old Owner', self::ASKER => 'Asker', self::STRANGER => 'Stranger', self::MODERATOR => 'Moddy'] as $id => $name) {
             DB::table('profile')->insert(['user_id' => $id, 'display_name' => $name, 'created_at' => self::AT, 'updated_at' => self::AT]);
         }
@@ -86,7 +92,7 @@ class OwnershipTest extends ModerationTestCase
             'factors' => [], 'email' => 'x@example.test', 'user_metadata' => [],
         ])]);
 
-        // One open request of each kind, a day apart, so the newest is the widget's.
+        // One open request of each kind, a day apart, so the newest is the lobby server's.
         $request = fn (string $state, string $day, string $note) => [
             'requested_by' => self::ASKER, 'requested_by_name' => 'Asker', 'note' => $note, 'state' => $state, 'created_at' => "2026-11-{$day} 10:00:00.000000",
         ];
@@ -95,6 +101,7 @@ class OwnershipTest extends ModerationTestCase
             'map' => DB::table('map_ownership_request')->insertGetId(['map_id' => self::MAP] + $request('open', '11', 'I made the map')),
             'author' => DB::table('map_ownership_request')->insertGetId(['author_key' => 'beherith'] + $request('open', '12', 'I am Beherith')),
             'widget' => DB::table('widget_ownership_request')->insertGetId(['widget_id' => self::WIDGET] + $request('open', '13', 'I wrote it')),
+            'server' => DB::table('lobby_server_ownership_request')->insertGetId(['lobby_server_id' => $this->server] + $request('open', '14', 'I run the server')),
         ];
     }
 
@@ -119,12 +126,13 @@ class OwnershipTest extends ModerationTestCase
             'map' => DB::table('map')->where('id', self::MAP)->value('owner_user_id'),
             'author' => DB::table('author_owner')->where('key', 'beherith')->value('user_id'),
             'widget' => DB::table('widget')->where('id', self::WIDGET)->value('owner_user_id'),
+            'server' => DB::table('lobby_server')->where('id', $this->server)->value('owner_user_id'),
         };
     }
 
     private function state(string $kind): string
     {
-        $table = ['game' => 'game_ownership_request', 'map' => 'map_ownership_request', 'author' => 'map_ownership_request', 'widget' => 'widget_ownership_request'][$kind];
+        $table = ['game' => 'game_ownership_request', 'map' => 'map_ownership_request', 'author' => 'map_ownership_request', 'widget' => 'widget_ownership_request', 'server' => 'lobby_server_ownership_request'][$kind];
 
         return (string) DB::table($table)->where('id', $this->ids[$kind])->value('state');
     }
@@ -149,8 +157,9 @@ class OwnershipTest extends ModerationTestCase
             ->assertSee('href="/map/comet-catcher"', false)
             ->assertSee('href="/maps?author=beherith"', false)
             ->assertSee('href="/widget/'.self::WIDGET.'"', false)
+            ->assertSee('href="/servers/bar"', false)
             ->assertSee('Asked by Asker')
-            ->assertSee(['I run the game', 'I made the map', 'I am Beherith', 'I wrote it'])
+            ->assertSee(['I run the game', 'I made the map', 'I am Beherith', 'I wrote it', 'I run the server'])
             ->assertSee('Owned by Old Owner.');
         $this->assertMatchesRegularExpression('#href="/moderation/ownership"\s+aria-current="page"#', $response->getContent());
         foreach ($this->ids as $kind => $id) {
@@ -229,7 +238,7 @@ class OwnershipTest extends ModerationTestCase
     {
         $html = $this->as(self::MODERATOR)->get('/moderation/ownership?kind=game')->assertOk()->getContent();
 
-        $this->assertMatchesRegularExpression('#>All <span[^>]*>4</span></a>#', $html);
+        $this->assertMatchesRegularExpression('#>All <span[^>]*>5</span></a>#', $html);
         foreach (OwnershipRequests::KINDS as $label) {
             $this->assertMatchesRegularExpression('#>'.$label.' <span[^>]*>1</span></a>#', $html);
         }
