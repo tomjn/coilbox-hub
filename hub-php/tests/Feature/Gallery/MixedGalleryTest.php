@@ -230,4 +230,54 @@ class MixedGalleryTest extends ModerationTestCase
         // A widget with no picture gets no empty link.
         $this->assertSame(1, substr_count($html, 'href="/widget/cccccccc-0000-4000-8000-000000000002"'));
     }
+
+    public function test_a_filtered_gallery_says_how_many_things_match(): void
+    {
+        $this->item('Lobster rush', '2026-11-01 10:00:00.000000');
+        $this->widget('Lobster counter', '2026-11-03 10:00:00.000000');
+        $this->widget('Clock', '2026-11-04 10:00:00.000000');
+
+        $this->get('/gallery?q=lobster')->assertOk()->assertSee('2 matches');
+        $this->get('/gallery')->assertOk()->assertDontSee('matches');
+    }
+
+    public function test_a_unit_tweak_project_and_a_widget_with_no_picture_show_their_kind_glyph(): void
+    {
+        $this->item('No AKs', '2026-11-01 10:00:00.000000', ['kind' => 'mod-project']);
+        $this->widget('Plain widget', '2026-11-02 10:00:00.000000');
+
+        $html = (string) $this->get('/gallery')->assertOk()->getContent();
+
+        // The empty art box of each card carries an icon, not nothing.
+        $this->assertSame(2, preg_match_all('#justify-center[^"]*bg-neutral-900"[^>]*>\s*<svg #', $html));
+    }
+
+    public function test_a_profile_shows_its_cards_under_the_accounts_name_now(): void
+    {
+        $this->item('Renamed plan', '2026-11-01 10:00:00.000000', ['author_name' => 'Old name']);
+
+        $this->followingRedirects()->get('/profile/'.self::AUTHOR)->assertOk()
+            ->assertSee('Renamed plan')
+            ->assertSee('>Owner</a>', false)
+            ->assertDontSee('Old name');
+    }
+
+    public function test_a_gallery_of_one_kind_is_named_after_it_and_its_cards_drop_the_kind_label(): void
+    {
+        $this->widget('Plain widget', '2026-11-02 10:00:00.000000');
+
+        $this->get('/gallery?kind=widget')->assertOk()
+            ->assertSee('<title>Widgets', false)
+            ->assertDontSee('absolute right-2 top-2', false);
+        $this->get('/gallery')->assertOk()->assertSee('absolute right-2 top-2', false);
+    }
+
+    public function test_a_challenge_gallery_names_each_mode_without_a_link_that_cannot_filter_by_it(): void
+    {
+        $this->item('Galaxy run', '2026-11-01 10:00:00.000000', ['kind' => 'challenge', 'mode' => 'conquest']);
+
+        $this->get('/gallery?kind=challenge')->assertOk()
+            ->assertSee('Conquest challenge</span>', false)
+            ->assertDontSee('class="absolute right-2 top-2 flex items-center gap-1.5 rounded border border-neutral-700 bg-black/80 px-2 py-1 text-sm text-neutral-200 transition-colors', false);
+    }
 }

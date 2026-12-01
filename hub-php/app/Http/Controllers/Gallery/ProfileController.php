@@ -21,7 +21,7 @@ class ProfileController extends Controller
             ?? (Supabase::readable() ? Author::idForName(Supabase::anon(), $id) : null);
         $contributions = $accountId !== null ? Contributions::cached($accountId) : null;
         if ($contributions === null) {
-            return response()->view('gallery.not-found', ['title' => 'Page not found'], 404);
+            abort(404);
         }
 
         // Temporary, because a name can change.

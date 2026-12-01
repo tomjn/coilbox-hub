@@ -8,9 +8,19 @@
     use App\Domain\Gallery\Previews;
     $shareUrl = $origin.'/i/'.$item['id'];
     $project = $item['kind'] === 'mod-project';
-    $link = 'hover:text-white active:text-white';
+    $link = App\Support\Ui::LINK;
     $dt = 'text-sm uppercase tracking-wide text-neutral-400';
     $minimap = $pictures['map'] !== null;
+    // What it is in one line under the title, such as "Preset for Beyond All Reason, on Comet Catcher".
+    // A project's game is only the build its author had (#419), so it is left out here.
+    $what = Labels::item($item['kind'], $item['mode'])
+        .($item['game_name'] && ! $project ? ' for '.$item['game_name'] : '')
+        .($item['map_name'] ? ($item['game_name'] && ! $project ? ',' : '').' on '.$item['map_name'] : '');
+    // A pack's preview can be one map picture, so this says how many maps it installs, counted as the preview counts them.
+    // Blueprints are left out because only the browser knows which of them the preview can draw.
+    if ($item['kind'] === 'setup-pack' && $packMaps !== []) {
+        $what .= ', with '.count($packMaps).' '.(count($packMaps) === 1 ? 'map' : 'maps');
+    }
 @endphp
 
 @push('head')
@@ -20,21 +30,25 @@
 @section('content')
 <main id="main-content" tabindex="-1" class="relative flex-1">
     <x-ui.art-backdrop :drawing="$art['drawing']" :strength="$art['strength']" />
-    <div class="relative z-10 mx-auto flex w-full max-w-3xl flex-col gap-8 px-6 py-12">
-        <div class="flex flex-col gap-3">
-            <a href="/gallery?kind={{ $item['kind'] }}" class="flex items-center gap-1.5 self-start rounded border border-neutral-800 px-2 py-1 text-sm text-neutral-300 transition-colors hover:border-neutral-600 active:border-neutral-500 hover:text-white active:text-white"><x-gallery.kind-icon :kind="$item['kind']" :mode="$item['mode']" class="w-3.5" />{{ Labels::item($item['kind'], $item['mode']) }}</a>
-            <h1 class="break-words text-3xl font-semibold tracking-tight">{{ $item['title'] }}</h1>
+    <div class="{{ App\Support\Ui::PAGE_READING }} relative z-10 flex flex-col gap-8 py-12">
+        @if (session('itemSaved'))
+            <p role="status" class="rounded-md border border-neutral-700 bg-card px-5 py-3 text-sm text-neutral-200">Your changes are saved.</p>
+        @endif
+        {{-- The kind crumb lands on the gallery showing only that kind. --}}
+        <x-ui.page-header :title="$item['title']" :crumbs="[['label' => 'Gallery', 'href' => '/gallery'], ['label' => Labels::kindPlural($item['kind']), 'href' => '/gallery?kind='.$item['kind']], ['label' => $item['title']]]">
+            <p class="text-neutral-300">{{ $what }}</p>
             @if ($item['description'])
-                <p class="whitespace-pre-wrap text-neutral-400">{{ $item['description'] }}</p>
+                <p class="mt-2 whitespace-pre-wrap">{{ $item['description'] }}</p>
             @endif
-            @if ($project)
-                {{-- A project's changes can run to two hundred rows, so these jump past them. --}}
-                <p class="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-                    <a href="#coilbox" class="py-1 text-neutral-300 underline underline-offset-4 hover:text-white active:text-white">Open it in Coilbox</a>
-                    @if ($commands !== null && ($commands['lines'] ?? []) !== [])
-                        <a href="#lobby" class="py-1 text-neutral-300 underline underline-offset-4 hover:text-white active:text-white">Autohost commands</a>
-                    @endif
-                </p>
+        </x-ui.page-header>
+
+        {{-- One compact action under the words, so the page says what this is before it asks for anything.
+             The help Coilbox shows when it does not open floats over the page, so nothing below it moves. --}}
+        <div class="-mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
+            <div class="relative [&_[data-import-help]]:absolute [&_[data-import-help]]:left-0 [&_[data-import-help]]:top-full [&_[data-import-help]]:z-20 [&_[data-import-help]]:mt-2 [&_[data-import-help]]:w-[min(20rem,calc(100vw-3rem))] [&_[data-import-help]]:shadow-lg"><x-ui.import-link :share-url="$shareUrl" variant="solid" /></div>
+            @if ($commands !== null && ($commands['lines'] ?? []) !== [])
+                {{-- A project's changes can run to two hundred rows, so this jumps past them. --}}
+                <a href="#lobby" class="{{ $link }} text-sm">Autohost commands</a>
             @endif
         </div>
 
@@ -52,19 +66,17 @@
             <x-gallery.item-preview :item="$item" :units="$pictures['units']" :names="$names" :roles="$roles" />
         @endif
 
-        {{-- Coilbox first: it applies every edit, the commands only what a lobby carries. --}}
-        <div @if ($commands !== null) class="relative left-1/2 grid w-[calc(100vw-3rem)] -translate-x-1/2 grid-cols-[repeat(auto-fit,minmax(min(100%,28rem),1fr))] items-start gap-8" @endif>
+        {{-- After the preview: the link to pass on, then for a project or preset the commands, one above the other. Coilbox first, because it applies every edit and the commands only what a lobby carries. --}}
+        <div class="flex max-w-3xl flex-col gap-6">
             <div id="coilbox" class="flex min-w-0 flex-col gap-4 rounded-md border border-neutral-800 bg-card p-5">
-                @if ($commands !== null)
-                    <div class="flex flex-col gap-1.5">
-                        <h2 class="text-lg font-semibold tracking-tight">Open it in Coilbox</h2>
-                        <p class="text-sm text-neutral-400">{{ $project ? 'Coilbox applies every edit, to any game it runs, and lets you change them.' : 'Coilbox sets the whole thing up, colours and factions included, and lets you change it.' }}</p>
-                    </div>
-                @endif
-                <x-ui.import-link :share-url="$shareUrl" variant="solid" />
                 <div class="flex flex-col gap-1.5">
-                    <span class="text-sm text-neutral-400">Or share this link. It opens in Coilbox and needs no account.</span>
-                    <code class="break-all rounded border border-neutral-800 bg-black px-3 py-2 text-sm text-neutral-400">{{ $shareUrl }}</code>
+                    <h2 class="text-lg font-semibold tracking-tight">Share it</h2>
+                    <p class="text-sm text-neutral-400">This link opens it in Coilbox and needs no account.{{ $commands === null ? '' : ($project ? ' Coilbox applies every edit, to any game it runs, and lets you change them.' : ' Coilbox sets the whole thing up, colours and factions included, and lets you change it.') }}</p>
+                </div>
+                {{-- The address wraps rather than scrolls, so it can be read whole on a phone. --}}
+                <div class="flex items-start gap-2 rounded border border-neutral-800 bg-black p-3">
+                    <code class="min-w-0 flex-1 break-all py-1.5 text-sm text-neutral-300" data-share-text>{{ $shareUrl }}</code>
+                    <button type="button" data-share-copy class="{{ App\Support\Ui::button('ghost', 'md', 'shrink-0') }}"><span aria-live="polite">Copy</span></button>
                 </div>
             </div>
             @if ($commands !== null)
@@ -75,7 +87,7 @@
         @if ($controls['owner'])
             <div class="flex items-center justify-between rounded-md border border-neutral-800 bg-card px-5 py-3 text-sm">
                 <span class="text-neutral-400">{{ $controls['withdrawn'] ? 'You have withdrawn this.' : 'This is yours.' }}</span>
-                <a href="/item/{{ $item['id'] }}/edit" class="text-neutral-300 underline-offset-4 hover:underline active:underline">Edit or withdraw</a>
+                <a href="/item/{{ $item['id'] }}/edit" class="{{ $link }}">Edit or withdraw</a>
             </div>
         @endif
         @if ($controls['moderator'])
@@ -98,7 +110,7 @@
             <div class="flex flex-col gap-1"><dt class="{{ $dt }}">Published</dt><dd class="text-sm text-neutral-100"><x-ui.date-time :value="$item['created_at']" /></dd></div>
             @if ($item['import_count'] > 0)
                 {{-- Zero is left out (#51): only recent Coilbox releases send the ping. --}}
-                <div class="flex flex-col gap-1"><dt class="{{ $dt }}">Imported via hub link</dt><dd class="text-sm text-neutral-100">{{ $item['import_count'] }}</dd></div>
+                <div class="flex flex-col gap-1"><dt class="{{ $dt }}">Imports</dt><dd class="text-sm text-neutral-100">{{ $item['import_count'] }}</dd></div>
             @endif
             @if ($item['game_name'])
                 {{-- "Made with" on a project: the build the author had, not one a player needs (#419). --}}
@@ -122,3 +134,21 @@
     </div>
 </main>
 @endsection
+
+@push('scripts')
+    <script>
+        // Copies the share link. A browser that refuses gets the link selected, ready to copy by hand.
+        document.addEventListener('click', async (event) => {
+            const button = event.target instanceof Element ? event.target.closest('[data-share-copy]') : null;
+            if (!button) return;
+            const text = button.parentElement.querySelector('[data-share-text]');
+            try {
+                await navigator.clipboard.writeText(text.textContent);
+                button.firstElementChild.textContent = 'Copied';
+            } catch {
+                window.getSelection().selectAllChildren(text);
+                button.firstElementChild.textContent = 'Selected';
+            }
+        });
+    </script>
+@endpush
