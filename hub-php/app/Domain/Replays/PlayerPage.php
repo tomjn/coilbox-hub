@@ -26,6 +26,9 @@ final class PlayerPage
     /** Replays on one page of the list. Fills whole rows of two, three or four cards. */
     public const REPLAYS = 12;
 
+    /** Players in each of the played with and played against lists (#794). */
+    public const COMPANY = 10;
+
     /** @return array<string, mixed> */
     public static function figures(object $player): array
     {
@@ -66,7 +69,7 @@ final class PlayerPage
             'map_count' => $maps->count(),
             'maps' => self::maps($maps->take(self::MAPS)),
             'milestones' => PlayerMilestones::of($matches),
-        ];
+        ] + self::company($player, $matches);
     }
 
     /**
@@ -94,7 +97,7 @@ final class PlayerPage
             ->join('replay_player as s', fn ($j) => $j->on('s.game_id', '=', 'p.game_id')->on('s.number', '=', 'p.number')->where('s.kind', 'player'))
             ->leftJoin('replay_team as t', fn ($j) => $j->on('t.game_id', '=', 's.game_id')->on('t.team', '=', 's.team'))
             ->where('p.player_id', $playerId)->orderBy('p.game_id')->orderBy('p.number')
-            ->get(['p.game_id', 'p.played_at', 'r.game', 'r.map', 'r.duration', 'r.winners', 's.faction', 's.team', 's.won', 't.start_x', 't.start_z', 't.won as team_won'])
+            ->get(['p.game_id', 'p.played_at', 'r.game', 'r.map', 'r.duration', 'r.winners', 's.faction', 's.team', 's.ally_team', 's.won', 't.start_x', 't.start_z', 't.won as team_won'])
             ->unique('game_id')->values();
 
         return $rows->map(function (object $m) {
@@ -102,6 +105,61 @@ final class PlayerPage
 
             return $m;
         });
+    }
+
+    /**
+     * The players who shared the most replays with this one, on the same ally
+     * team (`with`) and on another (`against`), with this player's record in
+     * those replays. A hidden player is left out. Another player counts once
+     * in a replay, by their first seat, and a replay that does not say which
+     * ally team a seat was on counts for neither list. `with_count` and
+     * `against_count` are how many players each list would have with no limit,
+     * and `with_games` and `against_games` how many replays are behind each.
+     *
+     * @param  Collection<int, object>  $matches  {@see matches}
+     * @return array<string, mixed>
+     */
+    private static function company(object $player, Collection $matches): array
+    {
+        $id = (int) $player->id;
+        $mine = $matches->keyBy('game_id');
+        $seats = PlayerClaims::leaveOutHidden(DB::table('player_replay as q')->join('player as p', 'p.id', '=', 'q.player_id')
+            ->join('replay_player as s', fn ($j) => $j->on('s.game_id', '=', 'q.game_id')->on('s.number', '=', 'q.number')->where('s.kind', 'player'))
+            ->whereIn('q.game_id', DB::table('player_replay')->where('player_id', $id)->select('game_id'))
+            ->where('q.player_id', '!=', $id)->orderBy('q.game_id')->orderBy('q.number'), 'p')
+            ->get(['q.game_id', 'q.player_id', 's.ally_team']);
+
+        $rows = ['with' => [], 'against' => []];
+        $games = ['with' => [], 'against' => []];
+        $counted = [];
+        foreach ($seats as $seat) {
+            $match = $mine[$seat->game_id] ?? null;
+            if ($match === null || $match->ally_team === null || $seat->ally_team === null || isset($counted[$seat->player_id.':'.$seat->game_id])) {
+                continue;
+            }
+            $counted[$seat->player_id.':'.$seat->game_id] = true;
+            $side = (int) $seat->ally_team === (int) $match->ally_team ? 'with' : 'against';
+            self::tally($rows[$side], (string) $seat->player_id, ['id' => (int) $seat->player_id], $match);
+            $games[$side][$seat->game_id] = true;
+        }
+
+        // Most replays together first. The id keeps the order the same on every view.
+        $top = array_map(function (array $list) {
+            usort($list, fn ($a, $b) => [$b['replays'], $a['id']] <=> [$a['replays'], $b['id']]);
+
+            return array_slice($list, 0, self::COMPANY);
+        }, $rows);
+        $names = DB::table('player')->whereIn('id', array_merge(array_column($top['with'], 'id'), array_column($top['against'], 'id')))
+            ->get(['id', 'name', 'account_id'])->keyBy('id');
+        $named = fn (array $list) => array_map(fn (array $r) => [
+            'name' => (string) $names[$r['id']]->name,
+            'href' => Players::href((string) $player->slug, (int) $names[$r['id']]->account_id),
+        ] + $r, $list);
+
+        return [
+            'with' => $named($top['with']), 'with_count' => count($rows['with']), 'with_games' => count($games['with']),
+            'against' => $named($top['against']), 'against_count' => count($rows['against']), 'against_games' => count($games['against']),
+        ];
     }
 
     /**

@@ -1,6 +1,7 @@
-{{-- Games and wins in rows (#793). A row with a `game` gets a Game column. --}}
+{{-- Games and wins in rows (#793). A row with a `game` gets a Game column, and a row with an `href` links its name. --}}
 @props(['rows', 'label'])
 @use('App\Domain\Replays\Figures')
+@use('App\Support\Ui')
 @php
     $withGame = isset($rows[0]['game']);
     $th = 'py-2 pr-4 text-left font-normal';
@@ -21,7 +22,7 @@
         <tbody>
             @foreach ($rows as $row)
                 <tr class="border-b border-neutral-900 text-neutral-100">
-                    <th scope="row" class="{{ $th }} break-words">{{ $row['name'] }}</th>
+                    <th scope="row" class="{{ $th }} break-words">@isset($row['href'])<a class="{{ Ui::LINK }}" href="{{ $row['href'] }}">{{ $row['name'] }}</a>@else{{ $row['name'] }}@endisset</th>
                     @if ($withGame)
                         <td class="py-2 pr-4 break-words text-neutral-400">{{ $row['game'] }}</td>
                     @endif
