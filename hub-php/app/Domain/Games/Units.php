@@ -74,7 +74,7 @@ final class Units
      * start unit heads (#280), plus the morph levels that are not a base, kept
      * off the shelf.
      *
-     * Returns `['units' => list of ['unit_name', 'full_name', 'faction_key'],
+     * Returns `['units' => list of ['unit_name', 'full_name', 'faction_key', 'removed_at'],
      * 'count' => int, 'error' => ?string]`.
      *
      * @param  array{q: ?string, retired: bool, faction: ?string, page: int}  $filters
@@ -88,7 +88,7 @@ final class Units
 
         $listing = function () use ($supabase, $shortname, $filters, $exclude, $excluding): Query {
             $query = $supabase->from('game_unit')
-                ->select('unit_name,full_name,faction_key,game!inner(shortname)', count: 'exact')
+                ->select('unit_name,full_name,faction_key,removed_at,game!inner(shortname)', count: 'exact')
                 ->eq('game.shortname', $shortname);
 
             // `is`, not `eq`: PostgREST refuses `removed_at=eq.null` outright (#255).

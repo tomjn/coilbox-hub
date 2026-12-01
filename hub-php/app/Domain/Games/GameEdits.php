@@ -4,6 +4,7 @@ namespace App\Domain\Games;
 
 use App\Domain\Assets\ImageHeader;
 use App\Domain\Assets\Staging;
+use App\Domain\Moderation\GameDecisions;
 use App\Domain\Points\CommunityPoints;
 use App\Supabase\Client;
 use App\Supabase\Supabase;
@@ -16,7 +17,7 @@ use Illuminate\Support\Facades\Log;
  * The writes an owner or a moderator makes from a game's edit page and its
  * unit pages, from `app/games/actions.ts`: the words, the conquest factions,
  * the download sources, the pictures and a unit's snippet, plus asking to own
- * a game. Hiding, featuring and deciding offers are {@see \App\Domain\Moderation\GameDecisions}.
+ * a game. Hiding, featuring and deciding offers are {@see GameDecisions}.
  *
  * The rules live in the database: policies and column grants refuse anything
  * a caller may not write. Each edit also asks {@see Editor::editableGame()}
@@ -150,25 +151,58 @@ final class GameEdits
         }
     }
 
+    /** What the game page says after an ask to own the game, keyed by {@see requestOwnership()}'s answer. */
+    public const OWNERSHIP_MESSAGES = [
+        'sent' => 'Request sent. A moderator will look at it.',
+        'already' => 'You have already asked to own this game. A moderator will look at it.',
+        'notSaved' => 'The request could not be sent. Try again in a few minutes.',
+        'notSent' => 'The form did not reach the hub. Reload the page and try again.',
+    ];
+
+    /** The longest note on an ask to own a game. */
+    public const OWNERSHIP_NOTE_MAX = 2000;
+
     /**
-     * Ask to own a game. The policy refuses a second open ask and a forged
-     * requester, and both arrive as a failed write, which here is the right
-     * answer: the button says what it does and the queue says what happened.
+     * Ask to own a game. The policy refuses a forged requester, and the open
+     * request index refuses a second open ask, which comes back as `already`.
+     * Answers which of {@see OWNERSHIP_MESSAGES} to show.
      */
-    public static function requestOwnership(Client $session, string $userId, string $shortname, string $note): void
+    public static function requestOwnership(Client $session, string $userId, string $shortname, string $note): string
     {
-        $note = mb_substr(trim($note), 0, 2000);
+        $note = mb_substr(trim($note), 0, self::OWNERSHIP_NOTE_MAX);
         try {
             $game = $session->from('game')->select('id')->eq('shortname', $shortname)->maybeSingle();
-            if ($game === null) {
-                return;
-            }
+        } catch (SupabaseException) {
+            return 'notSaved';
+        }
+        if ($game === null) {
+            return 'notSent';
+        }
+        try {
             $session->from('game_ownership_request')->insert([
                 'game_id' => $game['id'],
                 'requested_by' => $userId,
                 'note' => $note !== '' ? $note : null,
             ])->execute();
+        } catch (SupabaseException $e) {
+            return $e->errorCode === '23505' ? 'already' : 'notSaved';
+        }
+
+        return 'sent';
+    }
+
+    /**
+     * Whether this visitor has an open ask to own the game, so its page can
+     * say so in place of offering the form again. A failed read says no, and
+     * a second ask is then answered as `already`.
+     */
+    public static function askedToOwn(Client $session, string $userId, string $gameId): bool
+    {
+        try {
+            return $session->from('game_ownership_request')->select('id')
+                ->eq('game_id', $gameId)->eq('requested_by', $userId)->eq('state', 'open')->limit(1)->get() !== [];
         } catch (SupabaseException) {
+            return false;
         }
     }
 

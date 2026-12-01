@@ -2,28 +2,45 @@
     ReplayBuildOrders and ReplayOpeningSplit: what each team ordered built,
     the opening up to a chosen minute and what it cost by kind of unit. The
     minute is a form field sent in the address, so it works without JavaScript.
+    `buildpics` is each unit's buildpic address by unit name, where the game's
+    catalogue has one.
 --}}
-@props(['builds', 'units', 'minutes', 'action'])
+@props(['builds', 'units', 'minutes', 'action', 'buildpics' => []])
 @use('App\Domain\Replays\ReplayPage')
 @php
     $openings = array_map(fn ($b) => ['build' => $b, 'opening' => ReplayPage::opening($b['orders'], $units, $minutes), 'all' => ReplayPage::opening($b['orders'], $units, null)], $builds);
     $buckets = ['economy' => 'Economy', 'defence' => 'Defence', 'offence' => 'Offence', 'other' => 'Other', 'unclassified' => 'Unclassified'];
     $shown = $minutes === null ? null : rtrim(rtrim(number_format($minutes, 2, '.', ''), '0'), '.');
-    $field = 'w-32 rounded-md border border-neutral-700 bg-neutral-950 px-2 py-1.5 text-sm text-neutral-100 placeholder:text-neutral-500 focus-visible:outline-2 focus-visible:outline-neutral-400';
+    $field = 'w-32 rounded-md border border-neutral-500 bg-card px-2 py-1.5 text-sm text-neutral-100 placeholder:text-neutral-400';
+    $chip = 'inline-flex min-h-8 items-center rounded-full border px-3 text-sm transition-colors';
+    $chipOff = 'border-neutral-800 text-neutral-300 hover:border-neutral-600 hover:text-neutral-100 active:border-neutral-500 active:text-neutral-100';
+    $chipOn = 'border-neutral-200 bg-neutral-200 font-medium text-neutral-900';
+    $presets = ['Whole match' => null, 'First 5 min' => 5.0, 'First 10 min' => 10.0, 'First 15 min' => 15.0];
+    $presetHref = fn (?float $m) => $action.'?tab=builds'.($m === null ? '' : '&minutes='.(int) $m);
 @endphp
 <section class="flex flex-col gap-3">
     <h2 class="text-sm font-medium">Build orders</h2>
     @if ($builds === [])
         <p class="text-sm text-neutral-400">Nobody ordered anything built in this match.</p>
     @else
-        <form method="get" action="{{ $action }}" class="flex flex-wrap items-end gap-2">
-            <input type="hidden" name="tab" value="builds">
-            <label class="flex flex-col gap-1 text-xs text-neutral-400">
-                Opening length in minutes
-                <input type="text" inputmode="decimal" name="minutes" value="{{ $shown }}" placeholder="Whole match" class="{{ $field }}">
-            </label>
-            <button type="submit" class="min-h-9 rounded-md border border-neutral-700 px-3 text-sm text-neutral-200 transition-colors hover:border-neutral-500 active:border-neutral-400 focus-visible:outline-2 focus-visible:outline-neutral-400">Show</button>
-        </form>
+        <div class="flex flex-wrap items-end gap-x-4 gap-y-2">
+            <div role="group" aria-labelledby="replay-opening-presets" class="flex flex-col gap-1">
+                <span id="replay-opening-presets" class="text-xs text-neutral-400">Opening</span>
+                <div class="flex flex-wrap gap-1.5">
+                    @foreach ($presets as $label => $preset)
+                        <a href="{{ $presetHref($preset) }}" @if ($minutes === $preset) aria-current="true" @endif class="{{ $chip }} {{ $minutes === $preset ? $chipOn : $chipOff }}">{{ $label }}</a>
+                    @endforeach
+                </div>
+            </div>
+            <form method="get" action="{{ $action }}" class="flex flex-wrap items-end gap-2">
+                <input type="hidden" name="tab" value="builds">
+                <label class="flex flex-col gap-1 text-xs text-neutral-400">
+                    Or up to minute
+                    <input type="text" inputmode="decimal" name="minutes" value="{{ $shown }}" placeholder="Whole match" class="{{ $field }}">
+                </label>
+                <button type="submit" class="{{ App\Support\Ui::button('ghost', 'md') }} min-h-9">Show</button>
+            </form>
+        </div>
 
         <div class="flex flex-col gap-1">
             <h3 class="text-xs font-medium">{{ $shown === null ? 'Cost by kind of unit' : 'Cost by kind of unit, to minute '.$shown }}</h3>
@@ -70,7 +87,7 @@
                     @else
                         <ol class="flex flex-col gap-0.5 text-sm">
                             @foreach ($o['opening']['entries'] as $entry)
-                                <li class="flex gap-2"><span class="w-12 shrink-0 text-xs leading-5 tabular-nums text-neutral-400">{{ $entry['time'] }}</span><span class="min-w-0 break-words">{{ $entry['label'] }}@if ($entry['count'] > 1) <span class="text-neutral-400">&times;{{ $entry['count'] }}</span>@endif</span></li>
+                                <li class="flex gap-2"><span class="w-12 shrink-0 text-xs leading-5 tabular-nums text-neutral-400">{{ $entry['time'] }}</span>@if ($buildpics !== [])<span class="size-5 shrink-0 overflow-hidden rounded-sm bg-neutral-900">@isset($buildpics[$entry['name'] ?? ''])<img src="{{ $buildpics[$entry['name']] }}" alt="" width="20" height="20" loading="lazy" decoding="async" class="size-5 object-cover">@endisset</span>@endif<span class="min-w-0 break-words">{{ $entry['label'] }}@if ($entry['count'] > 1) <span class="text-neutral-400">&times;{{ $entry['count'] }}</span>@endif</span></li>
                             @endforeach
                         </ol>
                     @endif
@@ -80,7 +97,7 @@
                             <summary class="cursor-pointer text-xs text-neutral-300">All orders</summary>
                             <ol class="mt-1 flex flex-col gap-0.5">
                                 @foreach ($o['all']['entries'] as $entry)
-                                    <li class="flex gap-2"><span class="w-12 shrink-0 text-xs leading-5 tabular-nums text-neutral-400">{{ $entry['time'] }}</span><span class="min-w-0 break-words">{{ $entry['label'] }}@if ($entry['count'] > 1) <span class="text-neutral-400">&times;{{ $entry['count'] }}</span>@endif</span></li>
+                                    <li class="flex gap-2"><span class="w-12 shrink-0 text-xs leading-5 tabular-nums text-neutral-400">{{ $entry['time'] }}</span>@if ($buildpics !== [])<span class="size-5 shrink-0 overflow-hidden rounded-sm bg-neutral-900">@isset($buildpics[$entry['name'] ?? ''])<img src="{{ $buildpics[$entry['name']] }}" alt="" width="20" height="20" loading="lazy" decoding="async" class="size-5 object-cover">@endisset</span>@endif<span class="min-w-0 break-words">{{ $entry['label'] }}@if ($entry['count'] > 1) <span class="text-neutral-400">&times;{{ $entry['count'] }}</span>@endif</span></li>
                                 @endforeach
                             </ol>
                         </details>

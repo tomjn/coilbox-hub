@@ -50,7 +50,7 @@ class MirrorRequestPageTest extends ModerationTestCase
             ->assertSee('value="my-mirror"', false)
             ->assertSee('value="My Mirror"', false)
             ->assertSee('value="'.MirrorRequestsTest::URL.'"', false)
-            ->assertSee('value="'.$this->key.'"', false);
+            ->assertSee('>'.$this->key.'</textarea>', false);
     }
 
     public function test_values_are_escaped(): void
@@ -78,5 +78,41 @@ class MirrorRequestPageTest extends ModerationTestCase
             ->assertSee(Identity::MESSAGES['bad_url'])
             ->assertSee('value="http://mirror.example.org"', false);
         $this->assertSame(0, DB::table('mirror_request')->count());
+    }
+
+    public function test_the_form_says_what_happens_after_sending(): void
+    {
+        $this->signedIn()->get('/mirrors/new')->assertOk()
+            ->assertSee('What happens when you send it')
+            ->assertSee('not approved by the hub yet')
+            ->assertSee('data-busy-label="Checking your mirror…"', false);
+    }
+
+    public function test_the_form_says_the_setup_page_filled_it_in_only_when_it_did(): void
+    {
+        $this->signedIn()->get('/mirrors/new')->assertOk()->assertDontSee('setup page filled these in');
+        $this->signedIn()->get('/mirrors/new?'.http_build_query($this->fields()))->assertOk()->assertSee('setup page filled these in');
+    }
+
+    public function test_a_refusal_marks_the_field_it_is_about(): void
+    {
+        $this->signedIn()->post('/mirrors/new', $this->fields(['url' => 'http://mirror.example.org']));
+
+        $this->signedIn()->get('/mirrors/new')
+            ->assertSee('Your request was not sent')
+            ->assertSee('href="#mirror-url"', false)
+            ->assertSee('id="mirror-url-error"', false)
+            ->assertSee('aria-describedby="mirror-url-hint mirror-url-error" aria-invalid="true"', false)
+            ->assertDontSee('id="mirror-key-error"', false);
+    }
+
+    public function test_after_sending_the_form_goes_and_the_next_steps_stay(): void
+    {
+        $this->signedIn()->post('/mirrors/new', $this->fields());
+
+        $this->signedIn()->get('/mirrors/new')
+            ->assertSee('Request sent')
+            ->assertSee('What happens now')
+            ->assertDontSee('action="/mirrors/new"', false);
     }
 }

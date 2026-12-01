@@ -616,7 +616,7 @@ class PublisherTest extends TestCase
             'tags' => [],
         ]);
 
-        $this->assertSame(['ok' => false, 'reason' => self::LIFTED_REFUSAL, 'status' => 'invalid'], $outcome);
+        $this->assertSame(['ok' => false, 'reason' => self::LIFTED_REFUSAL, 'status' => 'invalid', 'field' => 'code'], $outcome);
         Http::assertNothingSent();
     }
 }

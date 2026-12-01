@@ -5,8 +5,8 @@ namespace Tests\Feature\Points;
 use App\Domain\Container\Container;
 use App\Domain\Points\CommunityPoints;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Tests\Concerns\StartsWithNoPoints;
 use Illuminate\Support\Facades\DB;
+use Tests\Concerns\StartsWithNoPoints;
 use Tests\Feature\Moderation\ModerationTestCase;
 
 /** Publishing earns 20 points for an item, and withdrawing it takes them back. */
@@ -64,9 +64,9 @@ class ItemPointsTest extends ModerationTestCase
     /** Publishes through the website and returns the new item's id. */
     private function publishOnTheSite(): string
     {
-        $this->as(self::OWNER)->post('/publish', ['code' => $this->presetCode(), 'title' => 'From the site'])->assertSessionHas('publish.publishedId');
+        $this->as(self::OWNER)->post('/publish', ['code' => $this->presetCode(), 'title' => 'From the site'])->assertSessionHas('publish.published.id');
 
-        return (string) session('publish.publishedId');
+        return (string) session('publish.published.id');
     }
 
     public function test_publishing_on_the_website_earns_twenty(): void

@@ -8,9 +8,9 @@
 
     The preview data travels as JSON in the element, from MapPage::preview().
 --}}
-@props(['preview', 'name', 'column'])
+@props(['preview', 'column'])
 @php
-    $chip = 'cursor-pointer rounded-full border border-neutral-700 bg-black/70 px-3 py-1 text-sm text-neutral-300 backdrop-blur-sm transition-colors hover:border-neutral-500 active:border-neutral-400 hover:text-white active:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-300 aria-pressed:border-neutral-300 aria-pressed:bg-neutral-100 aria-pressed:text-neutral-900';
+    $chip = 'cursor-pointer rounded-full border border-neutral-700 bg-black/70 px-3 py-1 text-sm text-neutral-300 backdrop-blur-sm transition-colors hover:border-neutral-500 active:border-neutral-400 hover:text-white active:text-white aria-pressed:border-neutral-300 aria-pressed:bg-neutral-100 aria-pressed:text-neutral-900';
     $dot = 'mr-1.5 inline-block size-2 rounded-full align-middle';
 @endphp
 <div class="{{ $column }}" data-map-preview-flat>{{ $slot }}</div>
@@ -33,6 +33,6 @@
         @if ($preview['points']['start'] !== [])
             <span><span class="mr-1.5 inline-block size-2.5 border border-green-400 bg-black align-middle"></span>Start positions, numbered, as the map declares them. How a lobby uses them is the lobby&rsquo;s choice.</span>
         @endif
-        <span class="text-neutral-400">{{ $name }} as the archive measures it. Drag to turn it, scroll to zoom. Heights are eight bits deep, which is what a browser can read.</span>
+        <span>Drag to turn the map, scroll to zoom.</span>
     </figcaption>
 </figure>

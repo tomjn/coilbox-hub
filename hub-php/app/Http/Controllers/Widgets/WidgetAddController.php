@@ -88,7 +88,7 @@ class WidgetAddController extends Controller
             return self::refused($saved);
         }
 
-        return redirect(Widgets::pagePath($saved['id']));
+        return redirect(Widgets::pagePath($saved['id']))->with('widgetAdded', true);
     }
 
     /**

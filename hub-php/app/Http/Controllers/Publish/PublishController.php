@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Publish;
 
 use App\Auth\GoTrue;
 use App\Auth\HubSession;
+use App\Domain\Container\Container;
 use App\Domain\Gallery\Labels;
 use App\Domain\Gallery\Publisher;
 use App\Domain\Points\CommunityPoints;
@@ -24,8 +25,16 @@ class PublishController extends Controller
 {
     public function show(): View
     {
+        $state = session('publish', []);
+        $published = $state['published'] ?? null;
+
         return view('publish.index', [
-            'title' => 'Publish',
+            // A screen reader hears the title first, so it says what happened.
+            'title' => match (true) {
+                ($state['problems'] ?? []) !== [] => 'Error: Publish',
+                $published !== null => 'Published: '.$published['title'],
+                default => 'Publish',
+            },
             'description' => 'Share a '.Labels::kindsSingular().' you have made.',
             // Only decides which panel is drawn. Publishing asks the auth
             // server who is signed in before it writes.
@@ -43,8 +52,9 @@ class PublishController extends Controller
             'tags' => (string) $request->input('tags', ''),
         ];
         // What was typed comes back with an error, so a typo in the share link
-        // does not cost the description just written.
-        $fail = fn (string $error) => redirect('/publish')->with('publish', ['error' => $error, 'values' => $values]);
+        // does not cost the description just written. Problems are keyed by
+        // the field they are about, or `form` for none.
+        $fail = fn (array $problems) => redirect('/publish')->with('publish', ['problems' => $problems, 'values' => $values]);
 
         if (HubSession::onHub()) {
             // The hub checked who this is when it signed them in.
@@ -57,7 +67,7 @@ class PublishController extends Controller
             $client = $token !== null ? Supabase::forToken($token) : null;
         }
         if ($client === null || ! is_string($userId) || $userId === '') {
-            return $fail('Sign in before publishing.');
+            return $fail(['form' => 'Sign in before publishing.']);
         }
 
         $outcome = Publisher::publish($client, $userId, [
@@ -67,7 +77,14 @@ class PublishController extends Controller
             'tags' => explode(',', $values['tags']),
         ]);
         if (! $outcome['ok']) {
-            return $fail($outcome['reason']);
+            $problems = [$outcome['field'] ?? 'form' => $outcome['reason']];
+            // The code is checked first, so a missing title would only show
+            // on the next try. Say both at once.
+            if ($outcome['field'] === 'code' && Container::trim($values['title']) === '') {
+                $problems['title'] = 'Give it a title so people know what it is.';
+            }
+
+            return $fail($problems);
         }
 
         // The landing page and the gallery both list items and both are
@@ -77,8 +94,12 @@ class PublishController extends Controller
         CommunityPoints::award($userId, CommunityPoints::ITEM, $id);
 
         return redirect('/publish')->with('publish', [
-            'publishedId' => $id,
-            'shareUrl' => Site::absolute('/i/'.$id),
+            'published' => [
+                'id' => $id,
+                'title' => (string) ($outcome['item']['title'] ?? $values['title']),
+                'kind' => Labels::item((string) ($outcome['item']['kind'] ?? ''), $outcome['item']['mode'] ?? null),
+                'shareUrl' => Site::absolute('/i/'.$id),
+            ],
         ]);
     }
 }

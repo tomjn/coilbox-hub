@@ -12,9 +12,8 @@
 @use('App\Support\Ui')
 @php
     $control = Ui::FIELD;
-    $label = 'text-sm uppercase tracking-wide text-neutral-400';
+    $label = 'text-sm font-medium text-neutral-200';
     $chevron = '<svg aria-hidden="true" viewBox="0 0 16 16" class="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-neutral-400"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"></path></svg>';
-    $focus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400';
     $chipOff = 'border-neutral-800 text-neutral-300 hover:border-neutral-600 active:border-neutral-500 hover:text-neutral-100 active:text-neutral-100';
     $chipOn = 'border-amber-500 text-amber-400';
     $sizeLabels = ['small' => 'Small, up to 12 squares', 'medium' => 'Medium, up to 20 squares', 'large' => 'Large, over 20 squares'];
@@ -27,7 +26,7 @@
 @endphp
 <div class="flex flex-wrap items-baseline gap-2">
     @foreach (Listing::chips($filters) as $chip)
-        <a href="{{ $chip['href'] }}" @if ($chip['active']) aria-current="true" @endif class="inline-flex min-h-9 items-center rounded-md border bg-card px-3 text-sm font-medium transition-colors {{ $focus }} {{ $chip['active'] ? $chipOn : $chipOff }}">{{ $chip['label'] }}</a>
+        <a href="{{ $chip['href'] }}" @if ($chip['active']) aria-current="true" @endif class="inline-flex min-h-9 items-center rounded-md border bg-card px-3 text-sm font-medium transition-colors {{ $chip['active'] ? $chipOn : $chipOff }}">{{ $chip['label'] }}</a>
     @endforeach
 
     {{-- A GET to this same route, so it works with scripting off. --}}
@@ -48,8 +47,9 @@
 
         <input type="search" name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Search maps..." aria-label="Search maps" aria-keyshortcuts="/" class="{{ $control }} min-h-9 w-full min-w-0 sm:w-auto sm:min-w-48 sm:max-w-sm sm:flex-1" data-search-shortcut>
 
+        <label for="maps-sort" class="text-sm text-neutral-400">Sort by</label>
         <div class="relative">
-            <select name="sort" aria-label="Sort by" class="{{ $control }} min-h-9 w-auto appearance-none pr-9" data-submit-on-change>
+            <select id="maps-sort" name="sort" class="{{ $control }} min-h-9 w-auto appearance-none pr-9" data-submit-on-change>
                 @foreach (Listing::SORTS as $sort)
                     <option value="{{ $sort }}" @selected($filters['sort'] === $sort)>{{ $sortLabels[$sort] }}</option>
                 @endforeach
@@ -59,11 +59,12 @@
         <noscript><button type="submit" class="{{ Ui::button() }}">Apply</button></noscript>
 
         @if (Listing::isFiltered($filters))
-            <a class="inline-flex min-h-9 items-center rounded-md px-2 text-sm text-neutral-400 hover:text-neutral-200 active:text-neutral-200 {{ $focus }}" href="/maps">Clear</a>
+            <a class="inline-flex min-h-9 items-center rounded-md px-2 text-sm {{ Ui::LINK }}" href="/maps">Clear</a>
         @endif
 
-        <details{{ $more ? ' open' : '' }} class="open:w-full">
-            <summary class="inline-flex min-h-9 cursor-pointer items-center rounded-md px-2 text-sm text-neutral-300 hover:text-neutral-100 active:text-neutral-100 {{ $focus }}">More filters</summary>
+        <details{{ $more ? ' open' : '' }} class="group/more open:w-full">
+            {{-- A bordered button with a chevron that turns, so it reads as something that opens. --}}
+            <summary class="{{ Ui::button('ghost', 'md', 'inline-flex min-h-9 cursor-pointer list-none items-center gap-1.5 [&::-webkit-details-marker]:hidden') }}">More filters<svg aria-hidden="true" viewBox="0 0 16 16" class="size-4 text-neutral-400 transition-transform group-open/more:rotate-180"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"></path></svg></summary>
             {{-- Contained so the open panel does not push the form below the chips. --}}
             <div class="mt-2 grid gap-4 [contain:inline-size] border-b border-neutral-900 pb-4 sm:grid-cols-2 lg:grid-cols-4">
                 <div class="flex flex-col gap-1.5">
@@ -90,8 +91,8 @@
                     <label for="maps-players" class="{{ $label }}">Players, at least</label>
                     <input id="maps-players" type="number" min="1" class="{{ $control }} min-h-9" name="players" value="{{ $filters['players'] ?? '' }}">
                 </div>
-                <div class="flex items-center">
-                    <button type="submit" class="{{ Ui::button() }}">Apply</button>
+                <div class="flex items-end">
+                    <button type="submit" class="{{ Ui::button('ghost', 'base', 'min-h-9') }}">Apply filters</button>
                 </div>
             </div>
         </details>

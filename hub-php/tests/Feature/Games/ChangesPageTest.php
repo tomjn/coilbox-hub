@@ -90,7 +90,7 @@ class ChangesPageTest extends TestCase
         $html = $this->get('/games/tg/changes')->assertOk()->getContent();
 
         $this->assertStringContainsString('<title>Test Game release changes', $html);
-        $this->assertStringContainsString('From v2 to v3:', $html);
+        $this->assertStringContainsString('From v2 to v3</h2>', $html);
         $this->assertMatchesRegularExpression('#<option value="v2" selected="">v2</option>#', $html);
         $this->assertMatchesRegularExpression('#<option value="v3" selected="">v3</option>#', $html);
     }
@@ -99,10 +99,12 @@ class ChangesPageTest extends TestCase
     {
         $html = $this->get('/games/tg/changes?from=v1&to=v2')->assertOk()->getContent();
 
-        $this->assertStringContainsString('From v1 to v2: 1 added, 1 removed, 1 changed, 1 unchanged.', $html);
-        $this->assertStringContainsString('Added in v2 (1)', $html);
+        $this->assertStringContainsString('From v1 to v2</h2>', $html);
+        $this->assertMatchesRegularExpression('#<dt[^>]*>Added</dt>\s*<dd[^>]*>\s*<a href="\#changes-added"[^>]*>1</a>#', $html);
+        $this->assertMatchesRegularExpression('#<dt[^>]*>Unchanged</dt>\s*<dd[^>]*>\s*1\s*</dd>#', $html);
+        $this->assertStringContainsString('Added in <span class="normal-case">v2</span> (1)', $html);
         $this->assertStringContainsString('New unit', $html);
-        $this->assertStringContainsString('Removed in v2 (1)', $html);
+        $this->assertStringContainsString('Removed in <span class="normal-case">v2</span> (1)', $html);
         $this->assertStringContainsString('Old unit', $html);
         $this->assertStringContainsString('Changed (1)', $html);
     }
@@ -123,7 +125,7 @@ class ChangesPageTest extends TestCase
         $html = $this->get('/games/tg/changes?from=nope&to=v2')->assertOk()->getContent();
 
         $this->assertStringContainsString('The hub holds no release called &quot;nope&quot;.', $html);
-        $this->assertStringContainsString('From v1 to v2:', $html);
+        $this->assertStringContainsString('From v1 to v2</h2>', $html);
     }
 
     public function test_a_pair_the_reader_chose_is_kept_with_a_note_when_from_is_newer(): void
@@ -145,7 +147,7 @@ class ChangesPageTest extends TestCase
 
         $html = $this->get('/games/tg/changes?from=v1&to=v2')->assertOk()->getContent();
 
-        $this->assertStringContainsString('added not known, 1 removed', $html);
+        $this->assertMatchesRegularExpression('#<dt[^>]*>Added</dt>\s*<dd[^>]*>\s*<span[^>]*>Not known</span>#', $html);
         $this->assertStringContainsString('Added units are not listed.', $html);
         $this->assertStringNotContainsString('New unit', $html);
     }
@@ -168,12 +170,12 @@ class ChangesPageTest extends TestCase
 
     public function test_a_query_without_the_filter_keys_changes_nothing(): void
     {
-        $this->get('/games/tg/changes?utm=x')->assertOk()->assertSee('From v2 to v3:');
+        $this->get('/games/tg/changes?utm=x')->assertOk()->assertSee('From v2 to v3</h2>', false);
     }
 
     public function test_a_repeated_key_reads_its_first_value(): void
     {
-        $this->get('/games/tg/changes?from=v1&from=v2&to=v3')->assertSee('From v1 to v3:');
+        $this->get('/games/tg/changes?from=v1&from=v2&to=v3')->assertSee('From v1 to v3</h2>', false);
     }
 
     public function test_an_unknown_game_is_a_404(): void
