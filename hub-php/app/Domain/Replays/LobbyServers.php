@@ -258,14 +258,15 @@ final class LobbyServers
     /** Removes a server and its addresses. Its replays keep their addresses and go back to unknown. False when there was no such server. */
     public static function delete(int $id): bool
     {
-        return DB::transaction(function () use ($id) {
+        $pictures = [];
+        $deleted = DB::transaction(function () use ($id, &$pictures) {
             $addresses = DB::table('lobby_server_address')->where('lobby_server_id', $id)->get(['host', 'port']);
             $server = DB::table('lobby_server')->where('id', $id)->lockForUpdate()->first(['icon_path', 'banner_path']);
             if ($server === null) {
                 return false;
             }
+            $pictures = array_values(array_filter([$server->icon_path, $server->banner_path]));
             DB::table('lobby_server')->where('id', $id)->delete();
-            StagedObjects::remove(array_values(array_filter([$server->icon_path, $server->banner_path])));
             DB::table('lobby_server_address')->where('lobby_server_id', $id)->delete();
             foreach ($addresses as $a) {
                 self::resettle(['host' => (string) $a->host, 'port' => (int) $a->port]);
@@ -274,6 +275,12 @@ final class LobbyServers
 
             return true;
         });
+        // After the commit, so a delete that is rolled back keeps its pictures.
+        if ($deleted) {
+            StagedObjects::remove($pictures);
+        }
+
+        return $deleted;
     }
 
     /**
