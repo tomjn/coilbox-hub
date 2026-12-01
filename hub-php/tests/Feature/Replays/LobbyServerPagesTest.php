@@ -5,10 +5,11 @@ namespace Tests\Feature\Replays;
 use App\Domain\Replays\LobbyServers;
 use App\Supabase\Local\PictureFunctions;
 use App\Supabase\Local\StagedObjects;
+use Illuminate\Database\Connection;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Tests\Feature\Moderation\ModerationTestCase;
@@ -326,10 +327,12 @@ class LobbyServerPagesTest extends ModerationTestCase
 
     public function test_the_api_says_when_the_servers_cannot_be_read(): void
     {
-        Schema::drop('lobby_server_address');
-        Schema::drop('player_replay');
-        Schema::drop('player');
-        Schema::drop('lobby_server');
+        // Not by dropping a table, which MariaDB cannot roll back after the test.
+        DB::connection()->beforeExecuting(function (string $sql, array $bindings, Connection $connection) {
+            if (str_contains($sql, 'lobby_server')) {
+                throw new QueryException((string) $connection->getName(), $sql, $bindings, new \PDOException('gone'));
+            }
+        });
 
         $this->getJson('/api/v1/lobby-servers')->assertStatus(503)->assertHeader('Cache-Control', 'no-store, private')
             ->assertExactJson(['error' => 'The lobby servers could not be read just now.']);

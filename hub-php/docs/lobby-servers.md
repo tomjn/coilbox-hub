@@ -56,7 +56,7 @@ The same ones as `/servers`: a server moderators have not unlisted, with an addr
 | `games[].name` | string | The name the replays give the game. |
 | `games[].shortname` | string or null | The game's shortname on the hub, or null when the hub shows no game by that name. |
 
-Null means the hub has not been told. `protocol`, `tls` and `self_signed` are stored once for each server, so every address of a server has the same values. `self_signed` is false until a moderator ticks it.
+`description`, `website`, `discord`, `icon`, `banner`, `protocol` and `tls` are null when nobody has set them. `protocol`, `tls` and `self_signed` are stored once for each server, so every address of a server has the same values. `self_signed` is false until a moderator ticks it.
 
 ## Caching and errors
 
