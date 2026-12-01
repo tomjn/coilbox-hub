@@ -4,6 +4,7 @@ namespace App\Domain\Replays;
 
 use App\Supabase\Local\StagedObjects;
 use App\Supabase\Local\Values;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -27,6 +28,15 @@ final class LobbyServers
     private const SLUG = '/\A[a-z0-9]+(-[a-z0-9]+)*\z/';
 
     private const SLUG_MAX = 40;
+
+    /**
+     * The server a replay no sender named one for is taken to be on, by its
+     * game, as {@see guess} gives it (#847). Any other game is taken to be on
+     * {@see GUESS_OTHERWISE}.
+     */
+    private const GUESSES = ['Zero-K' => ['zero-k.info', 8200], 'Beyond All Reason' => ['server4.beyondallreason.info', 8200]];
+
+    private const GUESS_OTHERWISE = ['lobby.recoilengine.org', 8200];
 
     private const HOST = '/\A[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*\z/';
 
@@ -110,22 +120,86 @@ final class LobbyServers
             }
         }
 
+        // With no sender naming a server, a guess from the replay's game stands.
+        if ($addresses === [] && (bool) DB::table('replay')->where('game_id', $gameId)->value('lobby_guessed')) {
+            Players::refresh($gameId);
+
+            return;
+        }
         DB::table('replay')->where('game_id', $gameId)->update([
             'lobby_host' => $chosen['host'] ?? null,
             'lobby_port' => $chosen['port'] ?? null,
             'lobby_conflict' => $chosen === null && $addresses !== [],
+            'lobby_guessed' => false,
         ]);
         Players::refresh($gameId);
     }
 
     /**
-     * Every server with its addresses and how many replays each address holds.
+     * The address a replay of this game is taken to be on when no sender named
+     * one (#847), or null when no server in the list has it.
      *
-     * @return list<array{id: int, label: string, slug: ?string, listed: bool, created_at: string, addresses: list<array{id: int, host: string, port: int, protocol: ?string, tls: ?string, self_signed: bool, replays: int}>}>
+     * @return array{host: string, port: int}|null
+     */
+    public static function guessFor(?string $game): ?array
+    {
+        $address = self::guessedAddress($game);
+
+        return self::at($address['host'], $address['port']) === null ? null : $address;
+    }
+
+    /**
+     * The address the rule names for this game, in the list or not.
+     *
+     * @return array{host: string, port: int}
+     */
+    public static function guessedAddress(?string $game): array
+    {
+        [$host, $port] = self::GUESSES[$game ?? ''] ?? self::GUESS_OTHERWISE;
+
+        return ['host' => $host, 'port' => $port];
+    }
+
+    /** Listed replays with no server, whose senders named none, oldest game id first. */
+    public static function unnamed(): Builder
+    {
+        return DB::table('replay')->where('state', 'listed')->whereNull('lobby_host')
+            ->whereNotExists(fn ($q) => $q->from('replay_sender as s')->whereColumn('s.game_id', 'replay.game_id')->whereNotNull('s.lobby_host'))
+            ->orderBy('game_id');
+    }
+
+    /**
+     * Gives one of the {@see unnamed} replays the server its game is taken to
+     * be on, kept as a guess, and works out its players. A sender who names a
+     * server later replaces it through {@see settle}.
+     *
+     * @return array{host: string, port: int}|null the address given, or null for none
+     */
+    public static function guess(string $gameId): ?array
+    {
+        return DB::transaction(function () use ($gameId) {
+            $replay = self::unnamed()->where('game_id', $gameId)->lockForUpdate()->first(['game']);
+            $address = $replay === null ? null : self::guessFor($replay->game);
+            if ($address === null) {
+                return null;
+            }
+            DB::table('replay')->where('game_id', $gameId)->update(['lobby_host' => $address['host'], 'lobby_port' => $address['port'], 'lobby_guessed' => true]);
+            Players::refresh($gameId);
+
+            return $address;
+        });
+    }
+
+    /**
+     * Every server with its addresses, how many replays each address holds,
+     * and how many of those have it as a guess from their game.
+     *
+     * @return list<array{id: int, label: string, slug: ?string, listed: bool, created_at: string, addresses: list<array{id: int, host: string, port: int, protocol: ?string, tls: ?string, self_signed: bool, replays: int, guessed: int}>}>
      */
     public static function all(): array
     {
         $counts = self::replayCounts();
+        $guessed = self::replayCounts(guessed: true);
         $addresses = DB::table('lobby_server_address')->orderBy('host')->orderBy('port')->get()->groupBy('lobby_server_id');
 
         return DB::table('lobby_server')->orderBy('label')->get()->map(fn ($s) => [
@@ -138,6 +212,7 @@ final class LobbyServers
                 'id' => (int) $a->id, 'host' => (string) $a->host, 'port' => (int) $a->port,
                 'protocol' => $a->protocol, 'tls' => $a->tls, 'self_signed' => (bool) $a->self_signed,
                 'replays' => $counts[$a->host.':'.$a->port] ?? 0,
+                'guessed' => $guessed[$a->host.':'.$a->port] ?? 0,
             ])->values()->all(),
         ])->all();
     }
@@ -474,9 +549,9 @@ final class LobbyServers
     }
 
     /** @return array<string, int> replays by `host:port` */
-    private static function replayCounts(): array
+    private static function replayCounts(bool $guessed = false): array
     {
-        return DB::table('replay')->whereNotNull('lobby_host')->groupBy('lobby_host', 'lobby_port')
+        return DB::table('replay')->whereNotNull('lobby_host')->when($guessed, fn ($q) => $q->where('lobby_guessed', true))->groupBy('lobby_host', 'lobby_port')
             ->selectRaw('lobby_host, lobby_port, count(*) as replays')->get()
             ->mapWithKeys(fn ($r) => [$r->lobby_host.':'.$r->lobby_port => (int) $r->replays])->all();
     }
