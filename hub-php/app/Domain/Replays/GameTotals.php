@@ -130,10 +130,11 @@ final class GameTotals
         }
         usort($pairs, fn ($a, $b) => [$b['matches'], $a['first'], $a['second']] <=> [$a['matches'], $b['first'], $b['second']]);
 
-        $units = function (string $section) use ($sum, $unit) {
+        $units = function (string $section) use ($sum, $unit, $full) {
             $out = [];
             foreach ($sum[$section] ?? [] as $name => [$amount, $replays]) {
-                $out[] = ['name' => $unit((string) $name), 'amount' => $amount, 'replays' => $replays];
+                // `unit` is set only for a unit the catalogue knows, so the page links only to units that have a page.
+                $out[] = ['name' => $unit((string) $name), 'unit' => isset($full[$name]) ? (string) $name : null, 'amount' => $amount, 'replays' => $replays];
             }
             usort($out, fn ($a, $b) => [$b['amount'], $b['replays'], $a['name']] <=> [$a['amount'], $a['replays'], $b['name']]);
 
