@@ -80,7 +80,7 @@
         </section>
     </div>
 </main>
-@include('publish.busy-script')
+<x-ui.busy-submit />
 <script>
     document.querySelector('[data-focus-field]')?.querySelector('[aria-invalid="true"]')?.focus();
 </script>

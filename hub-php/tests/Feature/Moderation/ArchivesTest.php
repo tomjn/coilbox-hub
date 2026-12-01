@@ -64,7 +64,8 @@ class ArchivesTest extends ModerationTestCase
             ->assertOk()
             ->assertSeeInOrder(['<summary', 'Withdraw<span class="sr-only"> Comet Catcher.sd7</span>', 'You cannot undo this.', 'Withdraw Comet Catcher.sd7</button>'], false)
             ->assertSee('Map: Comet Catcher, version 1.0.')
-            ->assertSee(e(Removal::LABELS['rights']).', <span class="inline-flex"><time', false)
+            ->assertSee(e(Removal::LABELS['rights']).', <time', false)
+            ->assertSee('</time>.</p>', false)
             ->assertSee('Cancel<span class="sr-only"> withdrawing Comet Catcher.sd7</span>', false)
             ->assertSee('Somebody else uploaded this to a game you own.')
             ->assertDontSee('Withdraw old.sdz');

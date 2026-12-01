@@ -776,6 +776,13 @@ class UnitsTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('/(^|,)stats(,|$)/', $select);
     }
 
+    public function test_a_failed_unit_roles_read_is_null_rather_than_no_roles(): void
+    {
+        Http::fake(['*' => Http::response(['message' => 'boom'], 500)]);
+
+        $this->assertNull(Units::unitRoles($this->supabase, 'BA'));
+    }
+
     public function test_the_roles_rule_orders_builder_then_weapon_then_energy(): void
     {
         $this->serve(['game_unit' => [

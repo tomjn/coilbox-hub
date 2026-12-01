@@ -1,7 +1,9 @@
 @props(['value'])
 {{-- components/DateTime.tsx. The full date is drawn here, and the browser
-     turns a recent one into "3 days ago", as the Next app did after load. --}}
-<time datetime="{{ $value }}" title="{{ App\Support\Dates::format($value, true) }} UTC" data-relative>{{ App\Support\Dates::format($value) }}</time>
+     turns a recent one into "3 days ago", as the Next app did after load.
+     The script comes first and the time tag last, and the file has no final
+     newline, so a full stop straight after the component sits against the
+     date. UiComponentsTest checks it. --}}
 @once
     @push('scripts')
         <script>
@@ -22,3 +24,4 @@
         </script>
     @endpush
 @endonce
+<time datetime="{{ $value }}" title="{{ App\Support\Dates::format($value, true) }} UTC" data-relative>{{ App\Support\Dates::format($value) }}</time>

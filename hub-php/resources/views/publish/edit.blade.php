@@ -60,11 +60,11 @@
         </form>
     </section>
 </main>
+<x-ui.busy-submit />
 @endsection
 
 @push('scripts')
     <script>
         document.querySelector('[data-error-summary]')?.focus();
     </script>
-    @include('publish.busy-script')
 @endpush

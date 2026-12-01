@@ -249,7 +249,8 @@ final class Cached
      */
     public static function unitNameLabels(string $shortname): array
     {
-        return self::rememberRead('games:labels:'.$shortname, [HubCache::GAMES], function () use ($shortname) {
+        // v2: a failed read is no longer kept. The new key drops an empty list kept before that fix.
+        return self::rememberRead('games:labels:v2:'.$shortname, [HubCache::GAMES], function () use ($shortname) {
             return Supabase::readable() ? Units::unitNameLabels(Supabase::anon(), $shortname) : [];
         }) ?? [];
     }
@@ -257,9 +258,10 @@ final class Cached
     /** What every unit of a game does, for colouring a blueprint's buildings. */
     public static function unitRoles(string $shortname): array
     {
-        return self::remember('games:roles:'.$shortname, [HubCache::GAMES], function () use ($shortname) {
+        // v2: a failed read is no longer kept. The new key drops an empty list kept before that fix.
+        return self::rememberRead('games:roles:v2:'.$shortname, [HubCache::GAMES], function () use ($shortname) {
             return Supabase::readable() ? Units::unitRoles(Supabase::anon(), $shortname) : [];
-        });
+        }) ?? [];
     }
 
     /** The buildpics for a tree's units, keyed by unit name, one batched read. @param list<string> $unitNames */

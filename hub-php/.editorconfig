@@ -16,3 +16,7 @@ indent_size = 2
 
 [{compose,docker-compose}.{yml,yaml}]
 indent_size = 4
+
+# A final newline would put a space between a date and the full stop after it.
+[resources/views/components/ui/date-time.blade.php]
+insert_final_newline = false

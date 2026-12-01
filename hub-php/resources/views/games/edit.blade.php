@@ -141,7 +141,7 @@
                         <input type="hidden" name="note" value="">
                         <label for="image-{{ $kind }}" class="{{ $label }}">{{ $current ? 'Choose a new '.$lower : 'Choose a '.$lower }}</label>
                         <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
-                            <input id="image-{{ $kind }}" type="file" name="image" accept="image/png,image/webp,image/jpeg" required class="min-w-0 text-sm text-neutral-300 file:mr-3 file:cursor-pointer file:rounded-md file:border file:border-neutral-700 file:bg-transparent file:px-3 file:py-1.5 file:text-sm file:text-neutral-200 hover:file:border-neutral-500">
+                            <input id="image-{{ $kind }}" type="file" name="image" accept="image/png,image/webp,image/jpeg" required class="{{ Ui::FILE }}">
                             <button type="submit" class="{{ Ui::button('ghost', 'base', 'self-start sm:self-auto') }}" data-label="Upload {{ $lower }}">Upload {{ $lower }}</button>
                         </div>
                         <p role="alert" class="hidden text-sm text-red-400" data-refusal></p>
