@@ -262,6 +262,38 @@ class OwnershipTest extends ModerationTestCase
         $this->assertMatchesRegularExpression('#<details\s*>\s*<summary[^>]*>Approve and replace Old Owner.*?name="approve" value="true"[^>]*>Yes, give it to Asker</button>.*?</details>#s', $html);
     }
 
+    /**
+     * Profile names are unique, but a request keeps the name its asker had when
+     * they asked, so it can match the current owner's name while being another account.
+     */
+    #[DataProvider('kinds')]
+    public function test_a_request_from_an_account_sharing_the_owners_name_still_warns_before_replacing(string $kind): void
+    {
+        foreach (['game_ownership_request', 'map_ownership_request', 'widget_ownership_request', 'lobby_server_ownership_request', 'player_claim'] as $table) {
+            DB::table($table)->update(['requested_by_name' => 'Old Owner']);
+        }
+
+        $html = $this->as(self::MODERATOR)->get('/moderation/ownership?kind='.$kind)->assertOk()
+            ->assertSee('Owned by Old Owner. Approving takes it from them.')->getContent();
+
+        $this->assertMatchesRegularExpression('#<details\s*>\s*<summary[^>]*>Approve and replace Old Owner.*?name="approve" value="true"[^>]*>Yes, give it to Old Owner</button>.*?</details>#s', $html);
+    }
+
+    #[DataProvider('kinds')]
+    public function test_the_asker_already_owning_it_shows_no_replace_warning(string $kind): void
+    {
+        $table = ['game' => 'game', 'map' => 'map', 'widget' => 'widget', 'server' => 'lobby_server'][$kind] ?? null;
+        match ($kind) {
+            'author' => DB::table('author_owner')->where('key', 'beherith')->update(['user_id' => self::ASKER]),
+            'server' => DB::table($table)->where('id', $this->server)->update(['owner_user_id' => self::ASKER]),
+            'player' => DB::table('player_claim')->where('state', 'approved')->update(['user_id' => self::ASKER]),
+            default => DB::table($table)->where('owner_user_id', self::OWNER)->update(['owner_user_id' => self::ASKER]),
+        };
+
+        $this->as(self::MODERATOR)->get('/moderation/ownership?kind='.$kind)->assertOk()
+            ->assertSee('Owned by Asker.')->assertDontSee('Approving takes it from them')->assertDontSee('Approve and replace');
+    }
+
     public function test_a_kind_that_could_not_be_read_shows_no_count_and_no_total(): void
     {
         Schema::drop('widget_ownership_request');
