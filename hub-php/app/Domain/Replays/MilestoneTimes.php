@@ -16,7 +16,8 @@ use Illuminate\Support\Facades\DB;
  *
  * {@see refresh} is the only writer, and keeps the rows for listed replays
  * with a kept analysis only. Read times through {@see teams} for single
- * replays and {@see page} for a map's page.
+ * replays, {@see openers} for every first finish in one replay and
+ * {@see page} for a map's page.
  */
 final class MilestoneTimes
 {
@@ -108,6 +109,40 @@ final class MilestoneTimes
             foreach ($teams as $team => $units) {
                 $out[$gameId]['teams'][$team] = self::reached($out[$gameId]['milestones'], $units);
             }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Each team's first finish of every unit in one replay, earliest first,
+     * with the labels of the milestones that finish reached (#804). Of two
+     * units that reach a milestone in the same second, one is marked. Null
+     * when {@see teams} has no times for the replay.
+     *
+     * @return array<int, list<array{unit: string, seconds: int, milestones: list<string>}>>|null
+     */
+    public static function openers(string $gameId): ?array
+    {
+        $timed = self::teams([$gameId])[$gameId] ?? null;
+        if ($timed === null) {
+            return null;
+        }
+        $rows = DB::table('replay_unit_first')->where('game_id', $gameId)->get()
+            ->sort(fn ($a, $b) => [(int) $a->team, (int) $a->seconds, $a->unit_name] <=> [(int) $b->team, (int) $b->seconds, $b->unit_name]);
+        $out = [];
+        $marked = [];
+        foreach ($rows as $row) {
+            [$team, $unit, $seconds] = [(int) $row->team, (string) $row->unit_name, (int) $row->seconds];
+            $reached = [];
+            foreach ($timed['milestones'] as $milestone) {
+                $key = $milestone['key'];
+                if (! isset($marked[$team][$key]) && ($timed['teams'][$team][$key] ?? null) === $seconds && in_array($unit, $milestone['units'], true)) {
+                    $marked[$team][$key] = true;
+                    $reached[] = $milestone['label'];
+                }
+            }
+            $out[$team][] = ['unit' => $unit, 'seconds' => $seconds, 'milestones' => $reached];
         }
 
         return $out;
