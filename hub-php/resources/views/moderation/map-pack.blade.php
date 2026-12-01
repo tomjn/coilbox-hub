@@ -56,8 +56,13 @@
         </section>
 
         <div class="flex border-t border-neutral-900 pt-6">
-            {{-- Red, because nothing brings a deleted pack back. Open again after a refusal, so its answer shows. --}}
-            <x-moderation.confirm label="Delete this pack" size="sm" :open="session('toggle') && ! session('toggle')['ok']">
+            {{-- Red, because nothing brings a deleted pack back. Open again after this form's own refusal,
+                 so its answer shows, keyed as toggle-form keys it. --}}
+            @php
+                $deleteKey = substr(sha1('/moderation/map-packs/delete|'.json_encode(['id' => $pack['id']])), 0, 16);
+                $deleteRefused = (session('toggle')['form'] ?? null) === $deleteKey && ! session('toggle')['ok'];
+            @endphp
+            <x-moderation.confirm label="Delete this pack" size="sm" :open="$deleteRefused">
                 <p>Coilbox stops offering it, and nothing brings it back. The maps in it stay in the catalog.</p>
                 <x-moderation.toggle-form action="/moderation/map-packs/delete" :fields="['id' => $pack['id']]" label="Yes, delete it" form-class="flex flex-col items-start gap-1.5" :button-class="Ui::button('destructive', 'sm')" />
             </x-moderation.confirm>

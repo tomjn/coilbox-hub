@@ -5,6 +5,7 @@ namespace Tests\Feature\Moderation;
 use App\Domain\Moderation\MapPacks;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Testing\TestResponse;
 
 /**
  * The map pack actions and pages, ported from
@@ -25,7 +26,7 @@ class MapPacksTest extends ModerationTestCase
         ], moderator: $moderator);
     }
 
-    private function packPost(string $action, array $form, bool $signedIn = true): \Illuminate\Testing\TestResponse
+    private function packPost(string $action, array $form, bool $signedIn = true): TestResponse
     {
         $request = $signedIn ? $this->signedIn() : $this;
 
@@ -179,6 +180,17 @@ class MapPacksTest extends ModerationTestCase
         $this->assertStringContainsString('href="/moderation/maps/isis"', $html);
         $this->assertStringContainsString('Gone 2 (not in the catalog right now)', $html);
         $this->assertStringContainsString('>Every map</textarea>', $html);
+    }
+
+    public function test_the_delete_panel_opens_again_only_after_its_own_refusal(): void
+    {
+        $this->packs();
+        $deleteKey = substr(sha1('/moderation/map-packs/delete|'.json_encode(['id' => self::PACK_ID])), 0, 16);
+        $page = fn (string $form) => $this->signedIn()->withSession(['toggle' => ['form' => $form, 'ok' => false, 'message' => 'No']])
+            ->get('/moderation/map-packs/'.self::PACK_ID)->assertOk()->getContent();
+
+        $this->assertMatchesRegularExpression('#<details open="open"\s*>\s*<summary[^>]*>Delete this pack#', $page($deleteKey));
+        $this->assertMatchesRegularExpression('#<details\s*>\s*<summary[^>]*>Delete this pack#', $page('some-other-form'));
     }
 
     public function test_an_id_that_is_not_a_uuid_is_a_404(): void
