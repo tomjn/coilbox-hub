@@ -111,6 +111,31 @@ class MapEditTest extends TestCase
         $this->get('/map/comet')->assertOk()->assertDontSee('<h2 class="text-xl font-semibold tracking-tight">Download</h2>', false)->assertSee('Look for it on hakora');
     }
 
+    public function test_the_best_source_is_the_main_button_beside_the_title(): void
+    {
+        $html = $this->get('/map/comet')->assertOk()->getContent();
+
+        // The first link to a download is in the page header, before the h1 closes its header.
+        $first = strpos($html, 'href="/map/comet/download/0"');
+        $this->assertNotFalse($first);
+        $this->assertLessThan(strpos($html, '</header>', strpos($html, '<h1')), $first);
+        $this->assertStringContainsString('bg-neutral-100', substr($html, $first, 400));
+    }
+
+    public function test_a_github_source_first_names_the_releases_in_the_header(): void
+    {
+        $this->answers['map_facts'][0]['facts']['downloads'] = [['kind' => 'github', 'value' => 'owner/comet']];
+        $html = $this->get('/map/comet')->assertOk()->getContent();
+        $header = substr($html, strpos($html, '<h1'), strpos($html, '</header>', strpos($html, '<h1')) - strpos($html, '<h1'));
+        $this->assertStringContainsString('Releases on GitHub', $header);
+    }
+
+    public function test_a_map_with_no_sources_has_no_download_button_in_the_header(): void
+    {
+        $this->answers['map_facts'][0]['facts']['downloads'] = [];
+        $this->get('/map/comet')->assertOk()->assertDontSee('/map/comet/download/', false);
+    }
+
     public function test_an_editor_sees_the_edit_link_and_no_ownership_ask(): void
     {
         $this->canEdit = true;
@@ -206,11 +231,12 @@ class MapEditTest extends TestCase
         ];
 
         $this->signedIn()->get('/map/comet/edit')->assertOk()
-            ->assertSeeInOrder(['Hub mirrors', 'comet_new.sd7', 'Listed', '12 Nov 2026', 'One: holds it, linked', 'Sick: holds it, not linked until the mirror passes its health check', 'href="/account/uploads"',
+            // The sources come first, because they are what an owner comes to change.
+            ->assertSeeInOrder(['Downloads', 'Save downloads', 'Hub mirrors', 'comet_new.sd7', 'Listed', '12 Nov 2026', 'One: holds it, linked', 'Sick: holds it, not linked until the mirror passes its health check', 'href="/account/uploads"',
                 'comet_sent.sd7', 'Uploading', 'It is listed once a mirror reports holding it.',
-                'comet_old.sd7', 'Removed', 'Withdrawn by its uploader or the game&#039;s owner', 'Downloads'], false)
+                'comet_old.sd7', 'Removed', 'Withdrawn by its uploader or the game&#039;s owner'], false)
             // The hand-added list says the mirror copy is the download rather than claiming there is none.
-            ->assertSee('data-empty="No other sources. The hub mirror copy above is the download."', false);
+            ->assertSee('data-empty="No other sources. The hub mirror copy below is the download."', false);
         Http::assertSent(fn (Request $r) => str_contains($r->url(), '/rpc/map_mirror_status') && $r['p_map_id'] === 'map-1');
     }
 
