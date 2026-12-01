@@ -67,10 +67,17 @@ class ChangesController extends Controller
         }
 
         $factions = Cached::gameFactions($shortname);
+        // One batched read of the buildpics for every unit the page lists.
+        $listed = array_values(array_unique(array_map(
+            fn (array $unit) => (string) $unit['unit_name'],
+            [...$changes['added'], ...$changes['removed'], ...$changes['changed']],
+        )));
+        sort($listed);
 
         return view('games.changes', [
             ...$data,
             'changes' => $changes,
+            'pictures' => $listed === [] ? [] : Cached::treeUnitPictures($shortname, $listed),
             'labels' => Cached::unitNameLabels($shortname),
             'factionNames' => array_column($factions, 'name', 'key'),
             'added' => Changes::groupByFaction($changes['added'], $factions),

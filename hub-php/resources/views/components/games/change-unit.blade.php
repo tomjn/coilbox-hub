@@ -1,8 +1,8 @@
 {{-- One changed unit and what moved on it, ChangesView.tsx ChangedUnit. --}}
-@props(['game', 'unit', 'from', 'to', 'labels', 'factionNames'])
+@props(['game', 'unit', 'from', 'to', 'labels', 'factionNames', 'picture' => null])
 @use('App\Domain\Games\Js')
 @php
-    $link = 'underline-offset-4 hover:underline active:underline';
+    $link = App\Support\Ui::LINK;
     $compare = '/games/'.$game.'/units/'.Js::encodeURIComponent($unit['unit_name']).'/compare?left='.Js::encodeURIComponent($from).'&right='.Js::encodeURIComponent($to);
     $side = fn (?string $key) => $key ? ($factionNames[$key] ?? $key) : 'none';
     $builds = function (array $names) use ($labels, $game, $link) {
@@ -19,10 +19,10 @@
 @endphp
 <div class="flex flex-col gap-2">
     <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <x-games.change-unit-link :game="$game" :unit="$unit" />
+        <x-games.change-unit-link :game="$game" :unit="$unit" :picture="$picture" />
         <a href="{{ $compare }}" class="text-sm text-neutral-400 {{ $link }}">Compare releases<span class="sr-only"> of {{ $unit['full_name'] ?? $unit['unit_name'] }}</span></a>
     </div>
-    <dl class="grid grid-cols-[minmax(7rem,max-content)_1fr] gap-x-4 gap-y-1 text-sm">
+    <dl class="grid grid-cols-[minmax(7rem,max-content)_1fr] gap-x-4 gap-y-1 text-sm tabular-nums sm:pl-10">
         @if ($unit['renamed'])
             <dt class="text-neutral-400">Name</dt>
             <dd class="break-words text-neutral-100">{{ $unit['renamed']['from'] ?? '-' }} to {{ $unit['renamed']['to'] ?? '-' }}</dd>
