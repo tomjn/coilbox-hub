@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 /** `/maps` and `/map/{slug}` with Supabase faked. Ports the page cases of `lib/maps/page.test.ts`. */
@@ -282,16 +283,27 @@ class MapPagesTest extends TestCase
             ['kind' => 'game', 'target_id' => $rows['alpha']['id'], 'day' => $day(0), 'count' => 50],
         ]);
 
-        $order = function (string $sort): array {
-            $html = $this->get('/maps?sort='.$sort)->assertOk()->assertSee('4 maps')->getContent();
+        $order = function (?string $sort): array {
+            $html = $this->get($sort === null ? '/maps' : '/maps?sort='.$sort)->assertOk()->assertSee('4 maps')->getContent();
             // The default sort opens the landing page, whose featured and newest rows come before the results.
-            $results = substr($html, (int) strpos($html, 'aria-labelledby="maps-results"'));
+            $at = strpos($html, 'aria-labelledby="maps-results"');
+            $this->assertNotFalse($at);
+            $results = substr($html, $at);
             preg_match_all('#href="/map/(alpha|bravo|charlie|delta)"#', $results, $m);
 
             return array_values(array_unique($m[1]));
         };
         $this->assertSame(['bravo', 'charlie', 'alpha', 'delta'], $order('popular-month'));
         $this->assertSame(['delta', 'bravo', 'charlie', 'alpha'], $order('popular-6-months'));
+        // No sort is the six month order.
+        $this->assertSame(['delta', 'bravo', 'charlie', 'alpha'], $order(null));
+
+        // With the counts unreadable, the default falls back to name order instead of an error.
+        Cache::flush();
+        Schema::drop('download_day');
+        $order(null);
+        $named = Http::recorded(fn (Request $r) => str_contains($r->url(), '/map_browse?') && ! str_contains($r->url(), 'select=id&') && str_contains($r->url(), 'order=map_name.asc'));
+        $this->assertNotEmpty($named);
     }
 
     public function test_the_sort_control_labels_the_popular_sorts(): void

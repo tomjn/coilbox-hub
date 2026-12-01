@@ -295,6 +295,24 @@ final class Listing
      */
     public static function page(array $filters): array
     {
+        $page = self::read($filters);
+        // The default order needs the download counts. Without them the catalog still shows, in name order.
+        if ($page['error'] !== null && $filters['sort'] === self::DEFAULT_SORT) {
+            $named = self::read(['sort' => 'name'] + $filters);
+            if ($named['error'] === null) {
+                return $named;
+            }
+        }
+
+        return $page;
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return array{maps: list<array<string, mixed>>, count: int, error: string|null, pictures: array<string, array<string, mixed>>}
+     */
+    private static function read(array $filters): array
+    {
         try {
             // A failed read throws out of the loader, so an error answer is never cached.
             // Pings never clear the MAPS tag, so the popular sorts expire on the count timer.
