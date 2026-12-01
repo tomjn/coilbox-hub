@@ -5,6 +5,7 @@ namespace App\Domain\Replays;
 use App\Supabase\Local\StagedObjects;
 use App\Supabase\Local\Values;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * The lobby servers replays are played on (#789). A replay does not say which
@@ -24,6 +25,8 @@ final class LobbyServers
     public const CONFLICTS_SHOWN = 100;
 
     private const SLUG = '/\A[a-z0-9]+(-[a-z0-9]+)*\z/';
+
+    private const SLUG_MAX = 40;
 
     private const HOST = '/\A[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*\z/';
 
@@ -178,29 +181,122 @@ final class LobbyServers
         ])->all();
     }
 
-    /** @return string|null what is wrong, or null when the server was added */
+    /**
+     * Adds a server with no address name, so it is off `/servers` until it has
+     * one. The moderators' form goes through {@see add} instead.
+     *
+     * @return string|null what is wrong, or null when the server was added
+     */
     public static function create(string $label, string $host, int $port, string $by): ?string
     {
-        $label = trim($label);
-        if ($label === '' || mb_strlen($label) > self::LABEL_MAX) {
-            return self::badLabel();
+        $errors = self::add(['label' => $label, 'host' => $host, 'port' => $port], $by)['errors'];
+
+        return $errors === [] ? null : reset($errors);
+    }
+
+    /**
+     * Adds a server with its first address and its address name. An empty `slug` says "work one out
+     * from the name": the name as a slug, cut to 40 characters, with `-2`,
+     * `-3` and so on after it while another server has it, or the host when
+     * the name has no letters or digits. A missing `slug` key leaves the
+     * server without one. A slug given by a moderator that another server has
+     * is refused, not changed.
+     *
+     * @param  array{label?: string, host?: string, port?: int, slug?: string}  $input
+     * @return array{errors: array<string, string>, slug: ?string} what is wrong by field name, and the address name the server got
+     */
+    public static function add(array $input, string $by): array
+    {
+        $label = trim($input['label'] ?? '');
+        $host = $input['host'] ?? '';
+        $port = $input['port'] ?? 0;
+        $slug = isset($input['slug']) ? strtolower(trim($input['slug'])) : null;
+
+        $errors = array_filter([
+            'label' => $label === '' || mb_strlen($label) > self::LABEL_MAX ? self::badLabel() : null,
+            'host' => self::address($host, 1) === null ? 'Give a host name, such as server4.beyondallreason.info.' : null,
+            'port' => $port < 1 || $port > 65535 ? 'Give a port from 1 to 65535.' : null,
+            'slug' => $slug !== null && $slug !== '' && ! self::validSlug($slug) ? self::badSlug() : null,
+        ]);
+        if ($errors !== []) {
+            return ['errors' => $errors, 'slug' => null];
         }
         $address = self::address($host, $port);
-        if ($address === null) {
-            return self::badAddress();
-        }
 
-        return DB::transaction(function () use ($label, $address, $by) {
+        return DB::transaction(function () use ($label, $address, $by, $slug) {
+            $errors = [];
             if (self::taken($address)) {
-                return self::takenMessage($address);
+                $errors['host'] = self::takenMessage($address);
             }
-            $id = DB::table('lobby_server')->insertGetId(['label' => $label, 'created_by' => $by, 'created_at' => Values::now()]);
+            if ($slug === '') {
+                $slug = self::slugFor($label, $address['host']);
+            } elseif ($slug !== null && ($other = DB::table('lobby_server')->where('slug', $slug)->lockForUpdate()->value('label')) !== null) {
+                $errors['slug'] = $slug.' already belongs to '.$other.'.';
+            }
+            if ($errors !== []) {
+                return ['errors' => $errors, 'slug' => null];
+            }
+            $id = DB::table('lobby_server')->insertGetId(['label' => $label, 'slug' => $slug, 'created_by' => $by, 'created_at' => Values::now()]);
             DB::table('lobby_server_address')->insert(['lobby_server_id' => $id, ...$address]);
             self::resettle($address);
             Players::refreshAddress($address['host'], $address['port']);
 
-            return null;
+            return ['errors' => [], 'slug' => $slug];
         });
+    }
+
+    /**
+     * Gives every server with no address name one worked out from its name, as
+     * {@see add} does. Servers whose name and host give none are left.
+     *
+     * @return int servers named
+     */
+    public static function nameTheUnnamed(): int
+    {
+        $named = 0;
+        foreach (DB::table('lobby_server')->whereNull('slug')->orderBy('id')->get(['id', 'label']) as $server) {
+            $named += DB::transaction(function () use ($server) {
+                $host = (string) DB::table('lobby_server_address')->where('lobby_server_id', $server->id)->orderBy('id')->value('host');
+                $slug = self::slugFor((string) $server->label, $host);
+
+                return $slug !== null && DB::table('lobby_server')->where('id', $server->id)->whereNull('slug')->update(['slug' => $slug]) === 1 ? 1 : 0;
+            });
+        }
+
+        return $named;
+    }
+
+    /** An address name no server has, from a name or else a host. Null when neither has a letter or digit. */
+    private static function slugFor(string $label, string $host): ?string
+    {
+        $base = self::slugOf($label) ?? self::slugOf(str_replace('.', '-', $host));
+        if ($base === null) {
+            return null;
+        }
+        for ($n = 1; ; $n++) {
+            $suffix = $n === 1 ? '' : '-'.$n;
+            $slug = rtrim(substr($base, 0, self::SLUG_MAX - strlen($suffix)), '-').$suffix;
+            if (DB::table('lobby_server')->where('slug', $slug)->lockForUpdate()->doesntExist()) {
+                return $slug;
+            }
+        }
+    }
+
+    private static function slugOf(string $text): ?string
+    {
+        $slug = rtrim(substr(Str::slug($text), 0, self::SLUG_MAX), '-');
+
+        return self::validSlug($slug) ? $slug : null;
+    }
+
+    private static function validSlug(string $slug): bool
+    {
+        return strlen($slug) <= self::SLUG_MAX && preg_match(self::SLUG, $slug) === 1;
+    }
+
+    private static function badSlug(): string
+    {
+        return 'Use 1 to '.self::SLUG_MAX.' lower case letters, digits and hyphens for the address name, such as bar or spring-1.';
     }
 
     /**
@@ -214,8 +310,8 @@ final class LobbyServers
     public static function setSlug(int $serverId, string $slug): ?string
     {
         $slug = strtolower(trim($slug));
-        if ($slug !== '' && (strlen($slug) > 40 || preg_match(self::SLUG, $slug) !== 1)) {
-            return 'Use 1 to 40 lower case letters, digits and hyphens for the address name, such as bar or spring-1.';
+        if ($slug !== '' && ! self::validSlug($slug)) {
+            return self::badSlug();
         }
 
         return DB::transaction(function () use ($serverId, $slug) {
