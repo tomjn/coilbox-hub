@@ -4,14 +4,15 @@ namespace App\Domain\Replays;
 
 use App\Supabase\Local\Values;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
  * What listed replays say about each map version (#669), for the map's page.
  * Each listed replay has one share in `replay_map_share`: its length, where
- * each team started and whether it won, and its heat grids. The grids are also
- * added up in `replay_map_total`, so a page view does not add them again.
- * {@see refresh} is the only writer of both.
+ * each team started and whether it won, its heat grids, its sides and its
+ * factions. The grids are also added up in `replay_map_total`, so a page view
+ * does not add them again. {@see refresh} is the only writer of both.
  */
 final class MapTotals
 {
@@ -42,6 +43,8 @@ final class MapTotals
                 DB::table('replay_map_share')->insert([
                     'game_id' => $gameId, 'map' => $replay->map, 'duration' => (int) $replay->duration,
                     'starts' => json_encode($new['starts']), 'layers' => json_encode((object) $new['layers']), 'counted_at' => Values::now(),
+                    'game' => $replay->game, 'sides' => $new['sides'], 'largest_side' => $new['largest_side'],
+                    'figures' => json_encode((object) $new['figures']),
                 ]);
             }
             // One order for every writer, so two replays on one map cannot deadlock.
@@ -68,7 +71,7 @@ final class MapTotals
     public static function page(string $slug, string $mapName, array $facts, array $picture): ?array
     {
         try {
-            $shares = DB::table('replay_map_share')->where('map', $mapName)->orderBy('game_id')->get(['game_id', 'duration', 'starts']);
+            $shares = DB::table('replay_map_share')->where('map', $mapName)->orderBy('game_id')->get(['game_id', 'duration', 'starts', 'game', 'figures']);
         } catch (QueryException) {
             return null;
         }
@@ -103,6 +106,8 @@ final class MapTotals
 
         $lengths = $shares->pluck('duration')->map(fn ($d) => (int) $d)->sort()->values();
 
+        [$sizes, $factions] = self::sidesAndFactions($shares);
+
         return [
             'matches' => $shares->count(),
             // The two middle lengths of an even number, halved, as `lengthSummary` does.
@@ -111,6 +116,8 @@ final class MapTotals
             'longest' => $lengths->last(),
             'areas' => $areas,
             'areas_from' => $withStarts,
+            'sizes' => $sizes,
+            'factions' => $factions,
             'worked_out_at' => Figures::workedOut('map', $mapName),
             'card' => [
                 'map' => ['width' => $width, 'height' => $height],
@@ -128,6 +135,64 @@ final class MapTotals
                 'no_boxes' => null,
             ],
         ];
+    }
+
+    /**
+     * The headline over the team sizes, naming the one played most, or null
+     * when none is ahead of the rest.
+     *
+     * @param  list<array{size: string, replays: int}>  $sizes  the most played first
+     */
+    public static function mostPlayed(array $sizes): ?string
+    {
+        if ($sizes === [] || $sizes[0]['replays'] === ($sizes[1]['replays'] ?? 0)) {
+            return null;
+        }
+        $of = array_sum(array_column($sizes, 'replays'));
+        $top = $sizes[0]['replays'];
+
+        return ($top * 2 > $of ? 'Mostly ' : 'Most often ').GameTotals::sizeLabel($sizes[0]['size'])
+            .': '.(int) round($top * 100 / $of).'% of '.Figures::replays($of);
+    }
+
+    /**
+     * The team sizes on the map, and each game's factions on it. Factions are
+     * kept apart by game, the one with the most replays first.
+     *
+     * @return array{0: list<array{size: string, replays: int}>, 1: list<array{game: string, from: int, rows: list<array<string, mixed>>, unknown: array{players: int, replays: int}}>}
+     */
+    private static function sidesAndFactions(Collection $shares): array
+    {
+        $all = [];
+        $games = [];
+        foreach ($shares as $share) {
+            $figures = json_decode((string) $share->figures, true) ?: [];
+            GameTotals::add($all, $figures, 1);
+            if (isset($figures['from']['factions'])) {
+                $games[$share->game] ??= [];
+                GameTotals::add($games[$share->game], $figures, 1);
+            }
+        }
+        uksort($games, fn ($a, $b) => [$games[$b]['from']['factions'][0], (string) $a] <=> [$games[$a]['from']['factions'][0], (string) $b]);
+
+        $keys = [];
+        foreach ($games as $sum) {
+            $keys = [...$keys, ...array_map(strval(...), array_keys($sum['factions'] ?? []))];
+        }
+        // A faction that is a unit name reads better by the name its game shows for it.
+        $names = ReplayList::unitNames(array_map(fn ($game) => (object) ['game' => (string) $game], array_keys($games)), array_values(array_unique($keys)));
+
+        $factions = [];
+        foreach ($games as $game => $sum) {
+            $factions[] = [
+                'game' => (string) $game,
+                'from' => $sum['from']['factions'][0],
+                'rows' => GameTotals::factions($sum, fn (string $key) => $names[$game][$key] ?? $key),
+                'unknown' => GameTotals::unknown($sum),
+            ];
+        }
+
+        return [GameTotals::sizes($all), $factions];
     }
 
     /**
@@ -197,7 +262,7 @@ final class MapTotals
      * What one listed replay adds. Damage is rounded to whole points, so that
      * subtracting a share leaves no fraction behind.
      *
-     * @return array{starts: list<array{0: float, 1: float, 2: ?bool}>, layers: array<string, array{world_width: int, world_height: int, cells: list<array{0: int, 1: int}>}>}
+     * @return array{starts: list<array{0: float, 1: float, 2: ?bool}>, layers: array<string, array{world_width: int, world_height: int, cells: list<array{0: int, 1: int}>}>, sides: ?int, largest_side: ?int, figures: array<string, array<int|string, list<int>>>}
      */
     private static function share(object $replay): array
     {
@@ -220,7 +285,14 @@ final class MapTotals
             }
         }
 
-        return ['starts' => $starts, 'layers' => $layers];
+        $seats = GameTotals::seats($replay->game_id);
+        $sides = GameTotals::sides($seats);
+
+        return [
+            'starts' => $starts, 'layers' => $layers,
+            'sides' => $sides->isEmpty() ? null : $sides->count(), 'largest_side' => $sides->first(),
+            'figures' => GameTotals::sideCounts($seats, $winners !== []),
+        ];
     }
 
     /** Adds one share's grids to the changes to make, `$sign` 1 to add and -1 to take out. */

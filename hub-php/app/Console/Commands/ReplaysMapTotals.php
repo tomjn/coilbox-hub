@@ -8,7 +8,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Counts replays into the map totals (#669): those listed before the totals
- * were kept, and takes out any share whose replay is no longer listed.
+ * were kept, and those counted before the shares held team sizes and factions
+ * (#800). It takes out any share whose replay is no longer listed.
  */
 class ReplaysMapTotals extends Command
 {
@@ -26,7 +27,8 @@ class ReplaysMapTotals extends Command
                 ->whereNotExists(fn ($q) => $q->from('replay_map_share as s')->whereColumn('s.game_id', 'r.game_id'))->pluck('r.game_id');
             $stale = DB::table('replay_map_share as s')
                 ->whereNotExists(fn ($q) => $q->from('replay as r')->whereColumn('r.game_id', 's.game_id')->where('r.state', 'listed'))->pluck('s.game_id');
-            $ids = $missing->merge($stale)->sort()->values();
+            $old = DB::table('replay_map_share')->whereNull('figures')->pluck('game_id');
+            $ids = $missing->merge($stale)->merge($old)->unique()->sort()->values();
         }
 
         foreach ($ids as $id) {

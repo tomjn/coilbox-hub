@@ -207,6 +207,13 @@ A deploy does not copy the file. After a change to `deploy/hub-schedule.cron`, r
 
 If no set appears on a Monday, `journalctl -u cron --since today | grep schedule:run` shows whether cron ran the scheduler, and `storage/logs/laravel-<date>.log` shows any error.
 
+## Map figures from replays
+
+Each map page's team sizes and faction win rates come from `replay_map_share`. Replays counted before the release that added them (#800) hold neither, so the page says "No data" for both until they are counted again. After that release, run these once in `/srv/www/hub.coilbox.org/current`:
+
+1. `sudo -u www-data php artisan replays:map-totals --dry-run` lists the replays it would count.
+2. `sudo -u www-data php artisan replays:map-totals` counts them.
+
 ## Game catalogue in MariaDB
 
 Games, releases, sides and units live in MariaDB once `php artisan games:copy` has run. Until then the hub reads them from Supabase. Run these in `/srv/www/hub.coilbox.org/current`:
