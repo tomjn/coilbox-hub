@@ -111,7 +111,8 @@ class PlaceholderTest extends TestCase
         $this->assertSame('33.333333333333336', Placeholder::jsNumber(100 / 3));
     }
 
-    public function test_the_component_draws_the_same_markup_as_the_next_app(): void
+    /** The Blade component began as the Next app's AssetPlaceholder.tsx and now differs from it, so this checks the hub's own markup. */
+    public function test_the_component_draws_the_box_drawing_and_caption(): void
     {
         $of = Placeholder::missingPicture($this->unit(), ['width' => 4, 'height' => 2]);
         $html = Blade::render('<x-assets.placeholder :of="$of" class="h-40" />', ['of' => $of]);
@@ -131,5 +132,14 @@ class PlaceholderTest extends TestCase
 
         $loud = Blade::render('<x-assets.placeholder :of="$of" />', ['of' => Placeholder::missingPicture($this->map(), null)]);
         $this->assertStringContainsString('No minimap yet', $loud);
+        $this->assertStringContainsString('w-full max-w-20 text-neutral-300', $loud);
+    }
+
+    public function test_a_map_awaiting_approval_keeps_the_full_size_drawing(): void
+    {
+        $html = Blade::render('<x-assets.placeholder :of="$of" />', ['of' => Placeholder::missingPicture($this->map(), null, true)]);
+
+        $this->assertStringContainsString('w-full max-w-32 text-neutral-300', $html);
+        $this->assertStringContainsString('viewBox="0 0 24 24"', $html);
     }
 }
