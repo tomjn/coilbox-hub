@@ -65,6 +65,7 @@ final class PlayerPage
             'unknown_factions' => $unknown,
             'map_count' => $maps->count(),
             'maps' => self::maps($maps->take(self::MAPS)),
+            'milestones' => PlayerMilestones::of($matches),
         ];
     }
 
@@ -93,7 +94,7 @@ final class PlayerPage
             ->join('replay_player as s', fn ($j) => $j->on('s.game_id', '=', 'p.game_id')->on('s.number', '=', 'p.number')->where('s.kind', 'player'))
             ->leftJoin('replay_team as t', fn ($j) => $j->on('t.game_id', '=', 's.game_id')->on('t.team', '=', 's.team'))
             ->where('p.player_id', $playerId)->orderBy('p.game_id')->orderBy('p.number')
-            ->get(['p.game_id', 'p.played_at', 'r.game', 'r.map', 'r.duration', 'r.winners', 's.faction', 's.won', 't.start_x', 't.start_z', 't.won as team_won'])
+            ->get(['p.game_id', 'p.played_at', 'r.game', 'r.map', 'r.duration', 'r.winners', 's.faction', 's.team', 's.won', 't.start_x', 't.start_z', 't.won as team_won'])
             ->unique('game_id')->values();
 
         return $rows->map(function (object $m) {

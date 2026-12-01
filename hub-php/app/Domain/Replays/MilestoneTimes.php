@@ -211,6 +211,58 @@ final class MilestoneTimes
             && ($chosen['faction'] === null || ($t['faction'] ?? self::UNKNOWN) === $chosen['faction'])));
 
         $timed = self::teams(array_values(array_unique(array_column($picked, 'game_id'))));
+
+        return [
+            'listed' => count(array_unique(array_column($picked, 'game_id'))),
+            'analysed' => count($timed),
+            'milestones' => array_map(fn (array $row) => self::figures($row), self::ordered(self::tallied($picked, $timed))),
+            'options' => $options,
+            'chosen' => $chosen,
+            'worked_out_at' => Figures::workedOut(self::KIND, $mapName),
+        ];
+    }
+
+    /**
+     * Everyone's figures on a map, as the map page shows them with nothing
+     * narrowed, by {@see rowKey}. A player's page sets its own times beside them.
+     *
+     * @return array<string, array{key: string, label: string, teams: int, built: int, spread: ?array{middle: int, low: int, high: int}}>
+     */
+    public static function everyone(string $mapName): array
+    {
+        $ids = DB::table('replay_map_share')->where('map', $mapName)->pluck('game_id')->map(strval(...))->all();
+        $picked = DB::table('replay_player')->whereIn('game_id', $ids)->where('kind', 'player')->whereNotNull('team')
+            ->distinct()->orderBy('game_id')->orderBy('team')->get(['game_id', 'team'])
+            ->map(fn ($row) => ['game_id' => (string) $row->game_id, 'team' => (int) $row->team])->all();
+        $rows = [];
+        foreach (self::tallied($picked, self::teams($ids)) as $key => $row) {
+            $rows[$key] = self::figures($row);
+        }
+
+        return $rows;
+    }
+
+    /**
+     * The row a milestone is counted in. An owner's milestone belongs to one
+     * game, so two games picking one unit name stay apart.
+     *
+     * @param  array{key: string, label: string, units: list<string>}  $milestone
+     */
+    public static function rowKey(array $milestone, ?string $game): string
+    {
+        return str_starts_with($milestone['key'], Milestones::UNIT_KEY) ? $milestone['key']."\0".$game : $milestone['key'];
+    }
+
+    /**
+     * Each milestone with how many of these teams could reach it and the
+     * times of those that did.
+     *
+     * @param  list<array{game_id: string, team: int}>  $picked
+     * @param  array<string, array{game: ?string, milestones: list<array{key: string, label: string, units: list<string>}>, teams: array<int, array<string, int>>}>  $timed
+     * @return array<string, array{key: string, label: string, teams: int, times: list<int>}>
+     */
+    public static function tallied(array $picked, array $timed): array
+    {
         $rows = [];
         foreach ($picked as $team) {
             $replay = $timed[$team['game_id']] ?? null;
@@ -218,8 +270,7 @@ final class MilestoneTimes
                 continue;
             }
             foreach ($replay['milestones'] as $milestone) {
-                // An owner's milestone belongs to one game, so two games picking one unit name stay apart.
-                $row = str_starts_with($milestone['key'], Milestones::UNIT_KEY) ? $milestone['key']."\0".$replay['game'] : $milestone['key'];
+                $row = self::rowKey($milestone, $replay['game']);
                 $rows[$row] ??= ['key' => $milestone['key'], 'label' => $milestone['label'], 'teams' => 0, 'times' => []];
                 $rows[$row]['teams']++;
                 $time = $replay['teams'][$team['team']][$milestone['key']] ?? null;
@@ -229,14 +280,7 @@ final class MilestoneTimes
             }
         }
 
-        return [
-            'listed' => count(array_unique(array_column($picked, 'game_id'))),
-            'analysed' => count($timed),
-            'milestones' => array_map(fn (array $row) => self::figures($row), self::ordered($rows)),
-            'options' => $options,
-            'chosen' => $chosen,
-            'worked_out_at' => Figures::workedOut(self::KIND, $mapName),
-        ];
+        return $rows;
     }
 
     /**
@@ -392,7 +436,7 @@ final class MilestoneTimes
      * @param  array<string, array<string, mixed>>  $rows
      * @return list<array<string, mixed>>
      */
-    private static function ordered(array $rows): array
+    public static function ordered(array $rows): array
     {
         $rank = array_flip(array_keys(Milestones::GENERAL));
         uasort($rows, fn ($a, $b) => [$rank[$a['key']] ?? count($rank), $a['label'], $a['key']] <=> [$rank[$b['key']] ?? count($rank), $b['label'], $b['key']]);
