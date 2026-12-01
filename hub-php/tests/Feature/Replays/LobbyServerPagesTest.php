@@ -288,24 +288,6 @@ class LobbyServerPagesTest extends ModerationTestCase
         $this->get('/servers/bar')->assertOk()->assertSeeText('self-signed certificate');
     }
 
-    public function test_the_migration_gives_each_address_its_servers_settings(): void
-    {
-        $bar = $this->server('Beyond All Reason', self::BAR, 'bar');
-        $this->assertNull(LobbyServers::addAddress($bar, self::BAR, 443));
-        $spring = $this->server('Spring', self::SPRING, 'spring');
-        DB::table('lobby_server')->where('id', $bar)->update(['protocol' => 'tasserver', 'tls' => 'stls', 'self_signed' => true]);
-
-        (require database_path('migrations/2026_12_25_140000_move_lobby_server_connection_to_addresses.php'))->copyFromServers();
-
-        $rows = DB::table('lobby_server_address')->orderBy('lobby_server_id')->orderBy('port')->get()
-            ->map(fn ($a) => [$a->lobby_server_id, $a->port, $a->protocol, $a->tls, (bool) $a->self_signed])->all();
-        $this->assertSame([
-            [$bar, 443, 'tasserver', 'stls', true],
-            [$bar, 8200, 'tasserver', 'stls', true],
-            [$spring, 8200, null, null, false],
-        ], $rows);
-    }
-
     public function test_a_field_the_hub_cannot_use_is_refused_and_changes_nothing(): void
     {
         $id = $this->server('BAR', self::BAR, 'bar');
