@@ -34,7 +34,7 @@ The hub tells players apart by lobby server and account number, never by name (#
 
 Moderators keep the list of lobby servers on `/moderation/lobby-servers`. A server can have several host and port pairs. Hosts match without regard to case or a trailing dot. A replay belongs to the server that has its exact host and port pair. A pair the list does not have yet is kept, and the replay belongs to that server once a moderator adds that host and port to it.
 
-When senders name different addresses, the address an autohost sent stands over the one Coilbox sent. Two senders of the same kind who name hosts of different servers, or hosts the list does not have, leave the replay's server unknown, and moderators see the conflict on that page. A sender who names no lobby server changes nothing. The upload's answer does not change with any of this.
+When senders name different addresses, the address an autohost sent stands over the one Coilbox sent. Two senders of the same kind who name hosts of different servers, or hosts the list does not have, leave the replay's server unknown, and moderators see the conflict on that page. A sender who names no lobby server changes nothing. This holds whether the replay is still uploading or already checked or listed. A sender who sent the replay before and names a lobby server now replaces the one they named before, and the replay's server and players are worked out again. The upload's answer does not change with any of this.
 
 ### Seeding replays
 
