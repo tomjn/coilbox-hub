@@ -1,9 +1,12 @@
 {{--
     What the shared replays say about this game (#670): matches, factions,
     units, openings and the game's own awards. `totals` is GameTotals::page.
-    Every figure says how many replays it comes from.
+    Every figure says how many replays it comes from. A unit the catalogue
+    knows links to its page, with its buildpic from `pictures` when the hub
+    holds one, which also tells apart units that share a name.
 --}}
-@props(['totals', 'base'])
+@props(['totals', 'base', 'game' => null, 'pictures' => []])
+@use('App\Domain\Games\UnitRelease')
 @use('App\Domain\Replays\GameTotals')
 @use('App\Domain\Replays\MapTotals')
 @use('App\Domain\Replays\ReplayPage')
@@ -130,7 +133,22 @@
                         <tbody>
                             @foreach ($table['rows'] as $unit)
                                 <tr class="{{ $row }}">
-                                    <th scope="row" class="{{ $name }}">{{ $unit['name'] }}</th>
+                                    <th scope="row" class="{{ $name }}">
+                                        @if ($game !== null && ($unit['unit'] ?? null) !== null)
+                                            <a href="/games/{{ $game }}/units/{{ UnitRelease::unitSegment($unit['unit']) }}" class="inline-flex items-center gap-2 py-0.5 underline-offset-4 hover:underline active:underline">
+                                                @isset($pictures[$unit['unit']])
+                                                    <img src="{{ $pictures[$unit['unit']]['url'] }}" alt="" width="{{ $pictures[$unit['unit']]['width'] }}" height="{{ $pictures[$unit['unit']]['height'] }}" loading="lazy" decoding="async" class="size-7 shrink-0 rounded bg-black object-cover"/>
+                                                @else
+                                                    @if ($pictures !== [])<span aria-hidden="true" class="size-7 shrink-0 rounded bg-neutral-900"></span>@endif
+                                                @endisset
+                                                <span>{{ $unit['name'] }}</span>
+                                            </a>
+                                        @elseif ($pictures !== [])
+                                            <span class="inline-flex items-center gap-2 py-0.5"><span aria-hidden="true" class="size-7 shrink-0 rounded bg-neutral-900"></span><span>{{ $unit['name'] }}</span></span>
+                                        @else
+                                            {{ $unit['name'] }}
+                                        @endif
+                                    </th>
                                     <td class="{{ $num }} text-neutral-100">{{ ReplayPage::total($unit['amount']) }}</td>
                                     <td class="{{ $num }} text-neutral-400">{{ number_format($unit['replays']) }}</td>
                                 </tr>

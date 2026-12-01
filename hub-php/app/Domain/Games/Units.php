@@ -440,10 +440,11 @@ final class Units
      * Every unit of a game the catalog holds, keyed on the lower cased def, each
      * as `['name' => as stored, 'label' => full name or name]`. Keying lower
      * cased makes a blueprint's roster join case insensitive by construction.
+     * Null when the read fails, so the cache does not keep a short list.
      *
-     * @return array<string, array{name: string, label: string}>
+     * @return array<string, array{name: string, label: string}>|null
      */
-    public static function unitNameLabels(Client $supabase, string $shortname): array
+    public static function unitNameLabels(Client $supabase, string $shortname): ?array
     {
         // Paged, because a name this misses is a blueprint entry that quietly
         // loses its link.
@@ -452,8 +453,11 @@ final class Units
             ->eq('game.shortname', $shortname)
             ->order('unit_name'));
 
+        if ($rows === null) {
+            return null;
+        }
         $names = [];
-        foreach ($rows ?? [] as $row) {
+        foreach ($rows as $row) {
             $names[Js::lower($row['unit_name'])] = [
                 'name' => $row['unit_name'],
                 'label' => $row['full_name'] ?? $row['unit_name'],

@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Games;
 
+use App\Domain\Games\Cached;
+use App\Support\HubCache;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
@@ -80,7 +82,8 @@ class GamePagesTest extends TestCase
             ->assertSee('<title>Balanced Annihilation - Coilbox Hub</title>', false)
             ->assertSee('A <strong>classic</strong> game.', false)
             ->assertSee('Game version 1.2')
-            ->assertSee('Install with rapid:')
+            ->assertSee('Install with rapid')
+            ->assertSee('ba:stable')
             ->assertSee('href="/games/BA/units?faction=arm"', false)
             ->assertDontSee('>Random<', false)
             ->assertSee('1 faction, 40 units')
@@ -110,7 +113,7 @@ class GamePagesTest extends TestCase
             ['kind' => 'game', 'target_id' => 'bbbbbbbb-0000-0000-0000-000000000001', 'day' => now()->toDateString(), 'count' => 87],
             ['kind' => 'game', 'target_id' => 'bbbbbbbb-0000-0000-0000-000000000001', 'day' => now()->subDays(40)->toDateString(), 'count' => 1117],
         ]);
-        $this->get('/games/BA')->assertOk()->assertSee('>Downloads</dt>', false)->assertSee('1,204, 87 in the last 30 days');
+        $this->get('/games/BA')->assertOk()->assertSeeInOrder(['data-testid="download-count"', '1,204', 'downloads, 87 in the last 30 days'], false);
     }
 
     public function test_the_game_page_is_cached_under_the_v4_key_with_its_id(): void
@@ -119,16 +122,16 @@ class GamePagesTest extends TestCase
             'game' => [['id' => 'game-ba'] + self::GAME],
             'game_browse?select=faction_count' => [['faction_count' => 1, 'unit_count' => 40, 'item_count' => 1]],
         ]);
-        \App\Domain\Games\Cached::gamePage('BA');
+        Cached::gamePage('BA');
 
-        $tags = [\App\Support\HubCache::GAMES, \App\Support\HubCache::DOWNLOADS];
-        $held = \App\Support\HubCache::remember('games:page:v4:BA', $tags, \App\Support\HubCache::WEEKS, fn () => 'not cached');
+        $tags = [HubCache::GAMES, HubCache::DOWNLOADS];
+        $held = HubCache::remember('games:page:v4:BA', $tags, HubCache::WEEKS, fn () => 'not cached');
         $this->assertSame('game-ba', $held['id']);
         // A games write still reaches the entry, and so does a mirror change to its downloads.
-        \App\Support\HubCache::invalidate([\App\Support\HubCache::GAMES]);
-        $this->assertSame('reloaded', \App\Support\HubCache::remember('games:page:v4:BA', $tags, \App\Support\HubCache::WEEKS, fn () => 'reloaded'));
-        \App\Support\HubCache::invalidate([\App\Support\HubCache::DOWNLOADS]);
-        $this->assertSame('again', \App\Support\HubCache::remember('games:page:v4:BA', $tags, \App\Support\HubCache::WEEKS, fn () => 'again'));
+        HubCache::invalidate([HubCache::GAMES]);
+        $this->assertSame('reloaded', HubCache::remember('games:page:v4:BA', $tags, HubCache::WEEKS, fn () => 'reloaded'));
+        HubCache::invalidate([HubCache::DOWNLOADS]);
+        $this->assertSame('again', HubCache::remember('games:page:v4:BA', $tags, HubCache::WEEKS, fn () => 'again'));
     }
 
     public function test_a_game_with_no_downloads_shows_no_downloads_line(): void
@@ -137,7 +140,7 @@ class GamePagesTest extends TestCase
             'game' => [['id' => 'game-ba'] + self::GAME],
             'game_browse?select=faction_count' => [['faction_count' => 1, 'unit_count' => 40, 'item_count' => 1]],
         ]);
-        $this->get('/games/BA')->assertOk()->assertDontSee('Downloads</dt>', false);
+        $this->get('/games/BA')->assertOk()->assertDontSee('data-testid="download-count"', false);
     }
 
     public function test_a_failed_count_read_leaves_the_game_page_standing(): void
@@ -146,7 +149,7 @@ class GamePagesTest extends TestCase
             'game' => [['id' => 'game-ba'] + self::GAME],
             'game_browse?select=faction_count' => [['faction_count' => 1, 'unit_count' => 40, 'item_count' => 1]],
         ]);
-        $this->withBrokenDatabase(fn () => $this->get('/games/BA')->assertOk()->assertSee('Balanced Annihilation')->assertDontSee('Downloads</dt>', false));
+        $this->withBrokenDatabase(fn () => $this->get('/games/BA')->assertOk()->assertSee('Balanced Annihilation')->assertDontSee('data-testid="download-count"', false));
     }
 
     public function test_an_unknown_game_is_not_found_at_every_level(): void

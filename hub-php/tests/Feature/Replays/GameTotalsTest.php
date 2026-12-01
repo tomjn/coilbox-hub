@@ -248,7 +248,7 @@ class GameTotalsTest extends ModerationTestCase
         $this->listed();
         $this->analyse();
         // One finished enemy unit, def 20 on team 1, destroyed by a unit of def 59 on the player's team.
-        $this->assertSame([['name' => 'Unit number 59', 'amount' => 1000, 'replays' => 1]], $this->page()['killers']);
+        $this->assertSame([['name' => 'Unit number 59', 'key' => 'unit59', 'amount' => 1000, 'replays' => 1]], $this->page()['killers']);
 
         // A summary that does not name the attacker leaves its kills apart.
         $summary = $this->sfSummary();

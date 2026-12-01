@@ -1,6 +1,7 @@
-{{-- StageStrip in components/UnitStages.tsx. The levels of a unit that turns
-     into another, each linking to its own page. Conditions print as the game
-     spelled them. --}}
+{{-- Began as StageStrip in components/UnitStages.tsx, and now differs from
+     it: the terms for reaching a stage are listed as name and value pairs. The
+     levels of a unit that turns into another, each linking to its own page.
+     --}}
 @props(['game', 'stages', 'pictures'])
 @use('App\Domain\Games\Stats')
 @php
@@ -38,7 +39,15 @@
                 </div>
 
                 @if ($previous && $conditions !== [])
-                    <p class="text-sm text-neutral-400">Reached from {{ $previous }} for {{ collect($conditions)->map(fn ($value, $name) => Stats::statLabel((string) $name).' '.Stats::formatStatValue($value))->implode(', ') }}.</p>
+                    {{-- Terms as name and value pairs rather than mid-sentence, so a value such as "Yes" reads as an answer. --}}
+                    <div class="flex flex-col gap-1 text-sm text-neutral-400">
+                        <p>Reached from {{ $previous }} on these terms:</p>
+                        <dl class="flex flex-wrap gap-x-4 gap-y-1">
+                            @foreach ($conditions as $name => $value)
+                                <div class="flex gap-1.5"><dt>{{ Stats::statLabel((string) $name) }}</dt><dd class="text-neutral-200">{{ Stats::formatStatValue($value) }}</dd></div>
+                            @endforeach
+                        </dl>
+                    </div>
                 @elseif ($previous)
                     <p class="text-sm text-neutral-400">Reached from {{ $previous }}, on terms the extraction did not report.</p>
                 @endif

@@ -3,9 +3,11 @@
 namespace App\Domain\Games;
 
 /**
- * What a game's row says, in the words a page prints, `lib/games/labels.ts`.
- * The listing and the game's own page are two views of one row, and sentences
- * written twice drift the first time somebody edits one.
+ * What a game's row says, in the words a page prints. It began as
+ * `lib/games/labels.ts` and has since moved on from it, so it is not kept in
+ * step with the Next app. The listing and the game's own page are two views
+ * of one row, and sentences written twice drift the first time somebody edits
+ * one.
  */
 final class Labels
 {
@@ -15,7 +17,7 @@ final class Labels
         return $game['display_name'] ?? $game['shortname'];
     }
 
-    /** "2 factions, 340 units". Zero is printed as zero rather than hidden. */
+    /** "2 factions, 340 units". Zero units is printed, and zero factions is left out. */
     public static function gameCountLabel(array $game): string
     {
         return implode(', ', array_map(
@@ -27,10 +29,13 @@ final class Labels
     /** @return list<array{count: int, noun: string}> */
     public static function gameCountParts(array $game): array
     {
-        return [
-            ['count' => $game['faction_count'], 'noun' => $game['faction_count'] === 1 ? 'faction' : 'factions'],
-            ['count' => $game['unit_count'], 'noun' => 'units'],
-        ];
+        // A game whose sides nobody reported says nothing about them, rather than "0 factions".
+        $parts = $game['faction_count'] > 0
+            ? [['count' => $game['faction_count'], 'noun' => $game['faction_count'] === 1 ? 'faction' : 'factions']]
+            : [];
+        $parts[] = ['count' => $game['unit_count'], 'noun' => $game['unit_count'] === 1 ? 'unit' : 'units'];
+
+        return $parts;
     }
 
     /**
