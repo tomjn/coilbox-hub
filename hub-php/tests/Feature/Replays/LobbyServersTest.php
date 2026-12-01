@@ -216,8 +216,8 @@ class LobbyServersTest extends ModerationTestCase
         $this->send('alice')->assertCreated();
         $this->listed();
 
-        $this->ask()->assertOk()->assertJsonPath('replay.state', 'listed')->assertJsonPath('replay.lobby', null);
-        $this->send('bob')->assertOk()->assertJsonPath('replay.lobby', null);
+        $this->ask()->assertOk()->assertJsonPath('replay.state', 'listed')->assertJsonStructure(['replay' => ['lobby']])->assertJsonPath('replay.lobby', null);
+        $this->send('bob')->assertOk()->assertJsonStructure(['replay' => ['lobby']])->assertJsonPath('replay.lobby', null);
     }
 
     public function test_a_listed_replay_on_an_address_no_server_holds_has_a_null_lobby(): void
@@ -225,7 +225,7 @@ class LobbyServersTest extends ModerationTestCase
         $this->send('alice', ['lobby_host' => 'lobby.springfightclub.com', 'lobby_port' => 8200])->assertCreated();
         $this->listed();
 
-        $this->ask()->assertOk()->assertJsonPath('replay.lobby', null);
+        $this->ask()->assertOk()->assertJsonStructure(['replay' => ['lobby']])->assertJsonPath('replay.lobby', null);
     }
 
     public function test_a_replay_that_is_not_listed_has_a_null_lobby_even_with_a_server(): void
@@ -233,10 +233,10 @@ class LobbyServersTest extends ModerationTestCase
         $this->bar(self::S4);
         $this->send('alice', ['lobby_host' => self::S4, 'lobby_port' => 8200])->assertCreated();
 
-        $this->ask()->assertOk()->assertJsonPath('replay.state', 'uploading')->assertJsonPath('replay.lobby', null);
+        $this->ask()->assertOk()->assertJsonPath('replay.state', 'uploading')->assertJsonStructure(['replay' => ['lobby']])->assertJsonPath('replay.lobby', null);
         $this->arrived();
-        $this->ask()->assertOk()->assertJsonPath('replay.state', 'checking')->assertJsonPath('replay.lobby', null);
-        $this->send('bob')->assertOk()->assertJsonPath('replay.lobby', null);
+        $this->ask()->assertOk()->assertJsonPath('replay.state', 'checking')->assertJsonStructure(['replay' => ['lobby']])->assertJsonPath('replay.lobby', null);
+        $this->send('bob')->assertOk()->assertJsonStructure(['replay' => ['lobby']])->assertJsonPath('replay.lobby', null);
     }
 
     public function test_a_guessed_server_counts_as_the_replay_s_server(): void
