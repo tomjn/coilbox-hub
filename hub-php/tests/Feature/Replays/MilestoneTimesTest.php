@@ -282,6 +282,77 @@ class MilestoneTimesTest extends ModerationTestCase
         $this->assertSame('36 | 36-36 | 1 of 1', $rows['First constructor']);
     }
 
+    /** One team's list of first finishes on the build orders tab, as text. */
+    private function readyList(string $query = '', int $team = 0): string
+    {
+        $page = $this->get('/replays/'.self::SF.'?tab=builds'.$query)->assertOk()->getContent();
+        $this->assertSame(1, preg_match('~<ol[^>]*data-ready-team="'.$team.'"[^>]*>(.*?)</ol>~s', $page, $list));
+
+        return trim(preg_replace('/\s+/', ' ', strip_tags(str_replace('<', ' <', $list[1]))));
+    }
+
+    public function test_the_build_orders_tab_shows_when_each_first_finish_was_ready(): void
+    {
+        $this->listed();
+        $this->catalogue();
+        $this->analyse();
+
+        $this->assertStringStartsWith(
+            '0:24 unit48 First factory 0:36 unit60 First constructor 0:57 unit137 First fighting unit 1:14 unit9 Radar '
+            .'1:39 unit33 First economy building 1:59 unit59 7:28 unit12 First defence',
+            $this->readyList(),
+        );
+        $this->get('/replays/'.self::SF.'?tab=builds')
+            ->assertSeeInOrder(['>First finished</h4>', '>Orders given</h4>'], false)
+            ->assertDontSee('need an analysis');
+    }
+
+    public function test_the_opening_cut_applies_to_ready_times_too(): void
+    {
+        $this->listed();
+        $this->catalogue();
+        $this->analyse();
+
+        // Up to 0:57 exactly, which is still inside.
+        $this->assertSame('0:24 unit48 First factory 0:36 unit60 First constructor 0:57 unit137 First fighting unit', $this->readyList('&minutes=0.95'));
+        $this->get('/replays/'.self::SF.'?tab=builds&minutes=0.1')->assertOk()->assertSee('Nothing finished yet.');
+    }
+
+    public function test_a_team_with_no_orders_still_shows_what_it_finished(): void
+    {
+        $this->listed();
+        $this->analyse();
+        DB::table('replay_team')->where('game_id', self::SF)->where('team', 0)->update(['build_orders' => '[]']);
+
+        // With no catalogue there are no milestones to mark.
+        $this->assertStringStartsWith('0:24 unit48 0:36 unit60', $this->readyList());
+    }
+
+    public function test_a_replay_with_no_analysis_shows_orders_and_says_ready_times_need_one(): void
+    {
+        $this->listed();
+
+        $this->get('/replays/'.self::SF.'?tab=builds')->assertOk()
+            ->assertSee('Ready times need an analysis of this replay.')
+            ->assertSeeInOrder(['Opening', 'Ordered cost'])
+            ->assertDontSee('First finished')
+            ->assertDontSee('data-ready-team', false);
+    }
+
+    public function test_an_analysis_kept_before_ready_times_says_they_are_not_worked_out(): void
+    {
+        $this->listed();
+        $this->analyse();
+        $facts = json_decode(DB::table('replay_analysis')->value('facts'), true);
+        unset($facts['firsts']);
+        DB::table('replay_analysis')->update(['facts' => json_encode($facts)]);
+
+        $this->get('/replays/'.self::SF.'?tab=builds')->assertOk()
+            ->assertSee('Ready times have not been worked out for this replay yet.')
+            ->assertDontSee('need an analysis')
+            ->assertDontSee('First finished');
+    }
+
     public function test_the_middle_and_middle_half_of_times(): void
     {
         $this->assertNull(MilestoneTimes::spread([]));

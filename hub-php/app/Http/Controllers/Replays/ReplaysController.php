@@ -61,6 +61,9 @@ class ReplaysController extends Controller
         $heat = (string) $request->query('heat', '');
         $value = (string) $request->query('value', 'metal');
 
+        // Read only for the tab that draws them.
+        $ready = $tab === 'builds' ? ReplayPage::ready($replay) : null;
+
         return view('replays.show', [
             'replay' => $replay,
             'tab' => $tab,
@@ -71,8 +74,8 @@ class ReplaysController extends Controller
             'heat' => isset($replay['map_card']['layers'][$heat]) ? $heat : array_key_first($replay['map_card']['layers']),
             // What the living value chart counts.
             'value' => $value === 'energy' ? 'energy' : 'metal',
-            // Read only for the tab that draws them.
-            'buildpics' => $tab === 'builds' ? ReplayPage::buildpics($replay) : [],
+            'ready' => $ready,
+            'buildpics' => $tab === 'builds' ? ReplayPage::buildpics($replay, $ready) : [],
             'signedIn' => HubSession::userId() !== null,
             // A moderator sees the forms that hide chat and take the replay down.
             'moderator' => Access::isModerator(HubSession::client()),
