@@ -9,6 +9,7 @@
 --}}
 @props(['filters'])
 @use('App\Domain\Maps\Listing')
+@use('App\Domain\Replays\MapTotals')
 @use('App\Support\Ui')
 @php
     $control = Ui::FIELD;
@@ -17,12 +18,13 @@
     $chipOff = 'border-neutral-800 text-neutral-300 hover:border-neutral-600 active:border-neutral-500 hover:text-neutral-100 active:text-neutral-100';
     $chipOn = 'border-amber-500 text-amber-400';
     $sizeLabels = ['small' => 'Small, up to 12 squares', 'medium' => 'Medium, up to 20 squares', 'large' => 'Large, over 20 squares'];
-    $sortLabels = ['name' => 'Name', 'size' => 'Longer edge largest first', 'players' => 'Players most first', 'added' => 'Recently added', 'uploaded' => 'Upload date', 'popular-month' => 'Popular this month', 'popular-6-months' => 'Popular, last 6 months'];
+    $sortLabels = ['name' => 'Name', 'size' => 'Longer edge largest first', 'players' => 'Players most first', 'added' => 'Recently added', 'uploaded' => 'Upload date', 'popular-month' => 'Popular this month', 'popular-6-months' => 'Popular, last 6 months', 'played-month' => 'Most matches this month', 'played-6-months' => 'Most matches, last 6 months'];
+    $playedLabels = ['1v1' => '1v1', 'small' => 'Small teams, 2 to 5 a side', 'large' => 'Large teams, 6 or more a side', 'ffa' => 'Free for all'];
     $chipTags = ['water map', 'tidal', 'windy'];
     $keptTags = array_values(array_intersect($filters['tag'], $chipTags));
     $freeTags = array_values(array_diff($filters['tag'], $chipTags));
     $freeTag = $freeTags[0] ?? null;
-    $more = $filters['author'] !== null || $filters['size'] !== null || $filters['players'] !== null || $freeTag !== null;
+    $more = $filters['author'] !== null || $filters['size'] !== null || $filters['players'] !== null || $filters['played'] !== null || $freeTag !== null;
 @endphp
 <div class="flex flex-wrap items-baseline gap-2">
     @foreach (Listing::chips($filters) as $chip)
@@ -90,6 +92,18 @@
                 <div class="flex flex-col gap-1.5">
                     <label for="maps-players" class="{{ $label }}">Players, at least</label>
                     <input id="maps-players" type="number" min="1" class="{{ $control }} min-h-9" name="players" value="{{ $filters['players'] ?? '' }}">
+                </div>
+                <div class="flex flex-col gap-1.5">
+                    <label for="maps-played" class="{{ $label }}">Most played team size</label>
+                    <div class="relative">
+                        <select id="maps-played" name="played" aria-describedby="maps-played-hint" class="{{ $control }} min-h-9 appearance-none pr-9">
+                            <option value="" @selected($filters['played'] === null)>Any team size</option>
+                            @foreach (MapTotals::BANDS as $band)
+                                <option value="{{ $band }}" @selected($filters['played'] === $band)>{{ $playedLabels[$band] }}</option>
+                            @endforeach
+                        </select>{!! $chevron !!}
+                    </div>
+                    <p id="maps-played-hint" class="text-sm text-neutral-400">From shared replays</p>
                 </div>
                 <div class="flex items-end">
                     <button type="submit" class="{{ Ui::button('ghost', 'base', 'min-h-9') }}">Apply filters</button>

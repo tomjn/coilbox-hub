@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /** `/maps` and `/map/{slug}` with Supabase faked. Ports the page cases of `lib/maps/page.test.ts`. */
@@ -269,7 +270,7 @@ class MapPagesTest extends TestCase
         foreach (['alpha', 'bravo', 'charlie', 'delta'] as $index => $slug) {
             $rows[$slug] = ['id' => 'aaaaaaaa-0000-0000-0000-00000000000'.($index + 1)] + self::row($slug, ucfirst($slug).' Map');
         }
-        $this->answers['map_browse'] = fn (string $query) => str_starts_with($query, 'select=id&')
+        $this->answers['map_browse'] = fn (string $query) => str_starts_with($query, 'select=id,map_name&')
             ? array_map(fn (array $row) => ['id' => $row['id']], array_values($rows))
             : array_reverse(array_values($rows));
         $day = fn (int $ago) => now()->subDays($ago)->toDateString();
@@ -302,7 +303,7 @@ class MapPagesTest extends TestCase
         Cache::flush();
         Schema::drop('download_day');
         $order(null);
-        $named = Http::recorded(fn (Request $r) => str_contains($r->url(), '/map_browse?') && ! str_contains($r->url(), 'select=id&') && str_contains($r->url(), 'order=map_name.asc'));
+        $named = Http::recorded(fn (Request $r) => str_contains($r->url(), '/map_browse?') && ! str_contains($r->url(), 'select=id,map_name&') && str_contains($r->url(), 'order=map_name.asc'));
         $this->assertNotEmpty($named);
     }
 
@@ -311,6 +312,176 @@ class MapPagesTest extends TestCase
         $this->get('/maps?sort=popular-month')->assertOk()
             ->assertSee('Popular this month')
             ->assertSee('Popular, last 6 months');
+    }
+
+    /**
+     * Maps in name order, answered as the ordered read and the card read ask.
+     *
+     * @param  list<string>  $slugs  in name order
+     */
+    private function holdNamed(array $slugs): void
+    {
+        $rows = [];
+        foreach ($slugs as $slug) {
+            $rows[] = self::row($slug, ucfirst($slug).' Map');
+        }
+        $this->answers['map_browse'] = fn (string $query) => str_starts_with($query, 'select=id,map_name&') ? $rows : array_reverse($rows);
+    }
+
+    /**
+     * Listed replays on a map, with their sides and the largest side's seats as the map totals keep them.
+     */
+    private function playedOn(string $slug, int $count, ?int $sides, ?int $largest, int $daysAgo = 1, string $state = 'listed'): void
+    {
+        static $next = 0;
+        for ($i = 0; $i < $count; $i++) {
+            $gameId = str_pad(dechex(++$next), 32, '0', STR_PAD_LEFT);
+            DB::table('replay')->insert([
+                'game_id' => $gameId, 'state' => $state, 'uploader' => str_repeat('u', 36), 'sha256' => str_repeat('a', 64),
+                'size' => 1, 'upload_id' => str_repeat('u', 36), 'map' => ucfirst($slug).' Map',
+                'started_at' => now('UTC')->subDays($daysAgo)->format('Y-m-d H:i:s'), 'created_at' => now(), 'updated_at' => now(),
+            ]);
+            DB::table('replay_map_share')->insert([
+                'game_id' => $gameId, 'map' => ucfirst($slug).' Map', 'duration' => 60, 'starts' => '[]', 'layers' => '{}',
+                'counted_at' => now(), 'sides' => $sides, 'largest_side' => $largest,
+            ]);
+        }
+    }
+
+    /** The slugs in the results grid, in order. @return list<string> */
+    private function listed(string $url): array
+    {
+        $html = $this->get($url)->assertOk()->getContent();
+        $at = strpos($html, 'aria-labelledby="maps-results"');
+        if ($at === false) {
+            return [];
+        }
+        preg_match_all('#href="/map/([a-z]+)"#', substr($html, $at), $m);
+
+        return array_values(array_unique($m[1]));
+    }
+
+    public function test_the_played_sorts_order_by_matches_in_their_window_then_name(): void
+    {
+        $this->holdNamed(['alpha', 'bravo', 'charlie', 'delta', 'echo']);
+        // Bravo and charlie tie this month, so name order puts bravo first.
+        $this->playedOn('charlie', 2, 2, 1);
+        $this->playedOn('bravo', 2, 2, 8, 29);
+        // Delta's matches are older than a month but inside six, echo's older than both.
+        $this->playedOn('delta', 3, 2, 1, 60);
+        $this->playedOn('echo', 9, 2, 1, 200);
+        // A match with no team sizes still counts. A replay that is not listed never does.
+        $this->playedOn('delta', 1, null, null);
+        $this->playedOn('alpha', 9, 2, 1, 1, 'removed');
+
+        $this->assertSame(['bravo', 'charlie', 'delta', 'alpha', 'echo'], $this->listed('/maps?sort=played-month'));
+        $this->assertSame(['delta', 'bravo', 'charlie', 'alpha', 'echo'], $this->listed('/maps?sort=played-6-months'));
+        $this->get('/maps?sort=played-month')
+            ->assertSee('<option value="played-month" selected>Most matches this month</option>', false)
+            ->assertSee('Most matches, last 6 months');
+        // The sort hides nothing.
+        $this->assertFalse(Listing::isFiltered(Listing::parseFilters(['sort' => 'played-month'])));
+        $this->assertFalse(Listing::isLanding(Listing::parseFilters(['sort' => 'played-month'])));
+    }
+
+    /** @return array<string, array{0: string, 1: list<string>}> */
+    public static function teamSizes(): array
+    {
+        return [
+            '1v1' => ['1v1', ['duel']],
+            // Two to five seats on the largest side, however many sides.
+            'small teams' => ['small', ['five', 'two']],
+            'large teams' => ['large', ['six']],
+            'free for all' => ['ffa', ['melee']],
+        ];
+    }
+
+    #[DataProvider('teamSizes')]
+    public function test_each_team_size_keeps_the_maps_it_is_played_most_on(string $size, array $expected): void
+    {
+        $this->holdNamed(['duel', 'five', 'level', 'melee', 'quiet', 'six', 'solo', 'two']);
+        // Two 1v1s outnumber the one large team match.
+        $this->playedOn('duel', 2, 2, 1);
+        $this->playedOn('duel', 1, 2, 8);
+        $this->playedOn('five', 1, 2, 5);
+        $this->playedOn('six', 1, 2, 6);
+        // Team games with more than two sides are team games, and exact sizes add up within a band.
+        $this->playedOn('two', 1, 3, 2);
+        $this->playedOn('two', 1, 2, 3);
+        $this->playedOn('two', 1, 2, 1);
+        $this->playedOn('melee', 1, 6, 1);
+        // No size ahead of the rest, one side only more often than 1v1, and no replays.
+        $this->playedOn('level', 1, 2, 1);
+        $this->playedOn('level', 1, 4, 1);
+        $this->playedOn('solo', 2, 1, 4);
+        $this->playedOn('solo', 1, 2, 1);
+        // A match with no team sizes says nothing about them.
+        $this->playedOn('duel', 5, null, null);
+
+        $this->assertSame($expected, $this->listed('/maps?played='.$size));
+    }
+
+    public function test_the_team_size_filter_keeps_the_chosen_order_and_counts_only_its_maps(): void
+    {
+        $this->holdNamed(['alpha', 'bravo', 'charlie', 'delta']);
+        $this->playedOn('alpha', 1, 2, 1);
+        $this->playedOn('charlie', 3, 2, 1);
+        $this->playedOn('delta', 2, 2, 8);
+
+        $this->assertSame(['charlie', 'alpha'], $this->listed('/maps?played=1v1&sort=played-month'));
+        $this->assertSame(['alpha', 'charlie'], $this->listed('/maps?played=1v1&sort=name'));
+        Http::assertSent(fn (Request $r) => str_contains(urldecode($r->url()), 'select=id,map_name&') && str_contains(urldecode($r->url()), 'order=map_name.asc'));
+        $this->get('/maps?played=1v1')->assertSee('Matching maps')->assertSee('2 maps</span>', false)
+            ->assertSee('<details open', false)
+            ->assertSee('<option value="1v1" selected>1v1</option>', false)
+            ->assertSee('>Clear</a>', false);
+        $this->get('/maps?played=ffa')->assertSee('No map matches that.');
+    }
+
+    public function test_an_unknown_team_size_is_dropped(): void
+    {
+        $filters = Listing::parseFilters(['played' => 'huge']);
+        $this->assertNull($filters['played']);
+        $this->assertFalse(Listing::isFiltered($filters));
+        $this->assertSame('/maps?played=small&sort=name', Listing::filterHref(Listing::parseFilters(['played' => 'small']), ['sort' => 'name']));
+    }
+
+    public function test_replay_counts_are_read_once_per_listing_and_only_when_asked_for(): void
+    {
+        $this->holdNamed(['alpha', 'bravo']);
+        $this->playedOn('alpha', 1, 2, 1);
+        $reads = function (string $url): int {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $this->get($url)->assertOk();
+            DB::disableQueryLog();
+
+            return count(array_filter(DB::getQueryLog(), fn (array $query) => str_contains($query['query'], 'replay_map_share')));
+        };
+
+        $this->assertSame(1, $reads('/maps?played=1v1&sort=played-month'));
+        $this->assertSame(0, $reads('/maps?sort=name'));
+    }
+
+    public function test_unreadable_replay_counts_say_the_catalog_could_not_be_read(): void
+    {
+        $this->holdNamed(['alpha']);
+        Schema::drop('replay_map_share');
+
+        $this->get('/maps?sort=played-month')->assertOk()->assertSee('The catalog could not be read just now.');
+    }
+
+    public function test_a_replay_listing_is_held_for_the_count_lifetime(): void
+    {
+        $this->holdNamed(['alpha', 'bravo']);
+        $this->playedOn('alpha', 1, 2, 1);
+        $this->assertSame(['alpha'], $this->listed('/maps?played=1v1'));
+
+        $this->playedOn('bravo', 1, 2, 1);
+        $this->assertSame(['alpha'], $this->listed('/maps?played=1v1'));
+        $this->travel(HubCache::DOWNLOAD_COUNTS + 1)->seconds();
+
+        $this->assertSame(['alpha', 'bravo'], $this->listed('/maps?played=1v1'));
     }
 
     public function test_uploaded_sort_with_nothing_uploaded_says_no_match(): void
