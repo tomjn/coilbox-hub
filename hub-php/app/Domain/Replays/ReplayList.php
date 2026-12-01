@@ -103,10 +103,13 @@ final class ReplayList
         return $pairs === [] ? '/replays' : '/replays?'.GalleryQuery::queryString($pairs);
     }
 
-    /** The replays of one player, by the name they played under. */
-    public static function playerHref(string $name): string
+    /**
+     * Where a player's name leads: their page when {@see Players::links} has
+     * one for the seat, else the replays of the name they played under.
+     */
+    public static function playerHref(string $name, ?string $page = null): string
     {
-        return self::href([], ['player' => $name]);
+        return $page ?? self::href([], ['player' => $name]);
     }
 
     /**
@@ -174,12 +177,13 @@ final class ReplayList
         $ids = array_column($rows, 'game_id');
         $seats = DB::table('replay_player')->whereIn('game_id', $ids)->whereIn('kind', ['player', 'ai'])
             ->orderBy('ally_team')->orderBy('team')->orderByDesc('kind')->orderBy('number')
-            ->get(['game_id', 'kind', 'name', 'ally_team', 'faction'])->groupBy('game_id');
+            ->get(['game_id', 'kind', 'number', 'name', 'ally_team', 'faction'])->groupBy('game_id');
+        $links = Players::links($ids);
         $units = self::unitNames($rows, $seats->flatten(1)->pluck('faction')->filter()->unique()->values()->all());
         $analysed = DB::table('replay_analysis')->whereIn('game_id', $ids)->pluck('game_id')->flip();
         $tracked = DB::table('replay_track')->where('state', 'listed')->whereIn('game_id', $ids)->pluck('game_id')->flip();
 
-        return array_map(function (object $row) use ($seats, $units, $analysed, $tracked) {
+        return array_map(function (object $row) use ($seats, $links, $units, $analysed, $tracked) {
             $winners = json_decode((string) $row->winners, true) ?: [];
             $sides = [];
             foreach ($seats[$row->game_id] ?? [] as $seat) {
@@ -188,6 +192,7 @@ final class ReplayList
                 $sides[$ally ?? '']['players'][] = [
                     'name' => $seat->name,
                     'ai' => $seat->kind === 'ai',
+                    'href' => $seat->kind === 'ai' ? null : self::playerHref($seat->name, $links[$row->game_id][(int) $seat->number] ?? null),
                     // A start unit the catalogue gives no faction reads better by the name the game shows for it.
                     'faction' => $units[$row->game][$seat->faction ?? ''] ?? ($seat->faction ?: null),
                 ];

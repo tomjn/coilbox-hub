@@ -84,4 +84,16 @@ final class Figures
 
         return $time === null ? null : (string) $time;
     }
+
+    /**
+     * The latest of {@see workedOut} across several names, in one query.
+     *
+     * @param  list<string>  $names
+     */
+    public static function latest(string $kind, array $names): ?string
+    {
+        $time = DB::table('replay_figures_time')->where('kind', $kind)->whereIn('name', $names)->max('worked_out_at');
+
+        return $time === null ? null : (string) $time;
+    }
 }

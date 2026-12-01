@@ -132,7 +132,7 @@ final class ReplayPage
             'duration' => (int) $row->duration,
             'size' => (int) $row->size,
             'result' => self::result($winners),
-            'sides' => self::sides($players, $teams, $winners, $factions, (int) $row->duration),
+            'sides' => self::sides($players, $teams, $winners, $factions, (int) $row->duration, Players::links([$gameId])[$gameId] ?? []),
             'spectators' => $seats->where('kind', 'spectator')->pluck('name')->all(),
             'tiles' => self::tiles($teams, $players, (int) $row->duration, self::result($winners)),
             // Awards the game recorded win over ones worked out from an analysis, and the two are never mixed (`pickAwards`).
@@ -231,9 +231,10 @@ final class ReplayPage
     /**
      * The roster: one side per ally team, each seat with its team's figures.
      *
+     * @param  array<int, string>  $pages  player pages by seat number
      * @return list<array<string, mixed>>
      */
-    private static function sides($players, $teams, array $winners, array $factions, int $duration): array
+    private static function sides($players, $teams, array $winners, array $factions, int $duration, array $pages): array
     {
         $sides = [];
         foreach ($players as $seat) {
@@ -248,6 +249,7 @@ final class ReplayPage
             $sides[$key]['seats'][] = [
                 'name' => $seat->name,
                 'ai' => $seat->kind === 'ai',
+                'href' => $seat->kind === 'ai' ? null : ReplayList::playerHref($seat->name, $pages[(int) $seat->number] ?? null),
                 'colour' => $team?->colour,
                 // A start unit the catalogue gives no faction reads better by the name the game shows for it.
                 'faction' => $factions[$seat->faction ?? ''] ?? ($seat->faction ?: null),

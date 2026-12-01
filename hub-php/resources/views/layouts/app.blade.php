@@ -5,9 +5,9 @@
     $plain = $plain ?? false;
     $nav = $plain ? null : Nav::current();
     // On a narrow screen the label sits under the icon and the link is at least
-    // 44 pixels square. Below the lg width, or xl with the moderation link, the
-    // sections take a row of their own, because they do not fit beside the logo.
-    $navItem = 'flex min-h-11 min-w-11 flex-col items-center justify-center gap-0.5 rounded-md px-2 py-1.5 transition-colors hover:text-brand active:bg-neutral-900 active:text-brand sm:min-h-0 sm:min-w-0 sm:flex-row sm:gap-2 sm:whitespace-nowrap sm:px-3 sm:font-medium lg:px-2 xl:px-3';
+    // 44 pixels square. Below the xl width the sections take a row of their own,
+    // because they do not fit beside the logo.
+    $navItem = 'flex min-h-11 min-w-11 flex-col items-center justify-center gap-0.5 rounded-md px-2 py-1.5 transition-colors hover:text-brand active:bg-neutral-900 active:text-brand sm:min-h-0 sm:min-w-0 sm:flex-row sm:gap-2 sm:whitespace-nowrap sm:px-3 sm:font-medium xl:px-2 2xl:px-3';
     // A background as well as the colour, so the current section does not rely on colour alone.
     $navCurrent = 'bg-white/5 text-brand';
     $sections = [
@@ -15,6 +15,7 @@
         ['href' => '/maps', 'icon' => 'maps', 'label' => 'Maps'],
         ['href' => '/games', 'icon' => 'games', 'label' => 'Games'],
         ['href' => '/replays', 'icon' => 'replays', 'label' => 'Replays'],
+        ['href' => '/players', 'icon' => 'users', 'label' => 'Players'],
         ['href' => '/publish', 'icon' => 'publish', 'label' => 'Publish'],
     ];
     $path = '/'.ltrim(request()->path(), '/');
@@ -42,12 +43,12 @@
 </head>
 <body class="min-h-full flex flex-col">
     <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-neutral-100 focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-neutral-900">Skip to content</a>
-    <header class="flex flex-wrap items-center gap-y-1 border-b border-neutral-800 px-6 py-3 sm:gap-y-2 sm:py-4 md:px-8 lg:gap-3 lg:not-has-[[data-moderator]]:flex-nowrap xl:flex-nowrap">
+    <header class="flex flex-wrap items-center gap-y-1 border-b border-neutral-800 px-6 py-3 sm:gap-y-2 sm:py-4 md:px-8 lg:gap-3 xl:flex-nowrap">
         <a href="/" class="mr-auto flex items-center gap-2 text-base font-semibold text-nav transition-colors hover:text-white active:text-white">
             <x-coil-logo class="w-6" />
             Coilbox Hub
         </a>
-        <nav aria-label="Sections" class="order-3 -mx-6 grid w-[calc(100%+3rem)] grid-cols-3 gap-y-1 px-2 text-[11px] text-nav min-[375px]:grid-cols-5 min-[375px]:has-[[data-moderator]]:grid-cols-6 max-sm:*:px-0 sm:mx-0 sm:flex sm:w-full sm:px-0 sm:flex-wrap sm:items-center sm:justify-center sm:gap-0 sm:text-sm lg:flex-nowrap lg:not-has-[[data-moderator]]:order-none lg:not-has-[[data-moderator]]:w-auto xl:order-none xl:w-auto">
+        <nav aria-label="Sections" class="order-3 -mx-6 grid w-[calc(100%+3rem)] grid-cols-3 gap-y-1 px-2 text-[11px] text-nav min-[375px]:grid-cols-6 min-[375px]:has-[[data-moderator]]:grid-cols-4 max-sm:*:px-0 sm:mx-0 sm:flex sm:w-full sm:px-0 sm:flex-wrap sm:items-center sm:justify-center sm:gap-0 sm:text-sm lg:flex-nowrap xl:order-none xl:w-auto">
             @foreach ($sections as $section)
                 @php $current = $path === $section['href'] || str_starts_with($path, $section['href'].'/'); @endphp
                 <a href="{{ $section['href'] }}" class="{{ $navItem }} {{ $current ? $navCurrent : '' }}" @if ($current) aria-current="page" @endif>
@@ -75,7 +76,7 @@
             @if ($nav)
                 <a href="/account" class="{{ $navItem }}">
                     <x-icon name="account" class="w-4" />
-                    <span class="block max-w-20 truncate sm:max-w-32 xl:max-w-48">{{ $nav['name'] ?? 'Your account' }}</span>
+                    <span class="block max-w-20 truncate sm:max-w-32 2xl:max-w-48">{{ $nav['name'] ?? 'Your account' }}</span>
                 </a>
                 <form action="/auth/signout" method="post">
                     @csrf
