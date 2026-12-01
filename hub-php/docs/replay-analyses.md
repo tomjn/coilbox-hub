@@ -23,6 +23,26 @@ Send one only for a run Coilbox found reproduced the match, with no disagreement
 
 The final totals are not sent apart from the log. They are the log's `game_over` line.
 
+### Resource transfers
+
+A log from `logger_version` 9 or later has one `resource_transfer` line for each share of metal or energy one team asked the engine to give another:
+
+```json
+{"kind":"resource_transfer","frame":1110,"team":0,"from":1,"resource":"metal","amount":25.5}
+```
+
+| Field | What it is |
+|---|---|
+| `frame` | The game frame when the share was asked for. |
+| `team` | The team that received it. |
+| `from` | The team that gave it. |
+| `resource` | `"metal"` or `"energy"`. |
+| `amount` | How much, to a tenth. |
+
+The engine's own sharing of overflow among allies has no line, because it is passive and not a gift. A gift that cannot be paired with its receiver, because two teams sent the same resource in one frame, has no line either. The hub does not check these lines against the team totals, so the check accepts a log with or without them. The `unit_given` lines are separate and unchanged.
+
+The hub marks a milestone time as helped when an ally gave the team a unit or resources at or before that time. For a log from version 9 or later it reads the first `unit_given` line and the first `resource_transfer` line from an ally team. A transfer line with an unknown resource, no amount above nothing, or a giver who is the receiver or on another ally team is ignored. A log from an earlier version has no transfer lines, so the hub reads the replay's statistics history instead, which can mark a time as helped up to 15 seconds early.
+
 Anybody signed in can send an analysis for any listed replay, not only the person who sent the replay. The hub has no limit of its own on the body. The web server refuses bodies over 5 MB (`deploy/nginx.conf`). The logs Coilbox has measured were 3 KB to 181 KB.
 
 ### Answers

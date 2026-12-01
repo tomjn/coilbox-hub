@@ -100,11 +100,15 @@ class MilestoneTimesTest extends ModerationTestCase
         $this->assertSame('listed', DB::table('replay')->where('game_id', self::SF)->value('state'));
     }
 
-    private function analyse(): void
+    /** @param list<array<string, mixed>> $extra more log lines, such as `resource_transfer` lines from logger version 9 */
+    private function analyse(int $version = 6, array $extra = []): void
     {
         $events = file_get_contents(base_path('tests/Fixtures/replays/sf-tumult.events.jsonl'));
+        if ($extra !== []) {
+            $events = rtrim($events, "\n")."\n".implode("\n", array_map('json_encode', $extra))."\n";
+        }
         $id = DB::table('replay_analysis_submission')->insertGetId([
-            'game_id' => self::SF, 'user_id' => self::USER, 'logger_version' => 6, 'sha256' => hash('sha256', $events),
+            'game_id' => self::SF, 'user_id' => self::USER, 'logger_version' => $version, 'sha256' => hash('sha256', $events),
             'size' => strlen($events), 'events' => $events, 'state' => 'checking', 'sent_at' => '2026-11-26 10:00:00.000000',
         ]);
         $this->assertSame('kept', ReplayAnalyses::check($id));
@@ -537,6 +541,93 @@ class MilestoneTimesTest extends ModerationTestCase
 
         $this->assertTrue(ReplayModeration::remove(self::SF, array_key_first(ReplayModeration::REASONS), self::USER));
         $this->assertSame(0, DB::table('replay_team_help')->where('game_id', self::SF)->count());
+    }
+
+    /** Puts the first match's teams on one ally team, so a share between them counts. */
+    private function allied(): void
+    {
+        DB::table('replay_team')->where('game_id', self::SF)->update(['ally_team' => 0]);
+    }
+
+    private static function transfer(int $frame, string $resource = 'metal', int $team = 0, int $from = 1): array
+    {
+        return ['kind' => 'resource_transfer', 'frame' => $frame, 'team' => $team, 'from' => $from, 'resource' => $resource, 'amount' => 25.5];
+    }
+
+    public function test_a_version_9_log_marks_a_time_helped_only_when_a_transfer_came_before_it(): void
+    {
+        $this->listed();
+        $this->catalogue();
+        $this->allied();
+        // Team 0 built its factory at 0:24 and its constructor at 0:36. The share was asked for at 0:37.
+        $this->analyse(9, [self::transfer(1110)]);
+
+        $this->assertSame(37, (int) DB::table('replay_team_help')->where('game_id', self::SF)->value('seconds'));
+        $this->assertSame(['24 Player first'], $this->records('factory'));
+        $this->assertSame(['36 Player first'], $this->records('constructor'));
+
+        // The same share asked for at 0:30 comes after the factory and before the constructor.
+        DB::table('replay_analysis')->where('game_id', self::SF)->delete();
+        DB::table('replay_analysis_submission')->where('game_id', self::SF)->delete();
+        $this->analyse(9, [self::transfer(900, 'energy')]);
+
+        $this->assertSame(['24 Player first'], $this->records('factory'));
+        $this->assertSame(['36 Player first helped'], $this->records('constructor'));
+    }
+
+    public function test_a_version_9_log_ignores_the_statistics_history_for_resources(): void
+    {
+        $this->listed();
+        $this->catalogue();
+        $this->allied();
+        DB::table('replay_team')->where('game_id', self::SF)->where('team', 0)
+            ->update(['history' => json_encode(['frame' => [0, 450, 900], 'metal_received' => [0, 0, 25.0], 'energy_received' => [0, 0, 0]])]);
+        // The statistics show metal received, but the log, which writes every gift, has no transfer.
+        $this->analyse(9);
+
+        $this->assertSame(0, DB::table('replay_team_help')->where('game_id', self::SF)->count());
+        $this->assertSame(['36 Player first'], $this->records('constructor'));
+    }
+
+    public function test_a_log_from_before_version_9_still_uses_the_statistics_history(): void
+    {
+        $this->listed();
+        $this->catalogue();
+        $this->allied();
+        $this->analyse(8);
+        DB::table('replay_team')->where('game_id', self::SF)->where('team', 0)
+            ->update(['history' => json_encode(['frame' => [0, 450, 900], 'metal_received' => [0, 0, 25.0], 'energy_received' => [0, 0, 0]])]);
+        MilestoneTimes::refresh(self::SF);
+
+        // The first total above nothing is at 0:30, so the gift may have come from 0:15.
+        $this->assertSame(15, (int) DB::table('replay_team_help')->where('game_id', self::SF)->value('seconds'));
+        $this->assertSame(['24 Player first helped'], $this->records('factory'));
+        $this->assertSame(['36 Player first helped'], $this->records('constructor'));
+    }
+
+    public function test_the_analysis_keeps_when_an_ally_first_sent_each_team_resources(): void
+    {
+        $teams = [
+            (object) ['team' => 0, 'ally_team' => 0, 'history' => null],
+            (object) ['team' => 1, 'ally_team' => 0, 'history' => null],
+            (object) ['team' => 2, 'ally_team' => 1, 'history' => null],
+        ];
+        $lines = [
+            ['kind' => 'game_start', 'frame' => 0],
+            // An enemy team's share, a share to oneself, an empty share and an unknown resource are not help.
+            self::transfer(30, 'metal', 1, 2),
+            self::transfer(60, 'metal', 0, 0),
+            ['amount' => 0] + self::transfer(90),
+            ['resource' => 'unobtainium'] + self::transfer(120),
+            self::transfer(600, 'energy'),
+            self::transfer(300, 'metal'),
+            self::transfer(450, 'metal', 1, 0),
+        ];
+        $log = AnalysisLog::parse(implode("\n", array_map('json_encode', $lines)));
+
+        $facts = AnalysisFacts::of($log, (object) ['game' => null, 'summary' => null], $teams);
+
+        $this->assertSame([['team' => 0, 'seconds' => 10], ['team' => 1, 'seconds' => 15]], $facts['transfers']);
     }
 
     public function test_the_analysis_keeps_when_an_ally_first_gave_each_team_a_unit(): void
