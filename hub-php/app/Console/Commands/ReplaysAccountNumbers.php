@@ -8,6 +8,7 @@ use App\Domain\Replays\ReplayChecks;
 use App\Domain\Replays\ReplayException;
 use App\Domain\Replays\ReplayReader;
 use Illuminate\Console\Command;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -49,13 +50,21 @@ class ReplaysAccountNumbers extends Command
                 if (hash('sha256', $bytes) !== $row->sha256) {
                     throw new RuntimeException('The mirror gave a different file.');
                 }
-                $count = $this->fill($row->game_id, $reader->readBytes($bytes));
+                $replay = $reader->readBytes($bytes);
+                // One transaction, so a failed refresh leaves the seats unfilled and the next run tries again.
+                $count = DB::transaction(function () use ($row, $replay) {
+                    $count = $this->fill($row->game_id, $replay);
+                    if ($count > 0) {
+                        Players::refresh($row->game_id);
+                    }
+
+                    return $count;
+                });
                 if ($count > 0) {
-                    Players::refresh($row->game_id);
                     $filled++;
                 }
                 $this->line("{$row->game_id}: ".($count === 0 ? 'no account numbers in the file' : $count.($count === 1 ? ' account number' : ' account numbers')));
-            } catch (RuntimeException|ReplayException $e) {
+            } catch (RuntimeException|ReplayException|ConnectionException $e) {
                 $this->error("{$row->game_id}: {$e->getMessage()}");
                 $failed++;
             }

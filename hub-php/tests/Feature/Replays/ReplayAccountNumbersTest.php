@@ -4,9 +4,11 @@ namespace Tests\Feature\Replays;
 
 use App\Domain\Replays\LobbyServers;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use RuntimeException;
 use Tests\Concerns\ChecksReplays;
 use Tests\Feature\Moderation\ModerationTestCase;
 
@@ -152,6 +154,30 @@ class ReplayAccountNumbersTest extends ModerationTestCase
         $this->artisan('replays:account-numbers')->expectsOutputToContain('Read 0 replays, filled in 0.')->assertSuccessful();
 
         $this->assertSame($sent, self::requests());
+        $this->assertSame(['ai0' => null, 'player0' => null, 'spectator1' => null], self::seats());
+    }
+
+    public function test_a_mirror_that_cannot_be_reached_is_a_failure_for_that_replay_and_the_run_goes_on(): void
+    {
+        $this->oldReplay();
+        DB::table('mirror')->update(['base_url' => 'https://down.test']);
+        Http::fake(['https://down.test/*' => fn () => throw new ConnectionException('timed out')]);
+
+        $this->artisan('replays:account-numbers')->expectsOutputToContain(self::SF.': timed out')->expectsOutputToContain('Read 1 replay, filled in 0, 1 failed.')->assertFailed();
+
+        $this->assertSame(['ai0' => null, 'player0' => null, 'spectator1' => null], self::seats());
+    }
+
+    public function test_numbers_are_not_kept_when_working_out_the_players_fails(): void
+    {
+        $this->oldReplay();
+        DB::connection()->beforeExecuting(function (string $sql) {
+            if (preg_match('/^insert .*into [`"]player[`"]/i', $sql)) {
+                throw new RuntimeException('Cannot write players.');
+            }
+        });
+
+        $this->artisan('replays:account-numbers')->expectsOutputToContain(self::SF.': Cannot write players.')->assertFailed();
         $this->assertSame(['ai0' => null, 'player0' => null, 'spectator1' => null], self::seats());
     }
 
