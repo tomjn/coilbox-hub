@@ -72,16 +72,16 @@ class PlayerPageTest extends ModerationTestCase
      * Lists a match of two teams of one. The first seat is account 4001 on
      * team 0, the second account 4002 on team 1.
      *
-     * @param  array{id: int, at?: string, name?: string, game?: string, map?: string, duration?: int, winner?: ?int, faction?: ?string, start?: ?array{0: int, 1: int}}  $match
+     * @param  array{id: int, host?: string, at?: string, name?: string, game?: string, map?: string, duration?: int, winner?: ?int, faction?: ?string, start?: ?array{0: int, 1: int}}  $match
      */
     private function match(array $match): string
     {
         $match += ['at' => '2026-11-24 18:00:00', 'name' => 'Alice', 'game' => 'SplinterFaction', 'map' => 'Tumult',
-            'duration' => 600, 'winner' => 0, 'faction' => 'Federation', 'start' => [1000, 1000]];
+            'duration' => 600, 'winner' => 0, 'faction' => 'Federation', 'start' => [1000, 1000], 'host' => self::HOST];
         $gameId = str_pad(dechex($match['id']), 32, '0', STR_PAD_LEFT);
         $replay = (array) DB::table('replay')->where('game_id', self::SF)->first();
         DB::table('replay')->insert([
-            'game_id' => $gameId, 'state' => 'checking', 'sha256' => hash('sha256', $gameId), 'lobby_host' => self::HOST, 'lobby_port' => 8200,
+            'game_id' => $gameId, 'state' => 'checking', 'sha256' => hash('sha256', $gameId), 'lobby_host' => $match['host'], 'lobby_port' => 8200,
             'started_at' => $match['at'], 'game' => $match['game'], 'map' => $match['map'], 'duration' => $match['duration'],
             'winners' => json_encode($match['winner'] === null ? [] : [$match['winner']]),
         ] + $replay);
@@ -336,5 +336,103 @@ class PlayerPageTest extends ModerationTestCase
 
         $this->get('/players/lookup?host='.self::HOST.'&port=8200&account=4001')->assertNotFound()
             ->assertSeeText('The hub has replays of that player, but no page for them yet.');
+    }
+
+    // The replay list filtered by one player (#798).
+
+    private function otherServer(): void
+    {
+        $this->assertNull(LobbyServers::create('SpringRTS', 'lobby.springrts.com', 8200, self::MODERATOR));
+        $this->assertNull(LobbyServers::setSlug((int) DB::table('lobby_server')->where('label', 'SpringRTS')->value('id'), 'spring'));
+    }
+
+    /** @return list<string> the game ids the page lists, in order */
+    private function listed(string $query): array
+    {
+        $html = $this->get('/replays'.$query)->assertOk()->getContent();
+        preg_match_all('#<h2[^>]*><a [^>]*href="/replays/([0-9a-f]{32})"#', $html, $found);
+
+        return $found[1];
+    }
+
+    public function test_a_players_replays_under_every_name_appear_and_nobody_elses(): void
+    {
+        $this->server();
+        $this->otherServer();
+        $old = $this->match(['id' => 1, 'at' => '2026-10-02 18:00:00', 'name' => 'OldName']);
+        $new = $this->match(['id' => 2, 'name' => 'NewName']);
+        // The same account number and one of the names, on another server.
+        $elsewhere = $this->match(['id' => 3, 'name' => 'NewName', 'host' => 'lobby.springrts.com']);
+
+        $this->assertSame([$new, $old], $this->listed('?server=bar&account=4001'));
+        $this->assertSame([$elsewhere], $this->listed('?server=spring&account=4001'));
+        // The name filter still goes by name alone.
+        $this->assertSame([$new, $elsewhere], $this->listed('?player=newname'));
+    }
+
+    public function test_the_filter_works_with_the_other_filters(): void
+    {
+        $this->server();
+        $old = $this->match(['id' => 1, 'at' => '2026-10-02 18:00:00', 'name' => 'OldName']);
+        $new = $this->match(['id' => 2, 'name' => 'NewName', 'duration' => 3600]);
+
+        $this->assertSame([$old], $this->listed('?server=bar&account=4001&player=OldName'));
+        $this->assertSame([$new], $this->listed('?server=bar&account=4001&min_length=30'));
+    }
+
+    public function test_the_filter_bar_shows_the_current_name_and_server_and_clears_only_the_player(): void
+    {
+        $this->server();
+        $this->match(['id' => 1, 'at' => '2026-10-02 18:00:00', 'name' => 'OldName']);
+        $this->match(['id' => 2, 'name' => 'NewName']);
+
+        $this->get('/replays?server=bar&account=4001&format=1v1')->assertOk()
+            ->assertSeeTextInOrder(['Replays of', 'NewName', 'on Beyond All Reason'])
+            ->assertSee('href="/players/bar/4001"', false)
+            // Clearing the player keeps the other filters.
+            ->assertSee('href="/replays?format=1v1"', false)
+            ->assertSeeText('Show every player')
+            // Applying the form and the quick links keep the player.
+            ->assertSee('<input type="hidden" name="server" value="bar">', false)
+            ->assertSee('<input type="hidden" name="account" value="4001">', false)
+            ->assertSee('href="/replays?server=bar&amp;account=4001&amp;min_length=30&amp;format=1v1"', false);
+        $this->get('/replays')->assertOk()->assertDontSeeText('Show every player')->assertDontSee('name="account"', false);
+    }
+
+    public function test_paging_keeps_the_player(): void
+    {
+        $this->server();
+        foreach (range(1, 25) as $i) {
+            $this->match(['id' => $i, 'at' => sprintf('2026-11-01 %02d:%02d:00', intdiv($i, 60), $i % 60)]);
+        }
+
+        $this->get('/replays?server=bar&account=4001')->assertOk()
+            ->assertSeeText('Page 1 of 2, 25 replays')
+            ->assertSee('href="/replays?server=bar&amp;account=4001&amp;page=2"', false);
+    }
+
+    public function test_an_unknown_server_or_account_lists_nothing_and_says_so(): void
+    {
+        $this->server();
+        $this->match(['id' => 1]);
+
+        foreach (['?server=bar&account=9', '?server=nowhere&account=4001'] as $query) {
+            $this->assertSame([], $this->listed($query), $query);
+            $this->get('/replays'.$query)
+                ->assertSeeText('No shared replay has this player')
+                ->assertSeeText('Show every player')
+                ->assertSeeText('No replay matches that.');
+        }
+    }
+
+    public function test_a_server_or_account_alone_or_a_number_that_is_not_one_is_not_applied(): void
+    {
+        $this->server();
+        $game = $this->match(['id' => 1]);
+
+        foreach (['?account=4001', '?server=bar', '?server=bar&account=alice', '?server=bar&account=-1', '?server=bar&account=99999999999999999999'] as $query) {
+            $this->assertSame([$game, self::SF], $this->listed($query), $query);
+            $this->get('/replays'.$query)->assertDontSeeText('Show every player')->assertDontSee('>Clear</a>', false);
+        }
     }
 }

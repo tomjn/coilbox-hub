@@ -6,6 +6,7 @@ use App\Auth\HubSession;
 use App\Domain\Gallery\SearchParams;
 use App\Domain\Moderation\Access;
 use App\Domain\Replays\HeatPicture;
+use App\Domain\Replays\Players;
 use App\Domain\Replays\ReplayList;
 use App\Domain\Replays\ReplayModeration;
 use App\Domain\Replays\ReplayPage;
@@ -25,6 +26,8 @@ class ReplaysController extends Controller
 
         return view('replays.index', [
             'filters' => $filters,
+            // The player the list is filtered to, null when there is no filter or the hub has no such player.
+            'player' => $filters['account'] === null ? null : Players::find($filters['server'], $filters['account']),
             'replays' => $page['replays'],
             'count' => $page['count'],
             'maps' => ReplayList::maps(array_column($page['replays'], 'map')),

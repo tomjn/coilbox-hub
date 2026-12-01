@@ -118,6 +118,14 @@ final class Players
         return DB::table('player')->where('lobby_server_id', $serverId)->where('account_id', $accountId)->first(['id']);
     }
 
+    /** Digits that fit a whole number, as an account number in a replay does, else null. */
+    public static function number(string $value): ?int
+    {
+        $number = ctype_digit($value) ? filter_var(ltrim($value, '0') ?: '0', FILTER_VALIDATE_INT) : false;
+
+        return $number === false ? null : $number;
+    }
+
     /** A player's page, on a server that has an address name. */
     public static function href(string $slug, int $accountId): string
     {
