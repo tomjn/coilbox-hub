@@ -165,6 +165,13 @@ class GameArtworkTest extends TestCase
         $this->assertSame('armcom', Cached::unitNameLabels('BA')['armcom']['name']);
     }
 
+    public function test_a_failed_unit_roles_read_is_not_kept(): void
+    {
+        $this->assertSame([], $this->withBrokenDatabase(fn () => Cached::unitRoles('BA')));
+
+        $this->assertSame('builder', Cached::unitRoles('BA')['armcom']);
+    }
+
     public function test_renders_are_read_once_and_kept_until_the_pictures_change(): void
     {
         $this->assertSame([], Cached::angledRenders(['BA' => ['armcom']]));

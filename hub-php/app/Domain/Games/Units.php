@@ -475,11 +475,12 @@ final class Units
      * Reads only the stats the rule looks at and the first weapon, because every
      * unit carries a stats blob of up to 8,192 bytes and this reads them all.
      * Retired units are kept, as a layout made before a balance patch still
-     * names them.
+     * names them. Null when the read fails, so the cache does not keep a
+     * game with no roles.
      *
-     * @return array<string, string>
+     * @return array<string, string>|null
      */
-    public static function unitRoles(Client $supabase, string $shortname): array
+    public static function unitRoles(Client $supabase, string $shortname): ?array
     {
         $rows = ReadAll::rows(fn () => $supabase->from('game_unit')
             ->select(
@@ -492,8 +493,11 @@ final class Units
             ->eq('game.shortname', $shortname)
             ->order('unit_name'));
 
+        if ($rows === null) {
+            return null;
+        }
         $roles = [];
-        foreach ($rows ?? [] as $row) {
+        foreach ($rows as $row) {
             $role = self::buildingRole($row);
             if ($role !== 'other') {
                 $roles[Js::lower($row['unit_name'])] = $role;

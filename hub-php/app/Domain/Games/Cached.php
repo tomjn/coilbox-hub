@@ -257,9 +257,9 @@ final class Cached
     /** What every unit of a game does, for colouring a blueprint's buildings. */
     public static function unitRoles(string $shortname): array
     {
-        return self::remember('games:roles:'.$shortname, [HubCache::GAMES], function () use ($shortname) {
+        return self::rememberRead('games:roles:'.$shortname, [HubCache::GAMES], function () use ($shortname) {
             return Supabase::readable() ? Units::unitRoles(Supabase::anon(), $shortname) : [];
-        });
+        }) ?? [];
     }
 
     /** The buildpics for a tree's units, keyed by unit name, one batched read. @param list<string> $unitNames */
