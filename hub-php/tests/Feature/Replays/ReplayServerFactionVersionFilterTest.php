@@ -9,6 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Tests\Concerns\ChecksReplays;
+use Tests\Concerns\SeedsGameCatalogue;
 use Tests\Feature\Moderation\ModerationTestCase;
 
 /**
@@ -20,6 +21,7 @@ class ReplayServerFactionVersionFilterTest extends ModerationTestCase
 {
     use ChecksReplays;
     use RefreshDatabase;
+    use SeedsGameCatalogue;
 
     private const BAR_HOST = 'server4.beyondallreason.info';
 
@@ -65,16 +67,16 @@ class ReplayServerFactionVersionFilterTest extends ModerationTestCase
      * Lists a match of two teams of one. The first seat plays `faction`, the
      * second plays `second`.
      *
-     * @param  array{id: int, host?: string, at?: string, game?: string, version?: string, faction?: ?string, second?: ?string}  $match
+     * @param  array{id: int, host?: string, port?: int, at?: string, game?: string, version?: string, faction?: ?string, second?: ?string}  $match
      */
     private function match(array $match): string
     {
-        $match += ['host' => self::BAR_HOST, 'at' => '2026-11-24 18:00:00', 'game' => 'SplinterFaction', 'version' => '1.0',
+        $match += ['host' => self::BAR_HOST, 'port' => 8200, 'at' => '2026-11-24 18:00:00', 'game' => 'SplinterFaction', 'version' => '1.0',
             'faction' => 'Federation', 'second' => 'Loz'];
         $gameId = str_pad(dechex($match['id']), 32, '0', STR_PAD_LEFT);
         $replay = (array) DB::table('replay')->where('game_id', self::SF)->first();
         DB::table('replay')->insert([
-            'game_id' => $gameId, 'state' => 'checking', 'sha256' => hash('sha256', $gameId), 'lobby_host' => $match['host'], 'lobby_port' => 8200,
+            'game_id' => $gameId, 'state' => 'checking', 'sha256' => hash('sha256', $gameId), 'lobby_host' => $match['host'], 'lobby_port' => $match['port'],
             'started_at' => $match['at'], 'game' => $match['game'], 'game_version' => $match['version'], 'winners' => '[0]',
         ] + $replay);
         foreach ([$match['faction'], $match['second']] as $team => $faction) {
@@ -121,6 +123,16 @@ class ReplayServerFactionVersionFilterTest extends ModerationTestCase
         $this->assertSame([$spring], $this->listed('?server=spring'));
         $this->assertSame([$elsewhere, $spring, $bar], $this->listed());
         $this->assertSame([], $this->listed('?server=nowhere'));
+    }
+
+    public function test_the_server_filter_matches_the_host_and_port_together(): void
+    {
+        $this->servers();
+        $bar = $this->match(['id' => 1]);
+        // The same host on a port that is not the server's address.
+        $this->match(['id' => 2, 'port' => 8201, 'at' => '2026-11-25 18:00:00']);
+
+        $this->assertSame([$bar], $this->listed('?server=bar'));
     }
 
     public function test_the_server_filter_works_with_a_game_and_keeps_paging(): void
@@ -190,6 +202,26 @@ class ReplayServerFactionVersionFilterTest extends ModerationTestCase
         $this->assertCount(2, $this->listed('?game=SplinterFaction&faction=Order'));
         // Without a game a linked faction still filters and survives applying the form.
         $this->get('/replays?faction=Order')->assertSee('<input type="hidden" name="faction" value="Order">', false);
+    }
+
+    public function test_a_spectator_is_no_faction_and_a_start_unit_is_shown_by_the_games_name_for_it(): void
+    {
+        $this->servers();
+        $this->seedCatalogue();
+        DB::table('game')->where('id', self::GAME)->update(['display_name' => 'SplinterFaction']);
+        DB::table('game_unit')->where('unit_name', 'armcom')->update(['unit_name' => 'legcom', 'full_name' => 'Legion Commander']);
+        $unit = $this->match(['id' => 1, 'faction' => 'legcom', 'second' => 'Loz']);
+        $watched = $this->match(['id' => 2, 'at' => '2026-11-25 18:00:00']);
+        DB::table('replay_player')->insert([
+            'game_id' => $watched, 'kind' => 'spectator', 'number' => 7, 'name' => 'Watcher', 'account_id' => null, 'team' => null, 'ally_team' => null, 'faction' => 'Spectre', 'won' => false,
+        ]);
+
+        // A spectator's side is not offered and does not match.
+        $this->assertSame(['Federation', 'legcom', 'Loz'], $this->offered('?game=SplinterFaction', 'faction'));
+        $this->assertSame([], $this->listed('?faction=Spectre'));
+        // The filter takes the unit's name and the list shows the game's name for it.
+        $this->assertSame([$unit], $this->listed('?game=SplinterFaction&faction=legcom'));
+        $this->assertMatchesRegularExpression('#<option value="legcom"\s*>Legion Commander</option>#', $this->get('/replays?game=SplinterFaction')->getContent());
     }
 
     public function test_the_version_filter_works_alone_and_with_a_game(): void
