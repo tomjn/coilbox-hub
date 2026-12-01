@@ -54,7 +54,9 @@
         @endif
 
         <div class="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
-            {{-- First in the page, so the install button comes before the picture on a phone. --}}
+            {{-- First in the page, so the install button comes before the picture on a phone. On a
+                 wide screen it sits on the right but is still reached first, which is deliberate:
+                 it is the page's main action, and the two columns do not depend on each other. --}}
             <div class="flex min-w-0 flex-col gap-4 {{ Ui::CARD }} lg:col-start-2 lg:row-start-1">
                 <x-ui.import-link :share-url="$shareUrl" variant="solid" />
                 <p class="text-sm text-neutral-400">Coilbox installs it from its source and offers an update when the file there changes. The hub does not keep a copy.</p>
@@ -78,7 +80,7 @@
                     <div class="flex flex-col gap-1"><dt class="{{ $dt }}">Licence</dt><dd class="{{ $dd }}">{{ $widget['licence'] ?? 'Not given' }}</dd></div>
                     <div class="flex flex-col gap-1"><dt class="{{ $dt }}">Listed</dt><dd class="{{ $dd }}"><x-ui.date-time :value="$widget['created_at']" /></dd></div>
                     @if ($widget['fetched_at'] !== null)
-                        <div class="flex flex-col gap-1"><dt class="{{ $dt }}">Last checked</dt><dd class="{{ $dd }}"><x-ui.date-time :value="$widget['fetched_at']" /></dd></div>
+                        <div class="flex flex-col gap-1"><dt class="{{ $dt }}">Last read</dt><dd class="{{ $dd }}"><x-ui.date-time :value="$widget['fetched_at']" /></dd></div>
                         <div class="flex flex-col gap-1"><dt class="{{ $dt }}">Size</dt><dd class="{{ $dd }}">{{ number_format($widget['size']) }} bytes</dd></div>
                         <div class="flex flex-col gap-1 sm:col-span-2"><dt class="{{ $dt }}">SHA-256</dt><dd class="break-all font-mono text-sm text-neutral-400">{{ $widget['sha256'] }}</dd></div>
                     @endif
