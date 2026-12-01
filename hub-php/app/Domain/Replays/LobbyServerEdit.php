@@ -47,8 +47,8 @@ final class LobbyServerEdit
             }
             $values[$field] = trim($value);
         }
-        if ($values['label'] === '' || mb_strlen($values['label']) > 100) {
-            return self::no('Name the server in 1 to 100 characters.');
+        if ($values['label'] === '' || mb_strlen($values['label']) > LobbyServers::LABEL_MAX) {
+            return self::no(LobbyServers::badLabel());
         }
         if (mb_strlen($values['description']) > self::DESCRIPTION_MAX) {
             return self::no('The description may be at most '.self::DESCRIPTION_MAX.' characters.');

@@ -17,6 +17,9 @@ use Illuminate\Support\Facades\DB;
  */
 final class LobbyServers
 {
+    /** The most characters a server's name may have. */
+    public const LABEL_MAX = 100;
+
     /** Conflicts listed on the moderation page, newest first. */
     public const CONFLICTS_SHOWN = 100;
 
@@ -166,8 +169,8 @@ final class LobbyServers
     public static function create(string $label, string $host, int $port, string $by): ?string
     {
         $label = trim($label);
-        if ($label === '' || mb_strlen($label) > 100) {
-            return 'Name the server in 1 to 100 characters.';
+        if ($label === '' || mb_strlen($label) > self::LABEL_MAX) {
+            return self::badLabel();
         }
         $address = self::address($host, $port);
         if ($address === null) {
@@ -324,6 +327,11 @@ final class LobbyServers
             ->where('a.host', $address['host'])->where('a.port', $address['port'])->value('s.label');
 
         return $address['host'].':'.$address['port'].' already belongs to '.$label.'.';
+    }
+
+    public static function badLabel(): string
+    {
+        return 'Name the server in 1 to '.self::LABEL_MAX.' characters.';
     }
 
     private static function badAddress(): string

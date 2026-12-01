@@ -73,7 +73,7 @@
                 <x-replays.figures title="Games" :games="array_sum(array_column($server['games'], 'replays'))">
                     <x-servers.counts :rows="$server['games']" href="/games/" key-name="shortname" class="text-sm" />
                 </x-replays.figures>
-                <x-replays.figures title="Most played maps" :games="$server['maps'] === [] ? 0 : $server['replays']">
+                <x-replays.figures title="Most played maps" :games="$server['map_replays']">
                     <x-servers.counts :rows="$server['maps']" href="/map/" key-name="slug" class="text-sm" />
                 </x-replays.figures>
             </div>

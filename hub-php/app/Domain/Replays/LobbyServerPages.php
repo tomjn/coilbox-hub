@@ -58,6 +58,8 @@ final class LobbyServerPages
         return self::withFigures([$row])[0] + [
             'addresses' => DB::table('lobby_server_address')->where('lobby_server_id', $row->id)->orderBy('host')->orderBy('port')->get()
                 ->map(fn ($a) => ['host' => (string) $a->host, 'port' => (int) $a->port])->all(),
+            // Not the rows below, which stop at the most played.
+            'map_replays' => self::replays([$row->id])->whereNotNull('r.map')->count(),
             'maps' => $maps->map(fn ($m) => [
                 'name' => $catalogue[$m->map]['title'] ?? (string) $m->map,
                 'slug' => $catalogue[$m->map]['slug'] ?? null,

@@ -1,4 +1,5 @@
 @extends('layouts.app', ['title' => 'Lobby servers - Moderation'])
+@use('App\Domain\Replays\LobbyServers')
 @use('App\Support\Ui')
 @php
     $state = session('lobbyServersState');
@@ -63,7 +64,7 @@
                                 </span>
                             </div>
                             @unless ($s['listed'])
-                                <p class="text-neutral-400">Unlisted. It is left off the <a href="/servers" class="{{ Ui::LINK }}">servers list</a>, and its page still opens.</p>
+                                <p class="text-neutral-400">Unlisted. It is left off the <a href="/servers" class="{{ Ui::LINK }}">servers list</a>{{ $s['slug'] === null ? ', and it has no page until it has an address name.' : ', and its page still opens.' }}</p>
                             @endunless
                             <form method="post" action="/moderation/lobby-servers/slug" class="flex flex-wrap items-end gap-3">
                                 @csrf
@@ -142,7 +143,7 @@
                                 <input type="hidden" name="host" value="{{ $u['host'] }}">
                                 <input type="hidden" name="port" value="{{ $u['port'] }}">
                                 <label class="sr-only" for="unknown-label-{{ $i }}">New server name for {{ $u['host'] }}:{{ $u['port'] }}</label>
-                                <input id="unknown-label-{{ $i }}" name="label" maxlength="100" placeholder="New server name" class="{{ Ui::FIELD }} w-auto min-w-0 flex-1 basis-48">
+                                <input id="unknown-label-{{ $i }}" name="label" maxlength="{{ LobbyServers::LABEL_MAX }}" placeholder="New server name" class="{{ Ui::FIELD }} w-auto min-w-0 flex-1 basis-48">
                                 <button type="submit" class="{{ Ui::button() }}">Make a server</button>
                             </form>
                         </li>
@@ -156,7 +157,7 @@
             <form method="post" action="/moderation/lobby-servers" class="flex flex-col gap-3">
                 @csrf
                 <label class="flex flex-col gap-1 text-sm text-neutral-300">Name
-                    <input name="label" maxlength="100" placeholder="Beyond All Reason" class="{{ Ui::FIELD }}">
+                    <input name="label" maxlength="{{ LobbyServers::LABEL_MAX }}" placeholder="Beyond All Reason" class="{{ Ui::FIELD }}">
                 </label>
                 <div class="flex flex-wrap gap-3">
                     <label class="flex min-w-0 flex-1 flex-col gap-1 text-sm text-neutral-300">Host

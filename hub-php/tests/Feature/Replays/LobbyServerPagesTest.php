@@ -43,7 +43,7 @@ class LobbyServerPagesTest extends ModerationTestCase
         return $id;
     }
 
-    private function replay(int $n, string $host, string $game, string $map, string $state = 'listed'): string
+    private function replay(int $n, string $host, string $game, ?string $map, string $state = 'listed'): string
     {
         $gameId = str_pad((string) $n, 32, '0', STR_PAD_LEFT);
         DB::table('replay')->insert([
@@ -125,9 +125,34 @@ class LobbyServerPagesTest extends ModerationTestCase
 
         $this->get('/servers')->assertOk()->assertDontSee('href="/servers/bar"', false)->assertSee('href="/servers/spring"', false);
         $this->get('/servers/bar')->assertOk()->assertSeeText('Beyond All Reason')->assertSee('noindex');
+        // The sitemap reads items too, which are in the faked Supabase here.
+        $this->supabase(['GET /rest/v1/' => self::reply([])]);
+        $this->get('/sitemap.xml')->assertOk()->assertSee('/servers/spring</loc>', false)->assertDontSee('/servers/bar</loc>', false);
+        $this->supabase();
 
         $this->save($bar)->assertSessionHas('lobbyServersState.ok', true);
         $this->get('/servers')->assertSee('href="/servers/bar"', false);
+    }
+
+    public function test_the_maps_figure_counts_only_the_replays_that_name_a_map(): void
+    {
+        $this->server('Beyond All Reason', self::BAR, 'bar');
+        $this->replay(1, self::BAR, 'Zero-K', 'Comet Catcher');
+        $this->replay(2, self::BAR, 'Zero-K', null);
+
+        $this->get('/servers/bar')->assertOk()->assertSeeTextInOrder(['Most played maps', 'Comet Catcher', 'From 1 replay.']);
+    }
+
+    public function test_the_moderators_list_only_promises_an_unlisted_page_that_exists(): void
+    {
+        $id = $this->server('Nameless', self::BAR, null);
+        DB::table('lobby_server')->where('id', $id)->update(['listed' => false]);
+
+        $this->signedIn()->get('/moderation/lobby-servers')->assertOk()
+            ->assertSeeText('Unlisted.')->assertDontSeeText('its page still opens');
+
+        $this->assertNull(LobbyServers::setSlug($id, 'nameless'));
+        $this->signedIn()->get('/moderation/lobby-servers')->assertSeeText('its page still opens');
     }
 
     public function test_a_server_with_no_address_name_has_no_page_and_is_not_listed(): void

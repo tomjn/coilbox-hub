@@ -1,6 +1,7 @@
 @extends('layouts.app', ['title' => 'Edit '.$server->label.' - Moderation'])
 @use('App\Domain\Replays\LobbyServerEdit')
 @use('App\Domain\Replays\LobbyServerPages')
+@use('App\Domain\Replays\LobbyServers')
 @use('App\Support\Ui')
 @php
     $state = session('lobbyServersState');
@@ -36,7 +37,7 @@
                 @csrf
                 <label class="{{ $label }}">
                     <span class="text-neutral-400">Name</span>
-                    <input name="label" required maxlength="100" value="{{ $value('label') }}" autocomplete="off" class="{{ Ui::FIELD }}">
+                    <input name="label" required maxlength="{{ LobbyServers::LABEL_MAX }}" value="{{ $value('label') }}" autocomplete="off" class="{{ Ui::FIELD }}">
                 </label>
                 <label class="{{ $label }}">
                     <span class="text-neutral-400">Description, optional</span>
