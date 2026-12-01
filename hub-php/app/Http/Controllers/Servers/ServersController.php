@@ -1,0 +1,24 @@
+<?php
+
+namespace App\Http\Controllers\Servers;
+
+use App\Domain\Replays\LobbyServerPages;
+use App\Http\Controllers\Controller;
+use App\Supabase\Local\Values;
+use Illuminate\View\View;
+
+/** `/servers` and each lobby server's page (#808). */
+class ServersController extends Controller
+{
+    public function index(): View
+    {
+        return view('servers.index', ['servers' => LobbyServerPages::listed(), 'workedOut' => Values::now()]);
+    }
+
+    public function show(string $slug): View
+    {
+        $server = LobbyServerPages::find($slug) ?? abort(404);
+
+        return view('servers.show', ['server' => $server, 'workedOut' => Values::now()]);
+    }
+}

@@ -2,6 +2,7 @@
 
 namespace App\Domain\Replays;
 
+use App\Supabase\Local\StagedObjects;
 use App\Supabase\Local\Values;
 use Illuminate\Support\Facades\DB;
 
@@ -101,7 +102,7 @@ final class LobbyServers
     /**
      * Every server with its addresses and how many replays each address holds.
      *
-     * @return list<array{id: int, label: string, slug: ?string, created_at: string, addresses: list<array{id: int, host: string, port: int, replays: int}>}>
+     * @return list<array{id: int, label: string, slug: ?string, listed: bool, created_at: string, addresses: list<array{id: int, host: string, port: int, replays: int}>}>
      */
     public static function all(): array
     {
@@ -112,6 +113,7 @@ final class LobbyServers
             'id' => (int) $s->id,
             'label' => (string) $s->label,
             'slug' => $s->slug === null ? null : (string) $s->slug,
+            'listed' => (bool) $s->listed,
             'created_at' => (string) $s->created_at,
             'addresses' => ($addresses[$s->id] ?? collect())->map(fn ($a) => [
                 'id' => (int) $a->id, 'host' => (string) $a->host, 'port' => (int) $a->port,
@@ -258,9 +260,12 @@ final class LobbyServers
     {
         return DB::transaction(function () use ($id) {
             $addresses = DB::table('lobby_server_address')->where('lobby_server_id', $id)->get(['host', 'port']);
-            if (DB::table('lobby_server')->where('id', $id)->delete() === 0) {
+            $server = DB::table('lobby_server')->where('id', $id)->lockForUpdate()->first(['icon_path', 'banner_path']);
+            if ($server === null) {
                 return false;
             }
+            DB::table('lobby_server')->where('id', $id)->delete();
+            StagedObjects::remove(array_values(array_filter([$server->icon_path, $server->banner_path])));
             DB::table('lobby_server_address')->where('lobby_server_id', $id)->delete();
             foreach ($addresses as $a) {
                 self::resettle(['host' => (string) $a->host, 'port' => (int) $a->port]);
