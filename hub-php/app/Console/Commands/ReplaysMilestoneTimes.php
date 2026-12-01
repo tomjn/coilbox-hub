@@ -10,8 +10,9 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Keeps milestone times (#805) for analyses kept before they were, working out
- * the analysis facts again where they lack each team's first finishes. Also
- * drops the times of replays no longer listed.
+ * the analysis facts again where they lack each team's first finishes or the
+ * units allies gave it (#807). Also drops the times of replays no longer
+ * listed.
  */
 class ReplaysMilestoneTimes extends Command
 {
@@ -33,7 +34,8 @@ class ReplaysMilestoneTimes extends Command
 
         $failed = 0;
         foreach ($ids as $id) {
-            $old = DB::table('replay_analysis')->where('game_id', $id)->exists() && ! isset(ReplayPage::facts($id)['firsts']);
+            $facts = ReplayPage::facts($id);
+            $old = DB::table('replay_analysis')->where('game_id', $id)->exists() && ! isset($facts['firsts'], $facts['given']);
             if ($dry) {
                 $this->line($id.($old ? ' (facts to work out again)' : ''));
 

@@ -73,7 +73,38 @@ final class AnalysisFacts
             'by_unit' => self::byUnit($lines, $units, $allies),
             // Added within version 1 too. `replays:milestone-times` fills it in.
             'firsts' => self::firsts($lines, $units, $allies),
+            // Added within version 1 too. `replays:milestone-times` fills it in.
+            'given' => self::given($lines, $allies),
         ];
+    }
+
+    /**
+     * When an ally first gave each team a unit, in game seconds from the
+     * start (#807). A captured unit was taken, not given. Teams never given a
+     * unit are left out.
+     *
+     * @param  list<array<string, mixed>>  $lines
+     * @param  array<int, int>  $allies
+     * @return list<array{team: int, seconds: int}>
+     */
+    private static function given(array $lines, array $allies): array
+    {
+        $start = self::num(self::first($lines, 'game_start')['frame'] ?? null) ?? 0;
+        $out = [];
+        foreach ($lines as $line) {
+            $frame = self::num($line['frame'] ?? null);
+            $team = self::num($line['team'] ?? null);
+            $from = self::num($line['from'] ?? null);
+            if ($line['kind'] !== 'unit_given' || ($line['captured'] ?? false) === true || $frame === null || $team === null || $from === null
+                || (int) $team === (int) $from || ! isset($allies[(int) $team], $allies[(int) $from]) || $allies[(int) $team] !== $allies[(int) $from]) {
+                continue;
+            }
+            $seconds = max(0, intdiv((int) ($frame - $start), self::FRAMES_PER_SECOND));
+            $out[(int) $team] = min($out[(int) $team] ?? PHP_INT_MAX, $seconds);
+        }
+        ksort($out);
+
+        return array_map(fn ($team, $seconds) => ['team' => $team, 'seconds' => $seconds], array_keys($out), array_values($out));
     }
 
     /**
