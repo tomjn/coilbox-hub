@@ -16,18 +16,10 @@
     $what = Labels::item($item['kind'], $item['mode'])
         .($item['game_name'] && ! $project ? ' for '.$item['game_name'] : '')
         .($item['map_name'] ? ($item['game_name'] && ! $project ? ',' : '').' on '.$item['map_name'] : '');
-    if ($item['kind'] === 'setup-pack') {
-        // A pack's preview can be one map picture, so this says what it installs.
-        $packMapCount = count(Previews::setupPackMaps($item['container']));
-        $packBlueprints = $item['container']['payload']['blueprints'] ?? [];
-        $packBlueprintCount = is_array($packBlueprints) ? count($packBlueprints) : 0;
-        $holds = array_filter([
-            $packMapCount > 0 ? $packMapCount.' '.($packMapCount === 1 ? 'map' : 'maps') : null,
-            $packBlueprintCount > 0 ? $packBlueprintCount.' '.($packBlueprintCount === 1 ? 'blueprint' : 'blueprints') : null,
-        ]);
-        if ($holds !== []) {
-            $what .= ', with '.implode(' and ', $holds);
-        }
+    // A pack's preview can be one map picture, so this says how many maps it installs, counted as the preview counts them.
+    // Blueprints are left out because only the browser knows which of them the preview can draw.
+    if ($item['kind'] === 'setup-pack' && $packMaps !== []) {
+        $what .= ', with '.count($packMaps).' '.(count($packMaps) === 1 ? 'map' : 'maps');
     }
 @endphp
 
