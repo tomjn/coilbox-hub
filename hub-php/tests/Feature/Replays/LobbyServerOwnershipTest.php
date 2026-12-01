@@ -45,7 +45,7 @@ class LobbyServerOwnershipTest extends ModerationTestCase
         $this->assertNull(LobbyServers::create('Beyond All Reason', 'server4.beyondallreason.info', 8200, self::MODERATOR));
         $this->id = (int) DB::table('lobby_server')->value('id');
         $this->assertNull(LobbyServers::setSlug($this->id, 'bar'));
-        DB::table('lobby_server')->where('id', $this->id)->update(['protocol' => 'tachyon', 'tls' => 'direct', 'self_signed' => true]);
+        DB::table('lobby_server_address')->where('lobby_server_id', $this->id)->update(['protocol' => 'tachyon', 'tls' => 'direct', 'self_signed' => true]);
         foreach ([self::RUNNER => 'Runner', self::STRANGER => 'Stranger', self::MODERATOR => 'Moddy'] as $id => $name) {
             DB::table('profile')->insert(['user_id' => $id, 'display_name' => $name, 'created_at' => '2026-10-01 10:00:00.000000', 'updated_at' => '2026-10-01 10:00:00.000000']);
         }
@@ -67,6 +67,11 @@ class LobbyServerOwnershipTest extends ModerationTestCase
     private function row(): object
     {
         return DB::table('lobby_server')->where('id', $this->id)->first();
+    }
+
+    private function address(): object
+    {
+        return DB::table('lobby_server_address')->where('lobby_server_id', $this->id)->first();
     }
 
     /** @return array<string, mixed> */
@@ -195,19 +200,19 @@ class LobbyServerOwnershipTest extends ModerationTestCase
         $row = $this->row();
         $this->assertSame(['BAR official', 'The main server.', 'https://www.beyondallreason.info/', 'https://discord.gg/bar', true],
             [$row->label, $row->description, $row->website, $row->discord, (bool) $row->listed]);
-        $this->assertSame(['tachyon', 'direct', true, 'bar', self::RUNNER, self::MODERATOR],
-            [$row->protocol, $row->tls, (bool) $row->self_signed, $row->slug, $row->owner_user_id, $row->created_by]);
+        $this->assertSame(['bar', self::RUNNER, self::MODERATOR], [$row->slug, $row->owner_user_id, $row->created_by]);
         $this->assertSame($addresses, $this->everything()['addresses']);
         $this->as(self::RUNNER)->get(self::PAGE.'/edit')->assertSee('Server saved.');
     }
 
-    public function test_an_owner_can_unlist_the_server_and_keeps_the_self_signed_tick(): void
+    public function test_an_owner_can_unlist_the_server_and_the_addresses_keep_their_connection_settings(): void
     {
         DB::table('lobby_server')->where('id', $this->id)->update(['owner_user_id' => self::RUNNER]);
 
         $this->as(self::RUNNER)->post(self::PAGE.'/edit', ['listed' => null] + self::BRANDING)->assertRedirect(self::PAGE.'/edit');
 
-        $this->assertSame([false, true], [(bool) $this->row()->listed, (bool) $this->row()->self_signed]);
+        $this->assertSame([false, 'tachyon', 'direct', true],
+            [(bool) $this->row()->listed, $this->address()->protocol, $this->address()->tls, (bool) $this->address()->self_signed]);
         $this->getJson('/api/v1/lobby-servers')->assertOk()->assertJsonMissing(['slug' => 'bar']);
     }
 
@@ -218,6 +223,7 @@ class LobbyServerOwnershipTest extends ModerationTestCase
 
         $this->as(self::RUNNER)->get('/moderation/lobby-servers/'.$this->id)->assertNotFound();
         $this->as(self::RUNNER)->post('/moderation/lobby-servers/'.$this->id, self::BRANDING + ['protocol' => 'tasserver', 'tls' => 'none']);
+        $this->as(self::RUNNER)->post('/moderation/lobby-servers/addresses/connection', ['id' => (string) $this->address()->id, 'protocol' => 'tasserver', 'tls' => 'none']);
         $this->as(self::RUNNER)->post('/moderation/lobby-servers/slug', ['id' => (string) $this->id, 'slug' => 'mine']);
         $this->as(self::RUNNER)->post('/moderation/lobby-servers/addresses', ['id' => (string) $this->id, 'host' => 'evil.example', 'port' => '1']);
         $this->as(self::RUNNER)->post('/moderation/lobby-servers/addresses/remove', ['id' => (string) DB::table('lobby_server_address')->value('id')]);

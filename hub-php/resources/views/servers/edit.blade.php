@@ -17,7 +17,7 @@
 <main id="main-content" tabindex="-1" class="relative flex-1">
     <div class="relative z-10 {{ Ui::PAGE_FORM }} flex flex-col gap-6 py-12">
         <x-ui.page-header :title="'Edit '.$server->label" :crumbs="$crumbs">
-            What the server's page shows. Addresses, protocol and TLS decide which replays belong to the server, so only a moderator can change those.
+            What the server's page shows. Addresses decide which replays belong to the server, so only a moderator can change those.
         </x-ui.page-header>
 
         <p class="text-sm"><a href="{{ $page }}" class="{{ Ui::LINK }} inline-block py-1">View the page</a></p>

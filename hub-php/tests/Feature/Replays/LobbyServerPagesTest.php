@@ -75,8 +75,16 @@ class LobbyServerPagesTest extends ModerationTestCase
     private function save(int $id, array $over = []): TestResponse
     {
         return $this->signedIn()->post('/moderation/lobby-servers/'.$id, $over + [
-            'label' => 'Beyond All Reason', 'description' => '', 'website' => '', 'discord' => '', 'protocol' => '', 'tls' => '', 'listed' => '1',
+            'label' => 'Beyond All Reason', 'description' => '', 'website' => '', 'discord' => '', 'listed' => '1',
         ]);
+    }
+
+    /** @param array<string, mixed> $settings */
+    private function connection(int $serverId, string $host, int $port, array $settings): TestResponse
+    {
+        $id = DB::table('lobby_server_address')->where('lobby_server_id', $serverId)->where('host', $host)->where('port', $port)->value('id');
+
+        return $this->signedIn()->post('/moderation/lobby-servers/addresses/connection', ['id' => (string) $id] + $settings);
     }
 
     private static function png(int $width = 4, int $height = 4): UploadedFile
@@ -172,13 +180,101 @@ class LobbyServerPagesTest extends ModerationTestCase
         $this->signedIn()->get('/moderation/lobby-servers/'.$id)->assertOk()->assertSee('name="description"', false);
         $this->save($id, [
             'description' => 'The main server.', 'website' => 'https://www.beyondallreason.info/', 'discord' => 'https://discord.gg/beyond-all-reason',
-            'protocol' => 'tasserver', 'tls' => 'stls',
         ])->assertSessionHas('lobbyServersState.ok', true);
+        $this->connection($id, self::BAR, 8200, ['protocol' => 'tasserver', 'tls' => 'stls'])->assertSessionHas('lobbyServersState.ok', true);
 
         $this->get('/servers/bar')->assertOk()
             ->assertSeeText('Beyond All Reason')->assertSeeText('The main server.')
             ->assertSee('href="https://www.beyondallreason.info/"', false)->assertSee('href="https://discord.gg/beyond-all-reason"', false)
-            ->assertSeeText('TASServer')->assertSeeText('STLS');
+            ->assertSeeText('Uberserver')->assertDontSeeText('TASServer')->assertSeeText('STLS');
+    }
+
+    public function test_one_server_can_have_a_plain_uberserver_address_and_a_tachyon_address_with_tls(): void
+    {
+        $bar = $this->server('Beyond All Reason', self::BAR, 'bar');
+        $this->signedIn()->post('/moderation/lobby-servers/addresses', [
+            'id' => (string) $bar, 'host' => self::BAR, 'port' => '443', 'protocol' => 'tachyon', 'tls' => 'direct',
+        ])->assertSessionHas('lobbyServersState.ok', true);
+        $this->connection($bar, self::BAR, 8200, ['protocol' => 'tasserver', 'tls' => 'none'])->assertSessionHas('lobbyServersState.ok', true);
+
+        $this->get('/servers/bar')->assertOk()
+            ->assertSeeTextInOrder([self::BAR.':443', 'Protocol', 'Tachyon', 'TLS', 'TLS from the start of the connection', self::BAR.':8200', 'Protocol', 'Uberserver', 'TLS', 'No TLS']);
+
+        $this->assertSame([
+            ['host' => self::BAR, 'port' => 443, 'protocol' => 'tachyon', 'tls' => 'direct', 'self_signed' => false],
+            ['host' => self::BAR, 'port' => 8200, 'protocol' => 'tasserver', 'tls' => 'none', 'self_signed' => false],
+        ], $this->getJson('/api/v1/lobby-servers')->assertOk()->json('servers.0.addresses'));
+        $this->assertSame(1, DB::table('lobby_server')->count());
+    }
+
+    public function test_the_server_form_no_longer_has_protocol_tls_or_the_self_signed_tick(): void
+    {
+        $id = $this->server('BAR', self::BAR, 'bar');
+
+        $this->signedIn()->get('/moderation/lobby-servers/'.$id)->assertOk()
+            ->assertSee('name="description"', false)
+            ->assertDontSee('name="protocol"', false)->assertDontSee('name="tls"', false)->assertDontSee('name="self_signed"', false);
+        $this->signedIn()->get('/moderation/lobby-servers')->assertOk()
+            ->assertSee('action="/moderation/lobby-servers/addresses/connection"', false)->assertSee('name="protocol"', false)->assertSeeText('Uberserver');
+    }
+
+    public function test_saving_the_server_form_does_not_touch_an_addresss_connection_settings(): void
+    {
+        $id = $this->server('BAR', self::BAR, 'bar');
+        $this->connection($id, self::BAR, 8200, ['protocol' => 'tachyon', 'tls' => 'direct', 'self_signed' => '1']);
+
+        $this->save($id, ['protocol' => 'tasserver', 'tls' => 'none', 'self_signed' => '']);
+
+        $address = DB::table('lobby_server_address')->first();
+        $this->assertSame(['tachyon', 'direct', true], [$address->protocol, $address->tls, (bool) $address->self_signed]);
+    }
+
+    public function test_a_connection_setting_the_hub_cannot_use_is_refused_and_changes_nothing(): void
+    {
+        $id = $this->server('BAR', self::BAR, 'bar');
+        $this->connection($id, self::BAR, 8200, ['protocol' => 'tasserver', 'tls' => 'none'])->assertSessionHas('lobbyServersState.ok', true);
+
+        foreach ([['protocol' => 'telnet'], ['tls' => 'yes'], ['protocol' => ['tasserver']]] as $bad) {
+            $this->connection($id, self::BAR, 8200, $bad + ['protocol' => 'tasserver', 'tls' => 'none'])->assertSessionHas('lobbyServersState.ok', false);
+        }
+        $this->signedIn()->post('/moderation/lobby-servers/addresses/connection', ['id' => '9999', 'protocol' => 'tachyon'])
+            ->assertSessionHas('lobbyServersState.ok', false);
+        $this->signedIn()->post('/moderation/lobby-servers/addresses', ['id' => (string) $id, 'host' => 'x.example', 'port' => '1', 'tls' => 'yes'])
+            ->assertSessionHas('lobbyServersState.ok', false);
+        $this->signedIn()->post('/moderation/lobby-servers', ['label' => 'New', 'host' => 'y.example', 'port' => '1', 'protocol' => 'telnet'])
+            ->assertSessionHas('lobbyServersState.ok', false)->assertSessionHas('lobbyServersProblems.protocol');
+
+        $address = DB::table('lobby_server_address')->where('host', self::BAR)->first();
+        $this->assertSame(['tasserver', 'none'], [$address->protocol, $address->tls]);
+        $this->assertSame(1, DB::table('lobby_server_address')->count());
+    }
+
+    public function test_the_add_form_takes_the_first_addresss_connection_settings(): void
+    {
+        $this->signedIn()->post('/moderation/lobby-servers', [
+            'label' => 'Beyond All Reason', 'host' => self::BAR, 'port' => '443', 'slug' => '', 'protocol' => 'tachyon', 'tls' => 'direct', 'self_signed' => '1',
+        ])->assertSessionHas('lobbyServersState.ok', true);
+
+        $address = DB::table('lobby_server_address')->first();
+        $this->assertSame(['tachyon', 'direct', true], [$address->protocol, $address->tls, (bool) $address->self_signed]);
+    }
+
+    public function test_the_migration_gives_each_address_its_servers_settings(): void
+    {
+        $bar = $this->server('Beyond All Reason', self::BAR, 'bar');
+        $this->assertNull(LobbyServers::addAddress($bar, self::BAR, 443));
+        $spring = $this->server('Spring', self::SPRING, 'spring');
+        DB::table('lobby_server')->where('id', $bar)->update(['protocol' => 'tasserver', 'tls' => 'stls', 'self_signed' => true]);
+
+        (require database_path('migrations/2026_12_25_140000_move_lobby_server_connection_to_addresses.php'))->copyFromServers();
+
+        $rows = DB::table('lobby_server_address')->orderBy('lobby_server_id')->orderBy('port')->get()
+            ->map(fn ($a) => [$a->lobby_server_id, $a->port, $a->protocol, $a->tls, (bool) $a->self_signed])->all();
+        $this->assertSame([
+            [$bar, 443, 'tasserver', 'stls', true],
+            [$bar, 8200, 'tasserver', 'stls', true],
+            [$spring, 8200, null, null, false],
+        ], $rows);
     }
 
     public function test_a_field_the_hub_cannot_use_is_refused_and_changes_nothing(): void
@@ -194,15 +290,13 @@ class LobbyServerPagesTest extends ModerationTestCase
             ['website' => 'https://'.str_repeat('a', 512).'.example'],
             ['discord' => 'https://example.com/invite'],
             ['discord' => 'http://discord.gg/abc'],
-            ['protocol' => 'telnet'],
-            ['tls' => 'yes'],
             ['website' => ['https://example.com']],
         ] as $bad) {
             $this->save($id, $bad)->assertSessionHas('lobbyServersState.ok', false);
         }
 
         $row = DB::table('lobby_server')->where('id', $id)->first();
-        $this->assertSame(['BAR', null, null], [$row->label, $row->website, $row->protocol]);
+        $this->assertSame(['BAR', null], [$row->label, $row->website]);
     }
 
     public function test_a_moderator_uploads_and_removes_the_pictures(): void
@@ -253,8 +347,10 @@ class LobbyServerPagesTest extends ModerationTestCase
         $this->assertNull(LobbyServers::addAddress($bar, 'alt.beyondallreason.info', 8201));
         $this->save($bar, [
             'description' => 'The main server.', 'website' => 'https://www.beyondallreason.info/', 'discord' => 'https://discord.gg/beyond-all-reason',
-            'protocol' => 'tasserver', 'tls' => 'stls', 'self_signed' => '1',
         ])->assertSessionHas('lobbyServersState.ok', true);
+        foreach ([[self::BAR, 8200], ['alt.beyondallreason.info', 8201]] as [$host, $port]) {
+            $this->connection($bar, $host, $port, ['protocol' => 'tasserver', 'tls' => 'stls', 'self_signed' => '1'])->assertSessionHas('lobbyServersState.ok', true);
+        }
         foreach (['logo', 'banner'] as $kind) {
             $this->signedIn()->post('/moderation/lobby-servers/'.$bar.'/image', ['kind' => $kind, 'image' => self::png()])
                 ->assertSessionHas('lobbyServersState.ok', true);

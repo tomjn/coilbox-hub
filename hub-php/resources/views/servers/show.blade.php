@@ -44,19 +44,18 @@
                 @if ($server['addresses'] === [])
                     <p class="{{ $term }}">No address is listed for this server.</p>
                 @else
-                    <table class="w-full max-w-lg text-left">
-                        <thead class="{{ $term }}"><tr><th scope="col" class="pb-1 pr-4 font-normal">Host</th><th scope="col" class="pb-1 font-normal">Port</th></tr></thead>
-                        <tbody class="font-mono text-neutral-100">
-                            @foreach ($server['addresses'] as $a)
-                                <tr><td class="break-all py-0.5 pr-4 align-top">{{ $a['host'] }}</td><td class="py-0.5 align-top tabular-nums">{{ $a['port'] }}</td></tr>
-                            @endforeach
-                        </tbody>
-                    </table>
+                    <ul class="flex flex-col gap-4">
+                        @foreach ($server['addresses'] as $a)
+                            <li class="flex flex-col gap-1">
+                                <span class="break-all font-mono text-neutral-100">{{ $a['host'] }}:{{ $a['port'] }}</span>
+                                <dl class="flex flex-wrap gap-x-6 gap-y-1">
+                                    <div class="flex gap-2"><dt class="{{ $term }}">Protocol</dt><dd class="text-neutral-100">{{ $a['protocol'] ?? 'Not given' }}</dd></div>
+                                    <div class="flex gap-2"><dt class="{{ $term }}">TLS</dt><dd class="text-neutral-100">{{ $a['tls'] ?? 'Not given' }}{{ $a['self_signed'] ? ', self-signed certificate' : '' }}</dd></div>
+                                </dl>
+                            </li>
+                        @endforeach
+                    </ul>
                 @endif
-                <dl class="grid gap-3 sm:grid-cols-2">
-                    <div><dt class="{{ $term }}">Protocol</dt><dd class="text-neutral-100">{{ $server['protocol'] ?? 'Not given' }}</dd></div>
-                    <div><dt class="{{ $term }}">TLS</dt><dd class="text-neutral-100">{{ $server['tls'] ?? 'Not given' }}</dd></div>
-                </dl>
             </div>
         </section>
 

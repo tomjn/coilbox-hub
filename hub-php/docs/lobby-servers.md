@@ -25,6 +25,13 @@ The same ones as `/servers`: a server moderators have not unlisted, with an addr
       "addresses": [
         {
           "host": "lobby.example.org",
+          "port": 443,
+          "protocol": "tachyon",
+          "tls": "direct",
+          "self_signed": false
+        },
+        {
+          "host": "lobby.example.org",
           "port": 8200,
           "protocol": "tasserver",
           "tls": "stls",
@@ -49,14 +56,14 @@ The same ones as `/servers`: a server moderators have not unlisted, with an addr
 | `addresses` | array | Where to connect, ordered by host and then port. It can be empty. No address is marked as the main one. |
 | `addresses[].host` | string | Lower case, with no trailing dot. |
 | `addresses[].port` | number | 1 to 65535. |
-| `addresses[].protocol` | string or null | `tasserver`, `tachyon` or `zerok`, as in Coilbox's `src/lobby-servers/config.ts`. |
+| `addresses[].protocol` | string or null | `tasserver` (the hub's pages call it Uberserver), `tachyon` or `zerok`, as in Coilbox's `src/lobby-servers/config.ts`. |
 | `addresses[].tls` | string or null | `none`, `stls` (TLS started with STLS on a plain connection) or `direct` (TLS from the first byte). |
 | `addresses[].self_signed` | boolean | The server's TLS certificate is self-signed. This is Coilbox's `allowSelfSigned`. |
 | `games` | array | Games in the hub's listed replays from this server, most replays first. |
 | `games[].name` | string | The name the replays give the game. |
 | `games[].shortname` | string or null | The game's shortname on the hub, or null when the hub shows no game by that name. |
 
-`description`, `website`, `discord`, `icon`, `banner`, `protocol` and `tls` are null when nobody has set them. `protocol`, `tls` and `self_signed` are stored once for each server, so every address of a server has the same values. `self_signed` is false until a moderator ticks it.
+`description`, `website`, `discord`, `icon`, `banner`, `protocol` and `tls` are null when nobody has set them. `protocol`, `tls` and `self_signed` are stored for each address (#835), so one server's addresses can differ. Beyond All Reason's `:8200` is `tasserver` with `none`, and its `:443` is `tachyon` with `direct`. `self_signed` is false until a moderator ticks it for that address.
 
 ## Caching and errors
 
