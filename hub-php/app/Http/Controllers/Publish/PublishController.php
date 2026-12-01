@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Publish;
 
 use App\Auth\GoTrue;
 use App\Auth\HubSession;
+use App\Domain\Container\Container;
 use App\Domain\Gallery\Labels;
 use App\Domain\Gallery\Publisher;
 use App\Domain\Points\CommunityPoints;
@@ -79,7 +80,7 @@ class PublishController extends Controller
             $problems = [$outcome['field'] ?? 'form' => $outcome['reason']];
             // The code is checked first, so a missing title would only show
             // on the next try. Say both at once.
-            if ($outcome['field'] === 'code' && trim($values['title']) === '') {
+            if ($outcome['field'] === 'code' && Container::trim($values['title']) === '') {
                 $problems['title'] = 'Give it a title so people know what it is.';
             }
 

@@ -125,7 +125,11 @@ class PublishTest extends TestCase
                 'title' => 'Give it a title so people know what it is.',
             ]);
 
-        $this->get('/publish')->assertSee('href="#title"', false)->assertSee('aria-invalid="true"', false);
+        $this->get('/publish')
+            ->assertSee('href="#title"', false)
+            ->assertSee('id="title-error"', false)
+            ->assertSee('aria-describedby="title-error"', false)
+            ->assertSee('aria-invalid="true"', false);
     }
 
     public function test_publishing_inserts_as_the_user_and_shows_the_share_link(): void
@@ -151,7 +155,8 @@ class PublishTest extends TestCase
             ->assertSee('Preset published')
             ->assertSee('value="https://hub.test/i/'.self::ID.'"', false)
             ->assertSee('href="/item/'.self::ID.'/edit"', false)
-            ->assertSee('Publish something else');
+            ->assertSee('Publish something else')
+            ->assertSee('Copy link');
     }
 
     public function test_the_edit_page_sends_a_signed_out_visitor_to_sign_in_and_back(): void
@@ -178,6 +183,42 @@ class PublishTest extends TestCase
             ->assertSee('value="eco, 8v8"', false)
             ->assertSee('Withdraw it')
             ->assertSee('<input type="hidden" name="withdrawn" value="true">', false);
+    }
+
+    public function test_the_edit_title_is_escaped_once(): void
+    {
+        $this->fakeEditRead(['title' => "Tom's & co"] + $this->editable());
+
+        $this->signedIn()->get('/item/'.self::ID.'/edit')
+            ->assertOk()
+            ->assertSee('Edit Tom&#039;s &amp; co</h1>', false);
+    }
+
+    public function test_saving_signed_out_sends_the_author_to_sign_in_and_back(): void
+    {
+        Http::fake();
+
+        $this->post('/item/'.self::ID.'/edit', ['title' => 'New'])
+            ->assertRedirect('/sign-in?next='.rawurlencode('/item/'.self::ID.'/edit'));
+    }
+
+    public function test_a_title_of_only_non_breaking_spaces_is_reported_with_a_bad_code(): void
+    {
+        Http::fake([self::URL.'/auth/v1/user' => Http::response(['id' => self::USER])]);
+
+        $this->signedIn()->post('/publish', ['code' => 'nonsense', 'title' => "\u{00A0}\u{FEFF}"])
+            ->assertSessionHas('publish.problems.title', 'Give it a title so people know what it is.');
+    }
+
+    public function test_a_form_problem_shows_to_a_visitor_who_is_now_signed_out(): void
+    {
+        Http::fake();
+
+        $this->withSession(['publish' => ['problems' => ['form' => 'Sign in before publishing.']]])
+            ->get('/publish')
+            ->assertSee('There is a problem')
+            ->assertSee('Sign in before publishing.')
+            ->assertSee('Sign in to publish');
     }
 
     public function test_a_withdrawn_item_offers_to_put_it_back(): void

@@ -33,10 +33,10 @@
                     <label for="share-link" class="text-sm font-medium">Share this link</label>
                     <p id="share-link-hint" class="text-sm text-neutral-400">It opens in Coilbox, ready to import.</p>
                     <div class="flex flex-col gap-2 sm:flex-row">
-                        <input id="share-link" type="text" readonly value="{{ $published['shareUrl'] }}" aria-describedby="share-link-hint" class="{{ Ui::FIELD }} font-mono" data-share-link>
+                        <input id="share-link" type="text" readonly value="{{ $published['shareUrl'] }}" aria-describedby="share-link-hint share-link-refused" class="{{ Ui::FIELD }} font-mono" data-share-link>
                         <button type="button" class="{{ Ui::button('ghost', 'base', 'shrink-0') }}" data-share-copy><span aria-live="polite">Copy link</span></button>
                     </div>
-                    <p class="text-sm text-neutral-400" data-share-refused hidden>Your browser did not allow the copy. Select the link and copy it yourself.</p>
+                    <p id="share-link-refused" class="text-sm text-neutral-400" data-share-refused hidden>Your browser did not allow the copy. Select the link and copy it yourself.</p>
                 </div>
                 <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
                     <a href="/item/{{ $published['id'] }}" class="{{ Ui::button('primary', 'lg', 'text-center') }}">See it in the gallery</a>
@@ -50,6 +50,8 @@
                 <p class="mt-2 text-sm">Games and maps come from Coilbox itself. <a class="{{ Ui::LINK }}" href="/add">How to add a game or map</a>. Host a widget yourself? <a class="{{ Ui::LINK }}" href="/widgets/new">Add a widget</a>.</p>
             </x-ui.page-header>
 
+            @include('publish.error-summary', ['problems' => $problems])
+
             @if (! $signedIn)
                 <div class="{{ Ui::CARD }} flex flex-col items-start gap-4">
                     <h2 class="text-lg font-semibold">Sign in to publish</h2>
@@ -57,8 +59,6 @@
                     <x-ui.sign-in-buttons next="/publish" />
                 </div>
             @else
-                @include('publish.error-summary', ['problems' => $problems])
-
                 <form action="/publish" method="post" class="group flex flex-col gap-6" data-publish-form novalidate>
                     @csrf
                     <div class="flex flex-col gap-2">

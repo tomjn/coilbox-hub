@@ -5,7 +5,7 @@
      `problems` maps a field's id to its message. The key `form` is for a
      message about no one field, and is not linked. --}}
 @if ($problems !== [])
-    <div class="flex flex-col gap-3 rounded-md border-2 border-red-500 p-5" aria-labelledby="error-summary-title" tabindex="-1" data-error-summary>
+    <div role="group" class="flex flex-col gap-3 rounded-md border-2 border-red-500 p-5" aria-labelledby="error-summary-title" tabindex="-1" data-error-summary>
         <h2 id="error-summary-title" class="text-lg font-semibold">There is a problem</h2>
         <ul class="flex flex-col gap-1.5 text-sm">
             @foreach ($problems as $field => $message)
