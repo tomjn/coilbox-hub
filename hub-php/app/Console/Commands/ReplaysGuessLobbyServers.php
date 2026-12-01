@@ -29,7 +29,9 @@ class ReplaysGuessLobbyServers extends Command
             if ($address === null) {
                 $skipped++;
                 $named = LobbyServers::guessedAddress($row->game);
-                $this->line("{$row->game_id} {$game}: skipped, no server in the list has {$named['host']}:{$named['port']}");
+                $this->line("{$row->game_id} {$game}: skipped, ".(LobbyServers::guessFor($row->game) === null
+                    ? "no server in the list has {$named['host']}:{$named['port']}"
+                    : 'it changed while the command ran, so run it again'));
 
                 continue;
             }

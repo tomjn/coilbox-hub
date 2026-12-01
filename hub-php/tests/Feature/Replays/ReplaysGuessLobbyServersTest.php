@@ -103,7 +103,10 @@ class ReplaysGuessLobbyServersTest extends ModerationTestCase
         $this->assertSame(['listed', 'Beyond All Reason', 'other.test:8200'], self::replay());
         $this->assertFalse((bool) DB::table('replay')->where('game_id', self::BAR)->value('lobby_guessed'));
         $this->assertSame('Other', LobbyServers::of(self::BAR)?->label);
-        $this->assertSame([], DB::table('player')->join('lobby_server as s', 's.id', '=', 'player.lobby_server_id')->where('s.label', '<>', 'Other')->pluck('s.label')->all());
+        $seats = DB::table('replay_player')->where('game_id', self::BAR)->where('kind', 'player')->whereNotNull('account_id')->count();
+        $servers = DB::table('player_replay as r')->join('player as p', 'p.id', '=', 'r.player_id')->join('lobby_server as s', 's.id', '=', 'p.lobby_server_id')
+            ->where('r.game_id', self::BAR)->pluck('s.label')->all();
+        $this->assertSame(array_fill(0, $seats, 'Other'), $servers);
     }
 
     public function test_settling_with_no_sender_naming_a_server_keeps_the_guess(): void
