@@ -63,7 +63,7 @@ The same ones as `/servers`: a server moderators have not unlisted, with an addr
 | `games[].name` | string | The name the replays give the game. |
 | `games[].shortname` | string or null | The game's shortname on the hub, or null when the hub shows no game by that name. |
 
-`description`, `website`, `discord`, `icon`, `banner`, `protocol` and `tls` are null when nobody has set them. `protocol`, `tls` and `self_signed` are stored for each address (#835), so one server's addresses can differ. Beyond All Reason's `:8200` is `tasserver` with `none`, and its `:443` is `tachyon` with `direct`. `self_signed` is false until a moderator ticks it for that address.
+`description`, `website`, `discord`, `icon` and `banner` are null when nobody has set them. `protocol` and `tls` are null on an address when nobody has set them. `protocol`, `tls` and `self_signed` are stored for each address (#835), so one server's addresses can differ. `self_signed` is false until a moderator ticks it for that address.
 
 ## Caching and errors
 

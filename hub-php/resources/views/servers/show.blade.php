@@ -4,6 +4,7 @@
     // An unlisted page is for people who have the link.
     'robots' => $server['listed'] ? null : 'noindex',
 ])
+@use('App\Domain\Replays\LobbyServerPages')
 @use('App\Support\Ui')
 @php
     $term = 'text-neutral-400';
@@ -50,7 +51,7 @@
                                 <span class="break-all font-mono text-neutral-100">{{ $a['host'] }}:{{ $a['port'] }}</span>
                                 <dl class="flex flex-wrap gap-x-6 gap-y-1">
                                     <div class="flex gap-2"><dt class="{{ $term }}">Protocol</dt><dd class="text-neutral-100">{{ $a['protocol'] ?? 'Not given' }}</dd></div>
-                                    <div class="flex gap-2"><dt class="{{ $term }}">TLS</dt><dd class="text-neutral-100">{{ $a['tls'] ?? 'Not given' }}{{ $a['self_signed'] ? ', self-signed certificate' : '' }}</dd></div>
+                                    <div class="flex gap-2"><dt class="{{ $term }}">TLS</dt><dd class="text-neutral-100">{{ $a['tls'] ?? 'Not given' }}{{ $a['self_signed'] && $a['tls'] !== null && $a['tls'] !== LobbyServerPages::TLS['none'] ? ', self-signed certificate' : '' }}</dd></div>
                                 </dl>
                             </li>
                         @endforeach

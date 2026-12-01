@@ -160,6 +160,7 @@
                                             <option value="{{ $s['id'] }}">{{ $s['label'] }}</option>
                                         @endforeach
                                     </select>
+                                    <div class="basis-full text-sm"><x-moderation.lobby-connection :for="$u['host'].':'.$u['port']" /></div>
                                     <button type="submit" class="{{ Ui::button() }}">Add to that server</button>
                                 </form>
                             @endif
@@ -169,6 +170,7 @@
                                 <input type="hidden" name="port" value="{{ $u['port'] }}">
                                 <label class="sr-only" for="unknown-label-{{ $i }}">New server name for {{ $u['host'] }}:{{ $u['port'] }}</label>
                                 <input id="unknown-label-{{ $i }}" name="label" maxlength="{{ LobbyServers::LABEL_MAX }}" placeholder="New server name" class="{{ Ui::FIELD }} w-auto min-w-0 flex-1 basis-48">
+                                <div class="basis-full text-sm"><x-moderation.lobby-connection :for="'the new server at '.$u['host'].':'.$u['port']" /></div>
                                 <button type="submit" class="{{ Ui::button() }}">Make a server</button>
                             </form>
                         </li>

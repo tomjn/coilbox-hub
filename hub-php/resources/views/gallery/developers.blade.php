@@ -173,8 +173,7 @@
         <p class="text-neutral-300">
             Returns the lobby servers on the <a class="underline underline-offset-2" href="/servers">servers page</a>, ordered by
             name. It takes no parameters and is not paged. A server the hub does not list is left out. Protocol, TLS and the
-            certificate setting belong to each address, so one server's addresses can differ. Beyond All Reason's plain address is
-            Uberserver with no TLS, and its port 443 address is Tachyon with TLS from the start.
+            certificate setting belong to each address, so one server's addresses can differ.
         </p>
         <x-developers.code label="Example request">curl {{ $origin }}/api/v1/lobby-servers</x-developers.code>
         <x-developers.sub>Response</x-developers.sub>

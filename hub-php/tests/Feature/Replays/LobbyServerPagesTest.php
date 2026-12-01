@@ -259,6 +259,35 @@ class LobbyServerPagesTest extends ModerationTestCase
         $this->assertSame(['tachyon', 'direct', true], [$address->protocol, $address->tls, (bool) $address->self_signed]);
     }
 
+    public function test_the_unknown_address_shortcuts_take_connection_settings(): void
+    {
+        $this->server('Spring', self::SPRING, 'spring');
+        $this->replay(1, 'unknown.example', 'Zero-K', null);
+
+        $page = $this->signedIn()->get('/moderation/lobby-servers')->assertOk();
+        $this->assertSame(2, substr_count($page->getContent(), 'Self-signed certificate<span class="sr-only"> for unknown.example:8200')
+            + substr_count($page->getContent(), 'Self-signed certificate<span class="sr-only"> for the new server at unknown.example:8200'));
+
+        $this->signedIn()->post('/moderation/lobby-servers', [
+            'label' => 'Unknown', 'host' => 'unknown.example', 'port' => '8200', 'slug' => '', 'protocol' => 'tachyon', 'tls' => 'direct',
+        ])->assertSessionHas('lobbyServersState.ok', true);
+        $this->assertSame(['tachyon', 'direct'], [DB::table('lobby_server_address')->where('host', 'unknown.example')->value('protocol'),
+            DB::table('lobby_server_address')->where('host', 'unknown.example')->value('tls')]);
+    }
+
+    public function test_the_page_shows_the_self_signed_note_only_beside_a_tls_setting(): void
+    {
+        $this->server('Beyond All Reason', self::BAR, 'bar');
+        $this->connection((int) DB::table('lobby_server')->value('id'), self::BAR, 8200, ['self_signed' => '1']);
+        $this->get('/servers/bar')->assertOk()->assertDontSeeText('self-signed certificate');
+
+        $this->connection((int) DB::table('lobby_server')->value('id'), self::BAR, 8200, ['tls' => 'none', 'self_signed' => '1']);
+        $this->get('/servers/bar')->assertOk()->assertDontSeeText('self-signed certificate');
+
+        $this->connection((int) DB::table('lobby_server')->value('id'), self::BAR, 8200, ['tls' => 'stls', 'self_signed' => '1']);
+        $this->get('/servers/bar')->assertOk()->assertSeeText('self-signed certificate');
+    }
+
     public function test_the_migration_gives_each_address_its_servers_settings(): void
     {
         $bar = $this->server('Beyond All Reason', self::BAR, 'bar');
