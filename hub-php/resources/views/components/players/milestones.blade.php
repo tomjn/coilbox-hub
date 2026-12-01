@@ -43,7 +43,6 @@
                                 <tr class="border-b border-neutral-800">
                                     <th scope="col" class="py-2 pr-4 font-normal">Milestone</th>
                                     <th scope="col" class="py-2 pr-4 font-normal">Their middle time</th>
-                                    <th scope="col" class="py-2 pr-4 font-normal">Built in</th>
                                     <th scope="col" class="py-2 font-normal">Everyone's middle time</th>
                                 </tr>
                             </thead>
@@ -51,8 +50,10 @@
                                 @foreach ($group['milestones'] as $milestone)
                                     <tr class="border-b border-neutral-900">
                                         <th scope="row" class="py-2 pr-4 font-normal text-neutral-100">{{ $milestone['label'] }}</th>
-                                        <td class="py-2 pr-4 tabular-nums {{ $milestone['theirs'] === null ? 'text-neutral-400' : 'text-neutral-100' }}">{{ $milestone['theirs'] === null ? 'Not built' : ReplayPage::duration($milestone['theirs']['middle']) }}</td>
-                                        <td class="py-2 pr-4 tabular-nums whitespace-nowrap text-neutral-100">{{ number_format($milestone['built']) }} of {{ Figures::replays($milestone['replays']) }}</td>
+                                        <td class="py-2 pr-4 tabular-nums">
+                                            <span class="{{ $milestone['theirs'] === null ? 'text-neutral-400' : 'text-neutral-100' }}">{{ $milestone['theirs'] === null ? 'Not built' : ReplayPage::duration($milestone['theirs']['middle']) }}</span>
+                                            <span class="block text-xs text-neutral-400">{{ number_format($milestone['built']) }} of {{ Figures::replays($milestone['replays']) }}</span>
+                                        </td>
                                         <td class="py-2 tabular-nums {{ $milestone['everyone'] === null ? 'text-neutral-400' : 'text-neutral-100' }}">{{ $milestone['everyone'] === null ? 'Not built' : ReplayPage::duration($milestone['everyone']['middle']) }}</td>
                                     </tr>
                                 @endforeach
