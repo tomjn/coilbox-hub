@@ -16,6 +16,19 @@
     $what = Labels::item($item['kind'], $item['mode'])
         .($item['game_name'] && ! $project ? ' for '.$item['game_name'] : '')
         .($item['map_name'] ? ($item['game_name'] && ! $project ? ',' : '').' on '.$item['map_name'] : '');
+    if ($item['kind'] === 'setup-pack') {
+        // A pack's preview can be one map picture, so this says what it installs.
+        $packMapCount = count(Previews::setupPackMaps($item['container']));
+        $packBlueprints = $item['container']['payload']['blueprints'] ?? [];
+        $packBlueprintCount = is_array($packBlueprints) ? count($packBlueprints) : 0;
+        $holds = array_filter([
+            $packMapCount > 0 ? $packMapCount.' '.($packMapCount === 1 ? 'map' : 'maps') : null,
+            $packBlueprintCount > 0 ? $packBlueprintCount.' '.($packBlueprintCount === 1 ? 'blueprint' : 'blueprints') : null,
+        ]);
+        if ($holds !== []) {
+            $what .= ', with '.implode(' and ', $holds);
+        }
+    }
 @endphp
 
 @push('head')
@@ -26,22 +39,26 @@
 <main id="main-content" tabindex="-1" class="relative flex-1">
     <x-ui.art-backdrop :drawing="$art['drawing']" :strength="$art['strength']" />
     <div class="{{ App\Support\Ui::PAGE_READING }} relative z-10 flex flex-col gap-8 py-12">
+        @if (session('itemSaved'))
+            <p role="status" class="rounded-md border border-neutral-700 bg-card px-5 py-3 text-sm text-neutral-200">Your changes are saved.</p>
+        @endif
         {{-- The kind crumb lands on the gallery showing only that kind. --}}
         <x-ui.page-header :title="$item['title']" :crumbs="[['label' => 'Gallery', 'href' => '/gallery'], ['label' => Labels::kindPlural($item['kind']), 'href' => '/gallery?kind='.$item['kind']], ['label' => $item['title']]]">
             <p class="text-neutral-300">{{ $what }}</p>
             @if ($item['description'])
                 <p class="mt-2 whitespace-pre-wrap">{{ $item['description'] }}</p>
             @endif
-            {{-- One compact action beside the title, so the page says what this is before it asks for anything.
-                 The width cap keeps the help it shows when Coilbox does not open from squeezing the title. --}}
-            <x-slot:actions>
-                <div class="w-full max-w-xs sm:w-auto"><x-ui.import-link :share-url="$shareUrl" variant="solid" /></div>
-                @if ($commands !== null && ($commands['lines'] ?? []) !== [])
-                    {{-- A project's changes can run to two hundred rows, so this jumps past them. --}}
-                    <a href="#lobby" class="{{ App\Support\Ui::button('ghost', 'lg') }} self-start">Autohost commands</a>
-                @endif
-            </x-slot:actions>
         </x-ui.page-header>
+
+        {{-- One compact action under the words, so the page says what this is before it asks for anything.
+             The help Coilbox shows when it does not open floats over the page, so nothing below it moves. --}}
+        <div class="-mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
+            <div class="relative [&_[data-import-help]]:absolute [&_[data-import-help]]:left-0 [&_[data-import-help]]:top-full [&_[data-import-help]]:z-20 [&_[data-import-help]]:mt-2 [&_[data-import-help]]:w-[min(20rem,calc(100vw-3rem))] [&_[data-import-help]]:shadow-lg"><x-ui.import-link :share-url="$shareUrl" variant="solid" /></div>
+            @if ($commands !== null && ($commands['lines'] ?? []) !== [])
+                {{-- A project's changes can run to two hundred rows, so this jumps past them. --}}
+                <a href="#lobby" class="{{ $link }} text-sm">Autohost commands</a>
+            @endif
+        </div>
 
         @if ($item['kind'] === 'setup-pack')
             <x-gallery.setup-pack-contents :item="$item" :maps="$packMaps" :units="$pictures['units']" :roles="$roles" />
@@ -57,14 +74,18 @@
             <x-gallery.item-preview :item="$item" :units="$pictures['units']" :names="$names" :roles="$roles" />
         @endif
 
-        {{-- After the preview: the link to pass on, and for a project or preset the commands. Coilbox first, because it applies every edit and the commands only what a lobby carries. --}}
-        <div @if ($commands !== null) class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,26rem),1fr))] items-start gap-6" @else class="max-w-2xl" @endif>
+        {{-- After the preview: the link to pass on, then for a project or preset the commands, one above the other. Coilbox first, because it applies every edit and the commands only what a lobby carries. --}}
+        <div class="flex max-w-3xl flex-col gap-6">
             <div id="coilbox" class="flex min-w-0 flex-col gap-4 rounded-md border border-neutral-800 bg-card p-5">
                 <div class="flex flex-col gap-1.5">
                     <h2 class="text-lg font-semibold tracking-tight">Share it</h2>
                     <p class="text-sm text-neutral-400">This link opens it in Coilbox and needs no account.{{ $commands === null ? '' : ($project ? ' Coilbox applies every edit, to any game it runs, and lets you change them.' : ' Coilbox sets the whole thing up, colours and factions included, and lets you change it.') }}</p>
                 </div>
-                <code class="break-all rounded border border-neutral-800 bg-black px-3 py-2 text-sm text-neutral-400">{{ $shareUrl }}</code>
+                {{-- The address wraps rather than scrolls, so it can be read whole on a phone. --}}
+                <div class="flex items-start gap-2 rounded border border-neutral-800 bg-black p-3">
+                    <code class="min-w-0 flex-1 break-all py-1.5 text-sm text-neutral-300" data-share-text>{{ $shareUrl }}</code>
+                    <button type="button" data-share-copy class="{{ App\Support\Ui::button('ghost', 'md', 'shrink-0') }}"><span aria-live="polite">Copy</span></button>
+                </div>
             </div>
             @if ($commands !== null)
                 <x-gallery.lobby-commands :commands="$commands" />
@@ -121,3 +142,21 @@
     </div>
 </main>
 @endsection
+
+@push('scripts')
+    <script>
+        // Copies the share link. A browser that refuses gets the link selected, ready to copy by hand.
+        document.addEventListener('click', async (event) => {
+            const button = event.target instanceof Element ? event.target.closest('[data-share-copy]') : null;
+            if (!button) return;
+            const text = button.parentElement.querySelector('[data-share-text]');
+            try {
+                await navigator.clipboard.writeText(text.textContent);
+                button.firstElementChild.textContent = 'Copied';
+            } catch {
+                window.getSelection().selectAllChildren(text);
+                button.firstElementChild.textContent = 'Selected';
+            }
+        });
+    </script>
+@endpush

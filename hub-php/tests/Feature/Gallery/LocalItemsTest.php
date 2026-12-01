@@ -146,6 +146,23 @@ class LocalItemsTest extends ModerationTestCase
         $this->get('/item/'.self::ITEM)->assertOk()->assertSee('href="/profile/'.self::OWNER.'"', false);
     }
 
+    public function test_an_item_page_says_what_the_item_is_under_its_title(): void
+    {
+        $this->supabase();
+
+        $this->get('/item/'.self::ITEM)->assertOk()->assertSee('Preset for Beyond All Reason, on Comet Catcher Remake');
+    }
+
+    public function test_the_author_is_told_their_edit_is_saved(): void
+    {
+        $this->auth();
+
+        $this->as(self::OWNER)->followingRedirects()
+            ->post('/item/'.self::ITEM.'/edit', ['title' => 'Lobster rush 2', 'description' => 'New words', 'tags' => ''])
+            ->assertOk()->assertSee('Your changes are saved.');
+        $this->as(self::OWNER)->get('/item/'.self::ITEM)->assertDontSee('Your changes are saved.');
+    }
+
     public function test_search_tags_and_facets_filter_as_postgres_did(): void
     {
         $this->supabase();

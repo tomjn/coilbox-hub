@@ -78,7 +78,7 @@ class EditController extends Controller
         // they just wrote.
         HubCache::invalidate([HubCache::item($id), HubCache::ITEMS]);
 
-        return redirect('/item/'.$id);
+        return redirect('/item/'.$id)->with('itemSaved', true);
     }
 
     /**
