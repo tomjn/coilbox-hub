@@ -1,0 +1,280 @@
+<?php
+
+namespace App\Domain\Replays;
+
+use App\Supabase\Local\Values;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * The lobby servers replays are played on (#789). A replay does not say which
+ * server it came from, so each sender names a host and port. Moderators keep
+ * the list of servers, each with one or more addresses.
+ *
+ * The replay keeps the address that stands: an autohost's over Coilbox's.
+ * Senders of the same kind who name different servers leave it unknown and
+ * mark a conflict for moderators. Two hosts of the same server agree.
+ */
+final class LobbyServers
+{
+    private const HOST = '/\A[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*\z/';
+
+    /**
+     * The `lobby_host` and `lobby_port` of an upload, both or neither.
+     *
+     * @param  array<string, mixed>  $json
+     * @return array{host: string, port: int}|null|string null for none, or what is wrong
+     */
+    public static function fromRequest(array $json): array|string|null
+    {
+        $host = $json['lobby_host'] ?? null;
+        $port = $json['lobby_port'] ?? null;
+        if ($host === null && $port === null) {
+            return null;
+        }
+        $address = is_string($host) && is_int($port) ? self::address($host, $port) : null;
+
+        return $address ?? 'lobby_host and lobby_port must be sent together, as the lobby server\'s host name and a port from 1 to 65535.';
+    }
+
+    /**
+     * A host and port as kept: lower case, with no trailing dot.
+     *
+     * @return array{host: string, port: int}|null null when either is not valid
+     */
+    public static function address(string $host, int $port): ?array
+    {
+        $host = rtrim(strtolower(trim($host)), '.');
+        if (strlen($host) > 253 || preg_match(self::HOST, $host) !== 1 || $port < 1 || $port > 65535) {
+            return null;
+        }
+
+        return ['host' => $host, 'port' => $port];
+    }
+
+    /** The server a replay was played on, or null when it is unknown. */
+    public static function of(string $gameId): ?object
+    {
+        return DB::table('replay')->where('replay.game_id', $gameId)
+            ->join('lobby_server_address as a', fn ($j) => $j->on('a.host', '=', 'replay.lobby_host')->on('a.port', '=', 'replay.lobby_port'))
+            ->join('lobby_server as s', 's.id', '=', 'a.lobby_server_id')
+            ->first(['s.id', 's.label']);
+    }
+
+    /** Works out which address stands for a replay from its senders. Call after any change to them. */
+    public static function settle(string $gameId): void
+    {
+        $senders = DB::table('replay_sender')->where('game_id', $gameId)->whereNotNull('lobby_host')
+            ->get(['lobby_host', 'lobby_port', 'autohost']);
+        $autohosts = $senders->filter(fn ($s) => (bool) $s->autohost);
+        $pool = $autohosts->isNotEmpty() ? $autohosts : $senders;
+        $addresses = $pool->map(fn ($s) => ['host' => (string) $s->lobby_host, 'port' => (int) $s->lobby_port])
+            ->unique(fn ($a) => $a['host'].':'.$a['port'])->sortBy(fn ($a) => $a['host'].':'.$a['port'])->values()->all();
+
+        $chosen = null;
+        if (count($addresses) === 1) {
+            $chosen = $addresses[0];
+        } elseif (count($addresses) > 1) {
+            $servers = DB::table('lobby_server_address')->where(function ($q) use ($addresses) {
+                foreach ($addresses as $a) {
+                    $q->orWhere(fn ($w) => $w->where('host', $a['host'])->where('port', $a['port']));
+                }
+            })->pluck('lobby_server_id')->all();
+            if (count($servers) === count($addresses) && count(array_unique($servers)) === 1) {
+                $chosen = $addresses[0];
+            }
+        }
+
+        DB::table('replay')->where('game_id', $gameId)->update([
+            'lobby_host' => $chosen['host'] ?? null,
+            'lobby_port' => $chosen['port'] ?? null,
+            'lobby_conflict' => $chosen === null && $addresses !== [],
+        ]);
+    }
+
+    /**
+     * Every server with its addresses and how many replays each address holds.
+     *
+     * @return list<array{id: int, label: string, created_at: string, addresses: list<array{id: int, host: string, port: int, replays: int}>}>
+     */
+    public static function all(): array
+    {
+        $counts = self::replayCounts();
+        $addresses = DB::table('lobby_server_address')->orderBy('host')->orderBy('port')->get()->groupBy('lobby_server_id');
+
+        return DB::table('lobby_server')->orderBy('label')->get()->map(fn ($s) => [
+            'id' => (int) $s->id,
+            'label' => (string) $s->label,
+            'created_at' => (string) $s->created_at,
+            'addresses' => ($addresses[$s->id] ?? collect())->map(fn ($a) => [
+                'id' => (int) $a->id, 'host' => (string) $a->host, 'port' => (int) $a->port,
+                'replays' => $counts[$a->host.':'.$a->port] ?? 0,
+            ])->values()->all(),
+        ])->all();
+    }
+
+    /**
+     * Addresses replays were sent with that no server holds, most replays first.
+     *
+     * @return list<array{host: string, port: int, replays: int}>
+     */
+    public static function unknown(): array
+    {
+        $known = DB::table('lobby_server_address')->get(['host', 'port'])->map(fn ($a) => $a->host.':'.$a->port)->flip();
+        $unknown = [];
+        foreach (self::replayCounts() as $key => $replays) {
+            if (! isset($known[$key])) {
+                [$host, $port] = explode(':', $key);
+                $unknown[] = ['host' => $host, 'port' => (int) $port, 'replays' => $replays];
+            }
+        }
+        usort($unknown, fn ($a, $b) => [$b['replays'], $a['host'], $a['port']] <=> [$a['replays'], $b['host'], $b['port']]);
+
+        return $unknown;
+    }
+
+    /**
+     * Replays whose senders named different servers, newest first, with what each sender named.
+     *
+     * @return list<array{game_id: string, state: string, senders: list<array{name: string, host: string, port: int, autohost: bool}>}>
+     */
+    public static function conflicts(int $limit = 100): array
+    {
+        $replays = DB::table('replay')->where('lobby_conflict', true)->orderByDesc('created_at')->limit($limit)->get(['game_id', 'state']);
+        $senders = DB::table('replay_sender')->whereIn('game_id', $replays->pluck('game_id'))->whereNotNull('lobby_host')
+            ->orderBy('sent_at')->get()->groupBy('game_id');
+
+        return $replays->map(fn ($r) => [
+            'game_id' => (string) $r->game_id,
+            'state' => (string) $r->state,
+            'senders' => ($senders[$r->game_id] ?? collect())->map(fn ($s) => [
+                'name' => (string) $s->name, 'host' => (string) $s->lobby_host, 'port' => (int) $s->lobby_port, 'autohost' => (bool) $s->autohost,
+            ])->values()->all(),
+        ])->all();
+    }
+
+    /** @return string|null what is wrong, or null when the server was added */
+    public static function create(string $label, string $host, int $port, string $by): ?string
+    {
+        $label = trim($label);
+        if ($label === '' || mb_strlen($label) > 100) {
+            return 'Name the server in 1 to 100 characters.';
+        }
+        $address = self::address($host, $port);
+        if ($address === null) {
+            return self::badAddress();
+        }
+
+        return DB::transaction(function () use ($label, $address, $by) {
+            if (self::taken($address)) {
+                return self::takenMessage($address);
+            }
+            $id = DB::table('lobby_server')->insertGetId(['label' => $label, 'created_by' => $by, 'created_at' => Values::now()]);
+            DB::table('lobby_server_address')->insert(['lobby_server_id' => $id, ...$address]);
+            self::resettle($address);
+
+            return null;
+        });
+    }
+
+    /** @return string|null what is wrong, or null when the address was added */
+    public static function addAddress(int $serverId, string $host, int $port): ?string
+    {
+        $address = self::address($host, $port);
+        if ($address === null) {
+            return self::badAddress();
+        }
+
+        return DB::transaction(function () use ($serverId, $address) {
+            if (DB::table('lobby_server')->where('id', $serverId)->doesntExist()) {
+                return 'That server is not in the list.';
+            }
+            if (self::taken($address)) {
+                return self::takenMessage($address);
+            }
+            DB::table('lobby_server_address')->insert(['lobby_server_id' => $serverId, ...$address]);
+            self::resettle($address);
+
+            return null;
+        });
+    }
+
+    /** False when there was no such address. */
+    public static function removeAddress(int $id): bool
+    {
+        return DB::transaction(function () use ($id) {
+            $row = DB::table('lobby_server_address')->where('id', $id)->first();
+            if ($row === null) {
+                return false;
+            }
+            DB::table('lobby_server_address')->where('id', $id)->delete();
+            self::resettle(['host' => (string) $row->host, 'port' => (int) $row->port]);
+
+            return true;
+        });
+    }
+
+    /** Removes a server and its addresses. Its replays keep their addresses and go back to unknown. False when there was no such server. */
+    public static function delete(int $id): bool
+    {
+        return DB::transaction(function () use ($id) {
+            $addresses = DB::table('lobby_server_address')->where('lobby_server_id', $id)->get(['host', 'port']);
+            if (DB::table('lobby_server')->where('id', $id)->delete() === 0) {
+                return false;
+            }
+            DB::table('lobby_server_address')->where('lobby_server_id', $id)->delete();
+            foreach ($addresses as $a) {
+                self::resettle(['host' => (string) $a->host, 'port' => (int) $a->port]);
+            }
+
+            return true;
+        });
+    }
+
+    /**
+     * Settles again the replays a change to this address can affect: those
+     * whose senders named it beside another address, and every conflict.
+     * A replay whose senders all named one address keeps it whatever the list says.
+     *
+     * @param  array{host: string, port: int}  $address
+     */
+    private static function resettle(array $address): void
+    {
+        $named = DB::table('replay_sender')->where('lobby_host', $address['host'])->where('lobby_port', $address['port'])->select('game_id');
+        $mixed = DB::table('replay_sender')->whereIn('game_id', $named)->whereNotNull('lobby_host')
+            ->get(['game_id', 'lobby_host', 'lobby_port'])->groupBy('game_id')
+            ->filter(fn ($senders) => $senders->unique(fn ($s) => $s->lobby_host.':'.$s->lobby_port)->count() > 1)
+            ->keys();
+        $conflicts = DB::table('replay')->where('lobby_conflict', true)->pluck('game_id');
+        foreach ($mixed->merge($conflicts)->unique() as $gameId) {
+            self::settle((string) $gameId);
+        }
+    }
+
+    /** @return array<string, int> replays by `host:port` */
+    private static function replayCounts(): array
+    {
+        return DB::table('replay')->whereNotNull('lobby_host')->groupBy('lobby_host', 'lobby_port')
+            ->selectRaw('lobby_host, lobby_port, count(*) as replays')->get()
+            ->mapWithKeys(fn ($r) => [$r->lobby_host.':'.$r->lobby_port => (int) $r->replays])->all();
+    }
+
+    /** @param array{host: string, port: int} $address */
+    private static function taken(array $address): bool
+    {
+        return DB::table('lobby_server_address')->where('host', $address['host'])->where('port', $address['port'])->lockForUpdate()->exists();
+    }
+
+    /** @param array{host: string, port: int} $address */
+    private static function takenMessage(array $address): string
+    {
+        $label = DB::table('lobby_server_address as a')->join('lobby_server as s', 's.id', '=', 'a.lobby_server_id')
+            ->where('a.host', $address['host'])->where('a.port', $address['port'])->value('s.label');
+
+        return $address['host'].':'.$address['port'].' already belongs to '.$label.'.';
+    }
+
+    private static function badAddress(): string
+    {
+        return 'Give a host name, such as server4.beyondallreason.info, and a port from 1 to 65535.';
+    }
+}

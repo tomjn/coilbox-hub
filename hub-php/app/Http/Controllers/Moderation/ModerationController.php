@@ -29,6 +29,7 @@ abstract class ModerationController extends Controller
         'mirrors' => ['label' => 'Mirrors', 'href' => '/moderation/mirrors'],
         'engines' => ['label' => 'Engines', 'href' => '/moderation/engines'],
         'replaySeeders' => ['label' => 'Replay seeders', 'href' => '/moderation/replay-seeders'],
+        'lobbyServers' => ['label' => 'Lobby servers', 'href' => '/moderation/lobby-servers'],
         'authors' => ['label' => 'Authors', 'href' => '/moderation/authors'],
         'users' => ['label' => 'Users', 'href' => '/moderation/users'],
         'allowances' => ['label' => 'Allowances', 'href' => '/ops'],

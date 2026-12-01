@@ -60,6 +60,7 @@ final readonly class StartScript
                 skill: $p->get('skill'),
                 skillUncertainty: $p->float('skilluncertainty'),
                 countryCode: self::nonEmpty($p->get('countrycode')),
+                accountId: self::accountId($p->get('accountid') ?? $p->get('lobbyid')),
             );
         }
 
@@ -115,6 +116,14 @@ final readonly class StartScript
     private static function nonEmpty(?string $v): ?string
     {
         return $v === null || $v === '' ? null : $v;
+    }
+
+    /** A whole number above 0, or null. `0` means the lobby gave none. */
+    private static function accountId(?string $v): ?int
+    {
+        $v = trim((string) $v);
+
+        return preg_match('/\A0*([1-9]\d{0,17})\z/', $v, $m) === 1 ? (int) $m[1] : null;
     }
 
     /** @return array{0: float, 1: float, 2: float}|null */

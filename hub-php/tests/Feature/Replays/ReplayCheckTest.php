@@ -590,4 +590,20 @@ class ReplayCheckTest extends ModerationTestCase
         Http::assertNothingSent();
         $this->assertDatabaseCount('replay_refusal', 0);
     }
+
+    /** Read from the start script, so a replay whose server is unknown keeps them too (#789). */
+    public function test_the_check_records_each_player_s_account_number(): void
+    {
+        $this->uploaded(self::BAR, 'bar-tangerine', self::summary('bar-tangerine'), 'Harith23');
+        $this->check(self::BAR);
+
+        $ids = DB::table('replay_player')->where('game_id', self::BAR)->orderBy('number')->pluck('account_id', 'name')->map(fn ($v) => $v === null ? null : (int) $v)->all();
+        $this->assertSame(647820, $ids['Harith23']);
+        $this->assertSame(185845, $ids['SKALLBAG'], 'spectators too');
+        $this->assertNotContains(null, $ids);
+
+        $this->uploaded(self::SF, 'sf-tumult', self::summary('sf-tumult'), 'Player');
+        $this->check(self::SF);
+        $this->assertSame([null], DB::table('replay_player')->where('game_id', self::SF)->where('kind', '<>', 'ai')->pluck('account_id')->unique()->values()->all());
+    }
 }

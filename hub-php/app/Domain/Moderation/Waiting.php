@@ -9,6 +9,7 @@ use App\Supabase\Supabase;
 use App\Supabase\SupabaseException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 /**
  * How much is waiting in each queue, for the counts on the moderation bar.
@@ -74,6 +75,8 @@ final class Waiting
                 Supabase::admin()->from('map_source_conflict')->select('map_id')
                     ->order('at', ascending: false)->limit(MapModeration::CONFLICT_PAGE_SIZE)->get(), 'map_id'))),
             'mirrors' => fn () => count(MirrorRequests::pending()),
+            // Replays whose senders named different lobby servers (#789).
+            'lobbyServers' => fn () => DB::table('replay')->where('lobby_conflict', true)->count(),
         ];
 
         $counts = [];
