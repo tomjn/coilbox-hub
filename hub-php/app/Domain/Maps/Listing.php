@@ -45,8 +45,12 @@ final class Listing
     /** The query keys that make a listing filtered, `MAP_FILTER_KEYS` in `lib/filterKeys.ts`. */
     public const FILTER_KEYS = ['q', 'tag', 'author', 'size', 'players', 'play', 'featured', 'sort', 'page'];
 
-    /** Alphabetical: the catalog is a reference list, mostly seeded in one pass. */
-    private const DEFAULT_SORT = 'name';
+    /**
+     * Most downloaded first, because name order opened on maps whose names
+     * start with digits (#764). Six months rather than one keeps the order
+     * steady, and maps with equal counts stay in name order.
+     */
+    private const DEFAULT_SORT = 'popular-6-months';
 
     /** Which column each order reads, and which way. */
     private const SORT_COLUMNS = [
@@ -291,6 +295,24 @@ final class Listing
      */
     public static function page(array $filters): array
     {
+        $page = self::read($filters);
+        // The default order needs the download counts. Without them the catalog still shows, in name order.
+        if ($page['error'] !== null && $filters['sort'] === self::DEFAULT_SORT) {
+            $named = self::read(array_replace($filters, ['sort' => 'name']));
+            if ($named['error'] === null) {
+                return $named;
+            }
+        }
+
+        return $page;
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return array{maps: list<array<string, mixed>>, count: int, error: string|null, pictures: array<string, array<string, mixed>>}
+     */
+    private static function read(array $filters): array
+    {
         try {
             // A failed read throws out of the loader, so an error answer is never cached.
             // Pings never clear the MAPS tag, so the popular sorts expire on the count timer.
@@ -363,7 +385,9 @@ final class Listing
 
         try {
             $downloads = Downloads::ranking('map', self::POPULAR_DAYS[$filters['sort']]);
-        } catch (QueryException) {
+        } catch (QueryException $e) {
+            report($e);
+
             throw new SupabaseException('The download counts could not be read.');
         }
         // usort is stable, so maps with equal counts stay in name order.

@@ -221,7 +221,11 @@ class MapTotalsTest extends ModerationTestCase
             ->assertSee('from 2 replays')
             ->assertSee('Won 1 of 1, and 1 with no result')
             ->assertSee('Won 0 of 1, and 1 with no result')
+            // Two replays for two areas: open, with the shared count said once instead of a From column.
+            ->assertSee('2 start areas, from 2 replays.')
+            ->assertDontSee('>From</th>', false)
             ->assertDontSee('This match set no start boxes.');
+        $this->assertMatchesRegularExpression('#<details class="group[^"]*"\s+open\s*>\s*<summary[^>]*>\s*<h3[^>]*>Start areas</h3>#', $this->get('/map/tumult')->getContent());
         $this->get('/map/tumult?heat=deaths')->assertOk()
             ->assertSee('/map/tumult/heat.png?layer=deaths&amp;v=', false)
             ->assertSee('Where units died')

@@ -74,8 +74,9 @@ class PageLogicTest extends TestCase
         $this->assertSame([['water map'], 'small'], [$several['tag'], $several['size']]);
         $this->assertSame([], Listing::parseFilters(['tag' => ' '])['tag']);
         $this->assertSame('uploaded', Listing::parseFilters(['sort' => 'uploaded'])['sort']);
-        $this->assertSame('name', Listing::parseFilters(['sort' => 'cheapest'])['sort']);
-        $this->assertSame('name', Listing::parseFilters([])['sort']);
+        $this->assertSame('popular-6-months', Listing::parseFilters(['sort' => 'cheapest'])['sort']);
+        $this->assertSame('popular-6-months', Listing::parseFilters([])['sort']);
+        $this->assertSame('name', Listing::parseFilters(['sort' => 'name'])['sort']);
         foreach (['0', 'banana', '99999999999999999999', (string) (GalleryQuery::maxPage(Listing::PAGE_SIZE) + 1)] as $page) {
             $this->assertSame(1, Listing::parseFilters(['page' => $page])['page'], $page);
         }
@@ -93,7 +94,9 @@ class PageLogicTest extends TestCase
         $this->assertSame('/maps?tag=metal', Listing::filterHref(Listing::parseFilters(['tag' => 'metal', 'mode' => 'wild']), []));
         $this->assertSame('/maps?tag=asymmetric&author=beherith&size=small', Listing::filterHref(Listing::parseFilters(['size' => 'small', 'author' => 'beherith', 'page' => '5']), ['tag' => 'asymmetric']));
         $this->assertSame('/maps?q=comet&players=8&sort=added&page=2', Listing::filterHref(Listing::parseFilters(['q' => 'comet', 'players' => '8', 'sort' => 'added']), ['page' => 2]));
-        $this->assertSame('/maps', Listing::filterHref(Listing::parseFilters(['tag' => 'metal', 'sort' => 'name']), ['tag' => null]));
+        $this->assertSame('/maps', Listing::filterHref(Listing::parseFilters(['tag' => 'metal', 'sort' => 'popular-6-months']), ['tag' => null]));
+        // Name order is a choice now, so its links keep it.
+        $this->assertSame('/maps?sort=name', Listing::filterHref(Listing::parseFilters(['tag' => 'metal', 'sort' => 'name']), ['tag' => null]));
         $this->assertSame('/maps?author=%5BBAR%5DBeherith', Listing::filterHref(Listing::parseFilters(['author' => '[BAR]Beherith']), []));
         $this->assertFalse(Listing::isFiltered(Listing::parseFilters(['sort' => 'added', 'page' => '3'])));
         $this->assertTrue(Listing::isFiltered(Listing::parseFilters(['players' => '2'])));

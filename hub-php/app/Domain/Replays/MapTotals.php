@@ -145,6 +145,24 @@ final class MapTotals
         return 'won '.$area['won'].' of '.$area['known'].($unknown > 0 ? ', and '.$unknown.' with no result' : '');
     }
 
+    /**
+     * Whether the start areas table starts folded: when the replays that
+     * recorded starts are fewer than its areas, so most areas were played less
+     * than once on average and their records say little. @param array{areas_from: int, areas: list<array<string, mixed>>} $totals
+     */
+    public static function areasFolded(array $totals): bool
+    {
+        return $totals['areas_from'] < count($totals['areas']);
+    }
+
+    /** The replay count every start area shares, so it is said once, or null when they differ. @param list<array{replays: int}> $areas */
+    public static function sharedAreaReplays(array $areas): ?int
+    {
+        $counts = array_unique(array_column($areas, 'replays'));
+
+        return count($counts) === 1 ? (int) reset($counts) : null;
+    }
+
     public static function replays(int $count): string
     {
         return $count === 1 ? '1 replay' : number_format($count).' replays';
