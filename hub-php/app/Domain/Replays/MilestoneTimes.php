@@ -66,8 +66,8 @@ final class MilestoneTimes
 
     /**
      * Each team's milestone times in these replays, for pages that show one
-     * replay or one player. Only listed replays whose kept analysis has
-     * first finishes are in it. A team that reached no milestone, and a
+     * replay or one player. Every listed replay whose kept analysis facts
+     * hold `firsts` is in it, even when that list is empty. A team that reached no milestone, and a
      * milestone a team never reached, are left out of `teams`.
      *
      * @param  list<string>  $gameIds
