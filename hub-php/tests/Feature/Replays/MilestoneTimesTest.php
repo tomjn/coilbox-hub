@@ -228,7 +228,11 @@ class MilestoneTimesTest extends ModerationTestCase
     private function secondAnalysed(): void
     {
         $this->second();
-        DB::table('replay_analysis')->insert(['game_id' => self::SECOND] + (array) DB::table('replay_analysis')->where('game_id', self::SF)->first());
+        // Its own run, so its analysis outlives the first match's removal.
+        $run = (array) DB::table('replay_analysis_submission')->where('game_id', self::SF)->first();
+        unset($run['id']);
+        $run = DB::table('replay_analysis_submission')->insertGetId(['game_id' => self::SECOND] + $run);
+        DB::table('replay_analysis')->insert(['game_id' => self::SECOND, 'submission_id' => $run] + (array) DB::table('replay_analysis')->where('game_id', self::SF)->first());
         MilestoneTimes::refresh(self::SECOND);
         DB::table('replay_unit_first')->where('game_id', self::SECOND)->where('unit_name', 'unit48')->update(['seconds' => 40]);
         DB::table('replay_player')->where('game_id', self::SECOND)->where('kind', 'player')->update(['faction' => 'Rebels']);
@@ -450,18 +454,53 @@ class MilestoneTimesTest extends ModerationTestCase
         $this->analyse();
         $this->secondAnalysed();
         $this->accounts();
-        // The second match's analysis was copied from the first, so it needs its own run to outlive the first's removal.
-        $run = (array) DB::table('replay_analysis_submission')->where('game_id', self::SF)->first();
-        unset($run['id']);
-        $id = DB::table('replay_analysis_submission')->insertGetId(['game_id' => self::SECOND] + $run);
-        DB::table('replay_analysis')->where('game_id', self::SECOND)->update(['submission_id' => $id]);
         $this->assertSame(['24 Player first /players/main/7'], $this->records('factory'));
 
         $this->assertTrue(ReplayModeration::remove(self::SF, array_key_first(ReplayModeration::REASONS), self::USER));
         $this->assertSame(['40 Player second /players/main/7'], $this->records('factory'));
 
-        $this->assertTrue(ReplayListing::remove(self::SECOND, 'test'));
-        $this->assertSame([], $this->records('factory'));
+    }
+
+    public function test_removing_a_players_only_record_takes_them_off_the_list(): void
+    {
+        $this->listed();
+        $this->catalogue();
+        $this->analyse();
+        $this->secondAnalysed();
+        $this->accounts();
+        // The second match was another player's.
+        DB::table('replay_player')->where('game_id', self::SECOND)->where('kind', 'player')->update(['account_id' => 8, 'name' => 'Other']);
+        Players::refresh(self::SECOND);
+        $this->assertSame(['24 Player first /players/main/7', '40 Other second /players/main/8'], $this->records('factory'));
+
+        $this->assertTrue(ReplayModeration::remove(self::SF, array_key_first(ReplayModeration::REASONS), self::USER));
+        $this->assertSame(['40 Other second /players/main/8'], $this->records('factory'));
+    }
+
+    public function test_owners_milestones_of_two_games_keep_their_own_records(): void
+    {
+        $this->listed();
+        $this->catalogue();
+        $this->analyse();
+        $this->secondAnalysed();
+        // The second match is another game, whose owner also calls unit9 "Radar".
+        $other = 'cccccccc-0000-4000-8000-000000000002';
+        DB::table('game')->insert(['id' => $other, 'shortname' => 'OG', 'display_name' => 'Other game'] + (array) DB::table('game')->where('id', self::CATALOGUE_GAME)->first());
+        foreach (DB::table('game_unit')->where('game_id', self::CATALOGUE_GAME)->get() as $unit) {
+            DB::table('game_unit')->insert(['id' => $unit->id + 50, 'game_id' => $other] + (array) $unit);
+        }
+        $pick = (array) DB::table('game_milestone_unit')->where('game_id', self::CATALOGUE_GAME)->first();
+        unset($pick['id']);
+        DB::table('game_milestone_unit')->insert(['game_id' => $other] + $pick);
+        DB::table('replay')->where('game_id', self::SECOND)->update(['game' => 'Other game']);
+        DB::table('replay_unit_first')->where('game_id', self::SECOND)->where('unit_name', 'unit9')->update(['seconds' => 60]);
+        $game = (string) DB::table('replay')->where('game_id', self::SF)->value('game');
+
+        $options = MilestoneTimes::page('Tumult', ['width_elmos' => 7168, 'height_elmos' => 7168], [])['records']['options'];
+        $this->assertSame('Radar ('.$game.')', $options['unit:unit9@'.$game]);
+        $this->assertSame('Radar (Other game)', $options['unit:unit9@Other game']);
+        $this->assertSame(['74 Player first'], $this->records('unit:unit9@'.$game));
+        $this->assertSame(['60 Player second'], $this->records('unit:unit9@Other game'));
     }
 
     public function test_a_record_given_units_or_resources_first_is_marked_and_can_be_hidden(): void

@@ -231,8 +231,9 @@ final class MilestoneTimes
             }
             foreach ($replay['milestones'] as $milestone) {
                 // An owner's milestone belongs to one game, so two games picking one unit name stay apart.
-                $row = str_starts_with($milestone['key'], Milestones::UNIT_KEY) ? $milestone['key']."\0".$replay['game'] : $milestone['key'];
-                $rows[$row] ??= ['key' => $milestone['key'], 'label' => $milestone['label'], 'teams' => 0, 'times' => []];
+                $own = str_starts_with($milestone['key'], Milestones::UNIT_KEY);
+                $row = $own ? $milestone['key'].'@'.$replay['game'] : $milestone['key'];
+                $rows[$row] ??= ['id' => $row, 'game' => $own ? $replay['game'] : null, 'key' => $milestone['key'], 'label' => $milestone['label'], 'teams' => 0, 'times' => []];
                 $rows[$row]['teams']++;
                 $time = $replay['teams'][$team['team']][$milestone['key']] ?? null;
                 if ($time !== null) {
@@ -265,32 +266,37 @@ final class MilestoneTimes
      *
      * @param  list<array{game_id: string, team: int, area: ?int, size: ?string, faction: ?string}>  $picked
      * @param  array<string, array<string, mixed>>  $timed  {@see teams} for them
-     * @param  list<array{key: string, label: string, times: list<int>}>  $milestones
+     * @param  list<array{id: string, game: ?string, key: string, label: string, times: list<int>}>  $milestones  an owner's milestone's `id` names its game too
      * @param  array<string, object>  $replays
      * @param  array<string, mixed>  $filters
      * @return array{options: array<string, string>, milestone: ?string, alone: bool, rows: list<array{seconds: int, name: string, href: ?string, game_id: string, played_at: string, area: ?int, size: ?string, helped: bool}>}
      */
     private static function records(array $picked, array $timed, array $milestones, array $replays, array $filters): array
     {
+        $byId = array_column($milestones, null, 'id');
+        $labels = array_count_values(array_column($milestones, 'label'));
         $options = [];
         foreach ($milestones as $milestone) {
-            $options[$milestone['key']] ??= $milestone['label'];
+            // Two games' owners can pick one label, so the game tells them apart.
+            $options[$milestone['id']] = $milestone['label'].($labels[$milestone['label']] > 1 && $milestone['game'] !== null ? ' ('.$milestone['game'].')' : '');
         }
-        $key = is_string($filters['milestone'] ?? null) && isset($options[$filters['milestone']]) ? $filters['milestone'] : null;
+        $id = is_string($filters['milestone'] ?? null) && isset($options[$filters['milestone']]) ? $filters['milestone'] : null;
         // The first milestone anyone reached, so the list is not empty when it need not be.
-        foreach ($key === null ? $milestones : [] as $milestone) {
+        foreach ($id === null ? $milestones : [] as $milestone) {
             if ($milestone['times'] !== []) {
-                $key = $milestone['key'];
+                $id = $milestone['id'];
                 break;
             }
         }
-        $key ??= array_key_first($options);
+        $id ??= array_key_first($options);
         $alone = ($filters['alone'] ?? null) === '1';
-        $out = ['options' => $options, 'milestone' => $key, 'alone' => $alone, 'rows' => []];
+        $out = ['options' => $options, 'milestone' => $id, 'alone' => $alone, 'rows' => []];
+        $chosen = $id === null ? null : $byId[$id];
 
         $teams = [];
-        foreach ($key === null ? [] : $picked as $team) {
-            $seconds = $timed[$team['game_id']]['teams'][$team['team']][$key] ?? null;
+        foreach ($chosen === null ? [] : $picked as $team) {
+            $replay = $timed[$team['game_id']] ?? null;
+            $seconds = $replay !== null && ($chosen['game'] === null || $replay['game'] === $chosen['game']) ? ($replay['teams'][$team['team']][$chosen['key']] ?? null) : null;
             if ($seconds !== null) {
                 $teams[$team['game_id'].'|'.$team['team']] = $team + ['seconds' => (int) $seconds];
             }
