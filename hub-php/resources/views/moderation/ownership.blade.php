@@ -31,9 +31,9 @@
         <nav aria-label="Filter requests" class="flex flex-col gap-3 border-b border-neutral-900 pb-6">
             <div class="flex flex-wrap items-baseline gap-2">
                 <span class="{{ $rowLabel }}">Kind</span>
-                <a href="{{ OwnershipRequests::href(null, $state) }}" @if ($kind === null) aria-current="true" @endif class="{{ $chip($kind === null) }}">All <span class="tabular-nums opacity-70">{{ array_sum($counts) }}</span></a>
+                <a href="{{ OwnershipRequests::href(null, $state) }}" @if ($kind === null) aria-current="true" @endif class="{{ $chip($kind === null) }}">All @if ($unread === [])<span class="tabular-nums opacity-70">{{ array_sum($counts) }}</span>@endif</a>
                 @foreach ($kinds as $id => $label)
-                    <a href="{{ OwnershipRequests::href($kind === $id ? null : $id, $state) }}" @if ($kind === $id) aria-current="true" @endif class="{{ $chip($kind === $id) }}">{{ $label }} <span class="tabular-nums opacity-70">{{ $counts[$id] ?? 0 }}</span></a>
+                    <a href="{{ OwnershipRequests::href($kind === $id ? null : $id, $state) }}" @if ($kind === $id) aria-current="true" @endif class="{{ $chip($kind === $id) }}">{{ $label }} @if (! in_array($id, $unread, true))<span class="tabular-nums opacity-70">{{ $counts[$id] ?? 0 }}</span>@endif</a>
                 @endforeach
             </div>
             <div class="flex flex-wrap items-baseline gap-2">
@@ -72,14 +72,24 @@
                             <p class="text-sm text-neutral-400">{{ $request['owner'] === null ? 'No owner yet.' : 'Owned by '.$request['owner'].'.' }}</p>
                         @endif
                         @if ($state === 'open')
-                            <form method="post" action="/moderation/ownership/decide" class="flex flex-wrap gap-2">
+                            <form method="post" action="/moderation/ownership/decide" class="flex flex-wrap items-start gap-2">
                                 @csrf
                                 <input type="hidden" name="kind" value="{{ $request['kind'] }}">
                                 <input type="hidden" name="request_id" value="{{ $request['id'] }}">
                                 <input type="hidden" name="what" value="{{ $request['what'] }}">
                                 <input type="hidden" name="asker" value="{{ $request['requested_by_name'] }}">
                                 @if ($kind !== null)<input type="hidden" name="show_kind" value="{{ $kind }}">@endif
-                                <button type="submit" name="approve" value="true" class="{{ Ui::button('ghost') }}">{{ $replaces ? 'Approve and replace '.$request['owner'] : 'Approve' }}<span class="sr-only"> {{ $request['what'] }}</span></button>
+                                @if ($replaces)
+                                    {{-- A second click, because nothing on the hub gives it back to the owner it is taken from. --}}
+                                    <x-moderation.confirm :label="'Approve and replace '.$request['owner']" :name="$request['what']">
+                                        <p>{{ $request['owner'] }} stops owning it, and {{ $request['requested_by_name'] }} owns it instead. The hub has no button to undo this.</p>
+                                        <div>
+                                            <button type="submit" name="approve" value="true" class="{{ Ui::button('destructive') }}">Yes, give it to {{ $request['requested_by_name'] }}</button>
+                                        </div>
+                                    </x-moderation.confirm>
+                                @else
+                                    <button type="submit" name="approve" value="true" class="{{ Ui::button('ghost') }}">Approve<span class="sr-only"> {{ $request['what'] }}</span></button>
+                                @endif
                                 <button type="submit" name="approve" value="false" class="{{ Ui::button('quiet') }}">Decline<span class="sr-only"> {{ $request['what'] }}</span></button>
                             </form>
                         @endif

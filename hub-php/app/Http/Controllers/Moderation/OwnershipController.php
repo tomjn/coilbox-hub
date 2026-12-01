@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Moderation;
 use App\Auth\HubSession;
 use App\Domain\Moderation\Access;
 use App\Domain\Moderation\OwnershipRequests;
+use App\Domain\Moderation\Waiting;
 use App\Supabase\Supabase;
 use App\Supabase\SupabaseException;
 use Illuminate\Http\RedirectResponse;
@@ -33,6 +34,8 @@ class OwnershipController extends ModerationController
             'kind' => $kind,
             'state' => $state,
             'counts' => array_count_values(array_column($all['rows'], 'kind')),
+            // Every kind that could not be read, so its chip shows no number rather than a wrong one.
+            'unread' => $all['failed'],
             'rows' => $kind === null ? $all['rows'] : array_values(array_filter($all['rows'], fn (array $row) => $row['kind'] === $kind)),
             'failed' => $kind === null ? $all['failed'] : array_values(array_intersect($all['failed'], [$kind])),
         ]);
@@ -56,10 +59,15 @@ class OwnershipController extends ModerationController
         $kind = (string) $request->input('kind', '');
         $id = (string) $request->input('request_id', '');
         $moved = OwnershipRequests::decide($session, $admin, $userId, $kind, $id, $approve);
+        Waiting::forget();
         if (! $moved) {
             return $back->with('ownershipError', OwnershipRequests::NOT_MOVED);
         }
-        if (OwnershipRequests::stateOf($admin, $kind, $id) !== ($approve ? 'approved' : 'declined')) {
+        $now = OwnershipRequests::stateOf($admin, $kind, $id);
+        if ($now === null) {
+            return $back->with('ownershipError', OwnershipRequests::NOT_CHECKED);
+        }
+        if ($now !== ($approve ? 'approved' : 'declined')) {
             return $back->with('ownershipError', OwnershipRequests::NOT_DECIDED);
         }
         // Named by the form, so the moderator reads what they just decided.

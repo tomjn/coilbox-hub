@@ -8,6 +8,7 @@ use App\Supabase\Supabase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -225,9 +226,22 @@ class OwnershipTest extends ModerationTestCase
 
     public function test_a_request_for_something_owned_says_approving_takes_it_from_the_owner(): void
     {
-        $this->as(self::MODERATOR)->get('/moderation/ownership?kind=game')->assertOk()
-            ->assertSee('Owned by Old Owner. Approving takes it from them.')
-            ->assertSee('Approve and replace Old Owner');
+        $html = $this->as(self::MODERATOR)->get('/moderation/ownership?kind=game')->assertOk()
+            ->assertSee('Owned by Old Owner. Approving takes it from them.')->getContent();
+
+        // A second click, because nothing gives it back.
+        $this->assertMatchesRegularExpression('#<details\s*>\s*<summary[^>]*>Approve and replace Old Owner.*?name="approve" value="true"[^>]*>Yes, give it to Asker</button>.*?</details>#s', $html);
+    }
+
+    public function test_a_kind_that_could_not_be_read_shows_no_count_and_no_total(): void
+    {
+        Schema::drop('widget_ownership_request');
+
+        $html = $this->as(self::MODERATOR)->get('/moderation/ownership')->assertOk()->getContent();
+
+        $this->assertMatchesRegularExpression('#>Games <span[^>]*>1</span></a>#', $html);
+        $this->assertMatchesRegularExpression('#>Widgets\s*</a>#', $html);
+        $this->assertMatchesRegularExpression('#>All\s*</a>#', $html);
     }
 
     public function test_a_decision_says_what_happened(): void

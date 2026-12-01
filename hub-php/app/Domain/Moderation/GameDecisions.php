@@ -61,18 +61,20 @@ final class GameDecisions
     /**
      * Approve or decline an ownership request. Approving moves ownership in
      * the same breath as the state, so an approved ask never sits beside an
-     * unowned game. Silent either way, as in the Next app.
+     * unowned game. Silent, as maps are in {@see MapOwnership::decideRequest()},
+     * except that this returns false when the request was approved and
+     * ownership still did not move.
      */
-    public static function decideRequest(Client $session, Client $admin, string $userId, string $id, bool $approve): void
+    public static function decideRequest(Client $session, Client $admin, string $userId, string $id, bool $approve): bool
     {
         if ($id === '' || ! Access::isModerator($session)) {
-            return;
+            return true;
         }
         try {
             $request = $admin->from('game_ownership_request')->select('game_id,state,requested_by,game(shortname)')
                 ->eq('id', (int) $id)->maybeSingle();
             if ($request === null || $request['state'] !== 'open') {
-                return;
+                return true;
             }
             $admin->from('game_ownership_request')->update([
                 'state' => $approve ? 'approved' : 'declined',
@@ -80,17 +82,24 @@ final class GameDecisions
                 'decided_at' => Meters::iso(new \DateTimeImmutable),
             ])->eq('id', (int) $id)->execute();
         } catch (SupabaseException) {
-            return;
+            return true;
         }
-        if ($approve) {
-            try {
-                $admin->from('game')->update(['owner_user_id' => $request['requested_by']])->eq('id', $request['game_id'])->execute();
-                // Ownership pays one account at a time, so the old owner's points go first.
-                CommunityPoints::revoke(CommunityPoints::GAME_OWNER, (string) $request['game_id']);
-                CommunityPoints::award($request['requested_by'], CommunityPoints::GAME_OWNER, (string) $request['game_id']);
-            } catch (SupabaseException) {
-            }
+        if (! $approve) {
+            return true;
         }
+        try {
+            $moved = $admin->from('game')->update(['owner_user_id' => $request['requested_by']])->eq('id', $request['game_id'])->select('id')->get();
+        } catch (SupabaseException) {
+            return false;
+        }
+        if ($moved === []) {
+            return false;
+        }
+        // Ownership pays one account at a time, so the old owner's points go first.
+        CommunityPoints::revoke(CommunityPoints::GAME_OWNER, (string) $request['game_id']);
+        CommunityPoints::award($request['requested_by'], CommunityPoints::GAME_OWNER, (string) $request['game_id']);
+
+        return true;
     }
 
     /**
