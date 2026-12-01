@@ -1,0 +1,261 @@
+<?php
+
+namespace Tests\Feature\Replays;
+
+use App\Domain\Replays\LobbyServers;
+use App\Supabase\Local\PictureFunctions;
+use App\Supabase\Local\StagedObjects;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Testing\TestResponse;
+use Tests\Feature\Moderation\ModerationTestCase;
+
+/** The public `/servers` pages and the moderators' form for them (#808). */
+class LobbyServerPagesTest extends ModerationTestCase
+{
+    use RefreshDatabase;
+
+    private const BAR = 'server4.beyondallreason.info';
+
+    private const SPRING = 'lobby.springrts.com';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config([
+            'hub.games_store' => 'mariadb', 'hub.maps_store' => 'mariadb', 'hub.pictures_store' => 'mariadb',
+            'app.url' => 'https://hub.test',
+        ]);
+        Storage::fake('staged');
+        $this->supabase();
+    }
+
+    private function server(string $label, string $host, ?string $slug): int
+    {
+        $this->assertNull(LobbyServers::create($label, $host, 8200, self::MODERATOR));
+        $id = (int) DB::table('lobby_server')->where('label', $label)->value('id');
+        if ($slug !== null) {
+            $this->assertNull(LobbyServers::setSlug($id, $slug));
+        }
+
+        return $id;
+    }
+
+    private function replay(int $n, string $host, string $game, ?string $map, string $state = 'listed'): string
+    {
+        $gameId = str_pad((string) $n, 32, '0', STR_PAD_LEFT);
+        DB::table('replay')->insert([
+            'game_id' => $gameId, 'state' => $state, 'sha256' => str_pad((string) $n, 64, '0', STR_PAD_LEFT), 'size' => 100,
+            'uploader' => self::MODERATOR, 'upload_id' => '00000000-0000-0000-0000-000000000000', 'summary' => '{}', 'duration' => 60,
+            'game' => $game, 'map' => $map, 'lobby_host' => $host, 'lobby_port' => 8200,
+            'created_at' => '2026-11-30 12:00:00.000000', 'updated_at' => '2026-11-30 12:00:00.000000',
+        ]);
+
+        return $gameId;
+    }
+
+    private function player(int $serverId, int $account, string ...$gameIds): void
+    {
+        $id = DB::table('player')->insertGetId([
+            'lobby_server_id' => $serverId, 'account_id' => $account, 'name' => 'P'.$account,
+            'first_seen' => '2026-11-30 12:00:00', 'last_seen' => '2026-11-30 12:00:00', 'replays' => count($gameIds),
+        ]);
+        foreach ($gameIds as $gameId) {
+            DB::table('player_replay')->insert([
+                'game_id' => $gameId, 'number' => $account, 'player_id' => $id, 'name' => 'P'.$account, 'played_at' => '2026-11-30 12:00:00',
+            ]);
+        }
+    }
+
+    /** @param array<string, mixed> $over */
+    private function save(int $id, array $over = []): TestResponse
+    {
+        return $this->signedIn()->post('/moderation/lobby-servers/'.$id, $over + [
+            'label' => 'Beyond All Reason', 'description' => '', 'website' => '', 'discord' => '', 'protocol' => '', 'tls' => '', 'listed' => '1',
+        ]);
+    }
+
+    private static function png(int $width = 4, int $height = 4): UploadedFile
+    {
+        $chunk = fn (string $type, string $data) => pack('N', strlen($data)).$type.$data.pack('N', crc32($type.$data));
+        $bytes = "\x89PNG\r\n\x1a\n".$chunk('IHDR', pack('NNCCCCC', $width, $height, 8, 6, 0, 0, 0))
+            .$chunk('IDAT', gzcompress(str_repeat("\0".str_repeat("\x40", $width * 4), $height))).$chunk('IEND', '');
+
+        return UploadedFile::fake()->createWithContent('icon.png', $bytes);
+    }
+
+    public function test_a_server_with_replays_shows_its_games_and_counts(): void
+    {
+        $bar = $this->server('Beyond All Reason', self::BAR, 'bar');
+        $this->server('Spring', self::SPRING, 'spring');
+        $one = $this->replay(1, self::BAR, 'Beyond All Reason', 'Supreme Isthmus');
+        $two = $this->replay(2, self::BAR, 'Beyond All Reason', 'Supreme Isthmus');
+        $this->replay(3, self::BAR, 'Zero-K', 'Comet Catcher');
+        $this->replay(4, self::BAR, 'Hidden Game', 'Secret Map', 'removed');
+        $this->player($bar, 10, $one, $two);
+        $this->player($bar, 11, $one);
+
+        $this->get('/servers')->assertOk()
+            ->assertSee('href="/servers/bar"', false)
+            ->assertSeeTextInOrder(['Beyond All Reason', '3 replays', '2 players from 2 replays', 'Beyond All Reason', '2 replays', 'Zero-K', '1 replay'])
+            ->assertSeeTextInOrder(['Spring', 'No data'])
+            ->assertSeeText('Figures last worked out')
+            ->assertDontSeeText('Hidden Game');
+
+        $this->get('/servers/bar')->assertOk()
+            ->assertSeeText('3 replays')->assertSeeText('From 3 replays.')
+            ->assertSeeText('2 players')->assertSeeText('From 2 replays.')
+            ->assertSeeTextInOrder(['Games', 'Zero-K', 'Most played maps', 'Supreme Isthmus', '2 replays', 'Comet Catcher', '1 replay'])
+            ->assertSee('href="/replays?server=bar"', false)
+            ->assertSeeText(self::BAR)->assertSeeText('8200')
+            ->assertSeeText('Figures last worked out')
+            ->assertDontSeeText('Secret Map')->assertDontSee('noindex');
+
+        $this->get('/servers/spring')->assertOk()->assertSeeText('No data')->assertDontSee('/replays?server=', false);
+    }
+
+    public function test_an_unlisted_server_leaves_the_list_and_the_sitemap_but_its_page_still_opens(): void
+    {
+        $bar = $this->server('Beyond All Reason', self::BAR, 'bar');
+        $this->server('Spring', self::SPRING, 'spring');
+
+        $this->save($bar, ['listed' => null])->assertSessionHas('lobbyServersState.ok', true);
+
+        $this->get('/servers')->assertOk()->assertDontSee('href="/servers/bar"', false)->assertSee('href="/servers/spring"', false);
+        $this->get('/servers/bar')->assertOk()->assertSeeText('Beyond All Reason')->assertSee('noindex');
+        // The sitemap reads items too, which are in the faked Supabase here.
+        $this->supabase(['GET /rest/v1/' => self::reply([])]);
+        $this->get('/sitemap.xml')->assertOk()->assertSee('/servers/spring</loc>', false)->assertDontSee('/servers/bar</loc>', false);
+        $this->supabase();
+
+        $this->save($bar)->assertSessionHas('lobbyServersState.ok', true);
+        $this->get('/servers')->assertSee('href="/servers/bar"', false);
+    }
+
+    public function test_the_maps_figure_counts_only_the_replays_that_name_a_map(): void
+    {
+        $this->server('Beyond All Reason', self::BAR, 'bar');
+        $this->replay(1, self::BAR, 'Zero-K', 'Comet Catcher');
+        $this->replay(2, self::BAR, 'Zero-K', null);
+
+        $this->get('/servers/bar')->assertOk()->assertSeeTextInOrder(['Most played maps', 'Comet Catcher', 'From 1 replay.']);
+    }
+
+    public function test_the_moderators_list_only_promises_an_unlisted_page_that_exists(): void
+    {
+        $id = $this->server('Nameless', self::BAR, null);
+        DB::table('lobby_server')->where('id', $id)->update(['listed' => false]);
+
+        $this->signedIn()->get('/moderation/lobby-servers')->assertOk()
+            ->assertSeeText('Unlisted.')->assertDontSeeText('its page still opens');
+
+        $this->assertNull(LobbyServers::setSlug($id, 'nameless'));
+        $this->signedIn()->get('/moderation/lobby-servers')->assertSeeText('its page still opens');
+    }
+
+    public function test_a_server_with_no_address_name_has_no_page_and_is_not_listed(): void
+    {
+        $this->server('Nameless', self::BAR, null);
+
+        $this->get('/servers')->assertOk()->assertDontSeeText('Nameless')->assertSeeText('No lobby server is listed yet.');
+        $this->get('/servers/nameless')->assertNotFound();
+    }
+
+    public function test_a_moderator_sets_every_field_and_the_page_shows_them(): void
+    {
+        $id = $this->server('BAR', self::BAR, 'bar');
+
+        $this->signedIn()->get('/moderation/lobby-servers/'.$id)->assertOk()->assertSee('name="description"', false);
+        $this->save($id, [
+            'description' => 'The main server.', 'website' => 'https://www.beyondallreason.info/', 'discord' => 'https://discord.gg/beyond-all-reason',
+            'protocol' => 'tasserver', 'tls' => 'stls',
+        ])->assertSessionHas('lobbyServersState.ok', true);
+
+        $this->get('/servers/bar')->assertOk()
+            ->assertSeeText('Beyond All Reason')->assertSeeText('The main server.')
+            ->assertSee('href="https://www.beyondallreason.info/"', false)->assertSee('href="https://discord.gg/beyond-all-reason"', false)
+            ->assertSeeText('TASServer')->assertSeeText('STLS');
+    }
+
+    public function test_a_field_the_hub_cannot_use_is_refused_and_changes_nothing(): void
+    {
+        $id = $this->server('BAR', self::BAR, 'bar');
+
+        foreach ([
+            ['label' => ''],
+            ['label' => str_repeat('a', 101)],
+            ['description' => str_repeat('a', 4001)],
+            ['website' => 'javascript:alert(1)'],
+            ['website' => 'example.com'],
+            ['website' => 'https://'.str_repeat('a', 512).'.example'],
+            ['discord' => 'https://example.com/invite'],
+            ['discord' => 'http://discord.gg/abc'],
+            ['protocol' => 'telnet'],
+            ['tls' => 'yes'],
+            ['website' => ['https://example.com']],
+        ] as $bad) {
+            $this->save($id, $bad)->assertSessionHas('lobbyServersState.ok', false);
+        }
+
+        $row = DB::table('lobby_server')->where('id', $id)->first();
+        $this->assertSame(['BAR', null, null], [$row->label, $row->website, $row->protocol]);
+    }
+
+    public function test_a_moderator_uploads_and_removes_the_pictures(): void
+    {
+        $id = $this->server('BAR', self::BAR, 'bar');
+        $path = '/moderation/lobby-servers/'.$id.'/image';
+
+        $this->signedIn()->post($path, ['kind' => 'logo', 'image' => self::png()])->assertSessionHas('lobbyServersState.ok', true);
+        $this->signedIn()->post($path, ['kind' => 'banner', 'image' => self::png(8, 2)])->assertSessionHas('lobbyServersState.ok', true);
+        $row = DB::table('lobby_server')->where('id', $id)->first();
+        $icon = '/assets/lobby-servers/'.$id.'/icon/'.$row->icon_hash;
+        $banner = '/assets/lobby-servers/'.$id.'/banner/'.$row->banner_hash;
+
+        $this->get('/servers/bar')->assertSee('src="'.$icon.'"', false)->assertSee('src="'.$banner.'"', false);
+        $this->get('/servers')->assertSee('src="'.$icon.'"', false);
+        $this->get($icon)->assertOk()->assertHeader('Content-Type', 'image/png');
+        $this->get('/assets/lobby-servers/'.$id.'/icon/'.str_repeat('0', 64))->assertNotFound();
+        $this->get('/assets/lobby-servers/'.$id.'/banner/'.$row->icon_hash)->assertNotFound();
+
+        // The daily sweep keeps what a server names.
+        $unclaimed = (new \ReflectionMethod(PictureFunctions::class, 'unclaimed'))->invoke(null, 100);
+        $this->assertSame([], $unclaimed);
+
+        $this->signedIn()->post($path.'/remove', ['kind' => 'logo'])->assertSessionHas('lobbyServersState.ok', true);
+        $this->get($icon)->assertNotFound();
+        $this->assertNull(StagedObjects::download((string) $row->icon_path));
+
+        $this->assertTrue(LobbyServers::delete($id));
+        $this->assertNull(StagedObjects::download((string) $row->banner_path));
+    }
+
+    public function test_a_picture_that_is_not_one_is_refused(): void
+    {
+        $id = $this->server('BAR', self::BAR, 'bar');
+        $path = '/moderation/lobby-servers/'.$id.'/image';
+
+        $this->signedIn()->post($path, ['kind' => 'logo', 'image' => UploadedFile::fake()->createWithContent('a.png', 'not a picture')])
+            ->assertSessionHas('lobbyServersState.ok', false);
+        $this->signedIn()->post($path, ['kind' => 'card', 'image' => self::png()])->assertSessionHas('lobbyServersState.ok', false);
+        $this->signedIn()->post($path, ['kind' => 'logo'])->assertSessionHas('lobbyServersState.ok', false);
+
+        $this->assertSame(0, DB::table('staged_object')->count());
+    }
+
+    public function test_a_stranger_cannot_see_or_change_a_server_s_fields(): void
+    {
+        $id = $this->server('BAR', self::BAR, 'bar');
+        $this->supabase(moderator: false);
+
+        $this->signedIn()->get('/moderation/lobby-servers/'.$id)->assertNotFound();
+        $this->save($id)->assertSessionMissing('lobbyServersState');
+        $this->signedIn()->post('/moderation/lobby-servers/'.$id.'/image', ['kind' => 'logo', 'image' => self::png()])->assertSessionMissing('lobbyServersState');
+        $this->signedIn()->post('/moderation/lobby-servers/'.$id.'/image/remove', ['kind' => 'logo'])->assertSessionMissing('lobbyServersState');
+
+        $this->assertSame('BAR', DB::table('lobby_server')->value('label'));
+        $this->assertSame(0, DB::table('staged_object')->count());
+    }
+}

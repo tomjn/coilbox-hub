@@ -5,6 +5,7 @@ namespace App\Domain\Seo;
 use App\Domain\Gallery\Feed;
 use App\Domain\Games\ReadAll;
 use App\Domain\Maps\Lookup;
+use App\Domain\Replays\LobbyServerPages;
 use App\Supabase\Supabase;
 use App\Support\HubCache;
 use RuntimeException;
@@ -26,7 +27,7 @@ final class Sitemap
      * ignores a sitemap over the limit, so cutting the list short would drop
      * pages without anybody being told. The answer then is a sitemap index.
      *
-     * @param  array{items: list<array{id: string, updated_at: string}>, maps: list<array{slug: string}>, games: list<array{shortname: string, units: list<string>, releases: int}>}  $source
+     * @param  array{items: list<array{id: string, updated_at: string}>, maps: list<array{slug: string}>, games: list<array{shortname: string, units: list<string>, releases: int}>, servers: list<string>}  $source
      * @return list<array{url: string, lastModified?: string}>
      */
     public static function entries(string $origin, array $source): array
@@ -36,6 +37,7 @@ final class Sitemap
             ['url' => $origin.'/gallery'],
             ['url' => $origin.'/maps'],
             ['url' => $origin.'/games'],
+            ['url' => $origin.'/servers'],
             ['url' => $origin.'/developers'],
             ['url' => $origin.'/add'],
         ];
@@ -56,6 +58,10 @@ final class Sitemap
             foreach ($game['units'] as $unit) {
                 $entries[] = ['url' => $base.'/units/'.self::part($unit)];
             }
+        }
+
+        foreach ($source['servers'] as $slug) {
+            $entries[] = ['url' => $origin.'/servers/'.self::part($slug)];
         }
 
         if (count($entries) > self::LIMIT) {
@@ -86,6 +92,8 @@ final class Sitemap
             'items' => self::items(),
             'maps' => self::maps(),
             'games' => self::games(),
+            // Not cached: one small indexed read.
+            'servers' => LobbyServerPages::listedSlugs(),
         ]));
     }
 

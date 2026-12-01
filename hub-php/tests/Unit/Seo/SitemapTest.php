@@ -11,7 +11,7 @@ class SitemapTest extends TestCase
 {
     private const ORIGIN = 'https://hub.example';
 
-    private const EMPTY = ['items' => [], 'maps' => [], 'games' => []];
+    private const EMPTY = ['items' => [], 'maps' => [], 'games' => [], 'servers' => []];
 
     /** @return list<string> */
     private function urls(array $source): array
@@ -26,6 +26,7 @@ class SitemapTest extends TestCase
             'https://hub.example/gallery',
             'https://hub.example/maps',
             'https://hub.example/games',
+            'https://hub.example/servers',
             'https://hub.example/developers',
             'https://hub.example/add',
         ], $this->urls(self::EMPTY));
@@ -34,6 +35,7 @@ class SitemapTest extends TestCase
     public function test_each_item_map_game_and_unit_gets_a_page(): void
     {
         $urls = $this->urls([
+            'servers' => ['bar'],
             'items' => [['id' => '11111111-1111-4111-8111-111111111111', 'updated_at' => '2026-10-03T09:00:00.5+00:00']],
             'maps' => [['slug' => 'seed-map']],
             'games' => [['shortname' => 'tabtest', 'units' => ['armcom', 'armmex'], 'releases' => 2]],
@@ -47,6 +49,7 @@ class SitemapTest extends TestCase
             'https://hub.example/games/tabtest/changes',
             'https://hub.example/games/tabtest/units/armcom',
             'https://hub.example/games/tabtest/units/armmex',
+            'https://hub.example/servers/bar',
         ] as $url) {
             $this->assertContains($url, $urls);
         }
@@ -75,13 +78,13 @@ class SitemapTest extends TestCase
 
     public function test_a_sitemap_at_the_protocol_limit_is_accepted(): void
     {
-        $items = array_map(fn ($i) => ['id' => (string) $i, 'updated_at' => '2026-10-03T00:00:00Z'], range(1, Sitemap::LIMIT - 6));
+        $items = array_map(fn ($i) => ['id' => (string) $i, 'updated_at' => '2026-10-03T00:00:00Z'], range(1, Sitemap::LIMIT - 7));
         $this->assertCount(Sitemap::LIMIT, Sitemap::entries(self::ORIGIN, [...self::EMPTY, 'items' => $items]));
     }
 
     public function test_a_sitemap_past_the_protocol_limit_fails_rather_than_being_cut_short(): void
     {
-        $items = array_map(fn ($i) => ['id' => (string) $i, 'updated_at' => '2026-10-03T00:00:00Z'], range(1, Sitemap::LIMIT - 5));
+        $items = array_map(fn ($i) => ['id' => (string) $i, 'updated_at' => '2026-10-03T00:00:00Z'], range(1, Sitemap::LIMIT - 6));
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('50000');
         Sitemap::entries(self::ORIGIN, [...self::EMPTY, 'items' => $items]);
