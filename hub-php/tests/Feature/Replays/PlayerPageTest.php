@@ -73,7 +73,7 @@ class PlayerPageTest extends ModerationTestCase
      * Lists a match of two teams of one. The first seat is account 4001 on
      * team 0, the second account 4002 on team 1.
      *
-     * @param  array{id: int, seats?: list<array{0: string, 1: int, 2: int}>, host?: string, at?: string, name?: string, game?: string, map?: string, duration?: int, winner?: ?int, faction?: ?string, start?: ?array{0: int, 1: int}}  $match
+     * @param  array{id: int, seats?: list<array{0: string, 1: int, 2: int, 3?: ?int}>, host?: string, at?: string, name?: string, game?: string, map?: string, duration?: int, winner?: ?int, faction?: ?string, start?: ?array{0: int, 1: int}}  $match
      */
     private function match(array $match): string
     {
@@ -86,20 +86,22 @@ class PlayerPageTest extends ModerationTestCase
             'started_at' => $match['at'], 'game' => $match['game'], 'map' => $match['map'], 'duration' => $match['duration'],
             'winners' => json_encode($match['winner'] === null ? [] : [$match['winner']]),
         ] + $replay);
-        // Each seat is a name, an account number and the team it plays on. Only the first seat takes the faction and start.
+        // Each seat is a name, an account number, the team it plays on and, unless it is the same number, its ally team. Only the first seat takes the faction and start.
         $seats = $match['seats'] ?? [[$match['name'], 4001, 0], ['Bob', 4002, 1]];
-        foreach ($seats as $number => [$name, $account, $team]) {
+        foreach ($seats as $number => $seat) {
+            [$name, $account, $team] = $seat;
+            $ally = array_key_exists(3, $seat) ? $seat[3] : $team;
             $faction = $number === 0 ? $match['faction'] : 'Loz';
             $start = $number === 0 ? $match['start'] : [6000, 6000];
             if (! DB::table('replay_team')->where('game_id', $gameId)->where('team', $team)->exists()) {
                 DB::table('replay_team')->insert([
-                    'game_id' => $gameId, 'team' => $team, 'ally_team' => $team, 'won' => $match['winner'] === $team,
+                    'game_id' => $gameId, 'team' => $team, 'ally_team' => $ally, 'won' => $match['winner'] === $ally,
                     'start_x' => $start[0] ?? null, 'start_z' => $start[1] ?? null, 'build_orders' => '[]',
                 ]);
             }
             DB::table('replay_player')->insert([
                 'game_id' => $gameId, 'kind' => 'player', 'number' => $number, 'name' => $name, 'account_id' => $account,
-                'team' => $team, 'ally_team' => $team, 'faction' => $faction, 'won' => $match['winner'] === $team,
+                'team' => $team, 'ally_team' => $ally, 'faction' => $faction, 'won' => $match['winner'] === $ally,
             ]);
         }
         $this->assertTrue(ReplayListing::publish($gameId));
@@ -319,6 +321,22 @@ class PlayerPageTest extends ModerationTestCase
         $this->get('/players/bar/4003')->assertOk()->assertSeeInOrder(['Played with', 'Alice', '3', '67% (2 of 3)', 'Played against', 'Bob']);
         $this->get('/players/bar/4002')->assertOk()
             ->assertSeeInOrder(['Played with', 'No data', 'Played against', 'Alice', '3', '33% (1 of 3)', 'Carol', '3']);
+    }
+
+    public function test_the_ally_team_decides_who_is_with_and_against_not_the_team_number(): void
+    {
+        $this->server();
+        $this->match(['id' => 1, 'seats' => [['Alice', 4001, 0], ['Carol', 4003, 1, 0], ['Bob', 4002, 2, 1]]]);
+
+        $this->get('/players/bar/4001')->assertOk()->assertSeeInOrder(['Played with', 'Carol', '1', 'Played against', 'Bob', '1']);
+    }
+
+    public function test_a_player_whose_first_seat_has_no_ally_team_is_not_listed_by_a_later_seat(): void
+    {
+        $this->server();
+        $this->match(['id' => 1, 'seats' => [['Alice', 4001, 0], ['Carol', 4003, 1, null], ['Carol', 4003, 2, 0]]]);
+
+        $this->get('/players/bar/4001')->assertOk()->assertSeeInOrder(['Played with', 'No data', 'Played against', 'No data']);
     }
 
     public function test_a_replay_nobody_won_counts_as_a_game_together_and_not_in_the_win_rate(): void

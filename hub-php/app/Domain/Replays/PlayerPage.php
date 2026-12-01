@@ -133,11 +133,16 @@ final class PlayerPage
         $games = ['with' => [], 'against' => []];
         $counted = [];
         foreach ($seats as $seat) {
-            $match = $mine[$seat->game_id] ?? null;
-            if ($match === null || $match->ally_team === null || $seat->ally_team === null || isset($counted[$seat->player_id.':'.$seat->game_id])) {
+            $once = $seat->player_id.':'.$seat->game_id;
+            if (isset($counted[$once])) {
                 continue;
             }
-            $counted[$seat->player_id.':'.$seat->game_id] = true;
+            // Marked before the ally team is checked, so a later seat never stands in for a first seat that has none.
+            $counted[$once] = true;
+            $match = $mine[$seat->game_id] ?? null;
+            if ($match === null || $match->ally_team === null || $seat->ally_team === null) {
+                continue;
+            }
             $side = (int) $seat->ally_team === (int) $match->ally_team ? 'with' : 'against';
             self::tally($rows[$side], (string) $seat->player_id, ['id' => (int) $seat->player_id], $match);
             $games[$side][$seat->game_id] = true;
