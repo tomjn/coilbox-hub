@@ -1,16 +1,16 @@
 @extends('layouts.app', ['title' => 'Enter your code', 'robots' => 'noindex'])
+@use('App\Support\Ui')
 
 @php $verify = session('verify', []); @endphp
 
 @section('content')
 <main id="main-content" tabindex="-1" class="relative flex-1">
     <x-ui.art-backdrop drawing="games" :strength="0.09" />
-    <div class="relative z-10 mx-auto flex w-full max-w-md flex-col gap-6 px-6 py-12">
-        <div class="flex flex-col gap-2">
-            <h1 class="text-3xl font-semibold tracking-tight">Enter your code</h1>
-            <p class="text-neutral-400">Your account has an authenticator, so moderation and the other things you have been trusted with need a code from it as well as your sign in. You only need to do this once per sign in.</p>
-        </div>
-        <form action="/account/verify" method="post" class="flex flex-col gap-4">
+    <div class="relative z-10 {{ Ui::PAGE_FORM }} flex flex-col gap-8 py-12">
+        <x-ui.page-header title="Enter your code">
+            Open your authenticator app and type the code it shows for the hub. Moderation and anything else you have been trusted with need it. You only do this once each time you sign in.
+        </x-ui.page-header>
+        <form action="/account/verify" method="post" class="flex flex-col gap-5">
             @csrf
             <input type="hidden" name="next" value="{{ $next }}">
             @if (count($factors) === 1)
@@ -26,10 +26,10 @@
                     @endforeach
                 </fieldset>
             @endif
-            @include('auth.code-field')
-            @isset($verify['error'])<p role="alert" class="text-sm text-red-400">{{ $verify['error'] }}</p>@endisset
-            <button type="submit" class="{{ \App\Support\Ui::button('ghost', 'base', 'self-start') }}">Continue</button>
+            @include('auth.code-field', ['error' => $verify['error'] ?? null, 'autofocus' => true])
+            <button type="submit" class="{{ Ui::button('primary', 'base', 'self-start') }}">Continue</button>
         </form>
+        <p class="text-sm text-neutral-400">Lost your authenticator? Email <a href="mailto:admin@tomjn.com" class="{{ Ui::LINK }}">admin@tomjn.com</a> to have it removed.</p>
     </div>
 </main>
 @endsection
