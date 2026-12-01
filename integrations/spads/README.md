@@ -26,7 +26,7 @@ The SPADS log says `Plugin loaded` and the hub address when it is working. After
 
 ## How it works
 
-When a match ends, SPADS gives the plugin the replay file. The plugin reads the game id from the file, asks the hub for an upload, and sends the file to the mirror the hub picks, in chunks. This runs in a separate process, so the autohost carries on while it sends. The hub checks the file, works out the match summary from it and lists it.
+When a match ends, SPADS gives the plugin the replay file. The plugin reads the game id from the file, asks the hub for an upload, and sends the file to the mirror the hub picks, in chunks. With the upload it sends the lobby server the autohost was connected to, from `lobbyHost` and `lobbyPort` in `spads.conf`, so there is nothing new to set. It leaves them out if either is empty or the port is not a valid number. This runs in a separate process, so the autohost carries on while it sends. The hub checks the file, works out the match summary from it and lists it.
 
 If somebody else is already sending the same match, the plugin asks the hub again once their upload's time runs out. Any other failure, such as the hub being unreachable, is logged and that replay is not sent. A restart of SPADS also forgets a replay that was waiting to be asked about again.
 

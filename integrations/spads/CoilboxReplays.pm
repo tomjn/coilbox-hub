@@ -12,7 +12,7 @@ use JSON::PP;
 
 use SpadsPluginApi;
 
-my $pluginVersion = '0.1.0';
+my $pluginVersion = '0.2.0';
 # forkCall and addTimer arrived in plugin API 0.21. SPADS 0.12.29, the first
 # with Python plugins, is known to be later than that.
 my $requiredSpadsVersion = '0.12.29';
@@ -52,22 +52,25 @@ sub onGameEnd {
     slog('No replay file for the match that just ended, nothing to send', 2);
     return;
   }
-  $self->sendReplay($file);
+  # The hub tells players apart by lobby server, and only the sender knows which one hosted the match.
+  # Read now, so a retry later still names the server the match was played on.
+  my $spads = getSpadsConf();
+  $self->sendReplay($file, { lobbyHost => $spads->{lobbyHost}, lobbyPort => $spads->{lobbyPort} });
 }
 
 # Runs the upload in a forked process, so the autohost carries on meanwhile.
 sub sendReplay {
-  my ($self, $file) = @_;
-  my %conf = %{getPluginConf()};
+  my ($self, $file, $lobby) = @_;
+  my %conf = (%{getPluginConf()}, %$lobby);
   my $result = forkCall(
     sub { return uploadReplay(\%conf, $file) },
-    sub { $self->finished($file, @_) },
+    sub { $self->finished($file, $lobby, @_) },
   );
   slog("Could not start sending $file", 2) unless $result;
 }
 
 sub finished {
-  my ($self, $file, $outcome) = @_;
+  my ($self, $file, $lobby, $outcome) = @_;
   if (ref $outcome ne 'HASH') {
     slog("Sending $file stopped without an answer", 2);
     return;
@@ -82,7 +85,7 @@ sub finished {
     $self->{timers}{$name} = 1;
     addTimer($name, $delay, 0, sub {
       delete $self->{timers}{$name};
-      $self->sendReplay($file);
+      $self->sendReplay($file, $lobby);
     });
     slog("$file: asking the hub again in $delay seconds", 3);
   }
@@ -103,13 +106,19 @@ sub uploadReplay {
 
   my $hub = $conf->{hubUrl};
   $hub =~ s{/+$}{};
+  my %request = (game_id => $gameId, sha256 => Digest::SHA::sha256_hex($bytes), size => length $bytes);
+  # The hub takes both or neither.
+  my $port = $conf->{lobbyPort} // '';
+  if (($conf->{lobbyHost} // '') ne '' && $port =~ /^\d{1,5}$/ && $port >= 1 && $port <= 65535) {
+    @request{qw(lobby_host lobby_port)} = ($conf->{lobbyHost}, $conf->{lobbyPort} + 0);
+  }
   my $start = $http->post("$hub/api/v1/replays/uploads", {
     headers => {
       'Authorization' => "Bearer $conf->{autohostKey}",
       'Content-Type' => 'application/json',
       'Accept' => 'application/json',
     },
-    content => $json->encode({ game_id => $gameId, sha256 => Digest::SHA::sha256_hex($bytes), size => length $bytes }),
+    content => $json->encode(\%request),
   });
   my $body = decoded($json, $start->{content});
   my $status = $start->{status};
