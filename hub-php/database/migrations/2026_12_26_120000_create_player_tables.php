@@ -49,7 +49,6 @@ return new class extends Migration
             $table->dateTime('last_seen');
             $table->unsignedInteger('replays');
             $table->primary(['player_id', 'name']);
-            $table->index('name');
         });
 
         Schema::create('player_replay', function (Blueprint $table) use ($bin) {

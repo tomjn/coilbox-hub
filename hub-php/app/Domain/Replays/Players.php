@@ -26,29 +26,49 @@ final class Players
         DB::transaction(function () use ($gameId) {
             // Locked first, so two changes to one replay cannot both add it.
             $replay = DB::table('replay')->where('game_id', $gameId)->lockForUpdate()->first();
-            $affected = DB::table('player_replay')->where('game_id', $gameId)->pluck('player_id')->map(fn ($id) => (int) $id)->all();
+            $old = DB::table('player_replay as r')->join('player as p', 'p.id', '=', 'r.player_id')->where('r.game_id', $gameId)
+                ->get(['p.lobby_server_id', 'p.account_id']);
             DB::table('player_replay')->where('game_id', $gameId)->delete();
 
             $server = $replay?->state === 'listed' ? LobbyServers::of($gameId) : null;
-            if ($server !== null) {
-                // When the match started, or when it was sent for a replay that does not say.
-                $playedAt = substr((string) ($replay->started_at ?? $replay->created_at), 0, 19);
-                $seats = DB::table('replay_player')->where('game_id', $gameId)->where('kind', 'player')
-                    ->whereNotNull('account_id')->orderBy('account_id')->orderBy('number')->get(['number', 'name', 'account_id']);
-                $rows = [];
-                foreach ($seats as $seat) {
-                    $id = self::make((int) $server->id, (int) $seat->account_id, (string) $seat->name, $playedAt);
-                    $affected[] = $id;
-                    $rows[] = ['game_id' => $gameId, 'number' => (int) $seat->number, 'player_id' => $id, 'name' => (string) $seat->name, 'played_at' => $playedAt];
+            // When the match started, or when it was sent for a replay that does not say.
+            $playedAt = $replay === null ? '' : substr((string) ($replay->started_at ?? $replay->created_at), 0, 19);
+            $seats = $server === null ? collect() : DB::table('replay_player')->where('game_id', $gameId)->where('kind', 'player')
+                ->whereNotNull('account_id')->orderBy('number')->get(['number', 'name', 'account_id']);
+
+            $keys = [];
+            foreach ($old as $p) {
+                $keys[$p->lobby_server_id.':'.$p->account_id] = [(int) $p->lobby_server_id, (int) $p->account_id];
+            }
+            foreach ($seats as $seat) {
+                $keys[$server->id.':'.$seat->account_id] = [(int) $server->id, (int) $seat->account_id];
+            }
+            if ($keys === []) {
+                return;
+            }
+            $stamp = $playedAt !== '' ? $playedAt : gmdate('Y-m-d H:i:s');
+            usort($keys, fn ($a, $b) => [$a[0], $a[1]] <=> [$b[0], $b[1]]);
+            // An upsert takes each row's write lock whether or not it was there, and
+            // every writer takes them in server and account order, so two replays
+            // sharing players cannot deadlock. A player made here only to be
+            // counted again is removed by its recount.
+            DB::table('player')->upsert(array_map(fn ($k) => [
+                'lobby_server_id' => $k[0], 'account_id' => $k[1], 'name' => '', 'first_seen' => $stamp, 'last_seen' => $stamp, 'replays' => 0,
+            ], $keys), ['lobby_server_id', 'account_id'], ['account_id']);
+            $ids = [];
+            foreach (DB::table('player')->where(function ($q) use ($keys) {
+                foreach ($keys as $k) {
+                    $q->orWhere(fn ($w) => $w->where('lobby_server_id', $k[0])->where('account_id', $k[1]));
                 }
-                DB::table('player_replay')->insert($rows);
+            })->get(['id', 'lobby_server_id', 'account_id']) as $p) {
+                $ids[$p->lobby_server_id.':'.$p->account_id] = (int) $p->id;
             }
 
-            $affected = array_values(array_unique($affected));
-            sort($affected);
-            // One order for every writer, so two replays sharing players cannot deadlock.
-            DB::table('player')->whereIn('id', $affected)->orderBy('id')->lockForUpdate()->pluck('id');
-            foreach ($affected as $id) {
+            DB::table('player_replay')->insert($seats->map(fn ($seat) => [
+                'game_id' => $gameId, 'number' => (int) $seat->number, 'player_id' => $ids[$server->id.':'.$seat->account_id],
+                'name' => (string) $seat->name, 'played_at' => $playedAt,
+            ])->all());
+            foreach ($ids as $id) {
                 self::recount($id);
             }
         });
@@ -86,15 +106,6 @@ final class Players
                 'name' => (string) $n->name, 'first_seen' => (string) $n->first_seen,
                 'last_seen' => (string) $n->last_seen, 'replays' => (int) $n->replays,
             ])->all();
-    }
-
-    /** The player's id, made if it is new. The row is locked until the transaction ends. */
-    private static function make(int $serverId, int $accountId, string $name, string $playedAt): int
-    {
-        $key = ['lobby_server_id' => $serverId, 'account_id' => $accountId];
-        DB::table('player')->insertOrIgnore([$key + ['name' => $name, 'first_seen' => $playedAt, 'last_seen' => $playedAt, 'replays' => 0]]);
-
-        return (int) DB::table('player')->where($key)->lockForUpdate()->value('id');
     }
 
     /** Adds up one player's names and dates from their replays, or removes them when none are left. */

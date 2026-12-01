@@ -216,6 +216,8 @@ The hub works out a player from each listed replay as it is listed. Replays list
 
 Only replays sent with a lobby address on a server in the moderation page's "Lobby servers" list make players, and only for seats with an account number. Replays checked before #789 have no account numbers, so they make none. Running it again changes nothing. A moderator adding, editing or removing a lobby server updates the players by itself, with no need to run this again.
 
+3. On the moderation page's "Lobby servers" list, give each server an address name. Player pages need it for their addresses.
+
 ## Game catalogue in MariaDB
 
 Games, releases, sides and units live in MariaDB once `php artisan games:copy` has run. Until then the hub reads them from Supabase. Run these in `/srv/www/hub.coilbox.org/current`:
