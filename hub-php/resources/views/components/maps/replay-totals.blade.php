@@ -28,7 +28,7 @@
     @php
         $shared = MapTotals::sharedAreaReplays($totals['areas']);
         $areaCount = count($totals['areas']);
-        $summary = ($areaCount === 1 ? '1 start area' : $areaCount.' start areas').', from '.MapTotals::replays($shared ?? $totals['matches']);
+        $summary = ($areaCount === 1 ? '1 start area' : $areaCount.' start areas').', from '.MapTotals::replays($totals['areas_from']);
     @endphp
     <details class="group flex flex-col gap-2" @if (! MapTotals::areasFolded($totals)) open @endif>
         <summary class="flex cursor-pointer list-none flex-col gap-1 [&::-webkit-details-marker]:hidden">

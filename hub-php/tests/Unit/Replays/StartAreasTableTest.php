@@ -17,10 +17,10 @@ class StartAreasTableTest extends TestCase
     public function test_the_table_folds_when_there_are_fewer_replays_than_areas(): void
     {
         // One replay on a 16 start map, as on Supreme Isthmus v2.1.
-        $this->assertTrue(MapTotals::areasFolded(['matches' => 1, 'areas' => self::areas(...array_fill(0, 16, 1))]));
-        $this->assertTrue(MapTotals::areasFolded(['matches' => 3, 'areas' => self::areas(3, 3, 3, 3)]));
-        $this->assertFalse(MapTotals::areasFolded(['matches' => 2, 'areas' => self::areas(2, 2)]));
-        $this->assertFalse(MapTotals::areasFolded(['matches' => 40, 'areas' => self::areas(40, 31, 9)]));
+        $this->assertTrue(MapTotals::areasFolded(['areas_from' => 1, 'areas' => self::areas(...array_fill(0, 16, 1))]));
+        $this->assertTrue(MapTotals::areasFolded(['areas_from' => 3, 'areas' => self::areas(3, 3, 3, 3)]));
+        $this->assertFalse(MapTotals::areasFolded(['areas_from' => 2, 'areas' => self::areas(2, 2)]));
+        $this->assertFalse(MapTotals::areasFolded(['areas_from' => 40, 'areas' => self::areas(40, 31, 9)]));
     }
 
     public function test_a_count_every_area_shares_is_said_once(): void
