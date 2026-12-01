@@ -220,6 +220,15 @@ Only replays sent with a lobby address on a server in the moderation page's "Lob
 
 Run both commands once more after the release with player pages (#793) is live, even if you ran them before. This run records when each player's figures were last worked out, and a player page shows no date until it has been recorded.
 
+### Account numbers for replays checked before #789 (#831)
+
+Replays checked before #789 have no account numbers, so `replays:players` makes no players from them. `replays:account-numbers` reads each such replay's file again from its mirror, fills in the missing account numbers, then works out the replay's players. Run it in `/srv/www/hub.coilbox.org/current` once the release with it is live:
+
+1. `sudo -u www-data php artisan replays:account-numbers --dry-run` lists the listed replays it would read and writes nothing.
+2. `sudo -u www-data php artisan replays:account-numbers` reads them and says how many account numbers each file gave.
+
+It reads only listed replays that have a seat with no account number. A replay whose file has none (a game that does not write them) is read again on each run and changes nothing. A replay that gets numbers still makes no players until it has a lobby server, which a sender gives by sending the replay again (#832). The hub works out its players by itself when that sender's replay arrives, and the command does the same for replays that already have a server, so there is no need to run `replays:players` after it. Running the command again changes nothing.
+
 ## Milestone times from analyses kept before #805
 
 The hub keeps each team's milestone times when it keeps an analysis. Analyses kept before that need one run of `replays:milestone-times`, in `/srv/www/hub.coilbox.org/current`, once the release with it is live:
