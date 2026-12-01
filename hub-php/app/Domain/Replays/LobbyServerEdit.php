@@ -32,7 +32,7 @@ final class LobbyServerEdit
     private const GONE = 'That server is not in the list.';
 
     /**
-     * Saves every text field and whether the server is listed.
+     * Saves every text field, and whether the server is listed and its certificate self-signed.
      *
      * @param  array<string, mixed>  $input
      * @return array{ok: bool, message: string}
@@ -69,7 +69,7 @@ final class LobbyServerEdit
             return self::no(self::GONE);
         }
         DB::table('lobby_server')->where('id', $id)->update(array_map(fn ($v) => $v === '' ? null : $v, $values)
-            + ['listed' => (bool) ($input['listed'] ?? false)]);
+            + ['listed' => (bool) ($input['listed'] ?? false), 'self_signed' => (bool) ($input['self_signed'] ?? false)]);
 
         return ['ok' => true, 'message' => 'Server saved.'];
     }

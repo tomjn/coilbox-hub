@@ -99,7 +99,7 @@ class LobbyServersController extends ModerationController
         if (Access::moderatorClient() === null) {
             return $this->back(self::PAGE);
         }
-        $input = $request->only(['label', 'description', 'website', 'discord', 'protocol', 'tls', 'listed']);
+        $input = $request->only(['label', 'description', 'website', 'discord', 'protocol', 'tls', 'self_signed', 'listed']);
         $saved = LobbyServerEdit::save((int) $id, $input);
         $back = $this->onPage($saved, self::PAGE.'/'.$id);
 

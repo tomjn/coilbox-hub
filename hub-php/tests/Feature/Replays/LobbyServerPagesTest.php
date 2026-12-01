@@ -5,6 +5,8 @@ namespace Tests\Feature\Replays;
 use App\Domain\Replays\LobbyServers;
 use App\Supabase\Local\PictureFunctions;
 use App\Supabase\Local\StagedObjects;
+use Illuminate\Database\Connection;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -12,7 +14,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Tests\Feature\Moderation\ModerationTestCase;
 
-/** The public `/servers` pages and the moderators' form for them (#808). */
+/** The public `/servers` pages, the moderators' form for them (#808) and `GET /api/v1/lobby-servers` (#810). */
 class LobbyServerPagesTest extends ModerationTestCase
 {
     use RefreshDatabase;
@@ -243,6 +245,103 @@ class LobbyServerPagesTest extends ModerationTestCase
         $this->signedIn()->post($path, ['kind' => 'logo'])->assertSessionHas('lobbyServersState.ok', false);
 
         $this->assertSame(0, DB::table('staged_object')->count());
+    }
+
+    public function test_the_api_gives_each_listed_server_with_its_branding_addresses_and_games(): void
+    {
+        $bar = $this->server('Beyond All Reason', self::BAR, 'bar');
+        $this->assertNull(LobbyServers::addAddress($bar, 'alt.beyondallreason.info', 8201));
+        $this->save($bar, [
+            'description' => 'The main server.', 'website' => 'https://www.beyondallreason.info/', 'discord' => 'https://discord.gg/beyond-all-reason',
+            'protocol' => 'tasserver', 'tls' => 'stls', 'self_signed' => '1',
+        ])->assertSessionHas('lobbyServersState.ok', true);
+        foreach (['logo', 'banner'] as $kind) {
+            $this->signedIn()->post('/moderation/lobby-servers/'.$bar.'/image', ['kind' => $kind, 'image' => self::png()])
+                ->assertSessionHas('lobbyServersState.ok', true);
+        }
+        $this->replay(1, self::BAR, 'Zero-K', null);
+        $this->replay(2, self::BAR, 'Beyond All Reason', null);
+        $this->replay(3, self::BAR, 'Beyond All Reason', null);
+        $this->replay(4, self::BAR, 'Removed Game', null, 'removed');
+        DB::table('game')->insert(['id' => '00000000-0000-0000-0000-000000000001', 'shortname' => 'BYAR', 'display_name' => 'Beyond All Reason',
+            'links' => '{}', 'conquest_factions' => '[]', 'created_at' => '2026-11-30 12:00:00.000000', 'updated_at' => '2026-11-30 12:00:00.000000']);
+        $hash = DB::table('lobby_server')->where('id', $bar)->value('icon_hash');
+
+        $response = $this->getJson('/api/v1/lobby-servers')->assertOk()
+            ->assertHeader('Cache-Control', 'max-age=60, public, s-maxage=60')
+            ->assertHeader('Access-Control-Allow-Origin', '*');
+
+        $address = ['protocol' => 'tasserver', 'tls' => 'stls', 'self_signed' => true];
+        $this->assertSame([
+            'format' => 'coilbox-hub-lobby-servers',
+            'version' => 1,
+            'servers' => [[
+                'slug' => 'bar',
+                'name' => 'Beyond All Reason',
+                'description' => 'The main server.',
+                'website' => 'https://www.beyondallreason.info/',
+                'discord' => 'https://discord.gg/beyond-all-reason',
+                'page' => 'https://hub.test/servers/bar',
+                'icon' => 'https://hub.test/assets/lobby-servers/'.$bar.'/icon/'.$hash,
+                'banner' => 'https://hub.test/assets/lobby-servers/'.$bar.'/banner/'.$hash,
+                'addresses' => [
+                    ['host' => 'alt.beyondallreason.info', 'port' => 8201] + $address,
+                    ['host' => self::BAR, 'port' => 8200] + $address,
+                ],
+                'games' => [
+                    ['name' => 'Beyond All Reason', 'shortname' => 'BYAR'],
+                    ['name' => 'Zero-K', 'shortname' => null],
+                ],
+            ]],
+        ], $response->json());
+    }
+
+    public function test_the_api_gives_null_for_what_nobody_has_set(): void
+    {
+        $this->server('Spring', self::SPRING, 'spring');
+
+        $this->getJson('/api/v1/lobby-servers')->assertOk()->assertJsonPath('servers.0', [
+            'slug' => 'spring', 'name' => 'Spring', 'description' => null, 'website' => null, 'discord' => null,
+            'page' => 'https://hub.test/servers/spring', 'icon' => null, 'banner' => null,
+            'addresses' => [['host' => self::SPRING, 'port' => 8200, 'protocol' => null, 'tls' => null, 'self_signed' => false]],
+            'games' => [],
+        ]);
+    }
+
+    public function test_the_api_leaves_out_unlisted_servers_and_servers_with_no_address_name(): void
+    {
+        $bar = $this->server('Beyond All Reason', self::BAR, 'bar');
+        $this->server('Spring', self::SPRING, 'spring');
+        $this->server('Nameless', 'nameless.example', null);
+
+        $this->getJson('/api/v1/lobby-servers')->assertJsonPath('servers.*.slug', ['bar', 'spring']);
+        $this->save($bar, ['listed' => null])->assertSessionHas('lobbyServersState.ok', true);
+        $this->getJson('/api/v1/lobby-servers')->assertJsonPath('servers.*.slug', ['spring']);
+    }
+
+    public function test_the_api_answers_an_empty_list_when_no_server_is_listed(): void
+    {
+        $this->getJson('/api/v1/lobby-servers')->assertOk()->assertExactJson(['format' => 'coilbox-hub-lobby-servers', 'version' => 1, 'servers' => []]);
+        $this->options('/api/v1/lobby-servers')->assertNoContent()->assertHeader('Access-Control-Allow-Origin', '*');
+    }
+
+    public function test_the_api_says_when_the_servers_cannot_be_read(): void
+    {
+        // Not by dropping a table, which MariaDB cannot roll back after the test.
+        DB::connection()->beforeExecuting(function (string $sql, array $bindings, Connection $connection) {
+            if (str_contains($sql, 'lobby_server')) {
+                throw new QueryException((string) $connection->getName(), $sql, $bindings, new \PDOException('gone'));
+            }
+        });
+
+        $this->getJson('/api/v1/lobby-servers')->assertStatus(503)->assertHeader('Cache-Control', 'no-store, private')
+            ->assertExactJson(['error' => 'The lobby servers could not be read just now.']);
+    }
+
+    public function test_the_developers_page_describes_the_api(): void
+    {
+        $this->get('/developers')->assertOk()->assertSee('id="lobby-servers"', false)
+            ->assertSeeText('GET /api/v1/lobby-servers')->assertSeeText('coilbox-hub-lobby-servers')->assertSeeText('servers[].addresses[].self_signed');
     }
 
     public function test_a_stranger_cannot_see_or_change_a_server_s_fields(): void
