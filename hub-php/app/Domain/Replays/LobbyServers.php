@@ -83,6 +83,23 @@ final class LobbyServers
             ->first(['s.id', 's.label']);
     }
 
+    /**
+     * The address of the server a listed replay was played on, as Coilbox opens
+     * it at `/players/lookup`. Null for a replay that is not listed, or whose
+     * address no server in the list holds, as {@see of} says. A guess from the
+     * replay's game counts, as it does for the replay's page and players.
+     *
+     * @return array{host: string, port: int}|null
+     */
+    public static function addressOf(string $gameId): ?array
+    {
+        $row = DB::table('replay')->where('replay.game_id', $gameId)->where('replay.state', 'listed')
+            ->join('lobby_server_address as a', fn ($j) => $j->on('a.host', '=', 'replay.lobby_host')->on('a.port', '=', 'replay.lobby_port'))
+            ->first(['a.host', 'a.port']);
+
+        return $row === null ? null : ['host' => (string) $row->host, 'port' => (int) $row->port];
+    }
+
     /** The server with this address name, or null when no server has it. */
     public static function named(string $slug): ?object
     {

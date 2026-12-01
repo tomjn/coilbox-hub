@@ -141,7 +141,7 @@ class ReplayUploadTest extends ModerationTestCase
         $this->report([self::SHA])->assertOk();
 
         $this->send('bob', ['sha256' => str_repeat('b', 64)])->assertOk()
-            ->assertExactJson(['replay' => ['game_id' => self::GAME_ID, 'state' => 'checking', 'url' => null]]);
+            ->assertExactJson(['replay' => ['game_id' => self::GAME_ID, 'state' => 'checking', 'url' => null, 'lobby' => null]]);
 
         $this->assertSame(1, DB::table('replay')->count());
         $this->assertSame(self::SHA, DB::table('replay')->value('sha256'));
@@ -351,7 +351,7 @@ class ReplayUploadTest extends ModerationTestCase
     /** @return array<string, mixed> */
     private static function answer(string $state, array $over = []): array
     {
-        return ['replay' => $over + ['game_id' => self::GAME_ID, 'state' => $state, 'url' => null, 'reserved_until' => null, 'refusal' => null]];
+        return ['replay' => $over + ['game_id' => self::GAME_ID, 'state' => $state, 'url' => null, 'reserved_until' => null, 'refusal' => null, 'lobby' => null]];
     }
 
     public function test_status_says_a_reserved_replay_is_uploading_without_renewing_it(): void
