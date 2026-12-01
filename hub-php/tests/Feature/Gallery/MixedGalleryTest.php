@@ -271,4 +271,13 @@ class MixedGalleryTest extends ModerationTestCase
             ->assertDontSee('absolute right-2 top-2', false);
         $this->get('/gallery')->assertOk()->assertSee('absolute right-2 top-2', false);
     }
+
+    public function test_a_challenge_gallery_names_each_mode_without_a_link_that_cannot_filter_by_it(): void
+    {
+        $this->item('Galaxy run', '2026-11-01 10:00:00.000000', ['kind' => 'challenge', 'mode' => 'conquest']);
+
+        $this->get('/gallery?kind=challenge')->assertOk()
+            ->assertSee('Conquest challenge</span>', false)
+            ->assertDontSee('class="absolute right-2 top-2 flex items-center gap-1.5 rounded border border-neutral-700 bg-black/80 px-2 py-1 text-sm text-neutral-200 transition-colors', false);
+    }
 }
