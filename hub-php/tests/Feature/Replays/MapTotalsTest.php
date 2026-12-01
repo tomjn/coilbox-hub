@@ -218,7 +218,6 @@ class MapTotalsTest extends ModerationTestCase
             ->assertSee('Order density (2 replays)')
             ->assertSee('Deaths (1 replay)')
             ->assertSee('Damage dealt (1 replay)')
-            ->assertDontSee('No data')
             ->assertSee('/map/tumult/heat.png?v=', false)
             ->assertSee('from 2 replays')
             ->assertSee('Won 1 of 1, and 1 with no result')
@@ -228,6 +227,8 @@ class MapTotalsTest extends ModerationTestCase
             ->assertDontSee('>From</th>', false)
             ->assertDontSee('This match set no start boxes.');
         $this->assertMatchesRegularExpression('#<h3[^>]*>Start areas</h3>\s*<details class="group[^"]*"\s+open\s*>#', $this->get('/map/tumult')->getContent());
+        // The milestone times after them have no catalogue game here, so only they say No data.
+        $this->assertStringNotContainsString('No data', strstr($this->get('/map/tumult')->getContent(), 'When milestones are reached', true));
         $this->get('/map/tumult?heat=deaths')->assertOk()
             ->assertSee('/map/tumult/heat.png?layer=deaths&amp;v=', false)
             ->assertSee('Where units died')

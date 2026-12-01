@@ -81,6 +81,7 @@ final class ReplayModeration
             if (! ReplayListing::remove($gameId, $reason)) {
                 return false;
             }
+            DB::table('replay_unit_first')->where('game_id', $gameId)->delete();
             DB::table('replay_analysis')->where('game_id', $gameId)->delete();
             DB::table('replay_analysis_submission')->where('game_id', $gameId)->delete();
             DB::table('replay_chat')->where('game_id', $gameId)->delete();

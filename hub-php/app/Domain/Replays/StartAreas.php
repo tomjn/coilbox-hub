@@ -50,6 +50,30 @@ final class StartAreas
     }
 
     /**
+     * The number of the area each start falls in, by its key in `$starts`,
+     * numbered as {@see of} numbers them. For narrowing figures to one area.
+     *
+     * @param  array<array-key, array{game_id: string, x: float, z: float, won: ?bool}>  $starts
+     * @param  list<array{x: int|float, z: int|float}>  $declared
+     * @return array<array-key, int>
+     */
+    public static function numbers(array $starts, array $declared, int|float $width, int|float $height): array
+    {
+        $keyed = [];
+        foreach ($starts as $key => $start) {
+            $keyed[] = ['key' => $key] + $start;
+        }
+        $out = [];
+        foreach (self::grouped($keyed, $declared, $width, $height) as $area) {
+            foreach ($area['members'] as $member) {
+                $out[$member['key']] = $area['number'];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
      * Every area with the starts in it, most taken first.
      *
      * @return list<array{number: int, declared: bool, x: float, z: float, members: list<array<string, mixed>>}>
