@@ -66,7 +66,7 @@
                 <input type="hidden" name="kind" value="card">
                 <input type="hidden" name="note" value="">
                 <label for="widget-image-file" class="text-sm text-neutral-400">Image file</label>
-                <input id="widget-image-file" type="file" name="image" accept="image/png,image/webp,image/jpeg" required class="max-w-full text-sm text-neutral-300 file:mr-3 file:cursor-pointer file:rounded-md file:border file:border-solid file:border-neutral-700 file:bg-transparent file:px-4 file:py-2 file:text-sm file:text-neutral-300 file:transition-colors hover:file:border-neutral-500 hover:file:text-white">
+                <input id="widget-image-file" type="file" name="image" accept="image/png,image/webp,image/jpeg" required class="{{ App\Support\Ui::FILE }}">
                 <p role="alert" class="hidden text-sm text-red-400" data-refusal></p>
                 <div class="flex flex-wrap items-center gap-3">
                     <button type="submit" class="{{ Ui::button() }}" data-label="{{ $widget['image_url'] === null ? 'Upload image' : 'Replace image' }}">{{ $widget['image_url'] === null ? 'Upload image' : 'Replace image' }}</button>
@@ -82,5 +82,5 @@
     </div>
 </main>
 @vite('resources/js/games/edit.ts')
-@include('publish.busy-script')
+<x-ui.busy-submit />
 @endsection

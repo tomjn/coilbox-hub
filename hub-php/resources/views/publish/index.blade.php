@@ -72,7 +72,7 @@
                              into the box keeps one validation path on the server. --}}
                         <div class="flex flex-col gap-1.5 pt-1">
                             <label for="code-file" class="text-sm text-neutral-300">Or choose a file Coilbox exported</label>
-                            <input id="code-file" type="file" accept="application/json,.json" class="text-sm text-neutral-400 file:mr-3 file:cursor-pointer file:rounded-md file:border file:border-neutral-700 file:bg-transparent file:px-4 file:py-2 file:text-sm file:text-neutral-300 hover:file:border-neutral-500 hover:file:text-white" data-publish-file>
+                            <input id="code-file" type="file" accept="application/json,.json" class="{{ App\Support\Ui::FILE }}" data-publish-file>
                             <p class="text-sm text-neutral-400" aria-live="polite" data-publish-file-status></p>
                         </div>
                     </div>
@@ -106,6 +106,7 @@
         @endif
     </div>
 </main>
+<x-ui.busy-submit />
 @endsection
 
 @push('scripts')
@@ -144,5 +145,4 @@
 
         document.querySelector('[data-error-summary], [data-focus-on-load]')?.focus();
     </script>
-    @include('publish.busy-script')
 @endpush

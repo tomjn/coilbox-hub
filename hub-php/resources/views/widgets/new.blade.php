@@ -88,5 +88,5 @@
         @endif
     </div>
 </main>
-@include('publish.busy-script')
+<x-ui.busy-submit />
 @endsection

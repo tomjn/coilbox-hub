@@ -25,6 +25,9 @@ final class Ui
     /** A text field. The border is neutral-500 so its edge has 3:1 contrast with the page. The focus ring comes from app.css. */
     public const FIELD = 'w-full rounded-md border border-neutral-500 bg-card px-3 py-2 text-sm text-neutral-100 placeholder:text-neutral-400 hover:border-neutral-400';
 
+    /** A file input. Its "Choose file" button looks like a ghost button, and the file name sits beside it. */
+    public const FILE = 'min-w-0 max-w-full text-sm text-neutral-300 file:mr-3 file:cursor-pointer file:rounded-md file:border file:border-solid file:border-neutral-700 file:bg-transparent file:px-4 file:py-2 file:text-sm file:text-neutral-300 file:transition-colors hover:file:border-neutral-500 hover:file:text-white';
+
     /** Page widths. Forms, reading pages such as an item or a game, and wide pages such as lists and a replay. */
     public const PAGE_FORM = 'mx-auto w-full max-w-2xl px-6';
 
