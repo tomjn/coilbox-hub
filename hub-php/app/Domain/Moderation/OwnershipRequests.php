@@ -234,7 +234,8 @@ final class OwnershipRequests
             $href = $r['slug'] !== null ? Players::href($r['slug'], $r['account_id']) : '/moderation/lobby-servers/'.$r['server_id'];
 
             return self::row('player', $r, 'Player page: '.$who, $href, $r['holder_user_id'])
-                + ['replaces' => $r['holder_user_id'] !== null && $r['holder_user_id'] !== $r['user_id']];
+                + ['owner_user_id' => $r['holder_user_id'], 'asker_user_id' => $r['user_id'],
+                    'replaces' => $r['holder_user_id'] !== null && $r['holder_user_id'] !== $r['user_id']];
         }, PlayerClaims::requests($state));
     }
 
