@@ -7,6 +7,7 @@ use App\Domain\Moderation\Access;
 use App\Domain\Moderation\GameDecisions;
 use App\Domain\Moderation\MapModeration;
 use App\Domain\Moderation\Queue;
+use App\Domain\Moderation\Waiting;
 use App\Supabase\Supabase;
 use App\Supabase\SupabaseException;
 use App\Support\HubCache;
@@ -69,16 +70,17 @@ class MapsController extends ModerationController
     {
         $id = (string) $request->input('map', '');
         if (Access::moderatorClient() === null || ! Queue::isUuid($id)) {
-            return $this->back('/moderation/maps');
+            return $this->back('/moderation/maps')->with('mapsState', ['ok' => false, 'message' => 'The map was not forgotten. Reload the page and try again.']);
         }
         $cleared = MapModeration::clearFacts(Supabase::admin(), $id);
         // A map whose facts are gone has no page and leaves the listing.
         HubCache::invalidate([HubCache::MAPS]);
+        Waiting::forget();
         $name = trim((string) $request->input('name', '')) ?: 'the map';
 
         return $this->back('/moderation/maps')->with('mapsState', $cleared
             ? ['ok' => true, 'message' => "Forgot what the hub held about {$name}. It comes back when a client reports it again."]
-            : ['ok' => false, 'message' => "The hub still holds what it had about {$name}. Nobody may disagree about it any more, or the hub could not save it."]);
+            : ['ok' => false, 'message' => "The hub still holds what it had about {$name}. Either nobody disagrees with it now, or the hub could not save the change."]);
     }
 
     /** The whole field is the answer, so deleting a word takes the tag off. */
@@ -87,14 +89,14 @@ class MapsController extends ModerationController
         $id = (string) $request->input('map', '');
         $slug = (string) $request->input('slug', '');
         if (Access::moderatorClient() === null || ! Queue::isUuid($id)) {
-            return $this->back('/moderation/maps/'.rawurlencode($slug));
+            return $this->back('/moderation/maps/'.rawurlencode($slug))->with('tagsState', ['ok' => false, 'message' => 'The tags were not saved. Reload the page and try again.']);
         }
         $tags = MapModeration::parseCuratedTags((string) $request->input('tags', ''));
         $saved = MapModeration::setCuratedTags(Supabase::admin(), $id, $tags);
         HubCache::invalidate([HubCache::map($slug), HubCache::MAPS]);
 
         return $this->back('/moderation/maps/'.rawurlencode($slug))->with('tagsState', match (true) {
-            ! $saved => ['ok' => false, 'message' => 'The tags were not saved. Try again in a few minutes.'],
+            ! $saved => ['ok' => false, 'message' => 'The tags were not saved. The map may have left the catalog, or the hub could not save them.'],
             $tags === [] => ['ok' => true, 'message' => 'Saved. The map has no tags of its own now.'],
             default => ['ok' => true, 'message' => 'Saved: '.implode(', ', $tags).'.'],
         });

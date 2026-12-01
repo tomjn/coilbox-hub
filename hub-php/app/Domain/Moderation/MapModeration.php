@@ -150,12 +150,11 @@ final class MapModeration
     public static function setCuratedTags(Client $admin, string $mapId, array $tags): bool
     {
         try {
-            $admin->from('map')->update(['curated_tags' => $tags])->eq('id', $mapId)->execute();
+            // Only true when a map row took the tags, so a map that has gone is not reported as saved.
+            return $admin->from('map')->update(['curated_tags' => $tags])->eq('id', $mapId)->select('id')->get() !== [];
         } catch (SupabaseException) {
             return false;
         }
-
-        return true;
     }
 
     /**
