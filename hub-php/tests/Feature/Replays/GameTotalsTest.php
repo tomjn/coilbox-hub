@@ -360,11 +360,12 @@ class GameTotalsTest extends ModerationTestCase
     {
         $this->uploaded(self::BAR, 'bar-tangerine', self::summary('bar-tangerine'), 'Charlson');
         $this->check(self::BAR);
-        $game = DB::table('replay')->where('game_id', self::BAR)->value('game');
-        $this->assertTrue(GameTotals::page($game)['records_awards']);
+        // The same match with no awards recorded.
+        DB::table('replay')->where('game_id', self::BAR)->update(['extra' => '{}']);
+        GameTotals::refresh(self::BAR);
+        $this->game(DB::table('replay')->where('game_id', self::BAR)->value('game'));
 
-        $this->listed();
-        $this->assertFalse($this->page()['records_awards']);
+        $this->get('/games/sf')->assertOk()->assertSeeInOrder(['Awards by faction', 'No data', 'Only awards the game recorded count.']);
     }
 
     public function test_the_figures_say_when_they_were_last_worked_out(): void

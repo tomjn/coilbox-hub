@@ -266,6 +266,17 @@ class MapTotalsTest extends ModerationTestCase
         $this->get('/map/tumult')->assertOk()->assertSeeInOrder(['Start areas', 'No data']);
     }
 
+    public function test_each_start_area_says_its_replays_unless_every_replay_had_it(): void
+    {
+        $this->listed();
+        $this->second();
+        // Two areas, each started in by one replay of the two.
+        DB::table('replay_map_share')->where('game_id', self::SF)->update(['starts' => '[[1000,1000,true]]']);
+        DB::table('replay_map_share')->where('game_id', self::SECOND)->update(['starts' => '[[6000,6000,false]]']);
+
+        $this->get('/map/tumult')->assertOk()->assertSee('>From</th>', false)->assertSeeInOrder(['Start areas', '1 replay', '1 replay', 'From 2 replays.']);
+    }
+
     public function test_the_figures_say_when_they_were_last_worked_out(): void
     {
         $this->travelTo('2026-11-20 10:00:00');

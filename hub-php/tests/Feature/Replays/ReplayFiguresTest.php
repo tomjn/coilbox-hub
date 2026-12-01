@@ -52,6 +52,7 @@ class ReplayFiguresTest extends TestCase
 
         $this->assertStringContainsString('Figures last worked out <time datetime="2026-11-28T09:30:00Z"', $html);
         $this->assertStringContainsString('>28 Nov 2026</time>.', $html);
+        $this->assertStringContainsString('title="28 Nov 2026, 09:30 UTC"', $html);
         $this->assertSame('', trim(Blade::render('<x-replays.worked-out :at="null"/>')));
     }
 }

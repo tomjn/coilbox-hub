@@ -33,7 +33,8 @@
 
 <x-replays.figures title="Start areas" :games="$totals['areas'] === [] ? 0 : $totals['areas_from']">
     @php
-        $shared = MapTotals::sharedAreaReplays($totals['areas']);
+        // The From column goes only when the line under the table says every area's count.
+        $everyReplay = MapTotals::sharedAreaReplays($totals['areas']) === $totals['areas_from'];
         $areaCount = count($totals['areas']);
     @endphp
     <details class="group flex flex-col gap-2" @if (! MapTotals::areasFolded($totals)) open @endif>
@@ -49,7 +50,7 @@
                     <tr class="border-b border-neutral-800">
                         <th scope="col" class="py-2 pr-4 font-normal">Area</th>
                         <th scope="col" class="py-2 pr-4 font-normal">Result</th>
-                        @if ($shared === null)
+                        @if (! $everyReplay)
                             <th scope="col" class="py-2 text-right font-normal">From</th>
                         @endif
                     </tr>
@@ -59,7 +60,7 @@
                         <tr class="border-b border-neutral-900">
                             <th scope="row" class="py-2 pr-4 font-normal text-neutral-100">{{ $area['number'] }}@if ($area['declared']) <span class="text-neutral-400">(map position)</span>@endif</th>
                             <td class="py-2 pr-4 text-neutral-100">{{ ucfirst(MapTotals::record($area)) }}</td>
-                            @if ($shared === null)
+                            @if (! $everyReplay)
                                 <td class="py-2 text-right whitespace-nowrap text-neutral-400">{{ Figures::replays($area['replays']) }}</td>
                             @endif
                         </tr>
