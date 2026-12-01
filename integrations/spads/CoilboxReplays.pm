@@ -52,25 +52,25 @@ sub onGameEnd {
     slog('No replay file for the match that just ended, nothing to send', 2);
     return;
   }
-  $self->sendReplay($file);
+  # The hub tells players apart by lobby server, and only the sender knows which one hosted the match.
+  # Read now, so a retry later still names the server the match was played on.
+  my $spads = getSpadsConf();
+  $self->sendReplay($file, { lobbyHost => $spads->{lobbyHost}, lobbyPort => $spads->{lobbyPort} });
 }
 
 # Runs the upload in a forked process, so the autohost carries on meanwhile.
 sub sendReplay {
-  my ($self, $file) = @_;
-  my %conf = %{getPluginConf()};
-  # The hub tells players apart by lobby server, and only the sender knows which one hosted the match.
-  my $spads = getSpadsConf();
-  @conf{qw(lobbyHost lobbyPort)} = @{$spads}{qw(lobbyHost lobbyPort)};
+  my ($self, $file, $lobby) = @_;
+  my %conf = (%{getPluginConf()}, %$lobby);
   my $result = forkCall(
     sub { return uploadReplay(\%conf, $file) },
-    sub { $self->finished($file, @_) },
+    sub { $self->finished($file, $lobby, @_) },
   );
   slog("Could not start sending $file", 2) unless $result;
 }
 
 sub finished {
-  my ($self, $file, $outcome) = @_;
+  my ($self, $file, $lobby, $outcome) = @_;
   if (ref $outcome ne 'HASH') {
     slog("Sending $file stopped without an answer", 2);
     return;
@@ -85,7 +85,7 @@ sub finished {
     $self->{timers}{$name} = 1;
     addTimer($name, $delay, 0, sub {
       delete $self->{timers}{$name};
-      $self->sendReplay($file);
+      $self->sendReplay($file, $lobby);
     });
     slog("$file: asking the hub again in $delay seconds", 3);
   }
@@ -108,7 +108,8 @@ sub uploadReplay {
   $hub =~ s{/+$}{};
   my %request = (game_id => $gameId, sha256 => Digest::SHA::sha256_hex($bytes), size => length $bytes);
   # The hub takes both or neither.
-  if (($conf->{lobbyHost} // '') ne '' && ($conf->{lobbyPort} // '') =~ /^\d+$/) {
+  my $port = $conf->{lobbyPort} // '';
+  if (($conf->{lobbyHost} // '') ne '' && $port =~ /^\d{1,5}$/ && $port >= 1 && $port <= 65535) {
     @request{qw(lobby_host lobby_port)} = ($conf->{lobbyHost}, $conf->{lobbyPort} + 0);
   }
   my $start = $http->post("$hub/api/v1/replays/uploads", {

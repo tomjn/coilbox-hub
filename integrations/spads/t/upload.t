@@ -78,7 +78,7 @@ subtest 'the lobby server is sent with the match' => sub {
 };
 
 subtest 'a lobby server without a host or a port number is left out' => sub {
-  for my $lobby ([undef, undef], ['', '8200'], ['server4.beyondallreason.info', ''], ['server4.beyondallreason.info', 'x']) {
+  for my $lobby ([undef, undef], ['', '8200'], ['server4.beyondallreason.info', ''], ['server4.beyondallreason.info', 'x'], ['server4.beyondallreason.info', '0'], ['server4.beyondallreason.info', '65536']) {
     my $http = FakeHttp->new(sub {
       is_deeply([sort keys %{$json->decode($_[0]{content})}], [qw(game_id sha256 size)]);
       return (200, { replay => { game_id => $gameId, state => 'listed' } });
@@ -87,19 +87,25 @@ subtest 'a lobby server without a host or a port number is left out' => sub {
   }
 };
 
-subtest 'the lobby server comes from the SPADS settings' => sub {
+subtest 'the lobby server comes from the SPADS settings when the match ends, and a retry keeps it' => sub {
   %SpadsPluginApi::spadsConf = (lobbyHost => 'server5.beyondallreason.info', lobbyPort => '8200');
   @SpadsPluginApi::forked = ();
-  my $seen;
+  my @seen;
   {
     no warnings 'redefine';
-    local *CoilboxReplays::uploadReplay = sub { $seen = $_[0]; return { ok => 1, message => 'stub' } };
-    bless({ timers => {} }, 'CoilboxReplays')->sendReplay($fixture);
-    $SpadsPluginApi::forked[0][0]->();
+    local *CoilboxReplays::uploadReplay = sub { push @seen, $_[0]; return { ok => 1, message => 'stub', gameId => $gameId, retryAt => time } };
+    my $plugin = bless({ timers => {} }, 'CoilboxReplays');
+    $plugin->onGameEnd({ demoFile => $fixture });
+    my ($run, $done) = @{$SpadsPluginApi::forked[0]};
+    $done->($run->());
+    %SpadsPluginApi::spadsConf = (lobbyHost => 'elsewhere.test', lobbyPort => '9000');
+    $SpadsPluginApi::timers[-1][3]->();
+    $SpadsPluginApi::forked[1][0]->();
   }
-  is($seen->{lobbyHost}, 'server5.beyondallreason.info');
-  is($seen->{lobbyPort}, '8200');
-  is($seen->{autohostKey}, 'cbah_test', 'the plugin settings are still there');
+  is($seen[0]{lobbyHost}, 'server5.beyondallreason.info');
+  is($seen[0]{lobbyPort}, '8200');
+  is($seen[0]{autohostKey}, 'cbah_test', 'the plugin settings are still there');
+  is($seen[1]{lobbyHost}, 'server5.beyondallreason.info', 'the retry names the same server');
 };
 
 subtest 'an upload resumes from what the mirror holds' => sub {
