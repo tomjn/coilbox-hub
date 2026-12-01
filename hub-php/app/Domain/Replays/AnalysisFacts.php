@@ -83,7 +83,7 @@ final class AnalysisFacts
     /**
      * When an ally first shared metal or energy with each team, in game
      * seconds from the start. The line's frame is when the share was
-     * asked for. Teams never sent any are left out. The line is tomjn/coilbox#5585.
+     * asked for. Teams never given a share are left out. The issue for the line is tomjn/coilbox#5585.
      *
      * @param  list<array<string, mixed>>  $lines
      * @param  array<int, int>  $allies
