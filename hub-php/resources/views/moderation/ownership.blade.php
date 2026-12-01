@@ -15,6 +15,7 @@
         'author' => 'Covers every map credited to this author, now and later.',
         'widget' => 'The owner edits the listing and adds an image.',
         'server' => 'The owner edits the name, description, links, icon and banner, and whether it is listed. Addresses, protocol and TLS stay with moderators.',
+        'player' => 'Coilbox says the asker signs in as this account, which the hub cannot check. The claimant can hide the page or their old names. A moderator removes a claim from the player page.',
     ];
     $none = [
         'open' => 'Nobody is asking right now.',
@@ -27,7 +28,7 @@
 <main id="main-content" tabindex="-1" class="relative flex-1">
     <x-moderation.nav current="ownership" />
     <div class="relative z-10 {{ Ui::PAGE_READING }} flex flex-col gap-6 py-12">
-        <x-ui.page-header title="Ownership requests">People asking to own a game, a map, every map by an author, a widget listing, or a lobby server's page.</x-ui.page-header>
+        <x-ui.page-header title="Ownership requests">People asking to own a game, a map, every map by an author, a widget listing or a lobby server's page, and claims on player pages from Coilbox.</x-ui.page-header>
 
         <nav aria-label="Filter requests" class="flex flex-col gap-3 border-b border-neutral-900 pb-6">
             <div class="flex flex-wrap items-baseline gap-2">
@@ -57,7 +58,8 @@
         @else
             <ul class="flex flex-col gap-4">
                 @foreach ($rows as $request)
-                    @php $replaces = $request['owner'] !== null && $request['owner'] !== $request['requested_by_name']; @endphp
+                    {{-- A kind that compares account ids says so in `replaces`. The others still compare names (#829). --}}
+                    @php $replaces = $request['replaces'] ?? ($request['owner'] !== null && $request['owner'] !== $request['requested_by_name']); @endphp
                     <li class="{{ Ui::CARD }} flex flex-col gap-3">
                         <div class="flex flex-col gap-1">
                             <a href="{{ $request['href'] }}" class="min-w-0 break-words text-lg font-medium text-neutral-100 underline-offset-4 hover:underline active:underline">{{ $request['what'] }}</a>

@@ -42,6 +42,7 @@ class OwnershipTest extends ModerationTestCase
         'author' => 'Every map by beherith',
         'widget' => 'Widget: Unit stats',
         'server' => 'Lobby server: Beyond All Reason',
+        'player' => 'Player page: account 4001 on Beyond All Reason',
     ];
 
     private int $server;
@@ -92,7 +93,7 @@ class OwnershipTest extends ModerationTestCase
             'factors' => [], 'email' => 'x@example.test', 'user_metadata' => [],
         ])]);
 
-        // One open request of each kind, a day apart, so the newest is the lobby server's.
+        // One open request of each kind, a day apart, so the newest is the player claim's.
         $request = fn (string $state, string $day, string $note) => [
             'requested_by' => self::ASKER, 'requested_by_name' => 'Asker', 'note' => $note, 'state' => $state, 'created_at' => "2026-11-{$day} 10:00:00.000000",
         ];
@@ -103,6 +104,13 @@ class OwnershipTest extends ModerationTestCase
             'widget' => DB::table('widget_ownership_request')->insertGetId(['widget_id' => self::WIDGET] + $request('open', '13', 'I wrote it')),
             'server' => DB::table('lobby_server_ownership_request')->insertGetId(['lobby_server_id' => $this->server] + $request('open', '14', 'I run the server')),
         ];
+        // A player claim has no note. The owner's claim stands, and the asker's waits on it.
+        $claim = fn (string $userId, string $name, string $state, string $day) => [
+            'lobby_server_id' => $this->server, 'account_id' => 4001, 'user_id' => $userId, 'requested_by_name' => $name,
+            'state' => $state, 'created_at' => "2026-11-{$day} 10:00:00.000000",
+        ];
+        DB::table('player_claim')->insert($claim(self::OWNER, 'Old Owner', 'approved', '01'));
+        $this->ids['player'] = DB::table('player_claim')->insertGetId($claim(self::ASKER, 'Asker', 'open', '15'));
     }
 
     /** Signed in as this account. The token is the account id, which the fake above answers with. */
@@ -127,12 +135,13 @@ class OwnershipTest extends ModerationTestCase
             'author' => DB::table('author_owner')->where('key', 'beherith')->value('user_id'),
             'widget' => DB::table('widget')->where('id', self::WIDGET)->value('owner_user_id'),
             'server' => DB::table('lobby_server')->where('id', $this->server)->value('owner_user_id'),
+            'player' => DB::table('player_claim')->where('state', 'approved')->value('user_id'),
         };
     }
 
     private function state(string $kind): string
     {
-        $table = ['game' => 'game_ownership_request', 'map' => 'map_ownership_request', 'author' => 'map_ownership_request', 'widget' => 'widget_ownership_request', 'server' => 'lobby_server_ownership_request'][$kind];
+        $table = ['game' => 'game_ownership_request', 'map' => 'map_ownership_request', 'author' => 'map_ownership_request', 'widget' => 'widget_ownership_request', 'server' => 'lobby_server_ownership_request', 'player' => 'player_claim'][$kind];
 
         return (string) DB::table($table)->where('id', $this->ids[$kind])->value('state');
     }
@@ -238,7 +247,7 @@ class OwnershipTest extends ModerationTestCase
     {
         $html = $this->as(self::MODERATOR)->get('/moderation/ownership?kind=game')->assertOk()->getContent();
 
-        $this->assertMatchesRegularExpression('#>All <span[^>]*>5</span></a>#', $html);
+        $this->assertMatchesRegularExpression('#>All <span[^>]*>6</span></a>#', $html);
         foreach (OwnershipRequests::KINDS as $label) {
             $this->assertMatchesRegularExpression('#>'.$label.' <span[^>]*>1</span></a>#', $html);
         }

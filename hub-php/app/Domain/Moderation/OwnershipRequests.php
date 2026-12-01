@@ -3,6 +3,8 @@
 namespace App\Domain\Moderation;
 
 use App\Domain\Replays\LobbyServerOwnership;
+use App\Domain\Replays\PlayerClaims;
+use App\Domain\Replays\Players;
 use App\Domain\Widgets\WidgetOwnership;
 use App\Domain\Widgets\Widgets;
 use App\Supabase\Client;
@@ -21,7 +23,8 @@ use Illuminate\Support\Facades\DB;
  * {@see MapOwnership::decideRequest()}, widgets in
  * `widget_ownership_request` through {@see WidgetOwnership::decide()}, and
  * lobby servers in `lobby_server_ownership_request` through
- * {@see LobbyServerOwnership::decide()}.
+ * {@see LobbyServerOwnership::decide()}, and claims on player pages in
+ * `player_claim` through {@see PlayerClaims::decide()}.
  */
 final class OwnershipRequests
 {
@@ -34,6 +37,7 @@ final class OwnershipRequests
         'author' => 'Authors',
         'widget' => 'Widgets',
         'server' => 'Lobby servers',
+        'player' => 'Player pages',
     ];
 
     /** The states, with open first because it is the default. */
@@ -94,6 +98,7 @@ final class OwnershipRequests
                     'author' => self::authors($supabase, $admin, $state),
                     'widget' => self::widgets($state),
                     'server' => self::servers($state),
+                    'player' => self::players($state),
                 });
             } catch (SupabaseException|QueryException) {
                 $failed[] = $each;
@@ -121,6 +126,7 @@ final class OwnershipRequests
             'map', 'author' => MapOwnership::decideRequest($session, $admin, $userId, $id, $approve),
             'widget' => self::always(fn () => Access::isModerator($session) && WidgetOwnership::decide($userId, (int) $id, $approve)),
             'server' => self::always(fn () => Access::isModerator($session) && LobbyServerOwnership::decide($userId, (int) $id, $approve)),
+            'player' => self::always(fn () => Access::isModerator($session) && PlayerClaims::decide($userId, (int) $id, $approve)),
         };
     }
 
@@ -141,6 +147,7 @@ final class OwnershipRequests
                 'map', 'author' => $admin->from('map_ownership_request')->select('state')->eq('id', (int) $id)->maybeSingle()['state'] ?? null,
                 'widget' => DB::table('widget_ownership_request')->where('id', (int) $id)->value('state'),
                 'server' => DB::table('lobby_server_ownership_request')->where('id', (int) $id)->value('state'),
+                'player' => DB::table('player_claim')->where('id', (int) $id)->value('state'),
                 default => 'missing',
             };
         } catch (SupabaseException|QueryException) {
@@ -211,6 +218,24 @@ final class OwnershipRequests
         return array_map(fn (array $r) => self::row('server', $r, 'Lobby server: '.$r['label'],
             $r['slug'] !== null ? '/servers/'.rawurlencode($r['slug']) : '/moderation/lobby-servers/'.$r['server_id'], $r['owner_user_id']),
             LobbyServerOwnership::requests($state));
+    }
+
+    /**
+     * Claims on player pages from Coilbox (#797). The first claim on an
+     * account is approved at once, so `approved` lists every claim that
+     * stands. `replaces` compares account ids, not names.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function players(string $state): array
+    {
+        return array_map(function (array $r) {
+            $who = ($r['name'] ?? 'account '.$r['account_id']).' on '.$r['label'];
+            $href = $r['slug'] !== null ? Players::href($r['slug'], $r['account_id']) : '/moderation/lobby-servers/'.$r['server_id'];
+
+            return self::row('player', $r, 'Player page: '.$who, $href, $r['holder_user_id'])
+                + ['replaces' => $r['holder_user_id'] !== null && $r['holder_user_id'] !== $r['user_id']];
+        }, PlayerClaims::requests($state));
     }
 
     /** @param array<string, mixed> $r */

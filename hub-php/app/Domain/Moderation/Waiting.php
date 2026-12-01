@@ -4,6 +4,7 @@ namespace App\Domain\Moderation;
 
 use App\Domain\Mirrors\MirrorRequests;
 use App\Domain\Replays\LobbyServerOwnership;
+use App\Domain\Replays\PlayerClaims;
 use App\Domain\Widgets\WidgetOwnership;
 use App\Supabase\Client;
 use App\Supabase\Supabase;
@@ -71,6 +72,7 @@ final class Waiting
                 $head($moderator, 'map_ownership_request', fn ($q) => $q->eq('state', 'open')),
                 count(WidgetOwnership::requests('open')),
                 count(LobbyServerOwnership::requests('open')),
+                PlayerClaims::waiting(),
             ]),
             // One card per map on the maps page, read as that page reads them.
             'maps' => fn () => count(array_unique(array_column(
