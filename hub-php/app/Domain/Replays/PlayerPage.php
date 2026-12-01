@@ -154,8 +154,8 @@ final class PlayerPage
 
     /**
      * Each map with its record and the start areas the player started in, which
-     * are numbered as on the map's page. `areas` is null for a map the
-     * catalogue does not publish, whose size and positions the hub cannot say.
+     * are numbered as on the map's page. `areas` is null when the hub cannot
+     * read the map's size and positions from its catalogue.
      *
      * @param  Collection<string, Collection<int, object>>  $maps
      * @return list<array<string, mixed>>

@@ -30,7 +30,7 @@ final class Players
             // Locked first, so two changes to one replay cannot both add it.
             $replay = DB::table('replay')->where('game_id', $gameId)->lockForUpdate()->first();
             $old = DB::table('player_replay as r')->join('player as p', 'p.id', '=', 'r.player_id')->where('r.game_id', $gameId)
-                ->get(['p.lobby_server_id', 'p.account_id']);
+                ->orderBy('r.number')->get(['p.lobby_server_id', 'p.account_id', 'r.number', 'r.name', 'r.played_at']);
             DB::table('player_replay')->where('game_id', $gameId)->delete();
 
             $server = $replay?->state === 'listed' ? LobbyServers::of($gameId) : null;
@@ -39,12 +39,14 @@ final class Players
             $seats = $server === null ? collect() : DB::table('replay_player')->where('game_id', $gameId)->where('kind', 'player')
                 ->whereNotNull('account_id')->orderBy('number')->get(['number', 'name', 'account_id']);
 
-            $keys = [];
+            $keys = $before = $after = [];
             foreach ($old as $p) {
                 $keys[$p->lobby_server_id.':'.$p->account_id] = [(int) $p->lobby_server_id, (int) $p->account_id];
+                $before[$p->lobby_server_id.':'.$p->account_id][] = [(int) $p->number, (string) $p->name, substr((string) $p->played_at, 0, 19)];
             }
             foreach ($seats as $seat) {
                 $keys[$server->id.':'.$seat->account_id] = [(int) $server->id, (int) $seat->account_id];
+                $after[$server->id.':'.$seat->account_id][] = [(int) $seat->number, (string) $seat->name, $playedAt];
             }
             if ($keys === []) {
                 return;
@@ -77,10 +79,11 @@ final class Players
             // In the order of the keys, for the same reason as the upsert.
             $left = DB::table('player')->whereIn('id', array_values($ids))->pluck('id')->flip();
             foreach ($keys as [$serverId, $accountId]) {
-                if (isset($left[$ids[$serverId.':'.$accountId]])) {
-                    Figures::stamp(self::FIGURES, $serverId.':'.$accountId);
-                } else {
-                    DB::table('replay_figures_time')->where('kind', self::FIGURES)->where('name', $serverId.':'.$accountId)->delete();
+                $key = $serverId.':'.$accountId;
+                if (! isset($left[$ids[$key]])) {
+                    DB::table('replay_figures_time')->where('kind', self::FIGURES)->where('name', $key)->delete();
+                } elseif (($before[$key] ?? []) !== ($after[$key] ?? []) || Figures::workedOut(self::FIGURES, $key) === null) {
+                    Figures::stamp(self::FIGURES, $key);
                 }
             }
         });

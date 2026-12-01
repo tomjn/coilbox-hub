@@ -148,14 +148,15 @@ final class ReplayList
     }
 
     /**
-     * These replays as their cards show them, in the order given.
+     * These replays as their cards show them, in the order given. One that is
+     * not listed is left out.
      *
      * @param  list<string>  $ids
      * @return list<array<string, mixed>>
      */
     public static function cardsFor(array $ids): array
     {
-        $rows = DB::table('replay as r')->whereIn('r.game_id', $ids)->get(self::CARD_COLUMNS)->keyBy('game_id');
+        $rows = DB::table('replay as r')->where('r.state', 'listed')->whereIn('r.game_id', $ids)->get(self::CARD_COLUMNS)->keyBy('game_id');
 
         return self::cards(array_values(array_filter(array_map(fn (string $id) => $rows[$id] ?? null, $ids))));
     }

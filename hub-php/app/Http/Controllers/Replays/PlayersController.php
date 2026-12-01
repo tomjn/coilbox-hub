@@ -59,9 +59,11 @@ class PlayersController extends Controller
         return response()->view('players.unknown', ['unnamed' => $unnamed], 404);
     }
 
-    /** Digits that fit a whole number, else null. */
+    /** Digits that fit a whole number, as an account number in a replay does, else null. */
     private static function number(string $value): ?int
     {
-        return preg_match('/\A[0-9]{1,18}\z/', $value) === 1 ? (int) $value : null;
+        $number = ctype_digit($value) ? filter_var(ltrim($value, '0') ?: '0', FILTER_VALIDATE_INT) : false;
+
+        return $number === false ? null : $number;
     }
 }

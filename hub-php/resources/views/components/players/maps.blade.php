@@ -52,7 +52,7 @@
 
                     @if ($row['areas'] === null)
                         <x-replays.figures :games="0">
-                            <x-slot:note>{{ "The hub's map catalogue does not have this map, so it has no start areas." }}</x-slot:note>
+                            <x-slot:note>The hub cannot show start areas for this map.</x-slot:note>
                         </x-replays.figures>
                     @else
                         <x-replays.figures :games="$row['areas_from']">

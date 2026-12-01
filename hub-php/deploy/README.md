@@ -214,11 +214,11 @@ The hub works out a player from each listed replay as it is listed. Replays list
 1. `sudo -u www-data php artisan replays:players --dry-run` lists the replays it would count and writes nothing.
 2. `sudo -u www-data php artisan replays:players` counts them and prints how many players there are.
 
-Only replays sent with a lobby address on a server in the moderation page's "Lobby servers" list make players, and only for seats with an account number. Replays checked before #789 have no account numbers, so they make none. Running it again changes nothing. A moderator adding, editing or removing a lobby server updates the players by itself, with no need to run this again.
+Only replays sent with a lobby address on a server in the moderation page's "Lobby servers" list make players, and only for seats with an account number. Replays checked before #789 have no account numbers, so they make none. Running it again counts the same players. A moderator adding, editing or removing a lobby server updates the players by itself, with no need to run this again.
 
 3. On the moderation page's "Lobby servers" list, give each server an address name. Player pages need it for their addresses.
 
-Run both commands once more after the release with player pages (#793) is live, even if you ran them before. It records when each player's figures were last worked out, and a player page shows no date until it has been recorded.
+Run both commands once more after the release with player pages (#793) is live, even if you ran them before. This run records when each player's figures were last worked out, and a player page shows no date until it has been recorded.
 
 ## Game catalogue in MariaDB
 

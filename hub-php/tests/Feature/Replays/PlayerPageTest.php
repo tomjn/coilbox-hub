@@ -3,6 +3,7 @@
 namespace Tests\Feature\Replays;
 
 use App\Domain\Replays\LobbyServers;
+use App\Domain\Replays\Players;
 use App\Domain\Replays\ReplayListing;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -208,7 +209,7 @@ class PlayerPageTest extends ModerationTestCase
         $this->match(['id' => 1, 'map' => 'Nowhere Flats']);
 
         $this->get('/players/bar/4001')->assertOk()
-            ->assertSeeInOrder(['Most played maps', 'Nowhere Flats', '100% (1 of 1)', 'The hub\'s map catalogue does not have this map']);
+            ->assertSeeInOrder(['Most played maps', 'Nowhere Flats', '100% (1 of 1)', 'The hub cannot show start areas for this map.']);
     }
 
     public function test_only_the_five_most_played_maps_are_shown(): void
@@ -262,6 +263,45 @@ class PlayerPageTest extends ModerationTestCase
         $this->assertSame(0, DB::table('replay_figures_time')->where('kind', 'player')->count());
     }
 
+    public function test_counting_an_unchanged_replay_again_keeps_the_time(): void
+    {
+        $this->server();
+        $this->travelTo('2026-11-20 10:00:00');
+        $game = $this->match(['id' => 1]);
+        $this->travelTo('2026-11-25 10:00:00');
+        // As a second sender of a listed replay does, through LobbyServers::settle.
+        Players::refresh($game);
+
+        $this->get('/players/bar/4001')->assertOk()->assertSee('2026-11-20T10:00:00Z')->assertDontSee('2026-11-25T10:00:00Z');
+
+        // A player counted before the times were kept gets one.
+        DB::table('replay_figures_time')->where('kind', 'player')->delete();
+        Players::refresh($game);
+        $this->get('/players/bar/4001')->assertOk()->assertSee('2026-11-25T10:00:00Z');
+    }
+
+    public function test_a_replay_that_stopped_being_listed_is_not_in_the_list(): void
+    {
+        $this->server();
+        $this->match(['id' => 1]);
+        $hidden = $this->match(['id' => 2]);
+        // Changed without being taken out of the players.
+        DB::table('replay')->where('game_id', $hidden)->update(['state' => 'removed']);
+
+        $this->get('/players/bar/4001')->assertOk()->assertDontSee('href="/replays/'.$hidden.'"', false);
+    }
+
+    public function test_the_largest_account_number_a_replay_can_hold_has_a_page(): void
+    {
+        $this->server();
+        $game = $this->match(['id' => 1]);
+        DB::table('replay_player')->where('game_id', $game)->where('number', 0)->update(['account_id' => PHP_INT_MAX]);
+        Players::refresh($game);
+
+        $this->get('/players/lookup?host='.self::HOST.'&port=8200&account='.PHP_INT_MAX)->assertRedirect('/players/bar/'.PHP_INT_MAX);
+        $this->get('/players/bar/'.PHP_INT_MAX)->assertOk()->assertSee('Alice');
+    }
+
     public function test_the_lookup_address_reaches_the_players_page(): void
     {
         $this->server();
@@ -280,7 +320,7 @@ class PlayerPageTest extends ModerationTestCase
         foreach ([
             'host=elsewhere.example.org&port=8200&account=4001', $host.'&port=8201&account=4001', $host.'&port=8200&account=9',
             $host.'&port=8200', $host.'&account=4001', 'port=8200&account=4001', $host.'&port=x&account=4001',
-            $host.'&port=8200&account=-1', $host.'&port=8200&account=99999999999999999999', 'host[]=a&port[]=1&account[]=2',
+            $host.'&port=8200&account=-1', $host.'&port=8200&account=9223372036854775808', $host.'&port=8200&account=99999999999999999999', 'host[]=a&port[]=1&account[]=2',
         ] as $query) {
             $this->get('/players/lookup?'.$query)->assertNotFound()->assertSeeText('The hub has no replays of that player.');
         }
