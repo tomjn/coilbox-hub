@@ -66,6 +66,42 @@ subtest 'a new match is started on the hub and sent in chunks' => sub {
   is($received, $bytes, 'the mirror got the whole file');
 };
 
+subtest 'the lobby server is sent with the match' => sub {
+  my $http = FakeHttp->new(sub {
+    is_deeply($json->decode($_[0]{content}), {
+      game_id => $gameId, sha256 => Digest::SHA::sha256_hex($bytes), size => length $bytes,
+      lobby_host => 'server4.beyondallreason.info', lobby_port => 8200,
+    });
+    return (200, { replay => { game_id => $gameId, state => 'listed' } });
+  });
+  ok(CoilboxReplays::uploadReplay({ %conf, lobbyHost => 'server4.beyondallreason.info', lobbyPort => '8200' }, $fixture, $http)->{ok});
+};
+
+subtest 'a lobby server without a host or a port number is left out' => sub {
+  for my $lobby ([undef, undef], ['', '8200'], ['server4.beyondallreason.info', ''], ['server4.beyondallreason.info', 'x']) {
+    my $http = FakeHttp->new(sub {
+      is_deeply([sort keys %{$json->decode($_[0]{content})}], [qw(game_id sha256 size)]);
+      return (200, { replay => { game_id => $gameId, state => 'listed' } });
+    });
+    CoilboxReplays::uploadReplay({ %conf, lobbyHost => $lobby->[0], lobbyPort => $lobby->[1] }, $fixture, $http);
+  }
+};
+
+subtest 'the lobby server comes from the SPADS settings' => sub {
+  %SpadsPluginApi::spadsConf = (lobbyHost => 'server5.beyondallreason.info', lobbyPort => '8200');
+  @SpadsPluginApi::forked = ();
+  my $seen;
+  {
+    no warnings 'redefine';
+    local *CoilboxReplays::uploadReplay = sub { $seen = $_[0]; return { ok => 1, message => 'stub' } };
+    bless({ timers => {} }, 'CoilboxReplays')->sendReplay($fixture);
+    $SpadsPluginApi::forked[0][0]->();
+  }
+  is($seen->{lobbyHost}, 'server5.beyondallreason.info');
+  is($seen->{lobbyPort}, '8200');
+  is($seen->{autohostKey}, 'cbah_test', 'the plugin settings are still there');
+};
+
 subtest 'an upload resumes from what the mirror holds' => sub {
   my $http = FakeHttp->new(
     sub { (200, { upload => $upload }) },

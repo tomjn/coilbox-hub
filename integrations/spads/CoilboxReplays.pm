@@ -12,7 +12,7 @@ use JSON::PP;
 
 use SpadsPluginApi;
 
-my $pluginVersion = '0.1.0';
+my $pluginVersion = '0.2.0';
 # forkCall and addTimer arrived in plugin API 0.21. SPADS 0.12.29, the first
 # with Python plugins, is known to be later than that.
 my $requiredSpadsVersion = '0.12.29';
@@ -59,6 +59,9 @@ sub onGameEnd {
 sub sendReplay {
   my ($self, $file) = @_;
   my %conf = %{getPluginConf()};
+  # The hub tells players apart by lobby server, and only the sender knows which one hosted the match.
+  my $spads = getSpadsConf();
+  @conf{qw(lobbyHost lobbyPort)} = @{$spads}{qw(lobbyHost lobbyPort)};
   my $result = forkCall(
     sub { return uploadReplay(\%conf, $file) },
     sub { $self->finished($file, @_) },
@@ -103,13 +106,18 @@ sub uploadReplay {
 
   my $hub = $conf->{hubUrl};
   $hub =~ s{/+$}{};
+  my %request = (game_id => $gameId, sha256 => Digest::SHA::sha256_hex($bytes), size => length $bytes);
+  # The hub takes both or neither.
+  if (($conf->{lobbyHost} // '') ne '' && ($conf->{lobbyPort} // '') =~ /^\d+$/) {
+    @request{qw(lobby_host lobby_port)} = ($conf->{lobbyHost}, $conf->{lobbyPort} + 0);
+  }
   my $start = $http->post("$hub/api/v1/replays/uploads", {
     headers => {
       'Authorization' => "Bearer $conf->{autohostKey}",
       'Content-Type' => 'application/json',
       'Accept' => 'application/json',
     },
-    content => $json->encode({ game_id => $gameId, sha256 => Digest::SHA::sha256_hex($bytes), size => length $bytes }),
+    content => $json->encode(\%request),
   });
   my $body = decoded($json, $start->{content});
   my $status = $start->{status};

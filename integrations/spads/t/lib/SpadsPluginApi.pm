@@ -5,12 +5,15 @@ use strict;
 use warnings;
 use Exporter 'import';
 
-our @EXPORT = qw(getPluginConf slog forkCall addTimer removeTimer);
+our @EXPORT = qw(getPluginConf getSpadsConf slog forkCall addTimer removeTimer);
 our @logged;
+our %spadsConf;
+our @forked;
 
-sub getPluginConf { return {} }
+sub getPluginConf { return { hubUrl => 'https://hub.test', autohostKey => 'cbah_test' } }
+sub getSpadsConf { return \%spadsConf }
 sub slog { push @logged, [@_] }
-sub forkCall { return 1 }
+sub forkCall { push @forked, [@_]; return 1 }
 sub addTimer { return 1 }
 sub removeTimer { return 1 }
 
