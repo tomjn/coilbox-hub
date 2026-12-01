@@ -90,6 +90,7 @@ Route::get('/moderation/lobby-servers', [LobbyServersController::class, 'index']
 Route::post('/moderation/lobby-servers', [LobbyServersController::class, 'create']);
 Route::post('/moderation/lobby-servers/delete', [LobbyServersController::class, 'delete']);
 Route::post('/moderation/lobby-servers/slug', [LobbyServersController::class, 'setSlug']);
+Route::post('/moderation/lobby-servers/slugs', [LobbyServersController::class, 'nameTheUnnamed']);
 Route::post('/moderation/lobby-servers/addresses', [LobbyServersController::class, 'addAddress']);
 Route::post('/moderation/lobby-servers/addresses/remove', [LobbyServersController::class, 'removeAddress']);
 Route::get('/moderation/lobby-servers/{id}', [LobbyServersController::class, 'edit'])->whereNumber('id');

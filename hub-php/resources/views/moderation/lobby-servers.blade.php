@@ -3,6 +3,10 @@
 @use('App\Support\Ui')
 @php
     $state = session('lobbyServersState');
+    $problems = session('lobbyServersProblems', []);
+    $problem = fn (string $field) => $problems[$field] ?? null;
+    $wrong = 'text-red-300';
+    $unnamed = count(array_filter($servers, fn ($s) => $s['slug'] === null));
     $card = 'flex flex-col gap-3 rounded-md border border-neutral-800 bg-card p-4 text-sm';
     $replays = fn (int $n) => $n === 1 ? '1 replay' : $n.' replays';
 @endphp
@@ -51,6 +55,13 @@
             @if ($servers === [])
                 <p class="{{ Ui::CARD }} text-sm text-neutral-400">No lobby server is listed yet.</p>
             @else
+                @if ($unnamed > 0)
+                    <form method="post" action="/moderation/lobby-servers/slugs" class="flex flex-wrap items-center justify-between gap-3 text-sm text-neutral-400">
+                        @csrf
+                        <p class="min-w-0 flex-1 basis-64">{{ $unnamed === 1 ? '1 server has' : $unnamed.' servers have' }} no address name, so {{ $unnamed === 1 ? 'it is' : 'they are' }} missing from the servers list and the API. This gives each one a name worked out from its own, as the form below does.</p>
+                        <button type="submit" class="{{ Ui::button() }}">Give them address names</button>
+                    </form>
+                @endif
                 <ul class="flex flex-col gap-3">
                     @foreach ($servers as $s)
                         <li class="{{ $card }}">
@@ -63,6 +74,9 @@
                                     @endif
                                 </span>
                             </div>
+                            @if ($s['slug'] === null)
+                                <p class="rounded-md border border-amber-800/70 bg-amber-950/40 px-3 py-2 text-amber-200">No address name. {{ $s['label'] }} is missing from the <a href="/servers" class="{{ Ui::LINK }}">servers list</a> and the API until it has one.</p>
+                            @endif
                             @unless ($s['listed'])
                                 <p class="text-neutral-400">Unlisted. It is left off the <a href="/servers" class="{{ Ui::LINK }}">servers list</a>{{ $s['slug'] === null ? ', and it has no page until it has an address name.' : ', and its page still opens.' }}</p>
                             @endunless
@@ -154,19 +168,28 @@
 
         <section class="flex flex-col gap-4 border-t border-neutral-900 pt-6" aria-labelledby="lobby-add">
             <h2 id="lobby-add" class="{{ Ui::SECTION_LABEL }}">Add a server</h2>
+            <p class="text-sm text-neutral-400">The server's page, and its place on <a href="/servers" class="{{ Ui::LINK }}">the servers list</a> and in the API, come from its address name. Leave it blank to use the name.</p>
             <form method="post" action="/moderation/lobby-servers" class="flex flex-col gap-3">
                 @csrf
                 <label class="flex flex-col gap-1 text-sm text-neutral-300">Name
-                    <input name="label" maxlength="{{ LobbyServers::LABEL_MAX }}" placeholder="Beyond All Reason" class="{{ Ui::FIELD }}">
+                    <input name="label" maxlength="{{ LobbyServers::LABEL_MAX }}" value="{{ old('label') }}" placeholder="Beyond All Reason" @if ($problem('label')) aria-invalid="true" aria-describedby="add-error-label" @endif class="{{ Ui::FIELD }}">
+                    @if ($problem('label')) <span id="add-error-label" class="{{ $wrong }}">{{ $problem('label') }}</span> @endif
                 </label>
                 <div class="flex flex-wrap gap-3">
                     <label class="flex min-w-0 flex-1 flex-col gap-1 text-sm text-neutral-300">Host
-                        <input name="host" maxlength="253" placeholder="server4.beyondallreason.info" class="{{ Ui::FIELD }}">
+                        <input name="host" maxlength="253" value="{{ old('host') }}" placeholder="server4.beyondallreason.info" @if ($problem('host')) aria-invalid="true" aria-describedby="add-error-host" @endif class="{{ Ui::FIELD }}">
+                        @if ($problem('host')) <span id="add-error-host" class="{{ $wrong }}">{{ $problem('host') }}</span> @endif
                     </label>
                     <label class="flex w-28 flex-col gap-1 text-sm text-neutral-300">Port
-                        <input name="port" inputmode="numeric" placeholder="8200" class="{{ Ui::FIELD }}">
+                        <input name="port" inputmode="numeric" value="{{ old('port', '8200') }}" @if ($problem('port')) aria-invalid="true" aria-describedby="add-error-port" @endif class="{{ Ui::FIELD }}">
+                        @if ($problem('port')) <span id="add-error-port" class="{{ $wrong }}">{{ $problem('port') }}</span> @endif
                     </label>
                 </div>
+                <label class="flex flex-col gap-1 text-sm text-neutral-300">Address name, optional
+                    <input name="slug" maxlength="40" value="{{ old('slug') }}" placeholder="bar" aria-describedby="add-slug-help{{ $problem('slug') ? ' add-error-slug' : '' }}" @if ($problem('slug')) aria-invalid="true" @endif class="{{ Ui::FIELD }} font-mono">
+                    @if ($problem('slug')) <span id="add-error-slug" class="{{ $wrong }}">{{ $problem('slug') }}</span> @endif
+                    <span id="add-slug-help" class="text-neutral-400">1 to 40 lower case letters, digits and single hyphens. Blank takes it from the name, with a number after it when another server has it.</span>
+                </label>
                 <button type="submit" class="{{ Ui::button('primary') }} self-start">Add the server</button>
             </form>
         </section>

@@ -37,10 +37,31 @@ class LobbyServersController extends ModerationController
         if (Access::moderatorClient() === null) {
             return $this->back(self::PAGE);
         }
-        $error = LobbyServers::create((string) $request->input('label', ''), (string) $request->input('host', ''),
-            self::port($request), (string) HubSession::userId());
+        $fields = array_map(fn ($v) => is_string($v) ? $v : '', $request->only(['label', 'host', 'port', 'slug']));
+        $added = LobbyServers::add([
+            'label' => $fields['label'] ?? '', 'host' => $fields['host'] ?? '', 'port' => self::port($request), 'slug' => $fields['slug'] ?? '',
+        ], (string) HubSession::userId());
+        if ($added['errors'] !== []) {
+            Waiting::forget();
 
-        return $this->done($error, 'Server added. Replays sent with its address now belong to it.');
+            return redirect(self::PAGE.'#lobby-add')
+                ->with('lobbyServersState', ['ok' => false, 'message' => 'The server was not added. Check the fields marked below.'])
+                // A plain array, because sessions are stored as JSON and a message bag does not survive that.
+                ->with('lobbyServersProblems', $added['errors'])
+                ->withInput($request->only(['label', 'host', 'port', 'slug']));
+        }
+
+        return $this->done(null, 'Server added. Replays sent with its address now belong to it. Its address name is '.$added['slug'].'.');
+    }
+
+    public function nameTheUnnamed(): RedirectResponse
+    {
+        if (Access::moderatorClient() === null) {
+            return $this->back(self::PAGE);
+        }
+        $named = LobbyServers::nameTheUnnamed();
+
+        return $this->done(null, $named === 0 ? 'No server could be given an address name from its name.' : 'Gave '.$named.($named === 1 ? ' server an address name.' : ' servers address names.').' Check them below.');
     }
 
     public function delete(Request $request): RedirectResponse
