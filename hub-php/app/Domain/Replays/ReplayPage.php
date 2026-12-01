@@ -423,7 +423,7 @@ final class ReplayPage
      * cost by kind of unit (`ReplayOpeningSplit`). Null minutes is every order.
      *
      * @param  list<array{frame: int, unit_def_id: int}>  $orders
-     * @param  array<int, array{label: string, metal: float, energy: float, priced: bool, category: ?string}>  $units
+     * @param  array<int, array{label: string, name: ?string, metal: float, energy: float, priced: bool, category: ?string}>  $units
      * @return array{entries: list<array{time: string, label: string, name: ?string, count: int}>, metal: float, energy: float, unpriced: int, split: array<string, array{metal: float, energy: float}>}
      */
     public static function opening(array $orders, array $units, ?float $minutes): array
