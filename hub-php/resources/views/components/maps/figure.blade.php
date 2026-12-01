@@ -27,8 +27,9 @@
     ];
 @endphp
 @if ($picture['from'] === 'placeholder')
-    {{-- No markers over the drawing: it stands in for a picture and its coordinates mean nothing. --}}
-    <figure><x-assets.placeholder :of="$picture" /></figure>
+    {{-- No markers over the drawing: it stands in for a picture and its coordinates mean nothing.
+         Kept small, because the facts below say more about the map than an empty box. --}}
+    <figure class="w-full max-w-xs"><x-assets.placeholder :of="$picture" /></figure>
 @else
     <figure class="flex flex-col gap-2">
         <div class="relative mx-auto flex w-full flex-wrap items-end gap-1.5 overflow-hidden rounded-md border border-neutral-800 bg-black p-2" style="aspect-ratio:{{ Js::number($w) }} / {{ Js::number($h) }};max-width:{{ Js::number(($figureHeight * $w) / $h) }}px">

@@ -82,9 +82,11 @@ class PlaceholderTest extends TestCase
     {
         $unit = Placeholder::missingPicture($this->unit(), ['width' => 4, 'height' => 4], true);
         $this->assertSame('The picture of armsolar is awaiting approval, which stands on 4 by 4 build squares', Placeholder::label($unit));
-        $this->assertSame('4 by 4 build squares, awaiting approval', Placeholder::caption($unit));
-        $this->assertSame('Awaiting approval', Placeholder::caption(Placeholder::missingPicture($this->map(), null, true)));
-        $this->assertSame('No picture yet', Placeholder::caption(Placeholder::missingPicture($this->map(), null)));
+        $this->assertSame('Picture awaiting approval, 4 by 4 build squares', Placeholder::caption($unit));
+        $this->assertSame('Minimap awaiting approval', Placeholder::caption(Placeholder::missingPicture($this->map(), null, true)));
+        $this->assertSame('No minimap yet', Placeholder::caption(Placeholder::missingPicture($this->map(), null)));
+        $this->assertSame('No minimap yet, 12 by 12', Placeholder::caption(Placeholder::missingPicture($this->map(), ['width' => 12, 'height' => 12])));
+        $this->assertSame('No picture yet', Placeholder::caption(Placeholder::missingPicture($this->unit(), null)));
         // A hand built array with no `pending` is a plain placeholder.
         $this->assertFalse(Placeholder::pending(['name' => 'armsolar', 'keyedOn' => 'unit', 'footprint' => null]));
     }
@@ -95,7 +97,7 @@ class PlaceholderTest extends TestCase
         $this->assertStringContainsString('<title>The picture of armsolar is awaiting approval, which stands on 4 by 2 build squares</title>', $pending);
         // 40 percent of the shorter side, centred in the 100 by 50 box.
         $this->assertStringContainsString('<svg x="40" y="15" width="20" height="20" viewBox="0 0 24 24"', $pending);
-        $this->assertStringContainsString('4 by 2 build squares, awaiting approval', $pending);
+        $this->assertStringContainsString('Picture awaiting approval, 4 by 2 build squares', $pending);
 
         $plain = Blade::render('<x-assets.placeholder :of="$of" />', ['of' => Placeholder::missingPicture($this->unit(), ['width' => 4, 'height' => 2])]);
         $this->assertStringNotContainsString('<title>', $plain);
@@ -114,18 +116,20 @@ class PlaceholderTest extends TestCase
         $of = Placeholder::missingPicture($this->unit(), ['width' => 4, 'height' => 2]);
         $html = Blade::render('<x-assets.placeholder :of="$of" class="h-40" />', ['of' => $of]);
 
-        $this->assertStringContainsString('class="flex flex-col items-center justify-center gap-3 rounded-md border border-neutral-800 bg-black p-4 h-40"', $html);
+        $this->assertStringContainsString('class="flex flex-col items-center justify-center gap-3 rounded-md border border-neutral-800 bg-white/[0.03] p-4 h-40"', $html);
         $this->assertStringContainsString('viewBox="0 0 100 50"', $html);
         $this->assertStringContainsString('style="aspect-ratio:100 / 50"', $html);
         $this->assertStringContainsString('width="96" height="46"', $html);
         $this->assertStringContainsString('aria-label="No picture of armsolar yet, which stands on 4 by 2 build squares"', $html);
-        $this->assertStringContainsString('4 by 2 build squares, no picture yet', $html);
+        $this->assertStringContainsString('No picture yet, 4 by 2 build squares', $html);
 
         $quiet = Blade::render('<x-assets.placeholder :of="$of" quiet />', ['of' => Placeholder::missingPicture($this->map(), null)]);
-        $this->assertStringNotContainsString('No picture yet', $quiet);
+        $this->assertStringNotContainsString('No minimap yet', $quiet);
         $this->assertStringContainsString('p-4"', $quiet);
+        // Inside a card it stays black, like the pictures beside it.
+        $this->assertStringContainsString('bg-black', $quiet);
 
         $loud = Blade::render('<x-assets.placeholder :of="$of" />', ['of' => Placeholder::missingPicture($this->map(), null)]);
-        $this->assertStringContainsString('No picture yet', $loud);
+        $this->assertStringContainsString('No minimap yet', $loud);
     }
 }

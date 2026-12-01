@@ -118,10 +118,12 @@ final class Placeholder
      */
     public static function caption(array $picture): string
     {
+        // A map's picture is its minimap, which is the word players use for it.
+        $thing = $picture['keyedOn'] === 'map' ? 'minimap' : 'picture';
+        $state = self::pending($picture) ? ucfirst($thing).' awaiting approval' : 'No '.$thing.' yet';
         $measure = self::measure($picture);
-        $state = self::pending($picture) ? 'awaiting approval' : 'no picture yet';
 
-        return $measure !== null ? $measure.', '.$state : ucfirst($state);
+        return $measure !== null ? $state.', '.$measure : $state;
     }
 
     /**
