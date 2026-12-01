@@ -123,6 +123,41 @@ class GameArtworkTest extends TestCase
         $response->assertSee('nosuchunit')->assertDontSee('/games/BA/units/nosuchunit', false);
     }
 
+    public function test_a_failed_render_read_is_not_kept(): void
+    {
+        $this->render('armcom');
+
+        $this->assertSame([], $this->withBrokenDatabase(fn () => Cached::angledRenders(['BA' => ['armcom']])));
+
+        $this->assertSame($this->url('armcom'), Cached::angledRenders(['BA' => ['armcom']])['BA']['armcom']['url']);
+    }
+
+    public function test_the_replay_tables_show_no_picture_for_a_unit_with_only_a_render(): void
+    {
+        $this->render('armsolar');
+        DB::table('replay_game_total')->insert(['game' => 'Balanced Annihilation', 'game_version' => '2.0', 'replays' => 1, 'figures' => json_encode([
+            'lengths' => ['600' => [1]],
+            'from' => ['orders' => [1]],
+            'orders' => ['armsolar' => [9, 1]],
+        ])]);
+
+        $this->get('/games/BA')->assertOk()
+            ->assertSee('href="/games/BA/units/armsolar"', false)
+            ->assertDontSee('class="size-7 shrink-0 rounded bg-black object-cover"', false);
+    }
+
+    public function test_the_replay_tables_link_a_catalogue_unit_with_no_full_name(): void
+    {
+        DB::table('game_unit')->insert(['id' => 99, 'unit_name' => 'armnoname', 'full_name' => null] + (array) DB::table('game_unit')->where('unit_name', 'armsolar')->first());
+        DB::table('replay_game_total')->insert(['game' => 'Balanced Annihilation', 'game_version' => '2.0', 'replays' => 1, 'figures' => json_encode([
+            'lengths' => ['600' => [1]],
+            'from' => ['orders' => [1]],
+            'orders' => ['armnoname' => [9, 1]],
+        ])]);
+
+        $this->get('/games/BA')->assertOk()->assertSee('href="/games/BA/units/armnoname"', false);
+    }
+
     public function test_renders_are_read_once_and_kept_until_the_pictures_change(): void
     {
         $this->assertSame([], Cached::angledRenders(['BA' => ['armcom']]));

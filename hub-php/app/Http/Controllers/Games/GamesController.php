@@ -76,7 +76,7 @@ class GamesController extends Controller
 
         $version = $request->query('version');
         // Read outside the cached page too, for the same reason.
-        $replayTotals = $name === '' ? null : GameTotals::page($name, is_string($version) ? $version : null);
+        $replayTotals = self::withUnitLinks($page['shortname'], $name === '' ? null : GameTotals::page($name, is_string($version) ? $version : null));
         $banner = GameArt::fromRow($page, 'banner');
 
         return view('games.show', [
@@ -106,8 +106,32 @@ class GamesController extends Controller
     }
 
     /**
-     * The buildpic of each unit the replay tables name, keyed by unit name.
-     * Units with no picture of their own are left out.
+     * The replay tables' unit rows, each with `unit` set to its catalogue name
+     * when the catalogue holds it, else null, so the page links only to units
+     * that have a page.
+     *
+     * @param  array<string, mixed>|null  $totals
+     * @return array<string, mixed>|null
+     */
+    private static function withUnitLinks(string $shortname, ?array $totals): ?array
+    {
+        if ($totals === null) {
+            return null;
+        }
+        $catalogue = Cached::unitNameLabels($shortname);
+        foreach (['orders', 'finished', 'killers'] as $section) {
+            foreach ($totals[$section] as $i => $row) {
+                $totals[$section][$i]['unit'] = $catalogue[Js::lower($row['key'])]['name'] ?? null;
+            }
+        }
+
+        return $totals;
+    }
+
+    /**
+     * The buildpic of each unit the replay tables link, keyed by unit name.
+     * A unit with no buildpic of its own is left out, rather than shown with
+     * a render or a placeholder in its place.
      *
      * @param  array<string, mixed>|null  $totals
      * @return array<string, array<string, mixed>>
@@ -128,7 +152,7 @@ class GamesController extends Controller
             return [];
         }
 
-        return array_filter(Cached::treeUnitPictures($shortname, $names), fn (array $picture) => $picture['from'] !== 'placeholder');
+        return array_filter(Cached::treeUnitPictures($shortname, $names), fn (array $picture) => $picture['from'] !== 'placeholder' && ! $picture['substituted']);
     }
 
     /** `ShownTo` with `owner` and `moderators`: the named owner, or a moderator who has entered their code. */
