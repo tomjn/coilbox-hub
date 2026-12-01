@@ -15,7 +15,7 @@
         'author' => 'Covers every map credited to this author, now and later.',
         'widget' => 'The owner edits the listing and adds an image.',
         'server' => 'The owner edits the name, description, links, icon and banner, and whether it is listed. Addresses, protocol and TLS stay with moderators.',
-        'player' => 'Coilbox says the asker signs in as this account, which the hub cannot check. The claimant can hide the page or their old names. A moderator removes a claim from the player page.',
+        'player' => 'Coilbox says the asker signs in as this account, which the hub cannot check. The claimant can hide the page or their old names, and turn off the link to their hub profile. A moderator removes a claim from the player page.',
     ];
     $none = [
         'open' => 'Nobody is asking right now.',

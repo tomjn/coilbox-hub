@@ -266,8 +266,10 @@ class DevelopersController extends Controller
                     ['status' => 401, 'body' => '{"error":"Send an access token as \"Authorization: Bearer <token>\"."}', 'text' => 'No token was sent, or the token is not valid.'],
                 ],
                 'player-claims' => [
-                    ['status' => 400, 'body' => '{"error":"Send JSON with \"host\", \"port\" and \"account\": the lobby server\'s host name, a port from 1 to 65535 and the account number."}', 'text' => 'The body is not JSON, or a field is missing or not valid.'],
-                    ['status' => 401, 'body' => '{"error":"Send an access token as \"Authorization: Bearer <token>\"."}', 'text' => 'No token was sent, the token is not valid, or it is an autohost key.'],
+                    ['status' => 400, 'body' => '{"error":"Send JSON with \"host\", \"port\" and \"account\": the lobby server\'s host name, a port from 1 to 65535 and an account number above 0."}', 'text' => 'The body is not JSON, or a field is missing or not valid.'],
+                    ['status' => 401, 'body' => '{"error":"Send an access token as \"Authorization: Bearer <token>\"."}', 'text' => 'No token was sent, or it is not a token.'],
+                    ['status' => 401, 'body' => '{"error":"That access token is not valid. Sign in again and use a fresh one."}', 'text' => 'The token has expired or was signed out.'],
+                    ['status' => 401, 'body' => '{"error":"An autohost key can only send replays."}', 'text' => 'The token is an autohost key.'],
                     ['status' => 404, 'body' => '{"error":"The hub does not know a lobby server at that address."}', 'text' => 'No lobby server on the hub has that host and port.'],
                 ],
                 'container' => [$notFound],

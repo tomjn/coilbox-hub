@@ -9,7 +9,8 @@
             Coilbox Hub has a read API. Use it to list the gallery, fetch one item, and read the
             games, map packs and lobby servers the hub holds. Every endpoint below answers a plain
             <x-developers.inline>GET</x-developers.inline>, needs no account and no key, and returns JSON unless the heading
-            says otherwise.
+            says otherwise. The sign in endpoints, the account's name and claiming a player page are the exceptions: their
+            headings give the method, and they say when they need an access token.
         </p>
         <p class="text-neutral-300">
             The examples use <x-developers.inline>{{ $origin }}</x-developers.inline> as the host. Replace it with the hub you are
@@ -307,19 +308,20 @@
         <p class="text-neutral-300">
             The first claim on an account is accepted at once, and moderators can see it. A claim on an account somebody else
             claimed, or is waiting for, waits for a moderator. Claiming again changes nothing and says where the claim stands.
-            The owner of a claimed page hides it, hides their old names or removes the claim on the page itself.
+            The owner of a claimed page hides it, hides their old names, turns off the link to their hub profile or removes
+            the claim, on the page itself.
         </p>
         <x-developers.sub>Request body</x-developers.sub>
         <x-developers.fields>
             <x-developers.field name="host" type="string">The lobby server's host name, as Coilbox connected to it. Case and a trailing dot do not matter.</x-developers.field>
-            <x-developers.field name="port" type="number">The port, from 1 to 65535.</x-developers.field>
-            <x-developers.field name="account" type="number">The account number the lobby server gave the signed in user. Digits in a string are also taken.</x-developers.field>
+            <x-developers.field name="port" type="number">The port, from 1 to 65535. Digits in a string are also taken.</x-developers.field>
+            <x-developers.field name="account" type="number">The account number the lobby server gave the signed in user, above 0. Digits in a string are also taken.</x-developers.field>
         </x-developers.fields>
         <x-developers.code label="Example request">curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"host":"lobby.example.org","port":8200,"account":4001}' {{ $origin }}/api/v1/players/claims</x-developers.code>
         <x-developers.sub>Response</x-developers.sub>
         <x-developers.fields>
             <x-developers.field name="state" type="string"><x-developers.inline>claimed</x-developers.inline> when the claim stands, or <x-developers.inline>waiting</x-developers.inline> when it waits for a moderator.</x-developers.field>
-            <x-developers.field name="page" type="string or null">The player's page, where the owner changes what it shows. Null when the server has no address name, so has no player pages yet. The page says the hub has no replays of the player until somebody shares one.</x-developers.field>
+            <x-developers.field name="page" type="string or null">The player's page, where the owner changes what it shows. Null when the server has no address name, so has no player pages yet. Until somebody shares a replay of the player, the page answers 404 and says the hub has no replays of them, with the owner's settings below.</x-developers.field>
         </x-developers.fields>
         <x-developers.sub>Errors</x-developers.sub>
         <x-developers.errors :rows="$apiErrors['player-claims']" />
