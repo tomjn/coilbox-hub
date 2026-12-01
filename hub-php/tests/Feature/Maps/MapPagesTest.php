@@ -478,6 +478,7 @@ class MapPagesTest extends TestCase
         $this->assertSame(['alpha'], $this->listed('/maps?played=1v1'));
 
         $this->playedOn('bravo', 1, 2, 1);
+        $this->assertSame(['alpha'], $this->listed('/maps?played=1v1'));
         $this->travel(HubCache::DOWNLOAD_COUNTS + 1)->seconds();
 
         $this->assertSame(['alpha', 'bravo'], $this->listed('/maps?played=1v1'));
