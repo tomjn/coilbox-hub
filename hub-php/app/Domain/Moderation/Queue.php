@@ -57,15 +57,20 @@ final class Queue
      * The oldest pending pictures, oldest first, so nothing is pushed off the
      * end for ever. `total` is everything pending, which can be more than a page.
      *
-     * @return array{waiting: list<array<string, mixed>>, total: int}
+     * `error` is true when the queue could not be read, so an empty sheet is
+     * not mistaken for nothing waiting.
+     *
+     * @return array{waiting: list<array<string, mixed>>, total: int, error: bool}
      */
     public static function fetch(Client $admin, int $limit = self::PAGE_SIZE): array
     {
         try {
             $result = $admin->from('asset')->select(self::TILE_COLUMNS, 'exact')
                 ->eq('moderation', 'pending')->order('seen_at')->limit($limit)->getWithCount();
+            $error = false;
         } catch (SupabaseException) {
             $result = ['rows' => [], 'count' => null];
+            $error = true;
         }
         $rows = $result['rows'];
         $flagged = self::sourceConflicts($admin, array_column($rows, 'id'));
@@ -80,6 +85,7 @@ final class Queue
                 'sourceConflict' => isset($flagged[$row['id']]),
             ], $rows),
             'total' => $result['count'] ?? count($rows),
+            'error' => $error,
         ];
     }
 

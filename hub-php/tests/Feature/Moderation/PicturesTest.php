@@ -220,6 +220,27 @@ class PicturesTest extends ModerationTestCase
         $this->assertStringNotContainsString('path', strtolower(implode(' ', array_map(fn (Request $r) => urldecode($r->url()), array_filter($this->sent, fn (Request $r) => str_contains($r->url(), 'rest/v1/asset?'))))), 'the queue read must never select path');
     }
 
+    public function test_a_queue_that_could_not_be_read_is_not_shown_as_an_all_clear(): void
+    {
+        $this->supabase([
+            'GET /rest/v1/asset?' => self::error(),
+            'POST /rpc/approved_source_conflicts' => self::reply([]),
+        ]);
+
+        $html = $this->signedIn()->get('/moderation/assets')->assertOk()->getContent();
+
+        $this->assertStringContainsString('The pictures waiting could not be read, so this is not an all clear.', $html);
+        $this->assertStringNotContainsString('Nothing waiting.', $html);
+    }
+
+    public function test_putting_back_a_picture_that_could_not_be_put_back_does_not_guess_why(): void
+    {
+        $this->supabase(['POST /rpc/return_asset' => self::reply(false)]);
+
+        $this->signedIn()->post('/moderation/trail/return', ['asset' => self::ID])
+            ->assertSessionHas('picturesState', ['ok' => false, 'message' => 'That picture could not be put back. It may be a safety rejection, which is final, or no longer rejected, or the hub could not save it.']);
+    }
+
     public function test_a_disagreement_list_that_failed_says_so(): void
     {
         $this->supabase([

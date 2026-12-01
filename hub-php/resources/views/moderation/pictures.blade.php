@@ -28,7 +28,11 @@
     <x-moderation.nav current="pictures" />
     <div class="relative z-10 {{ Ui::PAGE_WIDE }} flex flex-col gap-6 py-12">
         <x-ui.page-header title="Pictures">
-            {{ $waiting === [] ? 'Nothing waiting.' : $waitingLine.' Oldest first.' }}
+            @if ($queue['error'] ?? false)
+                The queue could not be read.
+            @else
+                {{ $waiting === [] ? 'Nothing waiting.' : $waitingLine.' Oldest first.' }}
+            @endif
             <x-slot:actions>
                 <a href="/moderation/trail" class="{{ Ui::button('quiet') }}">Trail of decisions</a>
             </x-slot:actions>
@@ -43,7 +47,9 @@
             @endif
         </x-moderation.notice>
 
-        @if ($waiting === [])
+        @if ($queue['error'] ?? false)
+            <p role="alert" class="rounded-md border border-red-900 bg-red-950/40 p-4 text-sm text-red-300">The pictures waiting could not be read, so this is not an all clear. Reload the page to try again.</p>
+        @elseif ($waiting === [])
             <div class="{{ Ui::CARD }} flex flex-col items-center gap-3 p-8 text-center">
                 <x-ui.unit-art class="w-40" :caption="false" />
                 <p class="text-sm text-neutral-400">Nothing waiting. New pictures from Coilbox show up here.</p>

@@ -7,6 +7,7 @@ use App\Domain\Assets\AssetPath;
 use App\Domain\Moderation\Access;
 use App\Domain\Moderation\ApprovedConflicts;
 use App\Domain\Moderation\Queue;
+use App\Domain\Moderation\Waiting;
 use App\Supabase\Supabase;
 use App\Support\HubCache;
 use Illuminate\Http\RedirectResponse;
@@ -56,6 +57,7 @@ class PicturesController extends ModerationController
         $moved = Queue::approve($supabase, $ids);
         // Approving is what makes a picture public, wherever it is drawn.
         HubCache::invalidate([HubCache::ASSETS]);
+        Waiting::forget();
         $pictures = $moved === 1 ? '1 picture' : $moved.' pictures';
 
         return $this->back('/moderation/assets')->with('picturesState', match (true) {
@@ -78,9 +80,10 @@ class PicturesController extends ModerationController
             return $this->back('/moderation/assets');
         }
         if (! Queue::reject($supabase, $ids[0], $kind)) {
-            return $this->back('/moderation/assets')->with('picturesState', ['ok' => false, 'message' => 'That picture was not rejected. Another moderator may have decided it first.']);
+            return $this->back('/moderation/assets')->with('picturesState', ['ok' => false, 'message' => 'That picture was not rejected. Another moderator may have decided it first, or the hub could not save it.']);
         }
         HubCache::invalidate([HubCache::ASSETS]);
+        Waiting::forget();
         $name = Queue::name(Supabase::admin(), $ids[0]) ?? 'the picture';
 
         return $this->back('/moderation/assets')->with('picturesState', $kind === 'safety'

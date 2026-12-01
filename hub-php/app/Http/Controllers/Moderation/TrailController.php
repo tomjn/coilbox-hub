@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Moderation;
 use App\Domain\Moderation\Access;
 use App\Domain\Moderation\Queue;
 use App\Domain\Moderation\Trail;
+use App\Domain\Moderation\Waiting;
 use App\Supabase\Supabase;
 use App\Support\HubCache;
 use Illuminate\Http\RedirectResponse;
@@ -49,10 +50,11 @@ class TrailController extends ModerationController
         $returned = Queue::return($supabase, $ids[0]);
         // Back in the queue means not approved, so anything drawing it must stop.
         HubCache::invalidate([HubCache::ASSETS]);
+        Waiting::forget();
 
         // The pictures page shows this, for the undo it offers after a rejection.
         return $this->back('/moderation/trail')->with('picturesState', $returned
             ? ['ok' => true, 'message' => 'Put the picture back in the queue.']
-            : ['ok' => false, 'message' => 'That picture could not be put back. Only a rejection that is not on safety grounds can be.']);
+            : ['ok' => false, 'message' => 'That picture could not be put back. It may be a safety rejection, which is final, or no longer rejected, or the hub could not save it.']);
     }
 }
