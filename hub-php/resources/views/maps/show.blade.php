@@ -3,6 +3,7 @@
 @use('App\Domain\Maps\Js')
 @use('App\Domain\Maps\Labels')
 @use('App\Domain\Maps\MapPage')
+@use('App\Support\Ui')
 @php
     // The column the words are set in. Applied per block, because the terrain spans the window.
     $column = 'mx-auto w-full max-w-3xl px-6';
@@ -10,6 +11,7 @@
     $wind = Labels::wind($facts['min_wind'] ?? null, $facts['max_wind'] ?? null);
     $term = 'text-sm uppercase tracking-wide text-neutral-400';
     $value = 'text-sm text-neutral-100';
+    $downloads = Download::readDownloads($facts['downloads'] ?? []);
 @endphp
 
 @section('content')
@@ -17,23 +19,30 @@
     {{-- Faint: the minimap is the page, and a backdrop competing with terrain makes it harder to read. --}}
     <x-ui.art-backdrop drawing="skirmish" :strength="0.05" />
     <div class="relative z-10 flex w-full flex-col gap-8 py-12">
-        <div class="{{ $column }} flex flex-col gap-3">
-            <h1 class="break-words text-3xl font-semibold tracking-tight">{{ $title }}</h1>
+        {{-- The best source is one click from the top, because getting the map is what most visitors came for. --}}
+        <x-ui.page-header :title="$title" :crumbs="[['label' => 'Maps', 'href' => '/maps'], ['label' => $title]]" class="{{ $column }}">
             {{-- The canonical name, which is what a lobby shows, whenever the archive gave a friendlier one. --}}
             @if ($title !== $mapName)
-                <p class="break-words text-sm text-neutral-400">{{ $mapName }}</p>
+                <p class="break-words text-sm">{{ $mapName }}</p>
             @endif
             @if ($facts['description'] ?? null)
-                <p class="whitespace-pre-wrap text-neutral-400">{{ $facts['description'] }}</p>
+                <p class="whitespace-pre-wrap">{{ $facts['description'] }}</p>
             @endif
-            @if ($canEdit)
-                <a href="/map/{{ $facts['slug'] ?? request()->route('slug') }}/edit" class="w-fit text-sm text-neutral-400 underline-offset-4 transition-colors hover:text-neutral-200 hover:underline active:text-neutral-200">Edit this map</a>
+            @if ($downloads !== [] || $canEdit)
+                <x-slot:actions>
+                    @if ($downloads !== [])
+                        <a href="/map/{{ $slug }}/download/0" rel="nofollow noreferrer" class="{{ Ui::button('primary', 'base', 'inline-flex items-center gap-2') }}"><x-icon name="download" class="size-4" />{{ $downloads[0]['kind'] === 'github' ? 'Releases on GitHub' : 'Download' }}</a>
+                    @endif
+                    @if ($canEdit)
+                        <a href="/map/{{ $slug }}/edit" class="{{ Ui::button('ghost') }}">Edit this map</a>
+                    @endif
+                </x-slot:actions>
             @endif
-        </div>
+        </x-ui.page-header>
 
         {{-- Where the hub holds a height overlay the terrain takes the figure's place once drawn. Most maps stay flat. --}}
         @if ($preview)
-            <x-maps.preview :preview="$preview" :name="$mapName" :column="$column">
+            <x-maps.preview :preview="$preview" :column="$column">
                 <x-maps.figure :name="$mapName" :map="$facts" :points="$facts['points']" :picture="$picture" />
             </x-maps.preview>
         @else
@@ -63,7 +72,7 @@
                     <div class="flex flex-col gap-1"><dt class="{{ $term }}">Made by</dt><dd class="{{ $value }}">
                         <ul class="flex flex-col gap-0.5">
                             @foreach ($facts['authors'] as $author)
-                                <li><a class="hover:text-white active:text-white" href="/maps?author={{ MapPage::encodeURIComponent($author['key']) }}">{{ $author['name'] }}</a></li>
+                                <li><a class="{{ Ui::LINK }}" href="/maps?author={{ MapPage::encodeURIComponent($author['key']) }}">{{ $author['name'] }}</a></li>
                             @endforeach
                         </ul>
                     </dd></div>
@@ -78,7 +87,7 @@
                 </ul>
             @endif
 
-            <x-maps.downloads :downloads="Download::readDownloads($facts['downloads'] ?? [])" :slug="$slug" />
+            <x-maps.downloads :downloads="$downloads" :slug="$slug" />
 
             <x-maps.mirrors :links="$mirrors" />
 
@@ -86,7 +95,7 @@
                 <section class="flex flex-col gap-4 border-t border-neutral-900 pt-6">
                     <div class="flex flex-wrap items-baseline justify-between gap-3">
                         <h2 class="text-xl font-semibold tracking-tight">Replays</h2>
-                        <a href="{{ \App\Domain\Replays\ReplayList::href([], ['map' => $mapName]) }}" class="py-1 text-sm text-neutral-400 transition-colors hover:text-neutral-300 active:text-neutral-300">{{ $replayCount === 1 ? 'See the 1 shared match on this map' : 'See the '.$replayCount.' shared matches on this map' }}</a>
+                        <a href="{{ \App\Domain\Replays\ReplayList::href([], ['map' => $mapName]) }}" class="py-1 text-sm {{ Ui::LINK }}">{{ $replayCount === 1 ? 'See the 1 shared match on this map' : 'See the '.$replayCount.' shared matches on this map' }}</a>
                     </div>
                     @if ($replayTotals)
                         <x-maps.replay-totals :totals="$replayTotals" :title="$title" :heat="$heat" :base="'/map/'.rawurlencode($slug)" />
@@ -96,9 +105,12 @@
 
             <x-maps.played-on :map-name="$mapName" :items="$played" :picture="$picture" :origin="$origin" />
 
-            <x-maps.ownership-ask :slug="$facts['slug'] ?? request()->route('slug')" :targets="$ownershipTargets" />
+            {{-- The rare actions, together at the foot of the page. --}}
+            <div class="flex flex-col gap-4 border-t border-neutral-900 pt-6">
+                <x-maps.ownership-ask :slug="$slug" :targets="$ownershipTargets" />
 
-            <x-maps.report-button :map-id="$mapId" :slug="$facts['slug'] ?? request()->route('slug')" :state="session('mapReport')" />
+                <x-maps.report-button :map-id="$mapId" :slug="$slug" :state="session('mapReport')" />
+            </div>
         </div>
     </div>
 </main>

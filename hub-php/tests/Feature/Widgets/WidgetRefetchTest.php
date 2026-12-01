@@ -177,12 +177,12 @@ class WidgetRefetchTest extends ModerationTestCase
         $this->assertStringStartsWith('2026-11-28 03:00:00', $row->fetch_error_at);
         $this->assertSame([$before->sha256, $before->size, '"v1"', self::ADDED, 'listed'], [$row->sha256, $row->size, $row->etag, $row->fetched_at, $row->state]);
         $this->get(self::PAGE)->assertOk()
-            ->assertSee('The source could not be reached since')
+            ->assertSee('The hub has not been able to read the widget file since')
             ->assertSee('datetime="2026-11-28T03:00:00Z"', false);
 
         $this->serve(self::SOURCE, '', [], 304);
         $this->run_job();
-        $this->get(self::PAGE)->assertOk()->assertDontSee('could not be reached');
+        $this->get(self::PAGE)->assertOk()->assertDontSee('has not been able to read');
     }
 
     public function test_a_failure_after_an_old_error_starts_a_new_since_time(): void
@@ -237,7 +237,7 @@ class WidgetRefetchTest extends ModerationTestCase
         $this->assertSame("The file's @updateURL line now names ".self::MOVED.', and the listing cannot move there. Another listing already has that address.', $row->fetch_error);
         $this->assertStringStartsWith('2026-11-28 03:00:00', $row->fetch_error_at);
         $this->assertSame(self::ADDED, $row->fetched_at);
-        $this->get(self::PAGE)->assertSee('The source could not be reached since');
+        $this->get(self::PAGE)->assertSee('The hub has not been able to read the widget file since');
     }
 
     public function test_a_move_onto_a_taken_down_address_is_refused(): void
@@ -393,7 +393,29 @@ class WidgetRefetchTest extends ModerationTestCase
 
         $this->as(self::OWNER)->post(self::PAGE.'/fetch')->assertRedirect(self::PAGE);
 
-        $this->get(self::PAGE)->assertSee('The address answered HTTP 404.')->assertSee('The source could not be reached since');
+        $this->get(self::PAGE)->assertSee('The address answered HTTP 404.')->assertSee('The hub has not been able to read the widget file since');
+    }
+
+    public function test_only_editors_see_the_recorded_error_and_what_to_do(): void
+    {
+        $this->serve(self::SOURCE, 'gone', [], 404);
+        $this->run_job();
+
+        $this->get(self::PAGE)->assertSee('The hub has not been able to read the widget file since')
+            ->assertDontSee('The address answered HTTP 404.')->assertDontSee('press Fetch now');
+        $this->as(self::STRANGER)->get(self::PAGE)->assertDontSee('The address answered HTTP 404.');
+        $this->as(self::OWNER)->get(self::PAGE)->assertSee('The last try said: The address answered HTTP 404.')->assertSee('Fix the file or its address, then press Fetch now.');
+        $this->as(self::MODERATOR)->get(self::PAGE)->assertSee('The last try said: The address answered HTTP 404.');
+    }
+
+    public function test_a_failed_press_shows_its_error_once(): void
+    {
+        $this->serve(self::SOURCE, 'gone', [], 404);
+
+        $this->as(self::OWNER)->post(self::PAGE.'/fetch');
+
+        $page = $this->get(self::PAGE)->getContent();
+        $this->assertSame(1, substr_count($page, 'The address answered HTTP 404.'));
     }
 
     public function test_a_second_press_within_a_minute_fetches_nothing(): void

@@ -4,37 +4,37 @@
 @use('App\Support\Ui')
 
 @php
-    $link = 'underline-offset-4 hover:underline active:underline';
     $chipOn = 'rounded-md border border-neutral-600 bg-neutral-900 px-3 py-1.5 text-sm text-neutral-100';
-    $heading = 'text-sm uppercase tracking-wide text-neutral-400';
-    $select = 'rounded-md border border-neutral-800 bg-card px-3 py-2 text-sm text-neutral-100';
+    $heading = Ui::SECTION_LABEL;
+    $badge = 'rounded bg-neutral-900 px-2 py-1';
+    $compareReleases = count($page['versions']) >= 2;
 @endphp
 
 @section('content')
 <main id="main-content" tabindex="-1" class="relative flex-1">
-    <div class="mx-auto flex w-full max-w-5xl flex-col gap-8 px-6 py-12">
-        <x-games.breadcrumb :crumbs="[
+    <div class="{{ Ui::PAGE_READING }} flex flex-col gap-8 py-12">
+        <x-ui.breadcrumb :crumbs="[
             ['label' => 'Games', 'href' => '/games'],
             ['label' => $gameName, 'href' => '/games/'.$shortname],
             ['label' => 'Units', 'href' => '/games/'.$shortname.'/units'],
             ['label' => $label],
         ]" />
 
-        <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-8">
+        <header class="flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-8">
             <x-games.unit-portrait :label="$label" :asset="$buildpic" />
 
-            <div class="flex flex-col gap-2">
-                <h1 class="text-3xl font-semibold tracking-tight">{{ $label }}</h1>
+            <div class="flex min-w-0 flex-col gap-2">
+                <h1 class="{{ Ui::H1 }}">{{ $label }}</h1>
                 <p class="font-mono text-sm text-neutral-400">{{ $page['unit_name'] }}</p>
-                <div class="flex flex-wrap items-center gap-2 text-sm text-neutral-400">
+                <div class="flex flex-wrap items-center gap-2 text-sm text-neutral-300">
                     @if ($page['faction_name'])
-                        <span class="rounded bg-neutral-900 px-2 py-1">{{ $page['faction_name'] }}</span>
+                        <span class="{{ $badge }}">{{ $page['faction_name'] }}</span>
                     @endif
                     @if ($page['removed_at'])
-                        <span class="rounded bg-neutral-900 px-2 py-1 text-neutral-400">Retired</span>
+                        <span class="{{ $badge }}">Retired</span>
                     @endif
                     @if ($page['shown_version'])
-                        <span class="rounded bg-neutral-900 px-2 py-1">Showing release {{ $page['shown_version'] }}</span>
+                        <span class="{{ $badge }}">Showing release {{ $page['shown_version'] }}</span>
                     @endif
                 </div>
                 @if ($page['source_version'] && ! $page['shown_version'])
@@ -43,8 +43,16 @@
                 @if ($page['shown_version'] === null && $v && $v !== $page['source_version'])
                     <p class="text-sm text-neutral-400">No record of this unit in release {{ $v }}; showing current facts.</p>
                 @endif
+                {{-- The comparisons sit at the foot of a long page, under every
+                     unit it builds, so the header links down to them. --}}
+                <div class="flex flex-wrap gap-2 pt-2">
+                    <a href="#unit-compare" class="{{ Ui::button('ghost', 'md') }}">Compare with another unit</a>
+                    @if ($compareReleases)
+                        <a href="#unit-versions" class="{{ Ui::button('ghost', 'md') }}">Compare releases</a>
+                    @endif
+                </div>
             </div>
-        </div>
+        </header>
 
         <x-games.unit-renders :label="$label" :renders="$renders" />
 
@@ -53,7 +61,7 @@
         @if ($page['stages'] !== [])
             <section class="flex flex-col gap-3" aria-labelledby="unit-stages">
                 <h2 id="unit-stages" class="{{ $heading }}">Stages</h2>
-                <p class="text-sm text-neutral-400">This unit turns into another. The catalog holds a row for each stage, and every one of them has its own page.</p>
+                <p class="text-sm text-neutral-400">This unit turns into another during a match. Each stage has its own page.</p>
                 <x-games.stage-strip :game="$shortname" :stages="$page['stages']" :pictures="$buildPictures" />
             </section>
         @endif
@@ -73,7 +81,7 @@
 
         @if ($page['snippet'] && ! $page['shown_version'])
             <section class="flex flex-col gap-2 rounded-md border border-neutral-900 bg-card p-4" aria-labelledby="unit-snippet">
-                <h2 id="unit-snippet" class="text-sm uppercase tracking-wide text-neutral-400">From the author</h2>
+                <h2 id="unit-snippet" class="{{ $heading }}">From the author</h2>
                 <p class="text-sm text-neutral-200">{{ $page['snippet'] }}</p>
             </section>
         @endif
@@ -87,7 +95,7 @@
                     @csrf
                     <input type="hidden" name="_form" value="snippet">
                     <input type="hidden" name="unit_name" value="{{ $page['unit_name'] }}">
-                    <textarea name="snippet" rows="3" maxlength="2000" placeholder="A sentence about this unit, in your own words" aria-label="Author snippet" class="rounded-md border border-neutral-800 bg-card px-3 py-2 text-sm text-neutral-100 placeholder:text-neutral-400 focus-visible:border-neutral-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400">{{ old('snippet', $page['snippet'] ?? '') }}</textarea>
+                    <textarea name="snippet" rows="3" maxlength="2000" placeholder="A sentence about this unit, in your own words" aria-labelledby="unit-snippet-edit" class="{{ Ui::FIELD }}">{{ old('snippet', $page['snippet'] ?? '') }}</textarea>
                     <div class="flex items-center gap-3">
                         <button type="submit" class="{{ Ui::button('ghost', 'base', 'self-start') }}">Save snippet</button>
                         <x-games.form-answer form="snippet" />
@@ -109,40 +117,44 @@
         <section class="flex flex-col gap-3" aria-labelledby="unit-builds">
             <h2 id="unit-builds" class="{{ $heading }}">Builds</h2>
             @if ($page['builds'] === [])
-                <p class="text-sm text-neutral-400">Nothing, or nothing reported yet.</p>
+                <p class="text-sm text-neutral-400">Nothing that the hub has been told about.</p>
             @else
                 <x-games.unit-grid :game="$shortname" :units="$page['builds']" :pictures="$buildPictures" />
             @endif
         </section>
 
-        <x-games.compare-picker :game="$shortname" :unit="$page['unit_name']" />
+        <div id="unit-compare" class="scroll-mt-6">
+            <x-games.compare-picker :game="$shortname" :unit="$page['unit_name']" />
+        </div>
 
-        @if ($page['versions'] !== [])
+        {{-- One release is already named in the header, so the list only
+             shows when there is a choice to make. --}}
+        @if ($compareReleases || $page['shown_version'])
             <section class="flex flex-col gap-3" aria-labelledby="unit-versions">
-                <h2 id="unit-versions" class="{{ $heading }}">Releases</h2>
+                <h2 id="unit-versions" class="{{ $heading }} scroll-mt-6">Releases</h2>
                 <ul class="flex flex-wrap gap-2">
                     <li>
-                        <a href="/games/{{ $shortname }}/units/{{ UnitRelease::unitSegment($page['unit_name']) }}" class="{{ $page['shown_version'] ? Ui::button('ghost', 'md') : $chipOn }}">Latest</a>
+                        <a href="/games/{{ $shortname }}/units/{{ UnitRelease::unitSegment($page['unit_name']) }}" class="{{ $page['shown_version'] ? Ui::button('ghost', 'md') : $chipOn }}" @unless ($page['shown_version']) aria-current="page" @endunless>Latest</a>
                     </li>
                     @foreach ($page['versions'] as $version)
                         <li>
-                            <a href="/games/{{ $shortname }}/units/{{ UnitRelease::unitSegment($page['unit_name'], $version) }}" class="{{ $page['shown_version'] === $version ? $chipOn : Ui::button('ghost', 'md') }}">{{ $version }}</a>
+                            <a href="/games/{{ $shortname }}/units/{{ UnitRelease::unitSegment($page['unit_name'], $version) }}" class="{{ $page['shown_version'] === $version ? $chipOn : Ui::button('ghost', 'md') }}" @if ($page['shown_version'] === $version) aria-current="page" @endif>{{ $version }}</a>
                         </li>
                     @endforeach
                 </ul>
-                @if (count($page['versions']) >= 2)
+                @if ($compareReleases)
                     <form action="/games/{{ $shortname }}/units/{{ $page['unit_name'] }}/compare" method="get" class="flex flex-wrap items-end gap-3 pt-2">
-                        <div class="flex flex-col gap-1.5">
-                            <label for="compare-left" class="text-sm uppercase tracking-wide text-neutral-400">Compare</label>
-                            <select id="compare-left" name="left" class="{{ $select }}">
+                        <div class="flex min-w-40 flex-col gap-1.5">
+                            <label for="compare-left" class="text-sm text-neutral-400">Compare release</label>
+                            <select id="compare-left" name="left" class="{{ Ui::FIELD }}">
                                 @foreach ($page['versions'] as $version)
                                     <option value="{{ $version }}" @selected($version === $page['versions'][1])>{{ $version }}</option>
                                 @endforeach
                             </select>
                         </div>
-                        <div class="flex flex-col gap-1.5">
-                            <label for="compare-right" class="text-sm uppercase tracking-wide text-neutral-400">With</label>
-                            <select id="compare-right" name="right" class="{{ $select }}">
+                        <div class="flex min-w-40 flex-col gap-1.5">
+                            <label for="compare-right" class="text-sm text-neutral-400">With release</label>
+                            <select id="compare-right" name="right" class="{{ Ui::FIELD }}">
                                 @foreach ($page['versions'] as $version)
                                     <option value="{{ $version }}" @selected($version === $page['versions'][0])>{{ $version }}</option>
                                 @endforeach
@@ -153,8 +165,6 @@
                 @endif
             </section>
         @endif
-
-        <p class="text-sm text-neutral-400"><a href="/games/{{ $shortname }}/units" class="text-neutral-300 {{ $link }}">Every unit this game ships</a>.</p>
     </div>
 </main>
 @endsection

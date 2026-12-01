@@ -5,6 +5,8 @@ namespace Tests\Feature\Games;
 use App\Domain\Games\GameEdits;
 use App\Domain\Games\ImageUpload;
 use App\Domain\Moderation\GameDecisions;
+use Illuminate\Foundation\Http\Middleware\TrimStrings;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
@@ -54,7 +56,7 @@ class GameEditTest extends TestCase
             'hub.supabase.publishable_key' => 'pk',
             'hub.supabase.service_role_key' => 'service-key',
         ]);
-        $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class);
+        $this->withoutMiddleware(ValidateCsrfToken::class);
     }
 
     private function as(string $userId): static
@@ -141,15 +143,42 @@ class GameEditTest extends TestCase
         ]);
 
         $this->as(self::MODERATOR)->get('/games/BA/edit')->assertOk()
-            ->assertSee('Edit BA')
+            ->assertSee('Edit Balanced Annihilation')
             ->assertSee('Coilbox has offered a place to fetch BA from.')
             ->assertSee('beyond/ba, picking BA_v2')
-            ->assertSeeInOrder(['1.2', 'Hide release', '1.1', 'Unhide release'])
+            ->assertSeeInOrder(['1.2', 'Hide release 1.2', '1.1', 'Hidden', 'Show release 1.1'])
             ->assertSee('Remove logo')
             ->assertDontSee('Remove banner');
         // Offers are read with the secret key, and only for this game.
         Http::assertSent(fn (Request $r) => str_contains($r->url(), 'game_download_offer') && str_contains(urldecode($r->url()), 'game_id=eq.game-ba')
             && $r->header('apikey')[0] === 'service-key');
+    }
+
+    public function test_the_edit_page_shows_each_current_picture_and_says_which_are_missing(): void
+    {
+        $this->supabase(self::OWNER);
+        $this->as(self::OWNER)->get('/games/BA/edit')->assertOk()
+            ->assertSee('alt="Current logo"', false)
+            ->assertSee('src="/assets/games/BA/logo/h"', false)
+            ->assertSee('No banner yet')
+            ->assertSee('No card art yet')
+            ->assertSee('Choose a new logo')
+            ->assertSee('Choose a banner');
+    }
+
+    public function test_a_save_sent_from_another_page_goes_back_there_without_an_anchor(): void
+    {
+        $this->supabase(self::OWNER, ['PATCH /rest/v1/game?' => self::reply([['shortname' => 'BA']])]);
+        $this->as(self::OWNER)->from('/games/BA/edit?visibility=game-hidden')->post('/games/BA/edit/details', ['_form' => 'details'])
+            ->assertRedirect('/games/BA/edit?visibility=game-hidden#details');
+        $this->as(self::OWNER)->from('/games/BA/edit')->post('/games/BA/edit/image/remove', ['kind' => 'banner', '_form' => 'remove-banner'])
+            ->assertRedirect('/games/BA/edit#picture-banner');
+        // A section name ending in a line break gets no anchor. The trimming
+        // middleware would remove the line break before the controller saw it.
+        $this->withoutMiddleware(TrimStrings::class)->as(self::OWNER)->from('/games/BA/edit')->post('/games/BA/edit/image/remove', ['kind' => "banner\n", '_form' => 'remove-banner'])
+            ->assertRedirect('/games/BA/edit');
+        $this->as(self::OWNER)->from('/games/BA/units/armcom')->post('/games/BA/edit/details', ['_form' => 'details'])
+            ->assertRedirect('/games/BA/units/armcom');
     }
 
     public function test_the_owner_still_gets_the_edit_page(): void
@@ -173,7 +202,7 @@ class GameEditTest extends TestCase
 
         $this->as(self::OWNER)->from('/games/BA/edit')->post('/games/BA/edit/details', [
             '_form' => 'details', 'display_name' => ' Blood Angels ', 'description' => '', 'label' => ['Home', ''], 'url' => ['https://ba.test', 'x'],
-        ])->assertRedirect('/games/BA/edit')->assertSessionHas('toggle.message', GameEdits::EDIT_MESSAGES['saved']);
+        ])->assertRedirect('/games/BA/edit#details')->assertSessionHas('toggle.message', GameEdits::EDIT_MESSAGES['saved']);
 
         Http::assertSent(fn (Request $r) => $r->method() === 'PATCH' && str_contains(urldecode($r->url()), 'shortname=eq.BA')
             && $r->data() === ['display_name' => 'Blood Angels', 'description' => null, 'links' => [['label' => 'Home', 'url' => 'https://ba.test']]]
@@ -409,7 +438,7 @@ class GameEditTest extends TestCase
     {
         $this->supabase(self::OWNER, ['PATCH /rest/v1/game?' => self::reply([])]);
         $this->as(self::OWNER)->from('/games/BA')->post('/games/BA/edit/visibility', ['hidden' => 'true', 'onSuccess' => 'edit'])
-            ->assertRedirect('/games/BA/edit?visibility=game-hidden');
+            ->assertRedirect('/games/BA/edit?visibility=game-hidden#visibility');
         Http::assertSent(fn (Request $r) => $r->method() === 'PATCH' && $r->data()['hidden_by'] === self::OWNER);
     }
 
@@ -435,7 +464,7 @@ class GameEditTest extends TestCase
     {
         $this->supabase(self::OWNER, ['POST /rpc/decide_game_download_offer' => self::reply(true)]);
         $this->as(self::OWNER)->from('/games/BA/edit')->post('/games/BA/edit/offer', ['offer' => '9', 'accept' => 'true'])
-            ->assertRedirect('/games/BA/edit')
+            ->assertRedirect('/games/BA/edit#downloads')
             ->assertSessionHas('toggle.message', GameDecisions::OFFER_MESSAGES['accepted']);
         Http::assertSent(fn (Request $r) => str_contains($r->url(), 'decide_game_download_offer') && $r->data() === ['p_offer_id' => 9, 'p_accept' => true]
             && $r->header('Authorization')[0] === 'Bearer access');
@@ -446,9 +475,42 @@ class GameEditTest extends TestCase
     public function test_asking_to_own_a_game_inserts_the_request_as_the_visitor(): void
     {
         $this->supabase(self::STRANGER, ['POST /rest/v1/game_ownership_request' => self::reply([])]);
-        $this->as(self::STRANGER)->post('/games/BA/ownership', ['note' => ' I made it. '])->assertRedirect('/games/BA');
+        $this->as(self::STRANGER)->post('/games/BA/ownership', ['note' => ' I made it. '])->assertRedirect('/games/BA#ownership')
+            ->assertSessionHas('gameOwnership', 'sent');
         Http::assertSent(fn (Request $r) => $r->method() === 'POST' && str_contains($r->url(), 'game_ownership_request')
             && $r->data() === ['game_id' => 'game-ba', 'requested_by' => self::STRANGER, 'note' => 'I made it.'] && $r->header('Authorization')[0] === 'Bearer access');
+    }
+
+    public function test_a_second_ownership_ask_says_it_is_already_open_and_a_failed_one_keeps_the_note(): void
+    {
+        // One fake for the whole test, because a second Http::fake() only adds to the first.
+        $code = '23505';
+        $this->supabase(self::STRANGER, ['POST /rest/v1/game_ownership_request' => function () use (&$code) {
+            return self::reply(['code' => $code, 'message' => 'refused'], $code === '23505' ? 409 : 403);
+        }]);
+        $this->as(self::STRANGER)->post('/games/BA/ownership', ['note' => 'Again'])->assertSessionHas('gameOwnership', 'already');
+
+        $code = '42501';
+        $this->as(self::STRANGER)->post('/games/BA/ownership', ['note' => 'Keep me'])
+            ->assertSessionHas('gameOwnership', 'notSaved')->assertSessionHasInput('note', 'Keep me');
+
+        $this->as(self::STRANGER)->post('/games/XX/ownership', ['note' => 'x'])->assertSessionHas('gameOwnership', 'notSent');
+    }
+
+    public function test_the_game_page_confirms_a_sent_ask_and_says_so_again_while_it_is_open(): void
+    {
+        $this->owner = null;
+        $nav = ['nav' => ['id' => self::STRANGER, 'name' => 'S', 'moderation' => 'none']];
+
+        $this->supabase(self::STRANGER, ['GET /rest/v1/game_ownership_request' => self::reply([['id' => 1]])]);
+        $this->withSession($nav)->withSession(['gameOwnership' => 'sent'])->get('/games/BA')
+            ->assertSee(GameEdits::OWNERSHIP_MESSAGES['sent'])->assertDontSee('Send the request');
+
+        $this->flushSession();
+        $this->as(self::STRANGER)->withSession($nav)->get('/games/BA')
+            ->assertSee(GameEdits::OWNERSHIP_MESSAGES['already'])->assertDontSee('Send the request');
+        Http::assertSent(fn (Request $r) => str_contains(urldecode($r->url()), 'game_ownership_request') && str_contains(urldecode($r->url()), 'requested_by=eq.'.self::STRANGER)
+            && str_contains(urldecode($r->url()), 'state=eq.open'));
     }
 
     public function test_a_signed_out_ownership_ask_is_sent_to_sign_in(): void
@@ -462,7 +524,7 @@ class GameEditTest extends TestCase
     {
         $this->supabase(self::OWNER);
         $this->withSession(['nav' => ['id' => self::OWNER, 'name' => 'Owner', 'moderation' => 'none']])->get('/games/BA')
-            ->assertSee('Edit this game')->assertSee('Hide this game')->assertDontSee('Request ownership');
+            ->assertSee('Edit this game')->assertSee('Hide this game')->assertDontSee('Ask to own it');
         $this->withSession(['nav' => ['id' => self::STRANGER, 'name' => 'S', 'moderation' => 'verify']])->get('/games/BA')
             ->assertDontSee('Edit this game');
         $this->withSession(['nav' => ['id' => self::MODERATOR, 'name' => 'M', 'moderation' => 'granted']])->get('/games/BA')
@@ -474,8 +536,8 @@ class GameEditTest extends TestCase
         $this->owner = null;
         $this->supabase(self::STRANGER);
         $this->withSession(['nav' => ['id' => self::STRANGER, 'name' => 'S', 'moderation' => 'none']])->get('/games/BA')
-            ->assertSee('Request ownership')->assertDontSee('Edit this game');
+            ->assertSee('Ask to own it')->assertSee('Send the request')->assertDontSee('Edit this game');
         $this->flushSession();
-        $this->get('/games/BA')->assertDontSee('Request ownership');
+        $this->get('/games/BA')->assertDontSee('Ask to own it');
     }
 }

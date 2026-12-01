@@ -110,7 +110,7 @@ class MapPagesTest extends TestCase
         $response->assertOk()
             ->assertSee('<title>Comet Catcher Remake - Coilbox Hub</title>', false)
             ->assertSee('<meta name="description" content="12 x 20, 1 player - A remake">', false)
-            ->assertSee('<h1 class="break-words text-3xl font-semibold tracking-tight">Comet Catcher Remake</h1>', false)
+            ->assertSee('<h1 class="break-words text-3xl font-semibold tracking-tight text-balance">Comet Catcher Remake</h1>', false)
             ->assertSee('5 to 25')
             ->assertSee('href="/maps?author=beherith"', false)
             ->assertSee('href="/maps?tag=water%20map"', false)
@@ -362,12 +362,28 @@ class MapPagesTest extends TestCase
         $this->get('/maps')->assertOk()->assertSee('Newest uploads')->assertSee('href="/map/fresh"', false);
     }
 
-    public function test_the_sections_sit_above_the_filter_bar(): void
+    public function test_the_results_have_a_heading_with_the_count(): void
+    {
+        $this->answers['map_browse'] = [self::row('comet', 'Comet_Catcher_Remake')];
+
+        $this->get('/maps')->assertOk()->assertSee('All maps')->assertSee('1 map</span>', false);
+        $this->get('/maps?q=comet')->assertOk()->assertSee('Matching maps');
+    }
+
+    public function test_a_card_title_can_break_after_an_underscore(): void
+    {
+        $this->answers['map_browse'] = [self::row('comet', 'Comet_Catcher_Remake')];
+
+        $this->get('/maps')->assertOk()->assertSee('Comet_<wbr>Catcher_<wbr>Remake', false);
+    }
+
+    public function test_the_filter_bar_sits_above_the_sections(): void
     {
         $this->holdSections([self::row('fresh', 'Fresh Map')]);
 
+        // Search is in reach on a phone without scrolling past a row of cards.
         $html = $this->get('/maps')->assertOk()->getContent();
-        $this->assertLessThan(strpos($html, 'type="search"'), strpos($html, 'View all featured'));
+        $this->assertLessThan(strpos($html, 'View all featured'), strpos($html, 'type="search"'));
     }
 
     public function test_only_the_first_two_section_cards_load_eagerly(): void

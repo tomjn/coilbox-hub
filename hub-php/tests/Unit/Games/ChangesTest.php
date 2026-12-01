@@ -187,7 +187,7 @@ class ChangesTest extends TestCase
             self::FULL,
         );
         $this->assertSame(
-            [['key' => 'weapons', 'label' => 'weapons', 'from' => '[{"range":300,"damage":10}]', 'to' => '[{"range":300,"damage":12}]']],
+            [['key' => 'weapons', 'label' => 'Weapons', 'from' => '[{"range":300,"damage":10}]', 'to' => '[{"range":300,"damage":12}]']],
             $changes['changed'][0]['stats'],
         );
     }
