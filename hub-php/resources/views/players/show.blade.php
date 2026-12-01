@@ -15,6 +15,7 @@
         <x-players.games :figures="$figures" :worked-out="$workedOut" />
         <x-players.wins :figures="$figures" :worked-out="$workedOut" />
         <x-players.maps :figures="$figures" :worked-out="$workedOut" />
+        <x-players.milestones :figures="$figures" :worked-out="$workedOut" />
         <x-players.replays :player="$player" :replays="$replays" :maps="$maps" :page="$page" :last-page="$lastPage" />
     </div>
 </main>
