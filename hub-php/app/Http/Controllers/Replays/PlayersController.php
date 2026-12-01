@@ -43,7 +43,7 @@ class PlayersController extends Controller
 
     public function show(Request $request, string $server, string $account): Response
     {
-        $number = self::number($account);
+        $number = Players::number($account);
         $player = $number === null ? null : Players::find($server, $number);
         if ($player === null) {
             return self::unknown();
@@ -67,8 +67,8 @@ class PlayersController extends Controller
     public function lookup(Request $request): RedirectResponse|Response
     {
         [$host, $port, $account] = array_map(fn (string $key) => $request->query($key), ['host', 'port', 'account']);
-        $port = is_string($port) ? self::number($port) : null;
-        $account = is_string($account) ? self::number($account) : null;
+        $port = is_string($port) ? Players::number($port) : null;
+        $account = is_string($account) ? Players::number($account) : null;
         $address = is_string($host) && $port !== null ? LobbyServers::address($host, $port) : null;
         $server = $address === null ? null : LobbyServers::at($address['host'], $address['port']);
         $player = $server === null || $account === null ? null : Players::onServer((int) $server->id, $account);
@@ -83,13 +83,5 @@ class PlayersController extends Controller
     private static function unknown(bool $unnamed = false): Response
     {
         return response()->view('players.unknown', ['unnamed' => $unnamed], 404);
-    }
-
-    /** Digits that fit a whole number, as an account number in a replay does, else null. */
-    private static function number(string $value): ?int
-    {
-        $number = ctype_digit($value) ? filter_var(ltrim($value, '0') ?: '0', FILTER_VALIDATE_INT) : false;
-
-        return $number === false ? null : $number;
     }
 }

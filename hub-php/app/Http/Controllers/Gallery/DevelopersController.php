@@ -10,6 +10,8 @@ use App\Domain\Gallery\GalleryQuery;
 use App\Domain\Games\Download;
 use App\Domain\Games\GameList;
 use App\Domain\Maps\MapPackList;
+use App\Domain\Replays\LobbyServerList;
+use App\Domain\Replays\LobbyServerPages;
 use App\Http\Controllers\Controller;
 use App\Support\Site;
 use Illuminate\Http\Response;
@@ -23,6 +25,7 @@ class DevelopersController extends Controller
         ['id' => 'item', 'label' => 'Get one item', 'path' => 'GET /api/v1/items/[id]'],
         ['id' => 'games', 'label' => 'List games', 'path' => 'GET /api/v1/games'],
         ['id' => 'map-packs', 'label' => 'List map packs', 'path' => 'GET /api/v1/map-packs'],
+        ['id' => 'lobby-servers', 'label' => 'List lobby servers', 'path' => 'GET /api/v1/lobby-servers'],
         ['id' => 'auth', 'label' => 'Sign in configuration', 'path' => 'GET /api/v1/auth'],
         ['id' => 'profile', 'label' => "Get the signed in account's name", 'path' => 'GET /api/v1/profile'],
         ['id' => 'container', 'label' => "Get an item's container", 'path' => 'GET /i/[id]'],
@@ -121,6 +124,30 @@ class DevelopersController extends Controller
             ]],
         ];
 
+        // Constructed, not captured, so the page names no real server.
+        $lobbyServersExample = [
+            'format' => LobbyServerList::FORMAT,
+            'version' => LobbyServerList::VERSION,
+            'servers' => [[
+                'slug' => 'example',
+                'name' => 'Example Server',
+                'description' => 'A short text about the server.',
+                'website' => 'https://example.org/',
+                'discord' => null,
+                'page' => $origin.'/servers/example',
+                'icon' => $origin.'/assets/lobby-servers/1/icon/'.str_repeat('0', 64),
+                'banner' => null,
+                'addresses' => [[
+                    'host' => 'lobby.example.org',
+                    'port' => 8200,
+                    'protocol' => 'tasserver',
+                    'tls' => 'stls',
+                    'self_signed' => true,
+                ]],
+                'games' => [['name' => 'Tab Test Game', 'shortname' => 'tabtest']],
+            ]],
+        ];
+
         // The address and the key are placeholders. A deployment's own values are what the route returns.
         $authExample = [
             'format' => AuthDiscovery::FORMAT,
@@ -181,7 +208,7 @@ class DevelopersController extends Controller
 
         return response()->view('gallery.developers', [
             'title' => 'API',
-            'description' => 'How to read the gallery, games and map packs of Coilbox Hub from your own program.',
+            'description' => 'How to read the gallery, games, map packs and lobby servers of Coilbox Hub from your own program.',
             'origin' => $origin,
             'endpoints' => self::ENDPOINTS,
             'firstId' => self::FIRST_ID,
@@ -195,6 +222,8 @@ class DevelopersController extends Controller
             'itemExample' => self::json(ApiItems::itemBody($first, $origin.'/i/'.self::FIRST_ID)),
             'gamesExample' => self::json($gamesExample),
             'mapPacksExample' => self::json($mapPacksExample),
+            'lobbyServersExample' => self::json($lobbyServersExample),
+            'protocols' => implode(', ', array_keys(LobbyServerPages::PROTOCOLS)),
             'authExample' => self::json($authExample),
             'containerExample' => self::json($container),
             'exportExample' => self::json($exportExample),
@@ -214,6 +243,9 @@ class DevelopersController extends Controller
                 ],
                 'mapPacks' => [
                     ['status' => 503, 'body' => '{"error":"The map packs could not be read just now."}', 'text' => $dbDown],
+                ],
+                'lobbyServers' => [
+                    ['status' => 503, 'body' => '{"error":"The lobby servers could not be read just now."}', 'text' => $dbDown],
                 ],
                 'auth' => [
                     ['status' => 503, 'body' => '{"error":"This deployment has not configured Supabase sign-in."}', 'text' => 'The hub is missing its sign in settings.'],

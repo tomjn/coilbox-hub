@@ -9,7 +9,7 @@
     $section = 'flex flex-col gap-4 border-t border-neutral-900 pt-6';
     $label = 'flex flex-col gap-1.5 text-sm';
     $value = fn (string $field) => (string) old($field, $server->{$field} ?? '');
-    $listed = session()->hasOldInput() ? old('listed') !== null : (bool) $server->listed;
+    $checked = fn (string $field) => session()->hasOldInput() ? old($field) !== null : (bool) $server->{$field};
     $crumbs = [['label' => 'Lobby servers', 'href' => '/moderation/lobby-servers'], ['label' => $server->label]];
 @endphp
 
@@ -63,7 +63,14 @@
                     </label>
                 @endforeach
                 <label class="flex items-start gap-3 text-sm">
-                    <input type="checkbox" name="listed" value="1" @checked($listed) class="mt-0.5 size-6 shrink-0">
+                    <input type="checkbox" name="self_signed" value="1" @checked($checked('self_signed')) class="mt-0.5 size-6 shrink-0">
+                    <span class="flex flex-col gap-1">
+                        <span class="text-neutral-200">Self-signed certificate</span>
+                        <span class="text-neutral-400">Tick when the server's TLS certificate is its own and no authority signed it, as uberserver's is. Coilbox can then be told to accept it.</span>
+                    </span>
+                </label>
+                <label class="flex items-start gap-3 text-sm">
+                    <input type="checkbox" name="listed" value="1" @checked($checked('listed')) class="mt-0.5 size-6 shrink-0">
                     <span class="flex flex-col gap-1">
                         <span class="text-neutral-200">Listed</span>
                         <span class="text-neutral-400">Shown on the servers list. Unlisted, the page still opens for anyone with the link.</span>
