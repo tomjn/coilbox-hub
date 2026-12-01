@@ -231,6 +231,10 @@ Until then, map pages say "No data" for milestone times. Running it again change
 
 A replay whose kept log no longer reads is printed as an error, and the command exits with a failure after doing the rest. That replay has no milestone times until a new analysis is sent for it. Running the command again does not fix it.
 
+### Help marks on milestone records (#807)
+
+A map page's fastest players say when an ally gave the player's team units or resources first. Analyses kept before #807 do not hold the units allies gave, so their records show no help until the same two steps above run again after the #807 release. The command works out again only the analyses that lack it.
+
 ## Map figures from replays
 
 Each map page's team sizes and faction win rates come from `replay_map_share`. Replays counted before the release that added them (#800) hold neither, so the page says "No data" for both until they are counted again. After that release, run these once in `/srv/www/hub.coilbox.org/current`:
