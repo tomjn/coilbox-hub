@@ -170,6 +170,7 @@ final class ReplayChecks
             DB::table('replay_sender')->where('game_id', $gameId)->where('user_id', '<>', $row->uploader)->where('seeded', false)
                 ->get(['user_id', 'name'])->reject(fn ($s) => in_array($s->name, $names, true))
                 ->each(fn ($s) => DB::table('replay_sender')->where('game_id', $gameId)->where('user_id', $s->user_id)->delete());
+            LobbyServers::settle($gameId);
 
             $awards = $replay->stream->luaMessagesOf('awards')[0]->value ?? null;
             DB::table('replay')->where('game_id', $gameId)->update([

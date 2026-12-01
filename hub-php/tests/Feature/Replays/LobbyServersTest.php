@@ -151,10 +151,19 @@ class LobbyServersTest extends ModerationTestCase
             ['lobby_host' => self::S4, 'lobby_port' => 65536],
             ['lobby_host' => 'not a host', 'lobby_port' => 8200],
             ['lobby_host' => '', 'lobby_port' => 8200],
+            ['lobby_host' => self::S4.'..', 'lobby_port' => 8200],
         ] as $lobby) {
             $this->send('alice', $lobby)->assertStatus(400)->assertJsonPath('reason', 'bad_request');
         }
         $this->assertSame(0, DB::table('replay')->count());
+    }
+
+    public function test_a_retry_with_no_server_keeps_the_one_sent_before(): void
+    {
+        $this->send('alice', ['lobby_host' => self::S4, 'lobby_port' => 8200])->assertCreated();
+        $this->send('alice')->assertOk();
+
+        $this->assertSame([self::S4, 8200, false], self::stood());
     }
 
     public function test_an_autohost_s_server_stands_over_coilbox_s(): void
@@ -225,7 +234,8 @@ class LobbyServersTest extends ModerationTestCase
         $this->supabase(moderator: false);
 
         $this->signedIn()->get('/moderation/lobby-servers')->assertNotFound();
-        $this->signedIn()->post('/moderation/lobby-servers', ['label' => 'Mine', 'host' => self::S4, 'port' => '8200']);
+        $this->signedIn()->from('/elsewhere')->post('/moderation/lobby-servers', ['label' => 'Mine', 'host' => self::S4, 'port' => '8200'])
+            ->assertRedirect('/elsewhere')->assertSessionMissing('lobbyServersState');
 
         $this->assertSame(0, DB::table('lobby_server')->count());
     }

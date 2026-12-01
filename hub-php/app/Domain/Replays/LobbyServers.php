@@ -16,6 +16,9 @@ use Illuminate\Support\Facades\DB;
  */
 final class LobbyServers
 {
+    /** Conflicts listed on the moderation page, newest first. */
+    public const CONFLICTS_SHOWN = 100;
+
     private const HOST = '/\A[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*\z/';
 
     /**
@@ -43,7 +46,8 @@ final class LobbyServers
      */
     public static function address(string $host, int $port): ?array
     {
-        $host = rtrim(strtolower(trim($host)), '.');
+        // One trailing dot is the DNS root. More than one is not a host name.
+        $host = preg_replace('/\.\z/', '', strtolower(trim($host)));
         if (strlen($host) > 253 || preg_match(self::HOST, $host) !== 1 || $port < 1 || $port > 65535) {
             return null;
         }
@@ -137,7 +141,7 @@ final class LobbyServers
      *
      * @return list<array{game_id: string, state: string, senders: list<array{name: string, host: string, port: int, autohost: bool}>}>
      */
-    public static function conflicts(int $limit = 100): array
+    public static function conflicts(int $limit = self::CONFLICTS_SHOWN): array
     {
         $replays = DB::table('replay')->where('lobby_conflict', true)->orderByDesc('created_at')->limit($limit)->get(['game_id', 'state']);
         $senders = DB::table('replay_sender')->whereIn('game_id', $replays->pluck('game_id'))->whereNotNull('lobby_host')

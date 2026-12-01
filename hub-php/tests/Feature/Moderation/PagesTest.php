@@ -380,7 +380,7 @@ class PagesTest extends ModerationTestCase
     /** @return array<string, array{string, string}> */
     public static function sections(): array
     {
-        return ['reports' => ['/moderation', '/moderation'], 'users' => ['/moderation/users', '/moderation/users']];
+        return ['reports' => ['/moderation', '/moderation'], 'users' => ['/moderation/users', '/moderation/users'], 'lobby servers' => ['/moderation/lobby-servers', '/moderation/lobby-servers']];
     }
 
     /** Every page offers every section, and only its own is marked as current. */

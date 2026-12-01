@@ -8,6 +8,7 @@ use App\Domain\Moderation\Waiting;
 use App\Domain\Replays\LobbyServers;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 /** `/moderation/lobby-servers`, the lobby servers replays are played on (#789). */
@@ -25,6 +26,7 @@ class LobbyServersController extends ModerationController
             'servers' => LobbyServers::all(),
             'unknown' => LobbyServers::unknown(),
             'conflicts' => LobbyServers::conflicts(),
+            'conflictCount' => DB::table('replay')->where('lobby_conflict', true)->count(),
         ]);
     }
 

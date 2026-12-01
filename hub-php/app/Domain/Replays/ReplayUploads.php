@@ -161,7 +161,9 @@ final class ReplayUploads
             DB::table('replay_sender')->where('game_id', $gameId)->where('user_id', '<>', $user)->delete();
         }
         ReplayListing::holdersChanged($request['sha256'], ...($row === null ? [] : [(string) $row->sha256]));
-        DB::table('replay_sender')->upsert([$sender], ['game_id', 'user_id'], ['name', 'sent_at', 'seeded', 'lobby_host', 'lobby_port', 'autohost']);
+        // A retry that names no lobby server keeps the one sent before.
+        DB::table('replay_sender')->upsert([$sender], ['game_id', 'user_id'],
+            ['name', 'sent_at', 'seeded', 'autohost', ...($request['lobby'] === null ? [] : ['lobby_host', 'lobby_port'])]);
         LobbyServers::settle($gameId);
 
         $base = rtrim((string) $mirror->base_url, '/');

@@ -121,9 +121,10 @@ final readonly class StartScript
     /** A whole number above 0, or null. `0` means the lobby gave none. */
     private static function accountId(?string $v): ?int
     {
-        $v = trim((string) $v);
+        $v = ltrim(trim((string) $v), '0');
+        $id = filter_var($v, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 
-        return preg_match('/\A0*([1-9]\d{0,17})\z/', $v, $m) === 1 ? (int) $m[1] : null;
+        return $id === false ? null : $id;
     }
 
     /** @return array{0: float, 1: float, 2: float}|null */

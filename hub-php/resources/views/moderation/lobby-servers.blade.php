@@ -23,6 +23,9 @@
             @if ($conflicts === [])
                 <p class="{{ Ui::CARD }} text-sm text-neutral-400">No replay has senders who disagree.</p>
             @else
+                @if ($conflictCount > count($conflicts))
+                    <p class="text-sm text-neutral-400">Showing the newest {{ count($conflicts) }} of {{ $conflictCount }}. Settle these to see the rest.</p>
+                @endif
                 <ul class="flex flex-col gap-3">
                     @foreach ($conflicts as $c)
                         <li class="{{ $card }}">
@@ -55,11 +58,14 @@
                                 @foreach ($s['addresses'] as $a)
                                     <li class="flex flex-wrap items-center justify-between gap-3">
                                         <span><span class="break-all font-mono text-neutral-200">{{ $a['host'] }}:{{ $a['port'] }}</span> <span class="text-neutral-400">{{ $replays($a['replays']) }}</span></span>
-                                        <form method="post" action="/moderation/lobby-servers/addresses/remove">
-                                            @csrf
-                                            <input type="hidden" name="id" value="{{ $a['id'] }}">
-                                            <button type="submit" class="{{ Ui::button('destructive', 'sm') }}">Remove<span class="sr-only"> {{ $a['host'] }}:{{ $a['port'] }}</span></button>
-                                        </form>
+                                        <x-moderation.confirm label="Remove" :name="$a['host'].':'.$a['port']" size="sm">
+                                            <p>{{ $a['replays'] === 0 ? 'No replay was sent with this address.' : 'The '.$replays($a['replays']).' sent with it keep the address, but belong to no server until one has it again.' }}</p>
+                                            <form method="post" action="/moderation/lobby-servers/addresses/remove">
+                                                @csrf
+                                                <input type="hidden" name="id" value="{{ $a['id'] }}">
+                                                <button type="submit" class="{{ Ui::button('destructive') }}">Remove {{ $a['host'] }}:{{ $a['port'] }}</button>
+                                            </form>
+                                        </x-moderation.confirm>
                                     </li>
                                 @endforeach
                             </ul>
