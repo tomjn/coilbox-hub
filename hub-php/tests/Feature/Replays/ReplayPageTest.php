@@ -126,7 +126,10 @@ class ReplayPageTest extends ModerationTestCase
             ->assertSee('maps/tangerine.webp')
             ->assertSee('/replays/'.self::BAR.'/heat.png?v=', false)
             ->assertSee('Where orders were aimed')
-            ->assertSee('Start positions')
+            // The marks get a key, not boxes that look like buttons. The heat is named once, by its own key.
+            ->assertSee("Start positions, in each player's colour")
+            ->assertDontSee('aria-label="Layers"', false)
+            ->assertDontSee('>Order density<', false)
             // No history, so no Economy tab.
             ->assertDontSee('>Economy</a>', false);
         $this->assertMatchesRegularExpression('#aria-current="page"\s+class="block whitespace-nowrap[^"]*">Summary</a>#', $page->getContent());
