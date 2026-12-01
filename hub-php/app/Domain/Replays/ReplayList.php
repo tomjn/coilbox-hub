@@ -40,6 +40,9 @@ final class ReplayList
     /** What the `format` filter may say. AIs count as seats. */
     public const FORMATS = ['1v1', 'teams', 'ffa'];
 
+    /** The `replay` columns {@see cards} reads. */
+    private const CARD_COLUMNS = ['r.game_id', 'r.game', 'r.game_version', 'r.map', 'r.started_at', 'r.duration', 'r.winners', 'r.player_count'];
+
     private const COUNTS = ['min_players', 'max_players', 'min_length', 'max_length'];
 
     private const KEYS = ['game', 'map', 'player', 'min_players', 'max_players', 'min_length', 'max_length', 'from', 'to', 'analysis', 'track', 'format', 'bots', 'page'];
@@ -139,9 +142,32 @@ final class ReplayList
         $count = $query->count();
         // The game id makes the order total, so paging never shows one replay twice or skips one.
         $rows = $query->orderByDesc('r.started_at')->orderBy('r.game_id')->forPage($filters['page'], self::PAGE_SIZE)
-            ->get(['r.game_id', 'r.game', 'r.game_version', 'r.map', 'r.started_at', 'r.duration', 'r.winners', 'r.player_count'])->all();
+            ->get(self::CARD_COLUMNS)->all();
+
+        return ['count' => $count, 'replays' => self::cards($rows)];
+    }
+
+    /**
+     * These replays as their cards show them, in the order given.
+     *
+     * @param  list<string>  $ids
+     * @return list<array<string, mixed>>
+     */
+    public static function cardsFor(array $ids): array
+    {
+        $rows = DB::table('replay as r')->whereIn('r.game_id', $ids)->get(self::CARD_COLUMNS)->keyBy('game_id');
+
+        return self::cards(array_values(array_filter(array_map(fn (string $id) => $rows[$id] ?? null, $ids))));
+    }
+
+    /**
+     * @param  list<object>  $rows  `replay` rows with CARD_COLUMNS
+     * @return list<array<string, mixed>>
+     */
+    private static function cards(array $rows): array
+    {
         if ($rows === []) {
-            return ['replays' => [], 'count' => $count];
+            return [];
         }
 
         $ids = array_column($rows, 'game_id');
@@ -152,7 +178,7 @@ final class ReplayList
         $analysed = DB::table('replay_analysis')->whereIn('game_id', $ids)->pluck('game_id')->flip();
         $tracked = DB::table('replay_track')->where('state', 'listed')->whereIn('game_id', $ids)->pluck('game_id')->flip();
 
-        return ['count' => $count, 'replays' => array_map(function (object $row) use ($seats, $units, $analysed, $tracked) {
+        return array_map(function (object $row) use ($seats, $units, $analysed, $tracked) {
             $winners = json_decode((string) $row->winners, true) ?: [];
             $sides = [];
             foreach ($seats[$row->game_id] ?? [] as $seat) {
@@ -183,7 +209,7 @@ final class ReplayList
                 'track' => isset($tracked[$row->game_id]),
                 'sides' => array_values($sides),
             ];
-        }, $rows)];
+        }, $rows);
     }
 
     /**

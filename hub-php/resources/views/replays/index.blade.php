@@ -2,10 +2,8 @@
     'title' => 'Replays',
     'description' => 'Match replays that players shared from Coilbox, by game, map, player, length and date.',
 ])
-@use('App\Domain\Gallery\GalleryQuery')
 @use('App\Domain\Replays\ReplayList')
 @php
-    $step = 'flex min-h-9 min-w-9 items-center justify-center rounded-md border border-neutral-800 px-2 transition-colors hover:border-neutral-600 active:border-neutral-500 hover:text-neutral-200 active:text-neutral-200';
     $empty = 'mt-3 inline-block py-1 text-sm text-neutral-300 underline-offset-4 hover:underline active:underline';
 @endphp
 
@@ -42,27 +40,7 @@
                 @endforeach
             </ul>
 
-            <nav aria-label="Pages" class="flex flex-col items-center gap-3 text-sm text-neutral-400">
-                <ul class="flex flex-wrap items-center justify-center gap-1.5">
-                    @if ($filters['page'] > 1)
-                        <li><a class="{{ $step }}" href="{{ ReplayList::href($filters, ['page' => $filters['page'] - 1]) }}">Previous</a></li>
-                    @endif
-                    @foreach (GalleryQuery::pageNumbers($filters['page'], $lastPage) as $number)
-                        @if ($number === GalleryQuery::PAGE_GAP)
-                            {{-- Not a control, so not in the tab order and not read out. --}}
-                            <li aria-hidden="true" class="px-1">&hellip;</li>
-                        @elseif ($number === $filters['page'])
-                            <li><span aria-current="page" class="{{ $step }} border-neutral-600 bg-neutral-900 text-neutral-100">{{ $number }}</span></li>
-                        @else
-                            <li><a class="{{ $step }}" href="{{ ReplayList::href($filters, ['page' => $number]) }}">{{ $number }}</a></li>
-                        @endif
-                    @endforeach
-                    @if ($filters['page'] < $lastPage)
-                        <li><a class="{{ $step }}" href="{{ ReplayList::href($filters, ['page' => $filters['page'] + 1]) }}">Next</a></li>
-                    @endif
-                </ul>
-                <p>Page {{ $filters['page'] }} of {{ $lastPage }}, {{ $count === 1 ? '1 replay' : $count.' replays' }}</p>
-            </nav>
+            <x-replays.pages :page="$filters['page']" :last="$lastPage" :count="$count" :href="fn (int $page) => ReplayList::href($filters, ['page' => $page])" />
         @endif
     </div>
 </main>
