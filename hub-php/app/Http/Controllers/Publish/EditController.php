@@ -76,11 +76,11 @@ class EditController extends Controller
         }
 
         try {
-            $supabase->from('item')->update([
+            $saved = $supabase->from('item')->update([
                 'title' => $title,
                 'description' => trim((string) $request->input('description', '')),
                 'tags' => self::tags((string) $request->input('tags', '')),
-            ])->eq('id', $id)->execute();
+            ])->eq('id', $id)->select('deleted_at')->get();
         } catch (SupabaseException $e) {
             report($e);
 
@@ -91,7 +91,10 @@ class EditController extends Controller
         // they just wrote.
         HubCache::invalidate([HubCache::item($id), HubCache::ITEMS]);
 
-        return redirect('/item/'.$id)->with('itemSaved', true);
+        // A withdrawn item's public page says nothing found, so its author goes to the withdrawn page.
+        $withdrawn = ($saved[0]['deleted_at'] ?? null) !== null;
+
+        return redirect($withdrawn ? '/item/'.$id.'/withdrawn' : '/item/'.$id)->with('itemSaved', true);
     }
 
     /**

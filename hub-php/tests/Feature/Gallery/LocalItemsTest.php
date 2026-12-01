@@ -163,6 +163,17 @@ class LocalItemsTest extends ModerationTestCase
         $this->as(self::OWNER)->get('/item/'.self::ITEM)->assertDontSee('Your changes are saved.');
     }
 
+    public function test_saving_a_withdrawn_item_lands_on_its_withdrawn_page_with_the_saved_message(): void
+    {
+        $this->auth();
+
+        $this->as(self::OWNER)->post('/item/'.self::WITHDRAWN.'/edit', ['title' => 'Old plan 2', 'description' => '', 'tags' => ''])
+            ->assertRedirect('/item/'.self::WITHDRAWN.'/withdrawn');
+        $this->as(self::OWNER)->followingRedirects()
+            ->post('/item/'.self::WITHDRAWN.'/edit', ['title' => 'Old plan 3', 'description' => '', 'tags' => ''])
+            ->assertOk()->assertSee('Your changes are saved.')->assertSee('Old plan 3');
+    }
+
     public function test_search_tags_and_facets_filter_as_postgres_did(): void
     {
         $this->supabase();
