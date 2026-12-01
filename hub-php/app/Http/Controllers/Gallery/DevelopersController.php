@@ -262,7 +262,7 @@ class DevelopersController extends Controller
             'q' => ['string', 'none', 'A search over item titles and descriptions. It takes what a person types into a search box, including quoted phrases and a minus sign to exclude a word.'],
             'sort' => ['string', GalleryQuery::SORT_ORDERS[0], "One of {$sorts}. Featured items come first in either order. Any other value is a 400."],
             'page' => ['integer', '1', "The page to return, counting from 1, with {$pageSize} items to a page. A value that is not a whole number above zero is read as 1. A page above {$maxPage} is a 400."],
-            'widgets' => ['string', 'none, so no widgets', 'Send widgets=1 to list widgets beside the items. A widget row has the kind widget, an image_url and a widget_url. Any other value is a 400.'],
+            'widgets' => ['string', 'none, so no widgets', 'Send widgets=1 to list widgets beside the items. A widget row has the kind widget, an image_url, which is null when the widget has no image, and a widget_url. Any other value is a 400.'],
         ];
 
         $out = [];

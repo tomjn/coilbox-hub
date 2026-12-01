@@ -51,7 +51,8 @@ class PagesTest extends TestCase
         $response = $this->get('/developers')->assertOk();
 
         foreach (ApiItems::FILTER_KEYS as $name) {
-            $response->assertSee($name);
+            // The parameter's own row, because a short name such as q appears all over the page.
+            $response->assertSee('<dt class="font-mono text-neutral-100">'.$name.' <span', false);
         }
         $response->assertSee('widgets=1');
     }
