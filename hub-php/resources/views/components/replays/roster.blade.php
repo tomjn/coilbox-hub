@@ -50,7 +50,7 @@
                                                 <span class="max-w-40 truncate">{{ $seat['name'] }}</span>
                                                 <span class="rounded bg-neutral-800 px-1.5 text-[10px] text-neutral-300">Bot</span>
                                             @else
-                                                <a class="max-w-40 truncate underline-offset-4 hover:underline active:underline" href="{{ App\Domain\Replays\ReplayList::playerHref($seat['name']) }}">{{ $seat['name'] }}</a>
+                                                <a class="max-w-40 truncate underline-offset-4 hover:underline active:underline" href="{{ $seat['href'] }}">{{ $seat['name'] }}</a>
                                             @endif
                                         </span>
                                         @if ($seat['faction'] !== null)
