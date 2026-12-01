@@ -6,15 +6,20 @@ use App\Domain\Assets\UnitArt;
 use App\Supabase\Supabase;
 
 /**
- * Unit renders that stand in for a game's card art on the games listing, so
- * every card with renders has a picture at the top. Start units come first,
- * one for each side, and the game's other renders fill the rest. The choice
- * is the same on every visit, so the browser keeps the pictures cached.
+ * Unit renders that stand in for a game's own art. On the games listing they
+ * fill the card art of a game with none, so every card with renders has a
+ * picture at the top. Start units come first, one for each side, and the
+ * game's other renders fill the rest. That choice is the same on every visit,
+ * so the browser keeps the pictures cached. On a game's page they fill the
+ * banner of a game with none.
  */
 final class CardArt
 {
     /** How many renders one card shows. */
     public const SHOWN = 3;
+
+    /** How many renders stand in for a missing banner. */
+    public const BANNER = 7;
 
     /**
      * Renders for each game that has no card art of its own, keyed by
@@ -58,5 +63,21 @@ final class CardArt
         }
 
         return $art;
+    }
+
+    /**
+     * Some of the game's renders, in a new order on each visit, or none.
+     *
+     * @return list<array{url: string, width: int, height: int, label: string|null, href: string|null}>
+     */
+    public static function forBanner(string $shortname): array
+    {
+        if (! Supabase::readable()) {
+            return [];
+        }
+        $pool = UnitArt::pool($shortname);
+        shuffle($pool);
+
+        return array_slice($pool, 0, self::BANNER);
     }
 }

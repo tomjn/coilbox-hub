@@ -83,6 +83,46 @@ class GameArtworkTest extends TestCase
         $this->assertSame([], CardArt::forGames(Cached::gamesListing()['games'], Cached::gameSides(['BA'])));
     }
 
+    public function test_a_game_page_with_no_banner_shows_its_renders_there(): void
+    {
+        $this->render('armcom');
+        $this->render('corcom');
+
+        $this->get('/games/BA')->assertOk()
+            ->assertSee('data-banner-renders', false)
+            ->assertSee('src="'.$this->url('corcom').'"', false);
+    }
+
+    public function test_a_game_page_with_no_renders_draws_no_banner_row(): void
+    {
+        $this->get('/games/BA')->assertOk()->assertDontSee('data-banner-renders', false);
+    }
+
+    public function test_each_side_shows_its_start_unit_render(): void
+    {
+        $this->render('armcom');
+
+        $this->get('/games/BA')->assertOk()
+            ->assertSeeInOrder(['href="/games/BA/units?faction=arm"', 'Arm', 'src="'.$this->url('armcom').'"', 'href="/games/BA/units?faction=core"'], false);
+    }
+
+    public function test_the_replay_tables_link_known_units_with_their_buildpics(): void
+    {
+        $this->render('armsolar', 'buildpic');
+        DB::table('replay_game_total')->insert(['game' => 'Balanced Annihilation', 'game_version' => '2.0', 'replays' => 1, 'figures' => json_encode([
+            'lengths' => ['600' => [1]],
+            'from' => ['orders' => [1]],
+            'orders' => ['armsolar' => [9, 1], 'corcom' => [2, 1], 'nosuchunit' => [1, 1]],
+        ])]);
+
+        $response = $this->get('/games/BA')->assertOk();
+
+        $response->assertSeeInOrder(['href="/games/BA/units/armsolar"', 'src="'.$this->url('armsolar', 'buildpic').'"', 'Solar Collector'], false)
+            ->assertSee('href="/games/BA/units/corcom"', false);
+        // A unit the catalogue does not hold has no page to go to.
+        $response->assertSee('nosuchunit')->assertDontSee('/games/BA/units/nosuchunit', false);
+    }
+
     public function test_renders_are_read_once_and_kept_until_the_pictures_change(): void
     {
         $this->assertSame([], Cached::angledRenders(['BA' => ['armcom']]));

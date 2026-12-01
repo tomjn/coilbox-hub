@@ -75,14 +75,20 @@ class GamesController extends Controller
         }
 
         $version = $request->query('version');
+        // Read outside the cached page too, for the same reason.
+        $replayTotals = $name === '' ? null : GameTotals::page($name, is_string($version) ? $version : null);
+        $banner = GameArt::fromRow($page, 'banner');
 
         return view('games.show', [
-            // Read outside the cached page too, for the same reason.
-            'replayTotals' => $name === '' ? null : GameTotals::page($name, is_string($version) ? $version : null),
+            'replayTotals' => $replayTotals,
+            'unitPictures' => self::totalsPictures($page['shortname'], $replayTotals),
             'page' => $page,
             'title' => $title,
             'metaDescription' => $page['description'] ? $plain : $page['faction_count'].' factions and '.$page['unit_count'].' units on the hub.',
-            'banner' => GameArt::fromRow($page, 'banner'),
+            'banner' => $banner,
+            // A game with no banner of its own gets a row of its unit renders there.
+            'bannerRenders' => $banner === null ? CardArt::forBanner($page['shortname']) : [],
+            'factionRenders' => Cached::angledRenders([$page['shortname'] => array_values(array_column($commanders, 'unit_name'))])[$page['shortname']] ?? [],
             'logo' => GameArt::fromRow($page, 'logo'),
             'commanders' => $commanders,
             'factionSlots' => $factionSlots,
@@ -97,6 +103,32 @@ class GamesController extends Controller
             'ownerControls' => self::shownTo($page['owner_user_id'] ?? null),
             'ownershipAsk' => ($page['owner_user_id'] ?? null) === null && Nav::current() !== null,
         ]);
+    }
+
+    /**
+     * The buildpic of each unit the replay tables name, keyed by unit name.
+     * Units with no picture of their own are left out.
+     *
+     * @param  array<string, mixed>|null  $totals
+     * @return array<string, array<string, mixed>>
+     */
+    private static function totalsPictures(string $shortname, ?array $totals): array
+    {
+        $names = [];
+        foreach (['orders', 'finished', 'killers'] as $section) {
+            foreach ($totals[$section] ?? [] as $row) {
+                if ($row['unit'] !== null) {
+                    $names[] = $row['unit'];
+                }
+            }
+        }
+        $names = array_values(array_unique($names));
+        sort($names);
+        if ($names === []) {
+            return [];
+        }
+
+        return array_filter(Cached::treeUnitPictures($shortname, $names), fn (array $picture) => $picture['from'] !== 'placeholder');
     }
 
     /** `ShownTo` with `owner` and `moderators`: the named owner, or a moderator who has entered their code. */
