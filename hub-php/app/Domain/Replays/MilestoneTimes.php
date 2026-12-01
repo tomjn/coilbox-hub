@@ -224,7 +224,8 @@ final class MilestoneTimes
 
     /**
      * Everyone's figures on a map, as the map page shows them with nothing
-     * narrowed, by {@see rowKey}. A player's page sets its own times beside them.
+     * narrowed and in its order, by {@see rowKey}. A player's page sets its own
+     * times beside them.
      *
      * @return array<string, array{key: string, label: string, teams: int, built: int, spread: ?array{middle: int, low: int, high: int}}>
      */
@@ -236,10 +237,14 @@ final class MilestoneTimes
             ->map(fn ($row) => ['game_id' => (string) $row->game_id, 'team' => (int) $row->team])->all();
         $rows = [];
         foreach (self::tallied($picked, self::teams($ids)) as $key => $row) {
-            $rows[$key] = self::figures($row);
+            $rows[$key] = $row + ['row' => $key];
+        }
+        $out = [];
+        foreach (self::ordered($rows) as $row) {
+            $out[$row['row']] = self::figures($row);
         }
 
-        return $rows;
+        return $out;
     }
 
     /**

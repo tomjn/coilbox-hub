@@ -108,13 +108,14 @@ class PlayerMilestonesTest extends ModerationTestCase
      * match's analysis, so team 0 has its times, and `factory` changes team
      * 0's first factory time.
      *
-     * @param  array{id: int, map?: string, analysed?: bool, factory?: int}  $match
+     * @param  array{id: int, map?: string, game?: string, analysed?: bool, factory?: int}  $match
      */
     private function match(array $match): string
     {
         $match += ['map' => 'Tumult', 'analysed' => true];
         $gameId = str_pad(dechex($match['id']), 32, '0', STR_PAD_LEFT);
         $replay = (array) DB::table('replay')->where('game_id', self::SF)->first();
+        $replay['game'] = $match['game'] ?? $replay['game'];
         DB::table('replay')->insert([
             'game_id' => $gameId, 'state' => 'checking', 'sha256' => hash('sha256', $gameId), 'lobby_host' => self::HOST, 'lobby_port' => 8200,
             'started_at' => '2026-11-24 18:00:00', 'map' => $match['map'], 'duration' => 600, 'winners' => '[0]',
@@ -235,6 +236,25 @@ class PlayerMilestonesTest extends ModerationTestCase
 
         $page = MilestoneTimes::page('Tumult', ['width_elmos' => 7168, 'height_elmos' => 7168], []);
         $this->assertSame(array_column($page['milestones'], null, 'key'), array_column(MilestoneTimes::everyone('Tumult'), null, 'key'));
+    }
+
+    public function test_everyones_figures_keep_the_map_pages_order_when_games_differ(): void
+    {
+        // Another game on the map, first in game id order, with an owner's milestone only it has.
+        $now = '2026-10-01 10:00:00.000000';
+        DB::table('game')->insert(['id' => 'cccccccc-0000-4000-8000-000000000002', 'display_name' => 'Other Game', 'shortname' => 'OG'] + (array) DB::table('game')->where('id', self::CATALOGUE_GAME)->first());
+        DB::table('game_unit')->insert([
+            'id' => 200, 'game_id' => 'cccccccc-0000-4000-8000-000000000002', 'unit_name' => 'unitZ', 'full_name' => null, 'faction_key' => null,
+            'build_options' => '[]', 'stats' => '{}', 'facts_digest' => 'dZ', 'source_version' => '1',
+            'removed_at' => null, 'last_seen_at' => $now, 'created_at' => $now, 'updated_at' => $now, 'snippet' => null, 'morph_targets' => '[]',
+        ]);
+        DB::table('game_milestone_unit')->insert(['game_id' => 'cccccccc-0000-4000-8000-000000000002', 'unit_name' => 'unitZ', 'label' => 'Zed', 'created_at' => $now, 'updated_at' => $now]);
+        $this->match(['id' => 1, 'game' => 'Other Game']);
+        $this->match(['id' => 2]);
+
+        $page = MilestoneTimes::page('Tumult', ['width_elmos' => 7168, 'height_elmos' => 7168], []);
+        $this->assertSame('Zed', end($page['milestones'])['label']);
+        $this->assertSame($page['milestones'], array_values(MilestoneTimes::everyone('Tumult')));
     }
 
     public function test_the_note_says_a_players_time_is_their_teams(): void
