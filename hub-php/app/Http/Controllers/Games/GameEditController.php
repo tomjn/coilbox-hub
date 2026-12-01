@@ -7,6 +7,7 @@ use App\Domain\Games\Cached;
 use App\Domain\Games\Editor;
 use App\Domain\Games\GameEdits;
 use App\Domain\Games\Labels;
+use App\Domain\Games\Milestones;
 use App\Domain\Games\Offers;
 use App\Domain\Games\Page;
 use App\Domain\Moderation\GameDecisions;
@@ -14,8 +15,10 @@ use App\Http\Controllers\Moderation\ModerationController;
 use App\Supabase\Client;
 use App\Supabase\Supabase;
 use App\Supabase\SupabaseException;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
 
 /**
@@ -66,6 +69,21 @@ class GameEditController extends ModerationController
             $versions = [];
         }
 
+        // Milestones as the newest release has them. Null when MariaDB cannot
+        // be read, so the section says so rather than showing none.
+        $release = $versions[0]['version'] ?? null;
+        try {
+            $milestones = [
+                'release' => $release,
+                'all' => Milestones::of($editable['id'], $release),
+                'chosen' => Milestones::chosen($editable['id']),
+                'pickable' => Milestones::pickable($editable['id']),
+            ];
+        } catch (QueryException $e) {
+            Log::error("edit: milestones for {$shortname} could not be read", ['error' => $e->getMessage()]);
+            $milestones = null;
+        }
+
         // The public cached read for the title, so a hidden game gets a plain one.
         $public = Cached::gamePage($shortname);
         $visibility = $request->query('visibility');
@@ -77,6 +95,7 @@ class GameEditController extends ModerationController
             'gameTitle' => Labels::gameTitle($page),
             'offers' => $offers,
             'versions' => $versions,
+            'milestones' => $milestones,
             'flash' => is_string($visibility) ? (GameDecisions::VISIBILITY_FLASH_MESSAGES[$visibility] ?? null) : null,
         ]);
     }
@@ -132,6 +151,27 @@ class GameEditController extends ModerationController
         return $this->answer($request, GameEdits::setSnippet(
             HubSession::client(), HubSession::userId(), $shortname, self::text($request, 'unit_name'), self::text($request, 'snippet'),
         ), '/games/'.$shortname);
+    }
+
+    public function addMilestone(Request $request, string $shortname): RedirectResponse
+    {
+        return $this->answerAt($request, Milestones::add(
+            HubSession::client(), HubSession::userId(), $shortname, self::text($request, 'unit_name'), self::text($request, 'milestone_label'),
+        ), $shortname, 'milestones');
+    }
+
+    public function renameMilestone(Request $request, string $shortname): RedirectResponse
+    {
+        return $this->answerAt($request, Milestones::rename(
+            HubSession::client(), HubSession::userId(), $shortname, self::text($request, 'unit_name'), self::text($request, 'milestone_label'),
+        ), $shortname, 'milestones');
+    }
+
+    public function removeMilestone(Request $request, string $shortname): RedirectResponse
+    {
+        return $this->answerAt($request, Milestones::remove(
+            HubSession::client(), HubSession::userId(), $shortname, self::text($request, 'unit_name'),
+        ), $shortname, 'milestones');
     }
 
     /** The game page says what happened. A signed out visitor is sent to sign in. */
