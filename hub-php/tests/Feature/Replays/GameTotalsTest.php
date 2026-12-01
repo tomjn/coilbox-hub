@@ -327,18 +327,63 @@ class GameTotalsTest extends ModerationTestCase
 
         $this->get('/games/sf')->assertOk()
             ->assertSee('From shared replays')
-            ->assertSee('Match lengths from 2 replays.')
+            ->assertSee('From 2 replays. Factions, units and openings count human players only.')
+            ->assertSee('Figures last worked out')
             ->assertSee('All versions (2)')
             ->assertSee('100% (1 of 1)')
             ->assertSee('1 player in 1 replay had no known faction and is left out.')
             ->assertSee('Fed against Loz')
             ->assertSee('Units ordered most')
             ->assertSee('Common openings')
-            ->assertSee('From the analyses of 1 replay.')
+            ->assertSee('From 1 analysed of 2 replays.')
+            ->assertDontSee('No data')
             ->assertDontSee('Awards by faction');
         $this->get('/games/sf?version=9.9')->assertOk()
-            ->assertSee('Match lengths from 1 replay.')
-            ->assertDontSee('From the analyses of');
+            ->assertSee('From 1 replay.')
+            // The other version's match has no analysis, so the analysis tables say so.
+            ->assertSeeInOrder(['Units finished most', 'No data', 'Units that destroyed the most value', 'No data'])
+            ->assertDontSee('analysed of');
+    }
+
+    public function test_a_section_with_no_replays_behind_it_says_no_data(): void
+    {
+        $this->listed();
+        $this->game(DB::table('replay')->where('game_id', self::SF)->value('game'));
+
+        // One player of no known faction, no analysis and no one against one.
+        $this->get('/games/sf')->assertOk()
+            ->assertSeeInOrder(['Team sizes', 'Win rate by faction', 'No data', 'had no known faction', 'One against one', 'No data',
+                'Units ordered most', 'Units finished most', 'No data', 'Units that destroyed the most value', 'No data', 'Common openings']);
+    }
+
+    public function test_a_beyond_all_reason_page_with_no_awards_says_no_data(): void
+    {
+        $this->uploaded(self::BAR, 'bar-tangerine', self::summary('bar-tangerine'), 'Charlson');
+        $this->check(self::BAR);
+        // The same match with no awards recorded.
+        DB::table('replay')->where('game_id', self::BAR)->update(['extra' => '{}']);
+        GameTotals::refresh(self::BAR);
+        $this->game(DB::table('replay')->where('game_id', self::BAR)->value('game'));
+
+        $this->get('/games/sf')->assertOk()->assertSeeInOrder(['Awards by faction', 'No data', 'Only awards the game recorded count.']);
+    }
+
+    public function test_the_figures_say_when_they_were_last_worked_out(): void
+    {
+        $this->travelTo('2026-11-20 10:00:00');
+        $this->listed();
+        $first = (string) DB::table('replay')->where('game_id', self::SF)->value('game_version');
+        $this->travelTo('2026-11-22 10:00:00');
+        $this->another(self::SECOND, [['Fed', 0, true], ['Loz', 1, false]], ['game_version' => '9.9']);
+
+        $this->assertStringStartsWith('2026-11-22 10:00:00', $this->page()['worked_out_at']);
+        $this->assertStringStartsWith('2026-11-20 10:00:00', $this->page($first)['worked_out_at']);
+
+        // Taking the version's only replay out changes the figures of every version together.
+        $this->travelTo('2026-11-25 10:00:00');
+        ReplayListing::remove(self::SECOND, 'rights');
+        $this->assertStringStartsWith('2026-11-25 10:00:00', $this->page()['worked_out_at']);
+        $this->assertStringStartsWith('2026-11-20 10:00:00', $this->page($first)['worked_out_at']);
     }
 
     public function test_a_game_with_no_replays_shows_none_of_it(): void

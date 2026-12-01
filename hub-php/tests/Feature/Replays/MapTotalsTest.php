@@ -211,25 +211,27 @@ class MapTotalsTest extends ModerationTestCase
         $this->analyse();
 
         $this->get('/map/tumult')->assertOk()
-            ->assertSee('Match lengths from 2 replays.')
+            ->assertSee('From 2 replays.')
+            ->assertSee('Figures last worked out')
             ->assertSee('Where it is played')
             ->assertSee('Start areas (2 replays)')
             ->assertSee('Order density (2 replays)')
             ->assertSee('Deaths (1 replay)')
             ->assertSee('Damage dealt (1 replay)')
+            ->assertDontSee('No data')
             ->assertSee('/map/tumult/heat.png?v=', false)
             ->assertSee('from 2 replays')
             ->assertSee('Won 1 of 1, and 1 with no result')
             ->assertSee('Won 0 of 1, and 1 with no result')
             // Two replays for two areas: open, with the shared count said once instead of a From column.
-            ->assertSee('2 start areas, from 2 replays.')
+            ->assertSee('2 start areas.')
             ->assertDontSee('>From</th>', false)
             ->assertDontSee('This match set no start boxes.');
-        $this->assertMatchesRegularExpression('#<details class="group[^"]*"\s+open\s*>\s*<summary[^>]*>\s*<h3[^>]*>Start areas</h3>#', $this->get('/map/tumult')->getContent());
+        $this->assertMatchesRegularExpression('#<h3[^>]*>Start areas</h3>\s*<details class="group[^"]*"\s+open\s*>#', $this->get('/map/tumult')->getContent());
         $this->get('/map/tumult?heat=deaths')->assertOk()
             ->assertSee('/map/tumult/heat.png?layer=deaths&amp;v=', false)
             ->assertSee('Where units died')
-            ->assertSee('of one spot, from 1 replay');
+            ->assertSee('of one spot, from 1 analysed of 2 replays');
 
         foreach (['', '?layer=deaths', '?layer=damage'] as $query) {
             $this->get('/map/tumult/heat.png'.$query)->assertOk()->assertHeader('Content-Type', 'image/png');
@@ -251,6 +253,42 @@ class MapTotalsTest extends ModerationTestCase
 
         $this->get('/map/tumult')->assertOk()->assertDontSee('Where it is played')->assertDontSee('heat.png', false);
         $this->get('/map/tumult/heat.png')->assertNotFound();
+    }
+
+    public function test_a_section_with_no_replays_behind_it_says_no_data(): void
+    {
+        $this->listed();
+
+        // Nothing analysed, so nothing says where units died or what was damaged.
+        $this->get('/map/tumult')->assertOk()->assertSeeInOrder(['Where it is played', 'Deaths and damage dealt', 'No data', 'Start areas']);
+
+        DB::table('replay_map_share')->update(['starts' => '[]']);
+        $this->get('/map/tumult')->assertOk()->assertSeeInOrder(['Start areas', 'No data']);
+    }
+
+    public function test_each_start_area_says_its_replays_unless_every_replay_had_it(): void
+    {
+        $this->listed();
+        $this->second();
+        // Two areas, each started in by one replay of the two.
+        DB::table('replay_map_share')->where('game_id', self::SF)->update(['starts' => '[[1000,1000,true]]']);
+        DB::table('replay_map_share')->where('game_id', self::SECOND)->update(['starts' => '[[6000,6000,false]]']);
+
+        $this->get('/map/tumult')->assertOk()->assertSee('>From</th>', false)->assertSeeInOrder(['Start areas', '1 replay', '1 replay', 'From 2 replays.']);
+    }
+
+    public function test_the_figures_say_when_they_were_last_worked_out(): void
+    {
+        $this->travelTo('2026-11-20 10:00:00');
+        $this->listed();
+        $this->travelTo('2026-11-22 10:00:00');
+        $this->second();
+        $worked = fn () => MapTotals::page('tumult', 'Tumult', ['width_elmos' => 7168, 'height_elmos' => 7168], [])['worked_out_at'];
+        $this->assertStringStartsWith('2026-11-22 10:00:00', $worked());
+
+        $this->travelTo('2026-11-25 10:00:00');
+        ReplayListing::remove(self::SECOND, 'rights');
+        $this->assertStringStartsWith('2026-11-25 10:00:00', $worked());
     }
 
     public function test_starts_are_counted_at_declared_positions_and_otherwise_by_group(): void
