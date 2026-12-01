@@ -256,8 +256,12 @@ class MapPagesTest extends TestCase
             $this->assertSame($sort, $filters['sort']);
             // The sort hides nothing, so the page still counts as unfiltered.
             $this->assertFalse(Listing::isFiltered($filters));
-            $this->assertFalse(Listing::isLanding($filters));
         }
+        // The six month sort is the default, so with nothing else chosen it is the landing page.
+        $this->assertFalse(Listing::isLanding(Listing::parseFilters(['sort' => 'popular-month'])));
+        $this->assertTrue(Listing::isLanding(Listing::parseFilters([])));
+        $this->assertTrue(Listing::isLanding(Listing::parseFilters(['sort' => 'popular-6-months'])));
+        $this->assertFalse(Listing::isLanding(Listing::parseFilters(['sort' => 'name'])));
 
         // Supabase lists the ids in name order, then the page's cards in any order.
         $rows = [];
@@ -280,7 +284,9 @@ class MapPagesTest extends TestCase
 
         $order = function (string $sort): array {
             $html = $this->get('/maps?sort='.$sort)->assertOk()->assertSee('4 maps')->getContent();
-            preg_match_all('#href="/map/(alpha|bravo|charlie|delta)"#', $html, $m);
+            // The default sort opens the landing page, whose featured and newest rows come before the results.
+            $results = substr($html, (int) strpos($html, 'aria-labelledby="maps-results"'));
+            preg_match_all('#href="/map/(alpha|bravo|charlie|delta)"#', $results, $m);
 
             return array_values(array_unique($m[1]));
         };

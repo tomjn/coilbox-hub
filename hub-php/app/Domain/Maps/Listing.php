@@ -45,8 +45,12 @@ final class Listing
     /** The query keys that make a listing filtered, `MAP_FILTER_KEYS` in `lib/filterKeys.ts`. */
     public const FILTER_KEYS = ['q', 'tag', 'author', 'size', 'players', 'play', 'featured', 'sort', 'page'];
 
-    /** Alphabetical: the catalog is a reference list, mostly seeded in one pass. */
-    private const DEFAULT_SORT = 'name';
+    /**
+     * Most downloaded first, because name order opened on maps whose names
+     * start with digits (#764). Six months rather than one keeps the order
+     * steady, and maps with equal counts stay in name order.
+     */
+    private const DEFAULT_SORT = 'popular-6-months';
 
     /** Which column each order reads, and which way. */
     private const SORT_COLUMNS = [
