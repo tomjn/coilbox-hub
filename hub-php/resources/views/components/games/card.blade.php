@@ -4,7 +4,7 @@
      the link's name. A game with no card art shows its unit renders there
      instead, from `CardArt`, start units first and the first in front. On a
      phone they give way to the row of start unit pictures, to keep the list
-     short. --}}
+     short, and they load lazily so a phone never fetches them. --}}
 @props(['game', 'sides' => null, 'art' => [], 'eager' => false])
 @use('App\Domain\Games\GameArt')
 @use('App\Domain\Games\Labels')
@@ -37,7 +37,7 @@
         <div aria-hidden="true" data-card-renders class="relative -mx-4 -mt-4 hidden aspect-video w-[calc(100%_+_2rem)] max-w-none overflow-hidden rounded-t-md border-b border-neutral-800 bg-[radial-gradient(ellipse_at_50%_100%,rgb(255_255_255/0.09),transparent_70%)] sm:block">
             @foreach ($places as $index => $place)
                 @isset($art[$index])
-                    <img src="{{ $art[$index]['url'] }}" alt="" width="{{ $art[$index]['width'] }}" height="{{ $art[$index]['height'] }}" @unless ($eager) loading="lazy" @endunless decoding="async" class="absolute aspect-square h-auto object-contain {{ $place }}"/>
+                    <img src="{{ $art[$index]['url'] }}" alt="" width="{{ $art[$index]['width'] }}" height="{{ $art[$index]['height'] }}" loading="lazy" decoding="async" class="absolute aspect-square h-auto object-contain {{ $place }}"/>
                 @endisset
             @endforeach
         </div>

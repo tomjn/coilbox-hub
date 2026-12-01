@@ -141,7 +141,7 @@
                             $render = $commander !== null ? ($factionRenders[$commander['unit_name']] ?? null) : null;
                         @endphp
                         <li>
-                            <a class="{{ $cardClass }} items-center gap-3 overflow-hidden {{ $hasPicture ? 'p-2 pr-4' : 'px-4 py-3' }}{{ $render ? ' min-h-20 pr-0' : '' }}" href="/games/{{ $page['shortname'] }}/units?faction={{ Js::encodeURIComponent($faction['key']) }}">
+                            <a class="{{ $cardClass }} items-center gap-3 overflow-hidden {{ $hasPicture ? 'py-2 pl-2' : 'py-3 pl-4' }} {{ $render ? 'min-h-20 pr-0' : 'pr-4' }}" href="/games/{{ $page['shortname'] }}/units?faction={{ Js::encodeURIComponent($faction['key']) }}">
                                 @if ($faction['logo_path'] !== null)
                                     <img src="{{ Cdn::staticTierUrl($faction['logo_path']) }}" alt="" width="48" height="48" loading="lazy" decoding="async" class="{{ $slot }} bg-black object-contain"/>
                                 @elseif ($commander !== null)
