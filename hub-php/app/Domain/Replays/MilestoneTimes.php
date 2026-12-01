@@ -24,8 +24,14 @@ final class MilestoneTimes
     /** The `Figures::stamp` kind, named by map. */
     public const KIND = 'mstimes';
 
-    /** The query keys of the map page's narrowing form. */
-    public const PARAMS = ['area' => 'ms_area', 'size' => 'ms_size', 'faction' => 'ms_faction'];
+    /** The query keys of the map page's narrowing form, then of its records. */
+    public const PARAMS = ['area' => 'ms_area', 'size' => 'ms_size', 'faction' => 'ms_faction', 'milestone' => 'ms_for', 'alone' => 'ms_alone'];
+
+    /** How many players a milestone's records list. */
+    public const RECORDS = 10;
+
+    /** `GAME_SPEED` in the engine. */
+    private const FRAMES_PER_SECOND = 30;
 
     /** The faction filter's value for teams with no known faction. */
     public const UNKNOWN = 'unknown';
@@ -38,7 +44,8 @@ final class MilestoneTimes
     {
         DB::transaction(function () use ($gameId) {
             $replay = DB::table('replay')->where('game_id', $gameId)->lockForUpdate()->first();
-            $firsts = $replay !== null && $replay->state === 'listed' ? (ReplayPage::facts($gameId)['firsts'] ?? null) : null;
+            $facts = $replay !== null && $replay->state === 'listed' ? ReplayPage::facts($gameId) : [];
+            $firsts = $facts['firsts'] ?? null;
             $rows = [];
             foreach (is_array($firsts) ? $firsts : [] as $team) {
                 foreach ($team['units'] as [$name, $seconds]) {
@@ -51,14 +58,19 @@ final class MilestoneTimes
             }
             ksort($rows);
             ksort($old);
+            $help = is_array($firsts) ? self::help($gameId, $facts['given'] ?? []) : [];
+            $oldHelp = DB::table('replay_team_help')->where('game_id', $gameId)->orderBy('team')->pluck('seconds', 'team')
+                ->map(fn ($s) => (int) $s)->all();
             // Unchanged, so the figures' time stays as it was.
-            if ($rows === $old) {
+            if ($rows === $old && $help === $oldHelp) {
                 return;
             }
             DB::table('replay_unit_first')->where('game_id', $gameId)->delete();
             foreach (array_chunk(array_values($rows), 500) as $chunk) {
                 DB::table('replay_unit_first')->insert($chunk);
             }
+            DB::table('replay_team_help')->where('game_id', $gameId)->delete();
+            DB::table('replay_team_help')->insert(array_map(fn ($team, $seconds) => ['game_id' => $gameId, 'team' => $team, 'seconds' => $seconds], array_keys($help), array_values($help)));
             if ($replay?->map !== null) {
                 Figures::stamp(self::KIND, (string) $replay->map);
             }
@@ -170,7 +182,7 @@ final class MilestoneTimes
         }
 
         $areaOf = self::areas($mapName, $facts);
-        $replays = DB::table('replay')->whereIn('game_id', $ids)->get(['game_id', 'game', 'game_version'])->keyBy('game_id');
+        $replays = DB::table('replay')->whereIn('game_id', $ids)->get(['game_id', 'game', 'game_version', 'started_at', 'created_at'])->keyBy('game_id');
         $sizes = [];
         // The team size the map's team sizes table counts the replay under.
         foreach (DB::table('replay_map_share')->whereIn('game_id', $ids)->get(['game_id', 'figures']) as $share) {
@@ -219,8 +231,9 @@ final class MilestoneTimes
             }
             foreach ($replay['milestones'] as $milestone) {
                 // An owner's milestone belongs to one game, so two games picking one unit name stay apart.
-                $row = str_starts_with($milestone['key'], Milestones::UNIT_KEY) ? $milestone['key']."\0".$replay['game'] : $milestone['key'];
-                $rows[$row] ??= ['key' => $milestone['key'], 'label' => $milestone['label'], 'teams' => 0, 'times' => []];
+                $own = str_starts_with($milestone['key'], Milestones::UNIT_KEY);
+                $row = $own ? $milestone['key'].'@'.$replay['game'] : $milestone['key'];
+                $rows[$row] ??= ['id' => $row, 'game' => $own ? $replay['game'] : null, 'key' => $milestone['key'], 'label' => $milestone['label'], 'teams' => 0, 'times' => []];
                 $rows[$row]['teams']++;
                 $time = $replay['teams'][$team['team']][$milestone['key']] ?? null;
                 if ($time !== null) {
@@ -229,14 +242,107 @@ final class MilestoneTimes
             }
         }
 
+        $ordered = self::ordered($rows);
+
         return [
             'listed' => count(array_unique(array_column($picked, 'game_id'))),
             'analysed' => count($timed),
-            'milestones' => array_map(fn (array $row) => self::figures($row), self::ordered($rows)),
+            'milestones' => array_map(fn (array $row) => self::figures($row), $ordered),
+            'records' => self::records($picked, $timed, $ordered, $replays->all(), $filters),
             'options' => $options,
             'chosen' => $chosen,
             'worked_out_at' => Figures::workedOut(self::KIND, $mapName),
         ];
+    }
+
+    /**
+     * The fastest time each player in these teams reached one milestone
+     * (#807), fastest first, {@see RECORDS} at most. Every player on a team
+     * shares its time. A player is their account, so they are listed once
+     * with their fastest replay. A seat with no known account is told apart
+     * only within its own replay. `helped` says another team gave the team
+     * units or resources by then, and `alone` leaves those times out, so a
+     * player's fastest time without help shows instead.
+     *
+     * @param  list<array{game_id: string, team: int, area: ?int, size: ?string, faction: ?string}>  $picked
+     * @param  array<string, array<string, mixed>>  $timed  {@see teams} for them
+     * @param  list<array{id: string, game: ?string, key: string, label: string, times: list<int>}>  $milestones  an owner's milestone's `id` names its game too
+     * @param  array<string, object>  $replays
+     * @param  array<string, mixed>  $filters
+     * @return array{options: array<string, string>, milestone: ?string, alone: bool, rows: list<array{seconds: int, name: string, href: ?string, game_id: string, played_at: string, area: ?int, size: ?string, helped: bool}>}
+     */
+    private static function records(array $picked, array $timed, array $milestones, array $replays, array $filters): array
+    {
+        $byId = array_column($milestones, null, 'id');
+        $labels = array_count_values(array_column($milestones, 'label'));
+        $options = [];
+        foreach ($milestones as $milestone) {
+            // Two games' owners can pick one label, so the game tells them apart.
+            $options[$milestone['id']] = $milestone['label'].($labels[$milestone['label']] > 1 && $milestone['game'] !== null ? ' ('.$milestone['game'].')' : '');
+        }
+        $id = is_string($filters['milestone'] ?? null) && isset($options[$filters['milestone']]) ? $filters['milestone'] : null;
+        // The first milestone anyone reached, so the list is not empty when it need not be.
+        foreach ($id === null ? $milestones : [] as $milestone) {
+            if ($milestone['times'] !== []) {
+                $id = $milestone['id'];
+                break;
+            }
+        }
+        $id ??= array_key_first($options);
+        $alone = ($filters['alone'] ?? null) === '1';
+        $out = ['options' => $options, 'milestone' => $id, 'alone' => $alone, 'rows' => []];
+        $chosen = $id === null ? null : $byId[$id];
+
+        $teams = [];
+        foreach ($chosen === null ? [] : $picked as $team) {
+            $replay = $timed[$team['game_id']] ?? null;
+            $seconds = $replay !== null && ($chosen['game'] === null || $replay['game'] === $chosen['game']) ? ($replay['teams'][$team['team']][$chosen['key']] ?? null) : null;
+            if ($seconds !== null) {
+                $teams[$team['game_id'].'|'.$team['team']] = $team + ['seconds' => (int) $seconds];
+            }
+        }
+        if ($teams === []) {
+            return $out;
+        }
+        $ids = array_values(array_unique(array_column($teams, 'game_id')));
+        $help = [];
+        foreach (DB::table('replay_team_help')->whereIn('game_id', $ids)->get() as $row) {
+            $help[$row->game_id.'|'.$row->team] = (int) $row->seconds;
+        }
+        $accounts = [];
+        foreach (DB::table('player_replay')->whereIn('game_id', $ids)->get(['game_id', 'number', 'player_id']) as $row) {
+            $accounts[$row->game_id.'|'.$row->number] = (int) $row->player_id;
+        }
+        $links = Players::links($ids);
+        $order = fn (array $r) => [$r['seconds'], $r['played_at'], $r['game_id'], $r['name']];
+
+        $best = [];
+        $seats = DB::table('replay_player')->whereIn('game_id', $ids)->where('kind', 'player')->whereNotNull('team')
+            ->orderBy('game_id')->orderBy('number')->get(['game_id', 'number', 'name', 'team']);
+        foreach ($seats as $seat) {
+            $team = $teams[$seat->game_id.'|'.$seat->team] ?? null;
+            if ($team === null) {
+                continue;
+            }
+            $helped = ($help[$seat->game_id.'|'.$seat->team] ?? PHP_INT_MAX) <= $team['seconds'];
+            if ($alone && $helped) {
+                continue;
+            }
+            $replay = $replays[$seat->game_id] ?? null;
+            $row = [
+                'seconds' => $team['seconds'], 'name' => (string) $seat->name, 'href' => $links[$seat->game_id][(int) $seat->number] ?? null,
+                'game_id' => (string) $seat->game_id, 'played_at' => substr((string) ($replay?->started_at ?? $replay?->created_at), 0, 19),
+                'area' => $team['area'], 'size' => $team['size'], 'helped' => $helped,
+            ];
+            $who = isset($accounts[$seat->game_id.'|'.$seat->number]) ? 'p'.$accounts[$seat->game_id.'|'.$seat->number] : 's'.$seat->game_id.'|'.$seat->number;
+            if (! isset($best[$who]) || $order($row) < $order($best[$who])) {
+                $best[$who] = $row;
+            }
+        }
+        usort($best, fn ($a, $b) => $order($a) <=> $order($b));
+        $out['rows'] = array_slice($best, 0, self::RECORDS);
+
+        return $out;
     }
 
     /**
@@ -261,6 +367,37 @@ final class MilestoneTimes
         };
 
         return ['middle' => $at(0.5), 'low' => $at(0.25), 'high' => $at(0.75)];
+    }
+
+    /**
+     * The earliest time each team may have been given units or resources by
+     * another team, by team. Units come from the analysis. Resources come from
+     * the replay's statistics, which hold only running totals at each sample,
+     * so a gift counts from the sample before the first total above nothing.
+     *
+     * @param  mixed  $given  the analysis facts' `given`
+     * @return array<int, int>
+     */
+    private static function help(string $gameId, mixed $given): array
+    {
+        $out = [];
+        foreach (is_array($given) ? $given : [] as $row) {
+            $out[(int) $row['team']] = (int) $row['seconds'];
+        }
+        foreach (DB::table('replay_team')->where('game_id', $gameId)->whereNotNull('history')->get(['team', 'history']) as $team) {
+            $history = json_decode((string) $team->history, true);
+            $frames = $history['frame'] ?? [];
+            foreach ($frames as $i => $frame) {
+                if (($history['metal_received'][$i] ?? 0) > 0 || ($history['energy_received'][$i] ?? 0) > 0) {
+                    $seconds = intdiv((int) ($i === 0 ? 0 : $frames[$i - 1]), self::FRAMES_PER_SECOND);
+                    $out[(int) $team->team] = min($out[(int) $team->team] ?? PHP_INT_MAX, $seconds);
+                    break;
+                }
+            }
+        }
+        ksort($out);
+
+        return $out;
     }
 
     /**
