@@ -8,7 +8,7 @@
     <x-ui.art-backdrop drawing="games" :strength="0.09" />
     <div class="relative z-10 {{ Ui::PAGE_FORM }} flex flex-col gap-8 py-12">
         <x-ui.page-header title="Enter your code">
-            Open your authenticator app and type the code it shows for the hub. Moderation and anything else you have been trusted with needs it. You only do this once each time you sign in.
+            Open your authenticator app and type the code it shows for the hub. Moderation and anything else you have been trusted with need it. You only do this once each time you sign in.
         </x-ui.page-header>
         <form action="/account/verify" method="post" class="flex flex-col gap-5">
             @csrf

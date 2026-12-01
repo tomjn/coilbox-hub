@@ -40,10 +40,10 @@
                 @csrf
                 <label class="flex flex-col gap-2">
                     <span class="text-sm text-neutral-400">The name other people see on what you publish</span>
-                    <input name="displayName" required value="{{ $rename['typed'] ?? $name }}" autocomplete="nickname" spellcheck="false" aria-describedby="display-name-help" @isset($rename['error']) aria-invalid="true" @endisset class="{{ Ui::FIELD }} aria-invalid:border-red-500">
+                    <input name="displayName" required value="{{ $rename['typed'] ?? $name }}" autocomplete="nickname" spellcheck="false" aria-describedby="display-name-help{{ isset($rename['error']) ? ' display-name-error' : '' }}" @isset($rename['error']) aria-invalid="true" @endisset class="{{ Ui::FIELD }} aria-invalid:border-red-500">
                 </label>
                 <p id="display-name-help" class="text-sm text-neutral-400">{{ AccountRules::DISPLAY_NAME_MIN }} to {{ AccountRules::DISPLAY_NAME_MAX }} characters. Nobody else can hold the same name, whatever the capital letters.</p>
-                @isset($rename['error'])<p role="alert" class="text-sm text-red-400">{{ $rename['error'] }}</p>@endisset
+                @isset($rename['error'])<p id="display-name-error" role="alert" class="text-sm text-red-400">{{ $rename['error'] }}</p>@endisset
                 @isset($rename['saved'])<p role="status" class="{{ $success }}">Saved. You are now {{ $rename['saved'] }}.</p>@endisset
                 <button type="submit" class="{{ Ui::button('ghost', 'base', 'self-start') }}">Save name</button>
             </form>
@@ -66,7 +66,7 @@
                             <p id="last-{{ $method['identityId'] }}" class="basis-full text-neutral-400">{{ AccountRules::LAST_METHOD_REASON }}</p>
                         @elseif ($mayChange)
                             <details class="group ml-auto open:basis-full" @if ($failed) open @endif>
-                                <summary class="{{ $summary }}"><span class="group-open:hidden">Remove<span class="sr-only"> {{ $method['label'] }}</span></span><span class="hidden group-open:inline">Cancel</span></summary>
+                                <summary class="{{ $summary }}"><span class="group-open:hidden">Remove<span class="sr-only"> {{ $method['label'] }}</span></span><span class="hidden group-open:inline">Cancel<span class="sr-only"> removing {{ $method['label'] }}</span></span></summary>
                                 <form action="/account/unlink" method="post" class="mt-3 flex flex-col gap-3 rounded-md border border-neutral-800 p-4">
                                     @csrf
                                     <input type="hidden" name="identityId" value="{{ $method['identityId'] }}">
@@ -108,7 +108,7 @@
                     <p class="{{ $notice }}">You have been trusted with things here, such as moderation. Set up an authenticator so that somebody who gets hold of your sign in cannot use them.</p>
                 @endif
                 @unless ($enrolment)
-                    <p class="text-sm text-neutral-400">An authenticator app on your phone gives you a code to type after signing in. Moderation and anything else you have been trusted with then needs that code as well as your sign in. If you lose your only authenticator, the hub&apos;s maintainer has to remove it before you can use those again, so add a spare.</p>
+                    <p class="text-sm text-neutral-400">An authenticator app on your phone gives you a code to type after signing in. Moderation and anything else you have been trusted with then need that code as well as your sign in. If you lose your only authenticator, the hub&apos;s maintainer has to remove it before you can use those again, so add a spare.</p>
                 @endunless
                 @if ($authenticators !== [])
                     <ul class="flex flex-col divide-y divide-neutral-800">
@@ -118,7 +118,7 @@
                                 <span>Authenticator added <x-ui.date-time :value="$factor['createdAt']" /></span>
                                 @if ($verified)
                                     <details class="group ml-auto open:basis-full" @if ($failed) open @endif>
-                                        <summary class="{{ $summary }}"><span class="group-open:hidden">Remove<span class="sr-only"> this authenticator</span></span><span class="hidden group-open:inline">Cancel</span></summary>
+                                        <summary class="{{ $summary }}"><span class="group-open:hidden">Remove<span class="sr-only"> this authenticator</span></span><span class="hidden group-open:inline">Cancel<span class="sr-only"> removing this authenticator</span></span></summary>
                                         <form action="/account/factor/remove" method="post" class="mt-3 flex flex-col gap-3 rounded-md border border-neutral-800 p-4">
                                             @csrf
                                             <input type="hidden" name="factorId" value="{{ $factor['id'] }}">
@@ -192,9 +192,9 @@
                 @csrf
                 <label class="flex flex-col gap-2">
                     <span class="text-sm text-neutral-400">To confirm, type <span class="text-neutral-100">{{ $name }}</span></span>
-                    <input name="confirm" required autocomplete="off" spellcheck="false" @isset($delete['error']) aria-invalid="true" @endisset class="{{ Ui::FIELD }} aria-invalid:border-red-500">
+                    <input name="confirm" required autocomplete="off" spellcheck="false" @isset($delete['error']) aria-invalid="true" aria-describedby="delete-error" @endisset class="{{ Ui::FIELD }} aria-invalid:border-red-500">
                 </label>
-                @isset($delete['error'])<p role="alert" class="text-sm text-red-400">{{ $delete['error'] }}</p>@endisset
+                @isset($delete['error'])<p id="delete-error" role="alert" class="text-sm text-red-400">{{ $delete['error'] }}</p>@endisset
                 <button type="submit" class="{{ Ui::button('destructive', 'base', 'self-start') }}">Delete everything</button>
             </form>
         </section>
