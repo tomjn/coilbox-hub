@@ -92,7 +92,9 @@ class MirrorRequestsTest extends ModerationTestCase
             ['url' => 'http://mirror.example.org'], ['url' => self::URL.'/'],
             ['key' => 'short'], ['key' => str_repeat('!', 43)],
         ] as $overrides) {
-            $this->assertFalse($this->submit($overrides)['ok'], json_encode($overrides));
+            $result = $this->submit($overrides);
+            $this->assertFalse($result['ok'], json_encode($overrides));
+            $this->assertSame(array_key_first($overrides), $result['field'] ?? null, json_encode($overrides));
         }
         $this->assertSame([], $this->sent);
         $this->assertSame(0, DB::table('mirror_request')->count());
