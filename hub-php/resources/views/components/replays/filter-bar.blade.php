@@ -3,7 +3,8 @@
     it works with scripting off. The page is not in the form, because a filter
     change starts at page one.
 --}}
-@props(['filters', 'options'])
+@props(['filters', 'options', 'player'])
+@use('App\Domain\Replays\Players')
 @use('App\Domain\Replays\ReplayList')
 @use('App\Support\Ui')
 @php
@@ -38,6 +39,21 @@
     ];
 @endphp
 <form class="group flex flex-wrap items-center gap-2" action="/replays" role="search" aria-label="Filter replays" data-busy-form>
+    @if ($filters['account'] !== null)
+        <div class="flex w-full flex-wrap items-center gap-x-4 gap-y-1 rounded-md border border-neutral-800 bg-card px-3 py-1.5 text-sm">
+            <input type="hidden" name="server" value="{{ $filters['server'] }}">
+            <input type="hidden" name="account" value="{{ $filters['account'] }}">
+            <p class="min-w-0 break-words text-neutral-300">
+                @if ($player === null)
+                    No shared replay has this player: account {{ $filters['account'] }} on the lobby server "{{ $filters['server'] }}".
+                @else
+                    Replays of <a class="{{ Ui::LINK }} inline-block py-1 font-medium" href="{{ Players::href($player->slug, (int) $player->account_id) }}">{{ $player->name }}</a> on {{ $player->label }}, under every name they have used.
+                @endif
+            </p>
+            <a class="inline-flex min-h-8 items-center text-neutral-400 underline underline-offset-4 hover:text-neutral-200 active:text-neutral-200 sm:ml-auto" href="{{ ReplayList::href($filters, ['server' => null, 'account' => null]) }}">Show every player</a>
+        </div>
+    @endif
+
     <input type="search" name="player" value="{{ $filters['player'] ?? '' }}" placeholder="Player name..." aria-label="Player name" aria-keyshortcuts="/" class="{{ $control }} min-w-0 sm:w-auto sm:flex-1" data-search-shortcut>
 
     @foreach ([['game', 'Game', 'Any game', $options['games']], ['map', 'Map', 'Any map', $options['maps']]] as [$name, $title, $any, $held])
