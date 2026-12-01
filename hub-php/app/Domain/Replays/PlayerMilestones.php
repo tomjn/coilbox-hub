@@ -59,17 +59,13 @@ final class PlayerMilestones
     private static function milestones(Collection $group, array $timed, array $everyone): array
     {
         $picked = $group->map(fn ($m) => ['game_id' => (string) $m->game_id, 'team' => (int) $m->team])->all();
-        $rows = [];
-        foreach (MilestoneTimes::tallied($picked, $timed) as $row => $tally) {
-            $rows[$row] = $tally + ['row' => $row];
-        }
 
         return array_map(fn (array $row) => [
             'label' => $row['label'],
             'replays' => $row['teams'],
             'built' => count($row['times']),
             'theirs' => MilestoneTimes::spread($row['times']),
-            'everyone' => $everyone[$row['row']]['spread'] ?? null,
-        ], MilestoneTimes::ordered($rows));
+            'everyone' => $everyone[$row['id']]['spread'] ?? null,
+        ], MilestoneTimes::ordered(MilestoneTimes::tallied($picked, $timed)));
     }
 }
