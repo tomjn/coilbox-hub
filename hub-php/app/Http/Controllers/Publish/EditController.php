@@ -72,7 +72,7 @@ class EditController extends Controller
         }
         $supabase = HubSession::client();
         if ($supabase === null) {
-            return redirect('/publish');
+            return redirect('/sign-in?next='.rawurlencode('/item/'.$id.'/edit'));
         }
 
         try {
@@ -110,6 +110,8 @@ class EditController extends Controller
                     ->eq('id', $id)->select('id')->get();
             } catch (SupabaseException $e) {
                 report($e);
+                // The write may have landed before the error.
+                HubCache::invalidate([HubCache::item($id), HubCache::ITEMS]);
 
                 // Landing on the withdrawn page would say it worked.
                 return redirect('/item/'.$id.'/edit')->with('edit', [

@@ -13,7 +13,7 @@
 
 @section('content')
 <main id="main-content" tabindex="-1" class="{{ Ui::PAGE_FORM }} flex flex-1 flex-col gap-8 py-12">
-    <x-ui.page-header title="Edit {{ $item['title'] }}" :crumbs="[['label' => 'Gallery', 'href' => '/gallery'], ['label' => $item['title'], 'href' => $itemHref], ['label' => 'Edit']]">
+    <x-ui.page-header :title="'Edit '.$item['title']" :crumbs="[['label' => 'Gallery', 'href' => '/gallery'], ['label' => $item['title'], 'href' => $itemHref], ['label' => 'Edit']]">
         You can change the title, description and tags. To change the thing itself, publish it again, so the link people already have still gives them what it did.
     </x-ui.page-header>
 
