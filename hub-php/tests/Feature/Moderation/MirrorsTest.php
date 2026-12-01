@@ -194,7 +194,7 @@ class MirrorsTest extends ModerationTestCase
         $this->signedIn()->get('/moderation/mirrors')
             ->assertOk()
             ->assertSeeInOrder(['Requests', 'New Mirror', 'new-mirror', MirrorRequestsTest::URL, self::KEY, 'Operator', 'Approve New Mirror', 'Reject New Mirror'])
-            ->assertSee('Check the key of jj.darkstars.co.uk');
+            ->assertSee('Check the key<span class="sr-only"> of jj.darkstars.co.uk</span>', false);
     }
 
     public function test_the_page_says_when_there_are_no_requests(): void

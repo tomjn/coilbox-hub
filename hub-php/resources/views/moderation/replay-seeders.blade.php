@@ -2,7 +2,6 @@
 @use('App\Support\Ui')
 @php
     $state = session('replaySeedersState');
-    $input = 'rounded-md border border-neutral-800 bg-black px-3 py-2 text-sm text-neutral-200 placeholder:text-neutral-400 focus-visible:border-neutral-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400';
     $card = 'flex flex-col gap-2 rounded-md border border-neutral-800 bg-card p-4 text-sm';
 @endphp
 
@@ -10,23 +9,20 @@
 <main id="main-content" tabindex="-1" class="relative flex-1">
     <x-ui.art-backdrop drawing="archives" :strength="0.08" />
     <x-moderation.nav current="replaySeeders" />
-    <div class="relative z-10 mx-auto flex w-full max-w-3xl flex-col gap-6 px-6 py-12">
-        <div class="flex flex-col gap-2">
-            <h1 class="text-3xl font-semibold tracking-tight">Replay seeders</h1>
-            <p class="text-sm text-neutral-400">People with this grant can send replays from Coilbox of matches they did not play or watch, such as public matches for common maps. Every other check on the replay still applies. Moderators can send them without it.</p>
-        </div>
+    <div class="relative z-10 {{ Ui::PAGE_READING }} flex flex-col gap-6 py-12">
+        <x-ui.page-header title="Replay seeders">People with this grant can send replays from Coilbox of matches they did not play or watch, such as public matches for common maps. Every other check on the replay still applies. Moderators can send them without it.</x-ui.page-header>
 
         @if ($state)
-            <p role="{{ $state['ok'] ? 'status' : 'alert' }}" class="text-sm {{ $state['ok'] ? 'text-green-400' : 'text-red-400' }}">{{ $state['message'] }}</p>
+            <x-moderation.notice :state="$state" />
             @if (isset($state['key']))
                 <p class="break-all rounded-md border border-neutral-800 bg-black p-3 font-mono text-sm text-neutral-100">{{ $state['key'] }}</p>
             @endif
         @endif
 
         <section class="flex flex-col gap-4" aria-labelledby="seeders-grants">
-            <h2 id="seeders-grants" class="text-sm uppercase tracking-wide text-neutral-400">Granted</h2>
+            <h2 id="seeders-grants" class="{{ Ui::SECTION_LABEL }}">Granted</h2>
             @if ($grants === [])
-                <p class="rounded-md border border-neutral-800 bg-card p-6 text-sm text-neutral-400">Nobody has the grant yet.</p>
+                <p class="{{ Ui::CARD }} text-sm text-neutral-400">Nobody has the grant yet.</p>
             @else
                 <ul class="flex flex-col gap-3">
                     @foreach ($grants as $g)
@@ -68,7 +64,7 @@
                                     @csrf
                                     <input type="hidden" name="user_id" value="{{ $g['user_id'] }}">
                                     <label class="sr-only" for="key-label-{{ $g['user_id'] }}">Autohost name</label>
-                                    <input id="key-label-{{ $g['user_id'] }}" name="label" maxlength="100" placeholder="Autohost name" class="{{ $input }} flex-1">
+                                    <input id="key-label-{{ $g['user_id'] }}" name="label" maxlength="100" placeholder="Autohost name" class="{{ Ui::FIELD }} w-auto min-w-0 flex-1">
                                     <button type="submit" class="{{ Ui::button() }}">Make a key</button>
                                 </form>
                             </div>
@@ -79,10 +75,10 @@
         </section>
 
         <section class="flex flex-col gap-4 border-t border-neutral-900 pt-6" aria-labelledby="seeders-find">
-            <h2 id="seeders-find" class="text-sm uppercase tracking-wide text-neutral-400">Grant to someone</h2>
+            <h2 id="seeders-find" class="{{ Ui::SECTION_LABEL }}">Grant to someone</h2>
             <form method="get" action="/moderation/replay-seeders" class="flex flex-wrap gap-3">
                 <label class="sr-only" for="find-a-seeder">Find an account by id or name</label>
-                <input id="find-a-seeder" name="q" value="{{ $term }}" placeholder="Find an account by id or name" class="{{ $input }} flex-1">
+                <input id="find-a-seeder" name="q" value="{{ $term }}" placeholder="Find an account by id or name" class="{{ Ui::FIELD }} w-auto min-w-0 flex-1">
                 <button type="submit" class="{{ Ui::button() }}">Find them</button>
             </form>
 
@@ -90,7 +86,7 @@
                 @if ($found['error'])
                     <p role="alert" class="rounded-md border border-red-950 bg-card p-6 text-sm text-red-300">The directory could not be read: {{ $found['error'] }}</p>
                 @elseif ($found['accounts'] === [])
-                    <p class="rounded-md border border-neutral-800 bg-card p-6 text-sm text-neutral-400">No account matches that.</p>
+                    <p class="{{ Ui::CARD }} text-sm text-neutral-400">No account matches that.</p>
                 @else
                     <ul class="flex flex-col gap-3">
                         @foreach ($found['accounts'] as $account)

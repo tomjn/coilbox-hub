@@ -16,22 +16,17 @@
 <main id="main-content" tabindex="-1" class="relative flex-1">
     <x-ui.art-backdrop drawing="archives" :strength="0.08" />
     <x-moderation.nav current="mirrors" />
-    <div class="relative z-10 mx-auto flex w-full max-w-3xl flex-col gap-6 px-6 py-12">
-        <div class="flex flex-col gap-2">
-            <h1 class="text-3xl font-semibold tracking-tight">Mirrors</h1>
-            <p class="text-sm text-neutral-400">Servers that hold map and game archives for the hub. Each one syncs the signed catalogue and reports what it holds. The hub only sends players to a mirror whose last report passed its check.</p>
-        </div>
+    <div class="relative z-10 {{ Ui::PAGE_READING }} flex flex-col gap-6 py-12">
+        <x-ui.page-header title="Mirrors">Servers that hold map and game archives for the hub. Each one syncs the signed catalogue and reports what it holds. The hub only sends players to a mirror whose last report passed its check.</x-ui.page-header>
 
-        @if ($state)
-            <p role="{{ $state['ok'] ? 'status' : 'alert' }}" class="text-sm {{ $state['ok'] ? 'text-green-400' : 'text-red-400' }}">{{ $state['message'] }}</p>
-        @endif
+        <x-moderation.notice :state="$state" />
 
         <section class="flex flex-col gap-4" aria-labelledby="mirrors-requests">
-            <h2 id="mirrors-requests" class="text-sm uppercase tracking-wide text-neutral-400">Requests</h2>
+            <h2 id="mirrors-requests" class="{{ Ui::SECTION_LABEL }}">Requests</h2>
             @if ($requests === null)
                 <p role="alert" class="rounded-md border border-red-950 bg-card p-6 text-sm text-red-300">The requests could not be read. Reload the page to try again.</p>
             @elseif ($requests === [])
-                <p class="rounded-md border border-neutral-800 bg-card p-6 text-sm text-neutral-400">No mirrors are waiting to be added.</p>
+                <p class="{{ Ui::CARD }} text-sm text-neutral-400">No mirrors are waiting to be added.</p>
             @else
                 <ul class="flex flex-col gap-4">
                     @foreach ($requests as $r)
@@ -74,9 +69,9 @@
             <p role="alert" class="rounded-md border border-red-950 bg-card p-6 text-sm text-red-300">The mirrors could not be read. Reload the page to try again.</p>
         @else
             <section class="flex flex-col gap-4" aria-labelledby="mirrors-list">
-                <h2 id="mirrors-list" class="text-sm uppercase tracking-wide text-neutral-400">Mirrors</h2>
+                <h2 id="mirrors-list" class="{{ Ui::SECTION_LABEL }}">Mirrors</h2>
                 @if ($mirrors === [])
-                    <p class="rounded-md border border-neutral-800 bg-card p-6 text-sm text-neutral-400">There are no mirrors yet.</p>
+                    <p class="{{ Ui::CARD }} text-sm text-neutral-400">There are no mirrors yet.</p>
                 @else
                     <ul class="flex flex-col gap-4">
                         @foreach ($mirrors as $m)
@@ -112,16 +107,15 @@
                                     <dt class="text-neutral-400">Added</dt>
                                     <dd><x-ui.date-time :value="$m['created_at']" /></dd>
                                 </dl>
-                                <form method="post" action="/moderation/mirrors/check">
-                                    @csrf
-                                    <input type="hidden" name="mirror_id" value="{{ $m['id'] }}">
-                                    <button type="submit" class="{{ Ui::button() }}">Check the key of {{ $m['name'] }}</button>
-                                </form>
-                                @if ($m['enabled'])
-                                    <details class="text-sm">
-                                        <summary class="cursor-pointer text-neutral-400 hover:text-neutral-200">Remove {{ $m['name'] }}</summary>
-                                        <div class="mt-3 flex flex-col gap-3">
-                                            <p class="text-neutral-400">
+                                <div class="flex flex-wrap items-start gap-3">
+                                    <form method="post" action="/moderation/mirrors/check">
+                                        @csrf
+                                        <input type="hidden" name="mirror_id" value="{{ $m['id'] }}">
+                                        <button type="submit" class="{{ Ui::button('ghost') }}">Check the key<span class="sr-only"> of {{ $m['name'] }}</span></button>
+                                    </form>
+                                    @if ($m['enabled'])
+                                        <x-moderation.confirm :label="$m['uploads'] > 0 ? 'Switch off' : 'Remove'" :name="$m['name']">
+                                            <p>
                                                 @if ($m['uploads'] > 0)
                                                     Uploads went through this mirror, so it is switched off rather than deleted. It gets no downloads or uploads, and you can switch it back on here.
                                                 @else
@@ -133,9 +127,10 @@
                                                 <input type="hidden" name="mirror_id" value="{{ $m['id'] }}">
                                                 <button type="submit" class="{{ Ui::button('destructive') }}">{{ $m['uploads'] > 0 ? 'Switch off' : 'Remove' }} {{ $m['name'] }}</button>
                                             </form>
-                                        </div>
-                                    </details>
-                                @else
+                                        </x-moderation.confirm>
+                                    @endif
+                                </div>
+                                @if (! $m['enabled'])
                                     <form method="post" action="/moderation/mirrors/enable">
                                         @csrf
                                         <input type="hidden" name="mirror_id" value="{{ $m['id'] }}">
@@ -149,7 +144,7 @@
             </section>
 
             <section class="flex flex-col gap-4 border-t border-neutral-900 pt-6" aria-labelledby="mirrors-add">
-                <h2 id="mirrors-add" class="text-sm uppercase tracking-wide text-neutral-400">Add a mirror</h2>
+                <h2 id="mirrors-add" class="{{ Ui::SECTION_LABEL }}">Add a mirror</h2>
                 <p class="text-sm text-neutral-400">Operators normally ask through their mirror's <code>setup.php</code> page, and their request shows above. Use this form only for a mirror set up by hand. The ID and key must match the ones in the mirror's config. A new mirror gets no downloads until its first report passes the hub's check.</p>
                 <div class="flex flex-col gap-1.5 text-sm">
                     <p class="text-neutral-400">Send the operator the hub's public key. They add it to <code>hub_keys</code> in their mirror's config.</p>

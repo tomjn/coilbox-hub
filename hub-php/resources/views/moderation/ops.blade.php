@@ -3,6 +3,7 @@
 @use('App\Domain\Moderation\Orphans')
 @use('App\Domain\Moderation\Promotion')
 @use('App\Support\Dates')
+@use('App\Support\Ui')
 @php
     $card = 'rounded-md border border-neutral-800 bg-card p-5';
     $basisLabel = ['counted' => 'counted from the database', 'estimated' => 'estimated from the database', 'dashboard' => 'dashboard only'];
@@ -41,14 +42,13 @@
     {{-- Fainter than the text pages, because a drawing behind a chart competes with the columns. --}}
     <x-ui.art-backdrop drawing="archives" :strength="0.05" />
     <x-moderation.nav current="allowances" />
-    <div class="relative z-10 flex w-full flex-col gap-10 px-6 py-10">
-        <header class="flex flex-wrap items-end justify-between gap-4">
-            <div>
-                <h1 class="text-3xl font-semibold tracking-tight">Allowances</h1>
-                <p class="mt-2 max-w-[70ch] text-sm text-neutral-400">What the hub holds and serves, against the limits of the droplet, GitHub Pages, Supabase and Vercel. The daily sweep fails on purpose once a counted meter passes {{ $alertPercent }}%.</p>
-            </div>
-            <p class="text-sm text-neutral-400">Read {{ $stamp($report['at']) }} UTC</p>
-        </header>
+    <div class="relative z-10 {{ Ui::PAGE_WIDE }} flex flex-col gap-10 py-12">
+        <x-ui.page-header title="Allowances">
+            What the hub holds and serves, against the limits of the droplet, GitHub Pages, Supabase and Vercel. The daily sweep fails on purpose once a counted meter passes {{ $alertPercent }}%.
+            <x-slot:actions>
+                <p class="text-sm text-neutral-400">Read {{ $stamp($report['at']) }} UTC</p>
+            </x-slot:actions>
+        </x-ui.page-header>
 
         <div class="grid items-start gap-6 lg:grid-cols-2">
             <section class="{{ $card }}" aria-labelledby="promotion">
@@ -75,7 +75,7 @@
                 @if ($swept['objects'] === 0)
                     <p class="text-sm text-neutral-400">Nothing unclaimed.</p>
                 @else
-                    <table class="w-full text-sm tabular-nums">
+                    <div class="overflow-x-auto"><table class="w-full text-sm tabular-nums">
                         <thead class="text-left text-neutral-400">
                             <tr><th class="pb-2 font-normal">Objects</th><th class="pb-2 font-normal text-right">Size</th><th class="pb-2 font-normal text-right">Oldest</th></tr>
                         </thead>
@@ -87,7 +87,7 @@
                                 <td class="py-2 text-right text-neutral-300">{{ $swept['since'] ? Dates::format(substr($swept['since'], 0, 10)) : '' }}</td>
                             </tr>
                         </tbody>
-                    </table>
+                    </table></div>
                 @endif
             </section>
         </div>
@@ -144,7 +144,7 @@
                 @if ($report['durable'] === [])
                     <p class="text-sm text-neutral-400">Nothing promoted yet.</p>
                 @else
-                    <table class="w-full text-sm tabular-nums">
+                    <div class="overflow-x-auto"><table class="w-full text-sm tabular-nums">
                         <thead class="text-left text-neutral-400">
                             <tr>
                                 <th class="pb-2 font-normal">Class</th>
@@ -171,7 +171,7 @@
                                 <td class="pt-2 text-right"></td>
                             </tr>
                         </tfoot>
-                    </table>
+                    </table></div>
                 @endif
             </section>
         </div>
