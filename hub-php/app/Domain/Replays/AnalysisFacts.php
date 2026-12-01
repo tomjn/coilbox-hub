@@ -71,7 +71,47 @@ final class AnalysisFacts
             'awards' => self::awards($lines, $units, $allies),
             // Added within version 1, so facts kept earlier lack it. `replays:game-totals` fills it in.
             'by_unit' => self::byUnit($lines, $units, $allies),
+            // Added within version 1 too. `replays:milestone-times` fills it in.
+            'firsts' => self::firsts($lines, $units, $allies),
         ];
+    }
+
+    /**
+     * When each team first finished each unit it built, by unit name, in
+     * game seconds from the start, earliest first (#805). Start units were not
+     * built, and units the summary does not name are left out.
+     *
+     * @param  list<array<string, mixed>>  $lines
+     * @param  array<int, array<string, mixed>>  $units
+     * @param  array<int, int>  $allies
+     * @return list<array{team: int, units: list<array{0: string, 1: int}>}>
+     */
+    private static function firsts(array $lines, array $units, array $allies): array
+    {
+        $start = self::num(self::first($lines, 'game_start')['frame'] ?? null) ?? 0;
+        $out = [];
+        foreach (array_keys($allies) as $team) {
+            $out[$team] = [];
+        }
+        foreach ($lines as $line) {
+            $frame = self::num($line['frame'] ?? null);
+            $team = self::num($line['team'] ?? null);
+            $name = $units[(int) ($line['def'] ?? -1)]['name'] ?? null;
+            if ($line['kind'] !== 'unit_finished' || ($line['startUnit'] ?? false) === true || $frame === null || $name === null
+                || $team === null || ! isset($out[(int) $team])) {
+                continue;
+            }
+            $seconds = max(0, intdiv((int) ($frame - $start), self::FRAMES_PER_SECOND));
+            $out[(int) $team][$name] = min($out[(int) $team][$name] ?? PHP_INT_MAX, $seconds);
+        }
+        ksort($out);
+        $teams = [];
+        foreach ($out as $team => $firsts) {
+            uksort($firsts, fn ($a, $b) => [$firsts[$a], (string) $a] <=> [$firsts[$b], (string) $b]);
+            $teams[] = ['team' => $team, 'units' => array_map(fn ($name, $seconds) => [(string) $name, $seconds], array_keys($firsts), array_values($firsts))];
+        }
+
+        return $teams;
     }
 
     /**

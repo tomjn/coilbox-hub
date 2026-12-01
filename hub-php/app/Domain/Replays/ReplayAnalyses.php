@@ -125,6 +125,7 @@ final class ReplayAnalyses
             ->update(['facts' => json_encode(AnalysisFacts::of($log, $replay, $teams), JSON_PRESERVE_ZERO_FRACTION)]);
         MapTotals::refresh($gameId);
         GameTotals::refresh($gameId);
+        MilestoneTimes::refresh($gameId);
 
         return true;
     }
@@ -155,6 +156,7 @@ final class ReplayAnalyses
                 // Swaps the replay's shares, so what the analysis adds is counted once.
                 MapTotals::refresh($row->game_id);
                 GameTotals::refresh($row->game_id);
+                MilestoneTimes::refresh($row->game_id);
             }
             DB::table('replay_analysis_submission')->where('id', $row->id)->update(['state' => $state, 'events' => null, 'checked_at' => $now]);
 
