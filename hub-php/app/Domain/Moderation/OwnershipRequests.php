@@ -106,14 +106,15 @@ final class OwnershipRequests
      */
     public static function decide(Client $session, Client $admin, string $userId, string $kind, string $id, bool $approve): bool
     {
-        if (! array_key_exists($kind, self::KINDS)) {
+        // Every kind's ids are whole numbers, and a cast would read "5abc" as request 5.
+        if (! array_key_exists($kind, self::KINDS) || ! ctype_digit($id)) {
             return true;
         }
 
         return match ($kind) {
             'game' => GameDecisions::decideRequest($session, $admin, $userId, $id, $approve),
             'map', 'author' => MapOwnership::decideRequest($session, $admin, $userId, $id, $approve),
-            'widget' => self::always(fn () => ctype_digit($id) && Access::isModerator($session) && WidgetOwnership::decide($userId, (int) $id, $approve)),
+            'widget' => self::always(fn () => Access::isModerator($session) && WidgetOwnership::decide($userId, (int) $id, $approve)),
         };
     }
 

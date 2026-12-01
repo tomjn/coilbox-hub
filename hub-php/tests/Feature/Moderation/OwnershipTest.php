@@ -214,6 +214,16 @@ class OwnershipTest extends ModerationTestCase
         $this->assertSame(self::OWNER, $this->owner($kind));
     }
 
+    #[DataProvider('kinds')]
+    public function test_an_id_with_trailing_letters_decides_nothing(string $kind): void
+    {
+        $this->as(self::MODERATOR)->post('/moderation/ownership/decide', ['kind' => $kind, 'request_id' => $this->ids[$kind].'abc', 'approve' => 'true'])
+            ->assertSessionMissing('ownershipDone');
+
+        $this->assertSame('open', $this->state($kind));
+        $this->assertSame(self::OWNER, $this->owner($kind));
+    }
+
     public function test_each_kind_chip_counts_its_requests_whatever_the_filter(): void
     {
         $html = $this->as(self::MODERATOR)->get('/moderation/ownership?kind=game')->assertOk()->getContent();
