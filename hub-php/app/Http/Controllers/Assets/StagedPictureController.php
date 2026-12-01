@@ -6,6 +6,7 @@ use App\Domain\Assets\AssetPath;
 use App\Domain\Assets\Bucket;
 use App\Domain\Assets\StagedGameArt;
 use App\Domain\Games\GameArt;
+use App\Domain\Replays\LobbyServerPages;
 use App\Domain\Widgets\Widgets;
 use App\Http\Controllers\Controller;
 use App\Supabase\Supabase;
@@ -59,6 +60,14 @@ class StagedPictureController extends Controller
         $image = preg_match(self::HASH, $hash) ? Widgets::image($id, $hash) : null;
 
         return $image === null ? self::refused(404) : self::picture($image['bytes'], $image['mime']);
+    }
+
+    /** A lobby server's icon or banner (#808), only under the hash it hashes to. */
+    public function lobbyServer(string $id, string $kind, string $hash): Response
+    {
+        $picture = ctype_digit($id) && preg_match(self::HASH, $hash) ? LobbyServerPages::picture((int) $id, $kind, $hash) : null;
+
+        return $picture === null ? self::refused(404) : self::picture($picture['bytes'], $picture['mime']);
     }
 
     /** A game's logo, banner or card art before promotion, only under the hash it hashes to. */

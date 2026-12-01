@@ -2,6 +2,7 @@
 
 namespace App\Domain\Replays;
 
+use App\Supabase\Local\StagedObjects;
 use App\Supabase\Local\Values;
 use Illuminate\Support\Facades\DB;
 
@@ -16,8 +17,13 @@ use Illuminate\Support\Facades\DB;
  */
 final class LobbyServers
 {
+    /** The most characters a server's name may have. */
+    public const LABEL_MAX = 100;
+
     /** Conflicts listed on the moderation page, newest first. */
     public const CONFLICTS_SHOWN = 100;
+
+    private const SLUG = '/\A[a-z0-9]+(-[a-z0-9]+)*\z/';
 
     private const HOST = '/\A[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*\z/';
 
@@ -64,6 +70,13 @@ final class LobbyServers
             ->first(['s.id', 's.label']);
     }
 
+    /** The server holding this address, as {@see address} keeps one, or null when no server does. */
+    public static function at(string $host, int $port): ?object
+    {
+        return DB::table('lobby_server_address as a')->join('lobby_server as s', 's.id', '=', 'a.lobby_server_id')
+            ->where('a.host', $host)->where('a.port', $port)->first(['s.id', 's.slug']);
+    }
+
     /** Works out which address stands for a replay from its senders. Call after any change to them. */
     public static function settle(string $gameId): void
     {
@@ -93,12 +106,13 @@ final class LobbyServers
             'lobby_port' => $chosen['port'] ?? null,
             'lobby_conflict' => $chosen === null && $addresses !== [],
         ]);
+        Players::refresh($gameId);
     }
 
     /**
      * Every server with its addresses and how many replays each address holds.
      *
-     * @return list<array{id: int, label: string, created_at: string, addresses: list<array{id: int, host: string, port: int, replays: int}>}>
+     * @return list<array{id: int, label: string, slug: ?string, listed: bool, created_at: string, addresses: list<array{id: int, host: string, port: int, replays: int}>}>
      */
     public static function all(): array
     {
@@ -108,6 +122,8 @@ final class LobbyServers
         return DB::table('lobby_server')->orderBy('label')->get()->map(fn ($s) => [
             'id' => (int) $s->id,
             'label' => (string) $s->label,
+            'slug' => $s->slug === null ? null : (string) $s->slug,
+            'listed' => (bool) $s->listed,
             'created_at' => (string) $s->created_at,
             'addresses' => ($addresses[$s->id] ?? collect())->map(fn ($a) => [
                 'id' => (int) $a->id, 'host' => (string) $a->host, 'port' => (int) $a->port,
@@ -160,8 +176,8 @@ final class LobbyServers
     public static function create(string $label, string $host, int $port, string $by): ?string
     {
         $label = trim($label);
-        if ($label === '' || mb_strlen($label) > 100) {
-            return 'Name the server in 1 to 100 characters.';
+        if ($label === '' || mb_strlen($label) > self::LABEL_MAX) {
+            return self::badLabel();
         }
         $address = self::address($host, $port);
         if ($address === null) {
@@ -175,6 +191,36 @@ final class LobbyServers
             $id = DB::table('lobby_server')->insertGetId(['label' => $label, 'created_by' => $by, 'created_at' => Values::now()]);
             DB::table('lobby_server_address')->insert(['lobby_server_id' => $id, ...$address]);
             self::resettle($address);
+            Players::refreshAddress($address['host'], $address['port']);
+
+            return null;
+        });
+    }
+
+    /**
+     * Sets the server's slug, its part of a page address. An empty slug takes
+     * it away. A slug is 1 to 40 lower case letters, digits and single
+     * hyphens, starting and ending with a letter or digit, and no other server
+     * may have it.
+     *
+     * @return string|null what is wrong, or null when it was set
+     */
+    public static function setSlug(int $serverId, string $slug): ?string
+    {
+        $slug = strtolower(trim($slug));
+        if ($slug !== '' && (strlen($slug) > 40 || preg_match(self::SLUG, $slug) !== 1)) {
+            return 'Use 1 to 40 lower case letters, digits and hyphens for the address name, such as bar or spring-1.';
+        }
+
+        return DB::transaction(function () use ($serverId, $slug) {
+            if (DB::table('lobby_server')->where('id', $serverId)->lockForUpdate()->doesntExist()) {
+                return 'That server is not in the list.';
+            }
+            $other = $slug === '' ? null : DB::table('lobby_server')->where('slug', $slug)->where('id', '<>', $serverId)->lockForUpdate()->value('label');
+            if ($other !== null) {
+                return $slug.' already belongs to '.$other.'.';
+            }
+            DB::table('lobby_server')->where('id', $serverId)->update(['slug' => $slug === '' ? null : $slug]);
 
             return null;
         });
@@ -197,6 +243,7 @@ final class LobbyServers
             }
             DB::table('lobby_server_address')->insert(['lobby_server_id' => $serverId, ...$address]);
             self::resettle($address);
+            Players::refreshAddress($address['host'], $address['port']);
 
             return null;
         });
@@ -212,6 +259,7 @@ final class LobbyServers
             }
             DB::table('lobby_server_address')->where('id', $id)->delete();
             self::resettle(['host' => (string) $row->host, 'port' => (int) $row->port]);
+            Players::refreshAddress((string) $row->host, (int) $row->port);
 
             return true;
         });
@@ -220,18 +268,29 @@ final class LobbyServers
     /** Removes a server and its addresses. Its replays keep their addresses and go back to unknown. False when there was no such server. */
     public static function delete(int $id): bool
     {
-        return DB::transaction(function () use ($id) {
+        $pictures = [];
+        $deleted = DB::transaction(function () use ($id, &$pictures) {
             $addresses = DB::table('lobby_server_address')->where('lobby_server_id', $id)->get(['host', 'port']);
-            if (DB::table('lobby_server')->where('id', $id)->delete() === 0) {
+            $server = DB::table('lobby_server')->where('id', $id)->lockForUpdate()->first(['icon_path', 'banner_path']);
+            if ($server === null) {
                 return false;
             }
+            $pictures = array_values(array_filter([$server->icon_path, $server->banner_path]));
+            DB::table('lobby_server')->where('id', $id)->delete();
             DB::table('lobby_server_address')->where('lobby_server_id', $id)->delete();
             foreach ($addresses as $a) {
                 self::resettle(['host' => (string) $a->host, 'port' => (int) $a->port]);
+                Players::refreshAddress((string) $a->host, (int) $a->port);
             }
 
             return true;
         });
+        // After the commit, so a delete that is rolled back keeps its pictures.
+        if ($deleted) {
+            StagedObjects::remove($pictures);
+        }
+
+        return $deleted;
     }
 
     /**
@@ -275,6 +334,11 @@ final class LobbyServers
             ->where('a.host', $address['host'])->where('a.port', $address['port'])->value('s.label');
 
         return $address['host'].':'.$address['port'].' already belongs to '.$label.'.';
+    }
+
+    public static function badLabel(): string
+    {
+        return 'Name the server in 1 to '.self::LABEL_MAX.' characters.';
     }
 
     private static function badAddress(): string

@@ -2,12 +2,16 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 /** `/robots.txt`, `/sitemap.xml` and the link preview cards, against a faked Supabase. */
 class SeoTest extends TestCase
 {
+    // The sitemap reads the lobby servers from the hub's own database.
+    use RefreshDatabase;
+
     private const URL = 'https://sb.test';
 
     protected function setUp(): void

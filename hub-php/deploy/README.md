@@ -207,6 +207,19 @@ A deploy does not copy the file. After a change to `deploy/hub-schedule.cron`, r
 
 If no set appears on a Monday, `journalctl -u cron --since today | grep schedule:run` shows whether cron ran the scheduler, and `storage/logs/laravel-<date>.log` shows any error.
 
+## Players from replays listed before #792
+
+The hub works out a player from each listed replay as it is listed. Replays listed before that need one run of `replays:players`, in `/srv/www/hub.coilbox.org/current`, once the release with it is live:
+
+1. `sudo -u www-data php artisan replays:players --dry-run` lists the replays it would count and writes nothing.
+2. `sudo -u www-data php artisan replays:players` counts them and prints how many players there are.
+
+Only replays sent with a lobby address on a server in the moderation page's "Lobby servers" list make players, and only for seats with an account number. Replays checked before #789 have no account numbers, so they make none. Running it again counts the same players. A moderator adding, editing or removing a lobby server updates the players by itself, with no need to run this again.
+
+3. On the moderation page's "Lobby servers" list, give each server an address name. Player pages need it for their addresses.
+
+Run both commands once more after the release with player pages (#793) is live, even if you ran them before. This run records when each player's figures were last worked out, and a player page shows no date until it has been recorded.
+
 ## Map figures from replays
 
 Each map page's team sizes and faction win rates come from `replay_map_share`. Replays counted before the release that added them (#800) hold neither, so the page says "No data" for both until they are counted again. After that release, run these once in `/srv/www/hub.coilbox.org/current`:

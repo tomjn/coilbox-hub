@@ -23,6 +23,39 @@ final class StartAreas
      */
     public static function of(array $starts, array $declared, int|float $width, int|float $height): array
     {
+        return array_map(fn (array $area) => self::area($area, $area['members']), self::grouped($starts, $declared, $width, $height));
+    }
+
+    /**
+     * The areas the starts marked `mine` fall in, for a player's page (#793).
+     * Each is numbered and placed as {@see of} does over every start, and
+     * counts only the marked ones. Most taken first.
+     *
+     * @param  list<array{game_id: string, x: float, z: float, won: ?bool, mine?: bool}>  $starts
+     * @param  list<array{x: int|float, z: int|float}>  $declared
+     * @return list<array{number: int, declared: bool, x: float, z: float, taken: int, known: int, won: int, replays: int}>
+     */
+    public static function mine(array $starts, array $declared, int|float $width, int|float $height): array
+    {
+        $areas = [];
+        foreach (self::grouped($starts, $declared, $width, $height) as $area) {
+            $members = array_values(array_filter($area['members'], fn ($m) => $m['mine'] ?? false));
+            if ($members !== []) {
+                $areas[] = self::area($area, $members);
+            }
+        }
+        usort($areas, fn ($a, $b) => [$b['taken'], $a['number']] <=> [$a['taken'], $b['number']]);
+
+        return $areas;
+    }
+
+    /**
+     * Every area with the starts in it, most taken first.
+     *
+     * @return list<array{number: int, declared: bool, x: float, z: float, members: list<array<string, mixed>>}>
+     */
+    private static function grouped(array $starts, array $declared, int|float $width, int|float $height): array
+    {
         $tolerance = self::tolerance($declared);
         $onDeclared = [];
         $strays = [];
@@ -37,21 +70,21 @@ final class StartAreas
 
         $areas = [];
         foreach ($onDeclared as $index => $members) {
-            $areas[] = self::area($index + 1, true, (float) $declared[$index]['x'], (float) $declared[$index]['z'], $members);
+            $areas[] = ['number' => $index + 1, 'declared' => true, 'x' => (float) $declared[$index]['x'], 'z' => (float) $declared[$index]['z'], 'members' => $members];
         }
 
         $groups = [];
         foreach (self::cluster($strays, min($width, $height) * HeatPicture::RADIUS_FRACTION) as $members) {
             $x = array_sum(array_column($members, 'x')) / count($members);
             $z = array_sum(array_column($members, 'z')) / count($members);
-            $groups[] = self::area(0, false, $x, $z, $members);
+            $groups[] = ['number' => 0, 'declared' => false, 'x' => $x, 'z' => $z, 'members' => $members];
         }
-        usort($groups, fn ($a, $b) => [$b['taken'], $a['x'], $a['z']] <=> [$a['taken'], $b['x'], $b['z']]);
+        usort($groups, fn ($a, $b) => [count($b['members']), $a['x'], $a['z']] <=> [count($a['members']), $b['x'], $b['z']]);
         foreach ($groups as $i => $group) {
             $group['number'] = count($declared) + $i + 1;
             $areas[] = $group;
         }
-        usort($areas, fn ($a, $b) => [$b['taken'], $a['number']] <=> [$a['taken'], $b['number']]);
+        usort($areas, fn ($a, $b) => [count($b['members']), $a['number']] <=> [count($a['members']), $b['number']]);
 
         return $areas;
     }
@@ -135,11 +168,16 @@ final class StartAreas
         return array_values($groups);
     }
 
-    /** @param list<array{game_id: string, x: float, z: float, won: ?bool}> $members */
-    private static function area(int $number, bool $declared, float $x, float $z, array $members): array
+    /**
+     * An area counted over these starts in it.
+     *
+     * @param  array{number: int, declared: bool, x: float, z: float}  $area
+     * @param  list<array{game_id: string, x: float, z: float, won: ?bool}>  $members
+     */
+    private static function area(array $area, array $members): array
     {
         return [
-            'number' => $number, 'declared' => $declared, 'x' => $x, 'z' => $z,
+            'number' => $area['number'], 'declared' => $area['declared'], 'x' => $area['x'], 'z' => $area['z'],
             'taken' => count($members),
             'known' => count(array_filter($members, fn ($m) => $m['won'] !== null)),
             'won' => count(array_filter($members, fn ($m) => $m['won'] === true)),
