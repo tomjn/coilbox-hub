@@ -1,4 +1,5 @@
 @extends('layouts.app', ['title' => 'Lobby servers - Moderation'])
+@use('App\Domain\Replays\LobbyServers')
 @use('App\Support\Ui')
 @php
     $state = session('lobbyServersState');
@@ -53,7 +54,18 @@
                 <ul class="flex flex-col gap-3">
                     @foreach ($servers as $s)
                         <li class="{{ $card }}">
-                            <span class="font-medium text-neutral-100">{{ $s['label'] }}</span>
+                            <div class="flex flex-wrap items-baseline justify-between gap-3">
+                                <span class="min-w-0 break-words font-medium text-neutral-100">{{ $s['label'] }}</span>
+                                <span class="flex flex-wrap gap-x-4">
+                                    <a href="/moderation/lobby-servers/{{ $s['id'] }}" class="{{ Ui::LINK }} py-1">Edit the page<span class="sr-only"> for {{ $s['label'] }}</span></a>
+                                    @if ($s['slug'] !== null)
+                                        <a href="/servers/{{ $s['slug'] }}" class="{{ Ui::LINK }} py-1">View the page<span class="sr-only"> for {{ $s['label'] }}</span></a>
+                                    @endif
+                                </span>
+                            </div>
+                            @unless ($s['listed'])
+                                <p class="text-neutral-400">Unlisted. It is left off the <a href="/servers" class="{{ Ui::LINK }}">servers list</a>{{ $s['slug'] === null ? ', and it has no page until it has an address name.' : ', and its page still opens.' }}</p>
+                            @endunless
                             <form method="post" action="/moderation/lobby-servers/slug" class="flex flex-wrap items-end gap-3">
                                 @csrf
                                 <input type="hidden" name="id" value="{{ $s['id'] }}">
@@ -62,7 +74,7 @@
                                 </label>
                                 <button type="submit" class="{{ Ui::button() }}">Set the address name</button>
                             </form>
-                            <p id="slug-help-{{ $s['id'] }}" class="text-neutral-400">1 to 40 lower case letters, digits and single hyphens. {{ $s['slug'] === null ? 'Player pages on this server need an address name.' : 'Player pages on this server use it in their addresses. Changing it changes those addresses.' }}</p>
+                            <p id="slug-help-{{ $s['id'] }}" class="text-neutral-400">1 to 40 lower case letters, digits and single hyphens. {{ $s['slug'] === null ? 'Player pages on this server need an address name. So does the server\'s own page, which is missing until then.' : 'Player pages on this server use it in their addresses, as does the server\'s own page. Changing it changes those addresses.' }}</p>
                             <ul class="flex flex-col gap-2">
                                 @foreach ($s['addresses'] as $a)
                                     <li class="flex flex-wrap items-center justify-between gap-3">
@@ -131,7 +143,7 @@
                                 <input type="hidden" name="host" value="{{ $u['host'] }}">
                                 <input type="hidden" name="port" value="{{ $u['port'] }}">
                                 <label class="sr-only" for="unknown-label-{{ $i }}">New server name for {{ $u['host'] }}:{{ $u['port'] }}</label>
-                                <input id="unknown-label-{{ $i }}" name="label" maxlength="100" placeholder="New server name" class="{{ Ui::FIELD }} w-auto min-w-0 flex-1 basis-48">
+                                <input id="unknown-label-{{ $i }}" name="label" maxlength="{{ LobbyServers::LABEL_MAX }}" placeholder="New server name" class="{{ Ui::FIELD }} w-auto min-w-0 flex-1 basis-48">
                                 <button type="submit" class="{{ Ui::button() }}">Make a server</button>
                             </form>
                         </li>
@@ -145,7 +157,7 @@
             <form method="post" action="/moderation/lobby-servers" class="flex flex-col gap-3">
                 @csrf
                 <label class="flex flex-col gap-1 text-sm text-neutral-300">Name
-                    <input name="label" maxlength="100" placeholder="Beyond All Reason" class="{{ Ui::FIELD }}">
+                    <input name="label" maxlength="{{ LobbyServers::LABEL_MAX }}" placeholder="Beyond All Reason" class="{{ Ui::FIELD }}">
                 </label>
                 <div class="flex flex-wrap gap-3">
                     <label class="flex min-w-0 flex-1 flex-col gap-1 text-sm text-neutral-300">Host

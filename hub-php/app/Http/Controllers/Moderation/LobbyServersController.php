@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Moderation;
 
 use App\Auth\HubSession;
+use App\Domain\Games\GameBranding;
 use App\Domain\Moderation\Access;
 use App\Domain\Moderation\Waiting;
+use App\Domain\Replays\LobbyServerEdit;
 use App\Domain\Replays\LobbyServers;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -80,6 +82,53 @@ class LobbyServersController extends ModerationController
         $done = LobbyServers::removeAddress((int) $request->input('id', 0));
 
         return $this->done($done ? null : 'That address was already removed.', 'Address removed. Replays sent with it keep it, with no server.');
+    }
+
+    public function edit(string $id): View|RedirectResponse
+    {
+        if (Access::moderatorClient() === null) {
+            return Access::refuse(self::PAGE.'/'.$id);
+        }
+        $server = DB::table('lobby_server')->where('id', $id)->first() ?? abort(404);
+
+        return view('moderation.lobby-server', ['server' => $server, 'maxImageKb' => intdiv(GameBranding::MAX_BYTES, 1024)]);
+    }
+
+    public function save(Request $request, string $id): RedirectResponse
+    {
+        if (Access::moderatorClient() === null) {
+            return $this->back(self::PAGE);
+        }
+        $input = $request->only(['label', 'description', 'website', 'discord', 'protocol', 'tls', 'listed']);
+        $saved = LobbyServerEdit::save((int) $id, $input);
+        $back = $this->onPage($saved, self::PAGE.'/'.$id);
+
+        return $saved['ok'] ? $back : $back->withInput($input);
+    }
+
+    public function uploadPicture(Request $request, string $id): RedirectResponse
+    {
+        if (Access::moderatorClient() === null) {
+            return $this->back(self::PAGE);
+        }
+
+        return $this->onPage(LobbyServerEdit::uploadPicture((int) $id, (string) $request->input('kind', ''),
+            $request->file('image'), (string) $request->input('note', '')), self::PAGE.'/'.$id);
+    }
+
+    public function removePicture(Request $request, string $id): RedirectResponse
+    {
+        if (Access::moderatorClient() === null) {
+            return $this->back(self::PAGE);
+        }
+
+        return $this->onPage(LobbyServerEdit::removePicture((int) $id, (string) $request->input('kind', '')), self::PAGE.'/'.$id);
+    }
+
+    /** @param array{ok: bool, message: string} $state */
+    private function onPage(array $state, string $page): RedirectResponse
+    {
+        return redirect($page)->with('lobbyServersState', $state);
     }
 
     private function done(?string $error, string $message): RedirectResponse

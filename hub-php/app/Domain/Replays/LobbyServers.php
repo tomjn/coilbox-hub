@@ -2,6 +2,7 @@
 
 namespace App\Domain\Replays;
 
+use App\Supabase\Local\StagedObjects;
 use App\Supabase\Local\Values;
 use Illuminate\Support\Facades\DB;
 
@@ -16,6 +17,9 @@ use Illuminate\Support\Facades\DB;
  */
 final class LobbyServers
 {
+    /** The most characters a server's name may have. */
+    public const LABEL_MAX = 100;
+
     /** Conflicts listed on the moderation page, newest first. */
     public const CONFLICTS_SHOWN = 100;
 
@@ -108,7 +112,7 @@ final class LobbyServers
     /**
      * Every server with its addresses and how many replays each address holds.
      *
-     * @return list<array{id: int, label: string, slug: ?string, created_at: string, addresses: list<array{id: int, host: string, port: int, replays: int}>}>
+     * @return list<array{id: int, label: string, slug: ?string, listed: bool, created_at: string, addresses: list<array{id: int, host: string, port: int, replays: int}>}>
      */
     public static function all(): array
     {
@@ -119,6 +123,7 @@ final class LobbyServers
             'id' => (int) $s->id,
             'label' => (string) $s->label,
             'slug' => $s->slug === null ? null : (string) $s->slug,
+            'listed' => (bool) $s->listed,
             'created_at' => (string) $s->created_at,
             'addresses' => ($addresses[$s->id] ?? collect())->map(fn ($a) => [
                 'id' => (int) $a->id, 'host' => (string) $a->host, 'port' => (int) $a->port,
@@ -171,8 +176,8 @@ final class LobbyServers
     public static function create(string $label, string $host, int $port, string $by): ?string
     {
         $label = trim($label);
-        if ($label === '' || mb_strlen($label) > 100) {
-            return 'Name the server in 1 to 100 characters.';
+        if ($label === '' || mb_strlen($label) > self::LABEL_MAX) {
+            return self::badLabel();
         }
         $address = self::address($host, $port);
         if ($address === null) {
@@ -263,11 +268,15 @@ final class LobbyServers
     /** Removes a server and its addresses. Its replays keep their addresses and go back to unknown. False when there was no such server. */
     public static function delete(int $id): bool
     {
-        return DB::transaction(function () use ($id) {
+        $pictures = [];
+        $deleted = DB::transaction(function () use ($id, &$pictures) {
             $addresses = DB::table('lobby_server_address')->where('lobby_server_id', $id)->get(['host', 'port']);
-            if (DB::table('lobby_server')->where('id', $id)->delete() === 0) {
+            $server = DB::table('lobby_server')->where('id', $id)->lockForUpdate()->first(['icon_path', 'banner_path']);
+            if ($server === null) {
                 return false;
             }
+            $pictures = array_values(array_filter([$server->icon_path, $server->banner_path]));
+            DB::table('lobby_server')->where('id', $id)->delete();
             DB::table('lobby_server_address')->where('lobby_server_id', $id)->delete();
             foreach ($addresses as $a) {
                 self::resettle(['host' => (string) $a->host, 'port' => (int) $a->port]);
@@ -276,6 +285,12 @@ final class LobbyServers
 
             return true;
         });
+        // After the commit, so a delete that is rolled back keeps its pictures.
+        if ($deleted) {
+            StagedObjects::remove($pictures);
+        }
+
+        return $deleted;
     }
 
     /**
@@ -319,6 +334,11 @@ final class LobbyServers
             ->where('a.host', $address['host'])->where('a.port', $address['port'])->value('s.label');
 
         return $address['host'].':'.$address['port'].' already belongs to '.$label.'.';
+    }
+
+    public static function badLabel(): string
+    {
+        return 'Name the server in 1 to '.self::LABEL_MAX.' characters.';
     }
 
     private static function badAddress(): string
