@@ -22,7 +22,8 @@ use Illuminate\Support\Facades\DB;
  * Filters are an array with `game`, `map`, `player`, `min_players`,
  * `max_players`, `min_length` and `max_length` (minutes), `from` and `to`
  * (days in UTC, both included), `analysis`, `track` and `bots` (`yes` or
- * `no`), `format` (one of FORMATS) and `page`.
+ * `no`), `format` (one of FORMATS) and `page`. `server` (a lobby server's slug)
+ * and `account` (a number on it) together name one player (#798).
  */
 final class ReplayList
 {
@@ -45,7 +46,7 @@ final class ReplayList
 
     private const COUNTS = ['min_players', 'max_players', 'min_length', 'max_length'];
 
-    private const KEYS = ['game', 'map', 'player', 'min_players', 'max_players', 'min_length', 'max_length', 'from', 'to', 'analysis', 'track', 'format', 'bots', 'page'];
+    private const KEYS = ['game', 'map', 'player', 'server', 'account', 'min_players', 'max_players', 'min_length', 'max_length', 'from', 'to', 'analysis', 'track', 'format', 'bots', 'page'];
 
     /**
      * Reads filters out of the query string. A value this cannot make sense of
@@ -63,6 +64,10 @@ final class ReplayList
             return $value === '' ? null : $value;
         };
         $filters = ['game' => $one('game'), 'map' => $one('map'), 'player' => $one('player')];
+        $account = $one('account') === null ? null : Players::number($one('account'));
+        $server = $one('server');
+        // A player is a server and an account number on it, so neither filters without the other.
+        [$filters['server'], $filters['account']] = $server === null || $account === null ? [null, null] : [$server, $account];
         foreach (self::COUNTS as $key) {
             $value = $one($key);
             $filters[$key] = $value !== null && ctype_digit($value) ? (int) $value : null;
@@ -334,6 +339,12 @@ final class ReplayList
         if ($filters['player'] !== null) {
             $query->whereExists(fn (Builder $q) => $q->from('replay_player as p')->whereColumn('p.game_id', 'r.game_id')
                 ->where('p.kind', 'player')->whereRaw('lower(p.name) = ?', [mb_strtolower($filters['player'])]));
+        }
+        // Every replay the player is in, whatever name they played under.
+        if ($filters['account'] !== null) {
+            $query->whereIn('r.game_id', DB::table('player_replay as pr')->join('player as pl', 'pl.id', '=', 'pr.player_id')
+                ->join('lobby_server as s', 's.id', '=', 'pl.lobby_server_id')
+                ->where('s.slug', $filters['server'])->where('pl.account_id', $filters['account'])->select('pr.game_id'));
         }
         if ($filters['min_players'] !== null) {
             $query->where('r.player_count', '>=', $filters['min_players']);
