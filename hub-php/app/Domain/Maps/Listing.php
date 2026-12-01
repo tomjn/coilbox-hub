@@ -298,7 +298,7 @@ final class Listing
         $page = self::read($filters);
         // The default order needs the download counts. Without them the catalog still shows, in name order.
         if ($page['error'] !== null && $filters['sort'] === self::DEFAULT_SORT) {
-            $named = self::read(['sort' => 'name'] + $filters);
+            $named = self::read(array_replace($filters, ['sort' => 'name']));
             if ($named['error'] === null) {
                 return $named;
             }
@@ -385,7 +385,9 @@ final class Listing
 
         try {
             $downloads = Downloads::ranking('map', self::POPULAR_DAYS[$filters['sort']]);
-        } catch (QueryException) {
+        } catch (QueryException $e) {
+            report($e);
+
             throw new SupabaseException('The download counts could not be read.');
         }
         // usort is stable, so maps with equal counts stay in name order.
