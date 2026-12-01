@@ -36,6 +36,8 @@ Moderators keep the list of lobby servers on `/moderation/lobby-servers`. A serv
 
 When senders name different addresses, the address an autohost sent stands over the one Coilbox sent. Two senders of the same kind who name hosts of different servers, or hosts the list does not have, leave the replay's server unknown, and moderators see the conflict on that page. A sender who names no lobby server changes nothing. This holds whether the replay is still uploading or already checked or listed. A sender who sent the replay before and names a lobby server now replaces the one they named before, and the replay's server and players are worked out again. The upload's answer does not change with any of this.
 
+A listed replay that no sender named a server for can be given one worked out from its game by `php artisan replays:guess-lobby-servers` (#847), kept as a guess in `replay.lobby_guessed`. A sender who names a server later replaces the guess.
+
 ### Seeding replays
 
 A seeder may send a match they did not play or watch, such as a public match on a common map. `can_seed_replays` in `GET /api/v1/profile` is true for a seeder. Moderators are seeders, and a moderator can give the grant to anyone on `/moderation/replay-seeders`.
