@@ -23,7 +23,7 @@
     <x-ui.art-backdrop drawing="hub" :strength="0.07" />
     {{-- Wider only from the width where a fourth column fits without cards getting narrower than three had at 64rem (#734). --}}
     <div class="relative z-10 mx-auto flex w-full max-w-5xl flex-col gap-8 px-6 py-12 min-[85rem]:max-w-[88rem]">
-        <x-ui.page-header :title="count($accounts) === 1 ? 'Gallery by '.$accounts[0]['name'] : 'Gallery'">
+        <x-ui.page-header :title="$heading">
             Made by other players. Importing needs no account. Host a widget yourself? <a href="/widgets/new" class="{{ Ui::LINK }}">Add a widget</a>.
         </x-ui.page-header>
 

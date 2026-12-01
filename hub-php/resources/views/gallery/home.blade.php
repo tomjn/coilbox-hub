@@ -17,6 +17,15 @@
 @endpush
 
 @section('content')
+@if ($notice !== null)
+    {{-- Directly under the header, which has a bottom border. --}}
+    <div class="border-b bg-card {{ $notice['error'] ? 'border-red-950' : 'border-neutral-800' }}">
+        <p role="{{ $notice['error'] ? 'alert' : 'status' }}" class="{{ App\Support\Ui::PAGE_READING }} flex flex-wrap items-center gap-x-4 gap-y-1 py-3 text-sm {{ $notice['error'] ? 'text-red-300' : 'text-neutral-200' }}">
+            {{ $notice['text'] }}
+            @if ($notice['error'])<a href="/sign-in" class="{{ App\Support\Ui::LINK }}">Sign in again</a>@endif
+        </p>
+    </div>
+@endif
 <main id="main-content" tabindex="-1" class="relative mx-auto flex w-full max-w-5xl flex-1 flex-col gap-12 px-6 py-16">
     {{-- Fixed to the viewport, so it stays put as the page scrolls. The mask
          fades it from full at the bottom to nothing at the top. --}}

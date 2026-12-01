@@ -125,4 +125,15 @@ class PagesTest extends TestCase
             ->assertSee('Error 404')
             ->assertSee('href="/item/11111111-1111-4111-8111-111111111111/withdrawn"', false);
     }
+
+    public function test_the_home_page_says_when_signing_in_failed_or_an_account_was_deleted(): void
+    {
+        $this->fakeEmpty();
+
+        $this->get('/?error=sign_in_failed&provider=github')->assertOk()->assertSee('Signing in with GitHub did not work.');
+        $this->get('/?error=sign_in_failed&provider=nope')->assertOk()->assertSee('Signing in did not work.');
+        $this->get('/?error=no_code')->assertOk()->assertSee('Signing in was not finished.');
+        $this->get('/?deleted=1')->assertOk()->assertSee('Your account has been deleted.');
+        $this->get('/')->assertOk()->assertDontSee('role="alert"', false)->assertDontSee('role="status"', false);
+    }
 }

@@ -28,6 +28,8 @@
             <div class="flex gap-1.5"><dt class="sr-only">Author</dt><dd>by <a href="{{ GalleryQuery::filterHref($filters, ['author' => [$widget['author']]]) }}" class="hover:text-neutral-200 active:text-neutral-200">{{ $widget['author'] }}</a></dd></div>
         </dl>
     </div>
-    {{-- Over the picture's corner, as on the item cards. Last in the source, so the keyboard reaches the title first. --}}
-    <a href="{{ GalleryQuery::filterHref($filters, ['kind' => [Widgets::KIND]]) }}" class="absolute right-2 top-2 flex items-center gap-1.5 rounded border border-neutral-700 bg-black/80 px-2 py-1 text-sm text-neutral-200 transition-colors hover:border-neutral-500 active:border-neutral-400 hover:text-white active:text-white"><x-gallery.kind-icon :kind="Widgets::KIND" class="w-3.5" />Widget</a>
+    {{-- Over the picture's corner, as on the item cards. Last in the source, so the keyboard reaches the title first. Left off when the gallery shows only one kind, where it would repeat the filter. --}}
+    @if (count($filters->kind) !== 1)
+        <a href="{{ GalleryQuery::filterHref($filters, ['kind' => [Widgets::KIND]]) }}" class="absolute right-2 top-2 flex items-center gap-1.5 rounded border border-neutral-700 bg-black/80 px-2 py-1 text-sm text-neutral-200 transition-colors hover:border-neutral-500 active:border-neutral-400 hover:text-white active:text-white"><x-gallery.kind-icon :kind="Widgets::KIND" class="w-3.5" />Widget</a>
+    @endif
 </article>

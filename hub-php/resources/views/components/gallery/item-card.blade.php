@@ -69,6 +69,8 @@
             <x-ui.import-link :share-url="$origin.'/i/'.$item['id']" />
         </div>
     </div>
-    {{-- Over the picture's corner too, so the title has the card's full width. Last in the source, so the keyboard reaches the title first. --}}
-    <a href="{{ GalleryQuery::filterHref($filters, ['kind' => [$item['kind']]]) }}" class="absolute right-2 top-2 flex items-center gap-1.5 rounded border border-neutral-700 bg-black/80 px-2 py-1 text-sm text-neutral-200 transition-colors hover:border-neutral-500 active:border-neutral-400 hover:text-white active:text-white"><x-gallery.kind-icon :kind="$item['kind']" :mode="$item['mode']" class="w-3.5" />{{ Labels::item($item['kind'], $item['mode']) }}</a>
+    {{-- Over the picture's corner too, so the title has the card's full width. Last in the source, so the keyboard reaches the title first. Left off when the gallery shows only one kind, where it would repeat the filter, unless it names a challenge's mode. --}}
+    @if (count($filters->kind) !== 1 || $item['mode'] !== null)
+        <a href="{{ GalleryQuery::filterHref($filters, ['kind' => [$item['kind']]]) }}" class="absolute right-2 top-2 flex items-center gap-1.5 rounded border border-neutral-700 bg-black/80 px-2 py-1 text-sm text-neutral-200 transition-colors hover:border-neutral-500 active:border-neutral-400 hover:text-white active:text-white"><x-gallery.kind-icon :kind="$item['kind']" :mode="$item['mode']" class="w-3.5" />{{ Labels::item($item['kind'], $item['mode']) }}</a>
+    @endif
 </article>

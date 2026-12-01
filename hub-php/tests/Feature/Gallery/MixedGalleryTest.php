@@ -261,4 +261,14 @@ class MixedGalleryTest extends ModerationTestCase
             ->assertSee('>Owner</a>', false)
             ->assertDontSee('Old name');
     }
+
+    public function test_a_gallery_of_one_kind_is_named_after_it_and_its_cards_drop_the_kind_label(): void
+    {
+        $this->widget('Plain widget', '2026-11-02 10:00:00.000000');
+
+        $this->get('/gallery?kind=widget')->assertOk()
+            ->assertSee('<title>Widgets', false)
+            ->assertDontSee('absolute right-2 top-2', false);
+        $this->get('/gallery')->assertOk()->assertSee('absolute right-2 top-2', false);
+    }
 }
