@@ -1,6 +1,6 @@
 {{--
     What the shared replays say about this map version (#669): match lengths,
-    the heat of orders, deaths and damage on the minimap, and how each start
+    team sizes, factions, the heat of orders, deaths and damage on the minimap, and how each start
     area did. `totals` is MapTotals::page. Figures follow the rule in
     App\Domain\Replays\Figures.
 --}}
@@ -23,7 +23,17 @@
         <div class="flex flex-col gap-1"><dt class="{{ $term }}">Shortest</dt><dd class="{{ $value }}">{{ ReplayPage::duration($totals['shortest']) }}</dd></div>
         <div class="flex flex-col gap-1"><dt class="{{ $term }}">Longest</dt><dd class="{{ $value }}">{{ ReplayPage::duration($totals['longest']) }}</dd></div>
     </dl>
+    <x-slot:note>Factions count human players only.</x-slot:note>
 </x-replays.figures>
+
+<div class="grid gap-8 md:grid-cols-2">
+    <x-replays.team-sizes :sizes="$totals['sizes']" :headline="MapTotals::mostPlayed($totals['sizes'])" />
+    @forelse ($totals['factions'] as $faction)
+        <x-replays.faction-rates :title="count($totals['factions']) > 1 ? 'Win rate by faction in '.$faction['game'] : 'Win rate by faction'" :rows="$faction['rows']" :games="$faction['from']" :unknown="$faction['unknown']" />
+    @empty
+        <x-replays.figures title="Win rate by faction" :games="0" />
+    @endforelse
+</div>
 
 <x-replays.map-card :card="$totals['card']" :title="$title" :heat="$heat" :base="$base" heading="Where it is played" tag="h3" anchor="#replay-map" />
 
