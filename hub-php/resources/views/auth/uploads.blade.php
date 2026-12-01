@@ -44,10 +44,11 @@
                             <p class="text-sm text-neutral-400">Somebody else uploaded this to a game you own.</p>
                         @endunless
                         @if ($a['state'] === 'removed')
-                            <p class="text-sm text-neutral-400">{{ Removal::LABELS[$a['removal_reason']] ?? 'Removed' }}. Removed <x-ui.date-time :value="$a['removed_at']" /></p>
+                            {{-- inline-flex drops the newline the date component leaves before the full stop. --}}
+                            <p class="text-sm text-neutral-400">{{ Removal::LABELS[$a['removal_reason']] ?? 'Removed' }}, <span class="inline-flex"><x-ui.date-time :value="$a['removed_at']" />.</span></p>
                         @elseif ($a['state'] === 'listed')
                             <details class="group">
-                                <summary class="{{ Ui::button('quiet', 'sm', 'block w-fit cursor-pointer list-none [&::-webkit-details-marker]:hidden') }}"><span class="group-open:hidden">Withdraw<span class="sr-only"> {{ $a['filename'] }}</span></span><span class="hidden group-open:inline">Cancel</span></summary>
+                                <summary class="{{ Ui::button('quiet', 'sm', 'block w-fit cursor-pointer list-none [&::-webkit-details-marker]:hidden') }}"><span class="group-open:hidden">Withdraw<span class="sr-only"> {{ $a['filename'] }}</span></span><span class="hidden group-open:inline">Cancel<span class="sr-only"> withdrawing {{ $a['filename'] }}</span></span></summary>
                                 <form method="post" action="/account/uploads/withdraw" class="mt-3 flex flex-col gap-3 rounded-md border border-neutral-800 p-4">
                                     @csrf
                                     <input type="hidden" name="archive_id" value="{{ $a['id'] }}">
