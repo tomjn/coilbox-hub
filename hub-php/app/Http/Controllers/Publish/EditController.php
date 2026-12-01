@@ -86,6 +86,10 @@ class EditController extends Controller
 
             return $fail(['form' => 'Your changes could not be saved. Try again.']);
         }
+        // No row back means the update matched nothing, such as an item that is not theirs.
+        if ($saved === []) {
+            return $fail(['form' => 'Your changes could not be saved. Try again.']);
+        }
 
         // The author lands on the item a moment later and has to see what
         // they just wrote.

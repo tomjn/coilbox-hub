@@ -260,7 +260,7 @@ class PublishTest extends TestCase
 
     public function test_saving_updates_the_words_and_goes_to_the_item(): void
     {
-        Http::fake([self::URL.'/rest/v1/item*' => Http::response(null, 204)]);
+        Http::fake([self::URL.'/rest/v1/item*' => Http::response([['deleted_at' => null]])]);
 
         $this->signedIn()->post('/item/'.self::ID.'/edit', ['title' => ' New ', 'description' => ' More ', 'tags' => 'A,b,,c,d,e,f,g,h,i'])
             ->assertRedirect('/item/'.self::ID);
@@ -268,6 +268,16 @@ class PublishTest extends TestCase
         $patch = Http::recorded(fn (Request $r) => $r->method() === 'PATCH')->first()[0];
         $this->assertStringContainsString('id=eq.'.self::ID, $patch->url());
         $this->assertSame(['title' => 'New', 'description' => 'More', 'tags' => ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']], $patch->data());
+    }
+
+    public function test_a_save_that_matches_no_item_says_it_was_not_saved(): void
+    {
+        Http::fake([self::URL.'/rest/v1/item*' => Http::response([])]);
+
+        $this->signedIn()->post('/item/'.self::ID.'/edit', ['title' => 'New', 'description' => 'Kept'])
+            ->assertRedirect('/item/'.self::ID.'/edit')
+            ->assertSessionHas('edit.problems', ['form' => 'Your changes could not be saved. Try again.'])
+            ->assertSessionMissing('itemSaved');
     }
 
     public function test_a_failed_save_says_why(): void
