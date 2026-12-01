@@ -54,6 +54,15 @@
                     @foreach ($servers as $s)
                         <li class="{{ $card }}">
                             <span class="font-medium text-neutral-100">{{ $s['label'] }}</span>
+                            <form method="post" action="/moderation/lobby-servers/slug" class="flex flex-wrap items-end gap-3">
+                                @csrf
+                                <input type="hidden" name="id" value="{{ $s['id'] }}">
+                                <label class="flex min-w-0 flex-1 basis-48 flex-col gap-1 text-neutral-300">Address name for {{ $s['label'] }}
+                                    <input name="slug" maxlength="40" value="{{ $s['slug'] }}" placeholder="bar" class="{{ Ui::FIELD }} font-mono">
+                                </label>
+                                <button type="submit" class="{{ Ui::button() }}">Set the address name</button>
+                            </form>
+                            <p class="text-neutral-400">{{ $s['slug'] === null ? 'Player pages on this server need an address name.' : 'Player pages on this server use it in their addresses. Changing it changes those addresses.' }}</p>
                             <ul class="flex flex-col gap-2">
                                 @foreach ($s['addresses'] as $a)
                                     <li class="flex flex-wrap items-center justify-between gap-3">

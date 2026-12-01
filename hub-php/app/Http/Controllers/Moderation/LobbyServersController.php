@@ -51,6 +51,17 @@ class LobbyServersController extends ModerationController
         return $this->done($done ? null : 'That server was already removed.', 'Server removed. Its replays keep their addresses, with no server.');
     }
 
+    public function setSlug(Request $request): RedirectResponse
+    {
+        if (Access::moderatorClient() === null) {
+            return $this->back(self::PAGE);
+        }
+        $slug = trim((string) $request->input('slug', ''));
+        $error = LobbyServers::setSlug((int) $request->input('id', 0), $slug);
+
+        return $this->done($error, $slug === '' ? 'Address name taken away.' : 'Address name set.');
+    }
+
     public function addAddress(Request $request): RedirectResponse
     {
         if (Access::moderatorClient() === null) {
