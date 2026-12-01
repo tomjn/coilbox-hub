@@ -3,6 +3,8 @@
 namespace App\Domain\Replays;
 
 use App\Domain\Games\Factions;
+use App\Domain\Replays\Lua\BarAwards;
+use App\Domain\Replays\Lua\LuaDecoders;
 use App\Supabase\Local\Values;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -59,6 +61,7 @@ final class GameTotals
             ksort($changes);
             foreach ($changes as $change) {
                 self::apply($change);
+                Figures::stamp('game', $change['row']['game'], $change['row']['game_version']);
             }
         });
     }
@@ -200,6 +203,9 @@ final class GameTotals
             'unnamed_kills' => $sum['unnamed']['kills'][0] ?? 0,
             'awards' => $awards,
             'awards_from' => $from('awards'),
+            // Only some games record awards, so only their pages can lack them.
+            'records_awards' => collect(LuaDecoders::for($game.' '))->contains(fn ($d) => $d instanceof BarAwards),
+            'worked_out_at' => Figures::workedOut('game', $game, $selected),
         ];
     }
 

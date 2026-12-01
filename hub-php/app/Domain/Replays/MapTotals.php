@@ -49,6 +49,11 @@ final class MapTotals
             foreach ($changes as $change) {
                 self::apply($change);
             }
+            $maps = array_unique(array_filter([$old?->map, $new === null ? null : $replay->map], fn ($map) => $map !== null));
+            sort($maps, SORT_STRING);
+            foreach ($maps as $map) {
+                Figures::stamp('map', $map);
+            }
         });
     }
 
@@ -83,12 +88,16 @@ final class MapTotals
         [$width, $height] = [$facts['width_elmos'], $facts['height_elmos']];
         $areas = StartAreas::of($starts, $facts['points']['start'] ?? [], $width, $height);
 
+        $analysed = DB::table('replay_map_share as s')->join('replay_analysis as a', 'a.game_id', '=', 's.game_id')
+            ->where('s.map', $mapName)->where('a.facts->v', AnalysisFacts::VERSION)->count();
+
         $layers = [];
         foreach (self::grids($mapName, $facts) as $key => $grid) {
             $layer = ReplayPage::cardLayer($key, $grid['heat'], '/map/'.rawurlencode($slug).'/heat.png');
-            $from = self::replays($grid['replays']);
-            $layer['label'] .= ' ('.$from.')';
-            $layer['legend'] .= ', from '.$from;
+            // Orders come from the replay file. Deaths and damage come from analyses.
+            [$games, $listed] = $key === 'orders' ? [$grid['replays'], null] : [$analysed, $shares->count()];
+            $layer['label'] .= ' ('.Figures::replays($games).')';
+            $layer['legend'] .= ', '.Figures::behind($games, $listed);
             $layers[$key] = $layer;
         }
 
@@ -102,6 +111,7 @@ final class MapTotals
             'longest' => $lengths->last(),
             'areas' => $areas,
             'areas_from' => $withStarts,
+            'worked_out_at' => Figures::workedOut('map', $mapName),
             'card' => [
                 'map' => ['width' => $width, 'height' => $height],
                 'picture' => $picture,
@@ -112,9 +122,9 @@ final class MapTotals
                     'name' => 'Start area '.$a['number'].', '.self::record($a),
                     'caption' => 'Start area '.$a['number'].' is '.round($a['x'] / $width * 100).'% across and '.round($a['z'] / $height * 100).'% down, '.self::record($a).'.',
                 ], array_reverse($areas)),
-                'starts_label' => 'Start areas ('.self::replays($withStarts).')',
+                'starts_label' => 'Start areas ('.Figures::replays($withStarts).')',
                 'layers' => $layers,
-                'no_heat' => 'These replays have no heat for this map yet.',
+                'no_heat' => Figures::NONE,
                 'no_boxes' => null,
             ],
         ];
@@ -134,15 +144,10 @@ final class MapTotals
         return $grid === null ? null : ['heat' => $grid['heat'], 'ramp' => ReplayPage::HEAT_LAYERS[$layer]['ramp']];
     }
 
-    /** How a start area did: "won 3 of 5". A match nobody won is no loss. @param array{taken: int, known: int, won: int} $area */
+    /** How a start area did, by {@see Figures::record}. @param array{taken: int, known: int, won: int} $area */
     public static function record(array $area): string
     {
-        $unknown = $area['taken'] - $area['known'];
-        if ($area['known'] === 0) {
-            return 'no result in '.($unknown === 1 ? '1 start' : $unknown.' starts');
-        }
-
-        return 'won '.$area['won'].' of '.$area['known'].($unknown > 0 ? ', and '.$unknown.' with no result' : '');
+        return Figures::record($area['won'], $area['known'], $area['taken'] - $area['known']);
     }
 
     /**
@@ -161,11 +166,6 @@ final class MapTotals
         $counts = array_unique(array_column($areas, 'replays'));
 
         return count($counts) === 1 ? (int) reset($counts) : null;
-    }
-
-    public static function replays(int $count): string
-    {
-        return $count === 1 ? '1 replay' : number_format($count).' replays';
     }
 
     /**
