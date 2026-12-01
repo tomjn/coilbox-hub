@@ -11,8 +11,6 @@
     $term = 'text-sm uppercase tracking-wide text-neutral-400';
     $value = 'text-sm text-neutral-100';
     $busiest = max(1, ...array_column($figures['weeks'], 'replays'));
-    $th = 'py-2 pr-4 text-left font-normal';
-    $num = 'py-2 pl-4 text-right whitespace-nowrap tabular-nums';
 @endphp
 <section class="flex flex-col gap-6" aria-labelledby="player-games">
     <div class="flex flex-col gap-2">
@@ -56,21 +54,14 @@
 
         @if ($figures['names'] !== [])
             <x-replays.figures title="Other names" :games="array_sum(array_column($figures['names'], 'replays'))">
-                <div class="overflow-x-auto">
-                    <table class="w-full text-sm">
-                        <thead class="text-neutral-400"><tr class="border-b border-neutral-800"><th scope="col" class="{{ $th }}">Name</th><th scope="col" class="{{ $th }}">First seen</th><th scope="col" class="{{ $th }}">Last seen</th><th scope="col" class="{{ $num }} font-normal">Games</th></tr></thead>
-                        <tbody>
-                            @foreach ($figures['names'] as $name)
-                                <tr class="border-b border-neutral-900 text-neutral-100">
-                                    <th scope="row" class="{{ $th }} break-all">{{ $name['name'] }}</th>
-                                    <td class="py-2 pr-4 whitespace-nowrap">{{ Dates::format($name['first_seen']) }}</td>
-                                    <td class="py-2 pr-4 whitespace-nowrap">{{ Dates::format($name['last_seen']) }}</td>
-                                    <td class="{{ $num }}">{{ Figures::replays($name['replays']) }}</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
+                <ul class="flex flex-col text-sm">
+                    @foreach ($figures['names'] as $name)
+                        <li class="flex flex-wrap justify-between gap-x-4 border-b border-neutral-900 py-2">
+                            <span class="min-w-0 break-words text-neutral-100">{{ $name['name'] }}</span>
+                            <span class="text-neutral-400">{{ Dates::format($name['first_seen']) }} to {{ Dates::format($name['last_seen']) }}, {{ Figures::replays($name['replays']) }}</span>
+                        </li>
+                    @endforeach
+                </ul>
             </x-replays.figures>
         @endif
     </div>
