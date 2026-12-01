@@ -93,7 +93,7 @@
                                 @foreach ($s['addresses'] as $a)
                                     <li class="flex flex-col gap-2 border-t border-neutral-900 pt-3 first:border-t-0 first:pt-0">
                                         <div class="flex flex-wrap items-center justify-between gap-3">
-                                            <span><span class="break-all font-mono text-neutral-200">{{ $a['host'] }}:{{ $a['port'] }}</span> <span class="text-neutral-400">{{ $replays($a['replays']) }}</span></span>
+                                            <span><span class="break-all font-mono text-neutral-200">{{ $a['host'] }}:{{ $a['port'] }}</span> <span class="text-neutral-400">{{ $replays($a['replays']) }}{{ $a['guessed'] > 0 ? ', '.$a['guessed'].' of them guessed from the game because no sender named a server' : '' }}</span></span>
                                             <x-moderation.confirm label="Remove" :name="$a['host'].':'.$a['port']" size="sm">
                                                 <p>{{ $a['replays'] === 0 ? 'No replay was sent with this address.' : 'The '.$replays($a['replays']).' sent with it keep the address, but belong to no server until one has it again.' }}</p>
                                                 <form method="post" action="/moderation/lobby-servers/addresses/remove">

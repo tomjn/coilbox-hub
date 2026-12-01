@@ -229,6 +229,15 @@ Replays checked before #789 have no account numbers, so `replays:players` makes 
 
 It reads only listed replays that have a seat with no account number. A replay whose file has none (a game that does not write them) is read again on each run and changes nothing. A replay that gets numbers still makes no players until it has a lobby server, which a sender gives by sending the replay again (#832). The hub works out its players by itself when that sender's replay arrives, and the command does the same for replays that already have a server, so there is no need to run `replays:players` after it. Running the command again changes nothing.
 
+### Lobby servers for replays shared before #789 (#847)
+
+Replays shared before #789 have no lobby server, because no sender named one, so they make no players. `replays:guess-lobby-servers` gives each listed replay with no server the one its game is played on: Zero-K replays get `zero-k.info:8200`, Beyond All Reason replays get `server4.beyondallreason.info:8200`, and every other game gets `lobby.recoilengine.org:8200`. Then it works out the replay's players. Run it in `/srv/www/hub.coilbox.org/current` once the release with it is live, after `replays:account-numbers`:
+
+1. `sudo -u www-data php artisan replays:guess-lobby-servers --dry-run` lists each replay, its game and the server it would get, and writes nothing.
+2. `sudo -u www-data php artisan replays:guess-lobby-servers` gives them those servers.
+
+A replay whose game's address no server in the list has is skipped and named in the output. Add the address on `/moderation/lobby-servers` and run the command again. `/moderation/lobby-servers` counts how many of each address's replays are guesses. A sender who later names a server replaces the guess. Running the command again changes nothing.
+
 ## Milestone times from analyses kept before #805
 
 The hub keeps each team's milestone times when it keeps an analysis. Analyses kept before that need one run of `replays:milestone-times`, in `/srv/www/hub.coilbox.org/current`, once the release with it is live:
