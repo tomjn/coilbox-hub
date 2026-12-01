@@ -25,6 +25,16 @@ Nothing is shown on the hub until the check in #663 has compared the summary wit
 | `size` | The file's size in bytes. The mirror refuses a file of any other size. |
 | `name` | The name the sender was in the battle under. It must be a player's or a spectator's `name` in the summary, with the same case. A [seeder](#seeding-replays) who was not in the match sends their hub name. |
 | `summary` | What Coilbox worked out from the file, below. |
+| `lobby_host` | Optional. The host name of the lobby server the match was played on, as the sender connected to it, such as `server4.beyondallreason.info`. Send it with `lobby_port`, or leave both out. |
+| `lobby_port` | Optional. That lobby server's port, a whole number from 1 to 65535. |
+
+### Lobby servers
+
+The hub tells players apart by lobby server and account number, never by name (#789). Each player's account number comes from the replay file: `AccountId` in the start script from SPADS, or `LobbyID` from Zero-K. `0` or no value means none. Nothing in a replay says which lobby server it came from, so the sender says, with `lobby_host` and `lobby_port`.
+
+Moderators keep the list of lobby servers on `/moderation/lobby-servers`. A server can have several host and port pairs. Hosts match without regard to case or a trailing dot. A replay belongs to the server that has its exact host and port pair. A pair the list does not have yet is kept, and the replay belongs to that server once a moderator adds that host and port to it.
+
+When senders name different addresses, the address an autohost sent stands over the one Coilbox sent. Two senders of the same kind who name hosts of different servers, or hosts the list does not have, leave the replay's server unknown, and moderators see the conflict on that page. A sender who names no lobby server changes nothing. The upload's answer does not change with any of this.
 
 ### Seeding replays
 

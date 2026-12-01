@@ -21,6 +21,8 @@ final readonly class Player
         public ?string $skill,
         public ?float $skillUncertainty,
         public ?string $countryCode,
+        /** The account number on the lobby server, from `AccountId` (SPADS) or `LobbyID` (Zero-K). Null for none. */
+        public ?int $accountId = null,
     ) {}
 
     /** The first number in the skill text, or null. */

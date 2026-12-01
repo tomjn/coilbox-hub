@@ -4,6 +4,7 @@ use App\Http\Controllers\Moderation\ArchivesController;
 use App\Http\Controllers\Moderation\AuthorsController;
 use App\Http\Controllers\Moderation\EngineUploadersController;
 use App\Http\Controllers\Moderation\GamesController;
+use App\Http\Controllers\Moderation\LobbyServersController;
 use App\Http\Controllers\Moderation\MapPacksController;
 use App\Http\Controllers\Moderation\MapsController;
 use App\Http\Controllers\Moderation\MirrorsController;
@@ -85,5 +86,10 @@ Route::post('/moderation/replay-seeders/grant', [ReplaySeedersController::class,
 Route::post('/moderation/replay-seeders/revoke', [ReplaySeedersController::class, 'revoke']);
 Route::post('/moderation/replay-seeders/keys', [ReplaySeedersController::class, 'createKey']);
 Route::post('/moderation/replay-seeders/keys/revoke', [ReplaySeedersController::class, 'revokeKey']);
+Route::get('/moderation/lobby-servers', [LobbyServersController::class, 'index']);
+Route::post('/moderation/lobby-servers', [LobbyServersController::class, 'create']);
+Route::post('/moderation/lobby-servers/delete', [LobbyServersController::class, 'delete']);
+Route::post('/moderation/lobby-servers/addresses', [LobbyServersController::class, 'addAddress']);
+Route::post('/moderation/lobby-servers/addresses/remove', [LobbyServersController::class, 'removeAddress']);
 
 Route::get('/ops', [OpsController::class, 'show']);

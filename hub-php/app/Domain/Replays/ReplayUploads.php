@@ -51,7 +51,7 @@ final class ReplayUploads
         // winner's row. Either way a second try finds that row and answers as for any held match.
         for ($try = 1; ; $try++) {
             try {
-                return DB::transaction(fn () => self::begin($auth->userId, $request, $seeded, $keys), 3);
+                return DB::transaction(fn () => self::begin($auth->userId, $auth->autohost !== null, $request, $seeded, $keys), 3);
             } catch (UniqueConstraintViolationException) {
                 if ($try === 2) {
                     return self::fail(409, 'Someone else is sending this match just now. Try again later.', 'uploading');
@@ -100,13 +100,15 @@ final class ReplayUploads
     }
 
     /**
-     * @param  array{game_id: string, sha256: string, size: int, name: string, summary: array<string, mixed>|null}  $request
+     * @param  array{game_id: string, sha256: string, size: int, name: string, summary: array<string, mixed>|null, lobby: array{host: string, port: int}|null}  $request
      * @return array{status: int, body: array<string, mixed>}
      */
-    private static function begin(string $user, array $request, bool $seeded, HubKeys $keys): array
+    private static function begin(string $user, bool $autohost, array $request, bool $seeded, HubKeys $keys): array
     {
         $now = self::now();
         $gameId = $request['game_id'];
+        $sender = ['game_id' => $gameId, 'user_id' => $user, 'name' => $request['name'], 'sent_at' => $now, 'seeded' => $seeded,
+            'lobby_host' => $request['lobby']['host'] ?? null, 'lobby_port' => $request['lobby']['port'] ?? null, 'autohost' => $autohost];
         $row = DB::table('replay')->where('game_id', $gameId)->lockForUpdate()->first();
 
         // A moderator took this match, or this file under another game id, down (#671).
@@ -115,9 +117,9 @@ final class ReplayUploads
         }
 
         if ($row !== null && $row->state !== 'uploading') {
-            DB::table('replay_sender')->insertOrIgnore([
-                'game_id' => $gameId, 'user_id' => $user, 'name' => $request['name'], 'sent_at' => $now, 'seeded' => $seeded,
-            ]);
+            if (DB::table('replay_sender')->insertOrIgnore($sender) > 0) {
+                LobbyServers::settle($gameId);
+            }
 
             return ['status' => 200, 'body' => ['replay' => [
                 'game_id' => $gameId,
@@ -159,10 +161,10 @@ final class ReplayUploads
             DB::table('replay_sender')->where('game_id', $gameId)->where('user_id', '<>', $user)->delete();
         }
         ReplayListing::holdersChanged($request['sha256'], ...($row === null ? [] : [(string) $row->sha256]));
-        DB::table('replay_sender')->upsert(
-            [['game_id' => $gameId, 'user_id' => $user, 'name' => $request['name'], 'sent_at' => $now, 'seeded' => $seeded]],
-            ['game_id', 'user_id'], ['name', 'sent_at', 'seeded'],
-        );
+        // A retry that names no lobby server keeps the one sent before.
+        DB::table('replay_sender')->upsert([$sender], ['game_id', 'user_id'],
+            ['name', 'sent_at', 'seeded', 'autohost', ...($request['lobby'] === null ? [] : ['lobby_host', 'lobby_port'])]);
+        LobbyServers::settle($gameId);
 
         $base = rtrim((string) $mirror->base_url, '/');
         $startBy = CarbonImmutable::now('UTC')->getTimestamp() + (int) config('hub.mirrors.token_window');
@@ -206,7 +208,7 @@ final class ReplayUploads
      * An autohost, named by `$autohost`, may leave out `name`, which is then
      * its key's label, and `summary`, which is then null.
      *
-     * @return array{game_id: string, sha256: string, size: int, name: string, summary: array<string, mixed>|null}|string
+     * @return array{game_id: string, sha256: string, size: int, name: string, summary: array<string, mixed>|null, lobby: array{host: string, port: int}|null}|string
      */
     private static function parse(mixed $json, ?string $autohost): array|string
     {
@@ -233,8 +235,12 @@ final class ReplayUploads
         if (is_string($summary)) {
             return $summary;
         }
+        $lobby = LobbyServers::fromRequest($json);
+        if (is_string($lobby)) {
+            return $lobby;
+        }
 
-        return ['game_id' => $gameId, 'sha256' => $sha256, 'size' => $size, 'name' => $name, 'summary' => $summary];
+        return ['game_id' => $gameId, 'sha256' => $sha256, 'size' => $size, 'name' => $name, 'summary' => $summary, 'lobby' => $lobby];
     }
 
     private static function now(): string

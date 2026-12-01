@@ -170,6 +170,7 @@ final class ReplayChecks
             DB::table('replay_sender')->where('game_id', $gameId)->where('user_id', '<>', $row->uploader)->where('seeded', false)
                 ->get(['user_id', 'name'])->reject(fn ($s) => in_array($s->name, $names, true))
                 ->each(fn ($s) => DB::table('replay_sender')->where('game_id', $gameId)->where('user_id', $s->user_id)->delete());
+            LobbyServers::settle($gameId);
 
             $awards = $replay->stream->luaMessagesOf('awards')[0]->value ?? null;
             DB::table('replay')->where('game_id', $gameId)->update([
@@ -212,14 +213,14 @@ final class ReplayChecks
                 $figures = $p->spectator ? null : ($end->players[$id] ?? null);
                 $faction = $p->spectator ? $p->side : $played[$id]['faction'];
                 $seats[] = ['game_id' => $gameId, 'kind' => $p->spectator ? 'spectator' : 'player', 'number' => $id,
-                    'name' => self::text($p->name), 'team' => $p->team, 'ally_team' => $p->allyTeam,
+                    'name' => self::text($p->name), 'account_id' => $p->accountId, 'team' => $p->team, 'ally_team' => $p->allyTeam,
                     'faction' => $faction === null ? null : self::text($faction),
                     'won' => $p->spectator ? null : in_array($p->allyTeam, $winners, true),
                     'commands' => $figures?->commands, 'unit_commands' => $figures?->unitCommands, 'mouse_pixels' => $figures?->mousePixels,
                     'mouse_clicks' => $figures?->mouseClicks, 'key_presses' => $figures?->keyPresses];
             }
             foreach ($script->ais as $id => $a) {
-                $seats[] = ['game_id' => $gameId, 'kind' => 'ai', 'number' => $id, 'name' => self::text($a->name),
+                $seats[] = ['game_id' => $gameId, 'kind' => 'ai', 'number' => $id, 'name' => self::text($a->name), 'account_id' => null,
                     'team' => $a->team, 'ally_team' => $a->allyTeam, 'faction' => $a->side === null ? null : self::text($a->side),
                     'won' => in_array($a->allyTeam, $winners, true),
                     'commands' => null, 'unit_commands' => null, 'mouse_pixels' => null, 'mouse_clicks' => null, 'key_presses' => null];

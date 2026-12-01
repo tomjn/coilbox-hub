@@ -3,6 +3,7 @@
 namespace Tests\Feature\Replays;
 
 use App\Domain\Replays\BuildOrders;
+use App\Domain\Replays\LobbyServers;
 use App\Domain\Replays\ReplayChecks;
 use App\Domain\Replays\ReplayReader;
 use App\Jobs\CheckReplay;
@@ -589,5 +590,36 @@ class ReplayCheckTest extends ModerationTestCase
         $this->assertNull(ReplayChecks::failed(self::SF, 'late'));
         Http::assertNothingSent();
         $this->assertDatabaseCount('replay_refusal', 0);
+    }
+
+    /** Read from the start script, so a replay whose server is unknown keeps them too (#789). */
+    public function test_the_check_records_each_player_s_account_number(): void
+    {
+        $this->uploaded(self::BAR, 'bar-tangerine', self::summary('bar-tangerine'), 'Harith23');
+        $this->check(self::BAR);
+
+        $ids = DB::table('replay_player')->where('game_id', self::BAR)->orderBy('number')->pluck('account_id', 'name')->map(fn ($v) => $v === null ? null : (int) $v)->all();
+        $this->assertSame(['Harith23' => 647820, 'Manathan' => 520465, 'ex0rc1st' => 652776, 'Charlson' => 656717,
+            '[Error]NoHorny' => 275850, '[Error]MarketMaker' => 278528, 'Slimelamp' => 212216, 'SKALLBAG' => 185845], $ids, 'players and spectators');
+
+        $this->uploaded(self::SF, 'sf-tumult', self::summary('sf-tumult'), 'Player');
+        $this->check(self::SF);
+        $this->assertSame([null], DB::table('replay_player')->where('game_id', self::SF)->where('kind', '<>', 'ai')->pluck('account_id')->unique()->values()->all());
+    }
+
+    /** A sender the check drops no longer counts towards the replay's lobby server (#789). */
+    public function test_the_check_settles_the_lobby_server_again_once_it_drops_a_sender(): void
+    {
+        $this->uploaded(self::BAR, 'bar-tangerine', self::summary('bar-tangerine'), 'Harith23');
+        DB::table('replay_sender')->update(['lobby_host' => 'server4.beyondallreason.info', 'lobby_port' => 8200]);
+        DB::table('replay_sender')->insert(['game_id' => self::BAR, 'user_id' => self::OTHER_USER, 'name' => 'Nobody here',
+            'sent_at' => '2026-11-26 09:05:00.000000', 'lobby_host' => 'lobby.springfightclub.com', 'lobby_port' => 8200]);
+        LobbyServers::settle(self::BAR);
+        $this->assertTrue((bool) DB::table('replay')->where('game_id', self::BAR)->value('lobby_conflict'));
+
+        $this->check(self::BAR);
+
+        $row = DB::table('replay')->where('game_id', self::BAR)->first();
+        $this->assertSame(['listed', 'server4.beyondallreason.info', 0], [$row->state, $row->lobby_host, (int) $row->lobby_conflict]);
     }
 }

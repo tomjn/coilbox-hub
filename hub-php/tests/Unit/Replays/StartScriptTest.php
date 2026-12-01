@@ -61,6 +61,26 @@ class StartScriptTest extends TestCase
         $this->assertSame(['startboxes' => 'return { }'], $script->modOptions);
     }
 
+    /** SPADS writes `AccountId` and Zero-K `LobbyID` (#789). `0` means none, and the autohost's own number is not a player's. */
+    public function test_each_player_s_account_number_is_read_from_either_key(): void
+    {
+        $script = StartScript::parse(<<<'TXT'
+            [GAME]
+            {
+                AutohostAccountId=99;
+                [PLAYER0] { Name=Ada; AccountId=1234; Spectator=1; }
+                [PLAYER1] { Name=Bo; LobbyID=56; Spectator=1; }
+                [PLAYER2] { Name=Cy; AccountId=0; Spectator=1; }
+                [PLAYER3] { Name=Di; Spectator=1; }
+                [PLAYER4] { Name=Ed; AccountId=abc; Spectator=1; }
+                [PLAYER5] { Name=Fa; AccountId=+123; Spectator=1; }
+                [PLAYER6] { Name=Gu; AccountId=9223372036854775807; Spectator=1; }
+            }
+            TXT);
+
+        $this->assertSame([0 => 1234, 1 => 56, 2 => null, 3 => null, 4 => null, 5 => null, 6 => PHP_INT_MAX], array_map(fn ($p) => $p->accountId, $script->players));
+    }
+
     public function test_text_that_is_not_a_script_gives_an_empty_one(): void
     {
         $script = StartScript::parse("\0\xFF}}{[[==;;");
