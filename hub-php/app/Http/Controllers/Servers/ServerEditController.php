@@ -17,8 +17,9 @@ use Illuminate\View\View;
  * Claiming and branding a lobby server's page (#809): `/servers/{slug}/edit`
  * for its owner or a moderator, and the ownership request from its page. A
  * moderator answers it on `/moderation/ownership`. The form here writes only
- * the branding. Addresses, the address name, protocol, TLS and the
- * self-signed tick are changed on the moderators' form.
+ * the branding. Moderators change protocol, TLS and the self-signed tick on
+ * the server's moderation form, and addresses and the address name on the
+ * list of servers.
  */
 class ServerEditController extends Controller
 {

@@ -20,7 +20,7 @@
             <p class="text-sm text-neutral-400">The owner can change the name, description, links, icon and banner, and whether the server is listed. A moderator reads each request.</p>
             <label for="server-ownership-note" class="text-sm text-neutral-400">Say who you are and how you run the server, optional</label>
             <textarea id="server-ownership-note" name="note" rows="4" maxlength="{{ LobbyServerOwnership::MAX_NOTE }}" class="{{ Ui::FIELD }}"></textarea>
-            <button type="submit" class="self-start {{ Ui::button() }}">Send the request</button>
+            <button type="submit" class="self-start {{ Ui::button() }}" data-busy-label="Sending…">Send the request</button>
         </form>
     </details>
 @endif

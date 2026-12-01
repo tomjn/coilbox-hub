@@ -230,8 +230,10 @@ class LobbyServerOwnershipTest extends ModerationTestCase
     {
         DB::table('lobby_server')->where('id', $this->id)->update(['owner_user_id' => self::RUNNER]);
 
-        $this->as(self::RUNNER)->post(self::PAGE.'/edit', ['discord' => 'javascript:alert(1)'] + self::BRANDING);
-        $this->as(self::RUNNER)->post(self::PAGE.'/edit', ['label' => ''] + self::BRANDING);
+        $this->as(self::RUNNER)->post(self::PAGE.'/edit', ['discord' => 'javascript:alert(1)'] + self::BRANDING)
+            ->assertRedirect(self::PAGE.'/edit')->assertSessionHas('lobbyServersState.ok', false);
+        $this->as(self::RUNNER)->post(self::PAGE.'/edit', ['label' => ''] + self::BRANDING)
+            ->assertRedirect(self::PAGE.'/edit')->assertSessionHas('lobbyServersState.ok', false);
 
         $this->assertSame(['Beyond All Reason', null], [$this->row()->label, $this->row()->discord]);
     }
