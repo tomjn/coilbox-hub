@@ -22,6 +22,10 @@
 </main>
 @endsection
 
+@if ($claim !== null)
+    <x-ui.busy-submit />
+@endif
+
 @push('scripts')
     @vite('resources/js/maps/listing.js')
 @endpush

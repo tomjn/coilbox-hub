@@ -11,8 +11,8 @@ use Illuminate\Support\Facades\DB;
  * (#797). The hub cannot check a lobby sign in, so it takes Coilbox's word
  * that the hub user plays as the account. The first claim on an account is
  * approved at once and listed for moderators. A claim on an account somebody
- * else holds, or that somebody else is waiting for, waits for a moderator on
- * `/moderation/ownership`.
+ * else holds, or that somebody else is waiting for, or that a moderator took
+ * from this user before, waits for a moderator on `/moderation/ownership`.
  *
  * Only the approved claim's settings count. Removing a claim, by its owner
  * or a moderator, brings back the page, its names and nothing else.
@@ -44,13 +44,16 @@ final class PlayerClaims
             // claims sent at once cannot both be approved.
             DB::table('lobby_server')->where('id', $serverId)->lockForUpdate()->first(['id']);
             $claims = self::onAccount($serverId, $accountId)->whereIn('state', ['open', 'approved'])->get(['user_id', 'state']);
+            // A claim a moderator took away is not given back without one.
+            $removed = self::onAccount($serverId, $accountId)->where('state', 'removed')->where('user_id', $userId)
+                ->where('decided_by', '!=', $userId)->exists();
             if ($claims->contains(fn ($c) => $c->user_id === $userId && $c->state === 'approved')) {
                 return self::CLAIMED;
             }
             if ($claims->contains(fn ($c) => $c->user_id === $userId)) {
                 return self::WAITING;
             }
-            $contested = $claims->isNotEmpty();
+            $contested = $claims->isNotEmpty() || $removed;
             DB::table('player_claim')->insert([
                 'lobby_server_id' => $serverId,
                 'account_id' => $accountId,
@@ -103,22 +106,30 @@ final class PlayerClaims
      */
     public static function save(string $userId, int $serverId, int $accountId, array $settings): bool
     {
-        return self::onAccount($serverId, $accountId)->where('state', 'approved')->where('user_id', $userId)
-            ->update(['hide_page' => $settings['hide_page'], 'hide_names' => $settings['hide_names'], 'show_owner' => $settings['show_owner']]) > 0;
+        $held = fn () => self::onAccount($serverId, $accountId)->where('state', 'approved')->where('user_id', $userId);
+        if (! $held()->exists()) {
+            return false;
+        }
+        // Not the update's row count, which MariaDB gives as 0 when the settings did not change.
+        $held()->update(['hide_page' => $settings['hide_page'], 'hide_names' => $settings['hide_names'], 'show_owner' => $settings['show_owner']]);
+
+        return true;
     }
 
     /**
      * Removes the approved claim. The caller has checked `$by` is its owner
-     * or a moderator. Claims waiting for a moderator stay waiting. False
-     * when nobody held the account.
+     * or a moderator. `$holder` limits it to that account's claim, for an
+     * owner, so a claim a moderator moved since the check is left alone.
+     * Claims waiting for a moderator stay waiting. False when nothing was removed.
      */
-    public static function remove(string $by, int $serverId, int $accountId): bool
+    public static function remove(string $by, int $serverId, int $accountId, ?string $holder = null): bool
     {
-        return DB::transaction(function () use ($by, $serverId, $accountId) {
+        return DB::transaction(function () use ($by, $serverId, $accountId, $holder) {
             DB::table('lobby_server')->where('id', $serverId)->lockForUpdate()->first(['id']);
+            $claim = self::onAccount($serverId, $accountId)->where('state', 'approved')
+                ->when($holder !== null, fn ($q) => $q->where('user_id', $holder));
 
-            return self::onAccount($serverId, $accountId)->where('state', 'approved')
-                ->update(['state' => 'removed', 'decided_by' => $by, 'decided_at' => self::now()]) > 0;
+            return $claim->update(['state' => 'removed', 'decided_by' => $by, 'decided_at' => self::now()]) > 0;
         });
     }
 

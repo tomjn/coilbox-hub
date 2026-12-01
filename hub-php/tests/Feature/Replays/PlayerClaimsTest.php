@@ -3,6 +3,7 @@
 namespace Tests\Feature\Replays;
 
 use App\Domain\Replays\LobbyServers;
+use App\Domain\Replays\PlayerClaims;
 use App\Domain\Replays\Players;
 use App\Domain\Replays\ReplayListing;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -138,7 +139,8 @@ class PlayerClaimsTest extends ModerationTestCase
     public function test_bad_requests_and_unknown_servers_say_what_is_wrong(): void
     {
         foreach (['nope', ['host' => self::HOST, 'port' => 8200], ['host' => self::HOST, 'port' => 0, 'account' => 4001],
-            ['host' => self::HOST, 'port' => 8200, 'account' => -1], ['host' => 'bad host', 'port' => 8200, 'account' => 4001]] as $body) {
+            ['host' => self::HOST, 'port' => 8200, 'account' => -1], ['host' => self::HOST, 'port' => 8200, 'account' => 0],
+            ['host' => 'bad host', 'port' => 8200, 'account' => 4001]] as $body) {
             $this->claim(self::ALICE, $body)->assertStatus(400)->assertJsonPath('error', fn ($e) => str_contains($e, '"host", "port" and "account"'));
         }
         $this->claim(self::ALICE, ['host' => 'elsewhere.example', 'port' => 8200, 'account' => 4001])
@@ -161,6 +163,50 @@ class PlayerClaimsTest extends ModerationTestCase
         // Listed for moderators, with nothing to decide.
         $this->as(self::MODERATOR)->get('/moderation/ownership?kind=player&state=approved')->assertOk()
             ->assertSeeText('Player page: Alice on Beyond All Reason')->assertSee('href="'.self::PAGE.'"', false);
+    }
+
+    public function test_saving_the_same_settings_again_is_not_refused(): void
+    {
+        $this->claim(self::ALICE);
+
+        $this->save(self::ALICE, ['show_owner' => '1'])->assertRedirect(self::PAGE);
+        $this->save(self::ALICE, ['show_owner' => '1'])->assertRedirect(self::PAGE)->assertSessionHas('playerClaim', 'saved');
+    }
+
+    public function test_a_claim_before_any_replay_is_managed_on_its_page(): void
+    {
+        $page = '/players/bar/7777';
+        $this->claim(self::ALICE, ['host' => self::HOST, 'port' => 8200, 'account' => 7777])->assertJson(['state' => 'claimed']);
+
+        $this->as(self::ALICE)->get($page)->assertNotFound()->assertSeeText('The hub has no replays of that player.')->assertSee('Save settings');
+        $this->flushSession()->get($page)->assertNotFound()->assertDontSee('Save settings')->assertDontSee('Remove');
+        $this->as(self::ALICE)->post($page.'/claim', ['hide_page' => '1'])->assertRedirect($page);
+        $this->as(self::STRANGER)->get($page)->assertOk()->assertSeeText('This player hid their page.')->assertDontSee('Remove the claim');
+        $this->as(self::MODERATOR)->get($page)->assertSee('Remove the claim');
+        $this->as(self::MODERATOR)->post($page.'/claim/remove')->assertRedirect($page);
+
+        $this->assertSame(0, DB::table('player_claim')->where('state', 'approved')->count());
+    }
+
+    public function test_a_claim_a_moderator_removed_waits_for_one_when_made_again(): void
+    {
+        $this->claim(self::ALICE);
+        $this->as(self::MODERATOR)->post(self::PAGE.'/claim/remove')->assertRedirect(self::PAGE);
+
+        $this->claim(self::ALICE)->assertJson(['state' => 'waiting']);
+        // Removing it yourself does not.
+        $this->claim(self::STRANGER, ['host' => self::HOST, 'port' => 8200, 'account' => 4002])->assertJson(['state' => 'claimed']);
+        $this->as(self::STRANGER)->post('/players/bar/4002/claim/remove')->assertRedirect('/players/bar/4002');
+        $this->claim(self::STRANGER, ['host' => self::HOST, 'port' => 8200, 'account' => 4002])->assertJson(['state' => 'claimed']);
+    }
+
+    public function test_an_owner_removes_only_their_own_claim(): void
+    {
+        $this->claim(self::ALICE);
+
+        $this->assertFalse(PlayerClaims::remove(self::STRANGER, $this->serverId, 4001, self::STRANGER));
+        $this->assertSame([[self::ALICE, 'approved']], $this->claims());
+        $this->assertTrue(PlayerClaims::remove(self::ALICE, $this->serverId, 4001, self::ALICE));
     }
 
     public function test_a_claim_on_an_account_with_no_replays_yet_stands(): void
@@ -251,8 +297,8 @@ class PlayerClaimsTest extends ModerationTestCase
         $this->flushSession()->get('/replays/'.$this->game)->assertOk()->assertSeeText('OldName')
             ->assertDontSee('href="'.self::PAGE.'"', false)->assertSee('href="/players/bar/4002"', false);
         $this->flushSession()->get('/replays')->assertOk()->assertSeeText('OldName')->assertDontSee('href="'.self::PAGE.'"', false);
-        $this->flushSession()->get('/players')->assertOk()->assertSeeText('Bob')->assertDontSee('href="'.self::PAGE.'"', false);
-        $this->flushSession()->get('/players?q=alice')->assertOk()->assertDontSee('href="'.self::PAGE.'"', false);
+        $this->flushSession()->get('/players')->assertOk()->assertSeeText('Bob')->assertDontSeeText('Alice')->assertDontSee('href="'.self::PAGE.'"', false);
+        $this->flushSession()->get('/players?q=alice')->assertOk()->assertSeeText('No player has used a name containing "alice".');
         $this->flushSession()->get('/replays?server=bar&account=4001')->assertOk()->assertSeeText('This player hid their page')
             ->assertDontSee('href="/replays/'.$this->game.'"', false);
     }

@@ -52,18 +52,21 @@ class PlayersController extends Controller
     public function show(Request $request, string $server, string $account): Response
     {
         $number = Players::number($account);
-        $player = $number === null ? null : Players::find($server, $number);
-        if ($player === null) {
-            return self::unknown();
-        }
-        $claim = PlayerClaims::of((int) $player->lobby_server_id, (int) $player->account_id);
+        $serverId = $number === null ? null : DB::table('lobby_server')->where('slug', $server)->value('id');
+        // Read by server and account, so a claim made before any replay can be managed on the same address.
+        $claim = $serverId === null ? null : PlayerClaims::of((int) $serverId, $number);
         $userId = HubSession::userId();
         $owner = $claim !== null && $claim->user_id === $userId;
         // Asked only when a claim is there to remove, so most views ask nothing.
         $moderator = $claim !== null && $userId !== null && ! $owner && Access::isModerator(HubSession::client());
-        $path = Players::href((string) $player->slug, (int) $player->account_id);
+        $path = $number === null ? '' : Players::href($server, $number);
         if ($claim !== null && $claim->hide_page && ! $owner) {
             return response()->view('players.hidden', ['path' => $path, 'moderator' => $moderator]);
+        }
+        $player = $number === null ? null : Players::find($server, $number);
+        $claimView = ['path' => $path, 'claim' => $claim, 'claimant' => $claim === null ? null : self::claimant($claim), 'owner' => $owner, 'moderator' => $moderator];
+        if ($player === null) {
+            return self::unknown(claim: $claim === null ? [] : $claimView);
         }
         $page = $request->query('page');
         $page = GalleryQuery::parsePage(is_string($page) ? $page : null, PlayerPage::REPLAYS) ?? 1;
@@ -73,13 +76,8 @@ class PlayersController extends Controller
             $figures['names'] = [];
         }
 
-        return response()->view('players.show', [
+        return response()->view('players.show', $claimView + [
             'player' => $player,
-            'path' => $path,
-            'claim' => $claim,
-            'claimant' => $claim === null ? null : (DB::table('profile')->where('user_id', $claim->user_id)->value('display_name') ?: $claim->requested_by_name),
-            'owner' => $owner,
-            'moderator' => $moderator,
             'figures' => $figures,
             'workedOut' => Players::workedOut($player),
             'replays' => $replays,
@@ -117,7 +115,8 @@ class PlayersController extends Controller
         if ($claim->user_id !== $userId && ! Access::isModerator(HubSession::client())) {
             abort(403);
         }
-        PlayerClaims::remove($userId, $serverId, $number);
+        // A moderator removes whichever claim stands. An owner removes only their own, in case it changed hands since the check.
+        PlayerClaims::remove($userId, $serverId, $number, $claim->user_id === $userId ? $userId : null);
 
         return redirect($path)->with('playerClaim', 'removed');
     }
@@ -151,9 +150,21 @@ class PlayersController extends Controller
         return $server->slug === null ? self::unknown(unnamed: true) : redirect('/players/'.$server->slug.'/'.$account);
     }
 
-    /** `$unnamed` when the hub has the player but their server has no address name to make a page's address from. */
-    private static function unknown(bool $unnamed = false): Response
+    /**
+     * `$unnamed` when the hub has the player but their server has no address
+     * name to make a page's address from. `$claim` is the claim box's data
+     * when an account with no replay yet is claimed.
+     *
+     * @param  array<string, mixed>  $claim
+     */
+    private static function unknown(bool $unnamed = false, array $claim = []): Response
     {
-        return response()->view('players.unknown', ['unnamed' => $unnamed], 404);
+        return response()->view('players.unknown', ['unnamed' => $unnamed, 'claimView' => $claim], 404);
+    }
+
+    /** The claimant's display name now, or the one they had when they claimed. */
+    private static function claimant(object $claim): string
+    {
+        return DB::table('profile')->where('user_id', $claim->user_id)->value('display_name') ?: $claim->requested_by_name;
     }
 }

@@ -25,8 +25,9 @@ class PlayerClaimApiController extends Controller
         $json = json_decode($request->getContent(), true);
         [$host, $port, $account] = is_array($json) ? [$json['host'] ?? null, self::whole($json['port'] ?? null), self::whole($json['account'] ?? null)] : [null, null, null];
         $address = is_string($host) && $port !== null ? LobbyServers::address($host, $port) : null;
-        if ($address === null || $account === null) {
-            return Api::error('Send JSON with "host", "port" and "account": the lobby server\'s host name, a port from 1 to 65535 and the account number.', 400);
+        // Account 0 means the lobby gave none, so no replay has it.
+        if ($address === null || $account === null || $account < 1) {
+            return Api::error('Send JSON with "host", "port" and "account": the lobby server\'s host name, a port from 1 to 65535 and an account number above 0.', 400);
         }
         $server = LobbyServers::at($address['host'], $address['port']);
         if ($server === null) {

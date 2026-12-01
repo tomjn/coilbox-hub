@@ -18,3 +18,7 @@
     </div>
 </main>
 @endsection
+
+@if ($moderator)
+    <x-ui.busy-submit />
+@endif
