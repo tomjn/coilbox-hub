@@ -386,6 +386,109 @@ class GameTotalsTest extends ModerationTestCase
         $this->assertStringStartsWith('2026-11-20 10:00:00', $this->page($first)['worked_out_at']);
     }
 
+    /** Tumult in the catalogue, with a licence to show it. The other maps are in no catalogue. */
+    private function map(): void
+    {
+        $now = '2026-10-01 10:00:00.000000';
+        DB::table('map')->insert([
+            'id' => 'aaaaaaaa-0000-4000-8000-000000000001', 'map_name' => 'Tumult', 'slug' => 'tumult', 'display_name' => 'Tumult',
+            'width_elmos' => 7168, 'height_elmos' => 7168, 'world_height_min' => 0.0, 'world_height_max' => 100.0,
+            'appearance' => '{}', 'curated_tags' => '[]', 'source_hash' => 'h', 'source_archive' => 'tumult',
+            'catalog_version' => 1, 'facts_digest' => 'd', 'seen_at' => $now, 'created_at' => $now, 'updated_at' => $now,
+        ]);
+        DB::table('asset_licence')->insert([
+            'id' => 'bbbbbbbb-0000-4000-8000-000000000001', 'all_maps' => true, 'checked_at' => $now, 'checked_by' => 'test',
+            'redistribute_extracted' => 'allowed', 'redistribute_rendered' => 'allowed', 'created_at' => $now, 'updated_at' => $now,
+        ]);
+    }
+
+    /** Two against two. */
+    private const PAIRS = [['Fed', 0, true], ['Fed', 0, true], ['Loz', 1, false], ['Loz', 1, false]];
+
+    private const DUEL = [['Fed', 0, true], ['Loz', 1, false]];
+
+    public function test_a_games_maps_are_listed_with_the_most_played_first(): void
+    {
+        // The fixture is one player against one AI, on Tumult.
+        $this->listed();
+        foreach (['a', 'b', 'c'] as $id) {
+            $this->another(str_repeat($id, 32), self::PAIRS, ['map' => 'Zed Valley']);
+        }
+        $this->another(str_repeat('d', 32), self::DUEL, ['map' => 'Alpha']);
+        $this->another(str_repeat('e', 32), self::DUEL);
+        // Another game's match is not this one's.
+        $this->another(str_repeat('f', 32), self::DUEL, ['map' => 'Elsewhere', 'game' => 'Other Game']);
+
+        $maps = $this->page()['maps'];
+        $this->assertSame([3, 6, false], [$maps['count'], $maps['replays'], $maps['month']]);
+        $this->assertSame(
+            [['Zed Valley', 3, [['size' => '2 v 2', 'replays' => 3]]], ['Tumult', 2, [['size' => '1 v 1', 'replays' => 2]]], ['Alpha', 1, [['size' => '1 v 1', 'replays' => 1]]]],
+            array_map(fn ($m) => [$m['map'], $m['matches'], $m['sizes']], $maps['rows']),
+        );
+
+        $this->map();
+        $this->game(DB::table('replay')->where('game_id', self::SF)->value('game'));
+        $this->get('/games/sf')->assertOk()
+            ->assertSeeInOrder(['Maps played', 'Zed Valley', 'Mostly 2 v 2: 100% of 3 replays', 'href="/map/tumult"', 'Mostly 1 v 1: 100% of 2 replays', 'Alpha', 'From 6 replays.', 'Team sizes'], false)
+            ->assertDontSee('Elsewhere')
+            ->assertDontSee('/map/zed', false);
+    }
+
+    public function test_only_the_most_played_maps_are_listed(): void
+    {
+        $this->listed();
+        foreach (range(10, 20) as $number) {
+            $this->another(str_repeat((string) $number, 16), self::DUEL, ['map' => 'Map '.$number]);
+        }
+
+        $maps = $this->page()['maps'];
+        // Level on one match each, so by name.
+        $this->assertSame([12, 12, 10], [$maps['count'], $maps['replays'], count($maps['rows'])]);
+        $this->assertSame(['Map 10', 'Map 11'], array_slice(array_column($maps['rows'], 'map'), 0, 2));
+
+        $this->game(DB::table('replay')->where('game_id', self::SF)->value('game'));
+        $this->get('/games/sf')->assertOk()->assertSee('From 12 replays. The 10 most played of 12 maps.')->assertDontSee('Map 20');
+    }
+
+    public function test_a_map_with_no_size_ahead_or_none_recorded_says_so(): void
+    {
+        $this->listed();
+        $this->another(str_repeat('a', 32), self::PAIRS);
+        $this->another(str_repeat('b', 32), [['Fed', 0, false, 'spectator']], ['map' => 'Alpha']);
+        $this->game(DB::table('replay')->where('game_id', self::SF)->value('game'));
+
+        $this->get('/games/sf')->assertOk()
+            ->assertSeeInOrder(['Maps played', 'Tumult', 'No size ahead, from 2 replays', 'Alpha', 'No data', 'From 3 replays.']);
+    }
+
+    public function test_the_maps_can_be_narrowed_to_the_last_30_days_and_to_a_version(): void
+    {
+        $this->travelTo('2026-12-01 12:00:00');
+        $this->listed();
+        DB::table('replay')->where('game_id', self::SF)->update(['started_at' => '2026-11-01 11:59:59']);
+        $this->another(str_repeat('a', 32), self::DUEL, ['map' => 'Alpha', 'started_at' => '2026-11-01 12:00:00']);
+        $this->another(str_repeat('b', 32), self::DUEL, ['map' => 'Beta', 'started_at' => '2026-11-30 10:00:00', 'game_version' => '9.9']);
+        $name = (string) DB::table('replay')->where('game_id', self::SF)->value('game');
+
+        $this->assertSame(['Alpha', 'Beta'], array_column(GameTotals::page($name, null, true)['maps']['rows'], 'map'));
+        $this->assertSame(['Beta'], array_column(GameTotals::page($name, '9.9', true)['maps']['rows'], 'map'));
+        $this->assertSame(['Alpha', 'Beta', 'Tumult'], array_column($this->page()['maps']['rows'], 'map'));
+
+        $this->game($name);
+        $this->get('/games/sf')->assertOk()
+            ->assertSeeInOrder(['Maps played', 'href="/games/sf?maps=month#replay-maps"', 'Tumult'], false);
+        $this->get('/games/sf?maps=month')->assertOk()
+            ->assertSee('From 2 replays.')
+            ->assertDontSee('Tumult')
+            // Each choice keeps the other.
+            ->assertSee('href="/games/sf?version=9.9&amp;maps=month#replay-figures"', false)
+            ->assertSee('href="/games/sf#replay-maps"', false);
+        $this->get('/games/sf?version=9.9&maps=month')->assertOk()->assertSee('href="/games/sf?version=9.9#replay-maps"', false);
+
+        $this->travelTo('2027-02-01 12:00:00');
+        $this->get('/games/sf?maps=month')->assertOk()->assertSeeInOrder(['Maps played', 'No data', 'Team sizes']);
+    }
+
     public function test_a_game_with_no_replays_shows_none_of_it(): void
     {
         $this->game('SplinterFaction');
