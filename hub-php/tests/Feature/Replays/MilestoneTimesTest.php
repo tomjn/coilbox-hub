@@ -303,7 +303,7 @@ class MilestoneTimesTest extends ModerationTestCase
             $this->readyList(),
         );
         $this->get('/replays/'.self::SF.'?tab=builds')
-            ->assertSeeInOrder(['First finished', 'Orders given'])
+            ->assertSeeInOrder(['>First finished</h4>', '>Orders given</h4>'], false)
             ->assertDontSee('need an analysis');
     }
 

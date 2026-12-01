@@ -35,7 +35,7 @@
     @if ($ready === null)
         <p class="text-sm text-neutral-400">{{ $analysed ? 'Ready times have not been worked out for this replay yet.' : 'Ready times need an analysis of this replay.' }} The times below are when orders were given, not when anything was finished.</p>
     @else
-        <p class="text-sm text-neutral-400">First finished is when each kind of building or unit was first ready, from the replay's analysis. Orders given is when it was asked for. Starting units are not listed.</p>
+        <p class="text-sm text-neutral-400">First finished is when each kind of building or unit was first ready, from the replay's analysis. Orders given is when it was asked for. Starting units are not listed, and neither is a unit the replay's summary does not name.</p>
     @endif
     @if ($openings === [])
         <p class="text-sm text-neutral-400">Nobody ordered anything built in this match.</p>
