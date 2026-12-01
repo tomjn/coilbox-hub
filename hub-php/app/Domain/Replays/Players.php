@@ -16,6 +16,9 @@ use Illuminate\Support\Facades\DB;
  */
 final class Players
 {
+    /** Results to a page of the player search. */
+    public const PAGE_SIZE = ReplayList::PAGE_SIZE;
+
     /** The kind {@see Figures::stamp} keeps a player's time under, named `server id:account`. */
     private const FIGURES = 'player';
 
@@ -115,10 +118,74 @@ final class Players
         return DB::table('player')->where('lobby_server_id', $serverId)->where('account_id', $accountId)->first(['id']);
     }
 
+    /** A player's page, on a server that has an address name. */
+    public static function href(string $slug, int $accountId): string
+    {
+        return '/players/'.$slug.'/'.$accountId;
+    }
+
+    /**
+     * One page of the players who have a page, most games first. `$name` keeps
+     * those who have used a name containing it, in any case, and `$slug` those
+     * on one server (#795).
+     *
+     * @return array{players: list<object>, count: int}
+     */
+    public static function search(?string $name, ?string $slug, int $page): array
+    {
+        $query = DB::table('player as p')->join('lobby_server as s', 's.id', '=', 'p.lobby_server_id')->whereNotNull('s.slug');
+        if ($slug !== null) {
+            $query->where('s.slug', $slug);
+        }
+        if ($name !== null) {
+            // `instr` rather than `like`, as `_` is common in names and each database escapes it differently.
+            $query->whereExists(fn ($q) => $q->from('player_name as n')->whereColumn('n.player_id', 'p.id')
+                ->whereRaw('instr(lower(n.name), ?) > 0', [mb_strtolower($name)]));
+        }
+        $count = $query->count();
+        // The id makes the order total, so paging never shows one player twice or skips one.
+        $players = $query->orderByDesc('p.replays')->orderByRaw('lower(p.name)')->orderBy('p.id')->forPage($page, self::PAGE_SIZE)
+            ->get(['p.lobby_server_id', 's.slug', 's.label', 'p.account_id', 'p.name', 'p.replays'])->all();
+
+        return ['players' => $players, 'count' => $count];
+    }
+
+    /**
+     * The player page of each seat in these replays that has one, found in one
+     * query for the whole page of them.
+     *
+     * @param  list<string>  $gameIds
+     * @return array<string, array<int, string>> by game id and seat number
+     */
+    public static function links(array $gameIds): array
+    {
+        $seats = DB::table('player_replay as r')->join('player as p', 'p.id', '=', 'r.player_id')
+            ->join('lobby_server as s', 's.id', '=', 'p.lobby_server_id')
+            ->whereIn('r.game_id', $gameIds)->whereNotNull('s.slug')->get(['r.game_id', 'r.number', 's.slug', 'p.account_id']);
+        $links = [];
+        foreach ($seats as $seat) {
+            $links[$seat->game_id][(int) $seat->number] = self::href($seat->slug, (int) $seat->account_id);
+        }
+
+        return $links;
+    }
+
     /** When this player's replays last changed, in UTC, or null for a player not counted since #793. */
     public static function workedOut(object $player): ?string
     {
-        return Figures::workedOut(self::FIGURES, $player->lobby_server_id.':'.$player->account_id);
+        return self::latestChange([$player]);
+    }
+
+    /**
+     * The latest time any of these players' replays changed, in UTC.
+     *
+     * @param  list<object>  $players  each with `lobby_server_id` and `account_id`
+     */
+    public static function latestChange(array $players): ?string
+    {
+        $keys = array_map(fn (object $p) => $p->lobby_server_id.':'.$p->account_id, $players);
+
+        return Figures::latest(self::FIGURES, $keys);
     }
 
     /**

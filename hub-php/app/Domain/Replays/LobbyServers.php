@@ -70,6 +70,12 @@ final class LobbyServers
             ->first(['s.id', 's.label']);
     }
 
+    /** The server with this address name, or null when no server has it. */
+    public static function named(string $slug): ?object
+    {
+        return DB::table('lobby_server')->where('slug', $slug)->first(['slug', 'label']);
+    }
+
     /** The server holding this address, as {@see address} keeps one, or null when no server does. */
     public static function at(string $host, int $port): ?object
     {

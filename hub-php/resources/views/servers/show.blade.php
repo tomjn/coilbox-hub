@@ -69,6 +69,7 @@
                 </x-replays.figures>
                 <x-replays.figures title="Players" :games="$server['player_replays']">
                     <p class="text-2xl font-semibold tabular-nums text-neutral-100">{{ number_format($server['players']) }} {{ $server['players'] === 1 ? 'player' : 'players' }}</p>
+                    <p class="text-sm"><a href="/players?server={{ $server['slug'] }}" class="{{ Ui::LINK }} inline-block py-1">Players on this server</a></p>
                 </x-replays.figures>
                 <x-replays.figures title="Games" :games="array_sum(array_column($server['games'], 'replays'))">
                     <x-servers.counts :rows="$server['games']" href="/games/" key-name="shortname" class="text-sm" />

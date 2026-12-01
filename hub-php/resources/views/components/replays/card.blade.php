@@ -20,7 +20,7 @@
     // Joined here, as Blade would put a space before each comma. Every name is escaped.
     $names = fn (array $side) => collect($side['players'])->map(fn (array $player) => $player['ai']
         ? e($player['name']).' (AI)'
-        : '<a class="underline-offset-4 hover:underline active:underline" href="'.e(ReplayList::playerHref($player['name'])).'">'.e($player['name']).'</a>')->join(', ');
+        : '<a class="underline-offset-4 hover:underline active:underline" href="'.e($player['href']).'">'.e($player['name']).'</a>')->join(', ');
     $tag = 'absolute rounded bg-black/75 px-1.5 text-xs tabular-nums text-neutral-100';
 @endphp
 <article class="group/card flex h-full min-w-0 flex-col overflow-hidden rounded-md border border-neutral-800 bg-card transition-colors focus-within:border-neutral-700 hover:border-neutral-700">

@@ -1,5 +1,5 @@
-{{-- The page links under a list of replay cards. `href` gives a page number's address. --}}
-@props(['page', 'last', 'count', 'href'])
+{{-- The page links under a list of replay cards or players. `href` gives a page number's address, and `noun` names what `count` counts. --}}
+@props(['page', 'last', 'count', 'href', 'noun' => 'replay'])
 @use('App\Domain\Gallery\GalleryQuery')
 @php
     $step = 'flex min-h-9 min-w-9 items-center justify-center rounded-md border border-neutral-800 px-2 transition-colors hover:border-neutral-600 active:border-neutral-500 hover:text-neutral-200 active:text-neutral-200';
@@ -23,5 +23,5 @@
             <li><a class="{{ $step }}" href="{{ $href($page + 1) }}">Next</a></li>
         @endif
     </ul>
-    <p>Page {{ $page }} of {{ $last }}, {{ $count === 1 ? '1 replay' : $count.' replays' }}</p>
+    <p>Page {{ $page }} of {{ $last }}, {{ $count === 1 ? '1 '.$noun : $count.' '.$noun.'s' }}</p>
 </nav>
