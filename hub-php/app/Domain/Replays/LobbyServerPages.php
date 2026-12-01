@@ -111,6 +111,32 @@ final class LobbyServerPages
         return ['bytes' => $bytes, 'mime' => str_ends_with((string) $path, '.png') ? 'image/png' : 'image/webp'];
     }
 
+    /**
+     * What is played on each of these servers, from listed replays: its games,
+     * most played first, and its number of replays. A server with none has no
+     * entry.
+     *
+     * @param  list<int>  $serverIds
+     * @return array<int, array{games: list<array{name: string, shortname: ?string, replays: int}>, replays: int}>
+     */
+    public static function held(array $serverIds): array
+    {
+        $held = self::replays($serverIds)->groupBy('a.lobby_server_id', 'r.game')
+            ->selectRaw('a.lobby_server_id as server, r.game as game, count(*) as replays')->get();
+        $names = $held->pluck('game')->filter()->unique()->values()->all();
+        // A replay names its game as the catalogue does. A hidden game has no page to link to.
+        $pages = $names === [] ? [] : DB::table('game')->whereNull('hidden_at')->whereIn('display_name', $names)->pluck('shortname', 'display_name')->all();
+
+        return $held->groupBy('server')->map(function ($rows) use ($pages) {
+            $games = $rows->whereNotNull('game')
+                ->map(fn ($g) => ['name' => (string) $g->game, 'shortname' => $pages[$g->game] ?? null, 'replays' => (int) $g->replays])
+                ->values()->all();
+            usort($games, fn ($a, $b) => [$b['replays'], $a['name']] <=> [$a['replays'], $b['name']]);
+
+            return ['games' => $games, 'replays' => (int) $rows->sum('replays')];
+        })->all();
+    }
+
     /** Listed replays on these servers' addresses, as `r` joined to the address `a`. */
     private static function replays(array $serverIds): Builder
     {
@@ -129,23 +155,13 @@ final class LobbyServerPages
             return [];
         }
         $ids = array_map(fn ($s) => $s->id, $servers);
-        $held = self::replays($ids)->groupBy('a.lobby_server_id', 'r.game')
-            ->selectRaw('a.lobby_server_id as server, r.game as game, count(*) as replays')->get()->groupBy('server');
+        $held = self::held($ids);
         $players = DB::table('player as p')->join('player_replay as r', 'r.player_id', '=', 'p.id')
             ->whereIn('p.lobby_server_id', $ids)->groupBy('p.lobby_server_id')
             ->selectRaw('p.lobby_server_id as server, count(distinct p.id) as players, count(distinct r.game_id) as replays')
             ->get()->keyBy('server');
-        $names = $held->flatten(1)->pluck('game')->filter()->unique()->values()->all();
-        // A replay names its game as the catalogue does. A hidden game has no page to link to.
-        $pages = $names === [] ? [] : DB::table('game')->whereNull('hidden_at')->whereIn('display_name', $names)->pluck('shortname', 'display_name')->all();
 
-        return array_map(function (object $s) use ($held, $players, $pages) {
-            $rows = $held[$s->id] ?? collect();
-            $games = $rows->whereNotNull('game')
-                ->map(fn ($g) => ['name' => (string) $g->game, 'shortname' => $pages[$g->game] ?? null, 'replays' => (int) $g->replays])
-                ->values()->all();
-            usort($games, fn ($a, $b) => [$b['replays'], $a['name']] <=> [$a['replays'], $b['name']]);
-
+        return array_map(function (object $s) use ($held, $players) {
             return [
                 'id' => (int) $s->id,
                 'slug' => (string) $s->slug,
@@ -158,8 +174,8 @@ final class LobbyServerPages
                 'listed' => (bool) $s->listed,
                 'icon' => self::pictureUrl($s, 'icon'),
                 'banner' => self::pictureUrl($s, 'banner'),
-                'games' => $games,
-                'replays' => (int) $rows->sum('replays'),
+                'games' => $held[$s->id]['games'] ?? [],
+                'replays' => $held[$s->id]['replays'] ?? 0,
                 'players' => (int) ($players[$s->id]->players ?? 0),
                 'player_replays' => (int) ($players[$s->id]->replays ?? 0),
             ];

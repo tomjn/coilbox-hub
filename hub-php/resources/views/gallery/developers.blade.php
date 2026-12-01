@@ -7,7 +7,7 @@
         <h1 class="text-3xl font-semibold tracking-tight">API</h1>
         <p class="text-neutral-300">
             Coilbox Hub has a read API. Use it to list the gallery, fetch one item, and read the
-            games and map packs the hub holds. Every endpoint below answers a plain
+            games, map packs and lobby servers the hub holds. Every endpoint below answers a plain
             <x-developers.inline>GET</x-developers.inline>, needs no account and no key, and returns JSON unless the heading
             says otherwise.
         </p>
@@ -167,6 +167,45 @@
         <x-developers.code label="Example response">{{ $mapPacksExample }}</x-developers.code>
         <x-developers.sub>Errors</x-developers.sub>
         <x-developers.errors :rows="$apiErrors['mapPacks']" />
+    </x-developers.section>
+
+    <x-developers.section id="lobby-servers" title="List lobby servers" path="GET /api/v1/lobby-servers">
+        <p class="text-neutral-300">
+            Returns the lobby servers on the <a class="underline underline-offset-2" href="/servers">servers page</a>, ordered by
+            name. It takes no parameters and is not paged. A server the hub does not list is left out. Protocol, TLS and the
+            certificate setting are kept once for each server, so every address of a server has the same values.
+        </p>
+        <x-developers.code label="Example request">curl {{ $origin }}/api/v1/lobby-servers</x-developers.code>
+        <x-developers.sub>Response</x-developers.sub>
+        <x-developers.fields>
+            <x-developers.field name="format" type="string">Always <x-developers.inline>coilbox-hub-lobby-servers</x-developers.inline>.</x-developers.field>
+            <x-developers.field name="version" type="number">Currently <x-developers.inline>1</x-developers.inline>.</x-developers.field>
+            <x-developers.field name="servers" type="array">The servers. Each has the fields below.</x-developers.field>
+            <x-developers.field name="servers[].slug" type="string">The server's address name, which stays the same unless a moderator changes it.</x-developers.field>
+            <x-developers.field name="servers[].name" type="string">The server's name.</x-developers.field>
+            <x-developers.field name="servers[].description" type="string or null">Plain text, which can have line breaks.</x-developers.field>
+            <x-developers.field name="servers[].website" type="string or null">A web address starting <x-developers.inline>https://</x-developers.inline> or <x-developers.inline>http://</x-developers.inline>.</x-developers.field>
+            <x-developers.field name="servers[].discord" type="string or null">A Discord invite address.</x-developers.field>
+            <x-developers.field name="servers[].page" type="string">The address of the server's page on the hub.</x-developers.field>
+            <x-developers.field name="servers[].icon" type="string or null">The full address of the icon, a PNG or WebP. It changes when the picture does.</x-developers.field>
+            <x-developers.field name="servers[].banner" type="string or null">The full address of the banner, in the same form as the icon.</x-developers.field>
+            <x-developers.field name="servers[].addresses" type="array">Where to connect, ordered by host and then port. It can be empty, and no address is marked as the main one.</x-developers.field>
+            <x-developers.field name="servers[].addresses[].host" type="string">A host name in lower case.</x-developers.field>
+            <x-developers.field name="servers[].addresses[].port" type="number">The port, from 1 to 65535.</x-developers.field>
+            <x-developers.field name="servers[].addresses[].protocol" type="string or null">One of {{ $protocols }}. Null when the hub has not been told.</x-developers.field>
+            <x-developers.field name="servers[].addresses[].tls" type="string or null"><x-developers.inline>none</x-developers.inline> for no TLS, <x-developers.inline>stls</x-developers.inline> for TLS started with STLS on a plain connection, or <x-developers.inline>direct</x-developers.inline> for TLS from the start of the connection. Null when the hub has not been told.</x-developers.field>
+            <x-developers.field name="servers[].addresses[].self_signed" type="boolean">True when the server's TLS certificate is self-signed, so a client has to accept it without a certificate authority's check.</x-developers.field>
+            <x-developers.field name="servers[].games" type="array">The games in the replays the hub lists from this server, most replays first. Empty when there are none.</x-developers.field>
+            <x-developers.field name="servers[].games[].name" type="string">The name the replays give the game.</x-developers.field>
+            <x-developers.field name="servers[].games[].shortname" type="string or null">The game's shortname on the hub, or null when the hub shows no game by that name.</x-developers.field>
+        </x-developers.fields>
+        <x-developers.sub>Example response</x-developers.sub>
+        <p class="text-sm text-neutral-400">
+            This example is constructed, not captured. The server in it does not exist.
+        </p>
+        <x-developers.code label="Example response">{{ $lobbyServersExample }}</x-developers.code>
+        <x-developers.sub>Errors</x-developers.sub>
+        <x-developers.errors :rows="$apiErrors['lobbyServers']" />
     </x-developers.section>
 
     <x-developers.section id="auth" title="Sign in configuration" path="GET /api/v1/auth">
@@ -362,7 +401,7 @@ curl "{{ $origin }}/api/v1/items?page=3"</x-developers.code>
             response does not. The lifetimes are:
         </p>
         <ul class="flex flex-col gap-1 text-sm text-neutral-300">
-            <li><x-developers.inline>/api/v1/items</x-developers.inline>, <x-developers.inline>/api/v1/items/[id]</x-developers.inline>, <x-developers.inline>/api/v1/games</x-developers.inline>, <x-developers.inline>/api/v1/map-packs</x-developers.inline> and <x-developers.inline>/i/[id]</x-developers.inline>: 60 seconds.</li>
+            <li><x-developers.inline>/api/v1/items</x-developers.inline>, <x-developers.inline>/api/v1/items/[id]</x-developers.inline>, <x-developers.inline>/api/v1/games</x-developers.inline>, <x-developers.inline>/api/v1/map-packs</x-developers.inline>, <x-developers.inline>/api/v1/lobby-servers</x-developers.inline> and <x-developers.inline>/i/[id]</x-developers.inline>: 60 seconds.</li>
             <li><x-developers.inline>/export</x-developers.inline>: 300 seconds.</li>
             <li><x-developers.inline>/api/v1/auth</x-developers.inline>: 86400 seconds, one day.</li>
             <li><x-developers.inline>/feed.xml</x-developers.inline>: no <x-developers.inline>Cache-Control</x-developers.inline> header. The hub builds each feed at most once an hour, and again as soon as someone publishes, edits or withdraws an item.</li>
