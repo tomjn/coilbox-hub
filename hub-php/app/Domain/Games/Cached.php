@@ -4,6 +4,7 @@ namespace App\Domain\Games;
 
 use App\Domain\Assets\Asset;
 use App\Domain\Assets\AssetResolver;
+use App\Domain\Assets\Have;
 use App\Domain\Assets\UnitArt;
 use App\Supabase\Supabase;
 use App\Supabase\SupabaseException;
@@ -275,8 +276,9 @@ final class Cached
 
     /**
      * The approved angled render of each named unit, by game and unit name,
-     * in one batched read. A unit with no render of its own is left out,
-     * rather than standing in its buildpic.
+     * in batched reads. A unit with no render of its own is left out, rather
+     * than standing in its buildpic. A failed read is not kept, so the next
+     * page view asks again instead of showing no renders for a week.
      *
      * @param  array<string, list<string>>  $unitsByGame
      * @return array<string, array<string, array{url: string, width: int, height: int}>>
@@ -288,7 +290,7 @@ final class Cached
             return [];
         }
 
-        return self::remember('games:renders:v1:'.sha1(json_encode($unitsByGame)), [HubCache::GAMES, HubCache::ASSETS], function () use ($unitsByGame) {
+        return self::rememberRead('games:renders:v2:'.sha1(json_encode($unitsByGame)), [HubCache::GAMES, HubCache::ASSETS], function () use ($unitsByGame) {
             if (! Supabase::readable()) {
                 return [];
             }
@@ -299,18 +301,26 @@ final class Cached
                     $identities[] = AssetResolver::unit((string) $game, $name, $variant);
                 }
             }
-            $held = AssetResolver::fetchHeldAssets(Supabase::anon(), $identities);
 
             $renders = [];
-            foreach ($identities as $identity) {
-                $picture = AssetResolver::resolveAsset($identity, $held);
-                if ($picture['from'] !== 'placeholder' && ! $picture['substituted']) {
-                    $renders[$identity['game']][$identity['unitName']] = ['url' => $picture['url'], 'width' => (int) $picture['width'], 'height' => (int) $picture['height']];
+            foreach (Have::queryChunks($identities) as $chunk) {
+                try {
+                    $rows = Supabase::anon()->from('asset')
+                        ->select('game, unit_name, tier, path, width, height')
+                        ->eq('moderation', 'approved')
+                        ->is('bytes_missing_at', null)
+                        ->or(implode(',', array_map(Have::identityFilter(...), $chunk)))
+                        ->get();
+                } catch (SupabaseException) {
+                    return null;
+                }
+                foreach ($rows as $row) {
+                    $renders[$row['game']][$row['unit_name']] = ['url' => AssetResolver::assetTierUrl($row['tier'], $row['path']), 'width' => (int) $row['width'], 'height' => (int) $row['height']];
                 }
             }
 
             return $renders;
-        });
+        }) ?? [];
     }
 
     /** One game's build tree, current or as a release said, scoped to one faction when the reader picked one. */
