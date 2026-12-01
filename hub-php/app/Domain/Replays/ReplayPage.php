@@ -366,9 +366,9 @@ final class ReplayPage
     }
 
     /**
-     * Each team's build orders, with repeats of one unit folded into one entry
-     * as `collapseOrders` folds them. Teams come by side, as the roster lists
-     * them.
+     * Each team's build orders, as given. Teams come by side, as the roster
+     * lists them. A team that ordered nothing is here too, since an analysis
+     * can still say what it finished.
      *
      * @return list<array{team: int, name: string, colour: ?string, orders: list<array{frame: int, unit_def_id: int}>}>
      */
@@ -377,9 +377,6 @@ final class ReplayPage
         $out = [];
         foreach ($teams->sortBy([['ally_team', 'asc'], ['team', 'asc']]) as $team) {
             $orders = json_decode((string) $team->build_orders, true) ?: [];
-            if ($orders === []) {
-                continue;
-            }
             $out[] = ['team' => (int) $team->team, 'name' => $teamName((int) $team->team), 'colour' => $team->colour, 'orders' => $orders];
         }
 
@@ -387,14 +384,36 @@ final class ReplayPage
     }
 
     /**
-     * The buildpic address for each unit in the build orders, by unit name,
-     * from the game's catalogue. A unit with no buildpic is left out, and so
-     * is every unit when the game has no page.
+     * Each team's first finished buildings and units from the replay's
+     * analysis (#804), named as the build orders name them, or null when the
+     * replay has no ready times. `seconds` is match time.
      *
      * @param  array<string, mixed>  $replay  as {@see load()} gives it
+     * @return array<int, list<array{seconds: int, name: string, label: string, milestones: list<string>}>>|null
+     */
+    public static function ready(array $replay): ?array
+    {
+        $openers = MilestoneTimes::openers($replay['game_id']);
+        if ($openers === null) {
+            return null;
+        }
+        $labels = array_column($replay['units'], 'label', 'name');
+
+        return array_map(fn ($team) => array_map(fn ($e) => [
+            'seconds' => $e['seconds'], 'name' => $e['unit'], 'label' => $labels[$e['unit']] ?? $e['unit'], 'milestones' => $e['milestones'],
+        ], $team), $openers);
+    }
+
+    /**
+     * The buildpic address for each unit in the build orders and ready times,
+     * by unit name, from the game's catalogue. A unit with no buildpic is left
+     * out, and so is every unit when the game has no page.
+     *
+     * @param  array<string, mixed>  $replay  as {@see load()} gives it
+     * @param  array<int, list<array{name: string}>>|null  $ready  as {@see ready()} gives it
      * @return array<string, string>
      */
-    public static function buildpics(array $replay): array
+    public static function buildpics(array $replay, ?array $ready = null): array
     {
         if ($replay['game_shortname'] === null) {
             return [];
@@ -405,7 +424,11 @@ final class ReplayPage
                 $ids[(int) $order['unit_def_id']] = true;
             }
         }
-        $names = array_values(array_unique(array_filter(array_map(fn ($id) => $replay['units'][$id]['name'] ?? null, array_keys($ids)))));
+        $names = array_map(fn ($id) => $replay['units'][$id]['name'] ?? null, array_keys($ids));
+        foreach ($ready ?? [] as $team) {
+            array_push($names, ...array_column($team, 'name'));
+        }
+        $names = array_values(array_unique(array_filter($names)));
         sort($names);
         if ($names === []) {
             return [];
