@@ -2,11 +2,16 @@
 
 namespace Tests\Feature\Replays;
 
+use App\Domain\Replays\AnalysisFacts;
+use App\Domain\Replays\AnalysisLog;
+use App\Domain\Replays\LobbyServers;
 use App\Domain\Replays\MapTotals;
 use App\Domain\Replays\MilestoneTimes;
+use App\Domain\Replays\Players;
 use App\Domain\Replays\ReplayAnalyses;
 use App\Domain\Replays\ReplayListing;
 use App\Domain\Replays\ReplayModeration;
+use App\Domain\Replays\ReplayPage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
@@ -392,5 +397,140 @@ class MilestoneTimesTest extends ModerationTestCase
         $this->travel(1)->hours();
         $this->artisan('replays:milestone-times')->expectsOutput(self::SF)->assertOk();
         $this->assertSame($before, DB::table('replay_figures_time')->where('kind', MilestoneTimes::KIND)->value('worked_out_at'));
+    }
+
+    /** Both matches' human seat is account 7 on a server with player pages. */
+    private function accounts(): void
+    {
+        $this->assertNull(LobbyServers::create('Main', 'lobby.test', 8200, self::MODERATOR));
+        $this->assertNull(LobbyServers::setSlug((int) DB::table('lobby_server')->value('id'), 'main'));
+        DB::table('replay')->update(['lobby_host' => 'lobby.test', 'lobby_port' => 8200]);
+        DB::table('replay_player')->where('kind', 'player')->update(['account_id' => 7]);
+        foreach ([self::SF, self::SECOND] as $id) {
+            Players::refresh($id);
+        }
+    }
+
+    /**
+     * The records of one milestone, as "time name replay helped" lines.
+     *
+     * @return list<string>
+     */
+    private function records(string $milestone, array $filters = []): array
+    {
+        $page = MilestoneTimes::page('Tumult', ['width_elmos' => 7168, 'height_elmos' => 7168], ['milestone' => $milestone] + $filters);
+
+        return array_map(fn ($r) => "{$r['seconds']} {$r['name']} ".($r['game_id'] === self::SF ? 'first' : 'second').($r['href'] === null ? '' : " {$r['href']}").($r['helped'] ? ' helped' : ''), $page['records']['rows'] ?? []);
+    }
+
+    public function test_records_list_each_player_once_with_their_fastest_replay(): void
+    {
+        $this->listed();
+        $this->catalogue();
+        $this->analyse();
+        $this->secondAnalysed();
+
+        // With no account, a player is told apart only within one replay.
+        $this->assertSame(['24 Player first', '40 Player second'], $this->records('factory'));
+
+        $this->accounts();
+        $this->assertSame(['24 Player first /players/main/7'], $this->records('factory'));
+        // Narrowed to the second match's team size, its time is the fastest.
+        $this->assertSame(['40 Player second /players/main/7'], $this->records('factory', ['size' => '2 v 1']));
+
+        $this->get('/map/tumult?ms_for=factory')->assertOk()
+            ->assertSeeInOrder(['Fastest players', 'First factory', '0:24', 'href="/players/main/7"', 'href="/replays/'.self::SF.'"'], false);
+        $this->assertSame(1, substr_count($this->get('/map/tumult?ms_for=factory')->getContent(), 'data-record'));
+    }
+
+    public function test_removing_a_records_replay_moves_the_player_to_their_next_fastest(): void
+    {
+        $this->listed();
+        $this->catalogue();
+        $this->analyse();
+        $this->secondAnalysed();
+        $this->accounts();
+        // The second match's analysis was copied from the first, so it needs its own run to outlive the first's removal.
+        $run = (array) DB::table('replay_analysis_submission')->where('game_id', self::SF)->first();
+        unset($run['id']);
+        $id = DB::table('replay_analysis_submission')->insertGetId(['game_id' => self::SECOND] + $run);
+        DB::table('replay_analysis')->where('game_id', self::SECOND)->update(['submission_id' => $id]);
+        $this->assertSame(['24 Player first /players/main/7'], $this->records('factory'));
+
+        $this->assertTrue(ReplayModeration::remove(self::SF, array_key_first(ReplayModeration::REASONS), self::USER));
+        $this->assertSame(['40 Player second /players/main/7'], $this->records('factory'));
+
+        $this->assertTrue(ReplayListing::remove(self::SECOND, 'test'));
+        $this->assertSame([], $this->records('factory'));
+    }
+
+    public function test_a_record_given_units_or_resources_first_is_marked_and_can_be_hidden(): void
+    {
+        $this->listed();
+        $this->catalogue();
+        $this->analyse();
+        $this->secondAnalysed();
+        $this->accounts();
+        DB::table('replay_unit_first')->where('game_id', self::SECOND)->where('unit_name', 'unit60')->update(['seconds' => 50]);
+        // An ally gave the first match's team a unit at 0:30, after its factory and before its constructor.
+        $facts = json_decode(DB::table('replay_analysis')->where('game_id', self::SF)->value('facts'), true);
+        $facts['given'] = [['team' => 0, 'seconds' => 30]];
+        DB::table('replay_analysis')->where('game_id', self::SF)->update(['facts' => json_encode($facts)]);
+        MilestoneTimes::refresh(self::SF);
+
+        $this->assertSame(['24 Player first /players/main/7'], $this->records('factory'));
+        $this->assertSame(['36 Player first /players/main/7 helped'], $this->records('constructor'));
+        // Hidden, the player's fastest time reached alone shows instead.
+        $this->assertSame(['50 Player second /players/main/7'], $this->records('constructor', ['alone' => '1']));
+
+        // The second match's statistics show metal received by 0:30, so it may have come from 0:15.
+        DB::table('replay_team')->where('game_id', self::SECOND)->where('team', 0)
+            ->update(['history' => json_encode(['frame' => [0, 450, 900], 'metal_received' => [0, 0, 25.0], 'energy_received' => [0, 0, 0]])]);
+        MilestoneTimes::refresh(self::SECOND);
+        $this->assertSame(15, (int) DB::table('replay_team_help')->where('game_id', self::SECOND)->value('seconds'));
+        $this->assertSame([], $this->records('constructor', ['alone' => '1']));
+        $this->assertSame(['24 Player first /players/main/7'], $this->records('factory', ['alone' => '1']));
+
+        $this->get('/map/tumult?ms_for=constructor')->assertOk()->assertSee('Given units or resources');
+        $this->get('/map/tumult?ms_for=constructor&ms_alone=1')->assertOk()
+            ->assertSee('Nobody reached this milestone without help in these replays.')
+            ->assertSee('name="ms_alone" value="1" checked', false);
+
+        $this->assertTrue(ReplayModeration::remove(self::SF, array_key_first(ReplayModeration::REASONS), self::USER));
+        $this->assertSame(0, DB::table('replay_team_help')->where('game_id', self::SF)->count());
+    }
+
+    public function test_the_analysis_keeps_when_an_ally_first_gave_each_team_a_unit(): void
+    {
+        $teams = [
+            (object) ['team' => 0, 'ally_team' => 0, 'history' => null],
+            (object) ['team' => 1, 'ally_team' => 0, 'history' => null],
+            (object) ['team' => 2, 'ally_team' => 1, 'history' => null],
+        ];
+        $lines = [
+            ['kind' => 'game_start', 'frame' => 0],
+            // An enemy's gift and a capture are not help.
+            ['kind' => 'unit_given', 'frame' => 90, 'unit' => 5, 'def' => 1, 'team' => 1, 'from' => 2],
+            ['kind' => 'unit_given', 'frame' => 150, 'unit' => 6, 'def' => 1, 'team' => 0, 'from' => 2, 'captured' => true],
+            ['kind' => 'unit_given', 'frame' => 600, 'unit' => 1, 'def' => 1, 'team' => 0, 'from' => 1],
+            ['kind' => 'unit_given', 'frame' => 300, 'unit' => 2, 'def' => 1, 'team' => 0, 'from' => 1],
+        ];
+        $log = AnalysisLog::parse(implode("\n", array_map('json_encode', $lines)));
+
+        $facts = AnalysisFacts::of($log, (object) ['game' => null, 'summary' => null], $teams);
+
+        $this->assertSame([['team' => 0, 'seconds' => 10]], $facts['given']);
+    }
+
+    public function test_the_command_works_out_facts_kept_before_gifts_were(): void
+    {
+        $this->listed();
+        $this->analyse();
+        $facts = json_decode(DB::table('replay_analysis')->value('facts'), true);
+        unset($facts['given']);
+        DB::table('replay_analysis')->update(['facts' => json_encode($facts)]);
+
+        $this->artisan('replays:milestone-times')->expectsOutput(self::SF.' (facts worked out again)')->assertOk();
+        $this->assertSame([], ReplayPage::facts(self::SF)['given']);
     }
 }
