@@ -45,7 +45,7 @@
                         @endunless
                         @if ($a['state'] === 'removed')
                             {{-- inline-flex drops the newline the date component leaves before the full stop. --}}
-                            <p class="text-sm text-neutral-400">{{ Removal::LABELS[$a['removal_reason']] ?? 'Removed' }}, <span class="inline-flex"><x-ui.date-time :value="$a['removed_at']" />.</span></p>
+                            <p class="text-sm text-neutral-400">{{ Removal::LABELS[$a['removal_reason']] ?? 'Removed' }}, <x-ui.date-time :value="$a['removed_at']" />.</p>
                         @elseif ($a['state'] === 'listed')
                             <details class="group">
                                 <summary class="{{ Ui::button('quiet', 'sm', 'block w-fit cursor-pointer list-none [&::-webkit-details-marker]:hidden') }}"><span class="group-open:hidden">Withdraw<span class="sr-only"> {{ $a['filename'] }}</span></span><span class="hidden group-open:inline">Cancel<span class="sr-only"> withdrawing {{ $a['filename'] }}</span></span></summary>
