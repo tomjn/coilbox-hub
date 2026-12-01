@@ -229,6 +229,8 @@ The hub keeps each team's milestone times when it keeps an analysis. Analyses ke
 
 Until then, map pages say "No data" for milestone times. Running it again changes nothing.
 
+A replay whose kept log no longer reads is printed as an error, and the command exits with a failure after doing the rest. That replay has no milestone times until a new analysis is sent for it. Running the command again does not fix it.
+
 ## Game catalogue in MariaDB
 
 Games, releases, sides and units live in MariaDB once `php artisan games:copy` has run. Until then the hub reads them from Supabase. Run these in `/srv/www/hub.coilbox.org/current`:

@@ -34,15 +34,23 @@ class ReplaysMilestoneTimes extends Command
         $failed = 0;
         foreach ($ids as $id) {
             $old = DB::table('replay_analysis')->where('game_id', $id)->exists() && ! isset(ReplayPage::facts($id)['firsts']);
-            if (! $dry) {
-                // Working the facts out again keeps the times too.
-                if ($old && ! ReplayAnalyses::writeFacts($id)) {
-                    $this->error("{$id}: the analysis log does not read, so it has no milestone times");
-                    $failed++;
-                }
-                MilestoneTimes::refresh($id);
+            if ($dry) {
+                $this->line($id.($old ? ' (facts to work out again)' : ''));
+
+                continue;
             }
-            $this->line($id.($old ? ' (facts worked out again)' : ''));
+            // Working the facts out again keeps the times too.
+            if ($old && ReplayAnalyses::writeFacts($id)) {
+                $this->line($id.' (facts worked out again)');
+
+                continue;
+            }
+            if ($old) {
+                $this->error("{$id}: the analysis log does not read, so it has no milestone times");
+                $failed++;
+            }
+            MilestoneTimes::refresh($id);
+            $this->line($id);
         }
         $this->line(($dry ? 'Would do ' : 'Did ').$ids->count().($ids->count() === 1 ? ' replay.' : ' replays.'));
         if ($dry) {

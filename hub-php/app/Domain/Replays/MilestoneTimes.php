@@ -37,18 +37,28 @@ final class MilestoneTimes
     {
         DB::transaction(function () use ($gameId) {
             $replay = DB::table('replay')->where('game_id', $gameId)->lockForUpdate()->first();
-            $had = DB::table('replay_unit_first')->where('game_id', $gameId)->delete();
             $firsts = $replay !== null && $replay->state === 'listed' ? (ReplayPage::facts($gameId)['firsts'] ?? null) : null;
             $rows = [];
             foreach (is_array($firsts) ? $firsts : [] as $team) {
                 foreach ($team['units'] as [$name, $seconds]) {
-                    $rows[] = ['game_id' => $gameId, 'team' => (int) $team['team'], 'unit_name' => (string) $name, 'seconds' => (int) $seconds];
+                    $rows[(int) $team['team']."\0".$name] = ['game_id' => $gameId, 'team' => (int) $team['team'], 'unit_name' => (string) $name, 'seconds' => (int) $seconds];
                 }
             }
-            foreach (array_chunk($rows, 500) as $chunk) {
+            $old = [];
+            foreach (DB::table('replay_unit_first')->where('game_id', $gameId)->get() as $row) {
+                $old[$row->team."\0".$row->unit_name] = ['game_id' => $gameId, 'team' => (int) $row->team, 'unit_name' => (string) $row->unit_name, 'seconds' => (int) $row->seconds];
+            }
+            ksort($rows);
+            ksort($old);
+            // Unchanged, so the figures' time stays as it was.
+            if ($rows === $old) {
+                return;
+            }
+            DB::table('replay_unit_first')->where('game_id', $gameId)->delete();
+            foreach (array_chunk(array_values($rows), 500) as $chunk) {
                 DB::table('replay_unit_first')->insert($chunk);
             }
-            if (($had > 0 || $rows !== []) && $replay?->map !== null) {
+            if ($replay?->map !== null) {
                 Figures::stamp(self::KIND, (string) $replay->map);
             }
         });
@@ -56,32 +66,48 @@ final class MilestoneTimes
 
     /**
      * Each team's milestone times in these replays, for pages that show one
-     * replay or one player. A replay is left out when it has no times kept. A
-     * milestone the team never reached is left out of its times.
+     * replay or one player. Only listed replays whose kept analysis has
+     * first finishes are in it. A team that reached no milestone, and a
+     * milestone a team never reached, are left out of `teams`.
      *
      * @param  list<string>  $gameIds
-     * @return array<string, array{milestones: list<array{key: string, label: string, units: list<string>}>, teams: array<int, array<string, int>>}>
+     * @return array<string, array{game: ?string, milestones: list<array{key: string, label: string, units: list<string>}>, teams: array<int, array<string, int>>}>
      */
     public static function teams(array $gameIds): array
     {
         if ($gameIds === []) {
             return [];
         }
-        $firsts = [];
-        foreach (DB::table('replay_unit_first')->whereIn('game_id', $gameIds)->get() as $row) {
-            $firsts[$row->game_id][(int) $row->team][$row->unit_name] = (int) $row->seconds;
-        }
-        $replays = DB::table('replay')->whereIn('game_id', array_keys($firsts))->get(['game_id', 'game', 'game_version']);
+        $replays = DB::table('replay as r')->join('replay_analysis as a', 'a.game_id', '=', 'r.game_id')
+            ->whereIn('r.game_id', $gameIds)->where('r.state', 'listed')
+            ->where('a.facts->v', AnalysisFacts::VERSION)->whereNotNull('a.facts->firsts')
+            ->get(['r.game_id', 'r.game', 'r.game_version']);
         $out = [];
         $known = [];
+        $names = [];
         foreach ($replays as $replay) {
             // Many replays share a release, and reading its milestones reads its whole catalogue.
             $milestones = $known[$replay->game."\0".$replay->game_version] ??= self::milestones($replay->game, $replay->game_version);
-            $teams = [];
-            foreach ($firsts[$replay->game_id] as $team => $units) {
-                $teams[$team] = self::reached($milestones, $units);
+            foreach ($milestones as $milestone) {
+                $names += array_flip($milestone['units']);
             }
-            $out[$replay->game_id] = ['milestones' => $milestones, 'teams' => $teams];
+            $out[$replay->game_id] = ['game' => $replay->game, 'milestones' => $milestones, 'teams' => []];
+        }
+        if ($names === []) {
+            return $out;
+        }
+
+        $firsts = [];
+        // Only the units some milestone needs, not every unit each team finished.
+        foreach (array_chunk(array_map('strval', array_keys($names)), 500) as $chunk) {
+            foreach (DB::table('replay_unit_first')->whereIn('game_id', array_map('strval', array_keys($out)))->whereIn('unit_name', $chunk)->get() as $row) {
+                $firsts[$row->game_id][(int) $row->team][$row->unit_name] = (int) $row->seconds;
+            }
+        }
+        foreach ($firsts as $gameId => $teams) {
+            foreach ($teams as $team => $units) {
+                $out[$gameId]['teams'][$team] = self::reached($out[$gameId]['milestones'], $units);
+            }
         }
 
         return $out;
@@ -154,11 +180,13 @@ final class MilestoneTimes
                 continue;
             }
             foreach ($replay['milestones'] as $milestone) {
-                $rows[$milestone['key']] ??= ['key' => $milestone['key'], 'label' => $milestone['label'], 'teams' => 0, 'times' => []];
-                $rows[$milestone['key']]['teams']++;
+                // An owner's milestone belongs to one game, so two games picking one unit name stay apart.
+                $row = str_starts_with($milestone['key'], Milestones::UNIT_KEY) ? $milestone['key']."\0".$replay['game'] : $milestone['key'];
+                $rows[$row] ??= ['key' => $milestone['key'], 'label' => $milestone['label'], 'teams' => 0, 'times' => []];
+                $rows[$row]['teams']++;
                 $time = $replay['teams'][$team['team']][$milestone['key']] ?? null;
                 if ($time !== null) {
-                    $rows[$milestone['key']]['times'][] = $time;
+                    $rows[$row]['times'][] = $time;
                 }
             }
         }

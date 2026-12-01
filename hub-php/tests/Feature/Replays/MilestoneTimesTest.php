@@ -214,6 +214,70 @@ class MilestoneTimesTest extends ModerationTestCase
         $this->assertSame('24 | 24-24 | 1 of 1', $this->rows(['faction' => 'Rebels'])['First factory']);
     }
 
+    /**
+     * The second match analysed too: its human team picked Rebels, plays in a
+     * 2 v 1 and first finished the factory at 0:40.
+     */
+    private function secondAnalysed(): void
+    {
+        $this->second();
+        DB::table('replay_analysis')->insert(['game_id' => self::SECOND] + (array) DB::table('replay_analysis')->where('game_id', self::SF)->first());
+        MilestoneTimes::refresh(self::SECOND);
+        DB::table('replay_unit_first')->where('game_id', self::SECOND)->where('unit_name', 'unit48')->update(['seconds' => 40]);
+        DB::table('replay_player')->where('game_id', self::SECOND)->where('kind', 'player')->update(['faction' => 'Rebels']);
+        DB::table('replay_player')->insert(['game_id' => self::SECOND, 'kind' => 'ai', 'number' => 99, 'name' => 'Extra AI', 'team' => 1, 'ally_team' => 1]);
+    }
+
+    public function test_times_from_two_teams_are_added_up_and_narrowed(): void
+    {
+        $this->listed();
+        $this->catalogue();
+        $this->analyse();
+        $this->secondAnalysed();
+
+        $this->assertSame('32 | 28-36 | 2 of 2', $this->rows()['First factory']);
+        $this->assertSame('none | 0 of 2', $this->rows()['First transport']);
+        $this->assertSame('24 | 24-24 | 1 of 1', $this->rows(['faction' => 'unknown'])['First factory']);
+        $this->assertSame('40 | 40-40 | 1 of 1', $this->rows(['faction' => 'Rebels'])['First factory']);
+        $this->assertSame('24 | 24-24 | 1 of 1', $this->rows(['size' => '1 v 1'])['First factory']);
+        $this->assertSame('40 | 40-40 | 1 of 1', $this->rows(['size' => '2 v 1'])['First factory']);
+        $page = MilestoneTimes::page('Tumult', ['width_elmos' => 7168, 'height_elmos' => 7168], ['size' => '2 v 1']);
+        $this->assertSame([1, 1], [$page['listed'], $page['analysed']]);
+    }
+
+    public function test_an_analysed_team_that_finished_nothing_named_still_counts(): void
+    {
+        $this->listed();
+        $this->catalogue();
+        $this->analyse();
+        $this->secondAnalysed();
+        DB::table('replay_unit_first')->where('game_id', self::SECOND)->delete();
+
+        $this->assertSame('24 | 24-24 | 1 of 2', $this->rows()['First factory']);
+        $this->assertSame(2, MilestoneTimes::page('Tumult', ['width_elmos' => 7168, 'height_elmos' => 7168], [])['analysed']);
+    }
+
+    public function test_a_replay_is_timed_against_its_own_release(): void
+    {
+        $this->listed();
+        $this->catalogue();
+        $this->analyse();
+        $version = (string) DB::table('replay')->where('game_id', self::SF)->value('game_version');
+        // The release was reported in full, without the unit that is a factory today.
+        DB::table('game_version')->insert(['id' => 50, 'game_id' => self::CATALOGUE_GAME, 'version' => $version, 'first_seen_at' => '2026-10-01 10:00:00.000000', 'last_seen_at' => '2026-10-01 10:00:00.000000', 'reported_in_full' => true]);
+        foreach (DB::table('game_unit')->where('game_id', self::CATALOGUE_GAME)->where('unit_name', '!=', 'unit48')->get() as $i => $unit) {
+            DB::table('game_unit_revision')->insert([
+                'id' => 500 + $i, 'unit_id' => $unit->id, 'version' => $version, 'full_name' => null, 'faction_key' => null,
+                'build_options' => $unit->build_options, 'stats' => $unit->stats, 'facts_digest' => 'r'.$i,
+                'recorded_at' => '2026-10-01 10:00:00.000000', 'morph_targets' => '[]',
+            ]);
+        }
+
+        $rows = $this->rows();
+        $this->assertArrayNotHasKey('First factory', $rows);
+        $this->assertSame('36 | 36-36 | 1 of 1', $rows['First constructor']);
+    }
+
     public function test_the_middle_and_middle_half_of_times(): void
     {
         $this->assertNull(MilestoneTimes::spread([]));
@@ -247,5 +311,11 @@ class MilestoneTimesTest extends ModerationTestCase
         $this->artisan('replays:milestone-times')->expectsOutput(self::SF.' (facts worked out again)')->assertOk();
         $this->assertSame(24, (int) DB::table('replay_unit_first')->where('unit_name', 'unit48')->value('seconds'));
         $this->assertArrayHasKey('firsts', json_decode(DB::table('replay_analysis')->value('facts'), true));
+
+        // A second run finds nothing changed, so the figures keep their time.
+        $before = DB::table('replay_figures_time')->where('kind', MilestoneTimes::KIND)->value('worked_out_at');
+        $this->travel(1)->hours();
+        $this->artisan('replays:milestone-times')->expectsOutput(self::SF)->assertOk();
+        $this->assertSame($before, DB::table('replay_figures_time')->where('kind', MilestoneTimes::KIND)->value('worked_out_at'));
     }
 }
