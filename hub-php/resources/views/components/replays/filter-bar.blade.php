@@ -3,7 +3,7 @@
     it works with scripting off. The page is not in the form, because a filter
     change starts at page one.
 --}}
-@props(['filters', 'options', 'player'])
+@props(['filters', 'options', 'player', 'playerHidden' => false])
 @use('App\Domain\Replays\Players')
 @use('App\Domain\Replays\ReplayList')
 @use('App\Support\Ui')
@@ -44,7 +44,9 @@
             <input type="hidden" name="server" value="{{ $filters['server'] }}">
             <input type="hidden" name="account" value="{{ $filters['account'] }}">
             <p class="min-w-0 break-words text-neutral-300">
-                @if ($player === null)
+                @if ($playerHidden)
+                    This player hid their page, so their replays are not listed by account. Their names still show in each replay.
+                @elseif ($player === null)
                     No shared replay has this player: account {{ $filters['account'] }} on the lobby server "{{ $filters['server'] }}".
                 @else
                     Replays of <a class="{{ Ui::LINK }} inline-block py-1 font-medium" href="{{ Players::href($player->slug, (int) $player->account_id) }}">{{ $player->name }}</a> on {{ $player->label }}, under every name they have used.

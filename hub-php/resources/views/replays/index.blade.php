@@ -16,7 +16,7 @@
             <p class="mt-1 text-sm">To analyse them yourself, <a class="{{ App\Support\Ui::LINK }}" href="/replays/data">download the replay data</a>.</p>
         </x-ui.page-header>
 
-        <x-replays.filter-bar :filters="$filters" :options="$options" :player="$player" />
+        <x-replays.filter-bar :filters="$filters" :options="$options" :player="$player" :player-hidden="$playerHidden" />
 
         @if ($replays === [])
             {{-- Past the last page is told apart from no match: paging one step past the end is routine. --}}
