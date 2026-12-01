@@ -26,7 +26,7 @@ final class HubCache
     /** The Next app's `cacheLife("weeks")`. */
     public const WEEKS = 604800;
 
-    /** How long a popular map listing is held. Downloads never invalidate it, so this is how stale its order can be. */
+    /** How long a map listing that counts downloads or replays is held. Neither invalidates it, so this is how stale it can be. */
     public const DOWNLOAD_COUNTS = 600;
 
     public const ITEMS = 'items';

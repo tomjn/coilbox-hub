@@ -55,7 +55,7 @@ class PageLogicTest extends TestCase
     public function test_filters_come_out_of_the_query_string(): void
     {
         $this->assertSame([
-            'q' => 'comet', 'tag' => ['water map'], 'author' => '[BAR]Beherith', 'size' => 'medium', 'players' => 8, 'play' => [], 'featured' => false, 'sort' => 'players', 'page' => 3,
+            'q' => 'comet', 'tag' => ['water map'], 'author' => '[BAR]Beherith', 'size' => 'medium', 'players' => 8, 'play' => [], 'played' => null, 'featured' => false, 'sort' => 'players', 'page' => 3,
         ], Listing::parseFilters(['q' => 'comet', 'tag' => 'Water Map', 'author' => '[BAR]Beherith', 'size' => 'medium', 'players' => '8', 'sort' => 'players', 'page' => '3']));
     }
 
@@ -102,7 +102,7 @@ class PageLogicTest extends TestCase
         $this->assertTrue(Listing::isFiltered(Listing::parseFilters(['players' => '2'])));
         $this->assertTrue(Listing::isFiltered(Listing::parseFilters(['q' => 'comet'])));
 
-        $href = Listing::filterHref(['q' => 'dsd', 'tag' => ['water'], 'author' => 'beherith', 'size' => 'small', 'players' => 8, 'play' => ['team'], 'featured' => true, 'sort' => 'added', 'page' => 3], ['page' => 3]);
+        $href = Listing::filterHref(['q' => 'dsd', 'tag' => ['water'], 'author' => 'beherith', 'size' => 'small', 'players' => 8, 'play' => ['team'], 'played' => 'ffa', 'featured' => true, 'sort' => 'added', 'page' => 3], ['page' => 3]);
         parse_str(parse_url($href, PHP_URL_QUERY), $keys);
         $this->assertSame(Listing::FILTER_KEYS, array_keys($keys));
 

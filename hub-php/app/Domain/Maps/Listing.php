@@ -5,6 +5,7 @@ namespace App\Domain\Maps;
 use App\Domain\Assets\AssetResolver;
 use App\Domain\Downloads\Downloads;
 use App\Domain\Gallery\GalleryQuery;
+use App\Domain\Replays\MapTotals;
 use App\Supabase\Client;
 use App\Supabase\Query;
 use App\Supabase\Supabase;
@@ -22,7 +23,8 @@ use Illuminate\Database\QueryException;
  * dropped rather than refused, so a stale bookmark still works.
  *
  * Filters are an array with `q`, `tag` (a list), `author`, `size`, `players`,
- * `play` (a list of play types), `featured`, `sort` and `page`.
+ * `play` (a list of play types), `played` (the team size most played in shared
+ * replays), `featured`, `sort` and `page`.
  */
 final class Listing
 {
@@ -37,13 +39,13 @@ final class Listing
     /** The three size bands, which are derived tags rather than a column. */
     public const SIZES = ['small', 'medium', 'large'];
 
-    public const SORTS = ['name', 'size', 'players', 'added', 'uploaded', 'popular-month', 'popular-6-months'];
+    public const SORTS = ['name', 'size', 'players', 'added', 'uploaded', 'popular-month', 'popular-6-months', 'played-month', 'played-6-months'];
 
     /** The play types a map can be marked with, the values of `play_types` on the view. */
     public const PLAY_TYPES = ['1v1', 'team'];
 
     /** The query keys that make a listing filtered, `MAP_FILTER_KEYS` in `lib/filterKeys.ts`. */
-    public const FILTER_KEYS = ['q', 'tag', 'author', 'size', 'players', 'play', 'featured', 'sort', 'page'];
+    public const FILTER_KEYS = ['q', 'tag', 'author', 'size', 'players', 'play', 'played', 'featured', 'sort', 'page'];
 
     /**
      * Most downloaded first, because name order opened on maps whose names
@@ -64,6 +66,9 @@ final class Listing
     /** The popular sorts and the days each counts. The counts live in MariaDB, so these are sorted here. */
     private const POPULAR_DAYS = ['popular-month' => 30, 'popular-6-months' => 182];
 
+    /** The sorts by matches in shared replays and the days each counts, as the popular sorts do. */
+    private const PLAYED_DAYS = ['played-month' => 30, 'played-6-months' => 182];
+
     /** The most rows PostgREST returns for one request, `max_rows` in `supabase/config.toml`. */
     private const MAX_ROWS = 1000;
 
@@ -77,7 +82,7 @@ final class Listing
      * becomes null and is not applied, so a shared link never breaks.
      *
      * @param  array<string, string|list<string>>  $params
-     * @return array{q: string|null, tag: list<string>, author: string|null, size: string|null, players: int|null, play: list<string>, featured: bool, sort: string, page: int}
+     * @return array{q: string|null, tag: list<string>, author: string|null, size: string|null, players: int|null, play: list<string>, played: string|null, featured: bool, sort: string, page: int}
      */
     public static function parseFilters(array $params): array
     {
@@ -86,6 +91,7 @@ final class Listing
         $tags = array_values(array_unique(array_map(mb_strtolower(...), self::many($params['tag'] ?? null))));
         $sizeParam = self::one($params['size'] ?? null);
         $size = self::isSize($sizeParam) ? $sizeParam : null;
+        $played = self::one($params['played'] ?? null);
         // `tag=small` from a card's chip is the size filter, so the form shows it in the Size box.
         if ($size === null) {
             foreach ($tags as $index => $tag) {
@@ -104,6 +110,7 @@ final class Listing
             'size' => $size,
             'players' => self::counted(self::one($params['players'] ?? null)),
             'play' => array_values(array_unique(array_filter(self::many($params['play'] ?? null), fn (string $type) => in_array($type, self::PLAY_TYPES, true)))),
+            'played' => in_array($played, MapTotals::BANDS, true) ? $played : null,
             'featured' => self::one($params['featured'] ?? null) === '1',
             'sort' => $sort !== null && in_array($sort, self::SORTS, true) ? $sort : self::DEFAULT_SORT,
             'page' => GalleryQuery::parsePage(self::one($params['page'] ?? null), self::PAGE_SIZE) ?? 1,
@@ -228,7 +235,7 @@ final class Listing
     public static function isFiltered(array $filters): bool
     {
         return (bool) ($filters['q'] || $filters['tag'] || $filters['author'] || $filters['size'] || $filters['players'] !== null
-            || $filters['play'] || $filters['featured'] || $filters['sort'] === 'uploaded');
+            || $filters['play'] || $filters['played'] || $filters['featured'] || $filters['sort'] === 'uploaded');
     }
 
     /** Whether this is the unfiltered first page in the default order, the page that shows the sections. @param array<string, mixed> $filters */
@@ -315,10 +322,11 @@ final class Listing
     {
         try {
             // A failed read throws out of the loader, so an error answer is never cached.
-            // Pings never clear the MAPS tag, so the popular sorts expire on the count timer.
-            $lifetime = in_array($filters['sort'], ['popular-month', 'popular-6-months'], true) ? HubCache::DOWNLOAD_COUNTS : HubCache::WEEKS;
+            // Downloads and replays never clear the MAPS tag, so a listing that counts them expires on the count timer.
+            $counted = isset(self::POPULAR_DAYS[$filters['sort']]) || isset(self::PLAYED_DAYS[$filters['sort']]) || $filters['played'] !== null;
+            $lifetime = $counted ? HubCache::DOWNLOAD_COUNTS : HubCache::WEEKS;
 
-            return HubCache::remember(self::cacheKey('page:'.json_encode($filters)), [HubCache::MAPS, HubCache::ASSETS], $lifetime, function () use ($filters) {
+            return HubCache::remember(self::cacheKey('page:'.json_encode($filters)), [HubCache::MAPS, HubCache::ASSETS], $lifetime, function () use ($filters, $counted) {
                 $supabase = Supabase::anon();
                 $authorKey = self::resolveAuthorKey($supabase, $filters['author']);
 
@@ -331,8 +339,8 @@ final class Listing
                     throw new SupabaseException('The licence gate could not be read.');
                 }
 
-                if (isset(self::POPULAR_DAYS[$filters['sort']])) {
-                    $page = self::popularPage($supabase, $filters, $authorKey, $rule);
+                if ($counted) {
+                    $page = self::countedPage($supabase, $filters, $authorKey, $rule);
 
                     return ['maps' => $page['maps'], 'count' => $page['count'], 'error' => null, 'pictures' => self::pictures($supabase, $page['maps'])];
                 }
@@ -361,10 +369,11 @@ final class Listing
     }
 
     /**
-     * One page in a popular order. Postgres cannot join the MariaDB counts, so
-     * this reads the id of every map the filters keep, in name order, sorts
-     * them by downloads here, then reads the page's cards by id. Ties keep the
-     * name order, so paging never shows one map twice or skips one.
+     * One page of a listing that depends on download or replay counts. The
+     * catalog cannot join the MariaDB counts, so this reads the id and name of
+     * every map the filters keep, in the reader's order or else name order,
+     * filters and sorts them here, then reads the page's cards by id. Ties keep
+     * the name order, so paging never shows one map twice or skips one.
      *
      * @param  array<string, mixed>  $filters
      * @param  array<string, mixed>  $rule
@@ -372,28 +381,36 @@ final class Listing
      *
      * @throws SupabaseException when either database cannot be read
      */
-    private static function popularPage(Client $supabase, array $filters, ?string $authorKey, array $rule): array
+    private static function countedPage(Client $supabase, array $filters, ?string $authorKey, array $rule): array
     {
-        $ids = [];
+        $sort = $filters['sort'];
+        $found = [];
         do {
-            $chunk = Lookup::applyListingRule(self::applyFilters($supabase->from('map_browse')->select('id', 'exact'), $filters, $authorKey), $rule)
-                ->order('map_name', true)
-                ->range(count($ids), count($ids) + self::MAX_ROWS - 1)
+            $query = Lookup::applyListingRule(self::applyFilters($supabase->from('map_browse')->select('id,map_name', 'exact'), $filters, $authorKey), $rule);
+            $chunk = (isset(self::SORT_COLUMNS[$sort]) ? self::applyOrder($query, $sort) : $query->order('map_name', true))
+                ->range(count($found), count($found) + self::MAX_ROWS - 1)
                 ->getWithCount();
-            array_push($ids, ...array_map(fn (array $row) => (string) $row['id'], $chunk['rows']));
-        } while ($chunk['rows'] !== [] && count($ids) < ($chunk['count'] ?? 0));
+            array_push($found, ...$chunk['rows']);
+        } while ($chunk['rows'] !== [] && count($found) < ($chunk['count'] ?? 0));
 
-        try {
-            $downloads = Downloads::ranking('map', self::POPULAR_DAYS[$filters['sort']]);
-        } catch (QueryException $e) {
-            report($e);
-
-            throw new SupabaseException('The download counts could not be read.');
-        }
         // usort is stable, so maps with equal counts stay in name order.
-        usort($ids, fn (string $a, string $b) => ($downloads[$b] ?? 0) <=> ($downloads[$a] ?? 0));
+        if (isset(self::POPULAR_DAYS[$sort])) {
+            $downloads = self::counts('download', fn () => Downloads::ranking('map', self::POPULAR_DAYS[$sort]));
+        }
+        if (isset(self::PLAYED_DAYS[$sort]) || $filters['played'] !== null) {
+            // The window only matters to the played sorts. The team size counts every match.
+            $played = self::counts('replay', fn () => MapTotals::played(self::PLAYED_DAYS[$sort] ?? 0));
+        }
+        if ($filters['played'] !== null) {
+            $found = array_values(array_filter($found, fn (array $map) => ($played[$map['map_name']]['band'] ?? null) === $filters['played']));
+        }
+        if (isset(self::POPULAR_DAYS[$sort])) {
+            usort($found, fn (array $a, array $b) => ($downloads[$b['id']] ?? 0) <=> ($downloads[$a['id']] ?? 0));
+        } elseif (isset(self::PLAYED_DAYS[$sort])) {
+            usort($found, fn (array $a, array $b) => ($played[$b['map_name']]['recent'] ?? 0) <=> ($played[$a['map_name']]['recent'] ?? 0));
+        }
 
-        $pageIds = array_slice($ids, ($filters['page'] - 1) * self::PAGE_SIZE, self::PAGE_SIZE);
+        $pageIds = array_column(array_slice($found, ($filters['page'] - 1) * self::PAGE_SIZE, self::PAGE_SIZE), 'id');
         $byId = [];
         if ($pageIds !== []) {
             foreach ($supabase->from('map_browse')->select(self::SUMMARY_COLUMNS)->in('id', $pageIds)->get() as $map) {
@@ -407,7 +424,26 @@ final class Listing
             }
         }
 
-        return ['maps' => $maps, 'count' => count($ids)];
+        return ['maps' => $maps, 'count' => count($found)];
+    }
+
+    /**
+     * Counts read from MariaDB, failing the way a catalog read does.
+     *
+     * @param  callable(): array<string, mixed>  $read
+     * @return array<string, mixed>
+     *
+     * @throws SupabaseException
+     */
+    private static function counts(string $what, callable $read): array
+    {
+        try {
+            return $read();
+        } catch (QueryException $e) {
+            report($e);
+
+            throw new SupabaseException('The '.$what.' counts could not be read.');
+        }
     }
 
     /**

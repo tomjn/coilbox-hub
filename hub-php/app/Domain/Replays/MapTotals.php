@@ -19,6 +19,12 @@ final class MapTotals
     /** The heat layers, in the map card's order. */
     private const LAYERS = ['orders', 'deaths', 'damage'];
 
+    /** The team size bands the maps list filters by. */
+    public const BANDS = ['1v1', 'small', 'large', 'ffa'];
+
+    /** The most seats on the largest side of a small team match, where BAR's autohosts draw the line. */
+    private const SMALL_TEAM_SEATS = 5;
+
     /**
      * Makes the totals hold what this replay says now: adds a newly listed
      * one, swaps its share when its facts change, and takes it out once it is
@@ -138,14 +144,71 @@ final class MapTotals
      */
     public static function mostPlayed(array $sizes): ?string
     {
-        if ($sizes === [] || $sizes[0]['replays'] === ($sizes[1]['replays'] ?? 0)) {
+        $leader = self::leader($sizes);
+        if ($leader === null) {
             return null;
         }
         $of = array_sum(array_column($sizes, 'replays'));
         $top = $sizes[0]['replays'];
 
-        return ($top * 2 > $of ? 'Mostly ' : 'Most often ').GameTotals::sizeLabel($sizes[0]['size'])
+        return ($top * 2 > $of ? 'Mostly ' : 'Most often ').GameTotals::sizeLabel($leader)
             .': '.(int) round($top * 100 / $of).'% of '.Figures::replays($of);
+    }
+
+    /**
+     * The size played more than any other, or null when none is ahead.
+     *
+     * @param  list<array{size: string, replays: int}>  $sizes  the most played first
+     */
+    private static function leader(array $sizes): ?string
+    {
+        return $sizes === [] || $sizes[0]['replays'] === ($sizes[1]['replays'] ?? 0) ? null : $sizes[0]['size'];
+    }
+
+    /**
+     * How each map with listed replays is played, for the maps list: its
+     * matches that started in the last `$days` days, and the team size band
+     * played most over all of them, null when none is ahead.
+     *
+     * @return array<string, array{recent: int, band: ?string}> by map name
+     *
+     * @throws QueryException when MariaDB cannot be read
+     */
+    public static function played(int $days): array
+    {
+        $rows = DB::table('replay_map_share as s')->join('replay as r', 'r.game_id', '=', 's.game_id')
+            ->where('r.state', 'listed')
+            ->groupBy('s.map', 's.sides', 's.largest_side')
+            ->select('s.map', 's.sides', 's.largest_side')
+            ->selectRaw('count(*) as matches, sum(case when r.started_at >= ? then 1 else 0 end) as recent', [now('UTC')->subDays($days)->format('Y-m-d H:i:s')])
+            ->get();
+
+        $maps = [];
+        foreach ($rows as $row) {
+            $maps[$row->map] ??= ['recent' => 0, 'sum' => []];
+            $maps[$row->map]['recent'] += (int) $row->recent;
+            // A match with nobody on a side says nothing about team sizes.
+            if ($row->sides !== null) {
+                $band = self::band((int) $row->sides, (int) $row->largest_side);
+                GameTotals::add($maps[$row->map]['sum'], ['sizes' => [$band => [(int) $row->matches]]], 1);
+            }
+        }
+
+        return array_map(fn (array $map) => ['recent' => $map['recent'], 'band' => self::leader(GameTotals::sizes($map['sum']))], $maps);
+    }
+
+    /**
+     * The band of a match, by the formats the replay list filters on. A match
+     * with one side is in none, but still counts against the others.
+     */
+    private static function band(int $sides, int $largest): string
+    {
+        return match (true) {
+            $sides < 2 => 'one side',
+            $largest === 1 => $sides === 2 ? '1v1' : 'ffa',
+            $largest <= self::SMALL_TEAM_SEATS => 'small',
+            default => 'large',
+        };
     }
 
     /**
