@@ -7,6 +7,7 @@ use App\Domain\Replays\Lua\BarAwards;
 use App\Domain\Replays\Lua\LuaDecoders;
 use App\Supabase\Local\Values;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -29,6 +30,12 @@ final class GameTotals
     private const UNITS_SHOWN = 10;
 
     private const OPENINGS_SHOWN = 5;
+
+    /** How many maps the page lists (#802). */
+    private const MAPS_SHOWN = 10;
+
+    /** How far back "the last 30 days" of maps goes. */
+    public const MAPS_DAYS = 30;
 
     /**
      * Makes the totals hold what this replay says now: adds a newly listed
@@ -69,11 +76,12 @@ final class GameTotals
     /**
      * What the game's page shows, or null when no listed replay is of the
      * game. `$version` narrows it to one version, and a version with no replays
-     * shows every version. Each figure comes with the replays behind it.
+     * shows every version. `$lately` narrows the maps alone to matches of the
+     * last {@see MAPS_DAYS} days. Each figure comes with the replays behind it.
      *
      * @return array<string, mixed>|null
      */
-    public static function page(string $game, ?string $version = null): ?array
+    public static function page(string $game, ?string $version = null, bool $lately = false): ?array
     {
         try {
             $rows = DB::table('replay_game_total')->where('game', $game)->get();
@@ -118,13 +126,6 @@ final class GameTotals
 
         $lengths = $sum['lengths'] ?? [];
         ksort($lengths);
-
-        $factions = [];
-        foreach ($sum['factions'] ?? [] as $key => [$decided, $won, $undecided, $replays]) {
-            $factions[] = ['name' => $faction((string) $key), 'decided' => $decided, 'won' => $won, 'undecided' => $undecided, 'replays' => $replays];
-        }
-        // By how much there is to go on, so one lucky match never tops the list.
-        usort($factions, fn ($a, $b) => [$b['decided'], $b['replays'], $a['name']] <=> [$a['decided'], $a['replays'], $b['name']]);
 
         $pairs = [];
         foreach ($sum['pairs'] ?? [] as $key => [$played, $first, $second, $undecided]) {
@@ -171,12 +172,6 @@ final class GameTotals
             }
         }
 
-        $sizes = [];
-        foreach ($sum['sizes'] ?? [] as $size => [$replays]) {
-            $sizes[] = ['size' => (string) $size, 'replays' => $replays];
-        }
-        usort($sizes, fn ($a, $b) => [$b['replays'], $a['size']] <=> [$a['replays'], $b['size']]);
-
         return [
             'versions' => $versions,
             'version' => $selected,
@@ -185,10 +180,11 @@ final class GameTotals
             'median' => self::median($lengths, $matches),
             'shortest' => (int) array_key_first($lengths),
             'longest' => (int) array_key_last($lengths),
-            'sizes' => $sizes,
-            'factions' => $factions,
+            'maps' => self::maps($game, $selected, $lately),
+            'sizes' => self::sizes($sum),
+            'factions' => self::factions($sum, $faction),
             'factions_from' => $from('factions'),
-            'unknown' => ['players' => $sum['unknown']['players'][0] ?? 0, 'replays' => $sum['unknown']['players'][1] ?? 0],
+            'unknown' => self::unknown($sum),
             'pairs' => $pairs,
             'pairs_from' => $from('pairs'),
             'orders' => $units('orders'),
@@ -207,6 +203,149 @@ final class GameTotals
             'records_awards' => collect(LuaDecoders::for($game.' '))->contains(fn ($d) => $d instanceof BarAwards),
             'worked_out_at' => Figures::workedOut('game', $game, $selected),
         ];
+    }
+
+    /**
+     * The maps the game's listed replays were played on, the most played first,
+     * each with its team sizes. `replays` is how many replays name a map, and
+     * `count` how many maps they name, listed or not. Counted from the map
+     * shares, because the game's totals keep no map or date.
+     *
+     * @return array{month: bool, replays: int, count: int, rows: list<array{map: string, matches: int, sizes: list<array{size: string, replays: int}>}>}
+     */
+    private static function maps(string $game, ?string $version, bool $lately): array
+    {
+        $shares = DB::table('replay_map_share as s')->join('replay as r', 'r.game_id', '=', 's.game_id')
+            ->where('r.state', 'listed')->where('r.game', $game)
+            ->when($version !== null, fn ($q) => $q->where('r.game_version', $version))
+            ->when($lately, fn ($q) => $q->where('r.started_at', '>=', now('UTC')->subDays(self::MAPS_DAYS)->format('Y-m-d H:i:s')))
+            ->select('s.map', 's.figures')->cursor();
+        $maps = [];
+        foreach ($shares as $share) {
+            $maps[$share->map] ??= ['map' => (string) $share->map, 'matches' => 0, 'sum' => []];
+            $maps[$share->map]['matches']++;
+            self::add($maps[$share->map]['sum'], json_decode((string) $share->figures, true) ?: [], 1);
+        }
+        usort($maps, fn ($a, $b) => [$b['matches'], $a['map']] <=> [$a['matches'], $b['map']]);
+
+        return [
+            'month' => $lately,
+            'replays' => array_sum(array_column($maps, 'matches')),
+            'count' => count($maps),
+            'rows' => array_map(
+                fn ($m) => ['map' => $m['map'], 'matches' => $m['matches'], 'sizes' => self::sizes($m['sum'])],
+                array_slice($maps, 0, self::MAPS_SHOWN),
+            ),
+        ];
+    }
+
+    /**
+     * The team sizes in a total, the most played first.
+     *
+     * @param  array<string, array<int|string, list<int>>>  $sum
+     * @return list<array{size: string, replays: int}>
+     */
+    public static function sizes(array $sum): array
+    {
+        $sizes = [];
+        foreach ($sum['sizes'] ?? [] as $size => [$replays]) {
+            $sizes[] = ['size' => (string) $size, 'replays' => $replays];
+        }
+        usort($sizes, fn ($a, $b) => [$b['replays'], $a['size']] <=> [$a['replays'], $b['size']]);
+
+        return $sizes;
+    }
+
+    /** A team size in words. A size with no "v" had everybody on one side. */
+    public static function sizeLabel(string $size): string
+    {
+        return str_contains($size, ' v ') ? $size : ($size === '1' ? '1 player alone' : $size.' players on one side');
+    }
+
+    /**
+     * Each known faction in a total and how its players did.
+     *
+     * @param  array<string, array<int|string, list<int>>>  $sum
+     * @param  callable(string): string  $name  what to call a faction
+     * @return list<array{name: string, decided: int, won: int, undecided: int, replays: int}>
+     */
+    public static function factions(array $sum, callable $name): array
+    {
+        $factions = [];
+        foreach ($sum['factions'] ?? [] as $key => [$decided, $won, $undecided, $replays]) {
+            $factions[] = ['name' => $name((string) $key), 'decided' => $decided, 'won' => $won, 'undecided' => $undecided, 'replays' => $replays];
+        }
+        // By how much there is to go on, so one lucky match never tops the list.
+        usort($factions, fn ($a, $b) => [$b['decided'], $b['replays'], $a['name']] <=> [$a['decided'], $a['replays'], $b['name']]);
+
+        return $factions;
+    }
+
+    /** The players of no known faction in a total. @return array{players: int, replays: int} */
+    public static function unknown(array $sum): array
+    {
+        return ['players' => $sum['unknown']['players'][0] ?? 0, 'replays' => $sum['unknown']['players'][1] ?? 0];
+    }
+
+    /**
+     * The seats that played a replay, players first. A random side is no known
+     * faction.
+     */
+    public static function seats(string $gameId): Collection
+    {
+        $seats = DB::table('replay_player')->where('game_id', $gameId)->where('kind', '!=', 'spectator')
+            ->orderByDesc('kind')->orderBy('number')->get(['kind', 'team', 'ally_team', 'faction', 'won']);
+        foreach ($seats as $seat) {
+            // The start script's side when a player left the choice to the game, which does not say what it chose.
+            if ($seat->faction !== null && Factions::isRandomFaction(['key' => $seat->faction, 'name' => $seat->faction])) {
+                $seat->faction = null;
+            }
+        }
+
+        return $seats;
+    }
+
+    /** The seats on each side, the largest side first. @return Collection<int, int> */
+    public static function sides(Collection $seats): Collection
+    {
+        return $seats->whereNotNull('ally_team')->countBy('ally_team')->sortDesc()->values();
+    }
+
+    /**
+     * What one replay's seats add to the team sizes and the factions. AIs count
+     * towards a size, and only human players towards a faction.
+     *
+     * @return array<string, array<int|string, list<int>>>
+     */
+    public static function sideCounts(Collection $seats, bool $decided): array
+    {
+        $out = [];
+        $sides = self::sides($seats);
+        if ($sides->isNotEmpty()) {
+            $out['sizes'][$sides->implode(' v ')] = [1];
+        }
+
+        $unknown = 0;
+        foreach ($seats->where('kind', 'player') as $seat) {
+            if ($seat->faction === null) {
+                $unknown++;
+
+                continue;
+            }
+            // [players in matches somebody won, of those winners, players in matches nobody won, replays]
+            $row = $out['factions'][$seat->faction] ?? [0, 0, 0, 1];
+            $row[$decided ? 0 : 2]++;
+            $row[1] += $seat->won ? 1 : 0;
+            $out['factions'][$seat->faction] = $row;
+        }
+        if ($unknown > 0) {
+            $out['unknown']['players'] = [$unknown, 1];
+        }
+        if (isset($out['factions']) || $unknown > 0) {
+            $out['from']['factions'] = [1];
+        }
+
+        return $out;
     }
 
     /**
@@ -239,40 +378,12 @@ final class GameTotals
      */
     private static function share(object $replay): array
     {
-        $seats = DB::table('replay_player')->where('game_id', $replay->game_id)->where('kind', '!=', 'spectator')
-            ->orderByDesc('kind')->orderBy('number')->get(['kind', 'team', 'ally_team', 'faction', 'won']);
-        foreach ($seats as $seat) {
-            // The start script's side when a player left the choice to the game, which does not say what it chose.
-            if ($seat->faction !== null && Factions::isRandomFaction(['key' => $seat->faction, 'name' => $seat->faction])) {
-                $seat->faction = null;
-            }
-        }
+        $seats = self::seats($replay->game_id);
         $players = $seats->where('kind', 'player');
         $humans = $players->pluck('team')->filter(fn ($t) => $t !== null)->flip();
         $decided = (json_decode((string) $replay->winners, true) ?: []) !== [];
 
-        $out = ['lengths' => [(int) $replay->duration => [1]]];
-        $sides = $seats->whereNotNull('ally_team')->countBy('ally_team')->sortDesc()->values();
-        if ($sides->isNotEmpty()) {
-            $out['sizes'][$sides->implode(' v ')] = [1];
-        }
-
-        $unknown = 0;
-        foreach ($players as $seat) {
-            if ($seat->faction === null) {
-                $unknown++;
-
-                continue;
-            }
-            // [players in matches somebody won, of those winners, players in matches nobody won, replays]
-            $row = $out['factions'][$seat->faction] ?? [0, 0, 0, 1];
-            $row[$decided ? 0 : 2]++;
-            $row[1] += $seat->won ? 1 : 0;
-            $out['factions'][$seat->faction] = $row;
-        }
-        if ($unknown > 0) {
-            $out['unknown']['players'] = [$unknown, 1];
-        }
+        $out = ['lengths' => [(int) $replay->duration => [1]]] + self::sideCounts($seats, $decided);
 
         $pair = self::pair($seats, $decided);
         if ($pair !== null) {
@@ -350,8 +461,7 @@ final class GameTotals
             }
         }
 
-        foreach (['factions' => isset($out['factions']) || $unknown > 0, 'pairs' => $pair !== null, 'orders' => $openings > 0,
-            'analysis' => $analysed, 'awards' => isset($out['awards'])] as $section => $has) {
+        foreach (['pairs' => $pair !== null, 'orders' => $openings > 0, 'analysis' => $analysed, 'awards' => isset($out['awards'])] as $section => $has) {
             if ($has) {
                 $out['from'][$section] = [1];
             }
@@ -395,7 +505,7 @@ final class GameTotals
     }
 
     /** Adds counts to counts, number by number, and drops whatever comes to nothing. */
-    private static function add(array &$total, array $counts, int $sign): void
+    public static function add(array &$total, array $counts, int $sign): void
     {
         foreach ($counts as $section => $keys) {
             foreach ($keys as $key => $numbers) {

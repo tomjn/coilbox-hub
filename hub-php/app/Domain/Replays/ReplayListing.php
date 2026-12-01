@@ -26,6 +26,7 @@ final class ReplayListing
             if ($listed === 1) {
                 MapTotals::refresh($gameId);
                 GameTotals::refresh($gameId);
+                MilestoneTimes::refresh($gameId);
                 Players::refresh($gameId);
             }
             MirrorFunctions::bump($listed);
@@ -53,6 +54,7 @@ final class ReplayListing
             // Takes its share back out of the map and game totals and the players.
             MapTotals::refresh($gameId);
             GameTotals::refresh($gameId);
+            MilestoneTimes::refresh($gameId);
             Players::refresh($gameId);
             self::record($replay->sha256, $gameId, 'replay', $reason, $now);
             // A replay's tracks go with it, including one still on its way.

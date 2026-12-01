@@ -71,6 +71,29 @@ class MapTotalsTest extends ModerationTestCase
         $this->assertTrue(ReplayListing::publish(self::SECOND));
     }
 
+    /**
+     * Another match on the map with its own players: [faction, ally team, won, kind].
+     *
+     * @param  list<array{0: ?string, 1: int, 2: bool, 3?: string}>  $seats
+     * @param  array<string, mixed>  $replay
+     */
+    private function match(string $gameId, array $seats, array $replay = []): void
+    {
+        $first = (array) DB::table('replay')->where('game_id', self::SF)->first();
+        $winners = array_values(array_unique(array_column(array_filter($seats, fn ($s) => $s[2]), 1)));
+        DB::table('replay')->insert($replay + ['game_id' => $gameId, 'state' => 'checking', 'sha256' => hash('sha256', $gameId), 'winners' => json_encode($winners)] + $first);
+        foreach ($seats as $number => $seat) {
+            DB::table('replay_player')->insert(['game_id' => $gameId, 'kind' => $seat[3] ?? 'player', 'number' => $number, 'name' => 'P'.$number,
+                'team' => $number, 'ally_team' => $seat[1], 'faction' => $seat[0], 'won' => $seat[2]]);
+        }
+        $this->assertTrue(ReplayListing::publish($gameId));
+    }
+
+    private function page(): array
+    {
+        return MapTotals::page('tumult', 'Tumult', ['width_elmos' => 7168, 'height_elmos' => 7168], []);
+    }
+
     private function analyse(): string
     {
         $events = file_get_contents(base_path('tests/Fixtures/replays/sf-tumult.events.jsonl'));
@@ -209,6 +232,9 @@ class MapTotalsTest extends ModerationTestCase
         $this->listed();
         $this->second();
         $this->analyse();
+        // The fixture's player made no faction pick.
+        DB::table('replay_player')->where('game_id', self::SF)->where('kind', 'player')->update(['faction' => 'Fed']);
+        MapTotals::refresh(self::SF);
 
         $this->get('/map/tumult')->assertOk()
             ->assertSee('From 2 replays.')
@@ -218,7 +244,6 @@ class MapTotalsTest extends ModerationTestCase
             ->assertSee('Order density (2 replays)')
             ->assertSee('Deaths (1 replay)')
             ->assertSee('Damage dealt (1 replay)')
-            ->assertDontSee('No data')
             ->assertSee('/map/tumult/heat.png?v=', false)
             ->assertSee('from 2 replays')
             ->assertSee('Won 1 of 1, and 1 with no result')
@@ -228,6 +253,8 @@ class MapTotalsTest extends ModerationTestCase
             ->assertDontSee('>From</th>', false)
             ->assertDontSee('This match set no start boxes.');
         $this->assertMatchesRegularExpression('#<h3[^>]*>Start areas</h3>\s*<details class="group[^"]*"\s+open\s*>#', $this->get('/map/tumult')->getContent());
+        // The milestone times after them have no catalogue game here, so only they say No data.
+        $this->assertStringNotContainsString('No data', strstr($this->get('/map/tumult')->getContent(), 'When milestones are reached', true));
         $this->get('/map/tumult?heat=deaths')->assertOk()
             ->assertSee('/map/tumult/heat.png?layer=deaths&amp;v=', false)
             ->assertSee('Where units died')
@@ -245,6 +272,8 @@ class MapTotalsTest extends ModerationTestCase
             ->assertDontSee('Replays</h2>', false)
             ->assertDontSee('Where it is played')
             ->assertDontSee('Start areas')
+            ->assertDontSee('Team sizes')
+            ->assertDontSee('Win rate by faction')
             ->assertDontSee('heat.png', false);
         $this->get('/map/tumult/heat.png')->assertNotFound();
 
@@ -289,6 +318,99 @@ class MapTotalsTest extends ModerationTestCase
         $this->travelTo('2026-11-25 10:00:00');
         ReplayListing::remove(self::SECOND, 'rights');
         $this->assertStringStartsWith('2026-11-25 10:00:00', $worked());
+    }
+
+    /** Two against two. */
+    private const PAIRS = [['Fed', 0, true], ['Fed', 0, true], ['Loz', 1, false], ['Loz', 1, false]];
+
+    public function test_team_sizes_are_listed_with_the_most_common_first(): void
+    {
+        // The fixture is one player against one AI.
+        $this->listed();
+        $this->match(str_repeat('a', 32), self::PAIRS);
+        $this->match(str_repeat('b', 32), self::PAIRS);
+
+        $this->assertSame([['size' => '2 v 2', 'replays' => 2], ['size' => '1 v 1', 'replays' => 1]], $this->page()['sizes']);
+        $this->get('/map/tumult')->assertOk()
+            ->assertSeeInOrder(['Team sizes', 'Mostly 2 v 2: 67% of 3 replays', '>2 v 2</th>', '>1 v 1</th>', 'From 3 replays.'], false);
+
+        ReplayListing::remove(str_repeat('b', 32), 'rights');
+        // Level, so neither is named the most common.
+        $this->get('/map/tumult')->assertOk()->assertSee('2 v 2')->assertDontSee('Mostly')->assertDontSee('Most often');
+    }
+
+    public function test_a_size_ahead_of_the_rest_with_half_or_less_is_the_most_frequent(): void
+    {
+        $this->listed();
+        $this->match(str_repeat('a', 32), [['Fed', 0, true], ['Loz', 1, false]]);
+        $this->match(str_repeat('b', 32), self::PAIRS);
+        $this->match(str_repeat('c', 32), [['Fed', 0, true], ['Loz', 1, false], ['Loz', 2, false]]);
+
+        $this->get('/map/tumult')->assertOk()->assertSee('Most often 1 v 1: 50% of 4 replays')->assertSee('1 v 1 v 1');
+    }
+
+    public function test_each_share_keeps_how_many_sides_played_and_the_largest(): void
+    {
+        $this->listed();
+        $this->match(str_repeat('a', 32), [['Fed', 0, true], ['Fed', 0, true], ['Loz', 1, false]]);
+        $this->match(str_repeat('b', 32), [['Fed', 0, true], ['Loz', 1, false], ['Loz', 2, false, 'ai']]);
+        $this->match(str_repeat('c', 32), [['Fed', 0, false, 'spectator']]);
+
+        $kept = DB::table('replay_map_share')->get()
+            ->mapWithKeys(fn ($s) => [$s->game_id => array_map(fn ($n) => $n === null ? null : (int) $n, [$s->sides, $s->largest_side])])->all();
+        $this->assertEquals(
+            [self::SF => [2, 1], str_repeat('a', 32) => [2, 2], str_repeat('b', 32) => [3, 1], str_repeat('c', 32) => [null, null]],
+            $kept,
+        );
+    }
+
+    public function test_win_rate_by_faction_counts_the_players_on_this_map(): void
+    {
+        $this->listed();
+        $this->match(str_repeat('a', 32), [['Fed', 0, true], ['Loz', 1, false]]);
+        $this->match(str_repeat('b', 32), [['Fed', 0, false], ['Loz', 1, false], [null, 1, false]]);
+        $this->match(str_repeat('c', 32), [['Fed', 0, true], ['Loz', 1, false]], ['map' => 'Elsewhere']);
+
+        $game = DB::table('replay')->where('game_id', self::SF)->value('game');
+        $this->assertSame([[
+            'game' => $game, 'from' => 3,
+            'rows' => [
+                ['name' => 'Fed', 'decided' => 1, 'won' => 1, 'undecided' => 1, 'replays' => 2],
+                ['name' => 'Loz', 'decided' => 1, 'won' => 0, 'undecided' => 1, 'replays' => 2],
+            ],
+            // The first replay's player made no pick, nor did one in the second match.
+            'unknown' => ['players' => 2, 'replays' => 2],
+        ]], $this->page()['factions']);
+        $this->get('/map/tumult')->assertOk()
+            ->assertSeeInOrder(['Win rate by faction', 'Fed', '100% (1 of 1)', 'Loz', '0% (0 of 1)', 'From 3 replays.', '2 players in 2 replays had no known faction and are left out.'])
+            ->assertSee('Factions count human players only.');
+    }
+
+    public function test_a_map_played_in_two_games_shows_each_games_factions_apart(): void
+    {
+        $this->listed();
+        $game = DB::table('replay')->where('game_id', self::SF)->value('game');
+        $this->match(str_repeat('a', 32), [['Fed', 0, true], ['Loz', 1, false]], ['game' => 'Other Game']);
+        $this->match(str_repeat('b', 32), [['Fed', 0, false], ['Loz', 1, true]], ['game' => 'Other Game']);
+
+        $this->assertSame(['Other Game', $game], array_column($this->page()['factions'], 'game'));
+        $this->get('/map/tumult')->assertOk()->assertSeeInOrder([
+            'Win rate by faction in Other Game', '50% (1 of 2)', 'Win rate by faction in '.e($game), 'No data',
+        ], false);
+    }
+
+    public function test_the_command_counts_shares_kept_before_team_sizes_and_factions(): void
+    {
+        $this->listed();
+        $counted = (array) DB::table('replay_map_share')->first(['game', 'sides', 'largest_side', 'figures']);
+        $totals = $this->snapshot();
+        DB::table('replay_map_share')->update(['game' => null, 'sides' => null, 'largest_side' => null, 'figures' => null]);
+        $this->get('/map/tumult')->assertOk()->assertSeeInOrder(['Team sizes', 'No data', 'Win rate by faction', 'No data']);
+
+        $this->artisan('replays:map-totals')->expectsOutput('Counted 1 replay.')->assertOk();
+        $this->assertSame($counted, (array) DB::table('replay_map_share')->first(['game', 'sides', 'largest_side', 'figures']));
+        $this->assertSame($totals, $this->snapshot());
+        $this->artisan('replays:map-totals')->expectsOutput('Counted 0 replays.')->assertOk();
     }
 
     public function test_starts_are_counted_at_declared_positions_and_otherwise_by_group(): void

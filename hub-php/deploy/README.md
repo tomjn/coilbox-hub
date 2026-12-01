@@ -220,6 +220,24 @@ Only replays sent with a lobby address on a server in the moderation page's "Lob
 
 Run both commands once more after the release with player pages (#793) is live, even if you ran them before. This run records when each player's figures were last worked out, and a player page shows no date until it has been recorded.
 
+## Milestone times from analyses kept before #805
+
+The hub keeps each team's milestone times when it keeps an analysis. Analyses kept before that need one run of `replays:milestone-times`, in `/srv/www/hub.coilbox.org/current`, once the release with it is live:
+
+1. `sudo -u www-data php artisan replays:milestone-times --dry-run` lists the analysed replays it would do and writes nothing.
+2. `sudo -u www-data php artisan replays:milestone-times` works their analysis facts out again from the kept logs and keeps the times.
+
+Until then, map pages say "No data" for milestone times. Running it again changes nothing.
+
+A replay whose kept log no longer reads is printed as an error, and the command exits with a failure after doing the rest. That replay has no milestone times until a new analysis is sent for it. Running the command again does not fix it.
+
+## Map figures from replays
+
+Each map page's team sizes and faction win rates come from `replay_map_share`. Replays counted before the release that added them (#800) hold neither, so the page says "No data" for both until they are counted again. After that release, run these once in `/srv/www/hub.coilbox.org/current`:
+
+1. `sudo -u www-data php artisan replays:map-totals --dry-run` lists the replays it would count.
+2. `sudo -u www-data php artisan replays:map-totals` counts them.
+
 ## Game catalogue in MariaDB
 
 Games, releases, sides and units live in MariaDB once `php artisan games:copy` has run. Until then the hub reads them from Supabase. Run these in `/srv/www/hub.coilbox.org/current`:
