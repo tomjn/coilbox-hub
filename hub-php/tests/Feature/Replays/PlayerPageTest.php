@@ -3,6 +3,7 @@
 namespace Tests\Feature\Replays;
 
 use App\Domain\Replays\LobbyServers;
+use App\Domain\Replays\PlayerClaims;
 use App\Domain\Replays\Players;
 use App\Domain\Replays\ReplayListing;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -72,7 +73,7 @@ class PlayerPageTest extends ModerationTestCase
      * Lists a match of two teams of one. The first seat is account 4001 on
      * team 0, the second account 4002 on team 1.
      *
-     * @param  array{id: int, host?: string, at?: string, name?: string, game?: string, map?: string, duration?: int, winner?: ?int, faction?: ?string, start?: ?array{0: int, 1: int}}  $match
+     * @param  array{id: int, seats?: list<array{0: string, 1: int, 2: int, 3?: ?int}>, host?: string, at?: string, name?: string, game?: string, map?: string, duration?: int, winner?: ?int, faction?: ?string, start?: ?array{0: int, 1: int}}  $match
      */
     private function match(array $match): string
     {
@@ -85,14 +86,22 @@ class PlayerPageTest extends ModerationTestCase
             'started_at' => $match['at'], 'game' => $match['game'], 'map' => $match['map'], 'duration' => $match['duration'],
             'winners' => json_encode($match['winner'] === null ? [] : [$match['winner']]),
         ] + $replay);
-        foreach ([[$match['name'], 4001, $match['faction'], $match['start']], ['Bob', 4002, 'Loz', [6000, 6000]]] as $team => [$name, $account, $faction, $start]) {
-            DB::table('replay_team')->insert([
-                'game_id' => $gameId, 'team' => $team, 'ally_team' => $team, 'won' => $match['winner'] === $team,
-                'start_x' => $start[0] ?? null, 'start_z' => $start[1] ?? null, 'build_orders' => '[]',
-            ]);
+        // Each seat is a name, an account number, the team it plays on and, unless it is the same number, its ally team. Only the first seat takes the faction and start.
+        $seats = $match['seats'] ?? [[$match['name'], 4001, 0], ['Bob', 4002, 1]];
+        foreach ($seats as $number => $seat) {
+            [$name, $account, $team] = $seat;
+            $ally = array_key_exists(3, $seat) ? $seat[3] : $team;
+            $faction = $number === 0 ? $match['faction'] : 'Loz';
+            $start = $number === 0 ? $match['start'] : [6000, 6000];
+            if (! DB::table('replay_team')->where('game_id', $gameId)->where('team', $team)->exists()) {
+                DB::table('replay_team')->insert([
+                    'game_id' => $gameId, 'team' => $team, 'ally_team' => $ally, 'won' => $match['winner'] === $ally,
+                    'start_x' => $start[0] ?? null, 'start_z' => $start[1] ?? null, 'build_orders' => '[]',
+                ]);
+            }
             DB::table('replay_player')->insert([
-                'game_id' => $gameId, 'kind' => 'player', 'number' => $team, 'name' => $name, 'account_id' => $account,
-                'team' => $team, 'ally_team' => $team, 'faction' => $faction, 'won' => $match['winner'] === $team,
+                'game_id' => $gameId, 'kind' => 'player', 'number' => $number, 'name' => $name, 'account_id' => $account,
+                'team' => $team, 'ally_team' => $ally, 'faction' => $faction, 'won' => $match['winner'] === $ally,
             ]);
         }
         $this->assertTrue(ReplayListing::publish($gameId));
@@ -289,6 +298,83 @@ class PlayerPageTest extends ModerationTestCase
         DB::table('replay')->where('game_id', $hidden)->update(['state' => 'removed']);
 
         $this->get('/players/bar/4001')->assertOk()->assertDontSee('href="/replays/'.$hidden.'"', false);
+    }
+
+    /** Alice and Carol on one team against Bob, in three replays Alice's team wins twice. */
+    private function threeTogether(): void
+    {
+        $seats = [['Alice', 4001, 0], ['Carol', 4003, 0], ['Bob', 4002, 1]];
+        $this->match(['id' => 1, 'seats' => $seats]);
+        $this->match(['id' => 2, 'seats' => $seats]);
+        $this->match(['id' => 3, 'seats' => $seats, 'winner' => 1]);
+    }
+
+    public function test_players_who_shared_three_replays_on_one_team_show_each_other_with_three_games(): void
+    {
+        $this->server();
+        $this->threeTogether();
+
+        $this->get('/players/bar/4001')->assertOk()
+            ->assertSeeInOrder(['Played with', 'Carol', '3', '67% (2 of 3)', 'Played against', 'Bob', '3', '67% (2 of 3)'])
+            ->assertSee('href="/players/bar/4003"', false)
+            ->assertSee('href="/players/bar/4002"', false);
+        $this->get('/players/bar/4003')->assertOk()->assertSeeInOrder(['Played with', 'Alice', '3', '67% (2 of 3)', 'Played against', 'Bob']);
+        $this->get('/players/bar/4002')->assertOk()
+            ->assertSeeInOrder(['Played with', 'No data', 'Played against', 'Alice', '3', '33% (1 of 3)', 'Carol', '3']);
+    }
+
+    public function test_the_ally_team_decides_who_is_with_and_against_not_the_team_number(): void
+    {
+        $this->server();
+        $this->match(['id' => 1, 'seats' => [['Alice', 4001, 0], ['Carol', 4003, 1, 0], ['Bob', 4002, 2, 1]]]);
+
+        $this->get('/players/bar/4001')->assertOk()->assertSeeInOrder(['Played with', 'Carol', '1', 'Played against', 'Bob', '1']);
+    }
+
+    public function test_a_player_whose_first_seat_has_no_ally_team_is_not_listed_by_a_later_seat(): void
+    {
+        $this->server();
+        $this->match(['id' => 1, 'seats' => [['Alice', 4001, 0], ['Carol', 4003, 1, null], ['Carol', 4003, 2, 0]]]);
+
+        $this->get('/players/bar/4001')->assertOk()->assertSeeInOrder(['Played with', 'No data', 'Played against', 'No data']);
+    }
+
+    public function test_a_replay_nobody_won_counts_as_a_game_together_and_not_in_the_win_rate(): void
+    {
+        $this->server();
+        $seats = [['Alice', 4001, 0], ['Carol', 4003, 0]];
+        $this->match(['id' => 1, 'seats' => $seats]);
+        $this->match(['id' => 2, 'seats' => $seats, 'winner' => null]);
+
+        $this->get('/players/bar/4001')->assertOk()->assertSeeInOrder(['Played with', 'Carol', '2', '100% (1 of 1)', 'Played against', 'No data']);
+    }
+
+    public function test_a_hidden_player_is_not_listed(): void
+    {
+        $server = $this->server();
+        $this->threeTogether();
+        PlayerClaims::claim('00000000-0000-4000-8000-000000000002', $server, 4002);
+        $this->assertTrue(PlayerClaims::save('00000000-0000-4000-8000-000000000002', $server, 4002, ['hide_page' => true, 'hide_names' => false, 'show_owner' => false]));
+
+        $this->get('/players/bar/4001')->assertOk()
+            ->assertSeeInOrder(['Played with', 'Carol', 'Played against', 'No data'])
+            ->assertDontSee('href="/players/bar/4002"', false);
+    }
+
+    public function test_only_the_most_often_played_with_are_listed_and_the_page_says_how_many_there_are(): void
+    {
+        $this->server();
+        $seats = [['Alice', 4001, 0]];
+        for ($i = 1; $i <= 11; $i++) {
+            $seats[] = [sprintf('P%02d', $i), 5000 + $i, 0];
+        }
+        $this->match(['id' => 1, 'seats' => $seats]);
+
+        $page = $this->get('/players/bar/4001')->assertOk()->assertSeeText('Showing 10 of 11 players.')->getContent();
+        // The replay's own cards link every seat, so look at this section only.
+        $this->assertSame(1, preg_match('~id="player-company".*?</section>~s', $page, $section));
+        $this->assertStringContainsString('href="/players/bar/5010"', $section[0]);
+        $this->assertStringNotContainsString('href="/players/bar/5011"', $section[0]);
     }
 
     public function test_the_largest_account_number_a_replay_can_hold_has_a_page(): void
