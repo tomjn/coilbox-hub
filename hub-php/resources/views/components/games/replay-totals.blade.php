@@ -20,15 +20,12 @@
     $name = 'py-2 pr-4 text-left font-normal break-words text-neutral-100';
     $row = 'border-b border-neutral-900';
     $head = 'border-b border-neutral-800';
-    $size = fn (string $size) => str_contains($size, ' v ') ? $size : ($size === '1' ? '1 player alone' : $size.' players on one side');
     $sequence = fn (array $entries) => implode(', then ', array_map(fn ($e) => $e['name'].($e['count'] > 1 ? " \u{00D7}".$e['count'] : ''), $entries));
     $unitTables = [
         ['title' => 'Units ordered most', 'amount' => 'Orders', 'rows' => $totals['orders'], 'games' => $totals['orders_from'], 'listed' => null, 'note' => 'An order is not always a finished unit.'],
         ['title' => 'Units finished most', 'amount' => 'Finished', 'rows' => $totals['finished'], 'games' => $totals['analysed'], 'listed' => $totals['matches'], 'note' => $totals['unnamed_finished'] > 0 ? number_format($totals['unnamed_finished']).' finished units have no name in their replay and are left out.' : ''],
         ['title' => 'Units that destroyed the most value', 'amount' => 'Metal destroyed', 'rows' => $totals['killers'], 'games' => $totals['analysed'], 'listed' => $totals['matches'], 'note' => 'The metal cost of finished enemy units each unit destroyed.'.($totals['unnamed_kills'] > 0 ? ' '.ReplayPage::total($totals['unnamed_kills']).' metal was destroyed by units with no name in their replay and is left out.' : '')],
     ];
-    $unknown = $totals['unknown']['players'] === 0 ? '' : ($totals['unknown']['players'] === 1 ? '1 player' : number_format($totals['unknown']['players']).' players')
-        .' in '.Figures::replays($totals['unknown']['replays']).' had no known faction and '.($totals['unknown']['players'] === 1 ? 'is' : 'are').' left out.';
 @endphp
 <section id="replay-figures" class="flex flex-col gap-8" aria-labelledby="replay-figures-title">
     <div class="flex flex-col gap-3">
@@ -58,32 +55,8 @@
     </div>
 
     <div class="grid gap-8 md:grid-cols-2">
-        <x-replays.figures title="Team sizes" :games="array_sum(array_column($totals['sizes'], 'replays'))">
-            <table class="w-full text-sm">
-                <thead class="text-neutral-400"><tr class="{{ $head }}"><th scope="col" class="{{ $th }}">Size</th><th scope="col" class="{{ $num }} font-normal">Replays</th></tr></thead>
-                <tbody>
-                    @foreach ($totals['sizes'] as $team)
-                        <tr class="{{ $row }}"><th scope="row" class="{{ $name }}">{{ $size($team['size']) }}</th><td class="{{ $num }} text-neutral-100">{{ number_format($team['replays']) }}</td></tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </x-replays.figures>
-
-        <x-replays.figures title="Win rate by faction" :games="$totals['factions'] === [] ? 0 : $totals['factions_from']">
-            <table class="w-full text-sm">
-                <thead class="text-neutral-400"><tr class="{{ $head }}"><th scope="col" class="{{ $th }}">Faction</th><th scope="col" class="{{ $num }} font-normal">Players who won</th><th scope="col" class="{{ $num }} font-normal">Replays</th></tr></thead>
-                <tbody>
-                    @foreach ($totals['factions'] as $faction)
-                        <tr class="{{ $row }}">
-                            <th scope="row" class="{{ $name }}">{{ $faction['name'] }}</th>
-                            <td class="{{ $num }} text-neutral-100">{{ Figures::rate($faction['won'], $faction['decided']) }}</td>
-                            <td class="{{ $num }} text-neutral-400">{{ number_format($faction['replays']) }}</td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
-            <x-slot:note>@if ($totals['factions'] !== []) A player in a match nobody won is not counted in a win rate.@endif {{ $unknown }}</x-slot:note>
-        </x-replays.figures>
+        <x-replays.team-sizes :sizes="$totals['sizes']" />
+        <x-replays.faction-rates :rows="$totals['factions']" :games="$totals['factions_from']" :unknown="$totals['unknown']" />
     </div>
 
     <x-replays.figures title="One against one" :games="$totals['pairs_from']">

@@ -6,6 +6,7 @@
 --}}
 @props(['times', 'action', 'heat' => null])
 @use('App\Domain\Replays\Figures')
+@use('App\Domain\Replays\GameTotals')
 @use('App\Domain\Replays\MilestoneTimes')
 @use('App\Domain\Replays\ReplayPage')
 @use('App\Support\Ui')
@@ -43,7 +44,7 @@
                     <select id="ms-size" name="{{ MilestoneTimes::PARAMS['size'] }}" class="{{ $control }} min-h-9 appearance-none pr-9">
                         <option value="" @selected($chosen['size'] === null)>Any team size</option>
                         @foreach ($times['options']['size'] as $size)
-                            <option value="{{ $size }}" @selected($chosen['size'] === $size)>{{ $size }}</option>
+                            <option value="{{ $size }}" @selected($chosen['size'] === $size)>{{ GameTotals::sizeLabel($size) }}</option>
                         @endforeach
                     </select>{!! $chevron !!}
                 </div>

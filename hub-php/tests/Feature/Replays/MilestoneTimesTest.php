@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Replays;
 
+use App\Domain\Replays\MapTotals;
 use App\Domain\Replays\MilestoneTimes;
 use App\Domain\Replays\ReplayAnalyses;
 use App\Domain\Replays\ReplayListing;
@@ -193,7 +194,8 @@ class MilestoneTimesTest extends ModerationTestCase
             ->assertSeeInOrder(['When milestones are reached', 'Start area '.$empty, 'No data'])
             ->assertSee('Clear');
         // A value the form does not offer is not applied.
-        $this->get('/map/tumult?ms_area=99&ms_size=nonsense')->assertOk()->assertSee('From 1 analysed of 2 replays.')->assertDontSee('No data');
+        $page = $this->get('/map/tumult?ms_area=99&ms_size=nonsense')->assertOk()->assertSee('From 1 analysed of 2 replays.')->getContent();
+        $this->assertStringNotContainsString('No data', strstr($page, 'When milestones are reached'));
     }
 
     public function test_narrowing_by_team_size_and_faction(): void
@@ -226,6 +228,8 @@ class MilestoneTimesTest extends ModerationTestCase
         DB::table('replay_unit_first')->where('game_id', self::SECOND)->where('unit_name', 'unit48')->update(['seconds' => 40]);
         DB::table('replay_player')->where('game_id', self::SECOND)->where('kind', 'player')->update(['faction' => 'Rebels']);
         DB::table('replay_player')->insert(['game_id' => self::SECOND, 'kind' => 'ai', 'number' => 99, 'name' => 'Extra AI', 'team' => 1, 'ally_team' => 1]);
+        // The seats changed, so the map's team sizes count the match again.
+        MapTotals::refresh(self::SECOND);
     }
 
     public function test_times_from_two_teams_are_added_up_and_narrowed(): void

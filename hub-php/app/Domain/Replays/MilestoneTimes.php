@@ -136,15 +136,18 @@ final class MilestoneTimes
 
         $areaOf = self::areas($mapName, $facts);
         $replays = DB::table('replay')->whereIn('game_id', $ids)->get(['game_id', 'game', 'game_version'])->keyBy('game_id');
-        $seats = DB::table('replay_player')->whereIn('game_id', $ids)->whereIn('kind', ['player', 'ai'])
-            ->orderBy('game_id')->orderByDesc('kind')->orderBy('number')->get(['game_id', 'kind', 'team', 'ally_team', 'faction']);
         $sizes = [];
-        foreach ($seats->whereNotNull('ally_team')->groupBy('game_id') as $gameId => $rows) {
-            // As the game page names team sizes.
-            $sizes[$gameId] = $rows->countBy('ally_team')->sortDesc()->values()->implode(' v ');
+        // The team size the map's team sizes table counts the replay under.
+        foreach (DB::table('replay_map_share')->whereIn('game_id', $ids)->get(['game_id', 'figures']) as $share) {
+            $size = array_key_first(json_decode((string) $share->figures, true)['sizes'] ?? []);
+            if ($size !== null) {
+                $sizes[$share->game_id] = (string) $size;
+            }
         }
+        $seats = DB::table('replay_player')->whereIn('game_id', $ids)->where('kind', 'player')->whereNotNull('team')
+            ->orderBy('game_id')->orderBy('number')->get(['game_id', 'team', 'faction']);
         $factions = [];
-        foreach ($seats->where('kind', 'player')->whereNotNull('team') as $seat) {
+        foreach ($seats as $seat) {
             $faction = $seat->faction !== null && ! Factions::isRandomFaction(['key' => $seat->faction, 'name' => $seat->faction]) ? (string) $seat->faction : null;
             $key = $seat->game_id.'|'.$seat->team;
             if (! array_key_exists($key, $factions) || $factions[$key] === null) {
