@@ -175,7 +175,7 @@ class LocalMapsTest extends ModerationTestCase
                 ? [['map_name' => 'Comet 1.0', 'uploaded_at' => '2026-11-01T10:00:00+00:00', 'mirror_urls' => ['https://m.test/maps/comet.sd7']]] : []),
             'POST /rest/v1/rpc/map_mirror_sources' => self::reply([['kind' => 'url', 'value' => 'https://m.test/maps/comet.sd7', 'filename' => 'comet.sd7', 'sha256' => $sha]]),
         ]);
-        $this->map(self::COMET, 'Comet 1.0', 'comet', ['display_name' => 'Comet', 'water_coverage' => 0.5, 'curated_tags' => '["classic"]', 'appearance' => '{"sky":"blue"}']);
+        $this->map(self::COMET, 'Comet 1.0', 'comet', ['display_name' => 'Comet', 'map_version' => '1.0', 'archive_filename' => 'comet_1.0.sd7', 'water_coverage' => 0.5, 'curated_tags' => '["classic"]', 'appearance' => '{"sky":"blue"}']);
         $this->map(self::DUNE, 'Dune 1.0', 'dune');
         $this->credit(self::COMET, [['[teh]Beherith', 'beherith'], ['Beh', 'beh'], ['IceXuick', 'icexuick']]);
         DB::table('author_alias')->insert(['from_key' => 'beh', 'to_key' => 'beherith', 'set_at' => '2026-10-01 10:00:00.000000']);
@@ -188,6 +188,8 @@ class LocalMapsTest extends ModerationTestCase
         $facts = $response->json('results.0.map');
         $this->assertSame([['key' => 'beherith', 'name' => 'Beherith'], ['key' => 'icexuick', 'name' => 'IceXuick']], $facts['authors']);
         $this->assertSame(['classic', 'small', 'water map'], $facts['tags']);
+        $this->assertSame('1.0', $facts['map_version']);
+        $this->assertSame('comet_1.0.sd7', $facts['archive_filename']);
         $this->assertSame(['geo' => [], 'metal' => [['x' => 1.5, 'y' => null, 'z' => 2, 'meta' => ['amount' => 2]]], 'start' => []], $facts['points']);
         $this->assertSame(['sky' => 'blue'], $facts['appearance']);
         $this->assertSame([
@@ -198,6 +200,22 @@ class LocalMapsTest extends ModerationTestCase
         $this->assertSame([], $this->mapRequests('#/rest/v1/(map\?|map_point|map_author|rpc/map_facts)#'));
         // Only the mirrored map is asked about its copies.
         $this->assertCount(1, $this->mapRequests('#/rpc/map_mirror_sources#'));
+    }
+
+    public function test_a_lookup_gives_null_for_a_map_version_and_archive_filename_the_catalogue_lacks(): void
+    {
+        $this->supabase([
+            'GET /rest/v1/asset_licence' => self::reply([['all_maps' => true, 'map_name' => null, 'redistribute_extracted' => 'allowed', 'redistribute_rendered' => 'allowed']]),
+            'GET /rest/v1/map_browse' => self::reply([]),
+        ]);
+        $this->map(self::DUNE, 'Dune 1.0', 'dune');
+
+        $facts = $this->postJson('/api/v1/maps/lookup', ['names' => ['Dune 1.0']])->assertOk()->json('results.0.map');
+
+        $this->assertArrayHasKey('map_version', $facts);
+        $this->assertNull($facts['map_version']);
+        $this->assertArrayHasKey('archive_filename', $facts);
+        $this->assertNull($facts['archive_filename']);
     }
 
     public function test_the_listing_filters_here_and_asks_supabase_only_for_upload_dates(): void
