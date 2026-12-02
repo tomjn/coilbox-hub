@@ -16,6 +16,25 @@ use App\Supabase\SupabaseException;
 final class CompareUnits
 {
     /**
+     * The units whose id or display name holds what somebody has typed so far,
+     * ignoring case, for the compare box's suggestions. The unit being compared
+     * is left out. Sorted as the unit lists are, by display name then id, and
+     * cut to `$limit`.
+     *
+     * @param  array<string, array{name: string, label: string}>  $units
+     * @return list<array{name: string, label: string}>
+     */
+    public static function suggest(array $units, string $typed, ?string $without, int $limit): array
+    {
+        $text = Js::lower(Js::trim($typed));
+        $matches = array_values(array_filter($units, fn (array $unit) => $unit['name'] !== $without
+            && ($text === '' || str_contains(Js::lower($unit['name']), $text) || str_contains(Js::lower($unit['label']), $text))));
+        usort($matches, fn (array $a, array $b) => Js::localeCompare($a['label'], $b['label']) ?: Js::localeCompare($a['name'], $b['name']));
+
+        return array_slice($matches, 0, $limit);
+    }
+
+    /**
      * What the `with` parameter names. The form submits an id, but a visitor can
      * type a display name, so an id is tried first and a display name second,
      * both ignoring case. A display name several units share lists them rather
