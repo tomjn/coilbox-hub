@@ -188,8 +188,8 @@ final class ItemRules
     }
 
     /**
-     * The `item_facet` view: each game key and each map name some live item
-     * names, for the gallery's filter chips. Ordering, limits and counts as
+     * The `item_facet` view: each game key, map name and kind some live item
+     * has, for the gallery's filter chips. Ordering, limits and counts as
      * PostgREST gives them. Filters are refused, as nothing sends one.
      *
      * @return array{rows: list<array<string, mixed>>, count: int|null}
@@ -201,7 +201,7 @@ final class ItemRules
             throw new LocalException('The local store does not filter item_facet', 400, 'PGRST100');
         }
         $rows = [];
-        foreach (['game' => 'game_key', 'map' => 'map_name'] as $facet => $column) {
+        foreach (['game' => 'game_key', 'map' => 'map_name', 'kind' => 'kind'] as $facet => $column) {
             $values = DB::table('item')->whereNull('deleted_at')->whereNotNull($column)->where($column, '<>', '')
                 ->distinct()->pluck($column)->all();
             foreach ($values as $value) {
