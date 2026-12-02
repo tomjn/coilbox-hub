@@ -8,8 +8,10 @@
     orders. `analysed` says whether the replay has an analysis at all.
     `list` picks what the time axis shows for every team when there are ready
     times, `ready` or `orders`, as a link so it works without JavaScript.
+    `part` draws only the controls and cost table (`top`) or only the time
+    axis (`axis`), so a page can give the axis more width than the controls.
 --}}
-@props(['builds', 'units', 'minutes', 'action', 'buildpics' => [], 'ready' => null, 'list' => 'ready', 'analysed' => false])
+@props(['builds', 'units', 'minutes', 'action', 'buildpics' => [], 'ready' => null, 'list' => 'ready', 'analysed' => false, 'part' => 'all'])
 @use('App\Domain\Replays\ReplayPage')
 @php
     // An analysis that finished nothing has no ready times to show or switch to.
@@ -51,6 +53,9 @@
     $caption = ($list === 'ready' ? 'First finished' : ($ready === null ? 'Opening' : 'Orders given')).($shown === null ? '' : ', first '.$shown.' min');
     $byTeam = fn (string $key) => array_column(array_map(fn ($o) => [$o['build']['team'], $key === 'ready' ? $o['ready'] : $o[$key]['entries']], $openings), 1, 0);
 @endphp
+@if ($part === 'axis')
+    @if ($anything)<div {{ $attributes->class('flex flex-col gap-3') }}>@endif
+@else
 <section class="flex flex-col gap-3">
     <h2 class="text-sm font-medium">Build orders</h2>
     @if ($ready === null)
@@ -128,7 +133,9 @@
                 </div>
             </div>
         @endif
-
+    @endif
+@endif
+    @if ($part !== 'top' && $anything)
         @if ($list === 'ready')
             <x-replays.build-axis id="replay-build-axis" :caption="$caption" :columns="$columns" :rows="ReplayPage::byMinute($byTeam('ready'))" cell="data-ready-team" :buildpics="$buildpics" />
         @else
@@ -142,4 +149,8 @@
             @endif
         @endif
     @endif
+@if ($part === 'axis')
+    @if ($anything)</div>@endif
+@else
 </section>
+@endif
