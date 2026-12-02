@@ -1,0 +1,132 @@
+<?php
+
+namespace App\Domain\Replays;
+
+use App\Domain\Assets\AssetResolver;
+use App\Domain\Games\Factions;
+use App\Support\HubCache;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Which catalogue faction a replay's `replay_player.faction` stands for (#786).
+ * A replay records a side name such as "Legion", or a start unit name such as
+ * `legcom` when the catalogue could not place the unit, or null.
+ *
+ * A recorded value is placed by, in order:
+ *
+ * 1. a faction's key or name, ignoring case
+ * 2. one of the game's start units that the catalogue puts in a faction
+ * 3. the one start unit missing from the catalogue, when exactly one faction
+ *    has no start unit placed in it. The game's side data gives each faction
+ *    one start unit, and a faction whose units the catalogue left out has
+ *    nothing else to say which one is its own.
+ *
+ * Random is never a faction here, as everywhere else on the hub. Anything else
+ * is not placed, and callers show it as recorded.
+ *
+ * `replay.game` is the game's display name, so the lookup is by display name.
+ * Where two games share one, a value they place in different factions is not
+ * placed.
+ */
+final class RecordedFactions
+{
+    /**
+     * What each named game's recorded values stand for, in one cached read.
+     * Pass the result to {@see place()}.
+     *
+     * @param  list<string>  $games  display names, as `replay.game` holds them
+     * @return array<string, array<string, array{key: string, name: string, game: string}>> by display name, then the recorded value in lower case
+     */
+    public static function of(array $games): array
+    {
+        $games = array_values(array_unique(array_filter($games, fn ($g) => $g !== '')));
+        sort($games, SORT_STRING);
+        if ($games === []) {
+            return [];
+        }
+
+        return HubCache::remember('recorded-factions:v1:'.sha1(json_encode($games)), [HubCache::GAMES], HubCache::HOURS, fn () => self::load($games));
+    }
+
+    /**
+     * The faction a recorded value stands for: its key, its name and the
+     * shortname of its game, which {@see AssetResolver::faction()}
+     * takes. Null when the hub cannot place it.
+     *
+     * @param  array<string, array<string, array{key: string, name: string, game: string}>>  $of  from {@see of()}
+     * @return array{key: string, name: string, game: string}|null
+     */
+    public static function place(array $of, string $game, ?string $recorded): ?array
+    {
+        return $recorded === null ? null : $of[$game][mb_strtolower(trim($recorded))] ?? null;
+    }
+
+    /**
+     * @param  list<string>  $games
+     * @return array<string, array<string, array{key: string, name: string, game: string}>>
+     */
+    private static function load(array $games): array
+    {
+        $rows = DB::table('game')->whereNull('hidden_at')->whereIn('display_name', $games)->orderBy('id')
+            ->get(['id', 'shortname', 'display_name', 'start_units']);
+        if ($rows->isEmpty()) {
+            return [];
+        }
+        $ids = $rows->pluck('id')->all();
+        $factions = DB::table('game_faction')->whereIn('game_id', $ids)->orderBy('id')->get(['game_id', 'key', 'name'])
+            ->reject(fn ($f) => Factions::isRandomFaction(['key' => (string) $f->key, 'name' => (string) $f->name]))
+            ->groupBy('game_id');
+        $starts = [];
+        $spelt = [];
+        foreach ($rows as $row) {
+            $named = array_map(trim(...), array_filter(json_decode((string) $row->start_units, true) ?? [], 'is_string'));
+            $spelt = [...$spelt, ...$named];
+            // Side data and unit names need not agree on case.
+            $starts[$row->id] = array_values(array_unique(array_map(mb_strtolower(...), $named)));
+        }
+        $units = DB::table('game_unit')->whereIn('game_id', $ids)->whereNull('removed_at')
+            ->whereIn('unit_name', array_values(array_unique([...$spelt, ...array_merge([], ...array_values($starts))])))
+            ->get(['game_id', 'unit_name', 'faction_key'])->groupBy('game_id');
+
+        $out = [];
+        $clash = [];
+        foreach ($rows as $row) {
+            $byKey = [];
+            foreach ($factions[$row->id] ?? [] as $f) {
+                $byKey[$f->key] = ['key' => (string) $f->key, 'name' => (string) $f->name, 'game' => (string) $row->shortname];
+            }
+            $placed = [];
+            foreach ($byKey as $faction) {
+                $placed[mb_strtolower($faction['key'])] = $faction;
+                $placed[mb_strtolower($faction['name'])] = $faction;
+            }
+            $held = [];
+            foreach ($units[$row->id] ?? [] as $unit) {
+                $name = mb_strtolower((string) $unit->unit_name);
+                $held[$name] = true;
+                if (in_array($name, $starts[$row->id], true) && isset($byKey[$unit->faction_key])) {
+                    $placed[$name] = $byKey[$unit->faction_key];
+                }
+            }
+            $missing = array_values(array_filter($starts[$row->id], fn ($s) => ! isset($held[$s])));
+            $reached = array_flip(array_map(fn ($s) => $placed[$s]['key'] ?? '', $starts[$row->id]));
+            $unreached = array_values(array_filter($byKey, fn ($f) => ! isset($reached[$f['key']])));
+            if (count($missing) === 1 && count($unreached) === 1) {
+                $placed[$missing[0]] = $unreached[0];
+            }
+
+            $game = (string) $row->display_name;
+            foreach ($placed as $value => $faction) {
+                $before = $out[$game][$value] ?? null;
+                if ($before === null && ! isset($clash[$game][$value])) {
+                    $out[$game][$value] = $faction;
+                } elseif ($before !== null && $before['key'] !== $faction['key']) {
+                    unset($out[$game][$value]);
+                    $clash[$game][$value] = true;
+                }
+            }
+        }
+
+        return $out;
+    }
+}
