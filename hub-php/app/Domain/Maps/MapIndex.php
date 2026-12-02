@@ -87,7 +87,7 @@ final class MapIndex
                 return null;
             }
 
-            $keys = array_map(fn (string $author) => self::authorKey($anon, $author), $filters['author']);
+            $keys = self::authorKeys($anon, $filters['author']);
             $filtered = function (string $columns) use ($anon, $filters, $keys, $rule) {
                 $query = $anon->from('map_browse')->select($columns, 'exact');
                 if ($filters['tag']) {
@@ -183,22 +183,29 @@ final class MapIndex
     }
 
     /**
-     * The key an author filter matches on, as {@see Listing::resolveAuthorKey()}
-     * works it out, except that an alias that cannot be read throws. The
-     * `/maps` page falls back to the folded key, but a client would get a short
-     * list with a 200 that is held for a minute.
+     * The keys the author filters match on, as {@see Listing::resolveAuthorKey()}
+     * works them out, but with every alias read in one query. An alias read that
+     * fails throws. The `/maps` page falls back to the folded key, but a client
+     * would get a short list with a 200 that is held for a minute.
+     *
+     * @param  list<string>  $authors
+     * @return list<string>
      *
      * @throws SupabaseException
      */
-    private static function authorKey(Client $anon, string $author): string
+    private static function authorKeys(Client $anon, array $authors): array
     {
-        $key = Authors::key($author);
-        if ($key === '') {
-            return $key;
+        $folded = array_map(Authors::key(...), $authors);
+        $aliases = [];
+        $lookups = array_values(array_unique(array_filter($folded, fn (string $key) => $key !== '')));
+        if ($lookups !== []) {
+            foreach ($anon->from('author_alias')->select('from_key,to_key')->in('from_key', $lookups)->get() as $alias) {
+                $aliases[(string) $alias['from_key']] = (string) $alias['to_key'];
+            }
         }
-        $alias = $anon->from('author_alias')->select('to_key')->eq('from_key', $key)->maybeSingle();
 
-        return is_string($alias['to_key'] ?? null) ? $alias['to_key'] : $key;
+        // A key that folds to nothing stays empty, which matches no map.
+        return array_map(fn (string $key) => $aliases[$key] ?? $key, $folded);
     }
 
     /**

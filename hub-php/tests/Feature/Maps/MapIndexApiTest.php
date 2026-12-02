@@ -178,7 +178,7 @@ class MapIndexApiTest extends ModerationTestCase
     public function test_an_author_alias_that_cannot_be_read_is_a_503_not_a_short_list(): void
     {
         $this->catalogue();
-        // Maps are in MariaDB here, so a missing table is how the alias read fails.
+        // The maps store is local here, so a missing table is how the alias read fails.
         Schema::drop('author_alias');
 
         $this->get('/api/v1/maps?author=IceXuick')->assertStatus(503)->assertJsonPath('error', 'The map catalogue could not be read just now.');
@@ -198,11 +198,28 @@ class MapIndexApiTest extends ModerationTestCase
         DB::enableQueryLog();
         $this->get('/api/v1/maps')->assertOk();
 
-        $reads = fn (string $table) => count(array_filter(DB::getQueryLog(), fn (array $q) => str_contains($q['query'], 'from "'.$table.'"')));
+        $reads = fn (string $table) => count(array_filter(DB::getQueryLog(), fn (array $q) => preg_match('/from [`"]'.$table.'[`"]/', $q['query']) === 1));
         // The view reads credits once for the credit order and once for author names, whatever the number of maps.
         $this->assertSame(2, $reads('map_author'));
         // One lookup for approved pictures and one for pending ones, whatever the number of maps.
         $this->assertSame(2, count(array_filter($this->sent, fn (Request $r) => str_contains($r->url(), '/rest/v1/asset?'))));
+    }
+
+    public function test_several_author_filters_read_the_aliases_in_one_query(): void
+    {
+        $this->catalogue();
+        DB::table('author_alias')->insert(['from_key' => 'icexuick', 'to_key' => 'beherith', 'set_at' => '2026-10-01 10:00:00.000000']);
+
+        $reads = function (string $query) {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $this->names($query);
+
+            return count(array_filter(DB::getQueryLog(), fn (array $q) => preg_match('/from [`"]author_alias[`"]/', $q['query']) === 1));
+        };
+
+        // The view reads aliases itself, so compare with one author rather than counting from zero.
+        $this->assertSame($reads('?author=IceXuick'), $reads('?author=IceXuick&author=Beherith&author=Other'));
     }
 
     public function test_the_developers_page_documents_the_listing(): void
