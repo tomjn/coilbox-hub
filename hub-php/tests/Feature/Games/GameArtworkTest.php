@@ -65,6 +65,34 @@ class GameArtworkTest extends TestCase
             ->assertSee('src="'.$this->url('armcom').'"', false);
     }
 
+    public function test_the_games_api_sends_the_same_renders_as_the_listing(): void
+    {
+        $this->render('armsolar');
+        $this->render('corcom');
+        $this->render('armcom');
+
+        $games = $this->getJson('/api/v1/games')->assertOk()->json('games');
+
+        // Every game carries the field, so a client can tell an older hub from a game with nothing to show.
+        foreach ($games as $game) {
+            $this->assertArrayHasKey('card_renders', $game);
+        }
+        $ba = collect($games)->firstWhere('shortname', 'BA');
+        $this->assertSame(CardArt::forGames(Cached::gamesListing()['games'], Cached::gameSides(['BA']))['BA'], $ba['card_renders']);
+        $this->assertSame(['url' => $this->url('armcom'), 'width' => 256, 'height' => 256, 'label' => 'Arm Commander'], $ba['card_renders'][0]);
+    }
+
+    public function test_the_games_api_sends_no_renders_for_a_game_with_its_own_card(): void
+    {
+        $this->render('armcom');
+        DB::table('game')->where('shortname', 'BA')->update(['card_path' => 'games/BA/card.webp', 'card_hash' => str_repeat('a', 64)]);
+        HubCache::invalidate([HubCache::GAMES]);
+
+        $ba = collect($this->getJson('/api/v1/games')->assertOk()->json('games'))->firstWhere('shortname', 'BA');
+        $this->assertNotNull($ba['card']);
+        $this->assertSame([], $ba['card_renders']);
+    }
+
     public function test_only_angled_renders_of_the_unit_itself_are_used(): void
     {
         $this->render('armcom', 'render:front');

@@ -47,6 +47,8 @@ class GameApiTest extends TestCase
             ['shortname' => 'ZZ', 'display_name' => null, 'description' => null, 'featured_at' => null, 'downloads' => [], 'faction_count' => 1, 'unit_count' => 2, 'item_count' => 0, 'base_game' => null],
             ['shortname' => 'AA', 'display_name' => 'Zed', 'description' => 'd', 'featured_at' => '2026-01-01T00:00:00Z', 'downloads' => [['kind' => 'rapid', 'value' => 'a:b']], 'faction_count' => 0, 'unit_count' => 0, 'item_count' => 3, 'base_game' => null, 'logo_path' => 'games/AA/logo.png', 'logo_hash' => 'h', 'logo_staged_tier' => 'bucket'],
         ]),
+            'https://sb.test/rest/v1/game?*' => Http::response([]),
+            'https://sb.test/rest/v1/asset*' => Http::response([]),
             'https://sb.test/rest/v1/game_version*' => Http::response([]),
         ]);
 
@@ -70,6 +72,8 @@ class GameApiTest extends TestCase
                 ['shortname' => 'BA', 'display_name' => null, 'description' => null, 'featured_at' => null, 'downloads' => [], 'faction_count' => 0, 'unit_count' => 0, 'item_count' => 0, 'base_game' => null],
                 ['shortname' => 'SF', 'display_name' => null, 'description' => null, 'featured_at' => null, 'downloads' => [], 'faction_count' => 0, 'unit_count' => 0, 'item_count' => 0, 'base_game' => null],
             ]),
+            'https://sb.test/rest/v1/game?*' => Http::response([]),
+            'https://sb.test/rest/v1/asset*' => Http::response([]),
             'https://sb.test/rest/v1/game_version*' => Http::sequence()
                 ->push([
                     ['version' => '1.9.0', 'last_seen_at' => '2026-11-02T00:00:00Z', 'game' => ['shortname' => 'BA']],
@@ -85,12 +89,28 @@ class GameApiTest extends TestCase
             ->assertJsonPath('games.1.releases', []);
     }
 
+    public function test_a_failed_render_read_sends_empty_renders_rather_than_failing_the_listing(): void
+    {
+        Http::fake([
+            'https://sb.test/rest/v1/game_browse*' => Http::response([
+                ['shortname' => 'BA', 'display_name' => null, 'description' => null, 'featured_at' => null, 'downloads' => [], 'faction_count' => 1, 'unit_count' => 2, 'item_count' => 0, 'base_game' => null],
+            ]),
+            'https://sb.test/rest/v1/game?*' => Http::response(['message' => 'down'], 500),
+            'https://sb.test/rest/v1/asset*' => Http::response(['message' => 'down'], 500),
+            'https://sb.test/rest/v1/game_version*' => Http::response([]),
+        ]);
+
+        $this->getJson('/api/v1/games')->assertOk()->assertJsonPath('games.0.card_renders', []);
+    }
+
     public function test_a_failed_release_read_leaves_the_field_off_rather_than_claiming_none(): void
     {
         Http::fake([
             'https://sb.test/rest/v1/game_browse*' => Http::response([
                 ['shortname' => 'BA', 'display_name' => null, 'description' => null, 'featured_at' => null, 'downloads' => [], 'faction_count' => 0, 'unit_count' => 0, 'item_count' => 0, 'base_game' => null],
             ]),
+            'https://sb.test/rest/v1/game?*' => Http::response([]),
+            'https://sb.test/rest/v1/asset*' => Http::response([]),
             'https://sb.test/rest/v1/game_version*' => Http::response(['message' => 'down'], 500),
         ]);
 
