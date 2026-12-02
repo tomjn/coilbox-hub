@@ -62,6 +62,52 @@ final class RecordedFactions
     }
 
     /**
+     * The logos for what a page's players recorded (#779), with one read of
+     * the catalogue and one of the asset table however many players there
+     * are. Pass the result to {@see logo()}. A value that is not placed, or
+     * whose faction has no logo, is left out.
+     *
+     * @param  list<array{0: string, 1: ?string}>  $recorded  pairs of display name and recorded value
+     * @return array<string, array{name: string, url: string}>
+     */
+    public static function logos(array $recorded): array
+    {
+        $of = self::of(array_column($recorded, 0));
+        $placed = [];
+        foreach ($recorded as [$game, $value]) {
+            $faction = self::place($of, $game, $value);
+            if ($faction !== null) {
+                $placed[self::logoKey($game, $value)] = $faction;
+            }
+        }
+        $urls = AssetResolver::factionLogos(array_values(array_map(fn ($f) => ['game' => $f['game'], 'key' => $f['key']], $placed)));
+
+        $out = [];
+        foreach ($placed as $key => $faction) {
+            $url = $urls[AssetResolver::factionLogoKey($faction['game'], $faction['key'])] ?? null;
+            if ($url !== null) {
+                $out[$key] = ['name' => $faction['name'], 'url' => $url];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param  array<string, array{name: string, url: string}>  $logos  from {@see logos()}
+     * @return array{name: string, url: string}|null
+     */
+    public static function logo(array $logos, string $game, ?string $recorded): ?array
+    {
+        return $recorded === null ? null : $logos[self::logoKey($game, $recorded)] ?? null;
+    }
+
+    private static function logoKey(string $game, ?string $recorded): string
+    {
+        return $game."\0".mb_strtolower(trim((string) $recorded));
+    }
+
+    /**
      * @param  list<string>  $games
      * @return array<string, array<string, array{key: string, name: string, game: string}>>
      */

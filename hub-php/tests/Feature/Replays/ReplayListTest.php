@@ -5,6 +5,7 @@ namespace Tests\Feature\Replays;
 use App\Domain\Replays\ReplayAnalyses;
 use App\Domain\Replays\TrackChecks;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -168,6 +169,85 @@ class ReplayListTest extends ModerationTestCase
         DB::table('game_unit')->where('unit_name', 'armcom')->update(['unit_name' => 'legcom', 'full_name' => 'Legion Commander']);
 
         $this->get('/replays')->assertSee('>Legion Commander</span>', false)->assertDontSee('>legcom</span>', false);
+    }
+
+    /** Beyond All Reason's catalogue, with logos for Armada and Legion and none for Cortex (#779). */
+    private function catalogueBar(): void
+    {
+        $now = '2026-10-01 10:00:00.000000';
+        $id = 'aaaaaaaa-0000-4000-8000-0000000000b1';
+        DB::table('game')->insert([
+            'id' => $id, 'shortname' => 'BYAR', 'display_name' => 'Beyond All Reason', 'links' => '[]', 'start_units' => '["armcom","corcom","legcom"]',
+            'conquest_factions' => '[]', 'created_at' => $now, 'updated_at' => $now,
+        ]);
+        foreach (['armada' => 'Armada', 'cortex' => 'Cortex', 'legion' => 'Legion'] as $key => $name) {
+            DB::table('game_faction')->insert(['game_id' => $id, 'key' => $key, 'name' => $name]);
+        }
+        foreach (['armcom' => 'armada', 'corcom' => 'cortex'] as $unit => $faction) {
+            DB::table('game_unit')->insert([
+                'game_id' => $id, 'unit_name' => $unit, 'faction_key' => $faction, 'build_options' => '[]', 'stats' => '{}',
+                'facts_digest' => '', 'morph_targets' => '[]', 'last_seen_at' => $now, 'created_at' => $now, 'updated_at' => $now,
+            ]);
+        }
+        foreach (['armada', 'legion'] as $n => $key) {
+            DB::table('asset')->insert([
+                'id' => 'cccccccc-0000-4000-8000-00000000010'.$n, 'game' => 'BYAR', 'faction_key' => $key, 'variant' => 'logo',
+                'source_hash' => 'raw', 'hash' => str_repeat('b', 64), 'encode_profile' => 'webp', 'path' => 'factions/byar/'.$key.'.webp',
+                'origin' => 'extracted', 'tier' => 'static', 'mime' => 'image/webp', 'bytes' => 40, 'width' => 64, 'height' => 64,
+                'source_archive' => 'byar', 'seen_at' => $now, 'moderation' => 'approved', 'created_at' => $now, 'updated_at' => $now,
+            ]);
+        }
+    }
+
+    public function test_a_known_faction_shows_its_logo_with_its_name_as_alt_and_an_unlogoed_one_shows_text(): void
+    {
+        $this->listBar();
+        $this->catalogueBar();
+
+        $html = $this->get('/replays')->assertOk()
+            ->assertSee('alt="Armada"', false)
+            ->assertSee('factions/byar/armada.webp')
+            ->assertSee('>Cortex</span>', false)
+            ->getContent();
+        // A start unit the catalogue places in a faction shows that faction's logo.
+        $this->assertStringContainsString('alt="Legion"', $html);
+        $this->assertStringContainsString('factions/byar/legion.webp', $html);
+        $this->assertStringNotContainsString('alt="Cortex"', $html);
+    }
+
+    public function test_a_replay_page_shows_the_logos_in_its_players_table(): void
+    {
+        $this->listBar();
+        $this->catalogueBar();
+
+        $html = $this->get('/replays/'.self::BAR)->assertOk()->getContent();
+        $this->assertStringContainsString('alt="Legion"', $html);
+        $this->assertStringContainsString('alt="Armada"', $html);
+        $this->assertStringNotContainsString('alt="Cortex"', $html);
+    }
+
+    public function test_players_with_no_known_faction_show_text_only(): void
+    {
+        $this->listBar();
+
+        $html = $this->get('/replays')->assertOk()->assertSee('>legcom</span>', false)->getContent();
+        $this->assertStringNotContainsString('factions/', $html);
+    }
+
+    public function test_logos_are_read_in_one_asset_query_per_page(): void
+    {
+        $this->listBar();
+        $this->catalogueBar();
+
+        foreach (['/replays', '/replays/'.self::BAR] as $url) {
+            Cache::flush();
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $this->get($url)->assertOk();
+            $reads = array_filter(DB::getQueryLog(), fn ($q) => str_contains($q['query'], 'faction_key') && str_contains($q['query'], 'asset'));
+            DB::disableQueryLog();
+            $this->assertCount(1, $reads, $url);
+        }
     }
 
     public function test_a_player_with_no_faction_shows_a_name_alone_and_an_ai_is_marked_and_not_linked(): void
