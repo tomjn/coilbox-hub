@@ -214,6 +214,57 @@
         <x-developers.errors :rows="$apiErrors['mapBySlug']" />
     </x-developers.section>
 
+    <x-developers.section id="maps" title="List maps" path="GET /api/v1/maps">
+        <p class="text-neutral-300">
+            Returns one page of the map catalogue, in name order unless you pick another. It needs no token. A map the hub may
+            not publish is left out. Page through it with <x-developers.inline>page</x-developers.inline> until a page comes
+            back with an empty <x-developers.inline>maps</x-developers.inline> array, or until you have read
+            <x-developers.inline>total</x-developers.inline> maps. To match an installed archive to a map, compare its filename with
+            <x-developers.inline>archive_filename</x-developers.inline>.
+        </p>
+        <x-developers.code label="Example request">curl "{{ $origin }}/api/v1/maps?tag=windy&amp;sort=newest"</x-developers.code>
+        <x-developers.sub>Query parameters</x-developers.sub>
+        <p class="text-neutral-300">
+            Every parameter is optional. A parameter the endpoint does not know, or a single value parameter sent twice, is a 400.
+        </p>
+        <x-developers.fields>
+            <x-developers.field name="q" type="string. Default: none.">A search over map names, display names, descriptions and author names. It takes what a person types into a search box, including quoted phrases and a minus sign to exclude a word.</x-developers.field>
+            <x-developers.field name="tag" type="string, may repeat. Default: none.">A tag from the tags field, such as a size band (small, medium or large). The hub lowercases it. Send it more than once for maps that have all of the tags.</x-developers.field>
+            <x-developers.field name="author" type="string, may repeat. Default: none.">An author name. Spellings of one author match, so [BAR] Beherith and Beherith are the same author. Send it more than once for maps that credit all of the authors.</x-developers.field>
+            <x-developers.field name="sort" type="string. Default: name.">One of {{ $mapSorts }}. newest puts the most recently added map first. featured puts featured maps first, most recently featured at the top, then the rest by name. Maps with equal sort values are in name order. Any other value is a 400.</x-developers.field>
+            <x-developers.field name="page" type="integer. Default: 1.">The page to return, counting from 1, with {{ $mapPageSize }} maps to a page. A value that is not a whole number above zero is read as 1. A page above {{ $mapMaxPage }} is a 400.</x-developers.field>
+        </x-developers.fields>
+        <x-developers.sub>Response</x-developers.sub>
+        <x-developers.fields>
+            <x-developers.field name="format" type="string">Always <x-developers.inline>coilbox-hub-maps-list</x-developers.inline>.</x-developers.field>
+            <x-developers.field name="version" type="number">Currently <x-developers.inline>1</x-developers.inline>.</x-developers.field>
+            <x-developers.field name="page" type="number">The page this response holds.</x-developers.field>
+            <x-developers.field name="page_size" type="number">How many maps fit on a page.</x-developers.field>
+            <x-developers.field name="total" type="number">How many maps match the filters, across all pages.</x-developers.field>
+            <x-developers.field name="maps" type="array">The maps on this page. Each has the fields below.</x-developers.field>
+            <x-developers.field name="maps[].map_name" type="string">The map's name, as Spring knows it.</x-developers.field>
+            <x-developers.field name="maps[].slug" type="string">The address name of the map's page, <x-developers.inline>/map/[slug]</x-developers.inline>.</x-developers.field>
+            <x-developers.field name="maps[].display_name" type="string or null">A friendlier name, null when the catalogue has none.</x-developers.field>
+            <x-developers.field name="maps[].width_elmos" type="number">The map's width in elmos.</x-developers.field>
+            <x-developers.field name="maps[].height_elmos" type="number">The map's height in elmos.</x-developers.field>
+            <x-developers.field name="maps[].start_positions" type="number">How many start positions the map has.</x-developers.field>
+            <x-developers.field name="maps[].water_coverage" type="number or null">The share of the map under water, from 0 to 1. Null when the catalogue has none.</x-developers.field>
+            <x-developers.field name="maps[].tags" type="array of strings">The map's tags, including the size band and any water, wind or tidal tag.</x-developers.field>
+            <x-developers.field name="maps[].author_names" type="array of strings">The map's authors, in credit order.</x-developers.field>
+            <x-developers.field name="maps[].featured_at" type="string or null">When a moderator featured the map, or null.</x-developers.field>
+            <x-developers.field name="maps[].map_version" type="string or null">The map's version, null when the catalogue has none.</x-developers.field>
+            <x-developers.field name="maps[].archive_filename" type="string or null">The archive's filename, null when the catalogue has none.</x-developers.field>
+            <x-developers.field name="maps[].picture" type="object or null">The minimap, in the shape <x-developers.inline>POST /api/v1/assets/pictures</x-developers.inline> gives for a map. Null when the hub holds none.</x-developers.field>
+        </x-developers.fields>
+        <x-developers.sub>Example response</x-developers.sub>
+        <p class="text-sm text-neutral-400">
+            This example is constructed from the code, not captured, so it names no real map.
+        </p>
+        <x-developers.code label="Example response">{{ $mapsExample }}</x-developers.code>
+        <x-developers.sub>Errors</x-developers.sub>
+        <x-developers.errors :rows="$apiErrors['maps']" />
+    </x-developers.section>
+
     <x-developers.section id="lobby-servers" title="List lobby servers" path="GET /api/v1/lobby-servers">
         <p class="text-neutral-300">
             Returns the lobby servers on the <a class="underline underline-offset-2" href="/servers">servers page</a>, ordered by

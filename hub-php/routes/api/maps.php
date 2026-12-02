@@ -3,6 +3,7 @@
 use App\Http\Controllers\Maps\MapApiController;
 use Illuminate\Support\Facades\Route;
 
+Route::get('maps', [MapApiController::class, 'index']);
 Route::post('maps', [MapApiController::class, 'submit']);
 Route::post('maps/have', [MapApiController::class, 'have']);
 Route::post('maps/lookup', [MapApiController::class, 'lookup']);

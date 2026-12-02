@@ -63,6 +63,9 @@
                         <div class="flex flex-col gap-1">
                             <a href="{{ $request['href'] }}" class="min-w-0 break-words text-lg font-medium text-neutral-100 underline-offset-4 hover:underline active:underline">{{ $request['what'] }}</a>
                             <p class="text-sm text-neutral-400">Asked by {{ $request['requested_by_name'] }}, <x-ui.date-time :value="$request['created_at']" /></p>
+                            @if ($state !== 'open' && $request['decided_at'])
+                                <p class="text-sm text-neutral-400">{{ ucfirst($state) }} by {{ $request['decided_by_name'] ?? 'an account that has since closed' }}, <x-ui.date-time :value="$request['decided_at']" /></p>
+                            @endif
                         </div>
                         @if ($request['note'])
                             <blockquote class="break-words border-l-2 border-neutral-700 pl-3 text-sm whitespace-pre-wrap text-neutral-300">{{ $request['note'] }}</blockquote>

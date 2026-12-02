@@ -120,6 +120,64 @@ class ChangesPageTest extends TestCase
         $this->assertStringContainsString('href="/games/tg/units/moved/compare?left=v1&amp;right=v2"', $html);
     }
 
+    public function test_a_changed_weapons_list_draws_only_the_records_that_differ(): void
+    {
+        $beam = ['range' => 300, 'damage' => 75, 'projectile' => 'BeamLaser'];
+        $this->revisions[2]['stats'] = ['weapons' => [$beam, ['range' => 500, 'damage' => 20, 'projectile' => 'Cannon']]];
+        $this->revisions[4]['stats'] = ['weapons' => [$beam, ['range' => 550, 'damage' => 25, 'projectile' => 'Cannon']]];
+
+        $html = $this->get('/games/tg/changes?from=v1&to=v2')->assertOk()->getContent();
+
+        $this->assertStringContainsString('role="region" aria-label="Weapons in v1, Moved unit"', $html);
+        $this->assertStringContainsString('role="region" aria-label="Weapons in v2, Moved unit"', $html);
+        $this->assertStringNotContainsString('BeamLaser', $html);
+        $this->assertStringNotContainsString('[{', $html);
+        $this->assertMatchesRegularExpression('#<td[^>]*>500</td>#', $html);
+        $this->assertMatchesRegularExpression('#<td[^>]*>550</td>#', $html);
+    }
+
+    public function test_a_record_that_was_only_added_leaves_the_other_side_as_none_not_json(): void
+    {
+        $beam = ['range' => 300, 'damage' => 75, 'projectile' => 'BeamLaser'];
+        $this->revisions[2]['stats'] = ['weapons' => [$beam]];
+        $this->revisions[4]['stats'] = ['weapons' => [$beam, ['range' => 500, 'damage' => 20, 'projectile' => 'Cannon']]];
+
+        $html = $this->get('/games/tg/changes?from=v1&to=v2')->assertOk()->getContent();
+
+        $this->assertStringContainsString('In v1', $html);
+        $this->assertStringContainsString('>None</span>', $html);
+        $this->assertStringContainsString('role="region" aria-label="Weapons in v2, Moved unit"', $html);
+        $this->assertStringNotContainsString('role="region" aria-label="Weapons in v1', $html);
+        $this->assertStringNotContainsString('BeamLaser', $html);
+        $this->assertStringNotContainsString('[{', $html);
+    }
+
+    public function test_a_changed_number_shows_how_far_it_moved(): void
+    {
+        $html = $this->get('/games/tg/changes?from=v1&to=v2')->getContent();
+
+        $this->assertStringContainsString('100 to 150', $html);
+        $this->assertMatchesRegularExpression('#100 to 150<span[^>]*>\+50</span>#', $html);
+    }
+
+    public function test_an_entry_cached_before_raw_values_were_kept_still_renders(): void
+    {
+        $unit = [
+            'unit_name' => 'moved', 'full_name' => 'Moved unit', 'faction_key' => 'a',
+            'renamed' => null, 'faction' => null,
+            'stats' => [['key' => 'hp', 'label' => 'Health', 'from' => '100', 'to' => '150']],
+            'builds' => ['gained' => [], 'lost' => []],
+        ];
+
+        $html = (string) $this->blade(
+            '<x-games.change-unit game="tg" :unit="$unit" from="v1" to="v2" :labels="[]" :faction-names="[]" />',
+            ['unit' => $unit],
+        );
+
+        $this->assertStringContainsString('100 to 150', $html);
+        $this->assertStringNotContainsString('+50', $html);
+    }
+
     public function test_a_name_the_hub_does_not_hold_gets_a_note_and_a_default(): void
     {
         $html = $this->get('/games/tg/changes?from=nope&to=v2')->assertOk()->getContent();
