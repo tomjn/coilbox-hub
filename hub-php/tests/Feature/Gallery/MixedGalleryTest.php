@@ -209,7 +209,7 @@ class MixedGalleryTest extends ModerationTestCase
     {
         $this->item('A preset', '2026-11-01 10:00:00.000000');
 
-        $this->assertSame(['Presets', 'Unit builder modules'], $this->kindChips('/gallery?kind=module'));
+        $this->assertSame(['Presets', 'Compound parts'], $this->kindChips('/gallery?kind=module'));
         $this->assertSame(['Presets', 'Widgets'], $this->kindChips('/gallery?kind=widget'));
     }
 
