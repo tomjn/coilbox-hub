@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/publish', [PublishController::class, 'show']);
 Route::post('/publish', [PublishController::class, 'publish']);
+Route::post('/publish/preview', [PublishController::class, 'preview'])->middleware('throttle:publish-preview');
 
 // Games and maps come from Coilbox and widgets from their own form, not from Publish. This page says so.
 Route::view('/add', 'publish.add', [
