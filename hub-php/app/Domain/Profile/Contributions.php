@@ -40,8 +40,8 @@ final class Contributions
     /** @return array<string, mixed>|null */
     public static function cached(string $userId): ?array
     {
-        // v2 lists owned maps and games and carries gallery card data. A v1 entry lacks both.
-        return HubCache::remember('profile:v2:'.$userId, [HubCache::ITEMS, HubCache::MAPS, HubCache::GAMES, HubCache::ASSETS], HubCache::HOURS, function () use ($userId) {
+        // v3 lists owned maps and games and carries gallery card data, including unit pictures. An older entry lacks them.
+        return HubCache::remember('profile:v3:'.$userId, [HubCache::ITEMS, HubCache::MAPS, HubCache::GAMES, HubCache::ASSETS], HubCache::HOURS, function () use ($userId) {
             return Supabase::readable() ? self::load(Supabase::anon(), Supabase::admin(), $userId) : null;
         });
     }
