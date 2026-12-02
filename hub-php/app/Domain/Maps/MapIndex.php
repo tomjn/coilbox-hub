@@ -87,7 +87,7 @@ final class MapIndex
                 return null;
             }
 
-            $keys = array_map(fn (string $author) => Listing::resolveAuthorKey($anon, $author), $filters['author']);
+            $keys = array_map(fn (string $author) => self::authorKey($anon, $author), $filters['author']);
             $filtered = function (string $columns) use ($anon, $filters, $keys, $rule) {
                 $query = $anon->from('map_browse')->select($columns, 'exact');
                 if ($filters['tag']) {
@@ -180,6 +180,25 @@ final class MapIndex
         }
 
         return $maps;
+    }
+
+    /**
+     * The key an author filter matches on, as {@see Listing::resolveAuthorKey()}
+     * works it out, except that an alias that cannot be read throws. The
+     * `/maps` page falls back to the folded key, but a client would get a short
+     * list with a 200 that is held for a minute.
+     *
+     * @throws SupabaseException
+     */
+    private static function authorKey(Client $anon, string $author): string
+    {
+        $key = Authors::key($author);
+        if ($key === '') {
+            return $key;
+        }
+        $alias = $anon->from('author_alias')->select('to_key')->eq('from_key', $key)->maybeSingle();
+
+        return is_string($alias['to_key'] ?? null) ? $alias['to_key'] : $key;
     }
 
     /**

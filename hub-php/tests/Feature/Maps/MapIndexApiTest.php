@@ -6,6 +6,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
 use Tests\Feature\Moderation\ModerationTestCase;
 
 /** `GET /api/v1/maps`, the public catalogue listing (#537). */
@@ -172,6 +173,15 @@ class MapIndexApiTest extends ModerationTestCase
 
         $this->supabase(['GET /rest/v1/asset_licence' => fn () => Http::response(['message' => 'down'], 503)]);
         $this->get('/api/v1/maps')->assertStatus(503)->assertJsonPath('error', 'The map catalogue could not be read just now.');
+    }
+
+    public function test_an_author_alias_that_cannot_be_read_is_a_503_not_a_short_list(): void
+    {
+        $this->catalogue();
+        // Maps are in MariaDB here, so a missing table is how the alias read fails.
+        Schema::drop('author_alias');
+
+        $this->get('/api/v1/maps?author=IceXuick')->assertStatus(503)->assertJsonPath('error', 'The map catalogue could not be read just now.');
     }
 
     public function test_a_page_past_the_end_is_empty_with_the_total(): void

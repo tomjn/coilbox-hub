@@ -114,6 +114,8 @@ class MapApiController extends Controller
         }
         $page = MapIndex::page($parsed['filters']);
         if ($page === null) {
+            Log::error('GET /api/v1/maps: the map catalogue could not be read');
+
             return Api::error('The map catalogue could not be read just now.', 503);
         }
 

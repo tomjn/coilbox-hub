@@ -151,7 +151,7 @@ class DevelopersController extends Controller
                 'picture' => [
                     'tier' => 'bucket',
                     'path' => 'maps/example.webp',
-                    'url' => $origin.'/assets/maps/example.webp',
+                    'url' => $origin.'/assets/staged/maps/example.webp',
                     'width' => 256,
                     'height' => 340,
                     'served_variant' => 'minimap',
