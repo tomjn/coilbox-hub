@@ -103,7 +103,7 @@ class PublishTest extends TestCase
         $this->signedIn()->post('/publish', ['code' => 'nonsense', 'title' => 'Mine', 'description' => 'A long description', 'tags' => 'eco'])
             ->assertRedirect('/publish')
             ->assertSessionHas('publish.values.description', 'A long description');
-        $this->assertStringContainsString('not something coilbox made', session('publish.problems.code'));
+        $this->assertStringContainsString('not something Coilbox made', session('publish.problems.code'));
 
         $this->get('/publish')
             ->assertSee('<title>Error: Publish', false)

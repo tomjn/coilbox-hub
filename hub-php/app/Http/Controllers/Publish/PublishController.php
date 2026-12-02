@@ -7,12 +7,14 @@ use App\Auth\HubSession;
 use App\Domain\Container\Container;
 use App\Domain\Gallery\Labels;
 use App\Domain\Gallery\Publisher;
+use App\Domain\Gallery\PublishPreview;
 use App\Domain\Points\CommunityPoints;
 use App\Http\Controllers\Controller;
 use App\Supabase\Supabase;
 use App\Support\HubCache;
 use App\Support\Nav;
 use App\Support\Site;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -41,6 +43,23 @@ class PublishController extends Controller
             'signedIn' => HubSession::signedIn(),
             'name' => Nav::current()['name'] ?? null,
         ]);
+    }
+
+    /**
+     * What the form would publish, for the page to show before the button is
+     * pressed. Signed in visitors only, as the form is. Writes nothing.
+     */
+    public function preview(Request $request): JsonResponse
+    {
+        if (! HubSession::signedIn()) {
+            return response()->json(['ok' => false, 'reason' => 'Sign in before publishing.'], 401);
+        }
+
+        // A body that sends `code` as an array or object is read as an empty box.
+        $code = $request->input('code', '');
+
+        return response()->json(PublishPreview::of(is_string($code) ? $code : ''))
+            ->header('Cache-Control', 'no-store');
     }
 
     public function publish(Request $request): RedirectResponse
