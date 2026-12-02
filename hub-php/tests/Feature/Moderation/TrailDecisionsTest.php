@@ -3,6 +3,8 @@
 namespace Tests\Feature\Moderation;
 
 use App\Domain\Moderation\Decisions;
+use App\Domain\Replays\LobbyServerOwnership;
+use App\Domain\Widgets\WidgetOwnership;
 use App\Supabase\Supabase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -128,6 +130,89 @@ class TrailDecisionsTest extends ModerationTestCase
         $result = Decisions::recent($supabase, $supabase, 2);
 
         $this->assertSame(['Comet Catcher', 'Widget: Unit stats'], array_column($result['rows'], 'what'));
+    }
+
+    /** A decided request of any kind, in the shape every ownership table shares. */
+    private function decided(string $state, string $at, string $by): array
+    {
+        return [
+            'requested_by' => self::ASKER, 'requested_by_name' => 'Asker', 'note' => 'please', 'state' => $state,
+            'created_at' => '2026-11-01 10:00:00.000000', 'decided_by' => $by, 'decided_at' => $at,
+        ];
+    }
+
+    public function test_map_author_lobby_server_and_player_claim_decisions_are_listed(): void
+    {
+        $server = (int) DB::table('lobby_server')->value('id');
+        DB::table('map_ownership_request')->insert(['map_id' => self::MAP] + $this->decided('declined', '2026-11-20 10:00:00.000000', self::OTHER_MODERATOR));
+        DB::table('map_ownership_request')->insert(['author_key' => 'beherith'] + $this->decided('approved', '2026-11-21 10:00:00.000000', self::MODERATOR));
+        DB::table('lobby_server_ownership_request')->insert(['lobby_server_id' => $server] + $this->decided('approved', '2026-11-22 10:00:00.000000', self::MODERATOR));
+        DB::table('player_claim')->insert([
+            'lobby_server_id' => $server, 'account_id' => 4002, 'user_id' => self::ASKER, 'requested_by_name' => 'Asker', 'state' => 'declined',
+            'created_at' => '2026-11-01 10:00:00.000000', 'decided_by' => self::OTHER_MODERATOR, 'decided_at' => '2026-11-23 10:00:00.000000',
+        ]);
+
+        $this->as(self::MODERATOR)->get('/moderation/trail')->assertOk()
+            ->assertSeeInOrder(['Player page: account 4002 on Beyond All Reason', 'Lobby server: Beyond All Reason', 'Every map by beherith', 'Map: Comet Catcher'])
+            ->assertSee('>Declined</span>. Ownership of player page.', false)
+            ->assertSee('>Approved</span>. Ownership of lobby server.', false)
+            ->assertSee('>Approved</span>. Ownership of an author.', false)
+            ->assertSee('>Declined</span>. Ownership of map.', false)
+            ->assertSee('href="/servers/bar"', false)
+            ->assertSee('href="/maps?author=beherith"', false)
+            ->assertSee('href="/players/bar/4002"', false);
+    }
+
+    public function test_a_decision_on_a_widget_taken_down_since_is_still_listed_without_a_link(): void
+    {
+        DB::table('widget')->where('id', self::WIDGET)->update(['state' => 'removed']);
+
+        $html = $this->as(self::MODERATOR)->get('/moderation/trail')->assertOk()
+            ->assertSee('Widget: Unit stats (no longer listed)')
+            ->getContent();
+
+        $this->assertStringNotContainsString('href="/widget/', $html);
+        // The ownership queue still leaves out a widget that is not listed.
+        $this->as(self::MODERATOR)->get('/moderation/ownership?state=declined')->assertOk()->assertDontSee('Unit stats');
+    }
+
+    public function test_two_decisions_in_one_second_come_newest_first(): void
+    {
+        $server = (int) DB::table('lobby_server')->value('id');
+        DB::table('lobby_server_ownership_request')->insert(['lobby_server_id' => $server] + $this->decided('approved', '2026-11-25 10:00:00.100000', self::MODERATOR));
+        DB::table('lobby_server_ownership_request')->insert(['lobby_server_id' => $server] + $this->decided('declined', '2026-11-25 10:00:00.900000', self::OTHER_MODERATOR));
+
+        $supabase = Supabase::admin();
+        $rows = Decisions::recent($supabase, $supabase, 2)['rows'];
+
+        $this->assertSame(['Other Mod', 'Moddy'], array_column($rows, 'by_name'));
+    }
+
+    public function test_each_ownership_table_is_read_for_no_more_than_the_limit(): void
+    {
+        $server = (int) DB::table('lobby_server')->value('id');
+        foreach (range(1, 3) as $second) {
+            DB::table('lobby_server_ownership_request')->insert(['lobby_server_id' => $server] + $this->decided('approved', "2026-11-26 10:00:0{$second}.000000", self::MODERATOR));
+        }
+
+        $newest = LobbyServerOwnership::requests(['approved', 'declined'], 2);
+
+        $this->assertCount(2, $newest);
+        $this->assertSame(['2026-11-26T10:00:03.000000Z', '2026-11-26T10:00:02.000000Z'], array_column($newest, 'decided_at'));
+        $this->assertCount(1, WidgetOwnership::requests(['approved', 'declined'], 1));
+    }
+
+    public function test_reports_closed_together_count_once_against_the_limit(): void
+    {
+        // A third report in the newest batch. Read as raw reports, three would fill a limit of three.
+        DB::table('report')->insert(['id' => '00000000-0000-4000-8000-000000000005', 'map_id' => self::MAP, 'reason' => 'bad', 'created_at' => self::AT,
+            'outcome' => 'dismissed', 'handled_at' => '2026-11-14 10:00:00.000000', 'handled_by' => self::OTHER_MODERATOR]);
+
+        $supabase = Supabase::admin();
+        $rows = Decisions::recent($supabase, $supabase, 3)['rows'];
+
+        $this->assertSame(['Comet Catcher', 'Widget: Unit stats', 'Turtle preset'], array_column($rows, 'what'));
+        $this->assertSame(3, $rows[0]['count']);
     }
 
     public function test_a_decision_by_an_account_with_no_profile_says_unknown(): void

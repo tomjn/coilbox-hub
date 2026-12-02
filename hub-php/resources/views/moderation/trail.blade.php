@@ -111,7 +111,7 @@
         @endif
 
         @if ($events === [])
-            <p class="{{ $empty }}">{{ $trail ? 'Nothing this account did has changed what anybody can see.' : 'Nothing has been decided yet.' }}</p>
+            <p class="{{ $empty }}">{{ $trail ? 'Nothing this account did has changed what anybody can see.' : 'No picture decisions yet.' }}</p>
         @else
             <ul class="flex flex-col gap-3">
                 @foreach ($events as $event)

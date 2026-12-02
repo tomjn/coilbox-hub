@@ -145,14 +145,18 @@ final class PlayerClaims
      *
      * @return list<array{id: int, label: string, slug: ?string, server_id: int, account_id: int, name: ?string, user_id: string, holder_user_id: ?string, requested_by_name: string, state: string, created_at: string, decided_by: ?string, decided_at: ?string}>
      */
-    public static function requests(string|array $state): array
+    public static function requests(string|array $state, ?int $latest = null): array
     {
-        return DB::table('player_claim as c')->join('lobby_server as s', 's.id', '=', 'c.lobby_server_id')
+        $query = DB::table('player_claim as c')->join('lobby_server as s', 's.id', '=', 'c.lobby_server_id')
             ->leftJoin('player as p', fn ($j) => $j->on('p.lobby_server_id', '=', 'c.lobby_server_id')->on('p.account_id', '=', 'c.account_id'))
             ->leftJoin('player_claim as h', fn ($j) => $j->on('h.lobby_server_id', '=', 'c.lobby_server_id')->on('h.account_id', '=', 'c.account_id')
                 ->where('h.state', '=', 'approved'))
-            ->whereIn('c.state', (array) $state)
-            ->orderBy('c.created_at')->orderBy('c.id')
+            ->whereIn('c.state', (array) $state);
+        $latest === null
+            ? $query->orderBy('c.created_at')->orderBy('c.id')
+            : $query->whereNotNull('c.decided_at')->orderByDesc('c.decided_at')->orderByDesc('c.id')->limit($latest);
+
+        return $query
             ->get(['c.id', 'c.lobby_server_id', 'c.account_id', 's.label', 's.slug', 'p.name', 'c.user_id', 'h.user_id as holder', 'c.requested_by_name', 'c.state', 'c.created_at', 'c.decided_by', 'c.decided_at'])
             ->map(fn ($r) => [
                 'id' => (int) $r->id,
@@ -167,7 +171,7 @@ final class PlayerClaims
                 'state' => (string) $r->state,
                 'created_at' => CarbonImmutable::parse((string) $r->created_at, 'UTC')->utc()->format('Y-m-d\TH:i:s\Z'),
                 'decided_by' => $r->decided_by === null ? null : (string) $r->decided_by,
-                'decided_at' => $r->decided_at === null ? null : CarbonImmutable::parse((string) $r->decided_at, 'UTC')->utc()->format('Y-m-d\TH:i:s\Z'),
+                'decided_at' => $r->decided_at === null ? null : CarbonImmutable::parse((string) $r->decided_at, 'UTC')->utc()->format('Y-m-d\TH:i:s.u\Z'),
             ])->all();
     }
 

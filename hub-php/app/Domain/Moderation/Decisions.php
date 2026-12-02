@@ -46,7 +46,7 @@ final class Decisions
             'by_name' => $r['decided_by_name'],
             'count' => 1,
         ], $requests['rows'])];
-        usort($rows, fn (array $a, array $b) => strtotime($b['at']) <=> strtotime($a['at']));
+        usort($rows, fn (array $a, array $b) => OwnershipRequests::micros($b['at']) <=> OwnershipRequests::micros($a['at']));
         $rows = array_slice($rows, 0, $limit);
 
         return ['rows' => self::named($supabase, $rows), 'failed' => $failed];
@@ -62,26 +62,32 @@ final class Decisions
     {
         // Supabase's copy of the table has neither column (#671, #784).
         $extra = ItemStore::state() === 'mariadb' ? ',replay_id,outcome' : '';
-        $found = $supabase->from('report')
-            ->select('id,item_id,map_id,handled_at,handled_by'.$extra.',item(id,title,deleted_at),map(slug,map_name,display_name,map_version)')
-            ->not('handled_at', 'is', 'null')->order('handled_at', ascending: false)->limit($limit)->get();
-        $replays = ReplayModeration::reported(array_values(array_filter(array_column($found, 'replay_id'))));
-
+        // The limit counts decisions, not reports, so read pages of reports until enough decisions have formed.
         $groups = [];
-        foreach ($found as $report) {
-            $target = match (true) {
-                ($report['replay_id'] ?? null) !== null => 'replay:'.$report['replay_id'],
-                $report['map_id'] !== null => 'map:'.$report['map_id'],
-                default => 'item:'.($report['item_id'] ?? $report['id']),
-            };
-            $key = implode('|', [$target, $report['handled_at'], $report['handled_by'], $report['outcome'] ?? '']);
-            if (isset($groups[$key])) {
+        for ($from = 0; ; $from += $limit) {
+            $page = $supabase->from('report')
+                ->select('id,item_id,map_id,handled_at,handled_by'.$extra.',item(id,title,deleted_at),map(slug,map_name,display_name,map_version)')
+                ->not('handled_at', 'is', 'null')->order('handled_at', ascending: false)->order('id', ascending: false)
+                ->range($from, $from + $limit - 1)->get();
+            foreach ($page as $report) {
+                $key = implode('|', [self::target($report), $report['handled_at'], $report['handled_by'], $report['outcome'] ?? '']);
+                $groups[$key] ??= ['report' => $report, 'count' => 0];
                 $groups[$key]['count']++;
-
-                continue;
             }
+            // Stop when the table is out, or when enough decisions are in and none still to come can join the last one.
+            // Reports closed together share one `handled_at`, and pages run newest first.
+            if (count($page) < $limit || (count($groups) >= $limit && end($page)['handled_at'] !== array_values($groups)[$limit - 1]['report']['handled_at'])) {
+                break;
+            }
+        }
+        $groups = array_slice(array_values($groups), 0, $limit);
+        $replays = ReplayModeration::reported(array_values(array_filter(array_map(fn (array $g) => $g['report']['replay_id'] ?? null, $groups))));
+
+        return array_map(function (array $group) use ($replays) {
+            $report = $group['report'];
             [$kind, $what, $href] = self::about($report, $replays);
-            $groups[$key] = [
+
+            return [
                 'kind' => $kind,
                 'what' => $what,
                 'href' => $href,
@@ -93,11 +99,19 @@ final class Decisions
                 'at' => (string) $report['handled_at'],
                 'by' => $report['handled_by'],
                 'by_name' => null,
-                'count' => 1,
+                'count' => $group['count'],
             ];
-        }
+        }, $groups);
+    }
 
-        return array_values($groups);
+    /** @param array<string, mixed> $report */
+    private static function target(array $report): string
+    {
+        return match (true) {
+            ($report['replay_id'] ?? null) !== null => 'replay:'.$report['replay_id'],
+            $report['map_id'] !== null => 'map:'.$report['map_id'],
+            default => 'item:'.($report['item_id'] ?? $report['id']),
+        };
     }
 
     /**
