@@ -88,7 +88,7 @@
         </h3>
         <x-developers.fields>
             <x-developers.field name="id" type="string">The item's id, a UUID.</x-developers.field>
-            <x-developers.field name="kind" type="string">One of {{ $kinds }}.</x-developers.field>
+            <x-developers.field name="kind" type="string">One of {{ $kinds }}. The gallery calls a <x-developers.inline>module</x-developers.inline> a compound part.</x-developers.field>
             <x-developers.field name="mode" type="string or null">Only challenges have one, for example <x-developers.inline>warpath</x-developers.inline> or <x-developers.inline>conquest</x-developers.inline>. Null for every other kind.</x-developers.field>
             <x-developers.field name="title" type="string">The item's title.</x-developers.field>
             <x-developers.field name="description" type="string">The author's description. Can be empty.</x-developers.field>
