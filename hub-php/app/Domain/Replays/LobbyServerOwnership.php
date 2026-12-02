@@ -72,16 +72,16 @@ final class LobbyServerOwnership
     }
 
     /**
-     * The requests in one state, oldest first, for the ownership page.
+     * The requests in one state, or in any of several states, oldest first, for the ownership page.
      *
-     * @return list<array{id: int, label: string, slug: ?string, server_id: int, owner_user_id: ?string, requested_by: string, requested_by_name: string, note: ?string, created_at: string}>
+     * @return list<array{id: int, label: string, slug: ?string, server_id: int, owner_user_id: ?string, requested_by: string, requested_by_name: string, note: ?string, state: string, created_at: string, decided_by: ?string, decided_at: ?string}>
      */
-    public static function requests(string $state): array
+    public static function requests(string|array $state): array
     {
         return DB::table('lobby_server_ownership_request as r')->join('lobby_server as s', 's.id', '=', 'r.lobby_server_id')
-            ->where('r.state', $state)
+            ->whereIn('r.state', (array) $state)
             ->orderBy('r.created_at')->orderBy('r.id')
-            ->get(['r.id', 'r.lobby_server_id', 's.label', 's.slug', 's.owner_user_id', 'r.requested_by', 'r.requested_by_name', 'r.note', 'r.created_at'])
+            ->get(['r.id', 'r.lobby_server_id', 's.label', 's.slug', 's.owner_user_id', 'r.requested_by', 'r.requested_by_name', 'r.note', 'r.state', 'r.created_at', 'r.decided_by', 'r.decided_at'])
             ->map(fn ($r) => [
                 'id' => (int) $r->id,
                 'server_id' => (int) $r->lobby_server_id,
@@ -91,7 +91,10 @@ final class LobbyServerOwnership
                 'requested_by' => (string) $r->requested_by,
                 'requested_by_name' => (string) $r->requested_by_name,
                 'note' => $r->note,
+                'state' => (string) $r->state,
                 'created_at' => CarbonImmutable::parse((string) $r->created_at, 'UTC')->utc()->format('Y-m-d\TH:i:s\Z'),
+                'decided_by' => $r->decided_by === null ? null : (string) $r->decided_by,
+                'decided_at' => $r->decided_at === null ? null : CarbonImmutable::parse((string) $r->decided_at, 'UTC')->utc()->format('Y-m-d\TH:i:s\Z'),
             ])->all();
     }
 
