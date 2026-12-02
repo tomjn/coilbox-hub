@@ -191,6 +191,7 @@ class LocalItemsTest extends ModerationTestCase
         $this->assertSame([
             ['facet' => 'game', 'value' => 'bar'],
             ['facet' => 'map', 'value' => 'Comet Catcher Remake'],
+            ['facet' => 'kind', 'value' => 'preset'],
             ['facet' => 'game', 'value' => 'zk'],
         ], $facets);
     }

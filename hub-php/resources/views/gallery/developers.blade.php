@@ -188,6 +188,32 @@
         </x-developers.fields>
     </x-developers.section>
 
+    <x-developers.section id="map-by-slug" title="Find a map by its page address" path="GET /api/v1/maps/by-slug/[slug]">
+        <p class="text-neutral-300">
+            Turns the slug in a map page address, such as <x-developers.inline>comet-catcher-1-8</x-developers.inline>
+            in <x-developers.inline>{{ $origin }}/map/comet-catcher-1-8</x-developers.inline>, into the map's
+            name and the facts the hub holds for it. It needs no token. A slug with a hash on the end works the
+            same, because the slug is matched exactly as the page address shows it.
+        </p>
+        <p class="text-neutral-300">
+            A slug the hub does not know answers 200 with <x-developers.inline>map_name</x-developers.inline> and
+            <x-developers.inline>map</x-developers.inline> both null. So does a map the hub has taken down for licence reasons.
+        </p>
+        <x-developers.code label="Example request">curl {{ $origin }}/api/v1/maps/by-slug/example-map-1-0</x-developers.code>
+        <x-developers.sub>Response</x-developers.sub>
+        <x-developers.fields>
+            <x-developers.field name="format" type="string">Always <x-developers.inline>coilbox-hub-map-by-slug</x-developers.inline>.</x-developers.field>
+            <x-developers.field name="version" type="number">Currently <x-developers.inline>1</x-developers.inline>.</x-developers.field>
+            <x-developers.field name="slug" type="string">The slug you sent.</x-developers.field>
+            <x-developers.field name="map_name" type="string or null">The map's canonical name, or null.</x-developers.field>
+            <x-developers.field name="map" type="object or null">The same entry <x-developers.inline>POST /api/v1/maps/lookup</x-developers.inline> gives for that name, or null.</x-developers.field>
+        </x-developers.fields>
+        <x-developers.sub>Example response for an unknown slug</x-developers.sub>
+        <x-developers.code label="Example response">{{ $mapBySlugUnknownExample }}</x-developers.code>
+        <x-developers.sub>Errors</x-developers.sub>
+        <x-developers.errors :rows="$apiErrors['mapBySlug']" />
+    </x-developers.section>
+
     <x-developers.section id="lobby-servers" title="List lobby servers" path="GET /api/v1/lobby-servers">
         <p class="text-neutral-300">
             Returns the lobby servers on the <a class="underline underline-offset-2" href="/servers">servers page</a>, ordered by

@@ -171,6 +171,48 @@ class MapApiTest extends TestCase
         Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/rpc/map_facts') && $request['p_names'] === ['A', 'B']);
     }
 
+    public function test_by_slug_answers_the_name_and_the_lookup_entry_with_no_token(): void
+    {
+        $this->answers['/rest/v1/map'] = [['map_name' => 'A']];
+        $this->answers['/rest/v1/rpc/map_facts'] = [['map_name' => 'A', 'facts' => ['slug' => 'a-1a2b3c4d', 'appearance' => []]]];
+        $this->answers['/rest/v1/asset_licence'] = [['all_maps' => true, 'map_name' => null, 'redistribute_extracted' => 'allowed', 'redistribute_rendered' => 'allowed']];
+
+        $response = $this->get('/api/v1/maps/by-slug/a-1a2b3c4d');
+
+        $response->assertOk()->assertHeader('Access-Control-Allow-Origin', '*');
+        $this->assertSame('{"format":"coilbox-hub-map-by-slug","version":1,"slug":"a-1a2b3c4d","map_name":"A","map":{"slug":"a-1a2b3c4d","appearance":{}}}', $response->getContent());
+        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/rest/v1/map?select=map_name&slug=eq.a-1a2b3c4d&limit=2'));
+    }
+
+    public function test_by_slug_answers_null_for_an_unknown_slug(): void
+    {
+        $this->answers['/rest/v1/map'] = [];
+
+        $this->get('/api/v1/maps/by-slug/nope')->assertOk()
+            ->assertExactJson(['format' => 'coilbox-hub-map-by-slug', 'version' => 1, 'slug' => 'nope', 'map_name' => null, 'map' => null]);
+        $this->assertNotContains('/rest/v1/rpc/map_facts', $this->paths);
+    }
+
+    public function test_by_slug_answers_null_for_a_map_taken_down_for_licence_reasons(): void
+    {
+        $this->answers['/rest/v1/map'] = [['map_name' => 'A']];
+        $this->answers['/rest/v1/rpc/map_facts'] = [['map_name' => 'A', 'facts' => ['slug' => 'a']]];
+        $this->answers['/rest/v1/asset_licence'] = [
+            ['all_maps' => true, 'map_name' => null, 'redistribute_extracted' => 'allowed', 'redistribute_rendered' => 'allowed'],
+            ['all_maps' => false, 'map_name' => 'A', 'redistribute_extracted' => 'denied', 'redistribute_rendered' => 'denied'],
+        ];
+
+        $this->get('/api/v1/maps/by-slug/a')->assertOk()
+            ->assertExactJson(['format' => 'coilbox-hub-map-by-slug', 'version' => 1, 'slug' => 'a', 'map_name' => null, 'map' => null]);
+    }
+
+    public function test_by_slug_fails_loudly_when_the_catalog_cannot_be_read(): void
+    {
+        $this->answers['/rest/v1/map'] = fn () => Http::response(['message' => 'down'], 503);
+
+        $this->get('/api/v1/maps/by-slug/a')->assertStatus(503)->assertExactJson(['error' => 'The map catalog could not be read just now.']);
+    }
+
     public function test_map_packs_list_and_fail_loudly(): void
     {
         $this->answers['/rest/v1/asset_licence'] = [['all_maps' => true, 'map_name' => null, 'redistribute_extracted' => 'allowed', 'redistribute_rendered' => 'allowed']];

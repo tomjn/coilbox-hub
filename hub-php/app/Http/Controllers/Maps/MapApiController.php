@@ -154,6 +154,25 @@ class MapApiController extends Controller
     }
 
     /**
+     * The map a hub page address names (#559), for a card built from
+     * `/map/<slug>`. No token, as for the lookup. A GET rather than a field on
+     * the lookup, whose results answer the names a caller asked about.
+     */
+    public function bySlug(string $slug): JsonResponse
+    {
+        $admin = $this->admin();
+        if ($admin === null) {
+            return Api::error(self::SERVICE_ROLE_ERROR, 503);
+        }
+        $found = Lookup::bySlug($admin, $slug);
+        if ($found === null) {
+            return Api::error('The map catalog could not be read just now.', 503);
+        }
+
+        return Api::json(MapLookup::bySlugBody($slug, $found), 200, 'no-store');
+    }
+
+    /**
      * Coilbox pings this once a map archive has been downloaded. Fire and
      * forget, so success is a bare 204. No sign in. The name is the map's name,
      * and an unknown one is a 404.

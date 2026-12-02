@@ -31,8 +31,9 @@ class ListingsTest extends TestCase
     public function test_the_chips_are_split_by_facet_sorted_with_empty_values_left_out(): void
     {
         $this->assertSame(
-            ['games' => ['bar', 'tabtest'], 'maps' => ['Seed Map']],
+            ['games' => ['bar', 'tabtest'], 'maps' => ['Seed Map'], 'kinds' => ['preset']],
             Listings::facetsFromRows([
+                ['facet' => 'kind', 'value' => 'preset'],
                 ['facet' => 'map', 'value' => 'Seed Map'],
                 ['facet' => 'game', 'value' => 'tabtest'],
                 ['facet' => 'game', 'value' => 'bar'],
@@ -40,6 +41,6 @@ class ListingsTest extends TestCase
                 ['facet' => 'map', 'value' => ''],
             ]),
         );
-        $this->assertSame(['games' => [], 'maps' => []], Listings::facetsFromRows(null));
+        $this->assertSame(['games' => [], 'maps' => [], 'kinds' => []], Listings::facetsFromRows(null));
     }
 }
