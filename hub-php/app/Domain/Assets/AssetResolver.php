@@ -7,7 +7,6 @@ use App\Supabase\Client;
 use App\Supabase\Supabase;
 use App\Supabase\SupabaseException;
 use App\Support\HubCache;
-use Illuminate\Support\Facades\DB;
 
 /**
  * The one place that turns an asset into something a page can render,
@@ -102,8 +101,9 @@ final class AssetResolver
      * The logo URLs of several factions in one cached read, for a page that
      * draws a small logo beside many players. The game page's rule applies:
      * the newest approved logo on the static tier. A faction with no logo is
-     * left out, so the caller shows its name. Read from MariaDB, as the replay
-     * pages read the catalogue.
+     * left out, so the caller shows its name. It reads through the Supabase
+     * client, which answers from whichever database holds the pictures, and a
+     * failed read gives no logos rather than an error.
      *
      * @param  list<array{game: string, key: string}>  $factions  `game` is the shortname
      * @return array<string, string> URL by {@see factionLogoKey()}
@@ -119,24 +119,33 @@ final class AssetResolver
             return [];
         }
 
-        return HubCache::remember('faction-logos:v1:'.sha1(json_encode(array_keys($wanted))), [HubCache::ASSETS, HubCache::GAMES], HubCache::HOURS, function () use ($wanted) {
-            $rows = DB::table('asset')
-                ->whereIn('game', array_values(array_unique(array_column($wanted, 'game'))))
-                ->whereIn('faction_key', array_values(array_unique(array_column($wanted, 'key'))))
-                ->where('variant', Asset::factionLogoVariant())->where('moderation', 'approved')->where('tier', 'static')
-                ->whereNull('bytes_missing_at')
-                ->orderByDesc('updated_at')->orderBy('id')
-                ->get(['game', 'faction_key', 'path']);
-            $urls = [];
-            foreach ($rows as $row) {
-                $key = self::factionLogoKey((string) $row->game, (string) $row->faction_key);
-                if (isset($wanted[$key])) {
-                    $urls[$key] ??= Cdn::staticTierUrl((string) $row->path);
+        // A failed read is not cached, so the next view tries again.
+        try {
+            return HubCache::remember('faction-logos:v1:'.sha1(json_encode(array_keys($wanted))), [HubCache::ASSETS, HubCache::GAMES], HubCache::HOURS, function () use ($wanted) {
+                $rows = Supabase::anon()->from('asset')
+                    ->select('game,faction_key,path')
+                    ->in('game', array_values(array_unique(array_column($wanted, 'game'))))
+                    ->in('faction_key', array_values(array_unique(array_column($wanted, 'key'))))
+                    ->eq('variant', Asset::factionLogoVariant())
+                    ->eq('moderation', 'approved')
+                    ->eq('tier', 'static')
+                    ->is('bytes_missing_at', null)
+                    ->order('updated_at', ascending: false)
+                    ->order('id')
+                    ->get();
+                $urls = [];
+                foreach ($rows as $row) {
+                    $key = self::factionLogoKey((string) $row['game'], (string) $row['faction_key']);
+                    if (isset($wanted[$key])) {
+                        $urls[$key] ??= Cdn::staticTierUrl((string) $row['path']);
+                    }
                 }
-            }
 
-            return $urls;
-        });
+                return $urls;
+            });
+        } catch (SupabaseException) {
+            return [];
+        }
     }
 
     public static function factionLogoKey(string $game, string $factionKey): string
