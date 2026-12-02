@@ -15,7 +15,7 @@
 @elseif ($choice === 'map')
     <div class="{{ $frame }}"><img src="{{ $picture['url'] }}" alt="Minimap of {{ $item['map_name'] }}" loading="lazy" decoding="async" class="size-full object-cover"></div>
 @elseif ($choice === 'units')
-    {{-- Up to four units a project changes or a module is built from. Two columns for one, two or four. Three put the first large on the right, beside two stacked on the left, so no band is left empty. --}}
+    {{-- Up to four units a project changes or a module is built from. One column for one, two columns for two or four. Three put the first large on the right, beside two stacked on the left, so no band is left empty. --}}
     @php $three = count($units) === 3; @endphp
     <div aria-hidden="true" class="{{ $frame }} grid gap-px bg-neutral-800 {{ $three ? 'grid-cols-3 grid-rows-2' : (count($units) === 1 ? 'grid-cols-1' : 'grid-cols-2') }}">
         @foreach ($units as $unit)
