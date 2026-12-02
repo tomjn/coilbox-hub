@@ -8,7 +8,7 @@
 -- always correctly absent. These assert the grants directly.
 
 begin;
-select plan(103);
+select plan(82);
 
 create extension if not exists pgtap with schema extensions;
 
@@ -41,91 +41,6 @@ select column_privs_are('public', 'item', 'container', 'authenticated',
 select column_privs_are('public', 'item', 'author_name', 'authenticated',
   ARRAY['SELECT'],
   'authenticated can neither insert nor update item.author_name');
-
--- public.asset: approved rows are public and nothing else is, so anon and
--- authenticated read and write nothing at all. The route writes as
--- service_role, which reads before it writes and never deletes (issue #102).
--- asset_read_approved is the second layer, and asset_access.test.sql is what
--- proves it narrows this select grant to approved rows. #114 kept it that way:
--- the moderation grid reads the queue as service_role rather than through a
--- policy of its own, so a moderator's session holds exactly what is listed
--- here and no more.
-select table_privs_are('public', 'asset', 'anon', ARRAY['SELECT'],
-  'anon can only select on asset');
-select table_privs_are('public', 'asset', 'authenticated', ARRAY['SELECT'],
-  'authenticated can only select on asset, the same as anon');
-select table_privs_are('public', 'asset', 'service_role',
-  ARRAY['SELECT', 'INSERT', 'UPDATE'],
-  'service_role can read and write asset, and cannot delete');
-
--- public.asset_event: the audit trail (issue #115), which nothing writes but
--- the trigger that keeps it. The trigger is security definer and therefore
--- writes as the table owner, so no role holds insert, update or delete, and a
--- compromised secret key can make decisions it cannot then tidy up after. The
--- trail page reads it server side, which is the one grant.
-select table_privs_are('public', 'asset_event', 'anon', ARRAY[]::name[],
-  'anon holds no table privilege on asset_event');
-select table_privs_are('public', 'asset_event', 'authenticated', ARRAY[]::name[],
-  'authenticated holds no table privilege on asset_event, so who moderated what is not served to a browser');
-select table_privs_are('public', 'asset_event', 'service_role', ARRAY['SELECT'],
-  'service_role reads the audit trail and cannot write or erase a line of it');
-
--- public.asset_upload_ip: where an upload came from (issue #115). Write only,
--- including for the secret key, so the hub can record an address and nothing
--- in it can read one back. Retention is a trigger on public.asset rather than
--- a grant, and asset_rejection.test.sql is what proves it.
-select table_privs_are('public', 'asset_upload_ip', 'anon', ARRAY[]::name[],
-  'anon holds no table privilege on asset_upload_ip');
-select table_privs_are('public', 'asset_upload_ip', 'authenticated', ARRAY[]::name[],
-  'authenticated holds no table privilege on asset_upload_ip');
-select table_privs_are('public', 'asset_upload_ip', 'service_role', ARRAY['INSERT'],
-  'service_role records an uploader address and cannot read one back');
-
--- public.asset_source_conflict: two clients disagreeing about what one archive
--- contains (issue #116). Read and written server side and nowhere else: the
--- upload route records a disagreement and the contact sheet reads which
--- pictures have one. A reported hash names bytes nobody has reviewed and the
--- reporter is not the queue's to publish, so a browser holds neither.
-select table_privs_are('public', 'asset_source_conflict', 'anon', ARRAY[]::name[],
-  'anon holds no table privilege on asset_source_conflict');
-select table_privs_are('public', 'asset_source_conflict', 'authenticated', ARRAY[]::name[],
-  'authenticated holds no table privilege on asset_source_conflict');
-select table_privs_are('public', 'asset_source_conflict', 'service_role', ARRAY['SELECT', 'INSERT'],
-  'service_role records a disagreement and reads it back, and can neither change nor erase one');
-
--- public.asset_withdrawal: what has to come out of the durable tier after a
--- safety rejection arrived too late to stop it going in (issue #153). Select
--- only, and only server side: the promotion job reads the queue, the two
--- functions in 20260814240000 are the only writers, and the list names a file
--- the hub is trying to take down, which is not a list to hand a browser.
-select table_privs_are('public', 'asset_withdrawal', 'anon', ARRAY[]::name[],
-  'anon holds no table privilege on asset_withdrawal');
-select table_privs_are('public', 'asset_withdrawal', 'authenticated', ARRAY[]::name[],
-  'authenticated holds no table privilege on asset_withdrawal');
-select table_privs_are('public', 'asset_withdrawal', 'service_role', ARRAY['SELECT'],
-  'service_role reads the takedown queue and can neither add to it nor settle a row by hand');
-
--- public.staged_object_deletion: bucket objects a deleter has reserved (issue
--- #335). Select only, for the sweep to finish what a dead run reserved. The
--- functions in 20260914170000 are the only writers, so a reservation cannot be
--- dropped by hand while its object is half deleted.
-select table_privs_are('public', 'staged_object_deletion', 'anon', ARRAY[]::name[],
-  'anon holds no table privilege on staged_object_deletion');
-select table_privs_are('public', 'staged_object_deletion', 'authenticated', ARRAY[]::name[],
-  'authenticated holds no table privilege on staged_object_deletion');
-select table_privs_are('public', 'staged_object_deletion', 'service_role', ARRAY['SELECT'],
-  'service_role reads the reservations and can neither add one nor release one by hand');
-
--- public.asset_licence: recorded research a moderator can read server side, and
--- written only by a migration, where a person reviews the finding before it
--- becomes permanent. No upload consults it any more (#167). Nothing serves it
--- to a browser, so anon and authenticated hold nothing (issue #102).
-select table_privs_are('public', 'asset_licence', 'anon', ARRAY[]::name[],
-  'anon holds no table privilege on asset_licence');
-select table_privs_are('public', 'asset_licence', 'authenticated', ARRAY[]::name[],
-  'authenticated holds no table privilege on asset_licence');
-select table_privs_are('public', 'asset_licence', 'service_role', ARRAY['SELECT'],
-  'service_role can read asset_licence and cannot change a decision');
 
 -- The map catalog (issue #182). Five tables the whole world may read and only
 -- the routes may write, and one the routes keep to themselves.

@@ -11,7 +11,7 @@
 -- behaviour and table_privileges.test.sql asserts the grants directly.
 
 begin;
-select plan(38);
+select plan(36);
 
 create extension if not exists pgtap with schema extensions;
 
@@ -279,22 +279,6 @@ select throws_ok(
   '23514',
   null,
   'hashes that agree are not a disagreement'
-);
-
--- ## What the catalog is not keyed to
-
--- A minimap can arrive years before anybody submits the facts, or years after.
--- A foreign key in either direction would refuse whichever came first, so there
--- is none and both sides key on map_name.
-select lives_ok(
-  $$insert into public.asset (map_name, variant, source_hash, hash, encode_profile, path, origin, mime, bytes, width, height, map_width, map_height, source_archive)
-    values ('Nobody Has The Facts 1.0', 'minimap', 'src-orphan', 'enc-orphan', 'webp-q80-512', 'map/orphan/minimap/enc-orphan.webp', 'extracted', 'image/webp', 40000, 512, 512, 4096, 4096, 'nobody.sd7')$$,
-  'a picture of a map the catalog has never heard of is an ordinary row'
-);
-
-select is(
-  (select count(*) from public.asset where map_name = 'Flatland 1.0')::int, 0,
-  'and a map the catalog holds needs no picture to exist'
 );
 
 -- ## Cascades

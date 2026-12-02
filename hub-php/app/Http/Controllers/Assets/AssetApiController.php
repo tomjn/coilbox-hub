@@ -179,7 +179,7 @@ class AssetApiController extends Controller
             // Kept as it is.
         } catch (SupabaseException $e) {
             if ($e->errorCode === 'HUB_FROZEN') {
-                // `pictures:copy` is moving the bucket. Coilbox tries again later.
+                // The pictures area is frozen. Coilbox tries again later.
                 return Api::error($e->getMessage(), 503);
             }
 
