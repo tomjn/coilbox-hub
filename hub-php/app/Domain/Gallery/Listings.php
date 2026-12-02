@@ -48,7 +48,7 @@ final class Listings
 
     private static function newestItems(): array
     {
-        return HubCache::remember('gallery:newest', [HubCache::ITEMS, HubCache::ASSETS], HubCache::HOURS, function () {
+        return HubCache::remember('gallery:newest:v2', [HubCache::ITEMS, HubCache::ASSETS], HubCache::HOURS, function () {
             if (! Supabase::readable()) {
                 return ['items' => [], ...self::NO_CARDS];
             }
@@ -67,7 +67,7 @@ final class Listings
     /** The top three a moderator has featured (#399). Widgets cannot be featured. */
     public static function featured(): array
     {
-        $items = HubCache::remember('gallery:featured', [HubCache::ITEMS, HubCache::ASSETS], HubCache::HOURS, function () {
+        $items = HubCache::remember('gallery:featured:v2', [HubCache::ITEMS, HubCache::ASSETS], HubCache::HOURS, function () {
             if (! Supabase::readable()) {
                 return ['items' => [], ...self::NO_CARDS];
             }
@@ -193,11 +193,11 @@ final class Listings
      * Item rows from row `$start` on, with their card details. The filters and
      * the range are the cache key.
      *
-     * @return array{items: list<array<string, mixed>>, count: int, error: string|null, pictures: array, shapes: array, counts: array, titles: array}
+     * @return array{items: list<array<string, mixed>>, count: int, error: string|null, pictures: array, shapes: array, counts: array, titles: array, units: array}
      */
     private static function itemRows(Filters $filters, int $start, int $size): array
     {
-        $key = 'gallery:page:'.json_encode($filters->toArray()).':'.$start.':'.$size;
+        $key = 'gallery:page:v2:'.json_encode($filters->toArray()).':'.$start.':'.$size;
 
         return HubCache::remember($key, [HubCache::ITEMS, HubCache::ASSETS], HubCache::HOURS, function () use ($filters, $start, $size) {
             if (! Supabase::readable()) {

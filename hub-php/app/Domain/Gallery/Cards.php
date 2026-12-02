@@ -60,7 +60,7 @@ final class Cards
      * Everything a page of cards draws, keyed for lookup by the card.
      *
      * @param  list<array<string, mixed>>  $items
-     * @return array{pictures: array<string, array<string, mixed>>, shapes: array<string, array<string, mixed>>, counts: array<string, array<string, int>>, titles: array<string, array{title: string, tail: string|null}>}
+     * @return array{pictures: array<string, array<string, mixed>>, shapes: array<string, array<string, mixed>>, counts: array<string, array<string, int>>, titles: array<string, array{title: string, tail: string|null}>, units: array<string, list<array<string, mixed>>>}
      */
     public static function forPage(Client $supabase, array $items): array
     {

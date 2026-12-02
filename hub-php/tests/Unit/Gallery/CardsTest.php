@@ -457,12 +457,15 @@ class CardsTest extends TestCase
         ];
     }
 
-    /** Answers item reads with the rows and asset reads with the buildpics for the named units. */
+    /** Answers item reads with the rows, and asset reads with the buildpics of the named units the request asked for. */
     private function fakeUnits(array $rows, array $pictured): void
     {
         Http::fake(function (Request $request) use ($rows, $pictured) {
             if (str_contains($request->url(), '/rest/v1/asset')) {
-                return Http::response(array_map($this->buildpic(...), $pictured), 200);
+                $asked = urldecode($request->url());
+                $held = array_filter($pictured, fn (string $unit) => str_contains($asked, 'unit_name.eq."'.$unit.'"'));
+
+                return Http::response(array_map($this->buildpic(...), array_values($held)), 200);
             }
 
             return Http::response($rows, 200);
@@ -489,6 +492,11 @@ class CardsTest extends TestCase
         $this->assertCount(1, $this->urls('/rest/v1/item'));
         // One for approved pictures and one for those in the queue, however many cards.
         $this->assertCount(2, $this->urls('/rest/v1/asset'));
+        // Every unit of both projects is in that one lookup.
+        $asked = $this->urls('/rest/v1/asset')[0];
+        foreach (['armsolar', 'armmex', 'armllt', 'armck', 'armpw', 'armham'] as $unit) {
+            $this->assertStringContainsString('unit_name.eq."'.$unit.'"', $asked);
+        }
     }
 
     public function test_a_project_whose_only_pictured_unit_comes_late_in_a_long_list_still_gets_it(): void
@@ -502,6 +510,7 @@ class CardsTest extends TestCase
         $units = Cards::unitPictures(Supabase::anon(), [['id' => 'a', 'kind' => 'mod-project', 'game_key' => 'ba']]);
 
         $this->assertCount(1, $units['a']);
+        $this->assertStringContainsString('unit_name.eq."unit29"', urldecode(implode('', $this->urls('/rest/v1/asset'))));
     }
 
     public function test_a_module_card_gets_pictures_of_the_units_its_pieces_were_taken_from(): void
