@@ -48,3 +48,6 @@ function setUp(input: HTMLInputElement): void {
 }
 
 document.querySelectorAll<HTMLInputElement>("input[data-compare-suggestions]").forEach(setUp);
+
+// Makes this file a module, so its names do not clash with other entry files.
+export {};
