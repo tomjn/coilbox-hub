@@ -236,12 +236,12 @@ class ReplayServerFactionVersionFilterTest extends ModerationTestCase
         $unknown = $this->match(['id' => 4, 'at' => '2026-11-27 18:00:00', 'faction' => 'mystery', 'second' => 'Loz']);
 
         // One choice for Legion, and a value nothing places is still offered as recorded.
-        $this->assertSame(['Legion', 'Loz', 'mystery'], $this->offered('?game=SplinterFaction', 'faction'));
+        $this->assertSame(['legion', 'loz', 'mystery'], $this->offered('?game=SplinterFaction', 'faction'));
         // Choosing the faction, or either spelling in an old link, finds both.
         foreach (['Legion', 'legion', 'legcom'] as $choice) {
             $this->assertSame([$side, $unit], $this->listed('?game=SplinterFaction&faction='.$choice), $choice);
         }
-        $this->assertMatchesRegularExpression('#<option value="Legion"\s+selected#', $this->get('/replays?game=SplinterFaction&faction=legcom')->getContent());
+        $this->assertMatchesRegularExpression('#<option value="legion"\s+selected[^>]*>Legion</option>#', $this->get('/replays?game=SplinterFaction&faction=legcom')->getContent());
         $this->assertSame([$unknown], $this->listed('?game=SplinterFaction&faction=mystery'));
         // Without a game nothing says where to place a value, so only that spelling counts.
         $this->assertSame([$unit], $this->listed('?faction=legcom'));
