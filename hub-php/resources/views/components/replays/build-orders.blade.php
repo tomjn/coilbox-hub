@@ -12,6 +12,10 @@
 @props(['builds', 'units', 'minutes', 'action', 'buildpics' => [], 'ready' => null, 'list' => 'ready', 'analysed' => false])
 @use('App\Domain\Replays\ReplayPage')
 @php
+    // An analysis that finished nothing has no ready times to show or switch to.
+    $noneFinished = $ready === [];
+    $ready = $noneFinished ? null : $ready;
+    // Every team gets a column, so the table has one for each team in the match, empty or not.
     $openings = array_map(fn ($b) => [
         'build' => $b,
         'opening' => ReplayPage::opening($b['orders'], $units, $minutes),
@@ -20,7 +24,8 @@
             fn ($e) => ['time' => ReplayPage::duration($e['seconds'])] + $e,
             array_values(array_filter($ready[$b['team']] ?? [], fn ($e) => $minutes === null || $e['seconds'] <= $minutes * 60)),
         ),
-    ], array_values(array_filter($builds, fn ($b) => $b['orders'] !== [] || ($ready[$b['team']] ?? []) !== [])));
+    ], $builds);
+    $anything = array_filter($builds, fn ($b) => $b['orders'] !== [] || ($ready[$b['team']] ?? []) !== []) !== [];
     // The cost table is about orders, so a team that gave none is not in it.
     $ordered = array_values(array_filter($openings, fn ($o) => $o['build']['orders'] !== []));
     $buckets = ['economy' => 'Economy', 'defence' => 'Defence', 'offence' => 'Offence', 'other' => 'Other', 'unclassified' => 'Unclassified'];
@@ -33,6 +38,8 @@
     // Without ready times the orders are the only list.
     $list = $ready === null ? 'orders' : $list;
     $href = fn (?string $m, string $l) => $action.'?tab=builds'.($m === null ? '' : '&minutes='.$m).($l === 'orders' && $ready !== null ? '&list=orders' : '');
+    // The switch keeps the minutes as given, not as shown rounded, so the cut stays where it was.
+    $given = $minutes === null ? null : (string) $minutes;
     $presetHref = fn (?float $m) => $href($m === null ? null : (string) (int) $m, $list);
     $lists = ['ready' => 'First finished', 'orders' => 'Orders given'];
     $columns = array_map(fn ($o) => [
@@ -47,11 +54,11 @@
 <section class="flex flex-col gap-3">
     <h2 class="text-sm font-medium">Build orders</h2>
     @if ($ready === null)
-        <p class="text-sm text-neutral-400">{{ $analysed ? 'Ready times have not been worked out for this replay yet.' : 'Ready times need an analysis of this replay.' }} The times below are when orders were given, not when anything was finished.</p>
+        <p class="text-sm text-neutral-400">{{ $noneFinished ? "The replay's analysis has no ready times." : ($analysed ? 'Ready times have not been worked out for this replay yet.' : 'Ready times need an analysis of this replay.') }} The times below are when orders were given, not when anything was finished.</p>
     @else
         <p class="text-sm text-neutral-400">First finished is when each kind of building or unit was first ready, from the replay's analysis. Orders given is when it was asked for. Starting units are not listed, and neither is a unit the replay's summary does not name.</p>
     @endif
-    @if ($openings === [])
+    @if (! $anything)
         <p class="text-sm text-neutral-400">Nobody ordered anything built in this match.</p>
     @else
         <div class="flex flex-wrap items-end gap-x-4 gap-y-2">
@@ -113,10 +120,10 @@
         @if ($ready !== null)
             {{-- One list at a time for every team, so the teams fit side by side. --}}
             <div role="group" aria-labelledby="replay-build-list" class="flex flex-col gap-1">
-                <span id="replay-build-list" class="text-xs text-neutral-400">List</span>
+                <span id="replay-build-list" class="text-xs text-neutral-400">Show</span>
                 <div class="flex flex-wrap gap-1.5">
                     @foreach ($lists as $key => $label)
-                        <a href="{{ $href($shown, $key) }}" @if ($list === $key) aria-current="true" @endif class="{{ $chip }} {{ $list === $key ? $chipOn : $chipOff }}">{{ $label }}</a>
+                        <a href="{{ $href($given, $key) }}" @if ($list === $key) aria-current="true" @endif class="{{ $chip }} {{ $list === $key ? $chipOn : $chipOff }}">{{ $label }}</a>
                     @endforeach
                 </div>
             </div>

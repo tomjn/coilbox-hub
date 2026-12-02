@@ -349,6 +349,63 @@ class MilestoneTimesTest extends ModerationTestCase
         $this->get($base.'?tab=builds&list=nonsense')->assertOk()->assertSee('>First finished</caption>', false);
     }
 
+    public function test_the_switch_changes_the_list_for_every_team(): void
+    {
+        $this->listed();
+        $this->analyse();
+        // The bot's team gets the player's orders and first finishes, so two teams have both lists.
+        $orders = DB::table('replay_team')->where('game_id', self::SF)->where('team', 0)->value('build_orders');
+        DB::table('replay_team')->where('game_id', self::SF)->where('team', 1)->update(['build_orders' => $orders]);
+        foreach (DB::table('replay_unit_first')->where('game_id', self::SF)->where('team', 0)->get() as $row) {
+            DB::table('replay_unit_first')->insert(['team' => 1] + (array) $row);
+        }
+        $count = fn (string $page, string $attribute, int $team) => preg_match_all('~<td[^>]*'.$attribute.'="'.$team.'"~', $page);
+
+        $ready = $this->get('/replays/'.self::SF.'?tab=builds')->assertOk()->getContent();
+        $orders = $this->get('/replays/'.self::SF.'?tab=builds&list=orders')->assertOk()->getContent();
+        foreach ([0, 1] as $team) {
+            $this->assertGreaterThan(0, $count($ready, 'data-ready-team', $team));
+            $this->assertSame(0, $count($ready, 'data-order-team', $team));
+            $this->assertGreaterThan(0, $count($orders, 'data-order-team', $team));
+            $this->assertSame(0, $count($orders, 'data-ready-team', $team));
+        }
+    }
+
+    public function test_a_team_that_did_nothing_still_gets_an_empty_column(): void
+    {
+        $this->listed();
+        $this->analyse();
+        $this->assertSame('[]', DB::table('replay_team')->where('game_id', self::SF)->where('team', 1)->value('build_orders'));
+        $this->assertSame(0, DB::table('replay_unit_first')->where('game_id', self::SF)->where('team', 1)->count());
+
+        $page = $this->get('/replays/'.self::SF.'?tab=builds')->assertOk()->assertSee('Nothing finished.')->getContent();
+        $this->assertSame(2, preg_match_all('~<th scope="col" class="min-w-44~', $page));
+        $this->get('/replays/'.self::SF.'?tab=builds&list=orders')->assertOk()->assertSee('No orders.');
+    }
+
+    public function test_an_analysis_that_finished_nothing_shows_the_orders_with_no_switch(): void
+    {
+        $this->listed();
+        $this->analyse();
+        DB::table('replay_unit_first')->where('game_id', self::SF)->delete();
+
+        $this->get('/replays/'.self::SF.'?tab=builds')->assertOk()
+            ->assertSee("The replay's analysis has no ready times.")
+            ->assertSee('>Opening</caption>', false)
+            ->assertDontSee('>First finished</a>', false)
+            ->assertDontSee('list=orders', false)
+            ->assertDontSee('data-ready-team', false);
+    }
+
+    public function test_the_switch_keeps_a_custom_minute_exactly(): void
+    {
+        $this->listed();
+        $this->analyse();
+
+        $this->get('/replays/'.self::SF.'?tab=builds&minutes=1.2345')->assertOk()
+            ->assertSee('href="/replays/'.self::SF.'?tab=builds&amp;minutes=1.2345&amp;list=orders"', false);
+    }
+
     public function test_the_list_and_the_opening_length_keep_each_other(): void
     {
         $this->listed();

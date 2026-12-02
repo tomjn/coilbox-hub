@@ -165,7 +165,7 @@ class ReplayPageTest extends ModerationTestCase
         $this->listBar();
         $page = $this->get('/replays/'.self::BAR.'?tab=builds')->assertOk()->getContent();
         // No game page, so no buildpics and no empty slots for them.
-        $this->assertStringNotContainsString('class="size-5 shrink-0 overflow-hidden', $page);
+        $this->assertStringNotContainsString('size-5 shrink-0 overflow-hidden', $page);
 
         // Teams by side, as the roster lists them, whatever their team numbers.
         $sides = DB::table('replay_team')->where('game_id', self::BAR)->orderBy('ally_team')->orderBy('team')->pluck('team')->all();
@@ -184,8 +184,8 @@ class ReplayPageTest extends ModerationTestCase
 
         $page = $this->get('/replays/'.self::BAR.'?tab=builds')->assertOk()->getContent();
         $this->assertMatchesRegularExpression('#<img src="[^"]*units/cflegkark\.webp" alt="" width="20" height="20"#', $page);
-        // A unit with no buildpic keeps an empty slot, so the names line up.
-        $this->assertMatchesRegularExpression('#<span class="size-5 shrink-0 overflow-hidden rounded-sm bg-neutral-900"></span>#', $page);
+        // A unit with no buildpic keeps an empty slot, so the names line up. Phones get no buildpics, to leave the name room.
+        $this->assertMatchesRegularExpression('#<span class="hidden size-5 shrink-0 overflow-hidden rounded-sm bg-neutral-900 sm:block"></span>#', $page);
         // Only the build orders tab reads them.
         $this->assertStringNotContainsString('units/cflegkark.webp', $this->get('/replays/'.self::BAR)->getContent());
     }
@@ -285,7 +285,8 @@ class ReplayPageTest extends ModerationTestCase
         $this->listBar();
         $axis = self::axis($this->get('/replays/'.self::BAR.'?tab=builds')->assertOk()->getContent());
 
-        $teams = DB::table('replay_team')->where('game_id', self::BAR)->where('build_orders', '!=', '[]')
+        // Every team has a column, whether or not it ordered anything.
+        $teams = DB::table('replay_team')->where('game_id', self::BAR)
             ->orderBy('ally_team')->orderBy('team')->get();
         $names = DB::table('replay_player')->where('game_id', self::BAR)->where('kind', 'player')->pluck('name', 'team')->all();
         $this->assertSame($teams->map(fn ($t) => $names[$t->team])->all(), $axis['columns']);
