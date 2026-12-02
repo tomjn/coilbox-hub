@@ -22,7 +22,8 @@
 
 @section('content')
 <main id="main-content" tabindex="-1" class="relative flex-1">
-    <div class="flex flex-col gap-4 py-8 {{ App\Support\Ui::PAGE_WIDE }}">
+    <div class="flex flex-col gap-4 py-8">
+    <div class="flex flex-col gap-4 {{ App\Support\Ui::PAGE_WIDE }}">
         {{-- The header: ReplayDetailPage's title block, with the downloads where Coilbox has Watch. --}}
         <header class="flex flex-wrap items-start justify-between gap-4">
             <div class="flex min-w-0 flex-col gap-2">
@@ -156,16 +157,19 @@
                 @endif
             </section>
         </div>
+    </div>
 
-        {{-- More than two teams do not fit beside the map, so their table runs the full width below it (#874). Outside the grid, so the map stops before it. --}}
-        @if ($wideBuilds)
-            <x-replays.build-orders part="axis" class="min-w-0" :builds="$replay['builds']" :units="$replay['units']" :minutes="$minutes" :action="$base" :buildpics="$buildpics" :ready="$ready" :list="$list" :analysed="$replay['analysis'] !== null" />
-        @endif
+    {{-- More than two teams do not fit beside the map, so their table runs below it across the whole window (#874). Outside the grid, so the map stops before it. --}}
+    @if ($wideBuilds)
+        <x-replays.build-orders part="axis" class="min-w-0 px-6" :builds="$replay['builds']" :units="$replay['units']" :minutes="$minutes" :action="$base" :buildpics="$buildpics" :ready="$ready" :list="$list" :analysed="$replay['analysis'] !== null" />
+    @endif
 
+    <div class="flex flex-col gap-4 {{ App\Support\Ui::PAGE_WIDE }}">
         <x-replays.report-button :game-id="$replay['game_id']" :signed-in="$signedIn" :state="session('replayReport')" />
         @if ($moderator)
             <x-replays.moderate :game-id="$replay['game_id']" :chat-count="count(array_filter($replay['timeline'], fn ($r) => $r['kind'] === 'Chat'))" />
         @endif
+    </div>
     </div>
 </main>
 @endsection
