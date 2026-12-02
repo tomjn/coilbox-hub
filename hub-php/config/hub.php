@@ -37,7 +37,7 @@ return [
     ],
 
     // Which database holds the game catalogue. Leave unset in production, where
-    // `data_move` holds it and `php artisan games:copy` switches it. Set to
+    // `data_move` holds it. Set to
     // `supabase` or `mariadb` to fix it, as the tests do.
     'games_store' => env('HUB_GAMES_STORE'),
 

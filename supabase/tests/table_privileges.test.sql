@@ -8,7 +8,7 @@
 -- always correctly absent. These assert the grants directly.
 
 begin;
-select plan(82);
+select plan(58);
 
 create extension if not exists pgtap with schema extensions;
 
@@ -97,38 +97,6 @@ select table_privs_are('public', 'author_alias', 'authenticated', ARRAY['SELECT'
 select table_privs_are('public', 'author_alias', 'service_role',
   ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
   'service_role records that two keys are one person, and can withdraw the merge again');
-
--- public.game_download_source: where coilbox fetches a game (#396). Everybody
--- reads it, because a download link is the point of the table. The write side
--- is the opposite way round from map_mirror_host below: a mirror is the hub's
--- row about somebody else's server and service_role keeps it, while a download
--- source is the game's own fact and its owner writes it. Insert and delete and
--- no update, because a save replaces the list rather than editing a row.
-select table_privs_are('public', 'game_download_source', 'anon', ARRAY['SELECT'],
-  'anon can only select on game_download_source');
-select table_privs_are('public', 'game_download_source', 'authenticated',
-  ARRAY['SELECT', 'INSERT', 'DELETE'],
-  'authenticated may add and remove a source and may never edit one in place');
-select table_privs_are('public', 'game_download_source', 'service_role',
-  ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
-  'service_role can repair a game''s download sources');
-
--- public.game_download_offer: a download source a client offered, held until a
--- person accepts it (#408). The one table in the game catalog that grants a
--- browser nothing at all, and the assertion that matters most in this file:
--- an offer is an instruction to fetch and run code, written by anybody who can
--- submit facts, so there must be no grant a reader could reach it through and
--- no policy that could let one past. A moderator's own session is included in
--- that - the queue is read with the secret key. Deciding is
--- decide_game_download_offer, which authenticated holds execute on and which
--- asks who is calling for itself.
-select table_privs_are('public', 'game_download_offer', 'anon', ARRAY[]::name[],
-  'anon has no table privilege on game_download_offer, so a held source is not one predicate from a reader');
-select table_privs_are('public', 'game_download_offer', 'authenticated', ARRAY[]::name[],
-  'authenticated has no table privilege on game_download_offer, a moderator''s own session included');
-select table_privs_are('public', 'game_download_offer', 'service_role',
-  ARRAY['SELECT', 'INSERT', 'UPDATE'],
-  'service_role queues an offer and marks it decided, and can never delete the record of one');
 
 select table_privs_are('public', 'map_mirror_host', 'anon', ARRAY['SELECT'],
   'anon can only select on map_mirror_host, since a download link is the point of the table');
@@ -221,62 +189,6 @@ select table_privs_are('public', 'map_source_conflict', 'authenticated', ARRAY[]
   'authenticated holds no table privilege on map_source_conflict');
 select table_privs_are('public', 'map_source_conflict', 'service_role', ARRAY['SELECT', 'INSERT'],
   'service_role records a disagreement and reads it back, and can neither change nor erase one');
-
--- The game catalog (issue #223). The same shape as the map catalog's: every
--- row world readable, writes for the routes alone, because facts_digest,
--- source_version and the faction keys are computed there. game_access.test.sql
--- is what proves the behaviour of both layers.
-select table_privs_are('public', 'game', 'anon', ARRAY['SELECT'],
-  'anon can only select on game');
-select table_privs_are('public', 'game', 'authenticated', ARRAY['SELECT'],
-  'authenticated can only select on game, the same as anon');
-select table_privs_are('public', 'game', 'service_role',
-  ARRAY['SELECT', 'INSERT', 'UPDATE'],
-  'service_role can read and write game, and cannot delete, since a game is a record of something that exists');
-
-select table_privs_are('public', 'game_version', 'anon', ARRAY['SELECT'],
-  'anon can only select on game_version');
-select table_privs_are('public', 'game_version', 'authenticated', ARRAY['SELECT'],
-  'authenticated can only select on game_version, the same as anon');
-select table_privs_are('public', 'game_version', 'service_role',
-  ARRAY['SELECT', 'INSERT', 'UPDATE'],
-  'service_role records releases as they are reported and cannot unreport one');
-
-select table_privs_are('public', 'game_faction', 'anon', ARRAY['SELECT'],
-  'anon can only select on game_faction');
-select table_privs_are('public', 'game_faction', 'authenticated', ARRAY['SELECT'],
-  'authenticated can only select on game_faction, the same as anon');
-select table_privs_are('public', 'game_faction', 'service_role',
-  ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
-  'service_role rewrites the faction list on a resubmission, which means taking the old set away');
-
-select table_privs_are('public', 'game_unit', 'anon', ARRAY['SELECT'],
-  'anon can only select on game_unit');
-select table_privs_are('public', 'game_unit', 'authenticated', ARRAY['SELECT'],
-  'authenticated can only select on game_unit, the same as anon');
-select table_privs_are('public', 'game_unit', 'service_role',
-  ARRAY['SELECT', 'INSERT', 'UPDATE'],
-  'service_role updates current facts and marks units retired, and never deletes one');
-
-select table_privs_are('public', 'game_unit_revision', 'anon', ARRAY['SELECT'],
-  'anon can only select on game_unit_revision, since older versions of the stats are half the point');
-select table_privs_are('public', 'game_unit_revision', 'authenticated', ARRAY['SELECT'],
-  'authenticated can only select on game_unit_revision, the same as anon');
-select table_privs_are('public', 'game_unit_revision', 'service_role',
-  ARRAY['SELECT', 'INSERT', 'UPDATE'],
-  'service_role writes what each version said, replacing a row re-extraction got wrong, and cannot erase one');
-
--- public.game_browse: what the games listing shows (issue #225). Select for all
--- three, and nothing else for anybody. It publishes nothing the catalog tables
--- do not already hand every reader, and it is security invoker so the read-all
--- policies behind it apply to whoever queries it. game_browse.test.sql is what
--- proves each column.
-select table_privs_are('public', 'game_browse', 'anon', ARRAY['SELECT'],
-  'anon can only select on game_browse');
-select table_privs_are('public', 'game_browse', 'authenticated', ARRAY['SELECT'],
-  'authenticated can only select on game_browse');
-select table_privs_are('public', 'game_browse', 'service_role', ARRAY['SELECT'],
-  'service_role can only select on game_browse, since every count on it is computed');
 
 -- public.user_capability: who holds a capability is not public, and neither
 -- is the fact that anybody does. Nobody gets a table grant, not even

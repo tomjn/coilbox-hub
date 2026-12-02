@@ -3,8 +3,9 @@
 namespace App\Supabase\Local;
 
 /**
- * Which database holds the game catalogue (#597). `php artisan games:copy`
- * switches it. `HUB_GAMES_STORE` fixes it, for tests and local runs.
+ * Which database holds the game catalogue (#597). Production has held it in
+ * MariaDB since 19 November 2026, and Supabase's copies are gone (#613).
+ * `HUB_GAMES_STORE` fixes it, for tests and local runs.
  */
 final class GameStore extends DataMove
 {

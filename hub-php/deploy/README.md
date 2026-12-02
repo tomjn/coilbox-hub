@@ -108,8 +108,6 @@ sudo systemctl reload php8.4-fpm
 php /srv/www/hub.coilbox.org/current/artisan queue:restart
 ```
 
-Rolling back past the release that moved the game catalogue (#597) makes the hub read games from Supabase again. Run `php artisan games:store supabase` first, so the newer releases agree.
-
 Rolling back past the release that kept decided mirror requests (#761) makes `/moderation/mirrors` list approved and rejected requests as waiting, and its Approve button would add a rejected mirror. The older release does not know the `state` column. Before rolling back, run `DELETE FROM mirror_request WHERE state <> 'waiting'` in MariaDB, which drops the kept history.
 
 ## Queue worker
@@ -264,13 +262,7 @@ Each map page's team sizes and faction win rates come from `replay_map_share`. R
 
 ## Game catalogue in MariaDB
 
-Games, releases, sides and units live in MariaDB once `php artisan games:copy` has run. Until then the hub reads them from Supabase. Run these in `/srv/www/hub.coilbox.org/current`:
-
-1. `php artisan games:copy --dry-run` prints the rows in each table in Supabase and in MariaDB. It writes nothing.
-2. `php artisan games:copy` refuses game writes, waits out the Supabase timeout, copies every row, checks each table's count against Supabase and then switches the hub to MariaDB. If any count differs it switches back to Supabase and exits with an error.
-3. `php artisan games:store` prints which database the hub reads games from.
-
-To go back, run `php artisan games:store supabase`. Supabase's `game` rows stay current, because the hub writes each change to a game there too. Units, releases, sides and offers written in MariaDB since the switch are not in Supabase.
+Games, releases, sides and units have lived in MariaDB since 19 November 2026 (#597). Supabase's copies were dropped in #613, so there is no going back, and a release older than #597 cannot run.
 
 No config cache or PHP-FPM reload is needed. The switch is a row in the `data_move` table.
 
