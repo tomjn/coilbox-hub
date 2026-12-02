@@ -209,7 +209,7 @@ class ReplayListTest extends ModerationTestCase
             ->assertSee('factions/byar/armada.webp')
             ->assertSee('>Cortex</span>', false)
             ->getContent();
-        // A start unit the catalogue places in a faction shows that faction's logo.
+        // legcom is in no catalogue unit. It is placed in Legion as the one start unit missing from the catalogue while Legion is the one faction with no start unit.
         $this->assertStringContainsString('alt="Legion"', $html);
         $this->assertStringContainsString('factions/byar/legion.webp', $html);
         $this->assertStringNotContainsString('alt="Cortex"', $html);
@@ -227,6 +227,18 @@ class ReplayListTest extends ModerationTestCase
         $this->assertStringNotContainsString('cortex.webp', $html);
         $this->assertStringContainsString('>Legion</span>', $html);
         $this->assertStringNotContainsString('>legcom</span>', $html);
+        $this->assertStringContainsString('>Cortex</span>', $html);
+    }
+
+    public function test_a_failed_logo_read_shows_names_and_no_error(): void
+    {
+        $this->listBar();
+        $this->catalogueBar();
+        config(['hub.pictures_store' => 'supabase', 'hub.supabase.url' => 'https://sb.test', 'hub.supabase.publishable_key' => 'pk']);
+        Http::fake(['*' => Http::response('down', 500)]);
+
+        $html = $this->get('/replays')->assertOk()->getContent();
+        $this->assertStringNotContainsString('factions/byar', $html);
         $this->assertStringContainsString('>Cortex</span>', $html);
     }
 
