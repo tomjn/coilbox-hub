@@ -61,6 +61,48 @@ final class MirrorRequests
             return self::refuse($invalid);
         }
 
+        $taken = self::taken($id, $key);
+        if ($taken !== null) {
+            return $taken;
+        }
+
+        $failed = $identity->check($url, $id, $key);
+        if ($failed !== null) {
+            return self::refuse($failed);
+        }
+
+        // Approval holds this row's lock while it adds the mirror. Waiting for the lock and
+        // then looking again means a request approved in the meantime is never put back to waiting.
+        return DB::transaction(function () use ($userId, $id, $name, $url, $key) {
+            $existing = DB::table('mirror_request')->where('public_key', $key)->lockForUpdate()->first();
+            $taken = self::taken($id, $key);
+            if ($taken !== null) {
+                return $taken;
+            }
+            if ($existing !== null && $existing->state === 'approved') {
+                return self::refuse('key_taken');
+            }
+
+            $now = self::now();
+            DB::table('mirror_request')->upsert(
+                [
+                    'public_key' => $key, 'mirror_id' => $id, 'name' => $name, 'base_url' => $url, 'requested_by' => $userId, 'requested_at' => $now, 'checked_at' => $now,
+                    'state' => self::WAITING, 'decided_at' => null, 'decided_by' => null, 'rejection_reason' => null,
+                ],
+                ['public_key'],
+            );
+
+            return self::answer(true, 'requested');
+        });
+    }
+
+    /**
+     * The refusal for an ID or key a mirror on the hub already has, or null when neither is taken.
+     *
+     * @return array{ok: bool, message: string, field?: string}|null
+     */
+    private static function taken(string $id, string $key): ?array
+    {
         try {
             $mirrors = Supabase::admin()->from('mirror')->select('id,public_key')->get();
         } catch (SupabaseException) {
@@ -75,21 +117,7 @@ final class MirrorRequests
             }
         }
 
-        $failed = $identity->check($url, $id, $key);
-        if ($failed !== null) {
-            return self::refuse($failed);
-        }
-
-        $now = self::now();
-        DB::table('mirror_request')->upsert(
-            [
-                'public_key' => $key, 'mirror_id' => $id, 'name' => $name, 'base_url' => $url, 'requested_by' => $userId, 'requested_at' => $now, 'checked_at' => $now,
-                'state' => self::WAITING, 'decided_at' => null, 'decided_by' => null, 'rejection_reason' => null,
-            ],
-            ['public_key'],
-        );
-
-        return self::answer(true, 'requested');
+        return null;
     }
 
     /**

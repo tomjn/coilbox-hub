@@ -131,6 +131,21 @@ class MirrorRequestsTest extends ModerationTestCase
         $this->assertSame(['Second'], DB::table('mirror_request')->pluck('name')->all());
     }
 
+    public function test_asking_again_after_approval_does_not_put_the_request_back_to_waiting(): void
+    {
+        $this->fake();
+        $this->submit();
+        $this->fake(routes: ['POST /rpc/moderation_add_mirror' => self::reply('added')]);
+        MirrorRequests::approve(Supabase::forToken('access'), self::MODERATOR, $this->key, self::identity());
+
+        $result = $this->submit(['name' => 'Again']);
+
+        $this->assertFalse($result['ok']);
+        $row = DB::table('mirror_request')->first();
+        $this->assertSame(['approved', self::MODERATOR, 'My Mirror'], [$row->state, $row->decided_by, $row->name]);
+        $this->assertSame([], MirrorRequests::pending());
+    }
+
     public function test_pending_names_the_requester(): void
     {
         $this->fake();
