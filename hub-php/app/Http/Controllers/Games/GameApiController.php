@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Games;
 use App\Domain\Assets\ImageHeader;
 use App\Domain\Assets\Staging;
 use App\Domain\Downloads\Downloads;
+use App\Domain\Games\Cached;
+use App\Domain\Games\CardArt;
 use App\Domain\Games\Editor;
 use App\Domain\Games\FactionList;
 use App\Domain\Games\GameBranding;
@@ -54,7 +56,12 @@ class GameApiController extends Controller
             Log::warning('GET /api/v1/games: the releases could not be read');
         }
 
-        return Api::json(GameList::body($listing['games'], $releases));
+        // The same renders the listing page draws, read the same way. They only
+        // decorate a card, so a failed read sends empty lists, not a 503.
+        $sides = Cached::gameSides(array_map(fn (array $game) => $game['shortname'], $listing['games']));
+        $renders = CardArt::forGames($listing['games'], $sides);
+
+        return Api::json(GameList::body($listing['games'], $releases, $renders));
     }
 
     /**

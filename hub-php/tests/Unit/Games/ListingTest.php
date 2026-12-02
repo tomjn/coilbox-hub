@@ -118,7 +118,7 @@ class ListingTest extends TestCase
         $this->assertSame(['format' => 'coilbox-hub-games', 'version' => 1, 'games' => []], GameList::body([]));
         $this->assertSame([
             'shortname' => 'BA', 'title' => 'BA', 'description' => null, 'featured' => false, 'downloads' => [],
-            'logo' => null, 'card' => null, 'banner' => null,
+            'logo' => null, 'card' => null, 'banner' => null, 'card_renders' => [],
             'faction_count' => 0, 'unit_count' => 0, 'item_count' => 0, 'base_game' => null,
         ], GameList::body([$this->game(['shortname' => 'BA'])])['games'][0]);
     }
