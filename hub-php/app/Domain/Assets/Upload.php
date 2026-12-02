@@ -74,7 +74,7 @@ final class Upload
         if ($path === null) {
             return [
                 'ok' => false,
-                'error' => '`game` and `variant` have to be storable as path segments: letters, digits, dots, dashes and underscores, and a variant may separate segments with a colon.',
+                'error' => '`variant` has to be storable as path segments: letters, digits, dots, dashes and underscores, with segments separated by a colon.',
                 'status' => 400,
             ];
         }
