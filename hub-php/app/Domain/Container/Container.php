@@ -237,12 +237,18 @@ final class Container
         $games = [];
         $meshNames = [];
         $ownNames = [];
+        $hasContent = false;
         foreach ($pieces as $piece) {
             if (! self::isObject($piece)) {
                 continue;
             }
             $p = self::props($piece);
             $name = is_string($p['name'] ?? null) ? $p['name'] : 'a piece';
+            $shape = $p['shape'] ?? null;
+            $shapeHasContent = self::isObject($shape) ? self::props($shape) !== [] : ! in_array($shape, [null, ''], true);
+            if ((is_string($p['partId'] ?? null) && $p['partId'] !== '') || $shapeHasContent) {
+                $hasContent = true;
+            }
             if (self::isObject($p['lifted'] ?? null)) {
                 $liftedNames[] = $name;
                 $game = self::props($p['lifted'])['game'] ?? null;
@@ -254,6 +260,7 @@ final class Container
             } elseif (is_string($p['meshId'] ?? null)) {
                 if (self::isOwnMesh($p['ownMesh'] ?? null)) {
                     $ownNames[] = $name;
+                    $hasContent = true;
                 } else {
                     $meshNames[] = $name;
                 }
@@ -270,6 +277,9 @@ final class Container
         }
         if ($ownNames !== [] && ! is_string($doc['geometry'] ?? null)) {
             return 'This module names meshes it does not carry: '.implode(', ', $ownNames).'.';
+        }
+        if (! $hasContent) {
+            return 'This compound part has nothing in it. Add a lego part, a shape or your own mesh before you share it.';
         }
 
         return null;
