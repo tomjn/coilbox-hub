@@ -67,10 +67,31 @@ class AssetPathTest extends TestCase
         $this->assertSame(['image/webp', 'image/png'], array_keys(AssetPath::MIME_EXTENSIONS));
     }
 
+    public function test_a_game_whose_shortname_has_a_space_is_stored_in_hex(): void
+    {
+        $this->assertSame(
+            'units/_5061727473204e6565646564/render/top/abc.webp',
+            AssetPath::objectPath($this->unit(['game' => 'Parts Needed', 'variant' => 'render:top']), 'abc', 'image/webp'),
+        );
+        $this->assertSame(
+            'factions/_5061727473204e6565646564/logo/abc.webp',
+            AssetPath::objectPath($this->faction(['game' => 'Parts Needed']), 'abc', 'image/webp'),
+        );
+    }
+
+    public function test_a_hex_folder_never_collides_with_a_safe_name(): void
+    {
+        $hex = AssetPath::objectPath($this->unit(['game' => 'a b']), 'abc', 'image/webp');
+        $this->assertSame('units/_612062/buildpic/abc.webp', $hex);
+        // A safe name cannot start with an underscore, so it cannot spell that folder.
+        $this->assertSame('units/_5f363132303632/buildpic/abc.webp', AssetPath::objectPath($this->unit(['game' => '_612062']), 'abc', 'image/webp'));
+        $this->assertNull(AssetPath::objectPath($this->unit(['game' => '']), 'abc', 'image/webp'));
+    }
+
     public function test_nothing_that_could_climb_out_of_the_tree_can_be_spelled(): void
     {
-        $this->assertNull(AssetPath::objectPath($this->unit(['game' => '..']), 'abc', 'image/webp'));
-        $this->assertNull(AssetPath::objectPath($this->unit(['game' => 'a/b']), 'abc', 'image/webp'));
+        $this->assertSame('units/_2e2e/buildpic/abc.webp', AssetPath::objectPath($this->unit(['game' => '..']), 'abc', 'image/webp'));
+        $this->assertSame('units/_612f62/buildpic/abc.webp', AssetPath::objectPath($this->unit(['game' => 'a/b']), 'abc', 'image/webp'));
         $this->assertNull(AssetPath::objectPath($this->unit(['variant' => 'render:../../x']), 'abc', 'image/webp'));
         $this->assertNull(AssetPath::objectPath($this->unit(), '../secret', 'image/webp'));
         $this->assertNull(AssetPath::objectPath($this->unit(), '.hidden', 'image/webp'));
@@ -86,7 +107,7 @@ class AssetPathTest extends TestCase
             AssetPath::objectPath($this->faction(), 'abc', 'image/webp'),
             AssetPath::objectPath($this->faction(['factionKey' => '../a b/c']), 'abc', 'image/webp'),
         );
-        $this->assertNull(AssetPath::objectPath($this->faction(['game' => '..']), 'abc', 'image/webp'));
-        $this->assertNull(AssetPath::objectPath($this->faction(['game' => 'a/b']), 'abc', 'image/webp'));
+        $this->assertSame('factions/_2e2e/logo/abc.webp', AssetPath::objectPath($this->faction(['game' => '..']), 'abc', 'image/webp'));
+        $this->assertSame('factions/_612f62/logo/abc.webp', AssetPath::objectPath($this->faction(['game' => 'a/b']), 'abc', 'image/webp'));
     }
 }

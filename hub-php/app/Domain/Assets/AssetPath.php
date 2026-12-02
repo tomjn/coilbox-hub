@@ -29,9 +29,9 @@ final class AssetPath
     }
 
     /**
-     * The tier relative path for one asset, or null when some part of the
-     * identity cannot be a path segment. Null rather than a sanitised fallback,
-     * which could map two identities onto one path.
+     * The tier relative path for one asset, or null when the hash or variant
+     * cannot be a path segment. Null rather than a sanitised fallback, which
+     * could map two identities onto one path.
      *
      * @param  array<string, string>  $identity  See {@see AssetResolver}.
      */
@@ -58,13 +58,28 @@ final class AssetPath
             return implode('/', ['maps', ...$variant, $leaf]);
         }
 
-        if (! self::safe($identity['game'])) {
+        $game = self::gameSegment($identity['game']);
+        if ($game === null) {
             return null;
         }
 
         $root = $identity['keyedOn'] === 'faction' ? 'factions' : 'units';
 
-        return implode('/', [$root, $identity['game'], ...$variant, $leaf]);
+        return implode('/', [$root, $game, ...$variant, $leaf]);
+    }
+
+    /**
+     * A game's shortname is whatever its modinfo says, spaces included, so one
+     * that cannot be a segment as it stands is stored as `_` and its bytes in
+     * hex. A safe name never starts with `_`, so no two games share a folder.
+     */
+    private static function gameSegment(string $game): ?string
+    {
+        if ($game === '') {
+            return null;
+        }
+
+        return self::safe($game) ? $game : '_'.bin2hex($game);
     }
 
     private static function safe(string $segment): bool

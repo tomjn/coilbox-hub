@@ -111,8 +111,8 @@ class UploadTest extends TestCase
         $this->assertSame('415 `mime` must be one of image/webp, image/png.', $this->refusal($this->check([], ['mime' => 'image/gif'])));
         $this->assertSame('413 A "buildpic" may be at most 262144 bytes. That one declares 262145.', $this->refusal($this->check([], ['bytes' => 262145])));
         $this->assertSame(
-            '400 `game` and `variant` have to be storable as path segments: letters, digits, dots, dashes and underscores, and a variant may separate segments with a colon.',
-            $this->refusal($this->check([], ['identity' => AssetResolver::unit('../x', 'armsolar')])),
+            '400 `variant` has to be storable as path segments: letters, digits, dots, dashes and underscores, with segments separated by a colon.',
+            $this->refusal($this->check([], ['identity' => AssetResolver::unit('BYAR', 'armsolar', 'render:../x')])),
         );
         $this->assertSame([], $this->asked);
     }
