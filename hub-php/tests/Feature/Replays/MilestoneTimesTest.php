@@ -295,13 +295,14 @@ class MilestoneTimesTest extends ModerationTestCase
         $this->assertSame('36 | 36-36 | 1 of 1', $rows['First constructor']);
     }
 
-    /** One team's list of first finishes on the build orders tab, as text. */
+    /** One team's first finishes on the build orders tab, as text, read down its column of the time axis. */
     private function readyList(string $query = '', int $team = 0): string
     {
         $page = $this->get('/replays/'.self::SF.'?tab=builds'.$query)->assertOk()->getContent();
-        $this->assertSame(1, preg_match('~<ol[^>]*data-ready-team="'.$team.'"[^>]*>(.*?)</ol>~s', $page, $list));
+        preg_match_all('~<td[^>]*data-ready-team="'.$team.'"[^>]*>(.*?)</td>~s', $page, $cells);
+        $this->assertNotSame([], $cells[1]);
 
-        return trim(preg_replace('/\s+/', ' ', strip_tags(str_replace('<', ' <', $list[1]))));
+        return trim(preg_replace('/\s+/', ' ', strip_tags(str_replace('<', ' <', implode(' ', $cells[1])))));
     }
 
     public function test_the_build_orders_tab_shows_when_each_first_finish_was_ready(): void
@@ -316,8 +317,58 @@ class MilestoneTimesTest extends ModerationTestCase
             $this->readyList(),
         );
         $this->get('/replays/'.self::SF.'?tab=builds')
-            ->assertSeeInOrder(['>First finished</h4>', '>Orders given</h4>'], false)
+            ->assertSee('>First finished</caption>', false)
+            ->assertDontSee('>Orders given</caption>', false)
             ->assertDontSee('need an analysis');
+    }
+
+    public function test_a_switch_picks_which_list_the_time_axis_shows_for_every_team(): void
+    {
+        $this->listed();
+        $this->catalogue();
+        $this->analyse();
+        $base = '/replays/'.self::SF;
+
+        // First finished by default, with a link to the other list. Links work without JavaScript.
+        $page = $this->get($base.'?tab=builds')->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('~<a href="'.$base.'\?tab=builds"\s+aria-current="true"[^>]*>First finished</a>~', $page);
+        $this->assertMatchesRegularExpression('~<a href="'.$base.'\?tab=builds&amp;list=orders"(?!\s+aria-current)[^>]*>Orders given</a>~', $page);
+        $this->assertStringContainsString('data-ready-team="0"', $page);
+
+        // Orders given shows the orders and no first finishes.
+        $orders = $this->get($base.'?tab=builds&list=orders')->assertOk()
+            ->assertSee('>Orders given</caption>', false)
+            ->assertDontSee('data-ready-team', false)
+            ->assertSee('Ordered cost')
+            ->assertSee('Cost by kind of unit')
+            ->getContent();
+        $this->assertMatchesRegularExpression('~<a href="'.$base.'\?tab=builds&amp;list=orders"\s+aria-current="true"[^>]*>Orders given</a>~', $orders);
+        $this->assertStringContainsString('data-order-team="0"', $orders);
+
+        // An unknown list is the default one.
+        $this->get($base.'?tab=builds&list=nonsense')->assertOk()->assertSee('>First finished</caption>', false);
+    }
+
+    public function test_the_list_and_the_opening_length_keep_each_other(): void
+    {
+        $this->listed();
+        $this->catalogue();
+        $this->analyse();
+        $base = '/replays/'.self::SF;
+
+        // The switch keeps the opening length.
+        $page = $this->get($base.'?tab=builds&minutes=5')->assertOk()->getContent();
+        $this->assertStringContainsString('href="'.$base.'?tab=builds&amp;minutes=5&amp;list=orders"', $page);
+
+        // The opening length's links and form keep the list.
+        $page = $this->get($base.'?tab=builds&list=orders')->assertOk()
+            ->assertSee('>Orders given</caption>', false)
+            ->getContent();
+        $this->assertStringContainsString('href="'.$base.'?tab=builds&amp;minutes=5&amp;list=orders"', $page);
+        $this->assertStringContainsString('<input type="hidden" name="list" value="orders">', $page);
+        $this->get($base.'?tab=builds&list=orders&minutes=1')->assertOk()
+            ->assertSee('>Orders given, first 1 min</caption>', false)
+            ->assertSee('All orders');
     }
 
     public function test_the_opening_cut_applies_to_ready_times_too(): void
@@ -347,7 +398,7 @@ class MilestoneTimesTest extends ModerationTestCase
 
         $this->get('/replays/'.self::SF.'?tab=builds')->assertOk()
             ->assertSee('Ready times need an analysis of this replay.')
-            ->assertSeeInOrder(['Opening', 'Ordered cost'])
+            ->assertSeeInOrder(['>Opening</caption>', 'Ordered cost'], false)
             ->assertDontSee('First finished')
             ->assertDontSee('data-ready-team', false);
     }

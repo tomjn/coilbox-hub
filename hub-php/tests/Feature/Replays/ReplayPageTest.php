@@ -4,6 +4,7 @@ namespace Tests\Feature\Replays;
 
 use App\Domain\Replays\HeatPicture;
 use App\Domain\Replays\OrderHeat;
+use App\Domain\Replays\ReplayPage;
 use App\Domain\Replays\Stream\Command;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -242,6 +243,87 @@ class ReplayPageTest extends ModerationTestCase
             ->assertSee('Opening, first 1 min')
             ->assertSee('All orders');
         $this->get('/replays/'.self::BAR.'?tab=builds&minutes=soon')->assertOk()->assertDontSee('All orders');
+
+        // With no ready times there is one list, so there is nothing to switch between.
+        $this->get('/replays/'.self::BAR.'?tab=builds')->assertDontSee('First finished')->assertDontSee('list=', false);
+    }
+
+    /**
+     * The first time axis table on a page as column names and, for each row's
+     * time, each column's entry times.
+     *
+     * @return array{columns: list<string>, rows: array<string, list<list<string>>>, scopes: list<string>}
+     */
+    private static function axis(string $html): array
+    {
+        $doc = new \DOMDocument;
+        @$doc->loadHTML($html);
+        $xpath = new \DOMXPath($doc);
+        $table = $xpath->query('//table[@data-build-axis]')->item(0);
+        $text = fn (\DOMNode $n) => trim(preg_replace('/\s+/', ' ', $n->textContent));
+        $columns = [];
+        $scopes = [];
+        foreach ($xpath->query('./thead/tr/th', $table) as $th) {
+            $scopes[] = $th->getAttribute('scope');
+            $columns[] = $text($xpath->query('.//*[@data-name]', $th)->item(0) ?? $th);
+        }
+        $rows = [];
+        foreach ($xpath->query('./tbody/tr', $table) as $tr) {
+            $th = $xpath->query('./th', $tr)->item(0);
+            $scopes[] = $th->getAttribute('scope');
+            $rows[$text($th)] = array_map(
+                fn (\DOMNode $td) => array_map($text, iterator_to_array($xpath->query('.//li/span[1]', $td))),
+                iterator_to_array($xpath->query('./td', $tr)),
+            );
+        }
+
+        return ['columns' => array_slice($columns, 1), 'rows' => $rows, 'scopes' => $scopes];
+    }
+
+    public function test_build_orders_share_one_time_axis_with_a_column_for_each_team(): void
+    {
+        $this->listBar();
+        $axis = self::axis($this->get('/replays/'.self::BAR.'?tab=builds')->assertOk()->getContent());
+
+        $teams = DB::table('replay_team')->where('game_id', self::BAR)->where('build_orders', '!=', '[]')
+            ->orderBy('ally_team')->orderBy('team')->get();
+        $names = DB::table('replay_player')->where('game_id', self::BAR)->where('kind', 'player')->pluck('name', 'team')->all();
+        $this->assertSame($teams->map(fn ($t) => $names[$t->team])->all(), $axis['columns']);
+        // Times are row headers and teams are column headers, so a screen reader reads across a minute.
+        $this->assertSame(['col'], array_values(array_unique(array_slice($axis['scopes'], 0, count($teams) + 1))));
+        $this->assertSame(['row'], array_values(array_unique(array_slice($axis['scopes'], count($teams) + 1))));
+
+        // Each order sits in the row for its minute, in its team's column.
+        $expected = [];
+        foreach ($teams->values() as $i => $team) {
+            foreach (ReplayPage::folded(json_decode($team->build_orders, true)) as $entry) {
+                $minute = intdiv(max(0, intdiv($entry['frame'], 30)), 60);
+                $expected[$minute][$i][] = ReplayPage::time($entry['frame']);
+            }
+        }
+        ksort($expected);
+        $this->assertSame(array_map(fn ($m) => ReplayPage::duration($m * 60), array_keys($expected)), array_keys($axis['rows']));
+        foreach (array_values($expected) as $r => $cells) {
+            $row = array_values($axis['rows'])[$r];
+            $this->assertCount(count($teams), $row);
+            foreach ($row as $i => $times) {
+                $this->assertSame($cells[$i] ?? [], $times);
+            }
+        }
+    }
+
+    public function test_the_opening_cut_keeps_the_axis_to_its_minutes(): void
+    {
+        $this->listBar();
+        $frames = DB::table('replay_team')->where('game_id', self::BAR)->pluck('build_orders')
+            ->flatMap(fn ($orders) => array_column(ReplayPage::folded(json_decode($orders, true)), 'frame'));
+
+        foreach ([1, 2.5] as $minutes) {
+            $axis = self::axis($this->get('/replays/'.self::BAR.'?tab=builds&minutes='.$minutes)->assertOk()->getContent());
+            $used = $frames->filter(fn ($f) => $f <= $minutes * 1800)->map(fn ($f) => intdiv(max(0, intdiv($f, 30)), 60))->unique()->sort()->values();
+            $this->assertNotEmpty($used);
+            $this->assertSame($used->map(fn ($m) => ReplayPage::duration($m * 60))->all(), array_keys($axis['rows']));
+        }
     }
 
     public function test_a_splinter_faction_replay_has_its_page_with_charts(): void

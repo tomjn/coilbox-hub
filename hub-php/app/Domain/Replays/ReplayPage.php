@@ -449,7 +449,7 @@ final class ReplayPage
      *
      * @param  list<array{frame: int, unit_def_id: int}>  $orders
      * @param  array<int, array{label: string, name: ?string, metal: float, energy: float, priced: bool, category: ?string}>  $units
-     * @return array{entries: list<array{time: string, label: string, name: ?string, count: int}>, metal: float, energy: float, unpriced: int, split: array<string, array{metal: float, energy: float}>}
+     * @return array{entries: list<array{time: string, seconds: int, label: string, name: ?string, count: int}>, metal: float, energy: float, unpriced: int, split: array<string, array{metal: float, energy: float}>}
      */
     public static function opening(array $orders, array $units, ?float $minutes): array
     {
@@ -458,7 +458,9 @@ final class ReplayPage
             $orders = array_values(array_filter($orders, fn ($o) => $o['frame'] <= $last));
         }
         $entries = array_map(fn ($e) => [
-            'time' => self::time($e['frame']), 'label' => $units[$e['unit_def_id']]['label'] ?? 'Unit '.$e['unit_def_id'],
+            // A pre-game order counts as the first second.
+            'time' => self::time($e['frame']), 'seconds' => intdiv(max(0, $e['frame']), self::FRAMES_PER_SECOND),
+            'label' => $units[$e['unit_def_id']]['label'] ?? 'Unit '.$e['unit_def_id'],
             'name' => $units[$e['unit_def_id']]['name'] ?? null, 'count' => $e['count'],
         ], self::folded($orders));
         $split = array_fill_keys(['economy', 'defence', 'offence', 'other', 'unclassified'], ['metal' => 0.0, 'energy' => 0.0]);
@@ -481,6 +483,33 @@ final class ReplayPage
         }
 
         return ['entries' => $entries, 'metal' => $metal, 'energy' => $energy, 'unpriced' => $unpriced, 'split' => $split];
+    }
+
+    /**
+     * Each team's entries on a shared time axis (#780): one row for each
+     * minute in which any team has an entry, with a cell for every team in
+     * the order given, so the same minute lines up across teams. Minutes no
+     * team used are left out. Entries keep their own order and exact times.
+     *
+     * @template T of array{seconds: int}
+     *
+     * @param  array<int, list<T>>  $lists  each team's entries, by team
+     * @return list<array{minute: int, time: string, cells: array<int, list<T>>}>
+     */
+    public static function byMinute(array $lists): array
+    {
+        $rows = [];
+        $empty = array_fill_keys(array_keys($lists), []);
+        foreach ($lists as $team => $entries) {
+            foreach ($entries as $entry) {
+                $minute = intdiv($entry['seconds'], 60);
+                $rows[$minute] ??= ['minute' => $minute, 'time' => self::duration($minute * 60), 'cells' => $empty];
+                $rows[$minute]['cells'][$team][] = $entry;
+            }
+        }
+        ksort($rows);
+
+        return array_values($rows);
     }
 
     /**

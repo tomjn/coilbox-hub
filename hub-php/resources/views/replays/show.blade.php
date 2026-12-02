@@ -149,7 +149,7 @@
                         </div>
                     </section>
                 @elseif ($tab === 'builds')
-                    <x-replays.build-orders :builds="$replay['builds']" :units="$replay['units']" :minutes="$minutes" :action="$base" :buildpics="$buildpics" :ready="$ready" :analysed="$replay['analysis'] !== null" />
+                    <x-replays.build-orders :builds="$replay['builds']" :units="$replay['units']" :minutes="$minutes" :action="$base" :buildpics="$buildpics" :ready="$ready" :list="$list" :analysed="$replay['analysis'] !== null" />
                 @else
                     <x-replays.event-list :timeline="$replay['timeline']" :show="$show" :base="$base" :moderator="$moderator" :game-id="$replay['game_id']" />
                 @endif

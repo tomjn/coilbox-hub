@@ -47,9 +47,9 @@ class ReplaysController extends Controller
     }
 
     /**
-     * One replay's page. The panel's tab, the opening's length and the event
-     * filter are in the query string, so each works without JavaScript and a
-     * link keeps them.
+     * One replay's page. The panel's tab, the opening's length, the build
+     * orders' list and the event filter are in the query string, so each
+     * works without JavaScript and a link keeps them.
      */
     public function show(Request $request, string $gameId): View
     {
@@ -79,6 +79,8 @@ class ReplaysController extends Controller
             // What the living value chart counts.
             'value' => $value === 'energy' ? 'energy' : 'metal',
             'ready' => $ready,
+            // Which list the build orders' time axis shows when there are ready times (#780). First finished unless the address asks for orders.
+            'list' => $request->query('list') === 'orders' ? 'orders' : 'ready',
             'buildpics' => $tab === 'builds' ? ReplayPage::buildpics($replay, $ready) : [],
             'signedIn' => HubSession::userId() !== null,
             // A moderator sees the forms that hide chat and take the replay down.
