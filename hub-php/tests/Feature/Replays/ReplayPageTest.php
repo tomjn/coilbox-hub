@@ -4,6 +4,7 @@ namespace Tests\Feature\Replays;
 
 use App\Domain\Replays\HeatPicture;
 use App\Domain\Replays\OrderHeat;
+use App\Domain\Replays\ReplayPage;
 use App\Domain\Replays\Stream\Command;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -164,7 +165,7 @@ class ReplayPageTest extends ModerationTestCase
         $this->listBar();
         $page = $this->get('/replays/'.self::BAR.'?tab=builds')->assertOk()->getContent();
         // No game page, so no buildpics and no empty slots for them.
-        $this->assertStringNotContainsString('class="size-5 shrink-0 overflow-hidden', $page);
+        $this->assertStringNotContainsString('size-5 shrink-0 overflow-hidden', $page);
 
         // Teams by side, as the roster lists them, whatever their team numbers.
         $sides = DB::table('replay_team')->where('game_id', self::BAR)->orderBy('ally_team')->orderBy('team')->pluck('team')->all();
@@ -183,8 +184,8 @@ class ReplayPageTest extends ModerationTestCase
 
         $page = $this->get('/replays/'.self::BAR.'?tab=builds')->assertOk()->getContent();
         $this->assertMatchesRegularExpression('#<img src="[^"]*units/cflegkark\.webp" alt="" width="20" height="20"#', $page);
-        // A unit with no buildpic keeps an empty slot, so the names line up.
-        $this->assertMatchesRegularExpression('#<span class="size-5 shrink-0 overflow-hidden rounded-sm bg-neutral-900"></span>#', $page);
+        // A unit with no buildpic keeps an empty slot, so the names line up. Phones get no buildpics, to leave the name room.
+        $this->assertMatchesRegularExpression('#<span class="hidden size-5 shrink-0 overflow-hidden rounded-sm bg-neutral-900 sm:block"></span>#', $page);
         // Only the build orders tab reads them.
         $this->assertStringNotContainsString('units/cflegkark.webp', $this->get('/replays/'.self::BAR)->getContent());
     }
@@ -234,6 +235,7 @@ class ReplayPageTest extends ModerationTestCase
             ->assertSee('Build orders')
             ->assertSee('Cost by kind of unit')
             ->assertSee('Or up to minute')
+            ->assertSee('>Apply</button>', false)
             ->assertSeeInOrder(['Opening', '0:15', 'cfaa'], false)
             ->assertDontSee('All orders');
 
@@ -242,6 +244,123 @@ class ReplayPageTest extends ModerationTestCase
             ->assertSee('Opening, first 1 min')
             ->assertSee('All orders');
         $this->get('/replays/'.self::BAR.'?tab=builds&minutes=soon')->assertOk()->assertDontSee('All orders');
+
+        // With no ready times there is one list, so there is nothing to switch between.
+        $this->get('/replays/'.self::BAR.'?tab=builds')->assertDontSee('First finished')->assertDontSee('list=', false);
+    }
+
+    /**
+     * The first time axis table on a page as column names and, for each row's
+     * time, each column's entry times.
+     *
+     * @return array{columns: list<string>, rows: array<string, list<list<string>>>, scopes: list<string>}
+     */
+    private static function axis(string $html): array
+    {
+        $doc = new \DOMDocument;
+        @$doc->loadHTML($html);
+        $xpath = new \DOMXPath($doc);
+        $table = $xpath->query('//table[@data-build-axis]')->item(0);
+        $text = fn (\DOMNode $n) => trim(preg_replace('/\s+/', ' ', $n->textContent));
+        $columns = [];
+        $scopes = [];
+        foreach ($xpath->query('./thead/tr/th', $table) as $th) {
+            $scopes[] = $th->getAttribute('scope');
+            $columns[] = $text($xpath->query('.//*[@data-name]', $th)->item(0) ?? $th);
+        }
+        $rows = [];
+        foreach ($xpath->query('./tbody/tr', $table) as $tr) {
+            $th = $xpath->query('./th', $tr)->item(0);
+            $scopes[] = $th->getAttribute('scope');
+            $rows[$text($th)] = array_map(
+                fn (\DOMNode $td) => array_map($text, iterator_to_array($xpath->query('.//li/span[1]', $td))),
+                iterator_to_array($xpath->query('./td', $tr)),
+            );
+        }
+
+        return ['columns' => array_slice($columns, 1), 'rows' => $rows, 'scopes' => $scopes];
+    }
+
+    public function test_build_orders_share_one_time_axis_with_a_column_for_each_team(): void
+    {
+        $this->listBar();
+        $page = $this->get('/replays/'.self::BAR.'?tab=builds')->assertOk()->getContent();
+        $axis = self::axis($page);
+        // More than two teams keep their width and scroll sideways on a phone.
+        $this->assertSame(6, preg_match_all('~<th scope="col" class="min-w-44 snap-start~', $page));
+        $this->assertStringContainsString('scroll the table sideways to see all 6.', $page);
+        // The time column's width matches the scroll padding at every size, so a snapped team is never half hidden.
+        $this->assertStringContainsString('scroll-pl-16', $page);
+        $this->assertMatchesRegularExpression('~<th scope="col" class="sticky left-0 z-10 w-16 min-w-16 max-w-16 [^"]*px-2 [^"]*">Time</th>~', $page);
+        $this->assertDoesNotMatchRegularExpression('~<th scope="(?:col|row)" class="sticky left-0[^"]*sm:px-~', $page);
+
+        // Every team has a column, whether or not it ordered anything.
+        $teams = DB::table('replay_team')->where('game_id', self::BAR)
+            ->orderBy('ally_team')->orderBy('team')->get();
+        $names = DB::table('replay_player')->where('game_id', self::BAR)->where('kind', 'player')->pluck('name', 'team')->all();
+        $this->assertSame($teams->map(fn ($t) => $names[$t->team])->all(), $axis['columns']);
+        // Times are row headers and teams are column headers, so a screen reader reads across a minute.
+        $this->assertSame(['col'], array_values(array_unique(array_slice($axis['scopes'], 0, count($teams) + 1))));
+        $this->assertSame(['row'], array_values(array_unique(array_slice($axis['scopes'], count($teams) + 1))));
+
+        // Each order sits in the row for its minute, in its team's column.
+        $expected = [];
+        foreach ($teams->values() as $i => $team) {
+            foreach (ReplayPage::folded(json_decode($team->build_orders, true)) as $entry) {
+                $minute = intdiv(max(0, intdiv($entry['frame'], 30)), 60);
+                $expected[$minute][$i][] = ReplayPage::time($entry['frame']);
+            }
+        }
+        ksort($expected);
+        $this->assertSame(array_map(fn ($m) => ReplayPage::duration($m * 60), array_keys($expected)), array_keys($axis['rows']));
+        foreach (array_values($expected) as $r => $cells) {
+            $row = array_values($axis['rows'])[$r];
+            $this->assertCount(count($teams), $row);
+            foreach ($row as $i => $times) {
+                $this->assertSame($cells[$i] ?? [], $times);
+            }
+        }
+    }
+
+    /** The phone width class of every entry's time in the first time axis on a page. */
+    private static function timeWidths(string $html): array
+    {
+        preg_match('~<table data-build-axis.*?</table>~s', $html, $table);
+        preg_match_all('~<li class="flex gap-1\.5 sm:gap-2"><span class="(w-\d+) shrink-0 text-xs sm:w-12~', $table[0], $widths);
+
+        return array_values(array_unique($widths[1]));
+    }
+
+    public function test_entry_times_in_one_table_share_the_width_of_its_longest_time(): void
+    {
+        $this->listBar();
+
+        // The whole match runs past ten minutes, so 15:31 is the longest. Up to minute 1 it is 0:59 at most.
+        $this->assertSame(['w-9'], self::timeWidths($this->get('/replays/'.self::BAR.'?tab=builds')->getContent()));
+        $this->assertSame(['w-7'], self::timeWidths($this->get('/replays/'.self::BAR.'?tab=builds&minutes=1')->getContent()));
+
+        // An order past an hour needs room for 1:02:05.
+        $team = DB::table('replay_team')->where('game_id', self::BAR)->orderBy('team')->first();
+        $orders = json_decode($team->build_orders, true);
+        $orders[] = ['frame' => 30 * 3725, 'unit_def_id' => $orders[0]['unit_def_id']];
+        DB::table('replay_team')->where('game_id', self::BAR)->where('team', $team->team)->update(['build_orders' => json_encode($orders)]);
+        $page = $this->get('/replays/'.self::BAR.'?tab=builds')->getContent();
+        $this->assertStringContainsString('1:02:05', $page);
+        $this->assertSame(['w-11'], self::timeWidths($page));
+    }
+
+    public function test_the_opening_cut_keeps_the_axis_to_its_minutes(): void
+    {
+        $this->listBar();
+        $frames = DB::table('replay_team')->where('game_id', self::BAR)->pluck('build_orders')
+            ->flatMap(fn ($orders) => array_column(ReplayPage::folded(json_decode($orders, true)), 'frame'));
+
+        foreach ([1, 2.5] as $minutes) {
+            $axis = self::axis($this->get('/replays/'.self::BAR.'?tab=builds&minutes='.$minutes)->assertOk()->getContent());
+            $used = $frames->filter(fn ($f) => $f <= $minutes * 1800)->map(fn ($f) => intdiv(max(0, intdiv($f, 30)), 60))->unique()->sort()->values();
+            $this->assertNotEmpty($used);
+            $this->assertSame($used->map(fn ($m) => ReplayPage::duration($m * 60))->all(), array_keys($axis['rows']));
+        }
     }
 
     public function test_a_splinter_faction_replay_has_its_page_with_charts(): void
