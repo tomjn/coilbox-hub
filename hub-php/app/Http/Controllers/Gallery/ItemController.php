@@ -72,7 +72,7 @@ class ItemController extends Controller
             'owner' => $item['author_id'] === HubSession::userId(),
             'moderator' => $moderator,
             'withdrawn' => true,
-            'restorable' => $moderator && ItemRestore::possible($supabase, $id, $item),
+            'restore' => $moderator ? ItemRestore::check($supabase, $id, (string) $item['deleted_at']) : null,
         ], ['title' => 'Withdrawn', 'robots' => 'noindex']);
     }
 
@@ -134,7 +134,7 @@ class ItemController extends Controller
     /**
      * @param  array<string, mixed>  $item
      * @param  array<string, mixed>  $pictures
-     * @param  array{owner: bool, moderator: bool, withdrawn: bool, restorable?: bool}  $controls
+     * @param  array{owner: bool, moderator: bool, withdrawn: bool, restore?: 'restorable'|'no_report'|'unknown'|null}  $controls
      * @param  array<string, string>  $meta
      */
     private function page(array $item, array $pictures, array $controls, array $meta = []): Response

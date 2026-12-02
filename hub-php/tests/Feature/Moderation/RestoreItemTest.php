@@ -4,6 +4,7 @@ namespace Tests\Feature\Moderation;
 
 use App\Domain\Container\Container;
 use App\Domain\Points\CommunityPoints;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
@@ -84,6 +85,7 @@ class RestoreItemTest extends ModerationTestCase
         $this->report('r2', self::OTHER_REPORTER);
         $this->withdrawFromQueue(['r1', 'r2']);
         $this->assertSame(5, CommunityPoints::total(self::REPORTER));
+        $this->assertSame(5, CommunityPoints::total(self::OTHER_REPORTER));
 
         $this->restore();
 
@@ -138,7 +140,85 @@ class RestoreItemTest extends ModerationTestCase
 
         DB::table('item')->where('id', self::ITEM)->update(['deleted_at' => '2026-11-02 09:00:00.123000']);
         $this->onPage()->get('/item/'.self::ITEM.'/withdrawn')->assertOk()
-            ->assertDontSee('action="/moderation/items/restore"', false)->assertSee('withdrawn by its author');
+            ->assertDontSee('action="/moderation/items/restore"', false)->assertSee('no report was upheld when it was withdrawn');
+    }
+
+    public function test_a_failure_part_way_changes_nothing(): void
+    {
+        $this->report('r1', self::REPORTER);
+        CommunityPoints::award(self::AUTHOR, CommunityPoints::ITEM, self::ITEM);
+        $this->withdrawFromQueue(['r1']);
+        $deletedAt = DB::table('item')->where('id', self::ITEM)->value('deleted_at');
+        DB::listen(function ($query) {
+            // After the item write ran, so the rollback has something to undo.
+            if (str_starts_with($query->sql, 'update') && str_contains($query->sql, 'report')) {
+                throw new QueryException($query->connectionName, $query->sql, [], new \Exception('boom'));
+            }
+        });
+
+        $this->restore()->assertRedirect('/item/'.self::ITEM.'/withdrawn')->assertSessionHas('featureState', fn (array $s) => $s['ok'] === false);
+
+        $this->assertSame($deletedAt, DB::table('item')->where('id', self::ITEM)->value('deleted_at'));
+        $this->assertSame('upheld', DB::table('report')->where('id', 'r1')->value('outcome'));
+        $this->assertSame(5, CommunityPoints::total(self::REPORTER));
+    }
+
+    public function test_a_stale_queue_form_cannot_make_an_author_withdrawal_restorable(): void
+    {
+        $this->report('r1', self::REPORTER);
+        DB::table('item')->where('id', self::ITEM)->update(['deleted_at' => '2026-11-02 09:00:00.123000']);
+
+        $this->signedIn()->post('/moderation/reports', ['report_id' => ['r1'], 'item_id' => self::ITEM, 'title' => 'An item', 'withdraw' => 'true'])
+            ->assertRedirect('/moderation')->assertSessionHas('reportsState', fn (array $s) => $s['ok'] === false);
+
+        $this->assertSame('2026-11-02 09:00:00.123000', DB::table('item')->where('id', self::ITEM)->value('deleted_at'));
+        $this->assertNull(DB::table('report')->where('id', 'r1')->value('handled_at'));
+        $this->assertSame(0, CommunityPoints::total(self::REPORTER));
+        $this->restore()->assertSessionHas('featureState', fn (array $s) => $s['ok'] === false);
+        $this->assertNotNull(DB::table('item')->where('id', self::ITEM)->value('deleted_at'));
+    }
+
+    public function test_every_report_the_withdrawal_upheld_is_reopened_past_one_page(): void
+    {
+        $rows = [];
+        for ($i = 0; $i < 1005; $i++) {
+            $rows[] = ['id' => sprintf('bulk-%04d', $i), 'item_id' => self::ITEM, 'reason' => 'x', 'created_at' => '2026-11-01 10:00:00.000000', 'reporter_id' => self::REPORTER];
+        }
+        foreach (array_chunk($rows, 200) as $chunk) {
+            DB::table('report')->insert($chunk);
+        }
+        $this->withdrawFromQueue(array_column($rows, 'id'));
+        $this->assertSame(0, DB::table('report')->where('item_id', self::ITEM)->whereNull('handled_at')->count());
+
+        $this->restore();
+
+        $this->assertSame(1005, DB::table('report')->where('item_id', self::ITEM)->whereNull('handled_at')->whereNull('outcome')->count());
+        $this->assertSame(0, DB::table('community_point')->where('kind', CommunityPoints::REPORT)->count());
+    }
+
+    public function test_a_report_read_that_fails_hides_the_button_and_still_renders(): void
+    {
+        $this->report('r1', self::REPORTER);
+        $this->withdrawFromQueue(['r1']);
+        DB::listen(function ($query) {
+            if (str_starts_with($query->sql, 'select') && str_contains($query->sql, 'report') && str_contains($query->sql, 'outcome')) {
+                throw new QueryException($query->connectionName, $query->sql, [], new \Exception('no such column'));
+            }
+        });
+
+        $this->onPage()->get('/item/'.self::ITEM.'/withdrawn')->assertOk()
+            ->assertDontSee('action="/moderation/items/restore"', false)->assertSee('could not check');
+    }
+
+    public function test_restoring_an_item_that_is_live_lands_on_its_page_with_the_message(): void
+    {
+        $this->restore()->assertRedirect('/item/'.self::ITEM)->assertSessionHas('featureState', fn (array $s) => $s['ok'] === false);
+    }
+
+    public function test_restoring_an_item_that_does_not_exist_lands_on_the_queue_with_the_message(): void
+    {
+        $this->signedIn()->post('/moderation/items/restore', ['item_id' => 'missing'])->assertRedirect('/moderation')
+            ->assertSessionHas('reportsState', fn (array $s) => $s['ok'] === false);
     }
 
     public function test_a_non_moderator_gets_a_403_and_nothing_changes(): void

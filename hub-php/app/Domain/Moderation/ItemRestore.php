@@ -4,8 +4,11 @@ namespace App\Domain\Moderation;
 
 use App\Domain\Points\CommunityPoints;
 use App\Supabase\Client;
+use App\Supabase\Local\ItemStore;
+use App\Supabase\Query;
 use App\Supabase\SupabaseException;
 use App\Support\HubCache;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Putting back an item a moderator withdrew from the report queue (#782).
@@ -17,47 +20,46 @@ use App\Support\HubCache;
  * nothing, so it matches no report. Those reports are also the only ones to
  * reopen, so reports decided earlier are left alone.
  *
- * A moderator withdrawal with no open report left to uphold has nothing to
- * match and cannot be put back here.
+ * A withdrawal that upheld no report matches nothing, whoever made it, so it
+ * cannot be put back here. That covers an author's withdrawal and a
+ * moderator's from a queue page that was out of date.
+ *
+ * `report.outcome` exists only in MariaDB, as the queue's own actions already
+ * need. Reading it from a Supabase copy of the table fails, which is a
+ * `SupabaseException`, so it is reported as `unknown` and nothing is written.
  */
 final class ItemRestore
 {
-    /**
-     * The reports this withdrawal upheld, empty when a moderator did not
-     * withdraw the item.
-     *
-     * @return list<array{id: mixed, reporter_id: ?string}>
-     */
-    public static function upheldBy(Client $supabase, string $itemId, string $deletedAt): array
-    {
-        return $supabase->from('report')->select('id,reporter_id')
-            ->eq('item_id', $itemId)->eq('outcome', 'upheld')->eq('handled_at', $deletedAt)->get();
-    }
+    /** The most rows a read returns, as `Rest::MAX_ROWS` and PostgREST's default. */
+    private const PAGE = 1000;
 
     /**
-     * Whether a moderator can put this item back: it is withdrawn, and a
-     * moderator withdrew it. A read failure is a no.
+     * Whether the withdrawal at `$deletedAt` upheld any report: `restorable`
+     * when it did, `no_report` when it did not, `unknown` when the reports
+     * could not be read.
      *
-     * @param  array<string, mixed>  $item  Needs `deleted_at`.
+     * @return 'restorable'|'no_report'|'unknown'
      */
-    public static function possible(Client $supabase, string $itemId, array $item): bool
+    public static function check(Client $supabase, string $itemId, string $deletedAt): string
     {
-        if (($item['deleted_at'] ?? null) === null) {
-            return false;
-        }
         try {
-            return self::upheldBy($supabase, $itemId, (string) $item['deleted_at']) !== [];
+            return self::upheldBy($supabase, $itemId, $deletedAt)->limit(1)->get() === [] ? 'no_report' : 'restorable';
         } catch (SupabaseException) {
-            return false;
+            return 'unknown';
         }
     }
 
     /**
-     * Put the item back. Returns `restored`, `author` (the author withdrew it,
-     * or nothing says a moderator did), `live` (not withdrawn) or `gone`.
-     * A write failure throws.
+     * Put the item back. Returns `restored`, `no_report` (nothing says a
+     * moderator's report-queue withdrawal made it), `live` (not withdrawn) or
+     * `gone`. A write failure throws.
      *
-     * @return 'restored'|'author'|'live'|'gone'
+     * With the items in MariaDB the item, its reports and the points change in
+     * one transaction, so a failure changes none of them. Reads come first, so
+     * with the reports in Supabase, whose copy has no `outcome`, the read
+     * fails before anything is written.
+     *
+     * @return 'restored'|'no_report'|'live'|'gone'
      */
     public static function restore(Client $supabase, string $itemId): string
     {
@@ -69,27 +71,55 @@ final class ItemRestore
             return 'live';
         }
         $deletedAt = (string) $item['deleted_at'];
-        $reports = self::upheldBy($supabase, $itemId, $deletedAt);
-        if ($reports === []) {
-            return 'author';
+        if (self::check($supabase, $itemId, $deletedAt) === 'no_report') {
+            return 'no_report';
         }
 
+        $apply = fn () => self::apply($supabase, $item, $deletedAt);
+        $result = ItemStore::state() === 'mariadb' ? DB::transaction($apply) : $apply();
+        if ($result === 'restored') {
+            HubCache::invalidate([HubCache::item($itemId), HubCache::ITEMS]);
+            Waiting::forget();
+        }
+
+        return $result;
+    }
+
+    /**
+     * @param  array<string, mixed>  $item
+     * @return 'restored'|'live'
+     */
+    private static function apply(Client $supabase, array $item, string $deletedAt): string
+    {
+        $itemId = (string) $item['id'];
         // Only while it is still withdrawn at that instant, so two moderators cannot both act.
         $changed = $supabase->from('item')->update(['deleted_at' => null])
             ->eq('id', $itemId)->eq('deleted_at', $deletedAt)->select('id')->get();
         if ($changed === []) {
             return 'live';
         }
-        CommunityPoints::award($item['author_id'] ?? null, CommunityPoints::ITEM, $itemId);
-        HubCache::invalidate([HubCache::item($itemId), HubCache::ITEMS]);
-
-        $reopened = $supabase->from('report')->update(['handled_at' => null, 'handled_by' => null, 'outcome' => null])
-            ->in('id', array_column($reports, 'id'))->eq('outcome', 'upheld')->eq('handled_at', $deletedAt)->select('id')->get();
-        foreach ($reopened as $row) {
-            CommunityPoints::revoke(CommunityPoints::REPORT, (string) $row['id']);
+        $ids = [];
+        for ($from = 0; ; $from += self::PAGE) {
+            $page = self::upheldBy($supabase, $itemId, $deletedAt)->order('id')->range($from, $from + self::PAGE - 1)->get();
+            array_push($ids, ...array_column($page, 'id'));
+            if (count($page) < self::PAGE) {
+                break;
+            }
         }
-        Waiting::forget();
+        // One update for every matching report, however many there are.
+        $supabase->from('report')->update(['handled_at' => null, 'handled_by' => null, 'outcome' => null])
+            ->eq('item_id', $itemId)->eq('outcome', 'upheld')->eq('handled_at', $deletedAt)->execute();
+        CommunityPoints::award($item['author_id'] ?? null, CommunityPoints::ITEM, $itemId);
+        foreach ($ids as $id) {
+            CommunityPoints::revoke(CommunityPoints::REPORT, (string) $id);
+        }
 
         return 'restored';
+    }
+
+    private static function upheldBy(Client $supabase, string $itemId, string $deletedAt): Query
+    {
+        return $supabase->from('report')->select('id')
+            ->eq('item_id', $itemId)->eq('outcome', 'upheld')->eq('handled_at', $deletedAt);
     }
 }
