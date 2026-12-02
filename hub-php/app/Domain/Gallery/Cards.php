@@ -2,6 +2,7 @@
 
 namespace App\Domain\Gallery;
 
+use App\Domain\Assets\Asset;
 use App\Domain\Assets\AssetResolver;
 use App\Domain\Games\Units;
 use App\Supabase\Client;
@@ -27,6 +28,17 @@ final class Cards
     private const SHAPE_COLUMNS = 'id,settings:container->payload->settings,name:container->payload->>name,ordered:container->payload->ordered,buildings:container->payload->buildings,terrain:container->payload->terrain,footprints:container->payload->footprints';
 
     private const COUNT_COLUMNS = 'id,overrides:container->payload->edits->overrides,clone_count,menus:container->payload->edits->menus,text:container->payload->edits->text,disabled:container->payload->edits->disabled';
+
+    /** Kinds whose card shows the units it changes or is built from. */
+    private const KINDS_WITH_UNIT_ART = ['mod-project', 'module'];
+
+    /** Pictures on a card. */
+    private const UNIT_PICTURES = 4;
+
+    /** Units looked up for a card, so a project that changes hundreds does not widen the page's one lookup. */
+    private const CANDIDATE_UNITS = 12;
+
+    private const UNIT_COLUMNS = 'id,edits:container->payload->edits,pieces:container->payload->pieces';
 
     /** Six characters of the id, six hex digits, enough to tell twins apart on one page. */
     private const TAIL_LENGTH = 6;
@@ -60,7 +72,94 @@ final class Cards
             'shapes' => self::shapes($supabase, $items),
             'counts' => self::counts($supabase, $items),
             'titles' => self::titles($items),
+            'units' => self::unitPictures($supabase, $items),
         ];
+    }
+
+    /**
+     * The pictures of up to four units each mod-project and module card shows,
+     * keyed on the item id. A project's units are the ones it changes, a
+     * module's are the ones its pieces were taken from. Read like the item page
+     * reads them, with one asset lookup for the whole page. A card none of
+     * whose units has a picture is absent, and keeps its plate.
+     *
+     * @param  list<array<string, mixed>>  $items
+     * @return array<string, list<array<string, mixed>>>
+     */
+    public static function unitPictures(Client $supabase, array $items): array
+    {
+        $cards = array_values(array_filter($items, fn ($item) => in_array($item['kind'], self::KINDS_WITH_UNIT_ART, true) && ($item['game_key'] ?? null) !== null));
+        if ($cards === []) {
+            return [];
+        }
+        try {
+            $rows = $supabase->from('item')->select(self::UNIT_COLUMNS)->in('id', array_column($cards, 'id'))->get();
+        } catch (SupabaseException) {
+            return [];
+        }
+        $rows = array_column($rows, null, 'id');
+
+        $wanted = [];
+        $identities = [];
+        foreach ($cards as $item) {
+            $row = $rows[$item['id']] ?? null;
+            if ($row === null) {
+                continue;
+            }
+            $names = array_slice($item['kind'] === 'module' ? self::moduleUnits($row['pieces'] ?? null) : self::projectUnits($row['edits'] ?? null), 0, self::CANDIDATE_UNITS);
+            foreach ($names as $name) {
+                $identity = AssetResolver::unit($item['game_key'], $name, Asset::unitBuildpicVariant());
+                $wanted[$item['id']][] = $identity;
+                $identities[] = $identity;
+            }
+        }
+        if ($identities === []) {
+            return [];
+        }
+        $held = AssetResolver::fetchHeldAssets($supabase, $identities);
+
+        $units = [];
+        foreach ($wanted as $id => $own) {
+            $pictures = [];
+            foreach ($own as $identity) {
+                $picture = AssetResolver::resolveAsset($identity, $held);
+                if ($picture['from'] !== 'placeholder') {
+                    $pictures[] = $picture;
+                }
+                if (count($pictures) === self::UNIT_PICTURES) {
+                    break;
+                }
+            }
+            if ($pictures !== []) {
+                $units[$id] = $pictures;
+            }
+        }
+
+        return $units;
+    }
+
+    /** @return list<string> */
+    private static function projectUnits(mixed $edits): array
+    {
+        return array_column(ModProject::changelogFromParsed(ModProject::parseEdits($edits)), 'unit');
+    }
+
+    /**
+     * The unitdef names on a module's pieces that were lifted off a game's unit.
+     *
+     * @return list<string>
+     */
+    private static function moduleUnits(mixed $pieces): array
+    {
+        $names = [];
+        foreach (is_array($pieces) ? $pieces : [] as $piece) {
+            $unit = is_array($piece) && is_array($piece['lifted'] ?? null) ? ($piece['lifted']['unit'] ?? null) : null;
+            if (is_string($unit) && $unit !== '') {
+                $names[mb_strtolower($unit)] = true;
+            }
+        }
+
+        return array_map('strval', array_keys($names));
     }
 
     /**
@@ -186,11 +285,16 @@ final class Cards
      * @param  array<string, mixed>  $item
      * @param  array<string, mixed>|null  $picture
      * @param  array<string, mixed>|null  $shape
+     * @param  list<array<string, mixed>>|null  $units
      */
-    public static function artChoice(array $item, ?array $picture, ?array $shape): string
+    public static function artChoice(array $item, ?array $picture, ?array $shape, ?array $units = null): string
     {
         if (self::namesItsMap($item) && $picture !== null) {
             return 'map';
+        }
+
+        if (in_array($item['kind'], self::KINDS_WITH_UNIT_ART, true) && $units !== null && $units !== []) {
+            return 'units';
         }
 
         // Only a challenge draws a galaxy or run, and only a blueprint draws a layout.

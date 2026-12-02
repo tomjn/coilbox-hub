@@ -447,6 +447,104 @@ class CardsTest extends TestCase
         $this->assertCount(2, $this->urls('/rest/v1/asset'));
     }
 
+    // unit pictures on project and module cards (#769)
+
+    private function buildpic(string $unit): array
+    {
+        return [
+            'game' => 'ba', 'unit_name' => $unit, 'map_name' => null, 'variant' => 'buildpic',
+            'tier' => 'static', 'path' => 'units/'.$unit.'.webp', 'width' => 256, 'height' => 256, 'moderation' => 'approved',
+        ];
+    }
+
+    /** Answers item reads with the rows and asset reads with the buildpics for the named units. */
+    private function fakeUnits(array $rows, array $pictured): void
+    {
+        Http::fake(function (Request $request) use ($rows, $pictured) {
+            if (str_contains($request->url(), '/rest/v1/asset')) {
+                return Http::response(array_map($this->buildpic(...), $pictured), 200);
+            }
+
+            return Http::response($rows, 200);
+        });
+    }
+
+    public function test_a_project_card_gets_pictures_of_up_to_four_units_it_changes_in_one_lookup_for_the_page(): void
+    {
+        $this->fakeUnits([
+            ['id' => 'a', 'edits' => ['overrides' => ['armsolar' => ['x' => 1], 'armmex' => ['x' => 1], 'armllt' => ['x' => 1], 'armck' => ['x' => 1], 'armpw' => ['x' => 1], 'armham' => ['x' => 1]]]],
+            ['id' => 'b', 'edits' => ['disabled' => ['armmex']]],
+        ], ['armsolar', 'armmex', 'armllt', 'armck', 'armpw', 'armham']);
+
+        $units = Cards::unitPictures(Supabase::anon(), [
+            ['id' => 'a', 'kind' => 'mod-project', 'game_key' => 'ba'],
+            ['id' => 'b', 'kind' => 'mod-project', 'game_key' => 'ba'],
+            ['id' => 'c', 'kind' => 'preset', 'game_key' => 'ba'],
+        ]);
+
+        $this->assertCount(4, $units['a']);
+        $this->assertSame('static', $units['a'][0]['from']);
+        $this->assertCount(1, $units['b']);
+        $this->assertArrayNotHasKey('c', $units);
+        $this->assertCount(1, $this->urls('/rest/v1/item'));
+        // One for approved pictures and one for those in the queue, however many cards.
+        $this->assertCount(2, $this->urls('/rest/v1/asset'));
+    }
+
+    public function test_a_module_card_gets_pictures_of_the_units_its_pieces_were_taken_from(): void
+    {
+        $this->fakeUnits([[
+            'id' => 'm', 'pieces' => [
+                ['id' => 'root', 'name' => 'base'],
+                ['id' => 'p1', 'lifted' => ['unit' => 'armpw']],
+                ['id' => 'p2', 'lifted' => ['unit' => 'ARMPW']],
+                ['id' => 'p3', 'lifted' => ['unit' => 'armham']],
+            ],
+        ]], ['armpw', 'armham']);
+
+        $units = Cards::unitPictures(Supabase::anon(), [['id' => 'm', 'kind' => 'module', 'game_key' => 'ba']]);
+
+        $this->assertCount(2, $units['m']);
+        $this->assertStringContainsString('armpw', $units['m'][0]['url']);
+        $this->assertStringContainsString('armham', $units['m'][1]['url']);
+    }
+
+    public function test_a_card_whose_units_have_no_pictures_has_no_entry_and_keeps_its_plate(): void
+    {
+        $this->fakeUnits([['id' => 'a', 'edits' => ['disabled' => ['armmex']]]], []);
+
+        $units = Cards::unitPictures(Supabase::anon(), [['id' => 'a', 'kind' => 'mod-project', 'game_key' => 'ba']]);
+
+        $this->assertSame([], $units);
+        $this->assertSame('plate', Cards::artChoice(['kind' => 'mod-project', 'map_name' => null], null, null, $units['a'] ?? null));
+    }
+
+    public function test_a_card_with_no_game_looks_nothing_up(): void
+    {
+        Http::fake();
+
+        $units = Cards::unitPictures(Supabase::anon(), [['id' => 'a', 'kind' => 'mod-project', 'game_key' => null]]);
+
+        Http::assertNothingSent();
+        $this->assertSame([], $units);
+    }
+
+    public function test_pictured_units_choose_the_units_art_only_for_projects_and_modules(): void
+    {
+        $pictures = [self::PICTURE];
+
+        $this->assertSame('units', Cards::artChoice(['kind' => 'mod-project', 'map_name' => null], null, null, $pictures));
+        $this->assertSame('units', Cards::artChoice(['kind' => 'module', 'map_name' => null], null, null, $pictures));
+        $this->assertSame('plate', Cards::artChoice(['kind' => 'blueprint', 'map_name' => null], null, null, $pictures));
+    }
+
+    public function test_a_failed_read_leaves_the_plate(): void
+    {
+        Http::fake(['https://sb.test/rest/v1/item*' => Http::response(['message' => 'down'], 500)]);
+
+        $this->assertSame([], Cards::unitPictures(Supabase::anon(), [['id' => 'a', 'kind' => 'module', 'game_key' => 'ba']]));
+    }
+
     // projectCountLine (no Next test, covered here for the PHP helper)
 
     public function test_the_project_count_line_leaves_out_what_nothing_changed(): void
