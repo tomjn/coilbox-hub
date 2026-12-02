@@ -170,6 +170,24 @@
         <x-developers.errors :rows="$apiErrors['mapPacks']" />
     </x-developers.section>
 
+    <x-developers.section id="map-lookup" title="Look up maps" path="POST /api/v1/maps/lookup">
+        <p class="text-neutral-300">
+            Takes a JSON body with <x-developers.inline>names</x-developers.inline>, an array of map names, and returns what the hub
+            holds about each. It needs no token. A name the hub does not know, or may not publish, gets a null
+            <x-developers.inline>map</x-developers.inline>.
+        </p>
+        <x-developers.sub>Response</x-developers.sub>
+        <x-developers.fields>
+            <x-developers.field name="format" type="string">Always <x-developers.inline>coilbox-hub-map-lookup</x-developers.inline>.</x-developers.field>
+            <x-developers.field name="version" type="number">Currently <x-developers.inline>1</x-developers.inline>.</x-developers.field>
+            <x-developers.field name="results" type="array">One result for each name in the request, in the same order.</x-developers.field>
+            <x-developers.field name="results[].map_name" type="string">The name from the request.</x-developers.field>
+            <x-developers.field name="results[].map" type="object or null">The map's facts, or null when the hub has no published map of that name.</x-developers.field>
+            <x-developers.field name="results[].map.map_version" type="string or null">The map's version, null when the catalogue has none.</x-developers.field>
+            <x-developers.field name="results[].map.archive_filename" type="string or null">The archive's filename, null when the catalogue has none.</x-developers.field>
+        </x-developers.fields>
+    </x-developers.section>
+
     <x-developers.section id="lobby-servers" title="List lobby servers" path="GET /api/v1/lobby-servers">
         <p class="text-neutral-300">
             Returns the lobby servers on the <a class="underline underline-offset-2" href="/servers">servers page</a>, ordered by
