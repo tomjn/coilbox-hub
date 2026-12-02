@@ -34,6 +34,7 @@
             @foreach ($filters->tag as $tag)<input type="hidden" name="tag" value="{{ $tag }}">@endforeach
             @foreach ($filters->author as $author)<input type="hidden" name="author" value="{{ $author }}">@endforeach
             @foreach ($filters->account as $account)<input type="hidden" name="account" value="{{ $account }}">@endforeach
+            @if ($filters->sort !== 'newest')<input type="hidden" name="sort" value="{{ $filters->sort }}">@endif
             <input id="gallery-q" type="search" name="q" aria-keyshortcuts="/" aria-label="Search titles and descriptions" value="{{ $filters->q ?? '' }}" placeholder="Search titles and descriptions" class="{{ Ui::FIELD }}">
             <button type="submit" class="{{ Ui::button('ghost', 'base', 'shrink-0') }}">Search</button>
         </form>
@@ -87,6 +88,13 @@
                     @endforeach
                 </div>
             @endif
+
+            <div class="flex flex-wrap items-baseline gap-2">
+                <span class="{{ $rowLabel }}">Sort</span>
+                @foreach (['newest' => 'Newest', 'title' => 'Title'] as $sort => $label)
+                    <a href="{{ GalleryQuery::filterHref($filters, ['sort' => $sort]) }}" @if ($filters->sort === $sort) aria-current="true" @endif class="{{ $chip($filters->sort === $sort) }}">{{ $label }}</a>
+                @endforeach
+            </div>
         </nav>
 
         @if ($page['error'] !== null)

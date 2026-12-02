@@ -156,6 +156,21 @@ class MixedGalleryTest extends ModerationTestCase
         $this->assertSame(['apple', 'banana', 'Cherry'], $this->titles($this->get('/gallery?sort=title')->assertOk()));
     }
 
+    public function test_the_sort_choice_links_keep_filters_and_drop_the_page(): void
+    {
+        $this->item('Cherry', '2026-11-01 10:00:00.000000');
+
+        $response = $this->get('/gallery?kind=widget&q=cher&page=2')->assertOk();
+        $response->assertSee('href="/gallery?kind=widget&amp;q=cher&amp;sort=title"', false);
+        $response->assertSee('href="/gallery?kind=widget&amp;q=cher"', false);
+        $response->assertSee('aria-current="true"', false);
+
+        $this->get('/gallery?sort=title&kind=widget')->assertOk()
+            ->assertSee('name="sort" value="title"', false)
+            ->assertSee('href="/gallery?kind=widget"', false)
+            ->assertSee('href="/gallery?sort=title"', false);
+    }
+
     public function test_the_home_pages_newest_row_takes_a_new_widget_and_keeps_six_cards(): void
     {
         $this->fullPage(6);
