@@ -198,7 +198,7 @@ class PublisherTest extends TestCase
     {
         $reason = $this->assertRefused(Publisher::accept('https://example.com/not-a-code'));
 
-        $this->assertStringContainsString('not something coilbox made', $reason);
+        $this->assertStringContainsString('not something Coilbox made', $reason);
     }
 
     public function test_a_container_from_a_newer_coilbox_is_refused_rather_than_half_read(): void
@@ -512,7 +512,7 @@ class PublisherTest extends TestCase
 
         $this->assertFalse($outcome['ok']);
         $this->assertSame('invalid', $outcome['status']);
-        $this->assertStringContainsString('not something coilbox made', $outcome['reason']);
+        $this->assertStringContainsString('not something Coilbox made', $outcome['reason']);
         Http::assertNothingSent();
     }
 

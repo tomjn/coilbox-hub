@@ -2,6 +2,8 @@
 
 namespace App\Domain\Gallery;
 
+use App\Supabase\Local\ItemRules;
+
 /**
  * What the publish form says about a pasted code before it is published.
  * It runs {@see Publisher::accept()}, which reads the code and writes nothing,
@@ -20,7 +22,8 @@ final class PublishPreview
         }
 
         $accepted = $result['accepted'];
-        $kind = Labels::item($accepted['kind']);
+        // The label the published item gets, which a challenge leads with its mode.
+        $kind = Labels::item($accepted['kind'], ItemRules::mode($accepted['container']));
         $game = $accepted['gameName'];
         $map = $accepted['mapName'];
 

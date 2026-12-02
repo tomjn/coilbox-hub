@@ -21,11 +21,11 @@ class PublishPreviewTest extends TestCase
         config(['hub.items_store' => 'mariadb']);
     }
 
-    private function signedIn(): static
+    private function signedIn(string $user = self::USER): static
     {
         return $this->withSession([
-            'supabase' => ['access_token' => 'access', 'refresh_token' => 'refresh', 'expires_at' => time() + 3600, 'user_id' => self::USER, 'aal' => 'aal1'],
-            'nav' => ['id' => self::USER, 'name' => 'Tom', 'moderation' => 'none'],
+            'supabase' => ['access_token' => 'access', 'refresh_token' => 'refresh', 'expires_at' => time() + 3600, 'user_id' => $user, 'aal' => 'aal1'],
+            'nav' => ['id' => $user, 'name' => 'Tom', 'moderation' => 'none'],
         ]);
     }
 
@@ -48,10 +48,25 @@ class PublishPreviewTest extends TestCase
             ->assertOk()
             ->assertJson([
                 'ok' => true,
+                'summary' => 'Preset for Beyond All Reason on Comet Catcher Remake',
                 'kind' => 'Preset',
+                'game' => 'Beyond All Reason',
                 'map' => 'Comet Catcher Remake',
                 'suggestedTitle' => 'Preset on Comet Catcher Remake',
             ]);
+    }
+
+    public function test_a_challenge_leads_with_its_mode_as_the_published_item_does(): void
+    {
+        Http::fake();
+        $code = Container::encodeCode('challenge', Container::SUPPORTED_KIND_VERSIONS['challenge'], (object) [
+            'mode' => 'conquest',
+            'settings' => new \stdClass,
+        ]);
+
+        $this->signedIn()->postJson('/publish/preview', ['code' => $code])
+            ->assertOk()
+            ->assertJson(['ok' => true, 'kind' => 'Conquest challenge', 'summary' => 'Conquest challenge']);
     }
 
     public function test_it_reads_a_share_link(): void
@@ -70,7 +85,7 @@ class PublishPreviewTest extends TestCase
         $this->signedIn()->postJson('/publish/preview', ['code' => 'nonsense'])
             ->assertOk()
             ->assertJson(['ok' => false])
-            ->assertJsonPath('reason', fn (string $reason) => str_contains($reason, 'not something coilbox made'));
+            ->assertJsonPath('reason', fn (string $reason) => str_contains($reason, 'not something Coilbox made'));
     }
 
     public function test_it_refuses_a_visitor_who_is_signed_out(): void
@@ -106,6 +121,9 @@ class PublishPreviewTest extends TestCase
         }
         $this->postJson('/publish/preview', ['code' => 'x'])
             ->assertStatus(429)
-            ->assertJson(['ok' => false]);
+            ->assertJson(['ok' => false, 'reason' => 'Too many checks just now. You can still publish.']);
+
+        // Another account from the same address is not held back by the first.
+        $this->signedIn('user-2')->postJson('/publish/preview', ['code' => 'x'])->assertOk();
     }
 }

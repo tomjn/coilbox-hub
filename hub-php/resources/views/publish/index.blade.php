@@ -72,11 +72,13 @@
                              into the box keeps one validation path on the server. --}}
                         {{-- Filled in by the script after a paste or file choice. Without
                              JavaScript it stays empty and Publish says it all. --}}
-                        <div class="flex flex-col gap-2 text-sm" aria-live="polite" data-publish-preview>
+                        {{-- The negative margin takes back the column's gap while
+                             it is empty, so the form looks the same before a paste. --}}
+                        <div class="-mt-2 flex flex-col gap-2 text-sm has-[[data-publish-preview-text]:not(:empty)]:mt-0" aria-live="polite" data-publish-preview>
                             <p data-publish-preview-text></p>
-                            <button type="button" class="{{ Ui::button('ghost', 'base', 'self-start') }}" data-publish-preview-title hidden></button>
+                            <button type="button" class="{{ Ui::button('ghost', 'base', 'justify-start self-start text-left') }}" data-publish-preview-title hidden></button>
                         </div>
-                        <div class="flex flex-col gap-1.5 pt-1">
+                        <div class="flex flex-col gap-1.5 pt-3">
                             <label for="code-file" class="text-sm text-neutral-300">Or choose a file Coilbox exported</label>
                             <input id="code-file" type="file" accept="application/json,.json" class="{{ App\Support\Ui::FILE }}" data-publish-file>
                             <p class="text-sm text-neutral-400" aria-live="polite" data-publish-file-status></p>
@@ -151,13 +153,18 @@
                         text.className = 'text-neutral-300';
                         if (title.value.trim() === '') {
                             useTitle.textContent = 'Use "' + result.suggestedTitle + '" as the title';
+                            // A title typed after the reply arrives is never overwritten.
+                            title.addEventListener('input', () => { useTitle.hidden = true; }, { once: true });
                             useTitle.onclick = () => {
-                                title.value = result.suggestedTitle;
+                                if (title.value.trim() === '') title.value = result.suggestedTitle;
                                 useTitle.hidden = true;
                                 title.focus();
                             };
                             useTitle.hidden = false;
                         }
+                    } else if (response.status === 429 && typeof result.reason === 'string') {
+                        text.textContent = result.reason;
+                        text.className = 'text-neutral-300';
                     } else if (response.ok && typeof result.reason === 'string') {
                         text.textContent = 'This cannot be published. ' + result.reason;
                         text.className = 'font-medium text-red-400';
