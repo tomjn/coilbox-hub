@@ -55,7 +55,10 @@ class PublishController extends Controller
             return response()->json(['ok' => false, 'reason' => 'Sign in before publishing.'], 401);
         }
 
-        return response()->json(PublishPreview::of((string) $request->input('code', '')))
+        // A body that sends `code` as an array or object is read as an empty box.
+        $code = $request->input('code', '');
+
+        return response()->json(PublishPreview::of(is_string($code) ? $code : ''))
             ->header('Cache-Control', 'no-store');
     }
 

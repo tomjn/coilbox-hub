@@ -72,11 +72,14 @@
                              into the box keeps one validation path on the server. --}}
                         {{-- Filled in by the script after a paste or file choice. Without
                              JavaScript it stays empty and Publish says it all. --}}
-                        {{-- The negative margin takes back the column's gap while
-                             it is empty, so the form looks the same before a paste. --}}
-                        <div class="-mt-2 flex flex-col gap-2 text-sm has-[[data-publish-preview-text]:not(:empty)]:mt-0" aria-live="polite" data-publish-preview>
-                            <p data-publish-preview-text></p>
-                            <button type="button" class="{{ Ui::button('ghost', 'base', 'justify-start self-start text-left') }}" data-publish-preview-title hidden></button>
+                        {{-- The live region is always there and takes no space of its
+                             own. Its content is hidden until there is something to say,
+                             so an empty one adds no gap to the column. --}}
+                        <div class="contents" aria-live="polite" data-publish-preview>
+                            <div class="flex flex-col gap-2 text-sm" data-publish-preview-box hidden>
+                                <p data-publish-preview-text></p>
+                                <button type="button" class="{{ Ui::button('ghost', 'base', 'justify-start self-start text-left') }}" data-publish-preview-title hidden></button>
+                            </div>
                         </div>
                         <div class="flex flex-col gap-1.5 pt-3">
                             <label for="code-file" class="text-sm text-neutral-300">Or choose a file Coilbox exported</label>
@@ -124,6 +127,7 @@
             const title = form.querySelector('#title');
             const text = form.querySelector('[data-publish-preview-text]');
             const useTitle = form.querySelector('[data-publish-preview-title]');
+            const box = form.querySelector('[data-publish-preview-box]');
             let latest = 0;
 
             // Asks the hub what it makes of the code, so a wrong paste shows
@@ -135,6 +139,7 @@
                 text.textContent = '';
                 text.className = '';
                 useTitle.hidden = true;
+                box.hidden = true;
                 if (value === '') return;
                 try {
                     const response = await fetch('/publish/preview', {
@@ -147,7 +152,8 @@
                         body: JSON.stringify({ code: value }),
                     });
                     const result = await response.json();
-                    if (mine !== latest) return;
+                    // Drop a reply for an older request, or for a box edited since.
+                    if (mine !== latest || code.value.trim() !== value) return;
                     if (result.ok) {
                         text.textContent = 'Reads as: ' + result.summary + '.';
                         text.className = 'text-neutral-300';
@@ -169,6 +175,8 @@
                         text.textContent = 'This cannot be published. ' + result.reason;
                         text.className = 'font-medium text-red-400';
                     }
+                    // The text is set first, so the live region announces it as it appears.
+                    box.hidden = text.textContent === '';
                 } catch {
                     // Offline or an unreadable reply. Leave the box as it is.
                 }

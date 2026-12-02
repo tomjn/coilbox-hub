@@ -88,6 +88,15 @@ class PublishPreviewTest extends TestCase
             ->assertJsonPath('reason', fn (string $reason) => str_contains($reason, 'not something Coilbox made'));
     }
 
+    public function test_a_code_that_is_not_text_gets_the_normal_refusal(): void
+    {
+        Http::fake();
+
+        $this->signedIn()->postJson('/publish/preview', ['code' => ['a', 'b']])
+            ->assertOk()
+            ->assertJson(['ok' => false, 'reason' => 'Paste a share link or code first.']);
+    }
+
     public function test_it_refuses_a_visitor_who_is_signed_out(): void
     {
         Http::fake();
