@@ -1,4 +1,4 @@
-@props(['item', 'filters', 'origin', 'picture' => null, 'shape' => null, 'counts' => null, 'title' => null])
+@props(['item', 'filters', 'origin', 'picture' => null, 'shape' => null, 'counts' => null, 'title' => null, 'units' => null])
 {{-- components/ItemCard.tsx. `origin` is absolute, because Coilbox only
      fetches an https URL. --}}
 @php
@@ -15,7 +15,7 @@
 <article class="relative flex h-full flex-col overflow-hidden rounded-md border border-neutral-800 bg-card">
     {{-- Over the picture, so a featured card keeps the same shape as the rest (#395). --}}
     <a href="/item/{{ $item['id'] }}" class="relative block" tabindex="-1" aria-hidden="true">
-        <x-gallery.item-card-art :item="$item" :picture="$picture" :shape="$shape" />
+        <x-gallery.item-card-art :item="$item" :picture="$picture" :shape="$shape" :units="$units" />
         @if ($item['featured_at'])
             <span class="absolute left-2 top-2 rounded border border-neutral-700 bg-black/80 px-2 py-1 text-sm text-neutral-100">Featured</span>
         @endif

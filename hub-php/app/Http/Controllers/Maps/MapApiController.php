@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\Maps;
 
 use App\Domain\Downloads\Downloads;
+use App\Domain\Gallery\SearchParams;
 use App\Domain\Maps\Have;
 use App\Domain\Maps\Js;
 use App\Domain\Maps\Lookup;
 use App\Domain\Maps\MapEdits;
 use App\Domain\Maps\MapHave;
+use App\Domain\Maps\MapIndex;
 use App\Domain\Maps\MapLookup;
 use App\Domain\Maps\MapPackList;
 use App\Domain\Maps\MapSubmit;
@@ -97,6 +99,27 @@ class MapApiController extends Controller
         HubCache::invalidate([HubCache::MAPS]);
 
         return $this->answer($parsed['entries'], $written['outcomes']);
+    }
+
+    /**
+     * The whole catalogue, a page at a time (#537). No token: everything here
+     * is on the public map pages, and a map taken down for licence reasons is
+     * left out. A failed read is a 503, never a short list.
+     */
+    public function index(Request $request): JsonResponse
+    {
+        $parsed = MapIndex::parse(SearchParams::fromRequest($request));
+        if (! $parsed['ok']) {
+            return Api::error($parsed['error'], 400);
+        }
+        $page = MapIndex::page($parsed['filters']);
+        if ($page === null) {
+            Log::error('GET /api/v1/maps: the map catalogue could not be read');
+
+            return Api::error('The map catalogue could not be read just now.', 503);
+        }
+
+        return Api::json(MapIndex::body($page));
     }
 
     /** The batch have check: which of these maps the hub still wants. */

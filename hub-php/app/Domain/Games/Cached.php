@@ -249,10 +249,16 @@ final class Cached
      */
     public static function unitNameLabels(string $shortname): array
     {
+        return self::unitNameLabelsRead($shortname) ?? [];
+    }
+
+    /** As {@see unitNameLabels()}, except that a failed read is null, so a caller can tell it from a game with no units. */
+    public static function unitNameLabelsRead(string $shortname): ?array
+    {
         // v2: a failed read is no longer kept. The new key drops an empty list kept before that fix.
         return self::rememberRead('games:labels:v2:'.$shortname, [HubCache::GAMES], function () use ($shortname) {
             return Supabase::readable() ? Units::unitNameLabels(Supabase::anon(), $shortname) : [];
-        }) ?? [];
+        });
     }
 
     /** What every unit of a game does, for colouring a blueprint's buildings. */

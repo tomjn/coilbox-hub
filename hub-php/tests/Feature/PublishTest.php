@@ -103,7 +103,7 @@ class PublishTest extends TestCase
         $this->signedIn()->post('/publish', ['code' => 'nonsense', 'title' => 'Mine', 'description' => 'A long description', 'tags' => 'eco'])
             ->assertRedirect('/publish')
             ->assertSessionHas('publish.values.description', 'A long description');
-        $this->assertStringContainsString('not something coilbox made', session('publish.problems.code'));
+        $this->assertStringContainsString('not something Coilbox made', session('publish.problems.code'));
 
         $this->get('/publish')
             ->assertSee('<title>Error: Publish', false)
@@ -130,6 +130,18 @@ class PublishTest extends TestCase
             ->assertSee('id="title-error"', false)
             ->assertSee('aria-describedby="title-error"', false)
             ->assertSee('aria-invalid="true"', false);
+    }
+
+    public function test_a_list_sent_as_the_code_is_refused_like_an_empty_box(): void
+    {
+        Http::fake([self::URL.'/auth/v1/user' => Http::response(['id' => self::USER])]);
+
+        $this->signedIn()->post('/publish', ['code' => ['x'], 'title' => ['y'], 'description' => ['z'], 'tags' => ['a']])
+            ->assertRedirect('/publish')
+            ->assertSessionHas('publish.problems', [
+                'code' => 'Paste a share link or code first.',
+                'title' => 'Give it a title so people know what it is.',
+            ]);
     }
 
     public function test_publishing_inserts_as_the_user_and_shows_the_share_link(): void

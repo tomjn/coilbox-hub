@@ -193,7 +193,7 @@ class ItemsApiTest extends TestCase
         $response = $this->postRaw('/api/v1/items', json_encode(['code' => 'not-a-coilbox-code', 'title' => 'Example']), $this->bearer());
 
         $response->assertStatus(422);
-        $this->assertStringContainsString('not something coilbox made', $response->json('error'));
+        $this->assertStringContainsString('not something Coilbox made', $response->json('error'));
     }
 
     public function test_publishing_an_empty_compound_part_is_a_422_and_writes_no_row(): void

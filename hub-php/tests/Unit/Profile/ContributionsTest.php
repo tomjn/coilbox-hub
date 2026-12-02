@@ -147,7 +147,7 @@ class ContributionsTest extends TestCase
             'maps' => ['count' => 0, 'recent' => [], 'pictures' => []],
             'pictures' => ['count' => 0],
             'games' => ['count' => 0, 'recent' => []],
-            'items' => ['count' => 0, 'recent' => [], 'cards' => ['pictures' => [], 'shapes' => [], 'counts' => [], 'titles' => []]],
+            'items' => ['count' => 0, 'recent' => [], 'cards' => ['pictures' => [], 'shapes' => [], 'counts' => [], 'titles' => [], 'units' => []]],
         ], $this->load($this->held()));
     }
 
