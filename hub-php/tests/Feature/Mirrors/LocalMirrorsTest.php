@@ -3,8 +3,6 @@
 namespace Tests\Feature\Mirrors;
 
 use App\Domain\Mirrors\Catalogue;
-use App\Domain\Mirrors\MirrorCopy;
-use App\Supabase\Local\MirrorStore;
 use App\Supabase\Supabase;
 use App\Supabase\SupabaseException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -453,79 +451,5 @@ class LocalMirrorsTest extends ModerationTestCase
         $this->assertCount(1, Supabase::admin()->from('mirror')->select('id')->get());
         $this->expectException(SupabaseException::class);
         Supabase::admin()->from('archive')->select('id')->get();
-    }
-
-    public function test_the_copy_waits_for_games_and_maps_then_copies_and_switches(): void
-    {
-        config(['hub.mirrors_store' => null, 'hub.maps_store' => 'supabase']);
-        DB::table('mirror')->delete();
-        $this->supabase();
-
-        $this->artisan('mirrors:copy')->expectsOutputToContain('Move maps first, with maps:copy.')->assertExitCode(1);
-        $this->assertSame(MirrorStore::SUPABASE, MirrorStore::fresh());
-
-        config(['hub.maps_store' => 'mariadb']);
-        $rows = [
-            'mirror' => [[
-                'id' => 'jj-darkstars', 'name' => 'jj', 'base_url' => 'https://mirror.test', 'public_key' => self::fixtureKeys()['mirror_public_key'],
-                'enabled' => true, 'healthy' => true, 'last_report_at' => '2026-11-18T10:00:00.5+00:00', 'last_report_sent_at' => 1794787260,
-                'last_catalogue_seq' => 4, 'last_catalogue_generated_at' => 1794787200, 'last_check_at' => null, 'created_at' => '2026-11-17T12:00:00+00:00',
-            ]],
-            'archive' => [[
-                'id' => self::ARCHIVE, 'sha256' => self::HELD, 'filename' => 'A.sd7', 'filename_lower' => 'a.sd7', 'kind' => 'map',
-                'internal_name' => 'Comet Catcher 1.8', 'version' => '', 'shortname' => null, 'author' => null, 'description' => null, 'size' => 43,
-                'uploader' => self::USER, 'state' => 'listed', 'game_id' => null, 'upload_mirror_id' => 'jj-darkstars', 'reserved_until' => null,
-                'listed_at' => '2026-11-18T10:00:00+00:00', 'removed_at' => null, 'removal_reason' => null, 'removed_by' => null,
-                'created_at' => '2026-11-18T09:00:00+00:00', 'updated_at' => '2026-11-18T10:00:00+00:00', 'removal_note' => null,
-            ]],
-            'archive_mirror' => [['archive_id' => self::ARCHIVE, 'mirror_id' => 'jj-darkstars', 'first_seen_at' => '2026-11-18T10:00:00+00:00', 'last_seen_at' => '2026-11-18T10:00:00+00:00']],
-            'archive_mismatch' => [[
-                'id' => 7, 'archive_id' => self::ARCHIVE, 'found' => ['version' => '2'], 'ip' => '203.0.113.5', 'created_at' => '2026-11-18T11:00:00+00:00',
-                'handled_at' => null, 'handled_by' => null, 'handled_how' => null,
-            ]],
-            'catalogue_state' => [[
-                'id' => true, 'next_seq' => 9, 'changes' => 12, 'built_changes' => 12, 'seq' => 8, 'generated_at' => 1794787200,
-                'body' => '{"v":1}', 'sig' => 'sig', 'next_key_public' => null, 'next_key_since_seq' => null,
-            ]],
-        ];
-        $this->supabase(['/rest/v1/' => function (Request $r) use ($rows) {
-            preg_match('#/rest/v1/(\w+)\?#', $r->url(), $m);
-            $table = $m[1];
-            $range = ['Content-Range' => '0-0/'.count($rows[$table])];
-            if ($r->method() === 'HEAD') {
-                return Http::response('', 200, $range);
-            }
-
-            return self::reply(str_contains($r->url(), 'offset=0') ? $rows[$table] : [], 200, $range);
-        }]);
-
-        $this->artisan('mirrors:copy --dry-run')->expectsOutputToContain('archive: Supabase 1, MariaDB 0')->assertExitCode(0);
-        $this->assertSame(0, DB::table('archive')->count());
-
-        $this->artisan('mirrors:copy')->expectsOutputToContain('The hub now reads and writes the mirrors in MariaDB.')->assertExitCode(0);
-        $this->assertSame(MirrorStore::MARIADB, MirrorStore::fresh());
-        $this->assertSame('2026-11-18 10:00:00.500000', DB::table('mirror')->value('last_report_at'));
-        $this->assertSame(9, (int) DB::table('catalogue_state')->value('next_seq'));
-        $this->assertSame(['version' => '2'], json_decode(DB::table('archive_mismatch')->value('found'), true));
-        $this->assertSame(1, (int) DB::table('archive')->value('live'));
-
-        $this->artisan('mirrors:copy')->expectsOutputToContain('already reads the mirrors from MariaDB')->assertExitCode(1);
-        $this->artisan('maps:store supabase')->expectsOutputToContain('Run mirrors:store supabase first.')->assertExitCode(1);
-    }
-
-    public function test_going_back_pushes_every_map_to_supabase_first(): void
-    {
-        config(['hub.mirrors_store' => null]);
-        MirrorStore::set(MirrorStore::MARIADB);
-        $this->supabase(['POST /rest/v1/map?' => self::reply([])]);
-
-        $this->artisan('mirrors:store supabase')->expectsOutputToContain('The hub reads the mirrors from supabase.')->assertExitCode(0);
-
-        $this->assertSame(MirrorStore::SUPABASE, MirrorStore::fresh());
-        $this->assertSame([], array_filter($this->sent, fn (Request $r) => str_contains($r->url(), '/rest/v1/game')));
-        $maps = array_values(array_filter($this->sent, fn (Request $r) => str_contains($r->url(), '/rest/v1/map?')));
-        $this->assertCount(1, $maps);
-        $this->assertSame(self::MAP, $maps[0]->data()[0]['id']);
-        $this->assertSame(null, MirrorCopy::waitingFor());
     }
 }

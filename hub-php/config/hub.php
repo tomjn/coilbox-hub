@@ -44,17 +44,14 @@ return [
     // The same for pictures and the staged picture bucket (#598).
     'pictures_store' => env('HUB_PICTURES_STORE'),
 
-    // The same for maps, map authors and map packs (#599), switched by
-    // `php artisan maps:copy`.
+    // The same for maps, map authors and map packs (#599).
     'maps_store' => env('HUB_MAPS_STORE'),
 
-    // The same for the hub mirrors, their archives and the catalogue (#600),
-    // switched by `php artisan mirrors:copy` once games and maps have moved.
+    // The same for the hub mirrors, their archives and the catalogue (#600).
     'mirrors_store' => env('HUB_MIRRORS_STORE'),
 
     // The same for published items, reports, profiles and moderator
-    // capabilities (#601), switched by `php artisan items:copy` once maps
-    // have moved.
+    // capabilities (#601).
     'items_store' => env('HUB_ITEMS_STORE'),
 
     // Where the browser sign in runs (#602): `supabase`, or `mariadb` once

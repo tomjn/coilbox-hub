@@ -14,11 +14,8 @@ use Illuminate\Support\Facades\DB;
  * production's schema defines them on 19 November 2026. Each keeps its
  * grants and its answers.
  *
- * Archives and mirrors stay in Supabase until #600, so `map_facts` reads
- * the mirror copies there through {@see MapArchives}, and
- * `map_mirror_status`, which is all archive data, stays a Supabase function
- * until then. Its `can_edit_map` check reads Supabase's `map` rows, which
- * {@see MapShadow} keeps in step. `is_moderator` moves with the items (#601).
+ * `map_facts` reads the mirror copies through {@see MapArchives}.
+ * `is_moderator` moved with the items (#601).
  */
 final class MapFunctions
 {
@@ -276,12 +273,11 @@ final class MapFunctions
             $id = (string) $held['id'];
             if ($held['source_hash'] !== $hash) {
                 if (! DB::table('map_source_conflict')->where('map_id', $id)->where('reported_source_hash', $hash)->exists()) {
-                    $conflict = self::insertRow('map_source_conflict', [
+                    self::insertRow('map_source_conflict', [
                         'map_id' => $id, 'source_archive' => $entry['source_archive'] ?? null,
                         'held_source_hash' => $held['source_hash'], 'reported_source_hash' => $hash,
                         'reported_by' => $submittedBy, 'at' => $now,
                     ]);
-                    MapShadow::pushConflicts([(int) $conflict]);
                 }
                 $outcome = 'conflict';
             } elseif ($version > (int) $held['catalog_version']) {
@@ -297,7 +293,6 @@ final class MapFunctions
 
         if ($outcome === 'stored' || $outcome === 'replaced') {
             self::replaceDetails($id, $entry);
-            MapShadow::pushMaps([$id]);
             CommunityPoints::award($submittedBy, CommunityPoints::MAP, $id);
         }
 
@@ -447,7 +442,6 @@ final class MapFunctions
             DB::table('map_source_conflict')->where('map_id', $mapId)->delete();
             DB::table('map')->where('id', $mapId)->delete();
             CommunityPoints::revoke(CommunityPoints::MAP, $mapId);
-            MapShadow::clear($mapId);
 
             return true;
         });

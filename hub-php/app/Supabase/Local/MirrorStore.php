@@ -4,8 +4,8 @@ namespace App\Supabase\Local;
 
 /**
  * Which database holds the hub mirrors, their archives and the catalogue (#600).
- * `php artisan mirrors:copy` switches it. `HUB_MIRRORS_STORE` fixes it, for tests
- * and local runs.
+ * Production has held them in MariaDB since 19 November 2026, and Supabase's
+ * copies are gone (#630). `HUB_MIRRORS_STORE` fixes it, for tests and local runs.
  */
 final class MirrorStore extends DataMove
 {

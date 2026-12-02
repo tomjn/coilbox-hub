@@ -4,8 +4,9 @@ namespace App\Supabase\Local;
 
 /**
  * Which database holds published items, reports, profiles and moderator
- * capabilities (#601). `php artisan items:copy` switches it.
- * `HUB_ITEMS_STORE` fixes it, for tests and local runs.
+ * capabilities (#601). Production has held them in MariaDB since 19 November
+ * 2026, and Supabase's copies are gone (#630). `HUB_ITEMS_STORE` fixes it, for
+ * tests and local runs.
  */
 final class ItemStore extends DataMove
 {

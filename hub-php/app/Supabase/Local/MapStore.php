@@ -4,8 +4,8 @@ namespace App\Supabase\Local;
 
 /**
  * Which database holds maps, map authors and map packs (#599).
- * `php artisan maps:copy` switches it. `HUB_MAPS_STORE` fixes it, for tests
- * and local runs.
+ * Production has held them in MariaDB since 19 November 2026, and Supabase's
+ * copies are gone (#630). `HUB_MAPS_STORE` fixes it, for tests and local runs.
  */
 final class MapStore extends DataMove
 {

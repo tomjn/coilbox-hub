@@ -95,7 +95,7 @@ class LocalMapsTest extends ModerationTestCase
         return $response->json('results.0');
     }
 
-    public function test_a_submission_is_written_here_and_its_map_row_kept_in_step_in_supabase(): void
+    public function test_a_submission_is_written_here_and_nothing_goes_to_supabase(): void
     {
         $this->supabase([
             'GET /auth/v1/user' => self::reply(['id' => self::USER]),
@@ -114,26 +114,20 @@ class LocalMapsTest extends ModerationTestCase
             [['[teh]Beherith', 'beherith'], ['IceXuick', 'ice']],
             DB::table('map_author')->orderBy('credit_index')->get()->map(fn ($a) => [$a->raw, $a->key])->all(),
         );
-        $shadows = $this->mapRequests('#/rest/v1/map\?#');
-        $this->assertCount(1, $shadows);
-        $this->assertStringContainsString('on_conflict=map_name', urldecode($shadows[0]->url()));
-        $this->assertStringContainsString('resolution=merge-duplicates', $shadows[0]->header('Prefer')[0]);
-        $this->assertSame($map->id, $shadows[0]->data()[0]['id']);
-        $this->assertSame([], $this->mapRequests('#/rpc/#'));
+        // Supabase's map tables are gone (#630), so no copy goes there.
+        $this->assertSame([], $this->mapRequests('#/rest/v1/map|/rpc/#'));
 
-        // The same facts again move seen_at only, which Supabase is not told.
+        // The same facts again move seen_at only.
         $this->assertSame('unchanged', $this->submit(self::ENTRY)['outcome']);
-        $this->assertCount(1, $this->mapRequests('#/rest/v1/map\?#'));
 
-        // Other bytes under the same name are a conflict, kept here and there.
+        // Other bytes under the same name are a conflict.
         $this->assertSame('conflict', $this->submit(['source_hash' => 'src-other'] + self::ENTRY)['outcome']);
         $this->assertSame('src-other', DB::table('map_source_conflict')->value('reported_source_hash'));
-        $this->assertCount(1, $this->mapRequests('#/rest/v1/map_source_conflict#'));
 
         // A newer extraction replaces the facts and the credits.
         $this->assertSame('replaced', $this->submit(['catalog_version' => 4, 'author' => 'Nixa'] + self::ENTRY)['outcome']);
         $this->assertSame(['nixa'], DB::table('map_author')->pluck('key')->all());
-        $this->assertCount(2, $this->mapRequests('#/rest/v1/map\?#'));
+        $this->assertSame([], $this->mapRequests('#/rest/v1/map|/rpc/#'));
     }
 
     public function test_one_bad_entry_is_refused_alone_and_the_rate_limit_refuses_the_batch(): void
@@ -451,9 +445,7 @@ class LocalMapsTest extends ModerationTestCase
         DB::table('map_source_conflict')->insert(['map_id' => self::COMET, 'source_archive' => 'a', 'held_source_hash' => 'h', 'reported_source_hash' => 'x', 'at' => '2026-10-01 10:00:00.000000']);
         $this->assertTrue($admin->rpc('clear_map_facts', ['p_map_id' => self::COMET]));
         $this->assertFalse(DB::table('map')->where('id', self::COMET)->exists());
-        $cleared = $this->mapRequests('#/rpc/clear_map_facts#');
-        $this->assertCount(1, $cleared);
-        $this->assertSame(self::COMET, $cleared[0]['p_map_id']);
+        $this->assertSame([], $this->mapRequests('#/rpc/clear_map_facts#'));
     }
 
     public function test_the_moderation_pages_read_and_write_here(): void
@@ -478,8 +470,7 @@ class LocalMapsTest extends ModerationTestCase
         $this->assertSame('["classic","ffa"]', DB::table('map')->where('id', self::COMET)->value('curated_tags'));
         $this->signedIn()->post('/moderation/maps/feature', ['id' => self::COMET, 'slug' => 'comet', 'featured' => 'false'])->assertRedirect();
         $this->assertNull(DB::table('map')->where('id', self::COMET)->value('featured_at'));
-        // Each change to the map row went to Supabase's copy too.
-        $this->assertCount(2, $this->mapRequests('#/rest/v1/map\?#'));
+        $this->assertSame([], $this->mapRequests('#/rest/v1/map\?#'));
         $this->assertSame([], $this->mapRequests('#/rest/v1/(map_|author_)|/rpc/(?!is_moderator|capability_access)#'));
     }
 

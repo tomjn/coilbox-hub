@@ -4,15 +4,12 @@ namespace Tests\Feature\Gallery;
 
 use App\Domain\Container\Container;
 use App\Supabase\Local\ItemRules;
-use App\Supabase\Local\ItemStore;
-use App\Supabase\Local\MapShadow;
 use App\Supabase\Local\Profiles;
 use App\Supabase\Supabase;
 use App\Supabase\SupabaseException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
 use Tests\Feature\Moderation\ModerationTestCase;
 
 /**
@@ -450,84 +447,5 @@ class LocalItemsTest extends ModerationTestCase
 
         ItemRules::forgetAccount(self::MODERATOR);
         $this->assertSame(0, DB::table('user_capability')->count());
-    }
-
-    public function test_map_rows_stay_out_of_supabase_once_reports_and_mirrors_have_moved(): void
-    {
-        $this->supabase();
-
-        MapShadow::pushMaps([self::MAP]);
-        MapShadow::clear(self::MAP);
-        $this->assertSame([], $this->sent);
-
-        config(['hub.items_store' => 'supabase']);
-        $this->supabase(['POST /rest/v1/map' => self::reply([])]);
-        MapShadow::pushMaps([self::MAP]);
-        $this->assertCount(1, $this->sent);
-    }
-
-    public function test_the_copy_waits_for_maps_then_copies_and_switches_and_going_back_pushes_the_maps(): void
-    {
-        config(['hub.items_store' => null, 'hub.maps_store' => 'supabase']);
-        foreach (['report', 'item', 'profile', 'user_capability'] as $table) {
-            DB::table($table)->delete();
-        }
-        $this->supabase();
-
-        $this->artisan('items:copy')->expectsOutputToContain('Move maps first, with maps:copy.')->assertExitCode(1);
-        $this->assertSame(ItemStore::SUPABASE, ItemStore::fresh());
-
-        config(['hub.maps_store' => 'mariadb']);
-        $rows = [
-            'profile' => [['user_id' => self::OWNER, 'display_name' => 'Owner', 'created_at' => '2026-10-01T10:00:00+00:00', 'updated_at' => '2026-10-01T10:00:00+00:00']],
-            'user_capability' => [['user_id' => self::MODERATOR, 'capability' => 'can_moderate', 'granted_at' => '2026-10-01T10:00:00.25+00:00', 'granted_by' => null]],
-            'item' => [[
-                'id' => self::ITEM, 'kind' => 'preset', 'kind_version' => 3, 'title' => 'Copied', 'description' => '', 'game_name' => null,
-                'map_name' => null, 'tags' => ['eco'], 'container' => self::container(), 'author_id' => self::OWNER, 'author_name' => 'Owner',
-                'created_at' => '2026-11-01T10:00:00+00:00', 'updated_at' => '2026-11-01T10:00:00+00:00', 'deleted_at' => null, 'mode' => null,
-                'game_key' => null, 'import_count' => 4, 'featured_at' => null, 'featured_by' => null,
-            ]],
-            'report' => [[
-                'id' => '55555555-5555-4555-8555-555555555555', 'item_id' => null, 'reporter_id' => null, 'reason' => 'Crashes',
-                'created_at' => '2026-11-01T11:00:00+00:00', 'handled_at' => null, 'handled_by' => null, 'map_id' => self::MAP, 'kind' => 'crashes_engine',
-            ]],
-        ];
-        $this->supabase(['/rest/v1/' => function (Request $r) use ($rows) {
-            preg_match('#/rest/v1/(\w+)\?#', $r->url(), $m);
-            $table = $m[1];
-            $range = ['Content-Range' => '0-0/'.count($rows[$table])];
-            if ($r->method() === 'HEAD') {
-                return Http::response('', 200, $range);
-            }
-            $sample = str_contains(urldecode($r->url()), 'select=*') ? array_map(fn ($row) => $row + ['search' => "'x':1"], $rows[$table]) : $rows[$table];
-
-            return self::reply(str_contains($r->url(), 'offset=') && ! str_contains($r->url(), 'offset=0') ? [] : $sample, 200, $range);
-        }]);
-
-        $this->artisan('items:copy --dry-run')->expectsOutputToContain('item: Supabase 1, MariaDB 0')->assertExitCode(0);
-        $this->assertSame(0, DB::table('item')->count());
-
-        $this->artisan('items:copy')->expectsOutputToContain('The hub now reads and writes published items')->assertExitCode(0);
-        $this->assertSame(ItemStore::MARIADB, ItemStore::fresh());
-        $this->assertSame('{"kind": "preset", "format": "coilbox", "payload": {"mapName": "Comet Catcher Remake", "gameName": "Beyond All Reason", "participants": [], "startPosType": 2, "modOptionValues": {}}, "container": 1, "kindVersion": 1}',
-            ItemRules::jsonbText(json_decode(DB::table('item')->value('container'))));
-        $this->assertSame('2026-10-01 10:00:00.250000', DB::table('user_capability')->value('granted_at'));
-        $this->assertSame(self::MAP, DB::table('report')->value('map_id'));
-        // Supabase has no `report.outcome`, so selecting it would fail the copy.
-        $reportSelects = array_values(array_filter($this->sent, fn (Request $r) => str_contains($r->url(), '/rest/v1/report?') && str_contains(urldecode($r->url()), 'select=id,')));
-        $this->assertNotSame([], $reportSelects);
-        foreach ($reportSelects as $r) {
-            $this->assertStringNotContainsString('outcome', $r->url());
-        }
-
-        $this->artisan('items:copy')->expectsOutputToContain('already reads published items from MariaDB')->assertExitCode(1);
-        config(['hub.mirrors_store' => 'supabase']);
-        $this->artisan('maps:store supabase')->expectsOutputToContain('Run items:store supabase first.')->assertExitCode(1);
-
-        $this->supabase(['POST /rest/v1/map?' => self::reply([])]);
-        $this->artisan('items:store supabase')->expectsOutputToContain('The hub reads published items from supabase.')->assertExitCode(0);
-        $this->assertSame(ItemStore::SUPABASE, ItemStore::fresh());
-        $pushed = array_values(array_filter($this->sent, fn (Request $r) => str_contains($r->url(), '/rest/v1/map?')));
-        $this->assertSame(self::MAP, $pushed[0]->data()[0]['id']);
     }
 }

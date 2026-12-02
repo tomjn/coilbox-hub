@@ -5,7 +5,10 @@ namespace App\Supabase\Local;
 use App\Domain\Points\CommunityPoints;
 use App\Domain\Replays\ReplayListing;
 use App\Supabase\Client;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -19,8 +22,7 @@ use Illuminate\Support\Facades\DB;
  * `catalogue_state.changes` and moved `archive.updated_at`. Here the
  * functions do both themselves, through {@see bump()} and {@see touch()}.
  *
- * Game owners and map names are read from the local `game` and `map` tables,
- * so the mirrors move only after games and maps have (see `mirrors:copy`).
+ * Game owners and map names are read from the local `game` and `map` tables.
  * `is_moderator` moves with the items (#601).
  */
 final class MirrorFunctions
@@ -122,7 +124,7 @@ final class MirrorFunctions
      *
      * @param  array<string, mixed>  $set
      */
-    public static function touch(\Illuminate\Database\Query\Builder $archives, array $set, string $now): int
+    public static function touch(Builder $archives, array $set, string $now): int
     {
         $rows = (clone $archives)->lockForUpdate()->get(['id', 'state']);
         if ($rows->isEmpty()) {
@@ -219,7 +221,7 @@ final class MirrorFunctions
                     if ($done === 1 && $row->kind !== 'engine') {
                         CommunityPoints::award(DB::table('archive')->where('id', $row->id)->value('uploader'), CommunityPoints::ARCHIVE, $row->id);
                     }
-                } catch (\Illuminate\Database\UniqueConstraintViolationException) {
+                } catch (UniqueConstraintViolationException) {
                     // Something else took its hash, name or name and version.
                 }
             }
@@ -453,6 +455,6 @@ final class MirrorFunctions
     /** Seconds since 1970 of a stored timestamp, with its fraction. */
     public static function epoch(string $stored): string
     {
-        return \Carbon\CarbonImmutable::parse($stored, 'UTC')->format('U.u');
+        return CarbonImmutable::parse($stored, 'UTC')->format('U.u');
     }
 }
