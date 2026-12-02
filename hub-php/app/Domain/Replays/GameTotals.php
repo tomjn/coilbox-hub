@@ -105,6 +105,7 @@ final class GameTotals
             }
         }
         $from = fn (string $section) => $sum['from'][$section][0] ?? 0;
+        self::placeFactions($sum, $game, $selected);
 
         // The unit name Coilbox sent most often for each unit, else the catalogue's.
         $sent = [];
@@ -203,6 +204,65 @@ final class GameTotals
             'records_awards' => collect(LuaDecoders::for($game.' '))->contains(fn ($d) => $d instanceof BarAwards),
             'worked_out_at' => Figures::workedOut('game', $game, $selected),
         ];
+    }
+
+    /**
+     * Counts each faction under one name however the replays recorded it, so a
+     * start unit such as `legcom` counts as Legion (#786). A value the hub
+     * cannot place keeps its own row. Player, win, pair and award counts add
+     * up, but a replay with a player of each spelling would count twice
+     * towards a faction's replays, so those are counted again from the shares.
+     *
+     * @param  array<string, array<int|string, list<int>>>  $sum
+     */
+    private static function placeFactions(array &$sum, string $game, ?string $version): void
+    {
+        $known = RecordedFactions::of([$game]);
+        $place = fn (?string $key) => $key === null ? null : RecordedFactions::place($known, $game, $key)['name'] ?? $key;
+
+        $placed = [];
+        $merged = false;
+        foreach ($sum['factions'] ?? [] as $key => $counts) {
+            $name = $place((string) $key);
+            $merged = $merged || isset($placed['factions'][$name]);
+            self::add($placed, ['factions' => [$name => $counts]], 1);
+        }
+        foreach ($sum['pairs'] ?? [] as $key => [$played, $first, $second, $undecided]) {
+            [$a, $b] = array_map($place, json_decode((string) $key, true));
+            if ($a === $b) {
+                // A faction against itself says nothing about who wins.
+                [$first, $second] = [0, 0];
+            } elseif (strcmp($a, $b) > 0) {
+                [$a, $b, $first, $second] = [$b, $a, $second, $first];
+            }
+            self::add($placed, ['pairs' => [json_encode([$a, $b]) => [$played, $first, $second, $undecided]]], 1);
+        }
+        foreach ($sum['awards'] ?? [] as $key => $counts) {
+            [$award, $by] = json_decode((string) $key, true);
+            self::add($placed, ['awards' => [json_encode([$award, $place($by)]) => $counts]], 1);
+        }
+
+        if ($merged) {
+            $replays = [];
+            $shares = DB::table('replay_game_share')->where('game', $game)
+                ->when($version !== null, fn ($q) => $q->where('game_version', $version))->pluck('figures');
+            foreach ($shares as $figures) {
+                $names = array_unique(array_map(fn ($key) => $place((string) $key), array_keys(json_decode((string) $figures, true)['factions'] ?? [])));
+                foreach ($names as $name) {
+                    $replays[$name] = ($replays[$name] ?? 0) + 1;
+                }
+            }
+            foreach ($placed['factions'] as $name => $counts) {
+                $placed['factions'][$name][3] = $replays[$name] ?? $counts[3];
+            }
+        }
+
+        foreach (['factions', 'pairs', 'awards'] as $section) {
+            unset($sum[$section]);
+            if (isset($placed[$section])) {
+                $sum[$section] = $placed[$section];
+            }
+        }
     }
 
     /**
