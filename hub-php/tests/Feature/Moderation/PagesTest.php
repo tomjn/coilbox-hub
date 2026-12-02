@@ -59,7 +59,7 @@ class PagesTest extends ModerationTestCase
 
     public function test_withdrawing_from_a_report_marks_it_handled_as_the_moderator(): void
     {
-        $this->supabase(['PATCH /rest/v1/item' => self::reply([]), 'PATCH /rest/v1/report' => self::reply([])]);
+        $this->supabase(['PATCH /rest/v1/item' => self::reply([['id' => self::ITEM]]), 'PATCH /rest/v1/report' => self::reply([])]);
 
         $this->signedIn()->post('/moderation/reports', ['report_id' => '1', 'item_id' => self::ITEM, 'withdraw' => 'true'])->assertRedirect('/moderation');
 
@@ -101,12 +101,12 @@ class PagesTest extends ModerationTestCase
         Http::assertSent(fn (Request $r) => $r->method() === 'PATCH' && str_contains(urldecode($r->url()), 'id=in.(1,2)') && $r->data()['outcome'] === 'dismissed');
     }
 
-    public function test_withdrawing_says_so_and_offers_no_undo(): void
+    public function test_withdrawing_says_so_and_offers_an_undo(): void
     {
-        $this->supabase(['PATCH /rest/v1/item' => self::reply([]), 'PATCH /rest/v1/report' => self::reply([['id' => 1, 'reporter_id' => self::MODERATOR]])]);
+        $this->supabase(['PATCH /rest/v1/item' => self::reply([['id' => self::ITEM]]), 'PATCH /rest/v1/report' => self::reply([['id' => 1, 'reporter_id' => self::MODERATOR]])]);
 
         $this->signedIn()->post('/moderation/reports', ['report_id' => ['1'], 'item_id' => self::ITEM, 'title' => 'Turtle preset', 'withdraw' => 'true'])
-            ->assertSessionHas('reportsState', ['ok' => true, 'message' => 'Withdrew Turtle preset and closed 1 report.']);
+            ->assertSessionHas('reportsState', ['ok' => true, 'message' => 'Withdrew Turtle preset and closed 1 report.', 'undoWithdraw' => self::ITEM, 'undoTitle' => 'Turtle preset']);
     }
 
     public function test_a_report_that_could_not_be_closed_says_so(): void

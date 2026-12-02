@@ -11,7 +11,9 @@ use App\Domain\Gallery\Previews;
 use App\Domain\Gallery\Workshop\LobbyCommands;
 use App\Domain\Gallery\Workshop\PresetCommands;
 use App\Domain\Games\Cached as GamesCached;
+use App\Domain\Moderation\ItemRestore;
 use App\Http\Controllers\Controller;
+use App\Supabase\Client;
 use App\Supabase\Supabase;
 use App\Supabase\SupabaseException;
 use App\Support\HubCache;
@@ -64,10 +66,13 @@ class ItemController extends Controller
         }
         $pictures = ItemPage::pictures($supabase, $this->admin(), $item);
 
+        $moderator = (Nav::current()['moderation'] ?? null) === 'granted';
+
         return $this->page($item, $pictures, [
             'owner' => $item['author_id'] === HubSession::userId(),
-            'moderator' => (Nav::current()['moderation'] ?? null) === 'granted',
+            'moderator' => $moderator,
             'withdrawn' => true,
+            'restore' => $moderator ? ItemRestore::check($supabase, $id, (string) $item['deleted_at']) : null,
         ], ['title' => 'Withdrawn', 'robots' => 'noindex']);
     }
 
@@ -129,7 +134,7 @@ class ItemController extends Controller
     /**
      * @param  array<string, mixed>  $item
      * @param  array<string, mixed>  $pictures
-     * @param  array{owner: bool, moderator: bool, withdrawn: bool}  $controls
+     * @param  array{owner: bool, moderator: bool, withdrawn: bool, restore?: 'restorable'|'no_report'|'unknown'|null}  $controls
      * @param  array<string, string>  $meta
      */
     private function page(array $item, array $pictures, array $controls, array $meta = []): Response
@@ -209,7 +214,7 @@ class ItemController extends Controller
         return response()->view('gallery.item-not-found', ['id' => $id], 404);
     }
 
-    private function admin(): ?\App\Supabase\Client
+    private function admin(): ?Client
     {
         try {
             return Supabase::admin();

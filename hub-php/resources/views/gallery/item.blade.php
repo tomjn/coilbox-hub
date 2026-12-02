@@ -103,6 +103,22 @@
                     @endif
                 </form>
             </div>
+            @if ($controls['withdrawn'])
+                <div class="flex flex-wrap items-center justify-between gap-3 rounded-md border border-neutral-800 bg-card px-5 py-3 text-sm sm:flex-nowrap">
+                    @if (($controls['restore'] ?? null) === 'restorable')
+                        <span class="min-w-0 text-neutral-400">A moderator withdrew this after a report. Putting it back lists it in the gallery again, gives the author their points back and reopens the reports. The people who reported it lose the points they got for it.</span>
+                        <form method="post" action="/moderation/items/restore" class="shrink-0">
+                            @csrf
+                            <input type="hidden" name="item_id" value="{{ $item['id'] }}">
+                            <button type="submit" class="{{ App\Support\Ui::button('ghost', 'md') }}">Put it back</button>
+                        </form>
+                    @elseif (($controls['restore'] ?? null) === 'unknown')
+                        <span class="min-w-0 text-neutral-400">The hub could not check whether this can be put back. Try again in a few minutes.</span>
+                    @else
+                        <span class="min-w-0 text-neutral-400">This can't be put back here because no report was upheld when it was withdrawn. If the author withdrew it, they can put it back from the edit page.</span>
+                    @endif
+                </div>
+            @endif
         @endif
 
         <dl class="grid grid-cols-2 gap-6 border-t border-neutral-900 pt-6 sm:grid-cols-4">
