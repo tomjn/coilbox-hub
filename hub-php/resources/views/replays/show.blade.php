@@ -17,11 +17,13 @@
     $button = 'inline-flex min-h-9 items-center gap-2 rounded-md border border-neutral-700 px-3 py-1.5 text-sm text-neutral-200 transition-colors hover:border-neutral-500 hover:text-white active:border-neutral-400';
     $tabs = array_filter(ReplayPage::TABS, fn ($label, $key) => $key !== 'economy' || $replay['history'] !== null, ARRAY_FILTER_USE_BOTH);
     $tabHref = fn (string $key) => $key === 'summary' ? $base : $base.'?tab='.$key;
+    $wideBuilds = $tab === 'builds' && count($replay['builds']) > 2;
 @endphp
 
 @section('content')
 <main id="main-content" tabindex="-1" class="relative flex-1">
-    <div class="flex flex-col gap-4 py-8 {{ App\Support\Ui::PAGE_WIDE }}">
+    <div class="flex flex-col gap-4 py-8">
+    <div class="flex flex-col gap-4 {{ App\Support\Ui::PAGE_WIDE }}">
         {{-- The header: ReplayDetailPage's title block, with the downloads where Coilbox has Watch. --}}
         <header class="flex flex-wrap items-start justify-between gap-4">
             <div class="flex min-w-0 flex-col gap-2">
@@ -149,17 +151,25 @@
                         </div>
                     </section>
                 @elseif ($tab === 'builds')
-                    <x-replays.build-orders :builds="$replay['builds']" :units="$replay['units']" :minutes="$minutes" :action="$base" :buildpics="$buildpics" :ready="$ready" :list="$list" :analysed="$replay['analysis'] !== null" />
+                    <x-replays.build-orders :part="$wideBuilds ? 'top' : 'all'" :builds="$replay['builds']" :units="$replay['units']" :minutes="$minutes" :action="$base" :buildpics="$buildpics" :ready="$ready" :list="$list" :analysed="$replay['analysis'] !== null" />
                 @else
                     <x-replays.event-list :timeline="$replay['timeline']" :show="$show" :base="$base" :moderator="$moderator" :game-id="$replay['game_id']" />
                 @endif
             </section>
         </div>
+    </div>
 
+    {{-- More than two teams do not fit beside the map, so their table runs below it across the whole window (#874). Outside the grid, so the map stops before it. --}}
+    @if ($wideBuilds)
+        <x-replays.build-orders part="axis" class="min-w-0 px-6" :builds="$replay['builds']" :units="$replay['units']" :minutes="$minutes" :action="$base" :buildpics="$buildpics" :ready="$ready" :list="$list" :analysed="$replay['analysis'] !== null" />
+    @endif
+
+    <div class="flex flex-col gap-4 {{ App\Support\Ui::PAGE_WIDE }}">
         <x-replays.report-button :game-id="$replay['game_id']" :signed-in="$signedIn" :state="session('replayReport')" />
         @if ($moderator)
             <x-replays.moderate :game-id="$replay['game_id']" :chat-count="count(array_filter($replay['timeline'], fn ($r) => $r['kind'] === 'Chat'))" />
         @endif
+    </div>
     </div>
 </main>
 @endsection
