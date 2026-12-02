@@ -9,6 +9,7 @@ use App\Domain\Gallery\Feed;
 use App\Domain\Gallery\GalleryQuery;
 use App\Domain\Games\Download;
 use App\Domain\Games\GameList;
+use App\Domain\Maps\MapLookup;
 use App\Domain\Maps\MapPackList;
 use App\Domain\Replays\LobbyServerList;
 use App\Domain\Replays\LobbyServerPages;
@@ -26,6 +27,7 @@ class DevelopersController extends Controller
         ['id' => 'games', 'label' => 'List games', 'path' => 'GET /api/v1/games'],
         ['id' => 'map-packs', 'label' => 'List map packs', 'path' => 'GET /api/v1/map-packs'],
         ['id' => 'map-lookup', 'label' => 'Look up maps', 'path' => 'POST /api/v1/maps/lookup'],
+        ['id' => 'map-by-slug', 'label' => 'Find a map by its page address', 'path' => 'GET /api/v1/maps/by-slug/[slug]'],
         ['id' => 'lobby-servers', 'label' => 'List lobby servers', 'path' => 'GET /api/v1/lobby-servers'],
         ['id' => 'auth', 'label' => 'Sign in configuration', 'path' => 'GET /api/v1/auth'],
         ['id' => 'profile', 'label' => "Get the signed in account's name", 'path' => 'GET /api/v1/profile'],
@@ -221,6 +223,7 @@ class DevelopersController extends Controller
             'itemExample' => self::json(ApiItems::itemBody($first, $origin.'/i/'.self::FIRST_ID)),
             'gamesExample' => self::json($gamesExample),
             'mapPacksExample' => self::json($mapPacksExample),
+            'mapBySlugUnknownExample' => self::json(MapLookup::bySlugBody('no-such-map', ['map_name' => null, 'map' => null])),
             'lobbyServersExample' => self::json($lobbyServersExample),
             'protocols' => implode(', ', array_keys(LobbyServerPages::PROTOCOLS)),
             'authExample' => self::json($authExample),
@@ -242,6 +245,10 @@ class DevelopersController extends Controller
                 ],
                 'mapPacks' => [
                     ['status' => 503, 'body' => '{"error":"The map packs could not be read just now."}', 'text' => $dbDown],
+                ],
+                'mapBySlug' => [
+                    ['status' => 503, 'body' => '{"error":"The map catalog could not be read just now."}', 'text' => $dbDown],
+                    ['status' => 503, 'body' => '{"error":"This deployment has not configured Supabase. Set SUPABASE_SERVICE_ROLE_KEY."}', 'text' => 'The hub is missing its database settings.'],
                 ],
                 'lobbyServers' => [
                     ['status' => 503, 'body' => '{"error":"The lobby servers could not be read just now."}', 'text' => $dbDown],
