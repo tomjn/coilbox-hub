@@ -8,8 +8,11 @@ use App\Domain\Games\Js;
 use App\Domain\Games\Labels;
 use App\Domain\Games\Stats;
 use App\Domain\Games\UnitRelease;
+use App\Domain\Games\Units;
 use App\Http\Controllers\Controller;
+use App\Support\Api;
 use App\Support\Site;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\View\View;
@@ -101,6 +104,23 @@ class UnitController extends Controller
             'comparison' => $comparison,
             'changed' => count(array_filter($comparison['rows'], fn (array $row) => $row['changed'])),
         ]);
+    }
+
+    /**
+     * The compare box's suggestions, as the units of a game whose id or name
+     * holds `q`, so the unit page need not carry the whole list. `without` is
+     * the unit being compared.
+     */
+    public function suggestions(Request $request, string $shortname): JsonResponse
+    {
+        // A hidden game is invisible at every level, as on the game's own page.
+        if (Cached::gamePage($shortname) === null) {
+            abort(404);
+        }
+
+        $units = CompareUnits::suggest(Cached::unitNameLabels($shortname), $this->first($request, 'q') ?? '', $this->first($request, 'without'), Units::UNIT_PAGE_SIZE);
+
+        return new JsonResponse($units, 200, ['Cache-Control' => Api::SUCCESS_CACHE], Api::JSON_FLAGS);
     }
 
     private function compareUnits(string $shortname, string $unit, ?string $asked, ?string $askedRelease): View

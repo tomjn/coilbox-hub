@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Games;
 
+use App\Domain\Games\Units;
 use App\Support\Ui;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -102,7 +103,73 @@ class UnitPageTest extends TestCase
             ->assertSee('Solar Collector')
             ->assertSee('href="/games/BA/units/armcom@r1"', false)
             ->assertSee('Compare releases')
-            ->assertSee('<option value="armsolar" label="Solar Collector">', false);
+            ->assertDontSee('<option value="armsolar"', false)
+            ->assertSee('data-compare-suggestions="/games/BA/unit-suggestions?without=armcom"', false);
+    }
+
+    public function test_the_compare_page_picker_carries_no_option_list_either(): void
+    {
+        $this->fakeUnitCatalog();
+
+        $this->get('/games/BA/units/armcom/compare?with=')->assertOk()
+            ->assertDontSee('<option value="armsolar"', false)
+            ->assertSee('data-compare-suggestions=', false);
+    }
+
+    public function test_the_compare_form_is_still_a_plain_get_with_a_typed_name(): void
+    {
+        $this->fakeUnitCatalog();
+
+        $this->get('/games/BA/units/armcom')->assertOk()
+            ->assertSee('action="/games/BA/units/armcom/compare" method="get"', false)
+            ->assertSee('name="with"', false);
+        $this->get('/games/BA/units/armcom/compare?with=Solar+Collector')->assertOk()
+            ->assertSee('Compare Commander with Solar Collector');
+    }
+
+    public function test_suggestions_answer_with_the_units_matching_the_name_or_the_label(): void
+    {
+        $this->fakeUnitCatalog();
+
+        $this->getJson('/games/BA/unit-suggestions?q=SOLAR')->assertOk()
+            ->assertExactJson([['name' => 'armsolar', 'label' => 'Solar Collector']]);
+        $this->getJson('/games/BA/unit-suggestions?q=collect')->assertOk()
+            ->assertExactJson([['name' => 'armsolar', 'label' => 'Solar Collector']]);
+        $this->getJson('/games/BA/unit-suggestions?q=zzz')->assertOk()->assertExactJson([]);
+    }
+
+    public function test_suggestions_leave_out_the_unit_being_compared(): void
+    {
+        $this->fakeUnitCatalog();
+
+        $this->getJson('/games/BA/unit-suggestions?q=arm')->assertOk()
+            ->assertJsonCount(2);
+        $this->getJson('/games/BA/unit-suggestions?q=arm&without=armcom')->assertOk()
+            ->assertExactJson([['name' => 'armsolar', 'label' => 'Solar Collector']]);
+    }
+
+    public function test_suggestions_are_capped_at_the_unit_page_size_and_can_be_cached(): void
+    {
+        $units = [];
+        for ($i = 0; $i < Units::UNIT_PAGE_SIZE + 10; $i++) {
+            $units[] = ['unit_name' => 'unit'.$i, 'full_name' => 'Unit '.$i];
+        }
+        $this->fakeTables([
+            'game_browse?select=faction_count' => [['faction_count' => 1, 'unit_count' => count($units), 'item_count' => 0]],
+            'game' => [self::GAME],
+            'game_unit?select=unit_name,full_name' => $units,
+        ]);
+
+        $response = $this->getJson('/games/BA/unit-suggestions?q=unit');
+        $response->assertOk()->assertJsonCount(Units::UNIT_PAGE_SIZE);
+        $this->assertStringContainsString('max-age=60', (string) $response->headers->get('Cache-Control'));
+    }
+
+    public function test_suggestions_for_an_unknown_game_are_not_found(): void
+    {
+        $this->fakeTables([]);
+
+        $this->getJson('/games/nope/unit-suggestions?q=arm')->assertNotFound();
     }
 
     public function test_a_release_a_unit_has_no_record_in_says_so(): void
