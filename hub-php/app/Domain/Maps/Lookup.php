@@ -51,6 +51,34 @@ final class Lookup
     }
 
     /**
+     * The map with this page slug, as the lookup would answer it. The slug is
+     * matched as stored, so one with a hash on the end works the same. Both
+     * fields are null for a slug nobody holds and for a map the lookup withholds,
+     * so the answer does not say which. Null when a read fails.
+     *
+     * @return array{map_name: string|null, map: array<string, mixed>|null}|null
+     */
+    public static function bySlug(Client $supabase, string $slug): ?array
+    {
+        try {
+            $row = $supabase->from('map')->select('map_name')->eq('slug', $slug)->maybeSingle();
+        } catch (SupabaseException) {
+            return null;
+        }
+        if ($row === null) {
+            return ['map_name' => null, 'map' => null];
+        }
+
+        $name = (string) $row['map_name'];
+        $facts = self::facts($supabase, [$name]);
+        if ($facts === null) {
+            return null;
+        }
+
+        return isset($facts[$name]) ? ['map_name' => $name, 'map' => $facts[$name]] : ['map_name' => null, 'map' => null];
+    }
+
+    /**
      * The Supabase client decodes JSON objects as PHP arrays, so an empty
      * `appearance` or `meta` object would go back out as `[]`. Those two are
      * always objects, so an empty one is put back.
