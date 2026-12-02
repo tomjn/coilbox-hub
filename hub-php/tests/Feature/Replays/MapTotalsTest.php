@@ -10,6 +10,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Tests\Concerns\ChecksReplays;
+use Tests\Concerns\SeedsRecordedFactions;
 use Tests\Feature\Moderation\ModerationTestCase;
 
 /**
@@ -21,6 +22,7 @@ class MapTotalsTest extends ModerationTestCase
 {
     use ChecksReplays;
     use RefreshDatabase;
+    use SeedsRecordedFactions;
 
     private const SECOND = 'ffffffffffffffffffffffffffffffff';
 
@@ -384,6 +386,36 @@ class MapTotalsTest extends ModerationTestCase
         $this->get('/map/tumult')->assertOk()
             ->assertSeeInOrder(['Win rate by faction', 'Fed', '100% (1 of 1)', 'Loz', '0% (0 of 1)', 'From 3 replays.', '2 players in 2 replays had no known faction and are left out.'])
             ->assertSee('Factions count human players only.');
+    }
+
+    public function test_a_start_unit_counts_under_its_faction_and_an_unknown_value_still_shows(): void
+    {
+        $this->listed();
+        $game = DB::table('replay')->where('game_id', self::SF)->value('game');
+        $this->seedRecordedFactions($game);
+        $this->match(str_repeat('a', 32), [['legcom', 0, true], ['Legion', 1, false]]);
+        $this->match(str_repeat('b', 32), [['legcom', 0, true], ['Fed', 1, false]]);
+        // Both spellings of Legion in one match, and a value nothing places.
+        $this->match(str_repeat('c', 32), [['Legion', 0, true], ['legcom', 0, true], ['Fed', 1, false], ['mystery', 1, false]]);
+
+        $rows = array_column($this->page()['factions'][0]['rows'], null, 'name');
+        $this->assertEqualsCanonicalizing(['Legion', 'Fed', 'mystery'], array_keys($rows));
+        // [decided, won, undecided, replays]: Legion's five players are in three replays, not four.
+        $this->assertSame([5, 4, 0, 3], [$rows['Legion']['decided'], $rows['Legion']['won'], $rows['Legion']['undecided'], $rows['Legion']['replays']]);
+        $this->assertSame([2, 0, 0, 2], [$rows['Fed']['decided'], $rows['Fed']['won'], $rows['Fed']['undecided'], $rows['Fed']['replays']]);
+        $this->assertSame([1, 0, 0, 1], [$rows['mystery']['decided'], $rows['mystery']['won'], $rows['mystery']['undecided'], $rows['mystery']['replays']]);
+        $this->get('/map/tumult')->assertOk()->assertSee('Legion')->assertSee('mystery')->assertDontSee('legcom');
+    }
+
+    public function test_the_factions_are_read_once_for_a_map_played_in_two_games(): void
+    {
+        $this->listed();
+        $game = DB::table('replay')->where('game_id', self::SF)->value('game');
+        $this->seedRecordedFactions($game);
+        $this->match(str_repeat('a', 32), [['legcom', 0, true], ['Legion', 1, false]]);
+        $this->match(str_repeat('b', 32), [['legcom', 0, true], ['Legion', 1, false]], ['game' => 'Other Game']);
+
+        $this->assertSame(1, $this->factionReads(fn () => $this->page()));
     }
 
     public function test_a_map_played_in_two_games_shows_each_games_factions_apart(): void

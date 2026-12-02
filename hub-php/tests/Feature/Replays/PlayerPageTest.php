@@ -4,12 +4,14 @@ namespace Tests\Feature\Replays;
 
 use App\Domain\Replays\LobbyServers;
 use App\Domain\Replays\PlayerClaims;
+use App\Domain\Replays\PlayerPage;
 use App\Domain\Replays\Players;
 use App\Domain\Replays\ReplayListing;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Tests\Concerns\ChecksReplays;
+use Tests\Concerns\SeedsRecordedFactions;
 use Tests\Feature\Moderation\ModerationTestCase;
 
 /**
@@ -22,6 +24,7 @@ class PlayerPageTest extends ModerationTestCase
 {
     use ChecksReplays;
     use RefreshDatabase;
+    use SeedsRecordedFactions;
 
     private const HOST = 'server4.beyondallreason.info';
 
@@ -141,6 +144,34 @@ class PlayerPageTest extends ModerationTestCase
             // One faction name in two games is two rows.
             ->assertSeeInOrder(['By faction', 'Federation', 'SplinterFaction', 'Federation', 'Metal Factions'])
             ->assertSeeText('A match nobody won is not counted in a win rate.');
+    }
+
+    public function test_a_start_unit_counts_under_its_faction_and_an_unknown_value_still_shows(): void
+    {
+        $this->server();
+        $this->seedRecordedFactions('SplinterFaction');
+        $this->match(['id' => 1, 'faction' => 'legcom']);
+        $this->match(['id' => 2, 'faction' => 'Legion', 'winner' => 1]);
+        $this->match(['id' => 3, 'faction' => 'Legion']);
+        $this->match(['id' => 4, 'faction' => 'mystery']);
+
+        $figures = PlayerPage::figures(Players::find('bar', 4001));
+        $this->assertSame(
+            [['Legion', 3, 3, 2], ['mystery', 1, 1, 1]],
+            array_map(fn ($f) => [$f['name'], $f['replays'], $f['decided'], $f['won']], $figures['factions']),
+        );
+        $this->get('/players/bar/4001')->assertOk()->assertSeeInOrder(['By faction', 'Legion', 'mystery', 'Most played maps']);
+    }
+
+    public function test_the_factions_are_read_once_for_a_player_page(): void
+    {
+        $this->server();
+        $this->seedRecordedFactions('SplinterFaction');
+        $this->match(['id' => 1, 'faction' => 'legcom']);
+        $this->match(['id' => 2, 'faction' => 'Legion']);
+        $this->match(['id' => 3, 'faction' => 'Legion', 'game' => 'Metal Factions']);
+
+        $this->assertSame(1, $this->factionReads(fn () => PlayerPage::figures(Players::find('bar', 4001))));
     }
 
     public function test_a_match_nobody_won_is_no_loss_wherever_it_comes(): void

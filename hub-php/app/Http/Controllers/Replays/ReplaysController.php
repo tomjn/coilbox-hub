@@ -8,6 +8,7 @@ use App\Domain\Moderation\Access;
 use App\Domain\Replays\HeatPicture;
 use App\Domain\Replays\PlayerClaims;
 use App\Domain\Replays\Players;
+use App\Domain\Replays\RecordedFactions;
 use App\Domain\Replays\ReplayList;
 use App\Domain\Replays\ReplayModeration;
 use App\Domain\Replays\ReplayPage;
@@ -23,13 +24,15 @@ class ReplaysController extends Controller
     public function index(Request $request): View
     {
         $filters = ReplayList::parseFilters(SearchParams::fromRequest($request)->toRecord());
-        $options = ReplayList::options($filters);
+        // The chosen game's start units and factions, read once for the options, the faction choice and the list.
+        $known = $filters['game'] === null ? null : RecordedFactions::of([$filters['game']]);
+        $options = ReplayList::options($filters, $known);
         // A faction or version the chosen game has no replay of is left over from another game, so it is not applied.
         if ($filters['game'] !== null) {
-            $filters['faction'] = isset($options['factions'][$filters['faction']]) ? $filters['faction'] : null;
+            $filters['faction'] = ReplayList::offeredFaction($filters['game'], $filters['faction'], $options['factions'], $known);
             $filters['version'] = in_array($filters['version'], $options['versions'], true) ? $filters['version'] : null;
         }
-        $page = ReplayList::page($filters);
+        $page = ReplayList::page($filters, $known);
         $player = $filters['account'] === null ? null : Players::find($filters['server'], $filters['account']);
         $hidden = $player !== null && (bool) PlayerClaims::of((int) $player->lobby_server_id, (int) $player->account_id)?->hide_page;
 

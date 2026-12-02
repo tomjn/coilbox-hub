@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Tests\Concerns\ChecksReplays;
 use Tests\Concerns\SeedsGameCatalogue;
+use Tests\Concerns\SeedsRecordedFactions;
 use Tests\Feature\Moderation\ModerationTestCase;
 
 /**
@@ -22,6 +23,7 @@ class ReplayServerFactionVersionFilterTest extends ModerationTestCase
     use ChecksReplays;
     use RefreshDatabase;
     use SeedsGameCatalogue;
+    use SeedsRecordedFactions;
 
     private const BAR_HOST = 'server4.beyondallreason.info';
 
@@ -222,6 +224,86 @@ class ReplayServerFactionVersionFilterTest extends ModerationTestCase
         // The filter takes the unit's name and the list shows the game's name for it.
         $this->assertSame([$unit], $this->listed('?game=SplinterFaction&faction=legcom'));
         $this->assertMatchesRegularExpression('#<option value="legcom"\s*>Legion Commander</option>#', $this->get('/replays?game=SplinterFaction')->getContent());
+    }
+
+    public function test_a_start_unit_is_one_choice_with_its_faction_and_the_filter_finds_both_spellings(): void
+    {
+        $this->servers();
+        $this->seedRecordedFactions('SplinterFaction');
+        $unit = $this->match(['id' => 1, 'faction' => 'legcom', 'second' => 'Loz']);
+        $side = $this->match(['id' => 2, 'at' => '2026-11-25 18:00:00', 'faction' => 'Legion', 'second' => 'Loz']);
+        $other = $this->match(['id' => 3, 'at' => '2026-11-26 18:00:00', 'faction' => 'Loz', 'second' => 'Loz']);
+        $unknown = $this->match(['id' => 4, 'at' => '2026-11-27 18:00:00', 'faction' => 'mystery', 'second' => 'Loz']);
+
+        // One choice for Legion, and a value nothing places is still offered as recorded.
+        $this->assertSame(['legion', 'loz', 'mystery'], $this->offered('?game=SplinterFaction', 'faction'));
+        // Choosing the faction, or either spelling in an old link, finds both.
+        foreach (['Legion', 'legion', 'legcom'] as $choice) {
+            $this->assertSame([$side, $unit], $this->listed('?game=SplinterFaction&faction='.$choice), $choice);
+        }
+        $this->assertMatchesRegularExpression('#<option value="legion"\s+selected[^>]*>Legion</option>#', $this->get('/replays?game=SplinterFaction&faction=legcom')->getContent());
+        $this->assertSame([$unknown], $this->listed('?game=SplinterFaction&faction=mystery'));
+        // Without a game nothing says where to place a value, so only that spelling counts.
+        $this->assertSame([$unit], $this->listed('?faction=legcom'));
+        $this->assertNotContains($other, $this->listed('?game=SplinterFaction&faction=Legion'));
+    }
+
+    public function test_with_no_game_there_is_no_faction_select_and_a_linked_faction_is_shown_and_removable(): void
+    {
+        $this->servers();
+        $this->seedRecordedFactions('SplinterFaction');
+        $this->match(['id' => 1, 'faction' => 'legcom']);
+
+        $plain = $this->get('/replays')->assertOk()->getContent();
+        $this->assertStringNotContainsString('name="faction"', $plain);
+        $this->assertStringNotContainsString('Any faction', $plain);
+
+        $linked = $this->get('/replays?faction=legcom')->assertOk();
+        $this->assertSame([], $this->offered('?faction=legcom', 'faction'));
+        $linked->assertSee('<input type="hidden" name="faction" value="legcom">', false)
+            ->assertSee('Faction: legcom', false)
+            ->assertSeeInOrder(['Faction: legcom', '(remove)']);
+        // Choosing a game brings the select back, with the faction chosen.
+        $this->assertSame(['legion', 'loz'], $this->offered('?game=SplinterFaction&faction=legcom', 'faction'));
+    }
+
+    public function test_without_a_game_a_faction_matches_exactly(): void
+    {
+        $this->servers();
+        $this->seedRecordedFactions('SplinterFaction');
+        $exact = $this->match(['id' => 1, 'faction' => 'Legion']);
+        $this->match(['id' => 2, 'at' => '2026-11-25 18:00:00', 'faction' => 'legion']);
+        $this->match(['id' => 3, 'at' => '2026-11-26 18:00:00', 'faction' => 'legcom']);
+
+        // No game says which catalogue to place a value in, so the old equality is kept. SQLite compares case sensitively, MariaDB does not.
+        $found = $this->listed('?faction=Legion');
+        $this->assertContains($exact, $found);
+        $this->assertNotContains(str_pad('3', 32, '0', STR_PAD_LEFT), $found);
+        $this->assertStringNotContainsString('lower(', implode(' ', array_column($this->queriesFor('/replays?faction=Legion'), 'query')));
+    }
+
+    /** @return list<array{query: string}> */
+    private function queriesFor(string $uri): array
+    {
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        $this->get($uri)->assertOk();
+
+        return DB::getQueryLog();
+    }
+
+    public function test_the_faction_filter_reads_the_catalogue_once(): void
+    {
+        $this->servers();
+        $this->seedRecordedFactions('SplinterFaction');
+        $this->match(['id' => 1, 'faction' => 'legcom']);
+        $this->match(['id' => 2, 'at' => '2026-11-25 18:00:00', 'faction' => 'Legion']);
+
+        // With no cache every read of the mapping is a query. A map nobody played gives no cards, which read it for logos.
+        config(['cache.default' => 'null']);
+        app('cache')->forgetDriver();
+        $reads = array_filter($this->queriesFor('/replays?game=SplinterFaction&faction=legcom&map=Nowhere'), fn ($q) => (bool) preg_match('/select [`"]game_id[`"], [`"]key[`"], [`"]name[`"] from [`"]game_faction[`"]/', $q['query']));
+        $this->assertCount(1, $reads);
     }
 
     public function test_the_version_filter_works_alone_and_with_a_game(): void

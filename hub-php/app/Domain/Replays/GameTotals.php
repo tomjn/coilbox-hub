@@ -105,7 +105,9 @@ final class GameTotals
             }
         }
         $from = fn (string $section) => $sum['from'][$section][0] ?? 0;
-        $named = self::placeFactions($sum, $game, $selected);
+        $named = self::placeFactions($sum, RecordedFactions::of([$game]), $game, fn () => DB::table('replay_game_share')->where('game', $game)
+            ->when($selected !== null, fn ($q) => $q->where('game_version', $selected))->select('figures')->cursor()
+            ->map(fn ($share) => json_decode((string) $share->figures, true) ?: []));
 
         // The unit name Coilbox sent most often for each unit, else the catalogue's.
         $sent = [];
@@ -215,14 +217,16 @@ final class GameTotals
      * when the hub cannot place it, which keeps its own row. Two factions of
      * one name stay apart. Returns each placed faction's name by id. Player, win, pair and award counts add
      * up, but a replay with a player of each spelling would count twice
-     * towards a faction's replays, so those are counted again from the shares.
+     * towards a faction's replays, so those are counted again from the shares
+     * when two spellings merged. Map pages (#867) use it too.
      *
      * @param  array<string, array<int|string, list<int>>>  $sum
+     * @param  array<string, array<string, array{key: string, name: string, game: string}>>  $known  from {@see RecordedFactions::of()}
+     * @param  callable(): iterable<array<string, mixed>>  $shares  the figures of each replay behind `$sum`, read only when a recount is needed
      * @return array<string, string>
      */
-    private static function placeFactions(array &$sum, string $game, ?string $version): array
+    public static function placeFactions(array &$sum, array $known, string $game, callable $shares): array
     {
-        $known = RecordedFactions::of([$game]);
         $named = [];
         $place = function (?string $key) use ($known, $game, &$named) {
             if ($key === null) {
@@ -261,10 +265,8 @@ final class GameTotals
 
         if ($merged) {
             $replays = [];
-            $shares = DB::table('replay_game_share')->where('game', $game)
-                ->when($version !== null, fn ($q) => $q->where('game_version', $version))->select('figures')->cursor();
-            foreach ($shares as $share) {
-                $names = array_unique(array_map(fn ($key) => $place((string) $key), array_keys(json_decode((string) $share->figures, true)['factions'] ?? [])));
+            foreach ($shares() as $figures) {
+                $names = array_unique(array_map(fn ($key) => $place((string) $key), array_keys($figures['factions'] ?? [])));
                 foreach ($names as $name) {
                     $replays[$name] = ($replays[$name] ?? 0) + 1;
                 }
