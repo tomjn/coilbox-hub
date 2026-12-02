@@ -132,7 +132,24 @@ class ChangesPageTest extends TestCase
         $this->assertStringContainsString('role="region" aria-label="Weapons in v2, Moved unit"', $html);
         $this->assertStringNotContainsString('BeamLaser', $html);
         $this->assertStringNotContainsString('[{', $html);
+        $this->assertMatchesRegularExpression('#<td[^>]*>500</td>#', $html);
         $this->assertMatchesRegularExpression('#<td[^>]*>550</td>#', $html);
+    }
+
+    public function test_a_record_that_was_only_added_leaves_the_other_side_as_none_not_json(): void
+    {
+        $beam = ['range' => 300, 'damage' => 75, 'projectile' => 'BeamLaser'];
+        $this->revisions[2]['stats'] = ['weapons' => [$beam]];
+        $this->revisions[4]['stats'] = ['weapons' => [$beam, ['range' => 500, 'damage' => 20, 'projectile' => 'Cannon']]];
+
+        $html = $this->get('/games/tg/changes?from=v1&to=v2')->assertOk()->getContent();
+
+        $this->assertStringContainsString('In v1', $html);
+        $this->assertStringContainsString('>None</span>', $html);
+        $this->assertStringContainsString('role="region" aria-label="Weapons in v2, Moved unit"', $html);
+        $this->assertStringNotContainsString('role="region" aria-label="Weapons in v1', $html);
+        $this->assertStringNotContainsString('BeamLaser', $html);
+        $this->assertStringNotContainsString('[{', $html);
     }
 
     public function test_a_changed_number_shows_how_far_it_moved(): void

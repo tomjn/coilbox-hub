@@ -54,6 +54,8 @@
                                 <div class="text-neutral-400">In {{ $release }}</div>
                                 @if ($records)
                                     <x-games.stat-records :records="$records" :label="$stat['label'].' in '.$release.', '.$name" />
+                                @elseif ($differing !== null)
+                                    <span class="text-neutral-400">None</span>
                                 @else
                                     <span>{{ $text }}</span>
                                 @endif

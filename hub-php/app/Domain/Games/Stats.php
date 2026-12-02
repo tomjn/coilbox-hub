@@ -195,11 +195,22 @@ final class Stats
         $key = fn (array $record): string => self::json($record);
         $leftKeys = array_map($key, $leftRows);
         $rightKeys = array_map($key, $rightRows);
-        $only = fn (array $rows, array $keys, array $other): array => array_values(array_filter(
-            $rows,
-            fn (array $row, int $at) => ! in_array($keys[$at], $other, true),
-            ARRAY_FILTER_USE_BOTH,
-        ));
+        // Each record on the other side cancels one matching record here, so a
+        // record repeated more often on one side still shows its extra copies.
+        $only = function (array $rows, array $keys, array $other): array {
+            $spare = array_count_values($other);
+            $only = [];
+            foreach ($rows as $at => $row) {
+                if (($spare[$keys[$at]] ?? 0) > 0) {
+                    $spare[$keys[$at]]--;
+
+                    continue;
+                }
+                $only[] = $row;
+            }
+
+            return $only;
+        };
         $leftOnly = $only($leftRows, $leftKeys, $rightKeys);
         $rightOnly = $only($rightRows, $rightKeys, $leftKeys);
 

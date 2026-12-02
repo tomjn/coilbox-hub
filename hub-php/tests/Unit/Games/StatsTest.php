@@ -158,6 +158,14 @@ class StatsTest extends TestCase
         $this->assertSame(['left' => [['range' => 500]], 'right' => [['range' => 550]]], $diff);
     }
 
+    public function test_differing_records_counts_repeated_records(): void
+    {
+        $a = ['range' => 1];
+
+        $this->assertSame(['left' => [], 'right' => [$a]], Stats::differingRecords([$a], [$a, $a]));
+        $this->assertSame(['left' => [$a], 'right' => []], Stats::differingRecords([$a, $a, ['range' => 2]], [$a, ['range' => 2]]));
+    }
+
     public function test_differing_records_is_null_for_a_reorder_or_a_plain_value(): void
     {
         $a = ['range' => 1];
