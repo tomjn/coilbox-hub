@@ -62,7 +62,8 @@ class PagesTest extends TestCase
         $this->get('/developers')->assertOk()
             ->assertSee('id="map-by-slug"', false)
             ->assertSee('GET /api/v1/maps/by-slug/[slug]')
-            ->assertSee('coilbox-hub-map-by-slug');
+            ->assertSee('coilbox-hub-map-by-slug')
+            ->assertSee('Set SUPABASE_SERVICE_ROLE_KEY.');
     }
 
     public function test_the_gallery_with_an_unknown_kind_still_renders(): void
