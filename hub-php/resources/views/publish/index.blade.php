@@ -122,19 +122,18 @@
             const title = form.querySelector('#title');
             const text = form.querySelector('[data-publish-preview-text]');
             const useTitle = form.querySelector('[data-publish-preview-title]');
-            let timer;
-            let pending;
+            let latest = 0;
 
             // Asks the hub what it makes of the code, so a wrong paste shows
             // before Publish. A failed check says nothing and Publish still decides.
             const check = async () => {
-                pending?.abort();
+                // A reply for an older box is dropped, whatever order they arrive in.
+                const mine = ++latest;
                 const value = code.value.trim();
                 text.textContent = '';
                 text.className = '';
                 useTitle.hidden = true;
                 if (value === '') return;
-                pending = new AbortController();
                 try {
                     const response = await fetch('/publish/preview', {
                         method: 'POST',
@@ -144,9 +143,9 @@
                             'X-CSRF-TOKEN': form.querySelector('input[name="_token"]').value,
                         },
                         body: JSON.stringify({ code: value }),
-                        signal: pending.signal,
                     });
                     const result = await response.json();
+                    if (mine !== latest) return;
                     if (result.ok) {
                         text.textContent = 'Reads as: ' + result.summary + '.';
                         text.className = 'text-neutral-300';
@@ -164,16 +163,14 @@
                         text.className = 'font-medium text-red-400';
                     }
                 } catch {
-                    // Aborted by a newer paste, or offline. Leave the box as it is.
+                    // Offline or an unreadable reply. Leave the box as it is.
                 }
             };
-            const later = () => {
-                clearTimeout(timer);
-                timer = setTimeout(check, 500);
-            };
 
-            code.addEventListener('input', later);
-            if (code.value.trim() !== '') later();
+            // The pasted text is in the box on the next tick, not during the event.
+            code.addEventListener('paste', () => setTimeout(check, 0));
+            code.addEventListener('change', check);
+            if (code.value.trim() !== '') check();
 
             const input = form.querySelector('[data-publish-file]');
             input.addEventListener('change', async () => {
@@ -183,7 +180,7 @@
                 try {
                     code.value = await file.text();
                     status.textContent = 'Added ' + file.name + ' to the box above.';
-                    later();
+                    check();
                 } catch {
                     status.textContent = 'Could not read ' + file.name + '. Choose it again, or paste its text into the box above.';
                 }
