@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Moderation;
 
 use App\Auth\HubSession;
 use App\Domain\Moderation\Access;
+use App\Domain\Moderation\ItemRestore;
 use App\Domain\Moderation\Meters;
 use App\Domain\Moderation\ReportQueue;
 use App\Domain\Moderation\Waiting;
@@ -12,6 +13,7 @@ use App\Domain\Replays\ReplayModeration;
 use App\Supabase\Local\ItemStore;
 use App\Supabase\SupabaseException;
 use App\Support\HubCache;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -85,7 +87,9 @@ class ReportsController extends ModerationController
 
         if ($withdraw) {
             try {
-                $changed = $supabase->from('item')->update(['deleted_at' => $now])->eq('id', $itemId)->select('id')->get();
+                // Only a live item, so a stale form cannot restamp an item somebody withdrew already.
+                // Putting an item back finds a moderator's withdrawal by this exact instant.
+                $changed = $supabase->from('item')->update(['deleted_at' => $now])->eq('id', $itemId)->is('deleted_at', null)->select('id')->get();
                 if ($changed !== []) {
                     CommunityPoints::revoke(CommunityPoints::ITEM, $itemId);
                 }
@@ -93,6 +97,12 @@ class ReportsController extends ModerationController
                 report($e);
 
                 return redirect('/moderation')->with('reportsState', ['ok' => false, 'message' => self::NOT_SAVED]);
+            }
+            // Nothing was withdrawn here, so nothing was upheld either. The reports stay open to dismiss.
+            if ($changed === []) {
+                HubCache::invalidate([HubCache::item($itemId), HubCache::ITEMS]);
+
+                return redirect('/moderation')->with('reportsState', ['ok' => false, 'message' => 'Nothing changed. That item was already withdrawn or no longer exists, so its reports are still open.']);
             }
         }
         // Withdrawing is upholding. Anything but an explicit upheld is a dismissal.
@@ -130,11 +140,54 @@ class ReportsController extends ModerationController
 
         return redirect('/moderation')->with('reportsState', match (true) {
             $withdraw && $handled === [] => ['ok' => true, 'message' => "Withdrew {$what}. Its reports had already been decided."],
-            $withdraw => ['ok' => true, 'message' => "Withdrew {$what} and closed {$closed}."],
+            // A moderator's withdrawal can be put back while its reports are what mark it as theirs.
+            $withdraw => ['ok' => true, 'message' => "Withdrew {$what} and closed {$closed}.", 'undoWithdraw' => $itemId, 'undoTitle' => $title],
             $outcome === 'upheld' => ['ok' => true, 'message' => "Upheld {$closed} on {$what}."],
             // A dismissal changed nothing but the reports, so it can be put back.
             default => ['ok' => true, 'message' => "Dismissed {$closed} on {$what}.", 'undo' => array_column($handled, 'id')],
         });
+    }
+
+    /**
+     * Put back an item a moderator withdrew (#782), from the queue's undo or
+     * the item's withdrawn page. A non-moderator is refused with a 403, or
+     * sent to enter a code or enrol if that is what stands in the way.
+     */
+    public function restore(Request $request): RedirectResponse
+    {
+        $supabase = Access::moderatorClient();
+        if ($supabase === null) {
+            $access = Access::capabilityAccess('can_moderate');
+            abort_if(! in_array($access, ['verify', 'enrol'], true), 403);
+
+            return Access::refuse('/moderation');
+        }
+        $itemId = trim((string) $request->input('item_id', ''));
+        abort_if($itemId === '', 422);
+        $title = trim((string) $request->input('title', ''));
+        $what = $title === '' ? 'the item' : $title;
+        $fromQueue = $request->input('from') === 'queue';
+        // From the item's page, land on a page that shows the message: the item's own page when it
+        // is live, its withdrawn page when it still is not, the queue when the item is gone.
+        $done = fn (bool $ok, string $message, string $page) => $fromQueue || $page === 'queue'
+            ? redirect('/moderation')->with('reportsState', ['ok' => $ok, 'message' => $message])
+            : redirect('/item/'.$itemId.($page === 'withdrawn' ? '/withdrawn' : ''))->with('featureState', ['ok' => $ok, 'message' => $message]);
+
+        try {
+            $result = ItemRestore::restore($supabase, $itemId);
+        } catch (SupabaseException|QueryException $e) {
+            report($e);
+            HubCache::invalidate([HubCache::item($itemId), HubCache::ITEMS]);
+
+            return $done(false, self::NOT_SAVED, 'withdrawn');
+        }
+
+        return match ($result) {
+            'restored' => $done(true, "Put {$what} back in the gallery. Its reports are open again.", 'item'),
+            'no_report' => $done(false, "This can't be put back here because no report was upheld when it was withdrawn. If the author withdrew it, they can put it back from the edit page.", 'withdrawn'),
+            'live' => $done(false, 'Nothing changed. The item is not withdrawn, or another moderator got there first.', 'item'),
+            default => $done(false, 'That item no longer exists.', 'queue'),
+        };
     }
 
     /**
