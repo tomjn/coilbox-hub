@@ -12,15 +12,21 @@ class LabelsTest extends TestCase
     public function test_the_kinds_read_as_a_sentence_in_the_plural(): void
     {
         $this->assertSame(
-            'Presets, challenges, setup packs, scenarios, blueprints, unit tweak projects, unit builder modules and widgets',
+            'Presets, challenges, setup packs, scenarios, blueprints, unit tweak projects, compound parts and widgets',
             Labels::kindsPlural(),
         );
+    }
+
+    public function test_a_module_is_called_a_compound_part(): void
+    {
+        $this->assertSame('Compound part', Labels::item('module'));
+        $this->assertSame('Compound parts', Labels::kindPlural('module'));
     }
 
     public function test_the_kinds_read_as_a_sentence_in_the_singular_for_sharing_one_thing(): void
     {
         $this->assertSame(
-            'preset, challenge, setup pack, scenario, blueprint, unit tweak project or unit builder module',
+            'preset, challenge, setup pack, scenario, blueprint, unit tweak project or compound part',
             Labels::kindsSingular(),
         );
     }

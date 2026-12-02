@@ -21,7 +21,7 @@ final class Labels
         'scenario' => 'Scenario',
         'blueprint' => 'Blueprint',
         'mod-project' => 'Unit tweak project',
-        'module' => 'Unit builder module',
+        'module' => 'Compound part',
         'widget' => 'Widget',
     ];
 
@@ -32,7 +32,7 @@ final class Labels
         'scenario' => 'Scenarios',
         'blueprint' => 'Blueprints',
         'mod-project' => 'Unit tweak projects',
-        'module' => 'Unit builder modules',
+        'module' => 'Compound parts',
         'widget' => 'Widgets',
     ];
 
