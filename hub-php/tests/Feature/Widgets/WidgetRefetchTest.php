@@ -158,7 +158,7 @@ class WidgetRefetchTest extends ModerationTestCase
         $this->run_job();
 
         $this->assertArrayNotHasKey('If-None-Match', $this->network->connections[0]['headers']);
-        $this->assertSame('The address answered HTTP 304.', $this->row()->fetch_error);
+        $this->assertSame('The address answered HTTP 304, not the file. Check it opens in your browser and shows the widget file.', $this->row()->fetch_error);
         $this->assertSame(self::ADDED, $this->row()->fetched_at);
     }
 
@@ -173,7 +173,7 @@ class WidgetRefetchTest extends ModerationTestCase
         $this->run_job();
 
         $row = $this->row();
-        $this->assertSame('The address answered HTTP 500.', $row->fetch_error);
+        $this->assertSame('The site that holds the file had an error (HTTP 500). Try again later, and check the file opens in your browser.', $row->fetch_error);
         $this->assertStringStartsWith('2026-11-28 03:00:00', $row->fetch_error_at);
         $this->assertSame([$before->sha256, $before->size, '"v1"', self::ADDED, 'listed'], [$row->sha256, $row->size, $row->etag, $row->fetched_at, $row->state]);
         $this->get(self::PAGE)->assertOk()
@@ -191,7 +191,7 @@ class WidgetRefetchTest extends ModerationTestCase
 
         $this->run_job();
 
-        $this->assertSame('The address could not be reached.', $this->row()->fetch_error);
+        $this->assertSame('The hub could not connect to that address. Check it is spelled correctly and the site is online, then try again.', $this->row()->fetch_error);
         $this->assertStringStartsWith('2026-11-28 03:00:00', $this->row()->fetch_error_at);
     }
 
@@ -201,7 +201,7 @@ class WidgetRefetchTest extends ModerationTestCase
 
         $this->run_job();
 
-        $this->assertSame('That address is a web page, not the widget file. Give the raw address of the widget file, a gist\'s own address or a GitHub file page.', $this->row()->fetch_error);
+        $this->assertSame('That address is a web page, not the widget file. Use the address of the raw file, a gist\'s own address or a GitHub file page.', $this->row()->fetch_error);
         $this->assertSame('"v1"', $this->row()->etag);
     }
 
@@ -263,7 +263,7 @@ class WidgetRefetchTest extends ModerationTestCase
 
         $row = $this->row();
         $this->assertSame(self::SOURCE, $row->source_url);
-        $this->assertStringEndsWith('The address points at a private, loopback or link local network address.', $row->fetch_error);
+        $this->assertStringEndsWith('The address is on a private or local network. The hub cannot read those. Host the file somewhere public, such as a gist or a GitHub repository.', $row->fetch_error);
         $this->assertSame('"v1"', $row->etag);
         $this->assertCount(1, $this->network->connections);
     }
@@ -276,7 +276,7 @@ class WidgetRefetchTest extends ModerationTestCase
         $this->run_job();
 
         $this->assertSame(self::SOURCE, $this->row()->source_url);
-        $this->assertStringEndsWith("The file's @updateURL line names https://widgets.example/v3.lua, not this address.", $this->row()->fetch_error);
+        $this->assertStringEndsWith("The file's @updateURL line names https://widgets.example/v3.lua, but you gave a different address. Make the line and the address the same.", $this->row()->fetch_error);
         $this->assertCount(2, $this->network->connections);
     }
 
@@ -393,7 +393,7 @@ class WidgetRefetchTest extends ModerationTestCase
 
         $this->as(self::OWNER)->post(self::PAGE.'/fetch')->assertRedirect(self::PAGE);
 
-        $this->get(self::PAGE)->assertSee('The address answered HTTP 404.')->assertSee('The hub has not been able to read the widget file since');
+        $this->get(self::PAGE)->assertSee('Nothing was found at that address. Check it opens in your browser and that the gist or repository is public.')->assertSee('The hub has not been able to read the widget file since');
     }
 
     public function test_only_editors_see_the_recorded_error_and_what_to_do(): void
@@ -402,10 +402,10 @@ class WidgetRefetchTest extends ModerationTestCase
         $this->run_job();
 
         $this->get(self::PAGE)->assertSee('The hub has not been able to read the widget file since')
-            ->assertDontSee('The address answered HTTP 404.')->assertDontSee('press Fetch now');
-        $this->as(self::STRANGER)->get(self::PAGE)->assertDontSee('The address answered HTTP 404.');
-        $this->as(self::OWNER)->get(self::PAGE)->assertSee('The last try said: The address answered HTTP 404.')->assertSee('Fix the file or its address, then press Fetch now.');
-        $this->as(self::MODERATOR)->get(self::PAGE)->assertSee('The last try said: The address answered HTTP 404.');
+            ->assertDontSee('Nothing was found at that address. Check it opens in your browser and that the gist or repository is public.')->assertDontSee('press Fetch now');
+        $this->as(self::STRANGER)->get(self::PAGE)->assertDontSee('Nothing was found at that address. Check it opens in your browser and that the gist or repository is public.');
+        $this->as(self::OWNER)->get(self::PAGE)->assertSee('The last try said: Nothing was found at that address. Check it opens in your browser and that the gist or repository is public.')->assertSee('Fix the file or its address, then press Fetch now.');
+        $this->as(self::MODERATOR)->get(self::PAGE)->assertSee('The last try said: Nothing was found at that address. Check it opens in your browser and that the gist or repository is public.');
     }
 
     public function test_a_failed_press_shows_its_error_once(): void
@@ -415,7 +415,7 @@ class WidgetRefetchTest extends ModerationTestCase
         $this->as(self::OWNER)->post(self::PAGE.'/fetch');
 
         $page = $this->get(self::PAGE)->getContent();
-        $this->assertSame(1, substr_count($page, 'The address answered HTTP 404.'));
+        $this->assertSame(1, substr_count($page, 'Nothing was found at that address. Check it opens in your browser and that the gist or repository is public.'));
     }
 
     public function test_a_second_press_within_a_minute_fetches_nothing(): void
