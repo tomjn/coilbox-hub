@@ -379,7 +379,10 @@ class MilestoneTimesTest extends ModerationTestCase
         $this->assertSame(0, DB::table('replay_unit_first')->where('game_id', self::SF)->where('team', 1)->count());
 
         $page = $this->get('/replays/'.self::SF.'?tab=builds')->assertOk()->assertSee('Nothing finished.')->getContent();
-        $this->assertSame(2, preg_match_all('~<th scope="col" class="min-w-44~', $page));
+        $this->assertSame(2, preg_match_all('~<th scope="col" class="[^"]*snap-start~', $page));
+        // Two teams share a phone's width, so neither column has a minimum width below `sm`.
+        $this->assertSame(2, preg_match_all('~<th scope="col" class="sm:min-w-44 snap-start~', $page));
+        $this->assertStringNotContainsString('Where the teams do not fit', $page);
         $this->get('/replays/'.self::SF.'?tab=builds&list=orders')->assertOk()->assertSee('No orders.');
     }
 

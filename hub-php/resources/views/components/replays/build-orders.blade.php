@@ -79,7 +79,7 @@
                     Or up to minute
                     <input type="text" inputmode="decimal" name="minutes" value="{{ $shown }}" placeholder="Whole match" class="{{ $field }}">
                 </label>
-                <button type="submit" class="{{ App\Support\Ui::button('ghost', 'md') }} min-h-9">Show</button>
+                <button type="submit" class="{{ App\Support\Ui::button('ghost', 'md') }} min-h-9">Apply</button>
             </form>
         </div>
 

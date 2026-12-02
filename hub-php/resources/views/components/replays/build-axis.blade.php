@@ -10,21 +10,25 @@
 --}}
 @props(['id', 'caption', 'columns', 'rows', 'cell', 'buildpics' => [], 'footLabel' => null, 'foot' => []])
 @php
-    // A fixed width, so a team scrolled sideways stops just past it.
-    $time = 'sticky left-0 z-10 w-16 min-w-16 border-r border-neutral-800 bg-neutral-900 px-2 py-2 text-left sm:px-3';
+    // A fixed width that holds the longest time, 1:02:00, with the same padding at every size,
+    // so it always matches `scroll-pl-16` and a team scrolled sideways stops just past it.
+    $time = 'sticky left-0 z-10 w-16 min-w-16 max-w-16 border-r border-neutral-800 bg-neutral-900 px-2 py-2 text-left';
+    // Two teams share a phone's width, so a 1v1 shows both players at once. More scroll sideways.
+    $two = count($columns) === 2;
+    $narrow = $two ? 'sm:min-w-44' : 'min-w-44';
 @endphp
 <div class="flex flex-col gap-1">
-    @if (count($columns) > 1)
-        <p class="text-xs text-neutral-400">Where the teams do not fit, scroll the table sideways to see {{ count($columns) === 2 ? 'both' : 'all '.count($columns) }}. The time stays on the left.</p>
+    @if (count($columns) > 2)
+        <p class="text-xs text-neutral-400">Where the teams do not fit, scroll the table sideways to see all {{ count($columns) }}. The time stays on the left.</p>
     @endif
     <div role="region" aria-labelledby="{{ $id }}" tabindex="0" class="snap-x snap-mandatory scroll-pl-16 overflow-x-auto rounded-lg border border-neutral-800 bg-card [scrollbar-color:var(--color-neutral-500)_transparent] [scrollbar-width:thin]">
-        <table data-build-axis class="w-full border-separate border-spacing-0 text-sm">
+        <table data-build-axis @class(['w-full border-separate border-spacing-0 text-sm', 'max-sm:table-fixed' => $two])>
             <caption id="{{ $id }}" class="sticky left-0 w-fit px-3 pt-2 text-left text-xs text-neutral-400">{{ $caption }}</caption>
             <thead>
                 <tr>
                     <th scope="col" class="{{ $time }} align-bottom text-xs font-medium text-neutral-400">Time</th>
                     @foreach ($columns as $column)
-                        <th scope="col" class="min-w-44 snap-start border-l border-neutral-800 px-2 py-2 text-left align-bottom font-medium sm:px-3">
+                        <th scope="col" class="{{ $narrow }} snap-start border-l border-neutral-800 px-2 py-2 text-left align-bottom font-medium sm:px-3">
                             <span class="flex items-center gap-2">
                                 <span class="size-3 shrink-0 rounded-sm border border-neutral-700" style="background: {{ $column['colour'] ?? 'transparent' }}" aria-hidden="true"></span>
                                 <span data-name class="min-w-0 break-words">{{ $column['name'] }}</span>

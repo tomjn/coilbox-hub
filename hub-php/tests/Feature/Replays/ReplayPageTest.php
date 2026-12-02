@@ -235,6 +235,7 @@ class ReplayPageTest extends ModerationTestCase
             ->assertSee('Build orders')
             ->assertSee('Cost by kind of unit')
             ->assertSee('Or up to minute')
+            ->assertSee('>Apply</button>', false)
             ->assertSeeInOrder(['Opening', '0:15', 'cfaa'], false)
             ->assertDontSee('All orders');
 
@@ -283,7 +284,15 @@ class ReplayPageTest extends ModerationTestCase
     public function test_build_orders_share_one_time_axis_with_a_column_for_each_team(): void
     {
         $this->listBar();
-        $axis = self::axis($this->get('/replays/'.self::BAR.'?tab=builds')->assertOk()->getContent());
+        $page = $this->get('/replays/'.self::BAR.'?tab=builds')->assertOk()->getContent();
+        $axis = self::axis($page);
+        // More than two teams keep their width and scroll sideways on a phone.
+        $this->assertSame(6, preg_match_all('~<th scope="col" class="min-w-44 snap-start~', $page));
+        $this->assertStringContainsString('scroll the table sideways to see all 6.', $page);
+        // The time column's width matches the scroll padding at every size, so a snapped team is never half hidden.
+        $this->assertStringContainsString('scroll-pl-16', $page);
+        $this->assertMatchesRegularExpression('~<th scope="col" class="sticky left-0 z-10 w-16 min-w-16 max-w-16 [^"]*px-2 [^"]*">Time</th>~', $page);
+        $this->assertDoesNotMatchRegularExpression('~<th scope="(?:col|row)" class="sticky left-0[^"]*sm:px-~', $page);
 
         // Every team has a column, whether or not it ordered anything.
         $teams = DB::table('replay_team')->where('game_id', self::BAR)
