@@ -6,10 +6,12 @@ use App\Domain\Mirrors\Catalogue;
 use App\Domain\Mirrors\MirrorCopy;
 use App\Supabase\Local\MirrorStore;
 use App\Supabase\Supabase;
+use App\Supabase\SupabaseException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Testing\TestResponse;
 use Tests\Feature\Moderation\ModerationTestCase;
 use Tests\Unit\Mirrors\MirrorFixtures;
 
@@ -94,7 +96,7 @@ class LocalMirrorsTest extends ModerationTestCase
         return array_values(array_filter($this->sent, fn (Request $r) => preg_match(self::MIRROR_MODERATION_FUNCTIONS, urldecode($r->url())) === 1));
     }
 
-    private function report(): \Illuminate\Testing\TestResponse
+    private function report(): TestResponse
     {
         return $this->call('POST', '/api/v1/mirrors/report', [], [], [], ['CONTENT_TYPE' => 'application/json'], self::fixture('report-upload.json'));
     }
@@ -202,7 +204,7 @@ class LocalMirrorsTest extends ModerationTestCase
         $this->assertSame([], $this->mirrorRequests());
     }
 
-    private function upload(array $facts): \Illuminate\Testing\TestResponse
+    private function upload(array $facts): TestResponse
     {
         return $this->call('POST', '/api/v1/uploads', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer tok', 'CONTENT_TYPE' => 'application/json'], json_encode($facts + [
             'sha256' => str_repeat('a', 64), 'size' => 43, 'filename' => 'Comet Catcher 1.9.sd7', 'kind' => 'map',
@@ -444,26 +446,13 @@ class LocalMirrorsTest extends ModerationTestCase
             try {
                 Supabase::anon()->from($table)->select('*')->get();
                 $this->fail('anon read '.$table);
-            } catch (\App\Supabase\SupabaseException $e) {
+            } catch (SupabaseException $e) {
                 $this->assertSame('42501', $e->errorCode);
             }
         }
         $this->assertCount(1, Supabase::admin()->from('mirror')->select('id')->get());
-        $this->expectException(\App\Supabase\SupabaseException::class);
+        $this->expectException(SupabaseException::class);
         Supabase::admin()->from('archive')->select('id')->get();
-    }
-
-    public function test_a_game_write_no_longer_reaches_supabase_once_pictures_and_mirrors_have_moved(): void
-    {
-        $this->supabase();
-
-        \App\Supabase\Local\Shadow::push([self::GAME]);
-        $this->assertSame([], array_filter($this->sent, fn (Request $r) => str_contains($r->url(), '/rest/v1/game')));
-
-        config(['hub.mirrors_store' => 'supabase']);
-        $this->supabase(['POST /rest/v1/game' => self::reply([])]);
-        \App\Supabase\Local\Shadow::push([self::GAME]);
-        $this->assertCount(1, array_filter($this->sent, fn (Request $r) => str_contains($r->url(), '/rest/v1/game')));
     }
 
     public function test_the_copy_waits_for_games_and_maps_then_copies_and_switches(): void
@@ -522,21 +511,18 @@ class LocalMirrorsTest extends ModerationTestCase
 
         $this->artisan('mirrors:copy')->expectsOutputToContain('already reads the mirrors from MariaDB')->assertExitCode(1);
         $this->artisan('maps:store supabase')->expectsOutputToContain('Run mirrors:store supabase first.')->assertExitCode(1);
-        $this->artisan('games:store supabase')->expectsOutputToContain('Run mirrors:store supabase first.')->assertExitCode(1);
     }
 
-    public function test_going_back_pushes_every_game_and_map_to_supabase_first(): void
+    public function test_going_back_pushes_every_map_to_supabase_first(): void
     {
         config(['hub.mirrors_store' => null]);
         MirrorStore::set(MirrorStore::MARIADB);
-        $this->supabase(['POST /rest/v1/game' => self::reply([]), 'POST /rest/v1/map?' => self::reply([])]);
+        $this->supabase(['POST /rest/v1/map?' => self::reply([])]);
 
         $this->artisan('mirrors:store supabase')->expectsOutputToContain('The hub reads the mirrors from supabase.')->assertExitCode(0);
 
         $this->assertSame(MirrorStore::SUPABASE, MirrorStore::fresh());
-        $pushed = array_values(array_filter($this->sent, fn (Request $r) => str_contains($r->url(), '/rest/v1/game')));
-        $this->assertCount(1, $pushed);
-        $this->assertSame(self::GAME, $pushed[0]->data()[0]['id']);
+        $this->assertSame([], array_filter($this->sent, fn (Request $r) => str_contains($r->url(), '/rest/v1/game')));
         $maps = array_values(array_filter($this->sent, fn (Request $r) => str_contains($r->url(), '/rest/v1/map?')));
         $this->assertCount(1, $maps);
         $this->assertSame(self::MAP, $maps[0]->data()[0]['id']);

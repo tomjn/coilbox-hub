@@ -127,7 +127,7 @@ class LocalCatalogueTest extends TestCase
         $this->assertSame(['shortname' => 'HID'], $moderator->from('game')->select('shortname')->eq('shortname', 'HID')->maybeSingle());
     }
 
-    public function test_the_owner_edits_the_words_and_supabase_keeps_a_copy_of_the_row(): void
+    public function test_the_owner_edits_the_words_and_supabase_is_not_written(): void
     {
         $this->fakeSupabaseRemainder();
 
@@ -137,11 +137,8 @@ class LocalCatalogueTest extends TestCase
         $this->assertSame([['shortname' => 'BA']], $rows);
         $this->assertSame('BA Reloaded', DB::table('game')->where('id', self::GAME)->value('display_name'));
         $this->assertNotSame('2026-08-21 10:00:00.000000', DB::table('game')->where('id', self::GAME)->value('updated_at'));
-        Http::assertSent(fn (Request $request) => $request->method() === 'POST'
-            && str_starts_with($request->url(), 'https://sb.test/rest/v1/game?')
-            && str_contains(urldecode($request->url()), 'on_conflict=id')
-            && $request->data()[0]['display_name'] === 'BA Reloaded'
-            && $request->data()[0]['id'] === self::GAME);
+        // Supabase's game table is gone (#613), so nothing keeps a copy there.
+        Http::assertNotSent(fn (Request $request) => str_starts_with($request->url(), 'https://sb.test/rest/v1/game'));
     }
 
     public function test_a_stranger_updates_nothing_and_a_column_outside_the_grant_is_refused(): void

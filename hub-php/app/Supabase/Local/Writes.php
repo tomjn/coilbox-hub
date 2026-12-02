@@ -100,9 +100,6 @@ final class Writes
             unset($stored['id']);
             $id = DB::table($table)->insertGetId($stored);
         }
-        if ($table === Tables::GAME) {
-            Shadow::push([(string) $id]);
-        }
         if ($table === 'map') {
             MapShadow::pushMaps([(string) $id]);
         }
@@ -199,9 +196,6 @@ final class Writes
             foreach ($targets as $target) {
                 AssetTriggers::after($caller, $target, array_merge($target, $changes));
             }
-        }
-        if ($table === Tables::GAME) {
-            Shadow::push(array_map('strval', $ids));
         }
         if ($table === 'map') {
             MapShadow::pushMaps(array_map('strval', $ids), array_keys($changes));
