@@ -54,7 +54,12 @@
                                             @endif
                                         </span>
                                         @if ($seat['faction'] !== null)
-                                            <span class="max-w-40 text-xs text-neutral-400">{{ $seat['faction'] }}</span>
+                                            <span class="flex max-w-40 items-center gap-1.5 text-xs text-neutral-400">
+                                                @if ($seat['logo'] !== null)
+                                                    <img src="{{ $seat['logo']['url'] }}" alt="" width="20" height="20" loading="lazy" decoding="async" class="size-5 shrink-0 bg-black object-contain"/>
+                                                @endif
+                                                <span class="min-w-0 truncate">{{ $seat['logo']['name'] ?? $seat['faction'] }}</span>
+                                            </span>
                                         @endif
                                     </span>
                                 </span>

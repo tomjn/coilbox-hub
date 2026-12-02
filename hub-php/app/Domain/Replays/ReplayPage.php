@@ -103,6 +103,7 @@ final class ReplayPage
         $summary = json_decode((string) $row->summary, true);
         $units = self::units($row->game, is_array($summary) ? ($summary['units'] ?? []) : []);
         $factions = ReplayList::unitNames([$row], $seats->pluck('faction')->filter()->unique()->values()->all())[$row->game] ?? [];
+        $logos = RecordedFactions::logos($seats->pluck('faction')->filter()->unique()->map(fn ($f) => [(string) $row->game, (string) $f])->values()->all());
 
         $players = $seats->where('kind', '!=', 'spectator');
         $byTeam = [];
@@ -132,7 +133,7 @@ final class ReplayPage
             'duration' => (int) $row->duration,
             'size' => (int) $row->size,
             'result' => self::result($winners),
-            'sides' => self::sides($players, $teams, $winners, $factions, (int) $row->duration, Players::links([$gameId])[$gameId] ?? []),
+            'sides' => self::sides($players, $teams, $winners, $factions, (int) $row->duration, Players::links([$gameId])[$gameId] ?? [], (string) $row->game, $logos),
             'spectators' => $seats->where('kind', 'spectator')->pluck('name')->all(),
             'tiles' => self::tiles($teams, $players, (int) $row->duration, self::result($winners)),
             // Awards the game recorded win over ones worked out from an analysis, and the two are never mixed (`pickAwards`).
@@ -234,7 +235,7 @@ final class ReplayPage
      * @param  array<int, string>  $pages  player pages by seat number
      * @return list<array<string, mixed>>
      */
-    private static function sides($players, $teams, array $winners, array $factions, int $duration, array $pages): array
+    private static function sides($players, $teams, array $winners, array $factions, int $duration, array $pages, string $game, array $logos): array
     {
         $sides = [];
         foreach ($players as $seat) {
@@ -253,6 +254,7 @@ final class ReplayPage
                 'colour' => $team?->colour,
                 // A start unit the catalogue gives no faction reads better by the name the game shows for it.
                 'faction' => $factions[$seat->faction ?? ''] ?? ($seat->faction ?: null),
+                'logo' => RecordedFactions::logo($logos, $game, $seat->faction),
                 'won' => (bool) $seat->won,
                 // Coilbox's `apm`: commands a minute over the match.
                 'apm' => $seat->commands === null || $duration <= 0 ? null : (int) round($seat->commands * 60 / $duration),
