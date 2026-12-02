@@ -83,11 +83,12 @@
             </select>{!! $chevron !!}
         </div>
     @endforeach
-    {{-- Without a game there is no list to choose from, so a link's faction or version is kept as it is. --}}
+    {{-- Without a game there is no list to choose from, so a link's faction or version is kept as it is, and shown with a link that removes it. --}}
     @if ($filters['game'] === null)
-        @foreach (['faction', 'version'] as $name)
+        @foreach (['faction' => 'Faction', 'version' => 'Game version'] as $name => $title)
             @if ($filters[$name] !== null)
                 <input type="hidden" name="{{ $name }}" value="{{ $filters[$name] }}">
+                <a class="{{ $chip }} {{ $chipOff }}" href="{{ ReplayList::href($filters, [$name => null]) }}">{{ $title }}: {{ $filters[$name] }} <span class="sr-only">(remove)</span><span aria-hidden="true">&times;</span></a>
             @endif
         @endforeach
     @endif
