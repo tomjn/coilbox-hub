@@ -254,7 +254,7 @@ class GameTotalsTest extends ModerationTestCase
 
         DB::enableQueryLog();
         $this->page();
-        $reads = array_filter(DB::getQueryLog(), fn ($q) => str_contains($q['query'], '"game_faction"'));
+        $reads = array_filter(DB::getQueryLog(), fn ($q) => preg_match('/[`"]game_faction[`"]/', $q['query']) === 1);
         $this->assertCount(1, $reads);
     }
 

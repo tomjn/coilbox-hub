@@ -9,6 +9,7 @@ use App\Domain\Widgets\WidgetOwnership;
 use App\Domain\Widgets\Widgets;
 use App\Supabase\Client;
 use App\Supabase\SupabaseException;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
@@ -81,9 +82,13 @@ final class OwnershipRequests
      * which no signed in account may read. A kind whose read failed is named
      * in `failed` rather than showing as having no requests.
      *
-     * @return array{rows: list<array{kind: string, id: string, what: string, href: string, requested_by: string, requested_by_name: string, created_at: string, note: ?string, owner: ?string, replaces: bool}>, failed: list<string>}
+     * `$state` may be a list of states, for the trail's decisions. With
+     * `$latest`, each kind reads only its newest `$latest` decided requests,
+     * ordered in the database, and the page's queue reads stay unbounded.
+     *
+     * @return array{rows: list<array{kind: string, id: string, what: string, href: ?string, state: string, requested_by: string, requested_by_name: string, created_at: string, note: ?string, decided_by: ?string, decided_by_name: ?string, decided_at: ?string, owner: ?string, replaces: bool}>, failed: list<string>}
      */
-    public static function list(Client $supabase, Client $admin, ?string $kind, string $state): array
+    public static function list(Client $supabase, Client $admin, ?string $kind, string|array $state, ?int $latest = null): array
     {
         $rows = [];
         $failed = [];
@@ -93,12 +98,12 @@ final class OwnershipRequests
             }
             try {
                 array_push($rows, ...match ($each) {
-                    'game' => self::games($supabase, $state),
-                    'map' => self::maps($supabase, $state),
-                    'author' => self::authors($supabase, $admin, $state),
-                    'widget' => self::widgets($state),
-                    'server' => self::servers($state),
-                    'player' => self::players($state),
+                    'game' => self::games($supabase, $state, $latest),
+                    'map' => self::maps($supabase, $state, $latest),
+                    'author' => self::authors($supabase, $admin, $state, $latest),
+                    'widget' => self::widgets($state, $latest),
+                    'server' => self::servers($state, $latest),
+                    'player' => self::players($state, $latest),
                 });
             } catch (SupabaseException|QueryException) {
                 $failed[] = $each;
@@ -107,6 +112,23 @@ final class OwnershipRequests
         usort($rows, fn (array $a, array $b) => strtotime($b['created_at']) <=> strtotime($a['created_at']));
 
         return ['rows' => self::named($supabase, $rows), 'failed' => $failed];
+    }
+
+    /**
+     * The newest decisions on any kind, approved or declined, for the trail.
+     * A request approved on arrival, such as the first claim on a player
+     * page, was decided by nobody and has no `decided_at`, so it is left out.
+     *
+     * @return array{rows: list<array<string, mixed>>, failed: list<string>}
+     */
+    public static function decided(Client $supabase, Client $admin, int $limit): array
+    {
+        // Each kind's newest `$limit` are enough, because the newest `$limit` overall come from them.
+        $all = self::list($supabase, $admin, null, ['approved', 'declined'], $limit);
+        $rows = array_values(array_filter($all['rows'], fn (array $row) => $row['decided_at'] !== null));
+        usort($rows, fn (array $a, array $b) => self::micros($b['decided_at']) <=> self::micros($a['decided_at']));
+
+        return ['rows' => array_slice($rows, 0, $limit), 'failed' => $all['failed']];
     }
 
     /**
@@ -165,34 +187,48 @@ final class OwnershipRequests
         return true;
     }
 
-    /** @return list<array<string, mixed>> */
-    private static function games(Client $supabase, string $state): array
+    /** A time as whole microseconds, because `strtotime` drops the fraction and two decisions can share a second. */
+    public static function micros(string $at): int
     {
-        $found = $supabase->from('game_ownership_request')
-            ->select('id,note,created_at,requested_by,requested_by_name,game(shortname,owner_user_id)')
-            ->eq('state', $state)->get();
+        return CarbonImmutable::parse($at, 'UTC')->getPreciseTimestamp(6);
+    }
+
+    /**
+     * One state is the `eq` the page has always sent. Several are an `in`.
+     * `$latest` keeps only decided requests, newest first, up to that many.
+     */
+    private static function inState(mixed $query, string|array $state, ?int $latest): mixed
+    {
+        $query = is_array($state) ? $query->in('state', $state) : $query->eq('state', $state);
+
+        return $latest === null ? $query : $query->not('decided_at', 'is', 'null')->order('decided_at', ascending: false)->order('id', ascending: false)->limit($latest);
+    }
+
+    /** @return list<array<string, mixed>> */
+    private static function games(Client $supabase, string|array $state, ?int $latest): array
+    {
+        $found = self::inState($supabase->from('game_ownership_request')
+            ->select('id,note,state,created_at,decided_by,decided_at,requested_by,requested_by_name,game(shortname,owner_user_id)'), $state, $latest)->get();
 
         return array_map(fn (array $r) => self::row('game', $r, 'Game: '.($r['game']['shortname'] ?? 'unknown'),
             '/games/'.rawurlencode((string) ($r['game']['shortname'] ?? '')), $r['game']['owner_user_id'] ?? null), $found);
     }
 
     /** @return list<array<string, mixed>> */
-    private static function maps(Client $supabase, string $state): array
+    private static function maps(Client $supabase, string|array $state, ?int $latest): array
     {
-        $found = $supabase->from('map_ownership_request')
-            ->select('id,note,created_at,requested_by,requested_by_name,map(slug,map_name,owner_user_id)')
-            ->eq('state', $state)->not('map_id', 'is', 'null')->get();
+        $found = self::inState($supabase->from('map_ownership_request')
+            ->select('id,note,state,created_at,decided_by,decided_at,requested_by,requested_by_name,map(slug,map_name,owner_user_id)'), $state, $latest)->not('map_id', 'is', 'null')->get();
 
         return array_map(fn (array $r) => self::row('map', $r, 'Map: '.($r['map']['map_name'] ?? 'unknown'),
             '/map/'.rawurlencode((string) ($r['map']['slug'] ?? '')), $r['map']['owner_user_id'] ?? null), $found);
     }
 
     /** @return list<array<string, mixed>> */
-    private static function authors(Client $supabase, Client $admin, string $state): array
+    private static function authors(Client $supabase, Client $admin, string|array $state, ?int $latest): array
     {
-        $found = $supabase->from('map_ownership_request')
-            ->select('id,note,created_at,requested_by,requested_by_name,author_key')
-            ->eq('state', $state)->not('author_key', 'is', 'null')->get();
+        $found = self::inState($supabase->from('map_ownership_request')
+            ->select('id,note,state,created_at,decided_by,decided_at,requested_by,requested_by_name,author_key'), $state, $latest)->not('author_key', 'is', 'null')->get();
         $keys = array_values(array_unique(array_column($found, 'author_key')));
         $owners = $keys === [] ? [] : array_column($admin->from('author_owner')->select('key,user_id')->in('key', $keys)->get(), 'user_id', 'key');
 
@@ -201,10 +237,11 @@ final class OwnershipRequests
     }
 
     /** @return list<array<string, mixed>> */
-    private static function widgets(string $state): array
+    private static function widgets(string|array $state, ?int $latest): array
     {
-        return array_map(fn (array $r) => self::row('widget', $r, 'Widget: '.$r['title'], Widgets::pagePath($r['widget_id']), $r['owner_user_id']),
-            WidgetOwnership::requests($state));
+        // A widget taken down has no page, so a decision on it still shows but links nowhere.
+        return array_map(fn (array $r) => self::row('widget', $r, 'Widget: '.$r['title'].($r['listed'] ? '' : ' (no longer listed)'), $r['listed'] ? Widgets::pagePath($r['widget_id']) : null, $r['owner_user_id']),
+            WidgetOwnership::requests($state, $latest));
     }
 
     /**
@@ -213,11 +250,11 @@ final class OwnershipRequests
      *
      * @return list<array<string, mixed>>
      */
-    private static function servers(string $state): array
+    private static function servers(string|array $state, ?int $latest): array
     {
         return array_map(fn (array $r) => self::row('server', $r, 'Lobby server: '.$r['label'],
             $r['slug'] !== null ? '/servers/'.rawurlencode($r['slug']) : '/moderation/lobby-servers/'.$r['server_id'], $r['owner_user_id']),
-            LobbyServerOwnership::requests($state));
+            LobbyServerOwnership::requests($state, $latest));
     }
 
     /**
@@ -227,18 +264,18 @@ final class OwnershipRequests
      *
      * @return list<array<string, mixed>>
      */
-    private static function players(string $state): array
+    private static function players(string|array $state, ?int $latest): array
     {
         return array_map(function (array $r) {
             $who = ($r['name'] ?? 'account '.$r['account_id']).' on '.$r['label'];
             $href = $r['slug'] !== null ? Players::href($r['slug'], $r['account_id']) : '/moderation/lobby-servers/'.$r['server_id'];
 
             return self::row('player', ['requested_by' => $r['user_id']] + $r, 'Player page: '.$who, $href, $r['holder_user_id']);
-        }, PlayerClaims::requests($state));
+        }, PlayerClaims::requests($state, $latest));
     }
 
     /** @param array<string, mixed> $r */
-    private static function row(string $kind, array $r, string $what, string $href, ?string $ownerId): array
+    private static function row(string $kind, array $r, string $what, ?string $href, ?string $ownerId): array
     {
         return [
             'kind' => $kind,
@@ -247,14 +284,17 @@ final class OwnershipRequests
             'href' => $href,
             'requested_by' => (string) $r['requested_by'],
             'requested_by_name' => (string) $r['requested_by_name'],
+            'state' => (string) $r['state'],
             'created_at' => (string) $r['created_at'],
+            'decided_by' => isset($r['decided_by']) ? (string) $r['decided_by'] : null,
+            'decided_at' => isset($r['decided_at']) ? (string) $r['decided_at'] : null,
             'note' => isset($r['note']) && $r['note'] !== '' ? (string) $r['note'] : null,
             'owner_id' => $ownerId,
         ];
     }
 
     /**
-     * Swaps each owner's id for their display name. An owner with no profile
+     * Swaps each owner's and decider's id for their display name, in one read. An owner with no profile
      * shows as "Unknown", as a request from one does. Whether approving takes
      * the thing from someone is decided here, on account ids, because display
      * names are not unique across a request's snapshot and the profile.
@@ -263,7 +303,7 @@ final class OwnershipRequests
      */
     private static function named(Client $supabase, array $rows): array
     {
-        $ids = array_values(array_unique(array_filter(array_column($rows, 'owner_id'))));
+        $ids = array_values(array_unique(array_filter([...array_column($rows, 'owner_id'), ...array_column($rows, 'decided_by')])));
         try {
             $names = $ids === [] ? [] : array_column($supabase->from('profile')->select('user_id,display_name')->in('user_id', $ids)->get(), 'display_name', 'user_id');
         } catch (SupabaseException) {
@@ -275,6 +315,7 @@ final class OwnershipRequests
             unset($row['owner_id']);
 
             return $row + [
+                'decided_by_name' => $row['decided_by'] === null ? null : ($names[$row['decided_by']] ?? 'Unknown'),
                 'owner' => $id === null ? null : ($names[$id] ?? 'Unknown'),
                 'replaces' => $id !== null && $id !== $row['requested_by'],
             ];

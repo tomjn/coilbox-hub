@@ -1,6 +1,7 @@
 {{-- One changed unit and what moved on it, ChangesView.tsx ChangedUnit. --}}
 @props(['game', 'unit', 'from', 'to', 'labels', 'factionNames', 'picture' => null])
 @use('App\Domain\Games\Js')
+@use('App\Domain\Games\Stats')
 @php
     $link = App\Support\Ui::LINK;
     $compare = '/games/'.$game.'/units/'.Js::encodeURIComponent($unit['unit_name']).'/compare?left='.Js::encodeURIComponent($from).'&right='.Js::encodeURIComponent($to);
@@ -32,10 +33,42 @@
             <dd class="break-words text-neutral-100">{{ $side($unit['faction']['from']) }} to {{ $side($unit['faction']['to']) }}</dd>
         @endif
         @foreach ($unit['stats'] as $stat)
-            <div class="contents">
-                <dt class="text-neutral-400">{{ $stat['label'] }}</dt>
-                <dd class="break-all text-neutral-100">{{ $stat['from'] }} to {{ $stat['to'] }}</dd>
-            </div>
+            @php
+                // An entry cached before the raw values were added has neither.
+                $hasValues = array_key_exists('fromValue', $stat) && array_key_exists('toValue', $stat);
+                $fromRecords = $hasValues ? Stats::tabularStatRows($stat['fromValue']) : null;
+                $toRecords = $hasValues ? Stats::tabularStatRows($stat['toValue']) : null;
+                $differing = $hasValues ? Stats::differingRecords($stat['fromValue'], $stat['toValue']) : null;
+                $delta = $hasValues ? Stats::statDelta($stat['fromValue'], $stat['toValue']) : null;
+                $name = $unit['full_name'] ?? $unit['unit_name'];
+            @endphp
+            @if ($fromRecords !== null || $toRecords !== null)
+                <div class="col-span-2 flex flex-col gap-1">
+                    <dt class="text-neutral-400">{{ $stat['label'] }}</dt>
+                    <dd class="flex min-w-0 flex-col gap-4 text-neutral-100">
+                        @foreach ([
+                            [$from, $differing['left'] ?? $fromRecords, $stat['from']],
+                            [$to, $differing['right'] ?? $toRecords, $stat['to']],
+                        ] as [$release, $records, $text])
+                            <div class="flex min-w-0 flex-col gap-1">
+                                <div class="text-neutral-400">In {{ $release }}</div>
+                                @if ($records)
+                                    <x-games.stat-records :records="$records" :label="$stat['label'].' in '.$release.', '.$name" />
+                                @elseif ($differing !== null)
+                                    <span class="text-neutral-400">None</span>
+                                @else
+                                    <span>{{ $text }}</span>
+                                @endif
+                            </div>
+                        @endforeach
+                    </dd>
+                </div>
+            @else
+                <div class="contents">
+                    <dt class="text-neutral-400">{{ $stat['label'] }}</dt>
+                    <dd class="break-all text-neutral-100">{{ $stat['from'] }} to {{ $stat['to'] }}@if ($delta !== null)<span class="ml-1.5 text-amber-300">{{ $delta }}</span>@endif</dd>
+                </div>
+            @endif
         @endforeach
         @if ($unit['builds']['gained'] !== [])
             <dt class="text-neutral-400">Can now build</dt>

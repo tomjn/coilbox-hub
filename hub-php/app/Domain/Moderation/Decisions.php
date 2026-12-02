@@ -1,0 +1,164 @@
+<?php
+
+namespace App\Domain\Moderation;
+
+use App\Domain\Maps\Labels;
+use App\Domain\Replays\ReplayModeration;
+use App\Supabase\Client;
+use App\Supabase\Local\ItemStore;
+use App\Supabase\SupabaseException;
+use Illuminate\Database\QueryException;
+
+/**
+ * Past decisions on reports and ownership requests, for `/moderation/trail`
+ * (#783). Everything is read from columns the queues already write: a
+ * report's `handled_at`, `handled_by` and `outcome`, and an ownership
+ * request's `state`, `decided_by` and `decided_at`.
+ */
+final class Decisions
+{
+    /**
+     * The newest decisions, newest first, at most `$limit` of them. Reports
+     * closed together on one thing by one moderator are one entry.
+     *
+     * @return array{rows: list<array{kind: string, what: string, href: ?string, verdict: string, at: string, by: ?string, by_name: ?string, count: int}>, failed: list<string>}
+     */
+    public static function recent(Client $supabase, Client $admin, int $limit = Trail::PAGE_SIZE): array
+    {
+        $failed = [];
+        try {
+            $reports = self::reports($supabase, $limit);
+        } catch (SupabaseException|QueryException) {
+            $reports = [];
+            $failed[] = 'Reports';
+        }
+        $requests = OwnershipRequests::decided($supabase, $admin, $limit);
+        foreach ($requests['failed'] as $kind) {
+            $failed[] = OwnershipRequests::KINDS[$kind];
+        }
+        $rows = [...$reports, ...array_map(fn (array $r) => [
+            'kind' => $r['kind'] === 'author' ? 'Ownership of an author' : 'Ownership of '.strtolower(rtrim(OwnershipRequests::KINDS[$r['kind']], 's')),
+            'what' => $r['what'],
+            'href' => $r['href'],
+            'verdict' => ucfirst($r['state']),
+            'at' => (string) $r['decided_at'],
+            'by' => $r['decided_by'],
+            'by_name' => $r['decided_by_name'],
+            'count' => 1,
+        ], $requests['rows'])];
+        usort($rows, fn (array $a, array $b) => OwnershipRequests::micros($b['at']) <=> OwnershipRequests::micros($a['at']));
+        $rows = array_slice($rows, 0, $limit);
+
+        return ['rows' => self::named($supabase, $rows), 'failed' => $failed];
+    }
+
+    /**
+     * Decided reports, grouped by what they are about, who closed them and
+     * when, because one decision closes every report on a thing at once.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function reports(Client $supabase, int $limit): array
+    {
+        // Supabase's copy of the table has neither column (#671, #784).
+        $extra = ItemStore::state() === 'mariadb' ? ',replay_id,outcome' : '';
+        // The limit counts decisions, not reports, so read pages of reports until enough decisions have formed.
+        $groups = [];
+        for ($from = 0; ; $from += $limit) {
+            $page = $supabase->from('report')
+                ->select('id,item_id,map_id,handled_at,handled_by'.$extra.',item(id,title,deleted_at),map(slug,map_name,display_name,map_version)')
+                ->not('handled_at', 'is', 'null')->order('handled_at', ascending: false)->order('id', ascending: false)
+                ->range($from, $from + $limit - 1)->get();
+            foreach ($page as $report) {
+                $key = implode('|', [self::target($report), $report['handled_at'], $report['handled_by'], $report['outcome'] ?? '']);
+                $groups[$key] ??= ['report' => $report, 'count' => 0];
+                $groups[$key]['count']++;
+            }
+            // Stop when the table is out, or when enough decisions are in and none still to come can join the last one.
+            // Reports closed together share one `handled_at`, and pages run newest first.
+            if (count($page) < $limit || (count($groups) >= $limit && end($page)['handled_at'] !== array_values($groups)[$limit - 1]['report']['handled_at'])) {
+                break;
+            }
+        }
+        $groups = array_slice(array_values($groups), 0, $limit);
+        $replays = ReplayModeration::reported(array_values(array_filter(array_map(fn (array $g) => $g['report']['replay_id'] ?? null, $groups))));
+
+        return array_map(function (array $group) use ($replays) {
+            $report = $group['report'];
+            [$kind, $what, $href] = self::about($report, $replays);
+
+            return [
+                'kind' => $kind,
+                'what' => $what,
+                'href' => $href,
+                'verdict' => match ($report['outcome'] ?? null) {
+                    'upheld' => 'Upheld',
+                    'dismissed' => 'Dismissed',
+                    default => 'Closed',
+                },
+                'at' => (string) $report['handled_at'],
+                'by' => $report['handled_by'],
+                'by_name' => null,
+                'count' => $group['count'],
+            ];
+        }, $groups);
+    }
+
+    /** @param array<string, mixed> $report */
+    private static function target(array $report): string
+    {
+        return match (true) {
+            ($report['replay_id'] ?? null) !== null => 'replay:'.$report['replay_id'],
+            $report['map_id'] !== null => 'map:'.$report['map_id'],
+            default => 'item:'.($report['item_id'] ?? $report['id']),
+        };
+    }
+
+    /**
+     * What a report was about, as a kind, a name and a link, the way the
+     * report queue words it.
+     *
+     * @param  array<string, mixed>  $report
+     * @param  array<string, array<string, mixed>>  $replays
+     * @return array{string, string, ?string}
+     */
+    private static function about(array $report, array $replays): array
+    {
+        if (($report['replay_id'] ?? null) !== null) {
+            $replay = $replays[$report['replay_id']] ?? null;
+            $listed = $replay && $replay['state'] === 'listed';
+
+            return ['Report on a replay', $listed ? 'Replay on '.($replay['map'] ?? 'an unknown map') : 'A replay that is no longer on the hub',
+                $listed ? '/replays/'.$report['replay_id'] : null];
+        }
+        if ($report['map_id'] !== null) {
+            $map = $report['map'] ?? null;
+
+            return ['Report on a map', $map ? Labels::title($map['display_name'], $map['map_name'], $map['map_version'] ?? null) : 'A deleted map',
+                $map ? '/map/'.$map['slug'] : null];
+        }
+        $item = $report['item'] ?? null;
+
+        return ['Report on an item', $item['title'] ?? 'A deleted item',
+            $item ? '/item/'.$item['id'].($item['deleted_at'] ? '/withdrawn' : '') : null];
+    }
+
+    /**
+     * Fills in each report decider's display name, in one read. A decider
+     * with no profile shows as "Unknown", as it does for ownership requests.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     * @return list<array<string, mixed>>
+     */
+    private static function named(Client $supabase, array $rows): array
+    {
+        $ids = array_values(array_unique(array_filter(array_column(array_filter($rows, fn (array $r) => $r['by_name'] === null), 'by'))));
+        try {
+            $names = $ids === [] ? [] : array_column($supabase->from('profile')->select('user_id,display_name')->in('user_id', $ids)->get(), 'display_name', 'user_id');
+        } catch (SupabaseException) {
+            $names = [];
+        }
+
+        return array_map(fn (array $r) => ['by_name' => $r['by'] === null ? null : ($r['by_name'] ?? $names[$r['by']] ?? 'Unknown')] + $r, $rows);
+    }
+}

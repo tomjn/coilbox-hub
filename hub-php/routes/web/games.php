@@ -19,6 +19,8 @@ Route::get('/games/{shortname}/download/{n}', [DownloadRedirectController::class
 Route::get('/games/{shortname}/units', [UnitsController::class, 'index']);
 Route::get('/games/{shortname}/units/{unit}', [UnitController::class, 'show']);
 Route::get('/games/{shortname}/units/{unit}/compare', [UnitController::class, 'compare']);
+// Held for a minute by shared caches, so it carries no session cookie.
+Route::get('/games/{shortname}/unit-suggestions', [UnitController::class, 'suggestions'])->withoutMiddleware('web');
 Route::get('/games/{shortname}/tree', [TreeController::class, 'show']);
 Route::get('/games/{shortname}/changes', [ChangesController::class, 'show']);
 

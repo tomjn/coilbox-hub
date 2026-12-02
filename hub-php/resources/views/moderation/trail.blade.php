@@ -68,11 +68,50 @@
 
             <h2 class="text-sm text-neutral-400">And what it did, newest first.</h2>
         @else
-            <p class="text-sm text-neutral-400">Every moderation action, newest first, up to {{ Trail::PAGE_SIZE }}. Follow an account to see everything behind it.</p>
+            <div class="flex flex-col gap-1">
+                <h2 class="text-lg font-medium text-neutral-100">Report and ownership decisions</h2>
+                <p class="text-sm text-neutral-400">The latest decisions on reports and ownership requests, newest first, up to {{ Trail::PAGE_SIZE }}.</p>
+            </div>
+            @foreach ($decisions['failed'] as $name)
+                <p role="alert" class="text-sm text-red-400">{{ $name }} could not be read. Reload the page to try again.</p>
+            @endforeach
+            @if ($decisions['rows'] === [])
+                @if ($decisions['failed'] === [])
+                    <p class="{{ $empty }}">No report or ownership request has been decided yet.</p>
+                @endif
+            @else
+                <ul class="flex flex-col gap-3">
+                    @foreach ($decisions['rows'] as $decision)
+                        <li class="{{ $row }}">
+                            <div class="flex flex-wrap items-baseline justify-between gap-3">
+                                @if ($decision['href'])
+                                    <a href="{{ $decision['href'] }}" class="min-w-0 break-words font-medium text-neutral-200 hover:underline active:underline">{{ $decision['what'] }}</a>
+                                @else
+                                    <span class="min-w-0 break-words font-medium text-neutral-200">{{ $decision['what'] }}</span>
+                                @endif
+                                <span class="text-sm text-neutral-400">{{ $when($decision['at']) }}</span>
+                            </div>
+                            <p class="text-neutral-400"><span class="text-neutral-200">{{ $decision['verdict'] }}</span>{{ $decision['count'] > 1 ? ', '.$decision['count'].' reports' : '' }}. {{ $decision['kind'] }}.</p>
+                            <p class="text-sm">
+                                @if ($decision['by'])
+                                    <a href="/moderation/trail?account={{ $decision['by'] }}" title="{{ $decision['by'] }}" class="text-neutral-400 underline decoration-neutral-700 underline-offset-2 transition-colors hover:text-neutral-200 active:text-neutral-200">by {{ $decision['by_name'] }}</a>
+                                @else
+                                    <span class="text-neutral-400">by an account that has since closed</span>
+                                @endif
+                            </p>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+
+            <div class="mt-4 flex flex-col gap-1">
+                <h2 class="text-lg font-medium text-neutral-100">Picture decisions</h2>
+                <p class="text-sm text-neutral-400">Every picture moderation action, newest first, up to {{ Trail::PAGE_SIZE }}. Follow an account to see everything behind it.</p>
+            </div>
         @endif
 
         @if ($events === [])
-            <p class="{{ $empty }}">{{ $trail ? 'Nothing this account did has changed what anybody can see.' : 'Nothing has been decided yet.' }}</p>
+            <p class="{{ $empty }}">{{ $trail ? 'Nothing this account did has changed what anybody can see.' : 'No picture decisions yet.' }}</p>
         @else
             <ul class="flex flex-col gap-3">
                 @foreach ($events as $event)

@@ -178,6 +178,46 @@ final class Stats
     }
 
     /**
+     * The records each side of a changed list holds that the other does not.
+     * Null when either side is not a list of records, or when the two hold the
+     * same records in another order, so nothing differs to pick out and the
+     * caller shows both lists whole.
+     *
+     * @return array{left: list<array<string, mixed>>, right: list<array<string, mixed>>}|null
+     */
+    public static function differingRecords(mixed $left, mixed $right): ?array
+    {
+        $leftRows = self::tabularStatRows($left);
+        $rightRows = self::tabularStatRows($right);
+        if ($leftRows === null || $rightRows === null) {
+            return null;
+        }
+        $key = fn (array $record): string => self::json($record);
+        $leftKeys = array_map($key, $leftRows);
+        $rightKeys = array_map($key, $rightRows);
+        // Each record on the other side cancels one matching record here, so a
+        // record repeated more often on one side still shows its extra copies.
+        $only = function (array $rows, array $keys, array $other): array {
+            $spare = array_count_values($other);
+            $only = [];
+            foreach ($rows as $at => $row) {
+                if (($spare[$keys[$at]] ?? 0) > 0) {
+                    $spare[$keys[$at]]--;
+
+                    continue;
+                }
+                $only[] = $row;
+            }
+
+            return $only;
+        };
+        $leftOnly = $only($leftRows, $leftKeys, $rightKeys);
+        $rightOnly = $only($rightRows, $rightKeys, $leftKeys);
+
+        return $leftOnly === [] && $rightOnly === [] ? null : ['left' => $leftOnly, 'right' => $rightOnly];
+    }
+
+    /**
      * Every column these rows carry, in first-appearance order.
      *
      * @param  list<array<string, mixed>>  $rows

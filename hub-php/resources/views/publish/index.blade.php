@@ -70,7 +70,18 @@
                         <textarea id="code" name="code" rows="4" required spellcheck="false" autocapitalize="off" autocorrect="off" placeholder="coilbox://import?code=…" aria-describedby="{{ $describedBy('code', 'code-hint') }}" @isset($problems['code']) aria-invalid="true" @endisset class="{{ $field('code') }} font-mono" data-publish-code>{{ $values['code'] ?? '' }}</textarea>
                         {{-- Scenarios can only be exported as a file. Reading it
                              into the box keeps one validation path on the server. --}}
-                        <div class="flex flex-col gap-1.5 pt-1">
+                        {{-- Filled in by the script after a paste or file choice. Without
+                             JavaScript it stays empty and Publish says it all. --}}
+                        {{-- The live region is always there and takes no space of its
+                             own. Its content is hidden until there is something to say,
+                             so an empty one adds no gap to the column. --}}
+                        <div class="contents" aria-live="polite" data-publish-preview>
+                            <div class="flex flex-col gap-2 text-sm" data-publish-preview-box hidden>
+                                <p data-publish-preview-text></p>
+                                <button type="button" class="{{ Ui::button('ghost', 'base', 'justify-start self-start text-left') }}" data-publish-preview-title hidden></button>
+                            </div>
+                        </div>
+                        <div class="flex flex-col gap-1.5 pt-3">
                             <label for="code-file" class="text-sm text-neutral-300">Or choose a file Coilbox exported</label>
                             <input id="code-file" type="file" accept="application/json,.json" class="{{ App\Support\Ui::FILE }}" data-publish-file>
                             <p class="text-sm text-neutral-400" aria-live="polite" data-publish-file-status></p>
@@ -111,15 +122,86 @@
 
 @push('scripts')
     <script>
-        for (const input of document.querySelectorAll('[data-publish-file]')) {
+        for (const form of document.querySelectorAll('[data-publish-form]')) {
+            const code = form.querySelector('[data-publish-code]');
+            const title = form.querySelector('#title');
+            const text = form.querySelector('[data-publish-preview-text]');
+            const useTitle = form.querySelector('[data-publish-preview-title]');
+            const box = form.querySelector('[data-publish-preview-box]');
+            let latest = 0;
+            // A paste followed by leaving the box is one check, not two.
+            let checked = null;
+
+            // Asks the hub what it makes of the code, so a wrong paste shows
+            // before Publish. A failed check says nothing and Publish still decides.
+            const check = async () => {
+                // A reply for an older box is dropped, whatever order they arrive in.
+                const value = code.value.trim();
+                if (value === checked) return;
+                checked = value;
+                const mine = ++latest;
+                text.textContent = '';
+                text.className = '';
+                useTitle.hidden = true;
+                box.hidden = true;
+                if (value === '') return;
+                try {
+                    const response = await fetch('/publish/preview', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            Accept: 'application/json',
+                            'X-CSRF-TOKEN': form.querySelector('input[name="_token"]').value,
+                        },
+                        body: JSON.stringify({ code: value }),
+                    });
+                    const result = await response.json();
+                    // Drop a reply for an older request, or for a box edited since.
+                    if (mine !== latest || code.value.trim() !== value) return;
+                    if (result.ok) {
+                        text.textContent = 'Reads as: ' + result.summary + '.';
+                        text.className = 'text-neutral-300';
+                        if (title.value.trim() === '') {
+                            useTitle.textContent = 'Use "' + result.suggestedTitle + '" as the title';
+                            // A title typed after the reply arrives is never overwritten.
+                            title.addEventListener('input', () => { useTitle.hidden = true; }, { once: true });
+                            useTitle.onclick = () => {
+                                if (title.value.trim() === '') title.value = result.suggestedTitle;
+                                useTitle.hidden = true;
+                                title.focus();
+                            };
+                            useTitle.hidden = false;
+                        }
+                    } else if (response.status === 429 && typeof result.reason === 'string') {
+                        checked = null;
+                        text.textContent = result.reason;
+                        text.className = 'text-neutral-300';
+                    } else if (response.ok && typeof result.reason === 'string') {
+                        text.textContent = 'This cannot be published. ' + result.reason;
+                        text.className = 'font-medium text-red-400';
+                    }
+                    // The text is set first, so the live region announces it as it appears.
+                    box.hidden = text.textContent === '';
+                } catch {
+                    // Offline or an unreadable reply. Leave the box as it is, and let the next paste or blur try again.
+                    if (mine === latest) checked = null;
+                }
+            };
+
+            // The pasted text is in the box on the next tick, not during the event.
+            code.addEventListener('paste', () => setTimeout(check, 0));
+            code.addEventListener('change', check);
+            if (code.value.trim() !== '') check();
+
+            const input = form.querySelector('[data-publish-file]');
             input.addEventListener('change', async () => {
                 const file = input.files?.[0];
-                const form = input.closest('form');
-                if (!file || !form) return;
+                if (!file) return;
                 const status = form.querySelector('[data-publish-file-status]');
                 try {
-                    form.querySelector('[data-publish-code]').value = await file.text();
+                    code.value = await file.text();
                     status.textContent = 'Added ' + file.name + ' to the box above.';
+                    check();
                 } catch {
                     status.textContent = 'Could not read ' + file.name + '. Choose it again, or paste its text into the box above.';
                 }
