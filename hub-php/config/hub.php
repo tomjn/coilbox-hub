@@ -41,8 +41,7 @@ return [
     // `supabase` or `mariadb` to fix it, as the tests do.
     'games_store' => env('HUB_GAMES_STORE'),
 
-    // The same for pictures and the staged picture bucket (#598), switched by
-    // `php artisan pictures:copy`.
+    // The same for pictures and the staged picture bucket (#598).
     'pictures_store' => env('HUB_PICTURES_STORE'),
 
     // The same for maps, map authors and map packs (#599), switched by

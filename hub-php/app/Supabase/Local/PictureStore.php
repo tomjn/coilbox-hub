@@ -4,7 +4,8 @@ namespace App\Supabase\Local;
 
 /**
  * Which database holds the picture records and which disk holds the staged
- * pictures (#598). `php artisan pictures:copy` switches it.
+ * pictures (#598). Production has held them in MariaDB since 19 November
+ * 2026, and Supabase's copies are gone (#617).
  * `HUB_PICTURES_STORE` fixes it, for tests and local runs.
  */
 final class PictureStore extends DataMove

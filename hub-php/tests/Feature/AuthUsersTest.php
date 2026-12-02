@@ -326,7 +326,6 @@ class AuthUsersTest extends TestCase
         $this->artisan('users:copy')->expectsOutputToContain('Run users:store supabase first.')->assertExitCode(1);
         // Going back on any area would leave hub sessions with no Supabase token.
         $this->artisan('items:store', ['state' => 'supabase'])->expectsOutputToContain('Run users:store supabase first.')->assertExitCode(1);
-        $this->artisan('pictures:store', ['state' => 'supabase'])->expectsOutputToContain('Run users:store supabase first.')->assertExitCode(1);
     }
 
     public function test_a_failed_copy_leaves_sign_in_on_supabase(): void
