@@ -12,7 +12,7 @@ Supabase migrations in `supabase/migrations` are pre-approved by the owner. The 
 
 ## Moving data between the databases
 
-Each area has a row in the `data_move` table. Games, pictures, maps, mirrors and items are in MariaDB for good: their copy commands and their ways back to Supabase were removed when Supabase's tables were dropped (#613, #617, #630). Sign in still has `users:copy` and `users:store supabase` until #603.
+In production each area has a row in the `data_move` table, and a local database with no rows treats every area as in MariaDB (below). Games, pictures, maps, mirrors and items are in MariaDB for good: their copy commands and their ways back to Supabase were removed when Supabase's tables were dropped (#613, #617, #630). Sign in still has `users:copy` and `users:store supabase` until #603.
 
 Tests run on SQLite in memory locally and on MariaDB in CI, so write queries both accept.
 
