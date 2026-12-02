@@ -129,13 +129,17 @@
             const useTitle = form.querySelector('[data-publish-preview-title]');
             const box = form.querySelector('[data-publish-preview-box]');
             let latest = 0;
+            // A paste followed by leaving the box is one check, not two.
+            let checked = null;
 
             // Asks the hub what it makes of the code, so a wrong paste shows
             // before Publish. A failed check says nothing and Publish still decides.
             const check = async () => {
                 // A reply for an older box is dropped, whatever order they arrive in.
-                const mine = ++latest;
                 const value = code.value.trim();
+                if (value === checked) return;
+                checked = value;
+                const mine = ++latest;
                 text.textContent = '';
                 text.className = '';
                 useTitle.hidden = true;
@@ -169,6 +173,7 @@
                             useTitle.hidden = false;
                         }
                     } else if (response.status === 429 && typeof result.reason === 'string') {
+                        checked = null;
                         text.textContent = result.reason;
                         text.className = 'text-neutral-300';
                     } else if (response.ok && typeof result.reason === 'string') {
@@ -178,7 +183,8 @@
                     // The text is set first, so the live region announces it as it appears.
                     box.hidden = text.textContent === '';
                 } catch {
-                    // Offline or an unreadable reply. Leave the box as it is.
+                    // Offline or an unreadable reply. Leave the box as it is, and let the next paste or blur try again.
+                    if (mine === latest) checked = null;
                 }
             };
 
