@@ -68,8 +68,10 @@
 
             <h2 class="text-sm text-neutral-400">And what it did, newest first.</h2>
         @else
-            <h2 class="text-lg font-medium text-neutral-100">Report and ownership decisions</h2>
-            <p class="text-sm text-neutral-400">The latest decisions on reports and ownership requests, newest first, up to {{ Trail::PAGE_SIZE }}.</p>
+            <div class="flex flex-col gap-1">
+                <h2 class="text-lg font-medium text-neutral-100">Report and ownership decisions</h2>
+                <p class="text-sm text-neutral-400">The latest decisions on reports and ownership requests, newest first, up to {{ Trail::PAGE_SIZE }}.</p>
+            </div>
             @foreach ($decisions['failed'] as $name)
                 <p role="alert" class="text-sm text-red-400">{{ $name }} could not be read. Reload the page to try again.</p>
             @endforeach
@@ -89,7 +91,7 @@
                                 @endif
                                 <span class="text-sm text-neutral-400">{{ $when($decision['at']) }}</span>
                             </div>
-                            <p class="text-neutral-400">{{ $decision['verdict'] }}{{ $decision['count'] > 1 ? ', '.$decision['count'].' reports' : '' }}. {{ $decision['kind'] }}.</p>
+                            <p class="text-neutral-400"><span class="text-neutral-200">{{ $decision['verdict'] }}</span>{{ $decision['count'] > 1 ? ', '.$decision['count'].' reports' : '' }}. {{ $decision['kind'] }}.</p>
                             <p class="text-sm">
                                 @if ($decision['by'])
                                     <a href="/moderation/trail?account={{ $decision['by'] }}" title="{{ $decision['by'] }}" class="text-neutral-400 underline decoration-neutral-700 underline-offset-2 transition-colors hover:text-neutral-200 active:text-neutral-200">by {{ $decision['by_name'] }}</a>
@@ -102,8 +104,10 @@
                 </ul>
             @endif
 
-            <h2 class="text-lg font-medium text-neutral-100">Picture decisions</h2>
-            <p class="text-sm text-neutral-400">Every picture moderation action, newest first, up to {{ Trail::PAGE_SIZE }}. Follow an account to see everything behind it.</p>
+            <div class="mt-4 flex flex-col gap-1">
+                <h2 class="text-lg font-medium text-neutral-100">Picture decisions</h2>
+                <p class="text-sm text-neutral-400">Every picture moderation action, newest first, up to {{ Trail::PAGE_SIZE }}. Follow an account to see everything behind it.</p>
+            </div>
         @endif
 
         @if ($events === [])

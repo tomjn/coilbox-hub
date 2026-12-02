@@ -108,10 +108,10 @@ class TrailDecisionsTest extends ModerationTestCase
             ->assertSee('href="/widget/'.self::WIDGET.'"', false)
             ->assertSee('href="/item/'.self::ITEM.'"', false)
             ->assertSee('href="/games/byar"', false)
-            ->assertSee('Dismissed, 2 reports. Report on a map.')
-            ->assertSee('Upheld. Report on an item.')
-            ->assertSee('Declined. Ownership of widget.')
-            ->assertSee('Approved. Ownership of game.')
+            ->assertSee('>Dismissed</span>, 2 reports. Report on a map.', false)
+            ->assertSee('>Upheld</span>. Report on an item.', false)
+            ->assertSee('>Declined</span>. Ownership of widget.', false)
+            ->assertSee('>Approved</span>. Ownership of game.', false)
             ->assertSee('2026-11-14 10:00')
             ->getContent();
 
