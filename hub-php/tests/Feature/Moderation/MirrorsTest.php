@@ -221,19 +221,46 @@ class MirrorsTest extends ModerationTestCase
             ->assertSessionHas('mirrorsState.ok', true);
 
         Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/rpc/moderation_add_mirror') && $r['p_public_key'] === $key);
-        $this->assertSame(0, DB::table('mirror_request')->count());
+        $row = DB::table('mirror_request')->first();
+        $this->assertSame(['approved', self::MODERATOR], [$row->state, $row->decided_by]);
     }
 
-    public function test_rejecting_removes_the_request(): void
+    public function test_rejecting_keeps_the_request_with_the_reason(): void
     {
         $this->supabase();
         $this->insertRequest();
 
         $this->signedIn()->from('/moderation/mirrors')
-            ->post('/moderation/mirrors/requests/reject', ['public_key' => self::KEY])
+            ->post('/moderation/mirrors/requests/reject', ['public_key' => self::KEY, 'reason' => 'The mirror is not reachable from outside.'])
             ->assertSessionHas('mirrorsState', ['ok' => true, 'message' => 'Request rejected.']);
 
-        $this->assertSame(0, DB::table('mirror_request')->count());
+        $row = DB::table('mirror_request')->first();
+        $this->assertSame(['rejected', self::MODERATOR, 'The mirror is not reachable from outside.'], [$row->state, $row->decided_by, $row->rejection_reason]);
+    }
+
+    public function test_rejecting_without_a_reason_changes_nothing(): void
+    {
+        $this->supabase();
+        $this->insertRequest();
+
+        $this->signedIn()->from('/moderation/mirrors')
+            ->post('/moderation/mirrors/requests/reject', ['public_key' => self::KEY, 'reason' => ' '])
+            ->assertSessionHas('mirrorsState.ok', false);
+
+        $this->assertSame('waiting', DB::table('mirror_request')->value('state'));
+    }
+
+    public function test_the_queue_lists_only_waiting_requests_and_the_form_asks_for_a_reason(): void
+    {
+        $this->supabase(['POST /rpc/moderation_mirrors' => self::reply(['seq' => 1, 'mirrors' => []])]);
+        $this->insertRequest();
+        $this->insertRequest('C'.substr(self::KEY, 1));
+        DB::table('mirror_request')->where('public_key', 'C'.substr(self::KEY, 1))->update(['name' => 'Decided Mirror', 'state' => 'rejected', 'rejection_reason' => 'x']);
+
+        $this->signedIn()->get('/moderation/mirrors')
+            ->assertSee('Reject New Mirror')
+            ->assertSee('name="reason" required', false)
+            ->assertDontSee('Decided Mirror');
     }
 
     public function test_checking_a_key_reports_the_result(): void

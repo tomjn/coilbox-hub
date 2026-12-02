@@ -5,6 +5,7 @@ namespace App\Domain\Mirrors;
 use App\Supabase\Client;
 use App\Supabase\Supabase;
 use App\Supabase\SupabaseException;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -13,16 +14,24 @@ use Illuminate\Support\Facades\DB;
  * `/moderation/mirrors`. The hub stores a request only once the mirror has
  * proved it holds its key, and checks again on approval.
  *
+ * A decided request stays, marked approved or rejected, so the person who
+ * asked can see the outcome. Only waiting requests are the moderators' queue.
+ *
  * Callers check who may approve and reject. Approval adds the mirror through
  * `Registry::add`, which checks the moderator again.
  */
 final class MirrorRequests
 {
+    public const WAITING = 'waiting';
+
+    public const REASON_MAX = 1000;
+
     private const MESSAGES = [
         'requested' => 'Your request was sent. A hub moderator will review it, and the mirror starts syncing once they approve it.',
         'approved' => 'Approved. It gets no downloads until its first report passes the hub\'s check.',
         'rejected' => 'Request rejected.',
         'checked' => 'The mirror proved it holds the key the hub has for it.',
+        'bad_reason' => 'Give the person who asked a reason, up to 1000 characters.',
         'not_found' => 'That request no longer exists.',
         'bad_id' => 'The ID can only use lowercase letters, digits and hyphens, and must start with a letter or digit. At most 64 characters.',
         'bad_name' => 'The name must be between 1 and 128 characters, with no control characters.',
@@ -73,7 +82,10 @@ final class MirrorRequests
 
         $now = self::now();
         DB::table('mirror_request')->upsert(
-            ['public_key' => $key, 'mirror_id' => $id, 'name' => $name, 'base_url' => $url, 'requested_by' => $userId, 'requested_at' => $now, 'checked_at' => $now],
+            [
+                'public_key' => $key, 'mirror_id' => $id, 'name' => $name, 'base_url' => $url, 'requested_by' => $userId, 'requested_at' => $now, 'checked_at' => $now,
+                'state' => self::WAITING, 'decided_at' => null, 'decided_by' => null, 'rejection_reason' => null,
+            ],
             ['public_key'],
         );
 
@@ -89,16 +101,32 @@ final class MirrorRequests
     {
         return DB::table('mirror_request')
             ->leftJoin('profile', 'profile.user_id', '=', 'mirror_request.requested_by')
+            ->where('mirror_request.state', self::WAITING)
             ->orderByDesc('mirror_request.requested_at')
             ->get(['mirror_request.*', 'profile.display_name as requester'])
             ->map(fn ($row) => (array) $row)
             ->all();
     }
 
-    /** @return array{ok: bool, message: string} */
-    public static function approve(Client $moderator, string $key, Identity $identity): array
+    /**
+     * A person's own requests, newest first, whatever their state.
+     *
+     * @return list<array{public_key: string, mirror_id: string, name: string, base_url: string, requested_at: string, state: string, decided_at: ?string, rejection_reason: ?string}>
+     */
+    public static function mine(string $userId): array
     {
-        $request = DB::table('mirror_request')->where('public_key', $key)->first();
+        return DB::table('mirror_request')
+            ->where('requested_by', $userId)
+            ->orderByDesc('requested_at')
+            ->get(['public_key', 'mirror_id', 'name', 'base_url', 'requested_at', 'state', 'decided_at', 'rejection_reason'])
+            ->map(fn ($row) => (array) $row)
+            ->all();
+    }
+
+    /** @return array{ok: bool, message: string} */
+    public static function approve(Client $moderator, string $moderatorId, string $key, Identity $identity): array
+    {
+        $request = self::waiting($key)->first();
         if ($request === null) {
             return self::answer(false, 'not_found');
         }
@@ -107,23 +135,37 @@ final class MirrorRequests
         if ($failed !== null) {
             return self::answer(false, $failed);
         }
-        DB::table('mirror_request')->where('public_key', $key)->update(['checked_at' => self::now()]);
+        self::waiting($key)->update(['checked_at' => self::now()]);
 
         $added = Registry::add($moderator, $request->mirror_id, $request->name, $request->base_url, $request->public_key);
         if (! $added['ok']) {
             return $added;
         }
-        DB::table('mirror_request')->where('public_key', $key)->delete();
+        self::waiting($key)->update(['state' => 'approved', 'decided_at' => self::now(), 'decided_by' => $moderatorId]);
 
         return self::answer(true, 'approved');
     }
 
-    /** @return array{ok: bool, message: string} */
-    public static function reject(string $key): array
+    /**
+     * The reason is what the person who asked reads, so it cannot be empty.
+     *
+     * @return array{ok: bool, message: string}
+     */
+    public static function reject(string $moderatorId, string $key, string $reason): array
     {
-        return DB::table('mirror_request')->where('public_key', $key)->delete() > 0
+        $reason = trim($reason);
+        if ($reason === '' || mb_strlen($reason) > self::REASON_MAX || ! mb_check_encoding($reason, 'UTF-8')) {
+            return self::answer(false, 'bad_reason');
+        }
+
+        return self::waiting($key)->update(['state' => 'rejected', 'decided_at' => self::now(), 'decided_by' => $moderatorId, 'rejection_reason' => $reason]) > 0
             ? self::answer(true, 'rejected')
             : self::answer(false, 'not_found');
+    }
+
+    private static function waiting(string $key): Builder
+    {
+        return DB::table('mirror_request')->where('public_key', $key)->where('state', self::WAITING);
     }
 
     /**

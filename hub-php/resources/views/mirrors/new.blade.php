@@ -31,6 +31,9 @@
                 @else
                     <p>{{ $state['message'] }}</p>
                 @endif
+                @if ($sent)
+                    <p class="mt-2"><a href="/account/mirror-requests" class="{{ Ui::LINK }}">See your requests and what became of them</a></p>
+                @endif
             </div>
         @endif
 
@@ -73,7 +76,7 @@
             <h2 id="mirror-next" class="text-base font-semibold">{{ $sent ? 'What happens now' : 'What happens when you send it' }}</h2>
             <ol class="flex list-decimal flex-col gap-2 pl-5 text-sm text-neutral-300 marker:text-neutral-500">
                 <li>The hub calls identity.php at your base URL. Your mirror must answer with the same ID, base URL and public key as this form.</li>
-                <li>A hub moderator reviews the request. The hub does not email you.</li>
+                <li>A hub moderator reviews the request. The hub does not email you. <a href="/account/mirror-requests" class="{{ Ui::LINK }}">Your requests</a> shows whether it is waiting, approved or rejected, and why.</li>
                 <li>Until they approve it, <code class="font-mono text-neutral-200">php sync.php</code> prints <code class="font-mono text-neutral-200">not approved by the hub yet</code>. When that stops, your mirror is on the hub.</li>
                 <li>Players get downloads from your mirror once its first sync report passes the hub's check.</li>
             </ol>

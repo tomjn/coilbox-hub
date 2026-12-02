@@ -2,6 +2,7 @@
 
 use App\Auth\GoTrue;
 use App\Http\Controllers\Auth\AccountController;
+use App\Http\Controllers\Auth\MirrorRequestsController;
 use App\Http\Controllers\Auth\SignInController;
 use App\Http\Controllers\Auth\UploadsController;
 use Illuminate\Support\Facades\Route;
@@ -27,5 +28,6 @@ Route::post('/account/factor/confirm', [AccountController::class, 'confirmEnrolm
 Route::post('/account/factor/remove', [AccountController::class, 'removeFactor']);
 Route::get('/account/uploads', [UploadsController::class, 'show']);
 Route::post('/account/uploads/withdraw', [UploadsController::class, 'withdraw']);
+Route::get('/account/mirror-requests', [MirrorRequestsController::class, 'show']);
 Route::get('/account/verify', [AccountController::class, 'verifyPage']);
 Route::post('/account/verify', [AccountController::class, 'verify'])->middleware('throttle:auth-code');

@@ -1,5 +1,6 @@
 @extends('layouts.app', ['title' => 'Mirrors - Moderation'])
 @use('App\Domain\Mirrors\Registry')
+@use('App\Domain\Mirrors\MirrorRequests')
 @use('App\Support\Ui')
 @php
     $card = 'flex flex-col gap-3 rounded-md border border-neutral-800 bg-card p-5';
@@ -52,12 +53,18 @@
                                     <input type="hidden" name="public_key" value="{{ $r['public_key'] }}">
                                     <button type="submit" class="{{ Ui::button('primary') }}">Approve {{ $r['name'] }}</button>
                                 </form>
-                                <form method="post" action="/moderation/mirrors/requests/reject">
-                                    @csrf
-                                    <input type="hidden" name="public_key" value="{{ $r['public_key'] }}">
-                                    <button type="submit" class="{{ Ui::button('destructive') }}">Reject {{ $r['name'] }}</button>
-                                </form>
                             </div>
+                            <form method="post" action="/moderation/mirrors/requests/reject" class="flex flex-col gap-3 rounded-md border border-neutral-800 p-4">
+                                @csrf
+                                <input type="hidden" name="public_key" value="{{ $r['public_key'] }}">
+                                <label class="flex flex-col gap-1.5 text-sm">
+                                    <span class="text-neutral-300">Reason for rejecting. The person who asked reads it.</span>
+                                    <textarea name="reason" required maxlength="{{ MirrorRequests::REASON_MAX }}" rows="2" class="{{ Ui::FIELD }}"></textarea>
+                                </label>
+                                <div>
+                                    <button type="submit" class="{{ Ui::button('destructive') }}">Reject {{ $r['name'] }}</button>
+                                </div>
+                            </form>
                             <p class="text-sm text-neutral-400">Approving asks the mirror to prove its key again first.</p>
                         </li>
                     @endforeach

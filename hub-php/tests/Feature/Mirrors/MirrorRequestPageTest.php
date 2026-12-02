@@ -113,6 +113,50 @@ class MirrorRequestPageTest extends ModerationTestCase
         $this->signedIn()->get('/mirrors/new')
             ->assertSee('Request sent')
             ->assertSee('What happens now')
-            ->assertDontSee('action="/mirrors/new"', false);
+            ->assertDontSee('action="/mirrors/new"', false)
+            ->assertSee('href="/account/mirror-requests"', false);
+    }
+
+    private function request(string $user, string $name, string $state, ?string $reason = null): void
+    {
+        DB::table('mirror_request')->insert([
+            'public_key' => B64::encode(random_bytes(32)), 'mirror_id' => strtolower($name), 'name' => $name, 'base_url' => MirrorRequestsTest::URL,
+            'requested_by' => $user, 'requested_at' => now(), 'checked_at' => now(),
+            'state' => $state, 'decided_at' => $state === 'waiting' ? null : now(), 'rejection_reason' => $reason,
+        ]);
+    }
+
+    public function test_a_signed_out_visitor_is_sent_to_sign_in_from_the_requests_page(): void
+    {
+        $this->get('/account/mirror-requests')->assertRedirect('/sign-in?next=%2Faccount%2Fmirror-requests');
+    }
+
+    public function test_the_requests_page_shows_each_state_and_the_reason_for_a_rejection(): void
+    {
+        $this->request(self::MODERATOR, 'Alpha', 'waiting');
+        $this->request(self::MODERATOR, 'Bravo', 'approved');
+        $this->request(self::MODERATOR, 'Charlie', 'rejected', 'Your server answered with the wrong ID.');
+
+        $this->signedIn()->get('/account/mirror-requests')->assertOk()
+            ->assertSee('Alpha')->assertSee('Waiting')
+            ->assertSee('Bravo')->assertSee('Approved')
+            ->assertSee('Charlie')->assertSee('Rejected')
+            ->assertSee('Your server answered with the wrong ID.');
+    }
+
+    public function test_the_requests_page_shows_only_the_signed_in_persons_requests(): void
+    {
+        $this->request(self::MODERATOR, 'Alpha', 'waiting');
+        $this->request('dddddddd-dddd-dddd-dddd-dddddddddddd', 'Somebody Else', 'rejected', 'Private reason.');
+
+        $this->signedIn()->get('/account/mirror-requests')->assertOk()
+            ->assertSee('Alpha')
+            ->assertDontSee('Somebody Else')
+            ->assertDontSee('Private reason.');
+    }
+
+    public function test_the_requests_page_says_when_there_are_none_and_the_account_page_links_to_it(): void
+    {
+        $this->signedIn()->get('/account/mirror-requests')->assertOk()->assertSee('You have not asked for a mirror yet');
     }
 }
