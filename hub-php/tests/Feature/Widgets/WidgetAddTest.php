@@ -375,7 +375,7 @@ class WidgetAddTest extends ModerationTestCase
         }
 
         $response = $this->submit(['source_url' => $url])->assertStatus(422)->assertJsonPath('reason', $reason);
-        $this->assertNotSame('', $response->json('error'));
+        $this->assertNotEmpty($response->json('error'));
     }
 
     public function test_an_error_status_is_refused(): void

@@ -75,7 +75,7 @@ A new listing is `201` with the same fields as `GET /api/v1/widgets/{id}`, and `
 }
 ```
 
-A refusal has `error`, a sentence to show the player that says what to check or change, and `reason`, a code to act on. The wording of `error` can change, so match on `reason`:
+An address-fetch refusal has `error`, a sentence to show the player that says what to check or change, and `reason`, a code to act on. Other refusals explain an invalid request or an existing listing. The wording of `error` can change, so match on `reason`:
 
 ```json
 { "error": "The file's @updateURL line names https://example.com/b.lua, but you gave a different address. Make the line and the address the same.", "reason": "header_mismatch" }
