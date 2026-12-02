@@ -267,6 +267,31 @@ class ReplayServerFactionVersionFilterTest extends ModerationTestCase
         $this->assertSame(['legion', 'loz'], $this->offered('?game=SplinterFaction&faction=legcom', 'faction'));
     }
 
+    public function test_without_a_game_a_faction_matches_exactly(): void
+    {
+        $this->servers();
+        $this->seedRecordedFactions('SplinterFaction');
+        $exact = $this->match(['id' => 1, 'faction' => 'Legion']);
+        $this->match(['id' => 2, 'at' => '2026-11-25 18:00:00', 'faction' => 'legion']);
+        $this->match(['id' => 3, 'at' => '2026-11-26 18:00:00', 'faction' => 'legcom']);
+
+        // No game says which catalogue to place a value in, so the old equality is kept. SQLite compares case sensitively, MariaDB does not.
+        $found = $this->listed('?faction=Legion');
+        $this->assertContains($exact, $found);
+        $this->assertNotContains(str_pad('3', 32, '0', STR_PAD_LEFT), $found);
+        $this->assertStringNotContainsString('lower(', implode(' ', array_column($this->queriesFor('/replays?faction=Legion'), 'query')));
+    }
+
+    /** @return list<array{query: string}> */
+    private function queriesFor(string $uri): array
+    {
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        $this->get($uri)->assertOk();
+
+        return DB::getQueryLog();
+    }
+
     public function test_the_faction_filter_reads_the_catalogue_once(): void
     {
         $this->servers();
@@ -274,7 +299,11 @@ class ReplayServerFactionVersionFilterTest extends ModerationTestCase
         $this->match(['id' => 1, 'faction' => 'legcom']);
         $this->match(['id' => 2, 'at' => '2026-11-25 18:00:00', 'faction' => 'Legion']);
 
-        $this->assertSame(1, $this->factionReads(fn () => $this->get('/replays?game=SplinterFaction&faction=legcom')->assertOk()));
+        // With no cache every read of the mapping is a query. A map nobody played gives no cards, which read it for logos.
+        config(['cache.default' => 'null']);
+        app('cache')->forgetDriver();
+        $reads = array_filter($this->queriesFor('/replays?game=SplinterFaction&faction=legcom&map=Nowhere'), fn ($q) => (bool) preg_match('/select [`"]game_id[`"], [`"]key[`"], [`"]name[`"] from [`"]game_faction[`"]/', $q['query']));
+        $this->assertCount(1, $reads);
     }
 
     public function test_the_version_filter_works_alone_and_with_a_game(): void

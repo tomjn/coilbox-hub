@@ -147,11 +147,12 @@ final class ReplayList
      * One page of replays, each with its sides, and how many match in all.
      *
      * @param  array<string, string|int|null>  $filters
+     * @param  array<string, array<string, array{key: string, name: string, game: string}>>|null  $known  the chosen game's {@see RecordedFactions::of()}, when the caller has read it
      * @return array{replays: list<array<string, mixed>>, count: int}
      */
-    public static function page(array $filters): array
+    public static function page(array $filters, ?array $known = null): array
     {
-        $query = self::query($filters);
+        $query = self::query($filters, $known);
         $count = $query->count();
         // The game id makes the order total, so paging never shows one replay twice or skips one.
         $rows = $query->orderByDesc('r.started_at')->orderBy('r.game_id')->forPage($filters['page'], self::PAGE_SIZE)
@@ -241,9 +242,10 @@ final class ReplayList
      * lists them.
      *
      * @param  array<string, string|int|null>  $filters
+     * @param  array<string, array<string, array{key: string, name: string, game: string}>>|null  $known  the chosen game's {@see RecordedFactions::of()}, when the caller has read it
      * @return array{games: list<string>, maps: list<string>, servers: array<string, string>, factions: array<string, string>, versions: list<string>}
      */
-    public static function options(array $filters = []): array
+    public static function options(array $filters = [], ?array $known = null): array
     {
         $held = function (string $column): array {
             $values = DB::table('replay')->where('state', 'listed')->distinct()->pluck($column)->filter()->all();
@@ -257,7 +259,7 @@ final class ReplayList
             'games' => $held('game'),
             'maps' => $held('map'),
             'servers' => self::servers($filters['server'] ?? null),
-            'factions' => $game === null ? [] : self::factions($game),
+            'factions' => $game === null ? [] : self::factions($game, $known ?? RecordedFactions::of([$game])),
             'versions' => $game === null ? [] : self::versions($game),
         ];
     }
@@ -290,16 +292,16 @@ final class ReplayList
      * places in a catalogue faction is offered as that faction's key, shown by
      * its name, and one it cannot place as recorded. A random side is no faction.
      *
+     * @param  array<string, array<string, array{key: string, name: string, game: string}>>  $known  from {@see RecordedFactions::of()}
      * @return array<string, string>
      */
-    private static function factions(string $game): array
+    private static function factions(string $game, array $known): array
     {
         $keys = DB::table('replay_player as p')->join('replay as r', 'r.game_id', '=', 'p.game_id')
             ->where('r.state', 'listed')->where('r.game', $game)->where('p.kind', 'player')->whereNotNull('p.faction')
             ->distinct()->pluck('p.faction')->filter(fn ($key) => ! Factions::isRandomFaction(['key' => $key, 'name' => $key]))
             ->map(fn ($key) => (string) $key)->values()->all();
         // A start unit is offered as the faction it starts (#867), so Legion and `legcom` are one choice.
-        $known = RecordedFactions::of([$game]);
         $names = self::unitNames([(object) ['game' => $game]], $keys)[$game] ?? [];
         $factions = [];
         foreach ($keys as $key) {
@@ -313,33 +315,34 @@ final class ReplayList
 
     /**
      * The faction filter's choice as {@see Factions()} offers it: the faction's
-     * name when the hub places the value, else the value. Null when the game
+     * key when the hub places the value, else the value. Null when the game
      * has no replay of it, which is how a faction left over from another game
      * is dropped.
      *
      * @param  array<string, string>  $offered  from {@see options()}
+     * @param  array<string, array<string, array{key: string, name: string, game: string}>>  $known  from {@see RecordedFactions::of()}
      */
-    public static function offeredFaction(string $game, ?string $faction, array $offered): ?string
+    public static function offeredFaction(string $game, ?string $faction, array $offered, array $known): ?string
     {
         if ($faction === null) {
             return null;
         }
-        $faction = RecordedFactions::place(RecordedFactions::of([$game]), $game, $faction)['key'] ?? $faction;
+        $faction = RecordedFactions::place($known, $game, $faction)['key'] ?? $faction;
 
         return isset($offered[$faction]) ? $faction : null;
     }
 
     /**
-     * The recorded values, in lower case, that count as the filter's faction.
-     * Without a game nothing says which catalogue to place a value in, so only
-     * the value itself counts.
+     * The recorded values, in lower case, that count as the filter's faction
+     * in the chosen game.
      *
+     * @param  array<string, array<string, array{key: string, name: string, game: string}>>  $of  from {@see RecordedFactions::of()}
      * @return non-empty-list<string>
      */
-    private static function spellings(?string $game, string $faction): array
+    private static function spellings(string $game, string $faction, array $of): array
     {
         $value = mb_strtolower(trim($faction));
-        $known = $game === null ? [] : RecordedFactions::of([$game])[$game] ?? [];
+        $known = $of[$game] ?? [];
         $placed = $known[$value] ?? null;
         if ($placed === null) {
             return [$value];
@@ -445,7 +448,7 @@ final class ReplayList
     }
 
     /** @param array<string, string|int|null> $filters */
-    private static function query(array $filters): Builder
+    private static function query(array $filters, ?array $known = null): Builder
     {
         $query = DB::table('replay as r')->where('r.state', 'listed');
         foreach (['game', 'map'] as $column) {
@@ -471,9 +474,14 @@ final class ReplayList
         // Any human player. A seat's AI and spectators are not players.
         if ($filters['faction'] !== null) {
             // Every spelling of the faction the game's players recorded, such as Legion and `legcom` (#867).
-            $spellings = self::spellings($filters['game'], $filters['faction']);
+            $spellings = $filters['game'] === null ? null : self::spellings($filters['game'], $filters['faction'], $known ?? RecordedFactions::of([$filters['game']]));
             $query->whereExists(fn (Builder $q) => $q->from('replay_player as f')->whereColumn('f.game_id', 'r.game_id')
-                ->where('f.kind', 'player')->whereRaw('lower(f.faction) in ('.implode(', ', array_fill(0, count($spellings), '?')).')', $spellings));
+                ->where('f.kind', 'player')->when(
+                    $spellings === null,
+                    // Without a game nothing says which catalogue to place a value in, so only that exact value counts.
+                    fn (Builder $w) => $w->where('f.faction', $filters['faction']),
+                    fn (Builder $w) => $w->whereRaw('lower(f.faction) in ('.implode(', ', array_fill(0, count($spellings), '?')).')', $spellings),
+                ));
         }
         if ($filters['version'] !== null) {
             $query->where('r.game_version', $filters['version']);
