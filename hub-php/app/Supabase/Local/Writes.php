@@ -100,12 +100,6 @@ final class Writes
             unset($stored['id']);
             $id = DB::table($table)->insertGetId($stored);
         }
-        if ($table === 'map') {
-            MapShadow::pushMaps([(string) $id]);
-        }
-        if ($table === 'map_source_conflict') {
-            MapShadow::pushConflicts([(int) $id]);
-        }
 
         return $id;
     }
@@ -196,9 +190,6 @@ final class Writes
             foreach ($targets as $target) {
                 AssetTriggers::after($caller, $target, array_merge($target, $changes));
             }
-        }
-        if ($table === 'map') {
-            MapShadow::pushMaps(array_map('strval', $ids), array_keys($changes));
         }
 
         return $ids;
