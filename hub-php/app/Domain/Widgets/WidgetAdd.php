@@ -22,6 +22,8 @@ final class WidgetAdd
     /** As long as a map download address may be. */
     public const MAX_URL = 512;
 
+    public const NOT_HTTPS = 'The address must start with https://. Use the https:// version of the address.';
+
     public function __construct(private readonly WidgetSource $source) {}
 
     /**
@@ -42,7 +44,7 @@ final class WidgetAdd
             return self::tooLong();
         }
         if (! WidgetFile::isHttps($url)) {
-            return self::refuse('not_https', 'The address must start with https://.');
+            return self::refuse('not_https', self::NOT_HTTPS);
         }
         $url = WidgetAddress::page($url)['address'] ?? $url;
         $taken = self::taken($url);

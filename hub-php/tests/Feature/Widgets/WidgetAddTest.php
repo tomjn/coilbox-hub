@@ -5,6 +5,7 @@ namespace Tests\Feature\Widgets;
 use App\Domain\Container\Container;
 use App\Domain\Links\Network;
 use App\Domain\Links\Reply;
+use App\Domain\Widgets\WidgetAdd;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
@@ -164,7 +165,7 @@ class WidgetAddTest extends ModerationTestCase
     public function test_an_address_that_is_not_https_is_refused_without_fetching(): void
     {
         $this->submit(['source_url' => 'http://widgets.example/unit_stats.lua'])->assertStatus(422)
-            ->assertExactJson(['error' => 'The address must start with https://.', 'reason' => 'not_https']);
+            ->assertExactJson(['error' => WidgetAdd::NOT_HTTPS, 'reason' => 'not_https']);
         $this->assertSame([], $this->network->connections);
         $this->assertSame(0, DB::table('widget')->count());
     }
@@ -195,7 +196,7 @@ class WidgetAddTest extends ModerationTestCase
         $this->serve(self::SOURCE, '', ['location' => 'https://inside.example/w.lua'], 302);
 
         $this->submit()->assertStatus(422)->assertJsonPath('reason', 'private_address')
-            ->assertJsonPath('error', 'The address redirects to https://inside.example/w.lua, which points at a private, loopback or link local network address.');
+            ->assertJsonPath('error', 'The address redirects to https://inside.example/w.lua, which is on a private or local network. The hub cannot read those. Host the file somewhere public, such as a gist or a GitHub repository.');
         $this->assertSame([self::PUBLIC_IP], $this->network->connectedIps());
     }
 
@@ -220,7 +221,7 @@ class WidgetAddTest extends ModerationTestCase
     {
         $this->serve(self::SOURCE, self::widgetFile(extra: str_repeat('-', Container::MAX_CONTAINER_BYTES)));
 
-        $this->submit()->assertStatus(422)->assertJsonPath('reason', 'too_large')->assertJsonPath('error', 'The file is larger than 512 KiB.');
+        $this->submit()->assertStatus(422)->assertJsonPath('reason', 'too_large')->assertJsonPath('error', 'The file is larger than 512 KiB. Make it smaller and try again.');
     }
 
     public function test_a_file_at_the_ceiling_is_accepted(): void
@@ -235,7 +236,7 @@ class WidgetAddTest extends ModerationTestCase
     {
         $this->serve(self::SOURCE, self::widgetFile(extra: "\xff\xfe\0"));
 
-        $this->submit()->assertStatus(422)->assertJsonPath('reason', 'not_a_widget')->assertJsonPath('error', 'The file is not UTF-8 text.');
+        $this->submit()->assertStatus(422)->assertJsonPath('reason', 'not_a_widget')->assertJsonPath('error', 'The file is not UTF-8 text. Save it as UTF-8 text and try again.');
     }
 
     public function test_a_file_with_no_get_info_is_refused(): void
@@ -257,7 +258,7 @@ class WidgetAddTest extends ModerationTestCase
         $this->serve(self::SOURCE, self::widgetFile('https://elsewhere.example/unit_stats.lua'));
 
         $this->submit()->assertStatus(422)->assertJsonPath('reason', 'header_mismatch')
-            ->assertJsonPath('error', "The file's @updateURL line names https://elsewhere.example/unit_stats.lua, not this address.");
+            ->assertJsonPath('error', "The file's @updateURL line names https://elsewhere.example/unit_stats.lua, but you gave a different address. Make the line and the address the same.");
         $this->assertSame(0, DB::table('widget')->count());
     }
 
@@ -293,11 +294,95 @@ class WidgetAddTest extends ModerationTestCase
         $this->assertSame([], $this->network->connections);
     }
 
+    /** @return array<string, array{int, string}> */
+    public static function statusAdvice(): array
+    {
+        return [
+            'not found' => [404, 'Nothing was found at that address. Check it opens in your browser and that the gist or repository is public.'],
+            'gone' => [410, 'Nothing was found at that address. Check it opens in your browser and that the gist or repository is public.'],
+            'unauthorised' => [401, 'The address would not let the hub read it. Check the gist or repository is public and the file does not need a sign in.'],
+            'forbidden' => [403, 'The address would not let the hub read it. Check the gist or repository is public and the file does not need a sign in.'],
+            'too many requests' => [429, 'The site asked the hub to slow down. Try again in a few minutes.'],
+            'server error' => [503, 'The site that holds the file had an error (HTTP 503). Try again later, and check the file opens in your browser.'],
+            'another status' => [418, 'The address answered HTTP 418, not the file. Check it opens in your browser and shows the widget file.'],
+        ];
+    }
+
+    #[DataProvider('statusAdvice')]
+    public function test_an_error_status_says_what_to_check(int $status, string $advice): void
+    {
+        $this->serve(self::SOURCE, 'nope', [], $status);
+
+        $this->submit()->assertStatus(422)->assertExactJson(['error' => $advice, 'reason' => 'unreachable']);
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function reasonCodes(): array
+    {
+        return [
+            'not_https' => ['not_https', 'redirect to http'],
+            'private_address' => ['private_address', 'redirect to private'],
+            'bad_address' => ['bad_address', 'another port'],
+            'unreachable by status' => ['unreachable', 'status'],
+            'unreachable by no connection' => ['unreachable', 'no answer'],
+            'unreachable by redirects' => ['unreachable', 'redirect loop'],
+            'too_large' => ['too_large', 'large'],
+            'not_a_widget for a web page' => ['not_a_widget', 'web page'],
+            'not_a_widget for no GetInfo' => ['not_a_widget', 'no GetInfo'],
+            'no_header' => ['no_header', 'no header'],
+            'header_mismatch' => ['header_mismatch', 'mismatch'],
+        ];
+    }
+
+    /** The wording changed in #777. The codes Coilbox acts on did not. */
+    #[DataProvider('reasonCodes')]
+    public function test_each_refusal_keeps_its_reason_code(string $reason, string $case): void
+    {
+        $url = self::SOURCE;
+        switch ($case) {
+            case 'redirect to http':
+                $this->serve($url, '', ['location' => 'http://widgets.example/w.lua'], 301);
+                break;
+            case 'redirect to private':
+                $this->serve($url, '', ['location' => 'https://inside.example/w.lua'], 302);
+                break;
+            case 'another port':
+                $url = 'https://widgets.example:8443/w.lua';
+                break;
+            case 'status':
+                $this->serve($url, '', [], 500);
+                break;
+            case 'no answer':
+                break;
+            case 'redirect loop':
+                $this->serve($url, '', ['location' => $url], 302);
+                break;
+            case 'large':
+                $this->serve($url, self::widgetFile(extra: str_repeat('-', Container::MAX_CONTAINER_BYTES)));
+                break;
+            case 'web page':
+                $this->serve($url, '<html></html>');
+                break;
+            case 'no GetInfo':
+                $this->serve($url, '-- @updateURL '.$url."\nreturn {}\n");
+                break;
+            case 'no header':
+                $this->serve($url, "function widget:GetInfo() end\n");
+                break;
+            case 'mismatch':
+                $this->serve($url, self::widgetFile('https://elsewhere.example/other.lua'));
+                break;
+        }
+
+        $response = $this->submit(['source_url' => $url])->assertStatus(422)->assertJsonPath('reason', $reason);
+        $this->assertNotEmpty($response->json('error'));
+    }
+
     public function test_an_error_status_is_refused(): void
     {
         $this->serve(self::SOURCE, 'gone', [], 404);
 
-        $this->submit()->assertStatus(422)->assertJsonPath('reason', 'unreachable')->assertJsonPath('error', 'The address answered HTTP 404.');
+        $this->submit()->assertStatus(422)->assertJsonPath('reason', 'unreachable')->assertJsonPath('error', 'Nothing was found at that address. Check it opens in your browser and that the gist or repository is public.');
     }
 
     public function test_the_form_needs_sign_in(): void
@@ -373,7 +458,7 @@ class WidgetAddTest extends ModerationTestCase
     {
         $this->signedIn()->post('/widgets/new', ['source_url' => 'http://widgets.example/unit_stats.lua', 'games' => ['byar']])
             ->assertRedirect('/widgets/new');
-        $this->get('/widgets/new')->assertOk()->assertSee('The address must start with https://.')
+        $this->get('/widgets/new')->assertOk()->assertSee(WidgetAdd::NOT_HTTPS)
             ->assertSee('value="http://widgets.example/unit_stats.lua"', false)
             ->assertSee('aria-describedby="source-url-hint source-url-error"', false)
             ->assertSee('aria-invalid="true"', false);
@@ -437,7 +522,7 @@ class WidgetAddTest extends ModerationTestCase
         $this->serveGist(self::widgetFile($raw));
 
         $this->submit(['source_url' => self::GIST_PAGE])->assertStatus(422)->assertExactJson([
-            'error' => 'The file\'s @updateURL line names '.$raw.', not this address.',
+            'error' => 'The file\'s @updateURL line names '.$raw.', but you gave a different address. Make the line and the address the same.',
             'reason' => 'header_mismatch',
         ]);
         $this->assertSame(0, DB::table('widget')->where('source_url', self::GIST_PAGE)->count());
@@ -476,7 +561,7 @@ class WidgetAddTest extends ModerationTestCase
         $this->serve(self::GIST_PAGE.'/raw', '', ['location' => 'https://inside.example/w.lua'], 301);
 
         $this->submit(['source_url' => self::GIST_PAGE])->assertStatus(422)->assertJsonPath('reason', 'private_address')
-            ->assertJsonPath('error', 'The address redirects to https://inside.example/w.lua, which points at a private, loopback or link local network address.');
+            ->assertJsonPath('error', 'The address redirects to https://inside.example/w.lua, which is on a private or local network. The hub cannot read those. Host the file somewhere public, such as a gist or a GitHub repository.');
         $this->assertCount(1, $this->network->connections);
     }
 
@@ -484,7 +569,7 @@ class WidgetAddTest extends ModerationTestCase
     {
         $this->serve(self::GIST_PAGE.'/raw', '', [], 404);
 
-        $this->submit(['source_url' => self::GIST_PAGE])->assertStatus(422)->assertExactJson(['error' => 'The address answered HTTP 404.', 'reason' => 'unreachable']);
+        $this->submit(['source_url' => self::GIST_PAGE])->assertStatus(422)->assertExactJson(['error' => 'Nothing was found at that address. Check it opens in your browser and that the gist or repository is public.', 'reason' => 'unreachable']);
     }
 
     /** @return array<string, array{string}> */
@@ -509,7 +594,7 @@ class WidgetAddTest extends ModerationTestCase
         $this->serveFilePage(self::widgetFile(self::FILE_RAW));
 
         $this->submit(['source_url' => self::FILE_PAGE])->assertStatus(422)->assertExactJson([
-            'error' => 'The file\'s @updateURL line names '.self::FILE_RAW.', not this address.',
+            'error' => 'The file\'s @updateURL line names '.self::FILE_RAW.', but you gave a different address. Make the line and the address the same.',
             'reason' => 'header_mismatch',
         ]);
     }
@@ -532,7 +617,7 @@ class WidgetAddTest extends ModerationTestCase
         $this->serve('https://github.com/', $body, $headers);
 
         $this->submit(['source_url' => 'https://github.com/'])->assertStatus(422)->assertExactJson([
-            'error' => 'That address is a web page, not the widget file. Give the raw address of the widget file, a gist\'s own address or a GitHub file page.',
+            'error' => 'That address is a web page, not the widget file. Use the address of the raw file, a gist\'s own address or a GitHub file page.',
             'reason' => 'not_a_widget',
         ]);
     }
