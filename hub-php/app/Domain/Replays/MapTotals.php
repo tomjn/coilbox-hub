@@ -233,15 +233,18 @@ final class MapTotals
         }
         // A start unit counts under the faction it starts (#867), read once for every game on the map.
         $known = RecordedFactions::of(array_map(strval(...), array_keys($games)));
+        $named = [];
         foreach ($games as $game => &$sum) {
-            GameTotals::placeFactions($sum, $known, (string) $game, fn () => $each[$game]);
+            $named[$game] = GameTotals::placeFactions($sum, $known, (string) $game, fn () => $each[$game]);
         }
         unset($sum);
         uksort($games, fn ($a, $b) => [$games[$b]['from']['factions'][0], (string) $a] <=> [$games[$a]['from']['factions'][0], (string) $b]);
 
+        // What a replay recorded, for a faction the catalogue could not place.
+        $recorded = fn (string $id) => str_starts_with($id, 'r:') ? substr($id, 2) : '';
         $keys = [];
         foreach ($games as $sum) {
-            $keys = [...$keys, ...array_map(strval(...), array_keys($sum['factions'] ?? []))];
+            $keys = [...$keys, ...array_map(fn ($id) => $recorded((string) $id), array_keys($sum['factions'] ?? []))];
         }
         // A faction that is a unit name reads better by the name its game shows for it.
         $names = ReplayList::unitNames(array_map(fn ($game) => (object) ['game' => (string) $game], array_keys($games)), array_values(array_unique($keys)));
@@ -251,7 +254,7 @@ final class MapTotals
             $factions[] = [
                 'game' => (string) $game,
                 'from' => $sum['from']['factions'][0],
-                'rows' => GameTotals::factions($sum, fn (string $key) => $names[$game][$key] ?? $key),
+                'rows' => GameTotals::factions($sum, fn (string $id) => $named[$game][$id] ?? $names[$game][$recorded($id)] ?? $recorded($id)),
                 'unknown' => GameTotals::unknown($sum),
             ];
         }

@@ -79,13 +79,34 @@ class RecordedFactionsTest extends TestCase
         $this->assertSame(['corcom' => null, 'legcom' => null], self::keys(['corcom'], ['legcom']));
     }
 
-    public function test_hidden_games_count_for_nothing_and_games_sharing_a_name_must_agree(): void
+    public function test_hidden_games_count_for_nothing_and_a_value_two_games_of_one_name_place_is_not_placed(): void
     {
         $this->bar();
-        $this->bar('aaaaaaaa-0000-4000-8000-000000000002', 'hidden', ['hidden_at' => self::NOW]);
+        $this->game('aaaaaaaa-0000-4000-8000-000000000002', 'hidden', ['scavcom'], ['scavengers' => 'Scavengers'], ['scavcom' => 'scavengers'], ['hidden_at' => self::NOW]);
         $this->game('aaaaaaaa-0000-4000-8000-000000000003', 'other', ['legcom'], ['cortex' => 'Cortex'], ['legcom' => 'cortex']);
 
-        $this->assertSame(['armcom' => 'armada', 'legcom' => null, 'Legion' => 'legion'], self::keys(['armcom'], ['legcom'], ['Legion']));
+        // Both games have a Cortex with the key `cortex`, which is still two factions.
+        $this->assertSame(
+            ['armcom' => 'armada', 'legcom' => null, 'Legion' => 'legion', 'Cortex' => null, 'Scavengers' => null, 'scavcom' => null],
+            self::keys(['armcom'], ['legcom'], ['Legion'], ['Cortex'], ['Scavengers'], ['scavcom']),
+        );
         $this->assertSame('BYAR', RecordedFactions::place(RecordedFactions::of(['Beyond All Reason']), 'Beyond All Reason', 'armcom')['game']);
+    }
+
+    public function test_side_data_and_unit_names_may_differ_in_case(): void
+    {
+        $this->game('aaaaaaaa-0000-4000-8000-000000000001', 'BYAR', ['armcom', 'CORCOM', 'legcom'],
+            ['armada' => 'Armada', 'cortex' => 'Cortex', 'legion' => 'Legion'], ['ArmCom' => 'armada', 'corcom' => 'cortex']);
+
+        $this->assertSame(['armcom' => 'armada', 'CorCom' => 'cortex', 'legcom' => 'legion'], self::keys(['armcom'], ['CorCom'], ['legcom']));
+    }
+
+    public function test_a_faction_named_like_a_missing_start_unit_keeps_its_own_name(): void
+    {
+        // Cortex's start unit is called "cortex" and is missing, and so is all of Legion.
+        $this->game('aaaaaaaa-0000-4000-8000-000000000001', 'BYAR', ['armcom', 'cortex'],
+            ['armada' => 'Armada', 'cortex' => 'Cortex', 'legion' => 'Legion'], ['armcom' => 'armada']);
+
+        $this->assertSame(['cortex' => 'cortex', 'Legion' => 'legion'], self::keys(['cortex'], ['Legion']));
     }
 }

@@ -287,8 +287,8 @@ final class ReplayList
     /**
      * What players of the game's listed replays played, as the faction a
      * filter takes and the name to show for it, by name. A value the hub
-     * places in a catalogue faction is offered as that faction's name, and one
-     * it cannot place as recorded. A random side is no faction.
+     * places in a catalogue faction is offered as that faction's key, shown by
+     * its name, and one it cannot place as recorded. A random side is no faction.
      *
      * @return array<string, string>
      */
@@ -303,8 +303,8 @@ final class ReplayList
         $names = self::unitNames([(object) ['game' => $game]], $keys)[$game] ?? [];
         $factions = [];
         foreach ($keys as $key) {
-            $placed = RecordedFactions::place($known, $game, $key)['name'] ?? null;
-            $factions[$placed ?? $key] = $placed ?? $names[$key] ?? $key;
+            $placed = RecordedFactions::place($known, $game, $key);
+            $factions[$placed['key'] ?? $key] = $placed['name'] ?? $names[$key] ?? $key;
         }
         uasort($factions, strnatcasecmp(...));
 
@@ -324,7 +324,7 @@ final class ReplayList
         if ($faction === null) {
             return null;
         }
-        $faction = RecordedFactions::place(RecordedFactions::of([$game]), $game, $faction)['name'] ?? $faction;
+        $faction = RecordedFactions::place(RecordedFactions::of([$game]), $game, $faction)['key'] ?? $faction;
 
         return isset($offered[$faction]) ? $faction : null;
     }

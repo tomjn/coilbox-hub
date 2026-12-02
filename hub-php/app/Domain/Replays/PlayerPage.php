@@ -47,13 +47,14 @@ final class PlayerPage
             if ($m->faction === null || Factions::isRandomFaction(['key' => $m->faction, 'name' => $m->faction])) {
                 $unknown++;
             } else {
-                $name = RecordedFactions::place($known, (string) $m->game, $m->faction)['name'] ?? (string) $m->faction;
-                self::tally($factions, json_encode([$m->game, $name]), ['name' => $name, 'game' => (string) $m->game], $m);
+                $placed = RecordedFactions::place($known, (string) $m->game, $m->faction);
+                // Two factions of one name stay apart, and a value that is not placed keeps its own row.
+                self::tally($factions, json_encode([$m->game, $placed === null ? 'r:'.$m->faction : 'f:'.$placed['key']]), ['name' => $placed['name'] ?? (string) $m->faction, 'game' => (string) $m->game, 'recorded' => $placed === null], $m);
             }
         }
         // A faction that is a unit name reads better by the name the game shows for it.
-        $units = ReplayList::unitNames($matches->all(), array_values(array_unique(array_column($factions, 'name'))));
-        $factions = array_map(fn (array $f) => ['name' => $units[$f['game']][$f['name']] ?? $f['name']] + $f, $factions);
+        $units = ReplayList::unitNames($matches->all(), array_values(array_unique(array_column(array_filter($factions, fn (array $f) => $f['recorded']), 'name'))));
+        $factions = array_map(fn (array $f) => ['name' => $f['recorded'] ? $units[$f['game']][$f['name']] ?? $f['name'] : $f['name']] + $f, $factions);
 
         $maps = $matches->filter(fn ($m) => (string) $m->map !== '')->groupBy('map')
             ->sortBy(fn (Collection $on, $name) => [-$on->count(), (string) $name]);

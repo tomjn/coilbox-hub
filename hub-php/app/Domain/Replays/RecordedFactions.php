@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
  *
  * A recorded value is placed by, in order:
  *
- * 1. a faction's key or name, ignoring case
+ * 1. a faction's key, or a name no other faction of the game has, ignoring case
  * 2. one of the game's start units that the catalogue puts in a faction
  * 3. the one start unit missing from the catalogue, when exactly one faction
  *    has no start unit placed in it. The game's side data gives each faction
@@ -25,8 +25,8 @@ use Illuminate\Support\Facades\DB;
  * is not placed, and callers show it as recorded.
  *
  * `replay.game` is the game's display name, so the lookup is by display name.
- * Where two games share one, a value they place in different factions is not
- * placed.
+ * A faction key is only unique within its game, so where two games share a
+ * display name, a value both of them place is not placed.
  */
 final class RecordedFactions
 {
@@ -123,15 +123,13 @@ final class RecordedFactions
             ->reject(fn ($f) => Factions::isRandomFaction(['key' => (string) $f->key, 'name' => (string) $f->name]))
             ->groupBy('game_id');
         $starts = [];
-        $spelt = [];
         foreach ($rows as $row) {
-            $named = array_map(trim(...), array_filter(json_decode((string) $row->start_units, true) ?? [], 'is_string'));
-            $spelt = [...$spelt, ...$named];
+            $named = array_filter(json_decode((string) $row->start_units, true) ?? [], 'is_string');
             // Side data and unit names need not agree on case.
-            $starts[$row->id] = array_values(array_unique(array_map(mb_strtolower(...), $named)));
+            $starts[$row->id] = array_values(array_unique(array_map(fn ($s) => mb_strtolower(trim($s)), $named)));
         }
         $units = DB::table('game_unit')->whereIn('game_id', $ids)->whereNull('removed_at')
-            ->whereIn('unit_name', array_values(array_unique([...$spelt, ...array_merge([], ...array_values($starts))])))
+            ->whereIn(DB::raw('LOWER(unit_name)'), array_values(array_unique(array_merge([], ...array_values($starts)))))
             ->get(['game_id', 'unit_name', 'faction_key'])->groupBy('game_id');
 
         $out = [];
@@ -141,24 +139,29 @@ final class RecordedFactions
             foreach ($factions[$row->id] ?? [] as $f) {
                 $byKey[$f->key] = ['key' => (string) $f->key, 'name' => (string) $f->name, 'game' => (string) $row->shortname];
             }
-            $placed = [];
+            // A key places its own faction. A name places one only when no other faction has it.
+            $named = [];
+            foreach ($byKey as $faction) {
+                $named[mb_strtolower($faction['name'])][] = $faction;
+            }
+            $placed = array_map(fn ($fs) => $fs[0], array_filter($named, fn ($fs) => count($fs) === 1));
             foreach ($byKey as $faction) {
                 $placed[mb_strtolower($faction['key'])] = $faction;
-                $placed[mb_strtolower($faction['name'])] = $faction;
             }
             $held = [];
             foreach ($units[$row->id] ?? [] as $unit) {
                 $name = mb_strtolower((string) $unit->unit_name);
                 $held[$name] = true;
+                // A faction's own key or name comes first.
                 if (in_array($name, $starts[$row->id], true) && isset($byKey[$unit->faction_key])) {
-                    $placed[$name] = $byKey[$unit->faction_key];
+                    $placed[$name] ??= $byKey[$unit->faction_key];
                 }
             }
             $missing = array_values(array_filter($starts[$row->id], fn ($s) => ! isset($held[$s])));
             $reached = array_flip(array_map(fn ($s) => $placed[$s]['key'] ?? '', $starts[$row->id]));
             $unreached = array_values(array_filter($byKey, fn ($f) => ! isset($reached[$f['key']])));
             if (count($missing) === 1 && count($unreached) === 1) {
-                $placed[$missing[0]] = $unreached[0];
+                $placed[$missing[0]] ??= $unreached[0];
             }
 
             $game = (string) $row->display_name;
@@ -166,7 +169,7 @@ final class RecordedFactions
                 $before = $out[$game][$value] ?? null;
                 if ($before === null && ! isset($clash[$game][$value])) {
                     $out[$game][$value] = $faction;
-                } elseif ($before !== null && $before['key'] !== $faction['key']) {
+                } elseif ($before !== null && [$before['game'], $before['key']] !== [$faction['game'], $faction['key']]) {
                     unset($out[$game][$value]);
                     $clash[$game][$value] = true;
                 }
