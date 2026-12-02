@@ -106,7 +106,7 @@ class PagesTest extends ModerationTestCase
         $this->supabase(['PATCH /rest/v1/item' => self::reply([]), 'PATCH /rest/v1/report' => self::reply([['id' => 1, 'reporter_id' => self::MODERATOR]])]);
 
         $this->signedIn()->post('/moderation/reports', ['report_id' => ['1'], 'item_id' => self::ITEM, 'title' => 'Turtle preset', 'withdraw' => 'true'])
-            ->assertSessionHas('reportsState', ['ok' => true, 'message' => 'Withdrew Turtle preset and closed 1 report.', 'undoWithdraw' => self::ITEM]);
+            ->assertSessionHas('reportsState', ['ok' => true, 'message' => 'Withdrew Turtle preset and closed 1 report.', 'undoWithdraw' => self::ITEM, 'undoTitle' => 'Turtle preset']);
     }
 
     public function test_a_report_that_could_not_be_closed_says_so(): void

@@ -39,6 +39,7 @@
                 <form method="post" action="/moderation/items/restore">
                     @csrf
                     <input type="hidden" name="item_id" value="{{ $state['undoWithdraw'] }}">
+                    <input type="hidden" name="title" value="{{ $state['undoTitle'] ?? '' }}">
                     <input type="hidden" name="from" value="queue">
                     <button type="submit" class="{{ Ui::button('ghost', 'sm') }}">Undo</button>
                 </form>
@@ -136,7 +137,7 @@
                                 </form>
                             @elseif ($group['target'] === 'item' && $item && ! $withdrawn)
                                 <x-moderation.confirm label="Withdraw it" :name="$title">
-                                    <p>It leaves the gallery and every list it is on, and its author loses the points for it. You can undo this straight after, or put it back later from its withdrawn page.</p>
+                                    <p>It leaves the gallery and every list it is on, and its author loses the points for it. You can undo this straight after, or put it back later from the item's page.</p>
                                     <form method="post" action="/moderation/reports">
                                         @csrf
                                         @foreach ($ids as $id)<input type="hidden" name="report_id[]" value="{{ $id }}">@endforeach

@@ -132,7 +132,7 @@ class ReportsController extends ModerationController
         return redirect('/moderation')->with('reportsState', match (true) {
             $withdraw && $handled === [] => ['ok' => true, 'message' => "Withdrew {$what}. Its reports had already been decided."],
             // A moderator's withdrawal can be put back while its reports are what mark it as theirs.
-            $withdraw => ['ok' => true, 'message' => "Withdrew {$what} and closed {$closed}.", 'undoWithdraw' => $itemId],
+            $withdraw => ['ok' => true, 'message' => "Withdrew {$what} and closed {$closed}.", 'undoWithdraw' => $itemId, 'undoTitle' => $title],
             $outcome === 'upheld' => ['ok' => true, 'message' => "Upheld {$closed} on {$what}."],
             // A dismissal changed nothing but the reports, so it can be put back.
             default => ['ok' => true, 'message' => "Dismissed {$closed} on {$what}.", 'undo' => array_column($handled, 'id')],
@@ -155,6 +155,8 @@ class ReportsController extends ModerationController
         }
         $itemId = trim((string) $request->input('item_id', ''));
         abort_if($itemId === '', 422);
+        $title = trim((string) $request->input('title', ''));
+        $what = $title === '' ? 'the item' : $title;
         $fromQueue = $request->input('from') === 'queue';
         $done = fn (bool $ok, string $message) => $fromQueue
             ? redirect('/moderation')->with('reportsState', ['ok' => $ok, 'message' => $message])
@@ -170,7 +172,7 @@ class ReportsController extends ModerationController
         }
 
         return match ($result) {
-            'restored' => $done(true, 'Put the item back in the gallery. Its reports are open again.'),
+            'restored' => $done(true, "Put {$what} back in the gallery. Its reports are open again."),
             'author' => $done(false, 'The author withdrew this, so only they can put it back.'),
             'live' => $done(false, 'Nothing changed. The item is not withdrawn, or another moderator got there first.'),
             default => $done(false, 'That item no longer exists.'),

@@ -172,7 +172,8 @@ class RestoreItemTest extends ModerationTestCase
         $this->assertStringContainsString('Withdrew An item and closed 1 report.', $html);
         $this->assertMatchesRegularExpression('#action="/moderation/items/restore".*?value="'.self::ITEM.'".*?>Undo</button>#s', $html);
 
-        $this->restore(['from' => 'queue'])->assertRedirect('/moderation')->assertSessionHas('reportsState', fn (array $s) => $s['ok'] === true);
+        $this->restore(['from' => 'queue', 'title' => 'An item'])->assertRedirect('/moderation')
+            ->assertSessionHas('reportsState', ['ok' => true, 'message' => 'Put An item back in the gallery. Its reports are open again.']);
         $this->assertNull(DB::table('item')->where('id', self::ITEM)->value('deleted_at'));
     }
 }

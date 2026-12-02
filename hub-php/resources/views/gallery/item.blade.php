@@ -104,10 +104,10 @@
                 </form>
             </div>
             @if ($controls['withdrawn'])
-                <div class="flex flex-wrap items-center justify-between gap-3 rounded-md border border-neutral-800 bg-card px-5 py-3 text-sm">
+                <div class="flex flex-wrap items-center justify-between gap-3 rounded-md border border-neutral-800 bg-card px-5 py-3 text-sm sm:flex-nowrap">
                     @if ($controls['restorable'] ?? false)
-                        <span class="min-w-0 text-neutral-400">A moderator withdrew this from a report. Putting it back lists it in the gallery again, gives its author their points and reopens the reports it closed.</span>
-                        <form method="post" action="/moderation/items/restore">
+                        <span class="min-w-0 text-neutral-400">A moderator withdrew this after a report. Putting it back lists it in the gallery again, gives the author their points back and reopens the reports. The people who reported it lose the points they got for it.</span>
+                        <form method="post" action="/moderation/items/restore" class="shrink-0">
                             @csrf
                             <input type="hidden" name="item_id" value="{{ $item['id'] }}">
                             <button type="submit" class="{{ App\Support\Ui::button('ghost', 'md') }}">Put it back</button>
