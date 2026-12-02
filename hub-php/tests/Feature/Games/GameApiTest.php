@@ -95,12 +95,15 @@ class GameApiTest extends TestCase
             'https://sb.test/rest/v1/game_browse*' => Http::response([
                 ['shortname' => 'BA', 'display_name' => null, 'description' => null, 'featured_at' => null, 'downloads' => [], 'faction_count' => 1, 'unit_count' => 2, 'item_count' => 0, 'base_game' => null],
             ]),
-            'https://sb.test/rest/v1/game?*' => Http::response(['message' => 'down'], 500),
+            // The sides read works and names a start unit, so the render reads after it run and fail.
+            'https://sb.test/rest/v1/game?*' => Http::response([['shortname' => 'BA', 'start_units' => ['armcom'], 'game_faction' => [['key' => 'arm', 'name' => 'Arm']]]]),
+            'https://sb.test/rest/v1/game_unit*' => Http::response([['unit_name' => 'armcom', 'full_name' => 'Arm Commander', 'faction_key' => 'arm', 'game' => ['shortname' => 'BA']]]),
             'https://sb.test/rest/v1/asset*' => Http::response(['message' => 'down'], 500),
             'https://sb.test/rest/v1/game_version*' => Http::response([]),
         ]);
 
         $this->getJson('/api/v1/games')->assertOk()->assertJsonPath('games.0.card_renders', []);
+        Http::assertSent(fn ($request) => str_contains($request->url(), '/rest/v1/asset') && str_contains(urldecode($request->url()), 'armcom'));
     }
 
     public function test_a_failed_release_read_leaves_the_field_off_rather_than_claiming_none(): void
