@@ -176,6 +176,43 @@ class MixedGalleryTest extends ModerationTestCase
         $this->assertSame(['A widget card', 'A preset'], $this->titles($this->get('/gallery?kind=preset&kind=widget')->assertOk()));
     }
 
+    /** The labels of the chips in the Kind row. */
+    private function kindChips(string $url = '/gallery'): array
+    {
+        $html = (string) $this->get($url)->assertOk()->getContent();
+        preg_match('~Kind</span>(.*?)</div>~s', $html, $row);
+        preg_match_all('~<a [^>]*>([^<]+)</a>~', $row[1], $m);
+
+        return $m[1];
+    }
+
+    public function test_the_kind_row_has_a_chip_only_for_kinds_with_items(): void
+    {
+        $this->item('A preset', '2026-11-01 10:00:00.000000');
+        $this->item('A challenge', '2026-11-02 10:00:00.000000', ['kind' => 'challenge']);
+        $this->item('Gone', '2026-11-03 10:00:00.000000', ['kind' => 'scenario', 'deleted_at' => '2026-11-04 10:00:00.000000']);
+
+        $this->assertSame(['Presets', 'Challenges'], $this->kindChips());
+    }
+
+    public function test_the_widgets_chip_shows_only_when_a_widget_is_listed(): void
+    {
+        $this->item('A preset', '2026-11-01 10:00:00.000000');
+        $this->widget('Hidden widget', '2026-11-02 10:00:00.000000', [], ['state' => 'removed']);
+        $this->assertSame(['Presets'], $this->kindChips());
+
+        $this->widget('A widget card', '2026-11-03 10:00:00.000000');
+        $this->assertSame(['Presets', 'Widgets'], $this->kindChips());
+    }
+
+    public function test_a_selected_kind_keeps_its_chip_with_no_items_and_the_url_still_accepts_it(): void
+    {
+        $this->item('A preset', '2026-11-01 10:00:00.000000');
+
+        $this->assertSame(['Presets', 'Unit builder modules'], $this->kindChips('/gallery?kind=module'));
+        $this->assertSame(['Presets', 'Widgets'], $this->kindChips('/gallery?kind=widget'));
+    }
+
     public function test_the_game_filter_with_both_kinds_present(): void
     {
         $this->item('BAR preset', '2026-11-01 10:00:00.000000');

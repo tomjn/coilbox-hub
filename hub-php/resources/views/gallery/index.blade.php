@@ -41,12 +41,13 @@
         <nav class="flex flex-col gap-3 border-b border-neutral-900 pb-6">
             <div class="flex flex-wrap items-baseline gap-2">
                 <span class="{{ $rowLabel }}">Kind</span>
-                @foreach (Container::GALLERY_KINDS as $kind)
+                {{-- A kind with no items has no chip unless it is picked, so an old link can still clear it. --}}
+                @foreach ([...Container::GALLERY_KINDS, Widgets::KIND] as $kind)
                     @php $active = in_array($kind, $filters->kind, true); @endphp
-                    <a href="{{ GalleryQuery::filterHref($filters, ['kind' => $active ? [] : [$kind]]) }}" class="{{ $chip($active) }}">{{ Labels::kindPlural($kind) }}</a>
+                    @if ($active || in_array($kind, $facets['kinds'], true))
+                        <a href="{{ GalleryQuery::filterHref($filters, ['kind' => $active ? [] : [$kind]]) }}" class="{{ $chip($active) }}">{{ Labels::kindPlural($kind) }}</a>
+                    @endif
                 @endforeach
-                @php $active = in_array(Widgets::KIND, $filters->kind, true); @endphp
-                <a href="{{ GalleryQuery::filterHref($filters, ['kind' => $active ? [] : [Widgets::KIND]]) }}" class="{{ $chip($active) }}">{{ Labels::kindPlural(Widgets::KIND) }}</a>
             </div>
 
             @if (count($facets['games']) > 1 || $filters->game !== null)

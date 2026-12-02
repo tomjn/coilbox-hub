@@ -223,7 +223,7 @@ final class Listings
     }
 
     /**
-     * The chips above the gallery: every game and map a visible item carries,
+     * The chips above the gallery: every game, map and kind a visible item carries,
      * from `public.item_facet`. Game chips use `game_key`, never an archive name.
      *
      * @return array{games: list<string>, maps: list<string>}
@@ -233,6 +233,9 @@ final class Listings
         $facets = self::itemFacets();
         // Widgets are read fresh: they are few, and nothing invalidates a cache for them yet.
         $facets['games'] = self::distinct([...$facets['games'], ...Widgets::gameKeys()]);
+        if (Widgets::anyListed()) {
+            $facets['kinds'][] = Widgets::KIND;
+        }
 
         return $facets;
     }
@@ -242,7 +245,7 @@ final class Listings
     {
         return HubCache::remember('gallery:facets', [HubCache::ITEMS], HubCache::HOURS, function () {
             if (! Supabase::readable()) {
-                return ['games' => [], 'maps' => []];
+                return ['games' => [], 'maps' => [], 'kinds' => []];
             }
             try {
                 $rows = Supabase::anon()->from('item_facet')->select('facet,value')->order('value')->get();
@@ -265,7 +268,7 @@ final class Listings
             array_values(array_filter($rows, fn ($row) => $row['facet'] === $facet)),
         );
 
-        return ['games' => self::distinct($valuesOf('game')), 'maps' => self::distinct($valuesOf('map'))];
+        return ['games' => self::distinct($valuesOf('game')), 'maps' => self::distinct($valuesOf('map')), 'kinds' => self::distinct($valuesOf('kind'))];
     }
 
     /**
