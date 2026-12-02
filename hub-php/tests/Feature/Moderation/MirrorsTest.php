@@ -247,7 +247,8 @@ class MirrorsTest extends ModerationTestCase
             ->post('/moderation/mirrors/requests/reject', ['public_key' => self::KEY, 'reason' => ' '])
             ->assertSessionHas('mirrorsState.ok', false);
 
-        $this->assertSame('waiting', DB::table('mirror_request')->value('state'));
+        $row = DB::table('mirror_request')->first();
+        $this->assertSame(['waiting', null, null, null], [$row->state, $row->decided_at, $row->decided_by, $row->rejection_reason]);
     }
 
     public function test_the_queue_lists_only_waiting_requests_and_the_form_asks_for_a_reason(): void

@@ -155,7 +155,7 @@ class MirrorRequestPageTest extends ModerationTestCase
             ->assertDontSee('Private reason.');
     }
 
-    public function test_the_requests_page_says_when_there_are_none_and_the_account_page_links_to_it(): void
+    public function test_the_requests_page_says_when_there_are_none(): void
     {
         $this->signedIn()->get('/account/mirror-requests')->assertOk()->assertSee('You have not asked for a mirror yet');
     }

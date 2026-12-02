@@ -135,15 +135,25 @@ final class MirrorRequests
         if ($failed !== null) {
             return self::answer(false, $failed);
         }
-        self::waiting($key)->update(['checked_at' => self::now()]);
 
-        $added = Registry::add($moderator, $request->mirror_id, $request->name, $request->base_url, $request->public_key);
-        if (! $added['ok']) {
-            return $added;
-        }
-        self::waiting($key)->update(['state' => 'approved', 'decided_at' => self::now(), 'decided_by' => $moderatorId]);
+        // The row stays locked until the mirror is added and the request marked, so a
+        // rejection or a new request for the same key waits and then finds it decided.
+        return DB::transaction(function () use ($moderator, $moderatorId, $key, $request) {
+            $locked = self::waiting($key)->lockForUpdate()->first();
+            if ($locked === null || $locked->requested_at !== $request->requested_at) {
+                return self::answer(false, 'not_found');
+            }
 
-        return self::answer(true, 'approved');
+            $added = Registry::add($moderator, $locked->mirror_id, $locked->name, $locked->base_url, $locked->public_key);
+            if (! $added['ok']) {
+                self::waiting($key)->update(['checked_at' => self::now()]);
+
+                return $added;
+            }
+            self::waiting($key)->update(['checked_at' => self::now(), 'state' => 'approved', 'decided_at' => self::now(), 'decided_by' => $moderatorId]);
+
+            return self::answer(true, 'approved');
+        });
     }
 
     /**

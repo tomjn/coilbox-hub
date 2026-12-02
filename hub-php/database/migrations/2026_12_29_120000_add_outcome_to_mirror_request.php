@@ -20,12 +20,15 @@ return new class extends Migration
             $table->char('decided_by', 36)->nullable();
             $table->text('rejection_reason')->nullable();
             $table->index('requested_by');
+            // The moderation queue and its count read the waiting rows, newest first.
+            $table->index(['state', 'requested_at']);
         });
     }
 
     public function down(): void
     {
         Schema::table('mirror_request', function (Blueprint $table) {
+            $table->dropIndex(['state', 'requested_at']);
             $table->dropIndex(['requested_by']);
             $table->dropColumn(['state', 'decided_at', 'decided_by', 'rejection_reason']);
         });
