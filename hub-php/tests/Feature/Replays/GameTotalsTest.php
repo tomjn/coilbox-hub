@@ -9,6 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Tests\Concerns\ChecksReplays;
+use Tests\Concerns\SeedsRecordedFactions;
 use Tests\Feature\Moderation\ModerationTestCase;
 
 /**
@@ -21,6 +22,7 @@ class GameTotalsTest extends ModerationTestCase
 {
     use ChecksReplays;
     use RefreshDatabase;
+    use SeedsRecordedFactions;
 
     private const SECOND = 'ffffffffffffffffffffffffffffffff';
 
@@ -189,27 +191,6 @@ class GameTotalsTest extends ModerationTestCase
         $this->assertSame([], $page['pairs']);
     }
 
-    /**
-     * A catalogue for the SF fixture's game that places `fedcom` in Fed and
-     * holds no `legcom`, as Beyond All Reason's holds none of Legion's units.
-     */
-    private function sides(): void
-    {
-        $this->game(DB::table('replay')->where('game_id', self::SF)->value('game'));
-        $game = 'cccccccc-0000-4000-8000-000000000001';
-        DB::table('game')->where('id', $game)->update(['start_units' => json_encode(['fedcom', 'lozcom', 'dummycom', 'legcom'])]);
-        foreach (['fed' => 'Fed', 'loz' => 'Loz', 'random' => 'Random', 'legion' => 'Legion'] as $key => $name) {
-            DB::table('game_faction')->insert(['game_id' => $game, 'key' => $key, 'name' => $name]);
-        }
-        $now = '2026-10-01 10:00:00.000000';
-        foreach (['fedcom' => 'fed', 'lozcom' => 'loz', 'dummycom' => null] as $unit => $faction) {
-            DB::table('game_unit')->insert([
-                'game_id' => $game, 'unit_name' => $unit, 'full_name' => strtoupper($unit), 'faction_key' => $faction, 'build_options' => '[]', 'stats' => '{}',
-                'facts_digest' => '', 'morph_targets' => '[]', 'last_seen_at' => $now, 'created_at' => $now, 'updated_at' => $now,
-            ]);
-        }
-    }
-
     /** @return array<string, mixed> a replay's fields that give its awards to these teams */
     private static function awards(array $teams): array
     {
@@ -219,7 +200,7 @@ class GameTotalsTest extends ModerationTestCase
     public function test_a_start_unit_counts_under_the_faction_it_starts(): void
     {
         $this->listed();
-        $this->sides();
+        $this->seedRecordedFactions(DB::table('replay')->where('game_id', self::SF)->value('game'));
         $this->another(str_repeat('a', 32), [['legcom', 0, true], ['Legion', 1, false]], self::awards(['fightingUnitsDestroyed' => 0]));
         $this->another(str_repeat('b', 32), [['legcom', 0, true], ['Fed', 1, false]], self::awards(['fightingUnitsDestroyed' => 0, 'sleep' => 1]));
         $this->another(str_repeat('c', 32), [['Legion', 0, false], ['fedcom', 1, true]], self::awards(['fightingUnitsDestroyed' => 1, 'sleep' => 0]));
@@ -248,7 +229,7 @@ class GameTotalsTest extends ModerationTestCase
     public function test_two_factions_of_one_name_are_counted_apart(): void
     {
         $this->listed();
-        $this->sides();
+        $this->seedRecordedFactions(DB::table('replay')->where('game_id', self::SF)->value('game'));
         DB::table('game_faction')->insert(['game_id' => 'cccccccc-0000-4000-8000-000000000001', 'key' => 'fed2', 'name' => 'Fed']);
         $this->another(str_repeat('a', 32), [['fed', 0, true], ['fed2', 1, false]], self::awards(['fightingUnitsDestroyed' => 0]));
         $this->another(str_repeat('b', 32), [['fed2', 0, true], ['Loz', 1, false]], self::awards(['fightingUnitsDestroyed' => 0]));
@@ -265,14 +246,11 @@ class GameTotalsTest extends ModerationTestCase
     public function test_the_factions_are_read_once_for_the_page(): void
     {
         $this->listed();
-        $this->sides();
+        $this->seedRecordedFactions(DB::table('replay')->where('game_id', self::SF)->value('game'));
         $this->another(str_repeat('a', 32), [['legcom', 0, true], ['Legion', 1, false]], self::awards(['fightingUnitsDestroyed' => 0]));
         $this->another(str_repeat('b', 32), [['Loz', 0, true], ['fedcom', 1, false]], self::awards(['fightingUnitsDestroyed' => 1]));
 
-        DB::enableQueryLog();
-        $this->page();
-        $reads = array_filter(DB::getQueryLog(), fn ($q) => preg_match('/[`"]game_faction[`"]/', $q['query']) === 1);
-        $this->assertCount(1, $reads);
+        $this->assertSame(1, $this->factionReads(fn () => $this->page()));
     }
 
     public function test_removing_replays_takes_their_shares_back_out(): void
