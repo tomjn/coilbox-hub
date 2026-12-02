@@ -42,7 +42,7 @@
                     <p class="mb-1 uppercase tracking-wide text-neutral-400">{{ $label($side) }}</p>
                     <ul>
                         @foreach ($side['players'] as $player)
-                            <li class="flex min-w-0 justify-between gap-2 py-px"><span class="min-w-0 truncate text-neutral-100">{{ $player['ai'] ? $player['name'].' (AI)' : $player['name'] }}</span>@if ($player['faction'] !== null)<span class="flex min-w-0 items-center gap-1 text-neutral-400">@if ($player['logo'] !== null)<img src="{{ $player['logo']['url'] }}" alt="{{ $player['logo']['name'] }}" width="16" height="16" loading="lazy" decoding="async" class="size-4 shrink-0 bg-black object-contain"/>@endif<span class="min-w-0 truncate">{{ $player['faction'] }}</span></span>@endif</li>
+                            <li class="flex min-w-0 justify-between gap-2 py-px"><span class="min-w-0 truncate text-neutral-100">{{ $player['ai'] ? $player['name'].' (AI)' : $player['name'] }}</span>@if ($player['logo'] !== null)<img src="{{ $player['logo']['url'] }}" alt="{{ $player['logo']['name'] }}" title="{{ $player['logo']['name'] }}" width="16" height="16" loading="lazy" decoding="async" class="size-4 shrink-0 bg-black object-contain"/>@elseif ($player['faction'] !== null)<span class="min-w-0 truncate text-neutral-400">{{ $player['faction'] }}</span>@endif</li>
                         @endforeach
                     </ul>
                 </div>
