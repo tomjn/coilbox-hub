@@ -506,6 +506,19 @@ class PublisherTest extends TestCase
         ], Publisher::accept($this->moduleCode($pieces)));
     }
 
+    public function test_an_empty_part_id_or_an_empty_shape_does_not_count_as_content(): void
+    {
+        $reason = 'This compound part has nothing in it. Add a lego part, a shape or your own mesh before you share it.';
+        foreach (['"partId": ""', '"shape": {}', '"shape": []', '"shape": ""'] as $field) {
+            $pieces = array_map($this->j(...), [
+                '{"id": "root", "name": "base"}',
+                '{"id": "p1", "name": "piece", "parentId": "root", '.$field.'}',
+            ]);
+
+            $this->assertSame(['ok' => false, 'reason' => $reason], Publisher::accept($this->moduleCode($pieces)), $field);
+        }
+    }
+
     public function test_a_compound_part_of_only_shapes_is_accepted(): void
     {
         $pieces = array_map($this->j(...), [

@@ -244,7 +244,9 @@ final class Container
             }
             $p = self::props($piece);
             $name = is_string($p['name'] ?? null) ? $p['name'] : 'a piece';
-            if (is_string($p['partId'] ?? null) || ! in_array($p['shape'] ?? null, [null, '', []], true)) {
+            $shape = $p['shape'] ?? null;
+            $shapeHasContent = self::isObject($shape) ? self::props($shape) !== [] : ! in_array($shape, [null, ''], true);
+            if ((is_string($p['partId'] ?? null) && $p['partId'] !== '') || $shapeHasContent) {
                 $hasContent = true;
             }
             if (self::isObject($p['lifted'] ?? null)) {
