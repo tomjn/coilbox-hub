@@ -9,6 +9,7 @@ use App\Domain\Gallery\Feed;
 use App\Domain\Gallery\GalleryQuery;
 use App\Domain\Games\Download;
 use App\Domain\Games\GameList;
+use App\Domain\Maps\MapIndex;
 use App\Domain\Maps\MapPackList;
 use App\Domain\Replays\LobbyServerList;
 use App\Domain\Replays\LobbyServerPages;
@@ -26,6 +27,7 @@ class DevelopersController extends Controller
         ['id' => 'games', 'label' => 'List games', 'path' => 'GET /api/v1/games'],
         ['id' => 'map-packs', 'label' => 'List map packs', 'path' => 'GET /api/v1/map-packs'],
         ['id' => 'map-lookup', 'label' => 'Look up maps', 'path' => 'POST /api/v1/maps/lookup'],
+        ['id' => 'maps', 'label' => 'List maps', 'path' => 'GET /api/v1/maps'],
         ['id' => 'lobby-servers', 'label' => 'List lobby servers', 'path' => 'GET /api/v1/lobby-servers'],
         ['id' => 'auth', 'label' => 'Sign in configuration', 'path' => 'GET /api/v1/auth'],
         ['id' => 'profile', 'label' => "Get the signed in account's name", 'path' => 'GET /api/v1/profile'],
@@ -126,6 +128,36 @@ class DevelopersController extends Controller
             ]],
         ];
 
+        // Constructed, not captured, so the page names no real map.
+        $mapsExample = MapIndex::body([
+            'page' => 1,
+            'page_size' => MapIndex::PAGE_SIZE,
+            'total' => 1,
+            'maps' => [[
+                'map_name' => 'Example Map 1.0',
+                'slug' => 'example-map-1-0',
+                'display_name' => 'Example Map',
+                'width_elmos' => 6144,
+                'height_elmos' => 8192,
+                'start_positions' => 8,
+                'water_coverage' => 0.12,
+                'tags' => ['medium', 'windy'],
+                'author_names' => ['Example Author'],
+                'featured_at' => null,
+                'map_version' => '1.0',
+                'archive_filename' => 'example_map_1.0.sd7',
+                'picture' => [
+                    'tier' => 'bucket',
+                    'path' => 'maps/example.webp',
+                    'url' => $origin.'/assets/maps/example.webp',
+                    'width' => 256,
+                    'height' => 340,
+                    'served_variant' => 'minimap',
+                    'substituted' => false,
+                ],
+            ]],
+        ]);
+
         // Constructed, not captured, so the page names no real server.
         $lobbyServersExample = [
             'format' => LobbyServerList::FORMAT,
@@ -221,6 +253,10 @@ class DevelopersController extends Controller
             'itemExample' => self::json(ApiItems::itemBody($first, $origin.'/i/'.self::FIRST_ID)),
             'gamesExample' => self::json($gamesExample),
             'mapPacksExample' => self::json($mapPacksExample),
+            'mapsExample' => self::json($mapsExample),
+            'mapSorts' => implode(', ', MapIndex::SORTS),
+            'mapPageSize' => MapIndex::PAGE_SIZE,
+            'mapMaxPage' => GalleryQuery::maxPage(MapIndex::PAGE_SIZE),
             'lobbyServersExample' => self::json($lobbyServersExample),
             'protocols' => implode(', ', array_keys(LobbyServerPages::PROTOCOLS)),
             'authExample' => self::json($authExample),
@@ -242,6 +278,13 @@ class DevelopersController extends Controller
                 ],
                 'mapPacks' => [
                     ['status' => 503, 'body' => '{"error":"The map packs could not be read just now."}', 'text' => $dbDown],
+                ],
+                'maps' => [
+                    ['status' => 400, 'body' => '{"error":"Unknown query parameter: foo"}', 'text' => 'A parameter name the endpoint does not know.'],
+                    ['status' => 400, 'body' => '{"error":"Unknown sort: oldest"}', 'text' => 'A sort that is not one of the listed values.'],
+                    ['status' => 400, 'body' => '{"error":"page takes one value, not several. Send it once."}', 'text' => "A single value parameter sent more than once. The first word is the parameter's name."],
+                    ['status' => 400, 'body' => '{"error":"page is too large. The highest page is '.GalleryQuery::maxPage(MapIndex::PAGE_SIZE).'."}', 'text' => 'A page number above the highest the endpoint can serve.'],
+                    ['status' => 503, 'body' => '{"error":"The map catalogue could not be read just now."}', 'text' => $dbDown],
                 ],
                 'lobbyServers' => [
                     ['status' => 503, 'body' => '{"error":"The lobby servers could not be read just now."}', 'text' => $dbDown],

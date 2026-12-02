@@ -62,7 +62,7 @@ final class AssetPicturesApi
      * @param  array<string, array<string, mixed>>  $held
      * @return array<string, mixed>|null
      */
-    private static function pictureFor(array $identity, array $held): ?array
+    public static function pictureFor(array $identity, array $held): ?array
     {
         $resolved = AssetResolver::resolveAsset($identity, $held);
         if ($resolved['from'] === 'placeholder') {
