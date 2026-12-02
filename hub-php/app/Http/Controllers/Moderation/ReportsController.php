@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Moderation;
 
 use App\Auth\HubSession;
 use App\Domain\Moderation\Access;
+use App\Domain\Moderation\ItemRestore;
 use App\Domain\Moderation\Meters;
 use App\Domain\Moderation\ReportQueue;
 use App\Domain\Moderation\Waiting;
@@ -130,11 +131,50 @@ class ReportsController extends ModerationController
 
         return redirect('/moderation')->with('reportsState', match (true) {
             $withdraw && $handled === [] => ['ok' => true, 'message' => "Withdrew {$what}. Its reports had already been decided."],
-            $withdraw => ['ok' => true, 'message' => "Withdrew {$what} and closed {$closed}."],
+            // A moderator's withdrawal can be put back while its reports are what mark it as theirs.
+            $withdraw => ['ok' => true, 'message' => "Withdrew {$what} and closed {$closed}.", 'undoWithdraw' => $itemId],
             $outcome === 'upheld' => ['ok' => true, 'message' => "Upheld {$closed} on {$what}."],
             // A dismissal changed nothing but the reports, so it can be put back.
             default => ['ok' => true, 'message' => "Dismissed {$closed} on {$what}.", 'undo' => array_column($handled, 'id')],
         });
+    }
+
+    /**
+     * Put back an item a moderator withdrew (#782), from the queue's undo or
+     * the item's withdrawn page. A non-moderator is refused with a 403, or
+     * sent to enter a code or enrol if that is what stands in the way.
+     */
+    public function restore(Request $request): RedirectResponse
+    {
+        $supabase = Access::moderatorClient();
+        if ($supabase === null) {
+            $access = Access::capabilityAccess('can_moderate');
+            abort_if(! in_array($access, ['verify', 'enrol'], true), 403);
+
+            return Access::refuse('/moderation');
+        }
+        $itemId = trim((string) $request->input('item_id', ''));
+        abort_if($itemId === '', 422);
+        $fromQueue = $request->input('from') === 'queue';
+        $done = fn (bool $ok, string $message) => $fromQueue
+            ? redirect('/moderation')->with('reportsState', ['ok' => $ok, 'message' => $message])
+            : redirect('/item/'.$itemId.($ok ? '' : '/withdrawn'))->with('featureState', ['ok' => $ok, 'message' => $message]);
+
+        try {
+            $result = ItemRestore::restore($supabase, $itemId);
+        } catch (SupabaseException $e) {
+            report($e);
+            HubCache::invalidate([HubCache::item($itemId), HubCache::ITEMS]);
+
+            return $done(false, self::NOT_SAVED);
+        }
+
+        return match ($result) {
+            'restored' => $done(true, 'Put the item back in the gallery. Its reports are open again.'),
+            'author' => $done(false, 'The author withdrew this, so only they can put it back.'),
+            'live' => $done(false, 'Nothing changed. The item is not withdrawn, or another moderator got there first.'),
+            default => $done(false, 'That item no longer exists.'),
+        };
     }
 
     /**

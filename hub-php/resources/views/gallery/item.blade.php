@@ -103,6 +103,20 @@
                     @endif
                 </form>
             </div>
+            @if ($controls['withdrawn'])
+                <div class="flex flex-wrap items-center justify-between gap-3 rounded-md border border-neutral-800 bg-card px-5 py-3 text-sm">
+                    @if ($controls['restorable'] ?? false)
+                        <span class="min-w-0 text-neutral-400">A moderator withdrew this from a report. Putting it back lists it in the gallery again, gives its author their points and reopens the reports it closed.</span>
+                        <form method="post" action="/moderation/items/restore">
+                            @csrf
+                            <input type="hidden" name="item_id" value="{{ $item['id'] }}">
+                            <button type="submit" class="{{ App\Support\Ui::button('ghost', 'md') }}">Put it back</button>
+                        </form>
+                    @else
+                        <span class="min-w-0 text-neutral-400">Only a moderator's withdrawal from a report can be put back here. This one was withdrawn by its author, who can put it back from the edit page.</span>
+                    @endif
+                </div>
+            @endif
         @endif
 
         <dl class="grid grid-cols-2 gap-6 border-t border-neutral-900 pt-6 sm:grid-cols-4">
