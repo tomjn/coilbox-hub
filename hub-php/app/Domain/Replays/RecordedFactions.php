@@ -77,15 +77,13 @@ final class RecordedFactions
             ->reject(fn ($f) => Factions::isRandomFaction(['key' => (string) $f->key, 'name' => (string) $f->name]))
             ->groupBy('game_id');
         $starts = [];
-        $spelt = [];
         foreach ($rows as $row) {
-            $named = array_map(trim(...), array_filter(json_decode((string) $row->start_units, true) ?? [], 'is_string'));
-            $spelt = [...$spelt, ...$named];
+            $named = array_filter(json_decode((string) $row->start_units, true) ?? [], 'is_string');
             // Side data and unit names need not agree on case.
-            $starts[$row->id] = array_values(array_unique(array_map(mb_strtolower(...), $named)));
+            $starts[$row->id] = array_values(array_unique(array_map(fn ($s) => mb_strtolower(trim($s)), $named)));
         }
         $units = DB::table('game_unit')->whereIn('game_id', $ids)->whereNull('removed_at')
-            ->whereIn('unit_name', array_values(array_unique([...$spelt, ...array_merge([], ...array_values($starts))])))
+            ->whereIn(DB::raw('LOWER(unit_name)'), array_values(array_unique(array_merge([], ...array_values($starts)))))
             ->get(['game_id', 'unit_name', 'faction_key'])->groupBy('game_id');
 
         $out = [];
@@ -104,15 +102,16 @@ final class RecordedFactions
             foreach ($units[$row->id] ?? [] as $unit) {
                 $name = mb_strtolower((string) $unit->unit_name);
                 $held[$name] = true;
+                // A faction's own key or name comes first.
                 if (in_array($name, $starts[$row->id], true) && isset($byKey[$unit->faction_key])) {
-                    $placed[$name] = $byKey[$unit->faction_key];
+                    $placed[$name] ??= $byKey[$unit->faction_key];
                 }
             }
             $missing = array_values(array_filter($starts[$row->id], fn ($s) => ! isset($held[$s])));
             $reached = array_flip(array_map(fn ($s) => $placed[$s]['key'] ?? '', $starts[$row->id]));
             $unreached = array_values(array_filter($byKey, fn ($f) => ! isset($reached[$f['key']])));
             if (count($missing) === 1 && count($unreached) === 1) {
-                $placed[$missing[0]] = $unreached[0];
+                $placed[$missing[0]] ??= $unreached[0];
             }
 
             $game = (string) $row->display_name;

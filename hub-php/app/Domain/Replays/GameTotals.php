@@ -245,9 +245,9 @@ final class GameTotals
         if ($merged) {
             $replays = [];
             $shares = DB::table('replay_game_share')->where('game', $game)
-                ->when($version !== null, fn ($q) => $q->where('game_version', $version))->pluck('figures');
-            foreach ($shares as $figures) {
-                $names = array_unique(array_map(fn ($key) => $place((string) $key), array_keys(json_decode((string) $figures, true)['factions'] ?? [])));
+                ->when($version !== null, fn ($q) => $q->where('game_version', $version))->select('figures')->cursor();
+            foreach ($shares as $share) {
+                $names = array_unique(array_map(fn ($key) => $place((string) $key), array_keys(json_decode((string) $share->figures, true)['factions'] ?? [])));
                 foreach ($names as $name) {
                     $replays[$name] = ($replays[$name] ?? 0) + 1;
                 }
