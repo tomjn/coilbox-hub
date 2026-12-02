@@ -223,29 +223,35 @@ final class Listings
     }
 
     /**
-     * The chips above the gallery: every game and map a visible item carries,
+     * The chips above the gallery: every game, map and kind a visible item carries,
      * from `public.item_facet`. Game chips use `game_key`, never an archive name.
      *
-     * @return array{games: list<string>, maps: list<string>}
+     * @return array{games: list<string>, maps: list<string>, kinds: list<string>}
      */
     public static function facets(): array
     {
         $facets = self::itemFacets();
         // Widgets are read fresh: they are few, and nothing invalidates a cache for them yet.
         $facets['games'] = self::distinct([...$facets['games'], ...Widgets::gameKeys()]);
+        if (Widgets::anyListed()) {
+            $facets['kinds'][] = Widgets::KIND;
+        }
 
         return $facets;
     }
 
-    /** @return array{games: list<string>, maps: list<string>} */
+    /** @return array{games: list<string>, maps: list<string>, kinds: list<string>} */
     private static function itemFacets(): array
     {
-        return HubCache::remember('gallery:facets', [HubCache::ITEMS], HubCache::HOURS, function () {
+        // The key carries a version so a cached value from before `kinds` existed is never served.
+        return HubCache::remember('gallery:facets:v2', [HubCache::ITEMS], HubCache::HOURS, function () {
             if (! Supabase::readable()) {
-                return ['games' => [], 'maps' => []];
+                return ['games' => [], 'maps' => [], 'kinds' => []];
             }
             try {
-                $rows = Supabase::anon()->from('item_facet')->select('facet,value')->order('value')->get();
+                // One request holds at most 1000 rows. Ordering by facet first means a long list of maps, the facet
+                // that can grow without limit, is the part cut off, never the kinds or games.
+                $rows = Supabase::anon()->from('item_facet')->select('facet,value')->order('facet')->order('value')->get();
             } catch (SupabaseException) {
                 $rows = null;
             }
@@ -256,7 +262,7 @@ final class Listings
 
     /**
      * @param  list<array{facet: string, value: string|null}>|null  $rows
-     * @return array{games: list<string>, maps: list<string>}
+     * @return array{games: list<string>, maps: list<string>, kinds: list<string>}
      */
     public static function facetsFromRows(?array $rows): array
     {
@@ -265,7 +271,7 @@ final class Listings
             array_values(array_filter($rows, fn ($row) => $row['facet'] === $facet)),
         );
 
-        return ['games' => self::distinct($valuesOf('game')), 'maps' => self::distinct($valuesOf('map'))];
+        return ['games' => self::distinct($valuesOf('game')), 'maps' => self::distinct($valuesOf('map')), 'kinds' => self::distinct($valuesOf('kind'))];
     }
 
     /**
