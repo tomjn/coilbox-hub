@@ -57,6 +57,14 @@ class PagesTest extends TestCase
         $response->assertSee('widgets=1');
     }
 
+    public function test_the_developers_page_documents_the_map_by_slug_route(): void
+    {
+        $this->get('/developers')->assertOk()
+            ->assertSee('id="map-by-slug"', false)
+            ->assertSee('GET /api/v1/maps/by-slug/[slug]')
+            ->assertSee('coilbox-hub-map-by-slug');
+    }
+
     public function test_the_gallery_with_an_unknown_kind_still_renders(): void
     {
         $this->fakeEmpty();
