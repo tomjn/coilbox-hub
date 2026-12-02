@@ -1,6 +1,7 @@
 {{-- One changed unit and what moved on it, ChangesView.tsx ChangedUnit. --}}
 @props(['game', 'unit', 'from', 'to', 'labels', 'factionNames', 'picture' => null])
 @use('App\Domain\Games\Js')
+@use('App\Domain\Games\Stats')
 @php
     $link = App\Support\Ui::LINK;
     $compare = '/games/'.$game.'/units/'.Js::encodeURIComponent($unit['unit_name']).'/compare?left='.Js::encodeURIComponent($from).'&right='.Js::encodeURIComponent($to);
@@ -32,9 +33,36 @@
             <dd class="break-words text-neutral-100">{{ $side($unit['faction']['from']) }} to {{ $side($unit['faction']['to']) }}</dd>
         @endif
         @foreach ($unit['stats'] as $stat)
+            @php
+                // An entry cached before the raw values were added has neither.
+                $hasValues = array_key_exists('fromValue', $stat) && array_key_exists('toValue', $stat);
+                $fromRecords = $hasValues ? Stats::tabularStatRows($stat['fromValue']) : null;
+                $toRecords = $hasValues ? Stats::tabularStatRows($stat['toValue']) : null;
+                $differing = $hasValues ? Stats::differingRecords($stat['fromValue'], $stat['toValue']) : null;
+                $delta = $hasValues ? Stats::statDelta($stat['fromValue'], $stat['toValue']) : null;
+                $name = $unit['full_name'] ?? $unit['unit_name'];
+            @endphp
             <div class="contents">
                 <dt class="text-neutral-400">{{ $stat['label'] }}</dt>
-                <dd class="break-all text-neutral-100">{{ $stat['from'] }} to {{ $stat['to'] }}</dd>
+                @if ($fromRecords !== null || $toRecords !== null)
+                    <dd class="flex min-w-0 flex-col gap-2 text-neutral-100">
+                        @foreach ([
+                            [$from, $differing['left'] ?? $fromRecords, $stat['from']],
+                            [$to, $differing['right'] ?? $toRecords, $stat['to']],
+                        ] as [$release, $records, $text])
+                            <div>
+                                <div class="text-neutral-400">{{ $release }}</div>
+                                @if ($records)
+                                    <x-games.stat-records :records="$records" :label="$stat['label'].' in '.$release.', '.$name" />
+                                @else
+                                    <span>{{ $text }}</span>
+                                @endif
+                            </div>
+                        @endforeach
+                    </dd>
+                @else
+                    <dd class="break-all text-neutral-100">{{ $stat['from'] }} to {{ $stat['to'] }}@if ($delta !== null)<span class="ml-1.5 text-amber-300">{{ $delta }}</span>@endif</dd>
+                @endif
             </div>
         @endforeach
         @if ($unit['builds']['gained'] !== [])

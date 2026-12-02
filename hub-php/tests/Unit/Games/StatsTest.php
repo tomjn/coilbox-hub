@@ -149,4 +149,22 @@ class StatsTest extends TestCase
     {
         $this->assertSame([], Stats::compareStatRows([], []));
     }
+
+    public function test_differing_records_keeps_only_what_each_side_alone_holds(): void
+    {
+        $same = ['range' => 300, 'damage' => 75];
+        $diff = Stats::differingRecords([$same, ['range' => 500]], [$same, ['range' => 550]]);
+
+        $this->assertSame(['left' => [['range' => 500]], 'right' => [['range' => 550]]], $diff);
+    }
+
+    public function test_differing_records_is_null_for_a_reorder_or_a_plain_value(): void
+    {
+        $a = ['range' => 1];
+        $b = ['range' => 2];
+
+        $this->assertNull(Stats::differingRecords([$a, $b], [$b, $a]));
+        $this->assertNull(Stats::differingRecords(100, 150));
+        $this->assertNull(Stats::differingRecords([$a], null));
+    }
 }

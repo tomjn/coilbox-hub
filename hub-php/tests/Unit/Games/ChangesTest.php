@@ -118,7 +118,7 @@ class ChangesTest extends TestCase
         );
 
         $this->assertCount(1, $changes['changed']);
-        $this->assertSame([['key' => 'health', 'label' => 'Health', 'from' => '100', 'to' => '120']], $changes['changed'][0]['stats']);
+        $this->assertSame([['key' => 'health', 'label' => 'Health', 'from' => '100', 'to' => '120', 'fromValue' => 100, 'toValue' => 120]], $changes['changed'][0]['stats']);
     }
 
     public function test_a_stat_only_one_release_carries_reads_as_a_dash_on_the_other_side(): void
@@ -128,14 +128,14 @@ class ChangesTest extends TestCase
             [$this->unit('a', ['stats' => ['health' => 100, 'buildTime' => 30]])],
             self::FULL,
         );
-        $this->assertSame([['key' => 'buildTime', 'label' => 'Build time', 'from' => '-', 'to' => '30']], $changes['changed'][0]['stats']);
+        $this->assertSame([['key' => 'buildTime', 'label' => 'Build time', 'from' => '-', 'to' => '30', 'fromValue' => null, 'toValue' => 30]], $changes['changed'][0]['stats']);
 
         $dropped = Changes::diffReleases(
             [$this->unit('a', ['stats' => ['health' => 100, 'buildTime' => 30]])],
             [$this->unit('a', ['stats' => ['health' => 100]])],
             self::FULL,
         );
-        $this->assertSame([['key' => 'buildTime', 'label' => 'Build time', 'from' => '30', 'to' => '-']], $dropped['changed'][0]['stats']);
+        $this->assertSame([['key' => 'buildTime', 'label' => 'Build time', 'from' => '30', 'to' => '-', 'fromValue' => 30, 'toValue' => null]], $dropped['changed'][0]['stats']);
     }
 
     public function test_a_stat_that_is_null_on_one_side_and_absent_on_the_other_is_not_a_change(): void
@@ -168,7 +168,7 @@ class ChangesTest extends TestCase
             self::FULL,
         );
 
-        $this->assertSame([['key' => 'health', 'label' => 'Health', 'from' => '100', 'to' => 'high']], $changes['changed'][0]['stats']);
+        $this->assertSame([['key' => 'health', 'label' => 'Health', 'from' => '100', 'to' => 'high', 'fromValue' => 100, 'toValue' => 'high']], $changes['changed'][0]['stats']);
     }
 
     public function test_nested_and_array_stats_differ_by_their_printed_value(): void
@@ -187,7 +187,7 @@ class ChangesTest extends TestCase
             self::FULL,
         );
         $this->assertSame(
-            [['key' => 'weapons', 'label' => 'Weapons', 'from' => '[{"range":300,"damage":10}]', 'to' => '[{"range":300,"damage":12}]']],
+            [['key' => 'weapons', 'label' => 'Weapons', 'from' => '[{"range":300,"damage":10}]', 'to' => '[{"range":300,"damage":12}]', 'fromValue' => [['range' => 300, 'damage' => 10]], 'toValue' => [['range' => 300, 'damage' => 12]]]],
             $changes['changed'][0]['stats'],
         );
     }
