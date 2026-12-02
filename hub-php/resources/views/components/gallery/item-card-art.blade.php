@@ -15,10 +15,11 @@
 @elseif ($choice === 'map')
     <div class="{{ $frame }}"><img src="{{ $picture['url'] }}" alt="Minimap of {{ $item['map_name'] }}" loading="lazy" decoding="async" class="size-full object-cover"></div>
 @elseif ($choice === 'units')
-    {{-- Up to four units a project changes or a module is built from. Two columns for two or four, so they stay square, three in a row. --}}
-    <div aria-hidden="true" class="{{ $frame }} grid gap-px bg-neutral-800 {{ count($units) === 3 ? 'grid-cols-3' : (count($units) === 1 ? 'grid-cols-1' : 'grid-cols-2') }}">
+    {{-- Up to four units a project changes or a module is built from. Two columns for one, two or four. Three put the first large on the right, beside two stacked on the left, so no band is left empty. --}}
+    @php $three = count($units) === 3; @endphp
+    <div aria-hidden="true" class="{{ $frame }} grid gap-px bg-neutral-800 {{ $three ? 'grid-cols-3 grid-rows-2' : (count($units) === 1 ? 'grid-cols-1' : 'grid-cols-2') }}">
         @foreach ($units as $unit)
-            <div class="flex min-h-0 items-center justify-center bg-neutral-900 p-1"><img src="{{ $unit['url'] }}" alt="" loading="lazy" decoding="async" class="max-h-full max-w-full object-contain"></div>
+            <div class="flex min-h-0 min-w-0 items-center justify-center bg-neutral-900 p-1 {{ $three && $loop->first ? 'col-span-2 col-start-2 row-span-2 row-start-1' : '' }}"><img src="{{ $unit['url'] }}" alt="" loading="lazy" decoding="async" class="max-h-full max-w-full object-contain"></div>
         @endforeach
     </div>
 @else

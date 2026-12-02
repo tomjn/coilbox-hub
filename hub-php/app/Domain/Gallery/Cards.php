@@ -35,9 +35,6 @@ final class Cards
     /** Pictures on a card. */
     private const UNIT_PICTURES = 4;
 
-    /** Units looked up for a card, so a project that changes hundreds does not widen the page's one lookup. */
-    private const CANDIDATE_UNITS = 12;
-
     private const UNIT_COLUMNS = 'id,edits:container->payload->edits,pieces:container->payload->pieces';
 
     /** Six characters of the id, six hex digits, enough to tell twins apart on one page. */
@@ -106,7 +103,7 @@ final class Cards
             if ($row === null) {
                 continue;
             }
-            $names = array_slice($item['kind'] === 'module' ? self::moduleUnits($row['pieces'] ?? null) : self::projectUnits($row['edits'] ?? null), 0, self::CANDIDATE_UNITS);
+            $names = $item['kind'] === 'module' ? self::moduleUnits($row['pieces'] ?? null) : self::projectUnits($row['edits'] ?? null);
             foreach ($names as $name) {
                 $identity = AssetResolver::unit($item['game_key'], $name, Asset::unitBuildpicVariant());
                 $wanted[$item['id']][] = $identity;

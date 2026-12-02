@@ -491,6 +491,19 @@ class CardsTest extends TestCase
         $this->assertCount(2, $this->urls('/rest/v1/asset'));
     }
 
+    public function test_a_project_whose_only_pictured_unit_comes_late_in_a_long_list_still_gets_it(): void
+    {
+        $overrides = [];
+        for ($i = 0; $i < 30; $i++) {
+            $overrides['unit'.str_pad((string) $i, 2, '0', STR_PAD_LEFT)] = ['x' => 1];
+        }
+        $this->fakeUnits([['id' => 'a', 'edits' => ['overrides' => $overrides]]], ['unit29']);
+
+        $units = Cards::unitPictures(Supabase::anon(), [['id' => 'a', 'kind' => 'mod-project', 'game_key' => 'ba']]);
+
+        $this->assertCount(1, $units['a']);
+    }
+
     public function test_a_module_card_gets_pictures_of_the_units_its_pieces_were_taken_from(): void
     {
         $this->fakeUnits([[
