@@ -69,6 +69,7 @@
                                     :picture="$item['map_name'] ? ($row['list']['pictures'][$item['map_name']] ?? null) : null"
                                     :shape="$row['list']['shapes'][$item['id']] ?? null"
                                     :counts="$row['list']['counts'][$item['id']] ?? null"
+                                    :units="$row['list']['units'][$item['id']] ?? null"
                                     :title="$row['list']['titles'][$item['id']] ?? null" />
                             @endisset
                         </li>
