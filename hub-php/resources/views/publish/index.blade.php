@@ -70,6 +70,12 @@
                         <textarea id="code" name="code" rows="4" required spellcheck="false" autocapitalize="off" autocorrect="off" placeholder="coilbox://import?code=…" aria-describedby="{{ $describedBy('code', 'code-hint') }}" @isset($problems['code']) aria-invalid="true" @endisset class="{{ $field('code') }} font-mono" data-publish-code>{{ $values['code'] ?? '' }}</textarea>
                         {{-- Scenarios can only be exported as a file. Reading it
                              into the box keeps one validation path on the server. --}}
+                        {{-- Filled in by the script after a paste or file choice. Without
+                             JavaScript it stays empty and Publish says it all. --}}
+                        <div class="flex flex-col gap-2 text-sm" aria-live="polite" data-publish-preview>
+                            <p data-publish-preview-text></p>
+                            <button type="button" class="{{ Ui::button('ghost', 'base', 'self-start') }}" data-publish-preview-title hidden></button>
+                        </div>
                         <div class="flex flex-col gap-1.5 pt-1">
                             <label for="code-file" class="text-sm text-neutral-300">Or choose a file Coilbox exported</label>
                             <input id="code-file" type="file" accept="application/json,.json" class="{{ App\Support\Ui::FILE }}" data-publish-file>
@@ -111,15 +117,73 @@
 
 @push('scripts')
     <script>
-        for (const input of document.querySelectorAll('[data-publish-file]')) {
+        for (const form of document.querySelectorAll('[data-publish-form]')) {
+            const code = form.querySelector('[data-publish-code]');
+            const title = form.querySelector('#title');
+            const text = form.querySelector('[data-publish-preview-text]');
+            const useTitle = form.querySelector('[data-publish-preview-title]');
+            let timer;
+            let pending;
+
+            // Asks the hub what it makes of the code, so a wrong paste shows
+            // before Publish. A failed check says nothing and Publish still decides.
+            const check = async () => {
+                pending?.abort();
+                const value = code.value.trim();
+                text.textContent = '';
+                text.className = '';
+                useTitle.hidden = true;
+                if (value === '') return;
+                pending = new AbortController();
+                try {
+                    const response = await fetch('/publish/preview', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            Accept: 'application/json',
+                            'X-CSRF-TOKEN': form.querySelector('input[name="_token"]').value,
+                        },
+                        body: JSON.stringify({ code: value }),
+                        signal: pending.signal,
+                    });
+                    const result = await response.json();
+                    if (result.ok) {
+                        text.textContent = 'Reads as: ' + result.summary + '.';
+                        text.className = 'text-neutral-300';
+                        if (title.value.trim() === '') {
+                            useTitle.textContent = 'Use "' + result.suggestedTitle + '" as the title';
+                            useTitle.onclick = () => {
+                                title.value = result.suggestedTitle;
+                                useTitle.hidden = true;
+                                title.focus();
+                            };
+                            useTitle.hidden = false;
+                        }
+                    } else if (response.ok && typeof result.reason === 'string') {
+                        text.textContent = 'This cannot be published. ' + result.reason;
+                        text.className = 'font-medium text-red-400';
+                    }
+                } catch {
+                    // Aborted by a newer paste, or offline. Leave the box as it is.
+                }
+            };
+            const later = () => {
+                clearTimeout(timer);
+                timer = setTimeout(check, 500);
+            };
+
+            code.addEventListener('input', later);
+            if (code.value.trim() !== '') later();
+
+            const input = form.querySelector('[data-publish-file]');
             input.addEventListener('change', async () => {
                 const file = input.files?.[0];
-                const form = input.closest('form');
-                if (!file || !form) return;
+                if (!file) return;
                 const status = form.querySelector('[data-publish-file-status]');
                 try {
-                    form.querySelector('[data-publish-code]').value = await file.text();
+                    code.value = await file.text();
                     status.textContent = 'Added ' + file.name + ' to the box above.';
+                    later();
                 } catch {
                     status.textContent = 'Could not read ' + file.name + '. Choose it again, or paste its text into the box above.';
                 }

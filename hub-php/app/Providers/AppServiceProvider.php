@@ -61,6 +61,14 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(60)->by('link-card|'.$request->ip())
                 ->response(fn (Request $request, array $headers) => Api::error('Too many link previews from this address. Try again in a minute.', 429)->withHeaders($headers));
         });
+        // The publish form reading a pasted code before it is published. A
+        // code can be 512 KiB and compressed, so each read costs a decode.
+        // Per signed in account, at the link card's 60 a minute. The form asks
+        // once for each paste or file, after a pause.
+        RateLimiter::for('publish-preview', function (Request $request) {
+            return Limit::perMinute(60)->by('publish-preview|'.(HubSession::userId() ?? $request->ip()))
+                ->response(fn (Request $request, array $headers) => response()->json(['ok' => false, 'reason' => 'Too many checks. Wait a minute, then try again.'], 429, $headers));
+        });
         RateLimiter::for('link-image', function (Request $request) {
             return Limit::perMinute(240)->by('link-image|'.$request->ip())
                 ->response(fn (Request $request, array $headers) => Api::error('Too many link pictures from this address. Try again in a minute.', 429)->withHeaders($headers));
