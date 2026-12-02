@@ -110,6 +110,8 @@ php /srv/www/hub.coilbox.org/current/artisan queue:restart
 
 Rolling back past the release that moved the game catalogue (#597) makes the hub read games from Supabase again. Run `php artisan games:store supabase` first, so the newer releases agree.
 
+Rolling back past the release that kept decided mirror requests (#761) makes `/moderation/mirrors` list approved and rejected requests as waiting, and its Approve button would add a rejected mirror. The older release does not know the `state` column. Before rolling back, run `DELETE FROM mirror_request WHERE state <> 'waiting'` in MariaDB, which drops the kept history.
+
 ## Queue worker
 
 Work that should not keep a request waiting is queued in the `jobs` table. `deploy/hub-queue.service` runs `php artisan queue:work` under systemd as `www-data` to do it. systemd starts it at boot and starts it again whenever it stops. Each deploy runs `php artisan queue:restart`, which makes the worker finish its current job and exit, so the new one runs the new release.

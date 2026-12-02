@@ -131,6 +131,21 @@ class MirrorRequestsTest extends ModerationTestCase
         $this->assertSame(['Second'], DB::table('mirror_request')->pluck('name')->all());
     }
 
+    public function test_asking_again_after_approval_does_not_put_the_request_back_to_waiting(): void
+    {
+        $this->fake();
+        $this->submit();
+        $this->fake(routes: ['POST /rpc/moderation_add_mirror' => self::reply('added')]);
+        MirrorRequests::approve(Supabase::forToken('access'), self::MODERATOR, $this->key, self::identity());
+
+        $result = $this->submit(['name' => 'Again']);
+
+        $this->assertFalse($result['ok']);
+        $row = DB::table('mirror_request')->first();
+        $this->assertSame(['approved', self::MODERATOR, 'My Mirror'], [$row->state, $row->decided_by, $row->name]);
+        $this->assertSame([], MirrorRequests::pending());
+    }
+
     public function test_pending_names_the_requester(): void
     {
         $this->fake();
@@ -149,23 +164,27 @@ class MirrorRequestsTest extends ModerationTestCase
         $this->submit();
         $this->fake(identityStatus: 500);
 
-        $result = MirrorRequests::approve(Supabase::forToken('access'), $this->key, self::identity());
+        $result = MirrorRequests::approve(Supabase::forToken('access'), self::MODERATOR, $this->key, self::identity());
 
         $this->assertFalse($result['ok']);
         $this->assertSame(1, DB::table('mirror_request')->count());
         $this->assertSame([], $this->sentWrites());
     }
 
-    public function test_approve_adds_the_mirror_and_clears_the_request(): void
+    public function test_approve_adds_the_mirror_and_keeps_the_request_as_approved(): void
     {
         $this->fake();
         $this->submit();
         $this->fake(routes: ['POST /rpc/moderation_add_mirror' => self::reply('added')]);
 
-        $result = MirrorRequests::approve(Supabase::forToken('access'), $this->key, self::identity());
+        $result = MirrorRequests::approve(Supabase::forToken('access'), self::MODERATOR, $this->key, self::identity());
 
         $this->assertTrue($result['ok'], $result['message']);
-        $this->assertSame(0, DB::table('mirror_request')->count());
+        $row = DB::table('mirror_request')->first();
+        $this->assertSame(['approved', self::MODERATOR, null], [$row->state, $row->decided_by, $row->rejection_reason]);
+        $this->assertNotNull($row->decided_at);
+        $this->assertSame([], MirrorRequests::pending());
+        $this->assertFalse(MirrorRequests::approve(Supabase::forToken('access'), self::MODERATOR, $this->key, self::identity())['ok']);
         $add = collect($this->sent)->first(fn (Request $r) => str_contains($r->url(), 'moderation_add_mirror'));
         $this->assertSame(['p_id' => 'my-mirror', 'p_name' => 'My Mirror', 'p_base_url' => self::URL, 'p_public_key' => $this->key], $add->data());
     }
@@ -176,20 +195,83 @@ class MirrorRequestsTest extends ModerationTestCase
         $this->submit();
         $this->fake(routes: ['POST /rpc/moderation_add_mirror' => self::reply('id_taken')]);
 
-        $result = MirrorRequests::approve(Supabase::forToken('access'), $this->key, self::identity());
+        $result = MirrorRequests::approve(Supabase::forToken('access'), self::MODERATOR, $this->key, self::identity());
 
         $this->assertSame(['ok' => false, 'message' => 'Another mirror already has that ID.'], $result);
-        $this->assertSame(1, DB::table('mirror_request')->count());
+        $this->assertSame('waiting', DB::table('mirror_request')->value('state'));
     }
 
-    public function test_reject_removes_the_request(): void
+    public function test_reject_keeps_the_request_with_its_reason(): void
     {
         $this->fake();
         $this->submit();
 
-        $this->assertTrue(MirrorRequests::reject($this->key)['ok']);
-        $this->assertFalse(MirrorRequests::reject($this->key)['ok']);
-        $this->assertSame(0, DB::table('mirror_request')->count());
+        $this->assertTrue(MirrorRequests::reject(self::MODERATOR, $this->key, '  Your server did not answer.  ')['ok']);
+        $row = DB::table('mirror_request')->first();
+        $this->assertSame(['rejected', self::MODERATOR, 'Your server did not answer.'], [$row->state, $row->decided_by, $row->rejection_reason]);
+        $this->assertNotNull($row->decided_at);
+        $this->assertSame([], MirrorRequests::pending());
+        $this->assertFalse(MirrorRequests::reject(self::MODERATOR, $this->key, 'Again')['ok']);
+    }
+
+    public function test_reject_needs_a_reason_of_a_sensible_length(): void
+    {
+        $this->fake();
+        $this->submit();
+
+        foreach (['', '   ', str_repeat('a', MirrorRequests::REASON_MAX + 1)] as $reason) {
+            $this->assertFalse(MirrorRequests::reject(self::MODERATOR, $this->key, $reason)['ok']);
+        }
+        $this->assertSame('waiting', DB::table('mirror_request')->value('state'));
+    }
+
+    public function test_asking_again_after_a_rejection_puts_the_request_back_to_waiting(): void
+    {
+        $this->fake();
+        $this->submit();
+        MirrorRequests::reject(self::MODERATOR, $this->key, 'No.');
+
+        $this->submit(['name' => 'Second try']);
+
+        $row = DB::table('mirror_request')->first();
+        $this->assertSame(['waiting', null, null, null, 'Second try'], [$row->state, $row->decided_at, $row->decided_by, $row->rejection_reason, $row->name]);
+        $this->assertCount(1, MirrorRequests::pending());
+    }
+
+    public function test_mine_lists_only_the_persons_own_requests_in_every_state(): void
+    {
+        foreach ([
+            ['mine-waiting', self::USER, 'waiting', '2026-12-03 10:00:00', null],
+            ['mine-approved', self::USER, 'approved', '2026-12-02 10:00:00', null],
+            ['mine-rejected', self::USER, 'rejected', '2026-12-01 10:00:00', 'No.'],
+            ['theirs', self::MODERATOR, 'waiting', '2026-12-04 10:00:00', null],
+        ] as [$id, $user, $state, $at, $reason]) {
+            DB::table('mirror_request')->insert([
+                'public_key' => B64::encode(random_bytes(32)), 'mirror_id' => $id, 'name' => $id, 'base_url' => self::URL,
+                'requested_by' => $user, 'requested_at' => $at, 'checked_at' => $at,
+                'state' => $state, 'decided_at' => $state === 'waiting' ? null : $at, 'rejection_reason' => $reason,
+            ]);
+        }
+
+        $mine = MirrorRequests::mine(self::USER);
+
+        $this->assertSame(['mine-waiting', 'mine-approved', 'mine-rejected'], array_column($mine, 'mirror_id'));
+        $this->assertSame(['waiting', 'approved', 'rejected'], array_column($mine, 'state'));
+        $this->assertSame('No.', $mine[2]['rejection_reason']);
+    }
+
+    public function test_approve_adds_nothing_when_the_request_was_decided_or_changed_first(): void
+    {
+        $this->fake();
+        $this->submit();
+        MirrorRequests::reject(self::MODERATOR, $this->key, 'No.');
+        $this->fake(routes: ['POST /rpc/moderation_add_mirror' => self::reply('added')]);
+
+        $result = MirrorRequests::approve(Supabase::forToken('access'), self::MODERATOR, $this->key, self::identity());
+
+        $this->assertFalse($result['ok']);
+        $this->assertSame('rejected', DB::table('mirror_request')->value('state'));
+        $this->assertFalse(collect($this->sent)->contains(fn (Request $r) => str_contains($r->url(), 'moderation_add_mirror')));
     }
 
     public function test_check_mirror_reports_whether_the_key_is_proved(): void
