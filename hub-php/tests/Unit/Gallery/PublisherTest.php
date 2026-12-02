@@ -493,6 +493,29 @@ class PublisherTest extends TestCase
         $this->assertSame(['ok' => false, 'reason' => self::LIFTED_REFUSAL], $result);
     }
 
+    public function test_a_compound_part_of_only_empty_pieces_is_refused(): void
+    {
+        $pieces = array_map($this->j(...), [
+            '{"id": "root", "name": "base"}',
+            '{"id": "p1", "name": "flare", "parentId": "root"}',
+        ]);
+
+        $this->assertSame([
+            'ok' => false,
+            'reason' => 'This compound part has nothing in it. Add a lego part, a shape or your own mesh before you share it.',
+        ], Publisher::accept($this->moduleCode($pieces)));
+    }
+
+    public function test_a_compound_part_of_only_shapes_is_accepted(): void
+    {
+        $pieces = array_map($this->j(...), [
+            '{"id": "root", "name": "base"}',
+            '{"id": "p1", "name": "block", "parentId": "root", "shape": {"kind": "box", "size": [1, 1, 1]}}',
+        ]);
+
+        $this->assertAccepted(Publisher::accept($this->moduleCode($pieces)));
+    }
+
     public function test_a_module_envelope_whose_payload_has_no_pieces_is_refused_as_unreadable(): void
     {
         $code = Container::encodeCode('module', Container::SUPPORTED_KIND_VERSIONS['module'], (object) [
