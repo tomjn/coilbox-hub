@@ -226,7 +226,7 @@ final class Listings
      * The chips above the gallery: every game, map and kind a visible item carries,
      * from `public.item_facet`. Game chips use `game_key`, never an archive name.
      *
-     * @return array{games: list<string>, maps: list<string>}
+     * @return array{games: list<string>, maps: list<string>, kinds: list<string>}
      */
     public static function facets(): array
     {
@@ -240,10 +240,11 @@ final class Listings
         return $facets;
     }
 
-    /** @return array{games: list<string>, maps: list<string>} */
+    /** @return array{games: list<string>, maps: list<string>, kinds: list<string>} */
     private static function itemFacets(): array
     {
-        return HubCache::remember('gallery:facets', [HubCache::ITEMS], HubCache::HOURS, function () {
+        // The key carries a version so a cached value from before `kinds` existed is never served.
+        return HubCache::remember('gallery:facets:v2', [HubCache::ITEMS], HubCache::HOURS, function () {
             if (! Supabase::readable()) {
                 return ['games' => [], 'maps' => [], 'kinds' => []];
             }
@@ -259,7 +260,7 @@ final class Listings
 
     /**
      * @param  list<array{facet: string, value: string|null}>|null  $rows
-     * @return array{games: list<string>, maps: list<string>}
+     * @return array{games: list<string>, maps: list<string>, kinds: list<string>}
      */
     public static function facetsFromRows(?array $rows): array
     {

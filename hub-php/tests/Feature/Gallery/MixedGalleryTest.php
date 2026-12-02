@@ -4,6 +4,7 @@ namespace Tests\Feature\Gallery;
 
 use App\Domain\Container\Container;
 use App\Domain\Gallery\GalleryQuery;
+use App\Support\HubCache;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
@@ -201,6 +202,14 @@ class MixedGalleryTest extends ModerationTestCase
 
         $this->widget('A widget card', '2026-11-03 10:00:00.000000');
         $this->get('/gallery')->assertOk()->assertSee('Kind</span>', false);
+    }
+
+    public function test_facets_cached_before_kinds_existed_are_not_served(): void
+    {
+        HubCache::remember('gallery:facets', [HubCache::ITEMS], HubCache::HOURS, fn () => ['games' => [], 'maps' => []]);
+        $this->item('A preset', '2026-11-01 10:00:00.000000');
+
+        $this->assertSame(['Presets'], $this->kindChips());
     }
 
     public function test_the_widgets_chip_shows_only_when_a_widget_is_listed(): void
