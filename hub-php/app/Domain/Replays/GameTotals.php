@@ -105,7 +105,8 @@ final class GameTotals
             }
         }
         $from = fn (string $section) => $sum['from'][$section][0] ?? 0;
-        self::placeFactions($sum, $game, $selected);
+        self::placeFactions($sum, RecordedFactions::of([$game]), $game, fn () => DB::table('replay_game_share')->where('game', $game)
+            ->when($selected !== null, fn ($q) => $q->where('game_version', $selected))->pluck('figures')->map(fn ($figures) => json_decode((string) $figures, true) ?: []));
 
         // The unit name Coilbox sent most often for each unit, else the catalogue's.
         $sent = [];
@@ -211,13 +212,15 @@ final class GameTotals
      * start unit such as `legcom` counts as Legion (#786). A value the hub
      * cannot place keeps its own row. Player, win, pair and award counts add
      * up, but a replay with a player of each spelling would count twice
-     * towards a faction's replays, so those are counted again from the shares.
+     * towards a faction's replays, so those are counted again from the shares
+     * when two spellings merged. Map pages (#867) use it too.
      *
      * @param  array<string, array<int|string, list<int>>>  $sum
+     * @param  array<string, array<string, array{key: string, name: string, game: string}>>  $known  from {@see RecordedFactions::of()}
+     * @param  callable(): iterable<array<string, mixed>>  $shares  the figures of each replay behind `$sum`, read only when a recount is needed
      */
-    private static function placeFactions(array &$sum, string $game, ?string $version): void
+    public static function placeFactions(array &$sum, array $known, string $game, callable $shares): void
     {
-        $known = RecordedFactions::of([$game]);
         $place = fn (?string $key) => $key === null ? null : RecordedFactions::place($known, $game, $key)['name'] ?? $key;
 
         $placed = [];
@@ -244,10 +247,8 @@ final class GameTotals
 
         if ($merged) {
             $replays = [];
-            $shares = DB::table('replay_game_share')->where('game', $game)
-                ->when($version !== null, fn ($q) => $q->where('game_version', $version))->pluck('figures');
-            foreach ($shares as $figures) {
-                $names = array_unique(array_map(fn ($key) => $place((string) $key), array_keys(json_decode((string) $figures, true)['factions'] ?? [])));
+            foreach ($shares() as $figures) {
+                $names = array_unique(array_map(fn ($key) => $place((string) $key), array_keys($figures['factions'] ?? [])));
                 foreach ($names as $name) {
                     $replays[$name] = ($replays[$name] ?? 0) + 1;
                 }

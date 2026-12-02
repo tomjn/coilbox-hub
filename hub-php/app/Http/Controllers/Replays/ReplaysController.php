@@ -26,7 +26,7 @@ class ReplaysController extends Controller
         $options = ReplayList::options($filters);
         // A faction or version the chosen game has no replay of is left over from another game, so it is not applied.
         if ($filters['game'] !== null) {
-            $filters['faction'] = isset($options['factions'][$filters['faction']]) ? $filters['faction'] : null;
+            $filters['faction'] = ReplayList::offeredFaction($filters['game'], $filters['faction'], $options['factions']);
             $filters['version'] = in_array($filters['version'], $options['versions'], true) ? $filters['version'] : null;
         }
         $page = ReplayList::page($filters);

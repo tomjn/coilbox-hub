@@ -37,6 +37,8 @@ final class PlayerPage
         $games = $sizes = $factions = [];
         $unknown = 0;
         $seats = self::sideSizes((int) $player->id);
+        // A start unit counts under the faction it starts (#867), read once for every game.
+        $known = RecordedFactions::of($matches->pluck('game')->map(strval(...))->all());
         foreach ($matches as $m) {
             self::tally($games, (string) $m->game, ['name' => (string) $m->game], $m);
             $size = ReplayList::formatLabel($seats[$m->game_id]);
@@ -45,7 +47,8 @@ final class PlayerPage
             if ($m->faction === null || Factions::isRandomFaction(['key' => $m->faction, 'name' => $m->faction])) {
                 $unknown++;
             } else {
-                self::tally($factions, json_encode([$m->game, $m->faction]), ['name' => (string) $m->faction, 'game' => (string) $m->game], $m);
+                $name = RecordedFactions::place($known, (string) $m->game, $m->faction)['name'] ?? (string) $m->faction;
+                self::tally($factions, json_encode([$m->game, $name]), ['name' => $name, 'game' => (string) $m->game], $m);
             }
         }
         // A faction that is a unit name reads better by the name the game shows for it.

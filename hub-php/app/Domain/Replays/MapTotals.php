@@ -221,14 +221,22 @@ final class MapTotals
     {
         $all = [];
         $games = [];
+        $each = [];
         foreach ($shares as $share) {
             $figures = json_decode((string) $share->figures, true) ?: [];
             GameTotals::add($all, $figures, 1);
             if (isset($figures['from']['factions'])) {
                 $games[$share->game] ??= [];
                 GameTotals::add($games[$share->game], $figures, 1);
+                $each[$share->game][] = ['factions' => $figures['factions'] ?? []];
             }
         }
+        // A start unit counts under the faction it starts (#867), read once for every game on the map.
+        $known = RecordedFactions::of(array_map(strval(...), array_keys($games)));
+        foreach ($games as $game => &$sum) {
+            GameTotals::placeFactions($sum, $known, (string) $game, fn () => $each[$game]);
+        }
+        unset($sum);
         uksort($games, fn ($a, $b) => [$games[$b]['from']['factions'][0], (string) $a] <=> [$games[$a]['from']['factions'][0], (string) $b]);
 
         $keys = [];
