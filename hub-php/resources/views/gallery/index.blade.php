@@ -128,6 +128,7 @@
                                 :picture="$item['map_name'] ? ($page['pictures'][$item['map_name']] ?? null) : null"
                                 :shape="$page['shapes'][$item['id']] ?? null"
                                 :counts="$page['counts'][$item['id']] ?? null"
+                                :units="$page['units'][$item['id']] ?? null"
                                 :title="$page['titles'][$item['id']] ?? null" />
                         @endisset
                     </li>
