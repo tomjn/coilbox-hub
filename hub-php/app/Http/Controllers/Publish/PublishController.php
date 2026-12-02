@@ -56,9 +56,7 @@ class PublishController extends Controller
         }
 
         // A body that sends `code` as an array or object is read as an empty box.
-        $code = $request->input('code', '');
-
-        return response()->json(PublishPreview::of(is_string($code) ? $code : ''))
+        return response()->json(PublishPreview::of(self::text($request->input('code'))))
             ->header('Cache-Control', 'no-store');
     }
 
