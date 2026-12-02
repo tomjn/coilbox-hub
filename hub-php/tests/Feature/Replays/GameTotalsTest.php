@@ -189,6 +189,92 @@ class GameTotalsTest extends ModerationTestCase
         $this->assertSame([], $page['pairs']);
     }
 
+    /**
+     * A catalogue for the SF fixture's game that places `fedcom` in Fed and
+     * holds no `legcom`, as Beyond All Reason's holds none of Legion's units.
+     */
+    private function sides(): void
+    {
+        $this->game(DB::table('replay')->where('game_id', self::SF)->value('game'));
+        $game = 'cccccccc-0000-4000-8000-000000000001';
+        DB::table('game')->where('id', $game)->update(['start_units' => json_encode(['fedcom', 'lozcom', 'dummycom', 'legcom'])]);
+        foreach (['fed' => 'Fed', 'loz' => 'Loz', 'random' => 'Random', 'legion' => 'Legion'] as $key => $name) {
+            DB::table('game_faction')->insert(['game_id' => $game, 'key' => $key, 'name' => $name]);
+        }
+        $now = '2026-10-01 10:00:00.000000';
+        foreach (['fedcom' => 'fed', 'lozcom' => 'loz', 'dummycom' => null] as $unit => $faction) {
+            DB::table('game_unit')->insert([
+                'game_id' => $game, 'unit_name' => $unit, 'full_name' => strtoupper($unit), 'faction_key' => $faction, 'build_options' => '[]', 'stats' => '{}',
+                'facts_digest' => '', 'morph_targets' => '[]', 'last_seen_at' => $now, 'created_at' => $now, 'updated_at' => $now,
+            ]);
+        }
+    }
+
+    /** @return array<string, mixed> a replay's fields that give its awards to these teams */
+    private static function awards(array $teams): array
+    {
+        return ['extra' => json_encode(['bar.awards' => array_map(fn ($award, $team) => ['name' => $award, 'team' => $team], array_keys($teams), $teams)])];
+    }
+
+    public function test_a_start_unit_counts_under_the_faction_it_starts(): void
+    {
+        $this->listed();
+        $this->sides();
+        $this->another(str_repeat('a', 32), [['legcom', 0, true], ['Legion', 1, false]], self::awards(['fightingUnitsDestroyed' => 0]));
+        $this->another(str_repeat('b', 32), [['legcom', 0, true], ['Fed', 1, false]], self::awards(['fightingUnitsDestroyed' => 0, 'sleep' => 1]));
+        $this->another(str_repeat('c', 32), [['Legion', 0, false], ['fedcom', 1, true]], self::awards(['fightingUnitsDestroyed' => 1, 'sleep' => 0]));
+        // Both spellings of Legion in one match, and a value nothing places.
+        $this->another(str_repeat('d', 32), [['Legion', 0, true], ['legcom', 0, true], ['Fed', 1, false], ['mystery', 1, false]], self::awards(['fightingUnitsDestroyed' => 3]));
+
+        $page = $this->page();
+        // [decided, won, undecided, replays]: Legion's six players are in four replays, not five.
+        $this->assertSame(
+            ['Legion' => [6, 4, 0, 4], 'Fed' => [3, 1, 0, 3], 'mystery' => [1, 0, 0, 1]],
+            array_column(array_map(fn ($f) => [$f['name'], [$f['decided'], $f['won'], $f['undecided'], $f['replays']]], $page['factions']), 1, 0),
+        );
+        $this->assertSame([
+            ['first' => 'Fed', 'second' => 'Legion', 'mirror' => false, 'matches' => 2, 'first_won' => 1, 'second_won' => 1, 'undecided' => 0],
+            ['first' => 'Legion', 'second' => 'Legion', 'mirror' => true, 'matches' => 1, 'first_won' => 0, 'second_won' => 0, 'undecided' => 0],
+        ], $page['pairs']);
+        $this->assertSame(
+            [
+                ['title' => 'Most enemy fighting units destroyed', 'replays' => 4, 'winners' => [['faction' => 'Legion', 'times' => 2], ['faction' => 'Fed', 'times' => 1], ['faction' => 'mystery', 'times' => 1]]],
+                ['title' => 'Longest time without a kill', 'replays' => 2, 'winners' => [['faction' => 'Fed', 'times' => 1], ['faction' => 'Legion', 'times' => 1]]],
+            ],
+            $page['awards'],
+        );
+    }
+
+    public function test_two_factions_of_one_name_are_counted_apart(): void
+    {
+        $this->listed();
+        $this->sides();
+        DB::table('game_faction')->insert(['game_id' => 'cccccccc-0000-4000-8000-000000000001', 'key' => 'fed2', 'name' => 'Fed']);
+        $this->another(str_repeat('a', 32), [['fed', 0, true], ['fed2', 1, false]], self::awards(['fightingUnitsDestroyed' => 0]));
+        $this->another(str_repeat('b', 32), [['fed2', 0, true], ['Loz', 1, false]], self::awards(['fightingUnitsDestroyed' => 0]));
+
+        $page = $this->page();
+        $this->assertSame(
+            [['Fed', [2, 1, 0, 2]], ['Fed', [1, 1, 0, 1]], ['Loz', [1, 0, 0, 1]]],
+            array_map(fn ($f) => [$f['name'], [$f['decided'], $f['won'], $f['undecided'], $f['replays']]], $page['factions']),
+        );
+        $this->assertSame([false, false], array_column($page['pairs'], 'mirror'));
+        $this->assertSame([['faction' => 'Fed', 'times' => 1], ['faction' => 'Fed', 'times' => 1]], $page['awards'][0]['winners']);
+    }
+
+    public function test_the_factions_are_read_once_for_the_page(): void
+    {
+        $this->listed();
+        $this->sides();
+        $this->another(str_repeat('a', 32), [['legcom', 0, true], ['Legion', 1, false]], self::awards(['fightingUnitsDestroyed' => 0]));
+        $this->another(str_repeat('b', 32), [['Loz', 0, true], ['fedcom', 1, false]], self::awards(['fightingUnitsDestroyed' => 1]));
+
+        DB::enableQueryLog();
+        $this->page();
+        $reads = array_filter(DB::getQueryLog(), fn ($q) => preg_match('/[`"]game_faction[`"]/', $q['query']) === 1);
+        $this->assertCount(1, $reads);
+    }
+
     public function test_removing_replays_takes_their_shares_back_out(): void
     {
         $this->listed();

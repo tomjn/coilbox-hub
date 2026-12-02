@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Moderation;
 
+use App\Auth\HubSession;
 use App\Domain\Mirrors\B64;
 use App\Domain\Mirrors\HubKeys;
 use App\Domain\Mirrors\Identity;
@@ -104,7 +105,7 @@ class MirrorsController extends ModerationController
         if ($supabase === null) {
             return $this->back('/moderation/mirrors');
         }
-        $state = MirrorRequests::approve($supabase, (string) $request->input('public_key', ''), app(Identity::class));
+        $state = MirrorRequests::approve($supabase, (string) HubSession::userId(), (string) $request->input('public_key', ''), app(Identity::class));
 
         Waiting::forget();
 
@@ -116,7 +117,7 @@ class MirrorsController extends ModerationController
         if (Access::moderatorClient() === null) {
             return $this->back('/moderation/mirrors');
         }
-        $state = MirrorRequests::reject((string) $request->input('public_key', ''));
+        $state = MirrorRequests::reject((string) HubSession::userId(), (string) $request->input('public_key', ''), (string) $request->input('reason', ''));
 
         Waiting::forget();
 

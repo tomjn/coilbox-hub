@@ -56,19 +56,17 @@ class PublishController extends Controller
         }
 
         // A body that sends `code` as an array or object is read as an empty box.
-        $code = $request->input('code', '');
-
-        return response()->json(PublishPreview::of(is_string($code) ? $code : ''))
+        return response()->json(PublishPreview::of(self::text($request->input('code'))))
             ->header('Cache-Control', 'no-store');
     }
 
     public function publish(Request $request): RedirectResponse
     {
         $values = [
-            'code' => (string) $request->input('code', ''),
-            'title' => (string) $request->input('title', ''),
-            'description' => (string) $request->input('description', ''),
-            'tags' => (string) $request->input('tags', ''),
+            'code' => self::text($request->input('code')),
+            'title' => self::text($request->input('title')),
+            'description' => self::text($request->input('description')),
+            'tags' => self::text($request->input('tags')),
         ];
         // What was typed comes back with an error, so a typo in the share link
         // does not cost the description just written. Problems are keyed by
@@ -120,5 +118,13 @@ class PublishController extends Controller
                 'shareUrl' => Site::absolute('/i/'.$id),
             ],
         ]);
+    }
+
+    /**
+     * A list or object sent by hand counts as an empty box.
+     */
+    private static function text(mixed $value): string
+    {
+        return is_string($value) ? $value : '';
     }
 }

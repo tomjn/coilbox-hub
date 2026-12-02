@@ -190,10 +190,11 @@ final class ReplayList
             ->get(['game_id', 'kind', 'number', 'name', 'ally_team', 'faction'])->groupBy('game_id');
         $links = Players::links($ids);
         $units = self::unitNames($rows, $seats->flatten(1)->pluck('faction')->filter()->unique()->values()->all());
+        $logos = RecordedFactions::logos(collect($rows)->flatMap(fn ($row) => collect($seats[$row->game_id] ?? [])->pluck('faction')->filter()->map(fn ($f) => [(string) $row->game, (string) $f]))->unique()->values()->all());
         $analysed = DB::table('replay_analysis')->whereIn('game_id', $ids)->pluck('game_id')->flip();
         $tracked = DB::table('replay_track')->where('state', 'listed')->whereIn('game_id', $ids)->pluck('game_id')->flip();
 
-        return array_map(function (object $row) use ($seats, $links, $units, $analysed, $tracked) {
+        return array_map(function (object $row) use ($seats, $links, $units, $logos, $analysed, $tracked) {
             $winners = json_decode((string) $row->winners, true) ?: [];
             $sides = [];
             foreach ($seats[$row->game_id] ?? [] as $seat) {
@@ -205,6 +206,7 @@ final class ReplayList
                     'href' => $seat->kind === 'ai' ? null : self::playerHref($seat->name, $links[$row->game_id][(int) $seat->number] ?? null),
                     // A start unit the catalogue gives no faction reads better by the name the game shows for it.
                     'faction' => $units[$row->game][$seat->faction ?? ''] ?? ($seat->faction ?: null),
+                    'logo' => RecordedFactions::logo($logos, (string) $row->game, $seat->faction),
                 ];
             }
 
