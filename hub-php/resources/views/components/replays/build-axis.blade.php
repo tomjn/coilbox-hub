@@ -16,6 +16,23 @@
     // Two teams share a phone's width, so a 1v1 shows both players at once. More scroll sideways.
     $two = count($columns) === 2;
     $narrow = $two ? 'sm:min-w-44' : 'min-w-44';
+    // On a phone each entry's time is as wide as the longest time in this table, so the names line up.
+    // Measured in Inter at 12px with tabular numbers: 4:58 is 26px, 48:58 is 33px, 1:03:00 is 42px,
+    // 10:03:00 is 50px, and Pre-game wraps after its hyphen with "game" at 32px.
+    $times = [];
+    foreach ($rows as $row) {
+        foreach ($row['cells'] as $entries) {
+            array_push($times, ...array_column($entries, 'time'));
+        }
+    }
+    $longest = max([0, ...array_map('strlen', array_diff($times, ['Pre-game']))]);
+    $timeWidth = match (true) {
+        $longest >= 8 => 'w-13',
+        $longest >= 6 => 'w-11',
+        $longest === 5 => 'w-9',
+        in_array('Pre-game', $times, true) => 'w-8',
+        default => 'w-7',
+    };
 @endphp
 <div class="flex flex-col gap-1">
     @if (count($columns) > 2)
@@ -48,7 +65,7 @@
                             {{-- The team's colour down the edge of each of its cells, for when its name has scrolled away. --}}
                             <td {{ $cell }}="{{ $column['team'] }}" class="snap-start border-t border-l-4 border-t-neutral-800 px-2 py-2 align-top sm:px-3" style="border-left-color: {{ $column['colour'] ?? 'var(--color-neutral-800)' }}">
                                 @if ($row['cells'][$column['team']] !== [])
-                                    <x-replays.order-list :entries="$row['cells'][$column['team']]" :buildpics="$buildpics" />
+                                    <x-replays.order-list :entries="$row['cells'][$column['team']]" :buildpics="$buildpics" :time-width="$timeWidth" />
                                 @endif
                             </td>
                         @endforeach

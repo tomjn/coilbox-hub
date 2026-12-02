@@ -322,6 +322,33 @@ class ReplayPageTest extends ModerationTestCase
         }
     }
 
+    /** The phone width class of every entry's time in the first time axis on a page. */
+    private static function timeWidths(string $html): array
+    {
+        preg_match('~<table data-build-axis.*?</table>~s', $html, $table);
+        preg_match_all('~<li class="flex gap-1\.5 sm:gap-2"><span class="(w-\d+) shrink-0 text-xs sm:w-12~', $table[0], $widths);
+
+        return array_values(array_unique($widths[1]));
+    }
+
+    public function test_entry_times_in_one_table_share_the_width_of_its_longest_time(): void
+    {
+        $this->listBar();
+
+        // The whole match runs past ten minutes, so 15:31 is the longest. Up to minute 1 it is 0:59 at most.
+        $this->assertSame(['w-9'], self::timeWidths($this->get('/replays/'.self::BAR.'?tab=builds')->getContent()));
+        $this->assertSame(['w-7'], self::timeWidths($this->get('/replays/'.self::BAR.'?tab=builds&minutes=1')->getContent()));
+
+        // An order past an hour needs room for 1:02:05.
+        $team = DB::table('replay_team')->where('game_id', self::BAR)->orderBy('team')->first();
+        $orders = json_decode($team->build_orders, true);
+        $orders[] = ['frame' => 30 * 3725, 'unit_def_id' => $orders[0]['unit_def_id']];
+        DB::table('replay_team')->where('game_id', self::BAR)->where('team', $team->team)->update(['build_orders' => json_encode($orders)]);
+        $page = $this->get('/replays/'.self::BAR.'?tab=builds')->getContent();
+        $this->assertStringContainsString('1:02:05', $page);
+        $this->assertSame(['w-11'], self::timeWidths($page));
+    }
+
     public function test_the_opening_cut_keeps_the_axis_to_its_minutes(): void
     {
         $this->listBar();
