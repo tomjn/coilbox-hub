@@ -42,16 +42,16 @@
                 $delta = $hasValues ? Stats::statDelta($stat['fromValue'], $stat['toValue']) : null;
                 $name = $unit['full_name'] ?? $unit['unit_name'];
             @endphp
-            <div class="contents">
-                <dt class="text-neutral-400">{{ $stat['label'] }}</dt>
-                @if ($fromRecords !== null || $toRecords !== null)
-                    <dd class="flex min-w-0 flex-col gap-2 text-neutral-100">
+            @if ($fromRecords !== null || $toRecords !== null)
+                <div class="col-span-2 flex flex-col gap-1">
+                    <dt class="text-neutral-400">{{ $stat['label'] }}</dt>
+                    <dd class="flex min-w-0 flex-col gap-4 text-neutral-100">
                         @foreach ([
                             [$from, $differing['left'] ?? $fromRecords, $stat['from']],
                             [$to, $differing['right'] ?? $toRecords, $stat['to']],
                         ] as [$release, $records, $text])
-                            <div>
-                                <div class="text-neutral-400">{{ $release }}</div>
+                            <div class="flex min-w-0 flex-col gap-1">
+                                <div class="text-neutral-400">In {{ $release }}</div>
                                 @if ($records)
                                     <x-games.stat-records :records="$records" :label="$stat['label'].' in '.$release.', '.$name" />
                                 @else
@@ -60,10 +60,13 @@
                             </div>
                         @endforeach
                     </dd>
-                @else
+                </div>
+            @else
+                <div class="contents">
+                    <dt class="text-neutral-400">{{ $stat['label'] }}</dt>
                     <dd class="break-all text-neutral-100">{{ $stat['from'] }} to {{ $stat['to'] }}@if ($delta !== null)<span class="ml-1.5 text-amber-300">{{ $delta }}</span>@endif</dd>
-                @endif
-            </div>
+                </div>
+            @endif
         @endforeach
         @if ($unit['builds']['gained'] !== [])
             <dt class="text-neutral-400">Can now build</dt>
