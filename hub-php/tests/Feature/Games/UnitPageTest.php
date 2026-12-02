@@ -41,7 +41,10 @@ class UnitPageTest extends TestCase
             foreach ($tables as $key => $rows) {
                 [$table, $needle] = array_pad(explode('?', $key, 2), 2, '');
                 if ($path === '/rest/v1/'.$table && str_contains(urldecode((string) parse_url($request->url(), PHP_URL_QUERY)), $needle)) {
-                    return Http::response($rows, 200, ['Content-Range' => '0-0/'.count($rows)]);
+                    // False stands for a read that fails.
+                    return $rows === false
+                        ? Http::response(['message' => 'down'], 500)
+                        : Http::response($rows, 200, ['Content-Range' => '0-0/'.count($rows)]);
                 }
             }
 
@@ -163,6 +166,21 @@ class UnitPageTest extends TestCase
         $response = $this->getJson('/games/BA/unit-suggestions?q=unit');
         $response->assertOk()->assertJsonCount(Units::UNIT_PAGE_SIZE);
         $this->assertStringContainsString('max-age=60', (string) $response->headers->get('Cache-Control'));
+    }
+
+    public function test_suggestions_for_a_failed_unit_read_are_a_503_no_cache_keeps(): void
+    {
+        // The game page reads fine and the unit list read fails.
+        $this->fakeTables([
+            'game_browse?select=faction_count' => [['faction_count' => 1, 'unit_count' => 2, 'item_count' => 0]],
+            'game' => [self::GAME],
+            'game_unit?select=unit_name,full_name' => false,
+        ]);
+
+        $response = $this->getJson('/games/BA/unit-suggestions?q=arm');
+
+        $response->assertStatus(503);
+        $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
     }
 
     public function test_suggestions_for_an_unknown_game_are_not_found(): void

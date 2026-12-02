@@ -118,7 +118,13 @@ class UnitController extends Controller
             abort(404);
         }
 
-        $units = CompareUnits::suggest(Cached::unitNameLabels($shortname), $this->first($request, 'q') ?? '', $this->first($request, 'without'), Units::UNIT_PAGE_SIZE);
+        // A failed read is a 503 that no cache keeps, not a list with no matches.
+        $labels = Cached::unitNameLabelsRead($shortname);
+        if ($labels === null) {
+            return Api::error('The units could not be read just now.', 503);
+        }
+
+        $units = CompareUnits::suggest($labels, $this->first($request, 'q') ?? '', $this->first($request, 'without'), Units::UNIT_PAGE_SIZE);
 
         return new JsonResponse($units, 200, ['Cache-Control' => Api::SUCCESS_CACHE], Api::JSON_FLAGS);
     }

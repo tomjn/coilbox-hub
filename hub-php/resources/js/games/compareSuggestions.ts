@@ -3,9 +3,9 @@
  * box is a plain GET form that works with no script, and this fills its
  * datalist from the suggestions address as somebody types.
  *
- * Each input event sends a request. A reply that is not for the latest request
- * is dropped, so a slow answer to an earlier keystroke never replaces a newer
- * one.
+ * Each input event sends a request and aborts the one before it, so a slow
+ * answer to an earlier keystroke never replaces a newer one. The counter also
+ * checks a reply that arrived as its request was being aborted.
  */
 
 interface Suggestion {
@@ -21,13 +21,18 @@ function setUp(input: HTMLInputElement): void {
   }
 
   let latest = 0;
+  let pending: AbortController | null = null;
 
   input.addEventListener("input", () => {
     latest += 1;
     const sent = latest;
+    pending?.abort();
+    const controller = new AbortController();
+    pending = controller;
     const url = new URL(address, window.location.href);
     url.searchParams.set("q", input.value);
-    fetch(url)
+    // The answer is the same for everybody, so no cookie goes with it.
+    fetch(url, { credentials: "omit", signal: controller.signal })
       .then((response) => (response.ok ? (response.json() as Promise<Suggestion[]>) : []))
       .then((units) => {
         if (sent !== latest) {
@@ -42,7 +47,7 @@ function setUp(input: HTMLInputElement): void {
           }),
         );
       })
-      // Suggestions are a convenience. The form still submits what was typed.
+      // Suggestions are a convenience. The form still submits what was typed, and an abort lands here too.
       .catch(() => {});
   });
 }
