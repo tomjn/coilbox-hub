@@ -79,15 +79,16 @@ class RecordedFactionsTest extends TestCase
         $this->assertSame(['corcom' => null, 'legcom' => null], self::keys(['corcom'], ['legcom']));
     }
 
-    public function test_hidden_games_count_for_nothing_and_games_sharing_a_name_must_agree(): void
+    public function test_hidden_games_count_for_nothing_and_a_value_two_games_of_one_name_place_is_not_placed(): void
     {
         $this->bar();
         $this->game('aaaaaaaa-0000-4000-8000-000000000002', 'hidden', ['scavcom'], ['scavengers' => 'Scavengers'], ['scavcom' => 'scavengers'], ['hidden_at' => self::NOW]);
         $this->game('aaaaaaaa-0000-4000-8000-000000000003', 'other', ['legcom'], ['cortex' => 'Cortex'], ['legcom' => 'cortex']);
 
+        // Both games have a Cortex with the key `cortex`, which is still two factions.
         $this->assertSame(
-            ['armcom' => 'armada', 'legcom' => null, 'Legion' => 'legion', 'Scavengers' => null, 'scavcom' => null],
-            self::keys(['armcom'], ['legcom'], ['Legion'], ['Scavengers'], ['scavcom']),
+            ['armcom' => 'armada', 'legcom' => null, 'Legion' => 'legion', 'Cortex' => null, 'Scavengers' => null, 'scavcom' => null],
+            self::keys(['armcom'], ['legcom'], ['Legion'], ['Cortex'], ['Scavengers'], ['scavcom']),
         );
         $this->assertSame('BYAR', RecordedFactions::place(RecordedFactions::of(['Beyond All Reason']), 'Beyond All Reason', 'armcom')['game']);
     }

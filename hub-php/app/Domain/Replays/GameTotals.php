@@ -105,7 +105,7 @@ final class GameTotals
             }
         }
         $from = fn (string $section) => $sum['from'][$section][0] ?? 0;
-        self::placeFactions($sum, $game, $selected);
+        $named = self::placeFactions($sum, $game, $selected);
 
         // The unit name Coilbox sent most often for each unit, else the catalogue's.
         $sent = [];
@@ -115,15 +115,17 @@ final class GameTotals
                 $sent[$name] = [$label, $times];
             }
         }
-        $factionKeys = array_map(strval(...), array_keys($sum['factions'] ?? []));
+        // What a replay recorded, for a faction the catalogue could not place.
+        $recorded = fn (string $id) => str_starts_with($id, 'r:') ? substr($id, 2) : '';
+        $factionKeys = array_map(fn ($id) => $recorded((string) $id), array_keys($sum['factions'] ?? []));
         foreach (array_keys($sum['awards'] ?? []) as $key) {
-            $factionKeys[] = (string) (json_decode((string) $key, true)[1] ?? '');
+            $factionKeys[] = $recorded((string) (json_decode((string) $key, true)[1] ?? ''));
         }
         $unitKeys = array_map(strval(...), array_keys(($sum['orders'] ?? []) + ($sum['finished'] ?? []) + ($sum['killers'] ?? [])));
         $full = ReplayList::unitNames([(object) ['game' => $game]], array_values(array_unique(array_filter([...$factionKeys, ...$unitKeys]))))[$game] ?? [];
         $unit = fn (string $name) => $sent[$name][0] ?? $full[$name] ?? $name;
         // A faction that is a unit name reads better by the name the game shows for it.
-        $faction = fn (string $key) => $full[$key] ?? $key;
+        $faction = fn (string $id) => $named[$id] ?? $full[$recorded($id)] ?? $recorded($id);
 
         $lengths = $sum['lengths'] ?? [];
         ksort($lengths);
@@ -207,25 +209,40 @@ final class GameTotals
     }
 
     /**
-     * Counts each faction under one name however the replays recorded it, so a
-     * start unit such as `legcom` counts as Legion (#786). A value the hub
-     * cannot place keeps its own row. Player, win, pair and award counts add
+     * Counts each faction once however the replays recorded it, so a start
+     * unit such as `legcom` counts as Legion (#786). Each faction is counted
+     * by an id, `f:` and its catalogue key, or `r:` and the recorded value
+     * when the hub cannot place it, which keeps its own row. Two factions of
+     * one name stay apart. Returns each placed faction's name by id. Player, win, pair and award counts add
      * up, but a replay with a player of each spelling would count twice
      * towards a faction's replays, so those are counted again from the shares.
      *
      * @param  array<string, array<int|string, list<int>>>  $sum
+     * @return array<string, string>
      */
-    private static function placeFactions(array &$sum, string $game, ?string $version): void
+    private static function placeFactions(array &$sum, string $game, ?string $version): array
     {
         $known = RecordedFactions::of([$game]);
-        $place = fn (?string $key) => $key === null ? null : RecordedFactions::place($known, $game, $key)['name'] ?? $key;
+        $named = [];
+        $place = function (?string $key) use ($known, $game, &$named) {
+            if ($key === null) {
+                return null;
+            }
+            $faction = RecordedFactions::place($known, $game, $key);
+            if ($faction === null) {
+                return 'r:'.$key;
+            }
+            $named['f:'.$faction['key']] = $faction['name'];
+
+            return 'f:'.$faction['key'];
+        };
 
         $placed = [];
         $merged = false;
         foreach ($sum['factions'] ?? [] as $key => $counts) {
-            $name = $place((string) $key);
-            $merged = $merged || isset($placed['factions'][$name]);
-            self::add($placed, ['factions' => [$name => $counts]], 1);
+            $id = $place((string) $key);
+            $merged = $merged || isset($placed['factions'][$id]);
+            self::add($placed, ['factions' => [$id => $counts]], 1);
         }
         foreach ($sum['pairs'] ?? [] as $key => [$played, $first, $second, $undecided]) {
             [$a, $b] = array_map($place, json_decode((string) $key, true));
@@ -263,6 +280,8 @@ final class GameTotals
                 $sum[$section] = $placed[$section];
             }
         }
+
+        return $named;
     }
 
     /**
