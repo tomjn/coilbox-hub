@@ -44,7 +44,7 @@
                             @endif
                         </dl>
                         @if ($r['state'] === 'rejected')
-                            <div class="rounded-md border border-red-950 p-3 text-sm">
+                            <div class="rounded-md border border-red-900 p-3 text-sm">
                                 <p class="text-neutral-400">The moderator's reason</p>
                                 <p class="mt-1 whitespace-pre-line break-words text-neutral-200">{{ $r['rejection_reason'] }}</p>
                             </div>

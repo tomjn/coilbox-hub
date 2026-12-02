@@ -32,7 +32,7 @@
                     <p>{{ $state['message'] }}</p>
                 @endif
                 @if ($sent)
-                    <p class="mt-2"><a href="/account/mirror-requests" class="{{ Ui::LINK }}">See your requests and what became of them</a></p>
+                    <p class="mt-2"><a href="/account/mirror-requests" class="{{ Ui::LINK }}">See your requests and whether they were approved</a></p>
                 @endif
             </div>
         @endif
