@@ -322,6 +322,25 @@ class ReplayPageTest extends ModerationTestCase
         }
     }
 
+    public function test_a_team_game_gives_its_build_order_table_the_full_width(): void
+    {
+        $this->listBar();
+        $page = $this->get('/replays/'.self::BAR.'?tab=builds')->assertOk()->getContent();
+        // Six teams: the controls stay beside the map and the table runs the full width below it on a wide screen.
+        // The table follows the grid that holds the map and the tabs, so the map's card stops before it.
+        $this->assertMatchesRegularExpression('~aria-label="Match".*?Cost by kind of unit.*?</section>\s*</section>\s*</div>\s*<div class="flex flex-col gap-3 min-w-0">\s*<div class="flex flex-col gap-1">\s*<p[^>]*>Where the teams do not fit~s', $page);
+        $this->assertSame(1, substr_count($page, 'data-build-axis'));
+        $this->assertSame(1, substr_count($page, '<h2 class="text-sm font-medium">Build orders</h2>'));
+    }
+
+    public function test_two_teams_keep_their_build_order_table_beside_the_map(): void
+    {
+        $this->listSf();
+        $page = $this->get('/replays/'.self::SF.'?tab=builds')->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('~aria-label="Match".*?data-build-axis.*?</section>\s*</section>\s*</div>~s', $page);
+        $this->assertStringNotContainsString('<div class="flex flex-col gap-3 min-w-0">', $page);
+    }
+
     /** The phone width class of every entry's time in the first time axis on a page. */
     private static function timeWidths(string $html): array
     {

@@ -17,6 +17,7 @@
     $button = 'inline-flex min-h-9 items-center gap-2 rounded-md border border-neutral-700 px-3 py-1.5 text-sm text-neutral-200 transition-colors hover:border-neutral-500 hover:text-white active:border-neutral-400';
     $tabs = array_filter(ReplayPage::TABS, fn ($label, $key) => $key !== 'economy' || $replay['history'] !== null, ARRAY_FILTER_USE_BOTH);
     $tabHref = fn (string $key) => $key === 'summary' ? $base : $base.'?tab='.$key;
+    $wideBuilds = $tab === 'builds' && count($replay['builds']) > 2;
 @endphp
 
 @section('content')
@@ -149,12 +150,17 @@
                         </div>
                     </section>
                 @elseif ($tab === 'builds')
-                    <x-replays.build-orders :builds="$replay['builds']" :units="$replay['units']" :minutes="$minutes" :action="$base" :buildpics="$buildpics" :ready="$ready" :list="$list" :analysed="$replay['analysis'] !== null" />
+                    <x-replays.build-orders :part="$wideBuilds ? 'top' : 'all'" :builds="$replay['builds']" :units="$replay['units']" :minutes="$minutes" :action="$base" :buildpics="$buildpics" :ready="$ready" :list="$list" :analysed="$replay['analysis'] !== null" />
                 @else
                     <x-replays.event-list :timeline="$replay['timeline']" :show="$show" :base="$base" :moderator="$moderator" :game-id="$replay['game_id']" />
                 @endif
             </section>
         </div>
+
+        {{-- More than two teams do not fit beside the map, so their table runs the full width below it (#874). Outside the grid, so the map stops before it. --}}
+        @if ($wideBuilds)
+            <x-replays.build-orders part="axis" class="min-w-0" :builds="$replay['builds']" :units="$replay['units']" :minutes="$minutes" :action="$base" :buildpics="$buildpics" :ready="$ready" :list="$list" :analysed="$replay['analysis'] !== null" />
+        @endif
 
         <x-replays.report-button :game-id="$replay['game_id']" :signed-in="$signedIn" :state="session('replayReport')" />
         @if ($moderator)
