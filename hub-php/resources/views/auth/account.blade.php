@@ -32,6 +32,7 @@
             <li><a href="/profile/{{ $userId }}" class="{{ Ui::LINK }}">Your public profile</a></li>
             <li><a href="/gallery?account={{ $userId }}" class="{{ Ui::LINK }}">Everything you have published</a></li>
             <li><a href="/account/uploads" class="{{ Ui::LINK }}">Maps and games you uploaded from Coilbox</a></li>
+            <li><a href="/account/mirror-requests" class="{{ Ui::LINK }}">Your requests to add a mirror</a></li>
         </ul>
 
         <section aria-labelledby="name-heading" class="{{ $card }}">

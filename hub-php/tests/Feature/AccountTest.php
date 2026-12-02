@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Domain\Points\CommunityPoints;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -22,7 +23,7 @@ class AccountTest extends TestCase
             'hub.supabase.publishable_key' => 'sb_publishable_test',
             'hub.supabase.service_role_key' => 'service-key',
         ]);
-        $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class);
+        $this->withoutMiddleware(ValidateCsrfToken::class);
     }
 
     /** A signed in session at the given authenticator level. */
@@ -126,6 +127,13 @@ class AccountTest extends TestCase
 
         $this->assertSame(0, CommunityPoints::total('user-1'));
         $this->assertSame(20, CommunityPoints::total('user-2'));
+    }
+
+    public function test_the_account_page_links_to_the_persons_mirror_requests(): void
+    {
+        $this->fakeUser([]);
+
+        $this->signedIn()->get('/account')->assertOk()->assertSee('href="/account/mirror-requests"', false);
     }
 
     public function test_signed_out_visitors_go_to_publish(): void
