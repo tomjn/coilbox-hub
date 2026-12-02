@@ -221,9 +221,13 @@ class ReplayListTest extends ModerationTestCase
         $this->catalogueBar();
 
         $html = $this->get('/replays/'.self::BAR)->assertOk()->getContent();
-        $this->assertStringContainsString('alt="Legion"', $html);
-        $this->assertStringContainsString('alt="Armada"', $html);
-        $this->assertStringNotContainsString('alt="Cortex"', $html);
+        // The table prints the faction's name beside an empty-alt logo, so a screen reader hears it once.
+        $this->assertMatchesRegularExpression('#<img src="[^"]*legion\.webp" alt="" #', $html);
+        $this->assertMatchesRegularExpression('#<img src="[^"]*armada\.webp" alt="" #', $html);
+        $this->assertStringNotContainsString('cortex.webp', $html);
+        $this->assertStringContainsString('>Legion</span>', $html);
+        $this->assertStringNotContainsString('>legcom</span>', $html);
+        $this->assertStringContainsString('>Cortex</span>', $html);
     }
 
     public function test_players_with_no_known_faction_show_text_only(): void
