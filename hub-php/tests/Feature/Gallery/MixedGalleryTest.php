@@ -195,6 +195,14 @@ class MixedGalleryTest extends ModerationTestCase
         $this->assertSame(['Presets', 'Challenges'], $this->kindChips());
     }
 
+    public function test_the_kind_row_is_left_out_when_it_would_have_no_chips(): void
+    {
+        $this->get('/gallery')->assertOk()->assertDontSee('Kind</span>', false);
+
+        $this->widget('A widget card', '2026-11-03 10:00:00.000000');
+        $this->get('/gallery')->assertOk()->assertSee('Kind</span>', false);
+    }
+
     public function test_the_widgets_chip_shows_only_when_a_widget_is_listed(): void
     {
         $this->item('A preset', '2026-11-01 10:00:00.000000');
