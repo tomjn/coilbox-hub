@@ -249,7 +249,9 @@ final class Listings
                 return ['games' => [], 'maps' => [], 'kinds' => []];
             }
             try {
-                $rows = Supabase::anon()->from('item_facet')->select('facet,value')->order('value')->get();
+                // One request holds at most 1000 rows. Ordering by facet first means a long list of maps, the facet
+                // that can grow without limit, is the part cut off, never the kinds or games.
+                $rows = Supabase::anon()->from('item_facet')->select('facet,value')->order('facet')->order('value')->get();
             } catch (SupabaseException) {
                 $rows = null;
             }

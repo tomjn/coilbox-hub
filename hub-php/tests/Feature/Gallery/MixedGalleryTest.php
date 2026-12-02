@@ -227,6 +227,21 @@ class MixedGalleryTest extends ModerationTestCase
         $this->assertSame(['Presets'], $this->kindChips());
     }
 
+    public function test_kinds_are_not_cut_off_by_a_thousand_map_names(): void
+    {
+        $this->item('A preset', '2026-11-01 10:00:00.000000');
+        $template = (array) DB::table('item')->first();
+        $rows = [];
+        for ($i = 1; $i <= 1001; $i++) {
+            $rows[] = array_merge($template, ['id' => sprintf('22222222-2222-4222-8222-%012d', $i), 'map_name' => sprintf('A map %04d', $i)]);
+        }
+        foreach (array_chunk($rows, 100) as $chunk) {
+            DB::table('item')->insert($chunk);
+        }
+
+        $this->assertSame(['Presets'], $this->kindChips());
+    }
+
     public function test_the_widgets_chip_shows_only_when_a_widget_is_listed(): void
     {
         $this->item('A preset', '2026-11-01 10:00:00.000000');
