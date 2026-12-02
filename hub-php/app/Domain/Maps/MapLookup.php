@@ -60,6 +60,25 @@ final class MapLookup
         return ['ok' => true, 'names' => $names];
     }
 
+    public const BY_SLUG_FORMAT = 'coilbox-hub-map-by-slug';
+
+    /**
+     * The answer for one page slug. `map` is the lookup's entry for the map.
+     *
+     * @param  array{map_name: string|null, map: array<string, mixed>|null}  $found
+     * @return array<string, mixed>
+     */
+    public static function bySlugBody(string $slug, array $found): array
+    {
+        return [
+            'format' => self::BY_SLUG_FORMAT,
+            'version' => self::VERSION,
+            'slug' => $slug,
+            'map_name' => $found['map_name'],
+            'map' => $found['map'],
+        ];
+    }
+
     /**
      * One result per name the request listed, in that order.
      *
