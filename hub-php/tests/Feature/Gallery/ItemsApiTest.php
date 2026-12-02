@@ -196,6 +196,24 @@ class ItemsApiTest extends TestCase
         $this->assertStringContainsString('not something Coilbox made', $response->json('error'));
     }
 
+    public function test_publishing_an_empty_compound_part_is_a_422_and_writes_no_row(): void
+    {
+        $this->signedIn();
+        $code = Container::encodeCode('module', Container::SUPPORTED_KIND_VERSIONS['module'], (object) [
+            'name' => 'Nothing',
+            'packId' => 'coilbox-parts',
+            'rootPieceId' => 'root',
+            'pieces' => [(object) ['id' => 'root', 'name' => 'base'], (object) ['id' => 'p1', 'name' => 'flare', 'parentId' => 'root']],
+            'game' => null,
+        ]);
+
+        $response = $this->postRaw('/api/v1/items', json_encode(['code' => $code, 'title' => 'Example']), $this->bearer());
+
+        $response->assertStatus(422);
+        $this->assertSame('This compound part has nothing in it. Add a lego part, a shape or your own mesh before you share it.', $response->json('error'));
+        Http::assertNotSent(fn (Request $request) => $request->method() === 'POST' && str_contains($request->url(), '/rest/v1/item'));
+    }
+
     public function test_publishing_past_the_rate_limit_is_a_429(): void
     {
         $this->fakeWithAuth(['https://sb.test/rest/v1/item*' => Http::response(

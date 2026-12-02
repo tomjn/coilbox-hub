@@ -82,6 +82,7 @@
                                 :picture="$item['map_name'] ? ($items['cards']['pictures'][$item['map_name']] ?? null) : null"
                                 :shape="$items['cards']['shapes'][$item['id']] ?? null"
                                 :counts="$items['cards']['counts'][$item['id']] ?? null"
+                                :units="$items['cards']['units'][$item['id']] ?? null"
                                 :title="$items['cards']['titles'][$item['id']] ?? null" />
                         </li>
                     @endforeach

@@ -48,7 +48,7 @@ final class Listings
 
     private static function newestItems(): array
     {
-        return HubCache::remember('gallery:newest', [HubCache::ITEMS, HubCache::ASSETS], HubCache::HOURS, function () {
+        return HubCache::remember('gallery:newest:v2', [HubCache::ITEMS, HubCache::ASSETS], HubCache::HOURS, function () {
             if (! Supabase::readable()) {
                 return ['items' => [], ...self::NO_CARDS];
             }
@@ -67,7 +67,7 @@ final class Listings
     /** The top three a moderator has featured (#399). Widgets cannot be featured. */
     public static function featured(): array
     {
-        $items = HubCache::remember('gallery:featured', [HubCache::ITEMS, HubCache::ASSETS], HubCache::HOURS, function () {
+        $items = HubCache::remember('gallery:featured:v2', [HubCache::ITEMS, HubCache::ASSETS], HubCache::HOURS, function () {
             if (! Supabase::readable()) {
                 return ['items' => [], ...self::NO_CARDS];
             }
@@ -193,11 +193,11 @@ final class Listings
      * Item rows from row `$start` on, with their card details. The filters and
      * the range are the cache key.
      *
-     * @return array{items: list<array<string, mixed>>, count: int, error: string|null, pictures: array, shapes: array, counts: array, titles: array}
+     * @return array{items: list<array<string, mixed>>, count: int, error: string|null, pictures: array, shapes: array, counts: array, titles: array, units: array}
      */
     private static function itemRows(Filters $filters, int $start, int $size): array
     {
-        $key = 'gallery:page:'.json_encode($filters->toArray()).':'.$start.':'.$size;
+        $key = 'gallery:page:v2:'.json_encode($filters->toArray()).':'.$start.':'.$size;
 
         return HubCache::remember($key, [HubCache::ITEMS, HubCache::ASSETS], HubCache::HOURS, function () use ($filters, $start, $size) {
             if (! Supabase::readable()) {
@@ -223,29 +223,35 @@ final class Listings
     }
 
     /**
-     * The chips above the gallery: every game and map a visible item carries,
+     * The chips above the gallery: every game, map and kind a visible item carries,
      * from `public.item_facet`. Game chips use `game_key`, never an archive name.
      *
-     * @return array{games: list<string>, maps: list<string>}
+     * @return array{games: list<string>, maps: list<string>, kinds: list<string>}
      */
     public static function facets(): array
     {
         $facets = self::itemFacets();
         // Widgets are read fresh: they are few, and nothing invalidates a cache for them yet.
         $facets['games'] = self::distinct([...$facets['games'], ...Widgets::gameKeys()]);
+        if (Widgets::anyListed()) {
+            $facets['kinds'][] = Widgets::KIND;
+        }
 
         return $facets;
     }
 
-    /** @return array{games: list<string>, maps: list<string>} */
+    /** @return array{games: list<string>, maps: list<string>, kinds: list<string>} */
     private static function itemFacets(): array
     {
-        return HubCache::remember('gallery:facets', [HubCache::ITEMS], HubCache::HOURS, function () {
+        // The key carries a version so a cached value from before `kinds` existed is never served.
+        return HubCache::remember('gallery:facets:v2', [HubCache::ITEMS], HubCache::HOURS, function () {
             if (! Supabase::readable()) {
-                return ['games' => [], 'maps' => []];
+                return ['games' => [], 'maps' => [], 'kinds' => []];
             }
             try {
-                $rows = Supabase::anon()->from('item_facet')->select('facet,value')->order('value')->get();
+                // One request holds at most 1000 rows. Ordering by facet first means a long list of maps, the facet
+                // that can grow without limit, is the part cut off, never the kinds or games.
+                $rows = Supabase::anon()->from('item_facet')->select('facet,value')->order('facet')->order('value')->get();
             } catch (SupabaseException) {
                 $rows = null;
             }
@@ -256,7 +262,7 @@ final class Listings
 
     /**
      * @param  list<array{facet: string, value: string|null}>|null  $rows
-     * @return array{games: list<string>, maps: list<string>}
+     * @return array{games: list<string>, maps: list<string>, kinds: list<string>}
      */
     public static function facetsFromRows(?array $rows): array
     {
@@ -265,7 +271,7 @@ final class Listings
             array_values(array_filter($rows, fn ($row) => $row['facet'] === $facet)),
         );
 
-        return ['games' => self::distinct($valuesOf('game')), 'maps' => self::distinct($valuesOf('map'))];
+        return ['games' => self::distinct($valuesOf('game')), 'maps' => self::distinct($valuesOf('map')), 'kinds' => self::distinct($valuesOf('kind'))];
     }
 
     /**

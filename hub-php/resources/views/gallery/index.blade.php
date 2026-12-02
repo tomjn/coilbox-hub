@@ -40,15 +40,17 @@
         </form>
 
         <nav class="flex flex-col gap-3 border-b border-neutral-900 pb-6">
-            <div class="flex flex-wrap items-baseline gap-2">
-                <span class="{{ $rowLabel }}">Kind</span>
-                @foreach (Container::GALLERY_KINDS as $kind)
-                    @php $active = in_array($kind, $filters->kind, true); @endphp
-                    <a href="{{ GalleryQuery::filterHref($filters, ['kind' => $active ? [] : [$kind]]) }}" class="{{ $chip($active) }}">{{ Labels::kindPlural($kind) }}</a>
-                @endforeach
-                @php $active = in_array(Widgets::KIND, $filters->kind, true); @endphp
-                <a href="{{ GalleryQuery::filterHref($filters, ['kind' => $active ? [] : [Widgets::KIND]]) }}" class="{{ $chip($active) }}">{{ Labels::kindPlural(Widgets::KIND) }}</a>
-            </div>
+            {{-- A kind with no items has no chip unless it is picked, so an old link can still clear it. $facets['kinds'] holds widget when one is listed. --}}
+            @php $kindChips = array_filter([...Container::GALLERY_KINDS, Widgets::KIND], fn ($kind) => in_array($kind, $filters->kind, true) || in_array($kind, $facets['kinds'], true)); @endphp
+            @if ($kindChips !== [])
+                <div class="flex flex-wrap items-baseline gap-2">
+                    <span class="{{ $rowLabel }}">Kind</span>
+                    @foreach ($kindChips as $kind)
+                        @php $active = in_array($kind, $filters->kind, true); @endphp
+                        <a href="{{ GalleryQuery::filterHref($filters, ['kind' => $active ? [] : [$kind]]) }}" class="{{ $chip($active) }}">{{ Labels::kindPlural($kind) }}</a>
+                    @endforeach
+                </div>
+            @endif
 
             @if (count($facets['games']) > 1 || $filters->game !== null)
                 <div class="flex flex-wrap items-baseline gap-2">
@@ -126,6 +128,7 @@
                                 :picture="$item['map_name'] ? ($page['pictures'][$item['map_name']] ?? null) : null"
                                 :shape="$page['shapes'][$item['id']] ?? null"
                                 :counts="$page['counts'][$item['id']] ?? null"
+                                :units="$page['units'][$item['id']] ?? null"
                                 :title="$page['titles'][$item['id']] ?? null" />
                         @endisset
                     </li>

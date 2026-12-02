@@ -113,6 +113,12 @@ final class Widgets
             ->distinct()->orderBy('g.shortname')->pluck('g.shortname')->map(fn ($s) => (string) $s)->all();
     }
 
+    /** Whether any widget is listed, for the gallery's Kind chips. */
+    public static function anyListed(): bool
+    {
+        return self::listed()->exists();
+    }
+
     /**
      * The answer to `GET /api/v1/widgets/{id}`, which Coilbox reads to install from `source_url`.
      *
