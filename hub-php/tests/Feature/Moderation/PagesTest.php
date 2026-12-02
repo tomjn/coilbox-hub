@@ -226,7 +226,7 @@ class PagesTest extends ModerationTestCase
 
         $html = $this->signedIn()->get('/moderation/trail?account=actor.eq.x')->assertOk()->getContent();
 
-        $this->assertStringContainsString('Nothing has been decided yet.', $html);
+        $this->assertStringContainsString('No picture decisions yet.', $html);
         Http::assertNotSent(fn (Request $r) => str_contains(urldecode($r->url()), 'or=('));
     }
 

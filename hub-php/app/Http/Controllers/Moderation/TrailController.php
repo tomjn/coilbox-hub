@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Moderation;
 
 use App\Domain\Moderation\Access;
+use App\Domain\Moderation\Decisions;
 use App\Domain\Moderation\Queue;
 use App\Domain\Moderation\Trail;
 use App\Domain\Moderation\Waiting;
@@ -15,13 +16,15 @@ use Illuminate\View\View;
 /**
  * `/moderation/trail`, what has been done to the pictures and by whom, from
  * `app/moderation/trail` (issue #115). No thumbnails and no paths: every
- * picture is a link to `/moderation/assets/<id>`.
+ * picture is a link to `/moderation/assets/<id>`. The everything view also
+ * lists decisions on reports and ownership requests (#783).
  */
 class TrailController extends ModerationController
 {
     public function index(Request $request): View|RedirectResponse
     {
-        if (Access::moderatorClient() === null) {
+        $supabase = Access::moderatorClient();
+        if ($supabase === null) {
             return Access::refuse('/moderation/trail');
         }
         $account = $request->query('account');
@@ -33,6 +36,8 @@ class TrailController extends ModerationController
             'focus' => $focus,
             'trail' => $trail,
             'recent' => $trail !== null ? [] : Trail::recent($admin),
+            // Only on the everything view. An account's trail stays about pictures.
+            'decisions' => $trail !== null ? null : Decisions::recent($supabase, $admin),
         ]);
     }
 
