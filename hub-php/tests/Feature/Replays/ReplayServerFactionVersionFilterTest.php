@@ -248,6 +248,25 @@ class ReplayServerFactionVersionFilterTest extends ModerationTestCase
         $this->assertNotContains($other, $this->listed('?game=SplinterFaction&faction=Legion'));
     }
 
+    public function test_with_no_game_there_is_no_faction_select_and_a_linked_faction_is_shown_and_removable(): void
+    {
+        $this->servers();
+        $this->seedRecordedFactions('SplinterFaction');
+        $this->match(['id' => 1, 'faction' => 'legcom']);
+
+        $plain = $this->get('/replays')->assertOk()->getContent();
+        $this->assertStringNotContainsString('name="faction"', $plain);
+        $this->assertStringNotContainsString('Any faction', $plain);
+
+        $linked = $this->get('/replays?faction=legcom')->assertOk();
+        $this->assertSame([], $this->offered('?faction=legcom', 'faction'));
+        $linked->assertSee('<input type="hidden" name="faction" value="legcom">', false)
+            ->assertSee('Faction: legcom', false)
+            ->assertSeeInOrder(['Faction: legcom', '(remove)']);
+        // Choosing a game brings the select back, with the faction chosen.
+        $this->assertSame(['legion', 'loz'], $this->offered('?game=SplinterFaction&faction=legcom', 'faction'));
+    }
+
     public function test_the_faction_filter_reads_the_catalogue_once(): void
     {
         $this->servers();
