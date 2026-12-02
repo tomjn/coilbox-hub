@@ -78,7 +78,7 @@ final class Publisher
         $result = Container::identify($trimmed);
 
         if ($result['kind'] === 'unknown') {
-            return ['ok' => false, 'reason' => 'That is not something coilbox made. Use Share in the app and paste the link it copies.'];
+            return ['ok' => false, 'reason' => 'It is not something Coilbox made. Use Share in the app and paste the link it copies.'];
         }
 
         if ($result['compatibility'] === 'newer') {
