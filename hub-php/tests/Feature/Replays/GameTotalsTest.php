@@ -245,6 +245,23 @@ class GameTotalsTest extends ModerationTestCase
         );
     }
 
+    public function test_two_factions_of_one_name_are_counted_apart(): void
+    {
+        $this->listed();
+        $this->sides();
+        DB::table('game_faction')->insert(['game_id' => 'cccccccc-0000-4000-8000-000000000001', 'key' => 'fed2', 'name' => 'Fed']);
+        $this->another(str_repeat('a', 32), [['fed', 0, true], ['fed2', 1, false]], self::awards(['fightingUnitsDestroyed' => 0]));
+        $this->another(str_repeat('b', 32), [['fed2', 0, true], ['Loz', 1, false]], self::awards(['fightingUnitsDestroyed' => 0]));
+
+        $page = $this->page();
+        $this->assertSame(
+            [['Fed', [2, 1, 0, 2]], ['Fed', [1, 1, 0, 1]], ['Loz', [1, 0, 0, 1]]],
+            array_map(fn ($f) => [$f['name'], [$f['decided'], $f['won'], $f['undecided'], $f['replays']]], $page['factions']),
+        );
+        $this->assertSame([false, false], array_column($page['pairs'], 'mirror'));
+        $this->assertSame([['faction' => 'Fed', 'times' => 1], ['faction' => 'Fed', 'times' => 1]], $page['awards'][0]['winners']);
+    }
+
     public function test_the_factions_are_read_once_for_the_page(): void
     {
         $this->listed();

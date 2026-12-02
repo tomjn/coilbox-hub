@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
  *
  * A recorded value is placed by, in order:
  *
- * 1. a faction's key or name, ignoring case
+ * 1. a faction's key, or a name no other faction of the game has, ignoring case
  * 2. one of the game's start units that the catalogue puts in a faction
  * 3. the one start unit missing from the catalogue, when exactly one faction
  *    has no start unit placed in it. The game's side data gives each faction
@@ -25,8 +25,8 @@ use Illuminate\Support\Facades\DB;
  * is not placed, and callers show it as recorded.
  *
  * `replay.game` is the game's display name, so the lookup is by display name.
- * Where two games share one, a value they place in different factions is not
- * placed.
+ * A faction key is only unique within its game, so where two games share a
+ * display name, a value both of them place is not placed.
  */
 final class RecordedFactions
 {
@@ -139,10 +139,14 @@ final class RecordedFactions
             foreach ($factions[$row->id] ?? [] as $f) {
                 $byKey[$f->key] = ['key' => (string) $f->key, 'name' => (string) $f->name, 'game' => (string) $row->shortname];
             }
-            $placed = [];
+            // A key places its own faction. A name places one only when no other faction has it.
+            $named = [];
+            foreach ($byKey as $faction) {
+                $named[mb_strtolower($faction['name'])][] = $faction;
+            }
+            $placed = array_map(fn ($fs) => $fs[0], array_filter($named, fn ($fs) => count($fs) === 1));
             foreach ($byKey as $faction) {
                 $placed[mb_strtolower($faction['key'])] = $faction;
-                $placed[mb_strtolower($faction['name'])] = $faction;
             }
             $held = [];
             foreach ($units[$row->id] ?? [] as $unit) {
@@ -165,7 +169,7 @@ final class RecordedFactions
                 $before = $out[$game][$value] ?? null;
                 if ($before === null && ! isset($clash[$game][$value])) {
                     $out[$game][$value] = $faction;
-                } elseif ($before !== null && $before['key'] !== $faction['key']) {
+                } elseif ($before !== null && [$before['game'], $before['key']] !== [$faction['game'], $faction['key']]) {
                     unset($out[$game][$value]);
                     $clash[$game][$value] = true;
                 }
