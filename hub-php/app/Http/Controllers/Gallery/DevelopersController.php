@@ -26,6 +26,7 @@ class DevelopersController extends Controller
         ['id' => 'item', 'label' => 'Get one item', 'path' => 'GET /api/v1/items/[id]'],
         ['id' => 'games', 'label' => 'List games', 'path' => 'GET /api/v1/games'],
         ['id' => 'map-packs', 'label' => 'List map packs', 'path' => 'GET /api/v1/map-packs'],
+        ['id' => 'map-lookup', 'label' => 'Look up maps', 'path' => 'POST /api/v1/maps/lookup'],
         ['id' => 'map-by-slug', 'label' => 'Find a map by its page address', 'path' => 'GET /api/v1/maps/by-slug/[slug]'],
         ['id' => 'lobby-servers', 'label' => 'List lobby servers', 'path' => 'GET /api/v1/lobby-servers'],
         ['id' => 'auth', 'label' => 'Sign in configuration', 'path' => 'GET /api/v1/auth'],

@@ -162,6 +162,8 @@ final class MapFunctions
                     'slug' => $map['slug'],
                     'display_name' => $map['display_name'],
                     'description' => $map['description'],
+                    'map_version' => $map['map_version'],
+                    'archive_filename' => $map['archive_filename'],
                     'authors' => array_map(fn ($key) => ['key' => (string) $key, 'name' => $shown[$key] ?? null], array_keys($order)),
                     'width_elmos' => (int) $map['width_elmos'],
                     'height_elmos' => (int) $map['height_elmos'],
