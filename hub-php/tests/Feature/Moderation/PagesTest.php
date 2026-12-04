@@ -355,7 +355,7 @@ class PagesTest extends ModerationTestCase
         $today = now()->toDateString();
         $monday = now()->startOfWeek()->toDateString();
         $rows = [];
-        // Weekly top five A to E, daily top five F, G, A, H, I. The rest of the alphabet are 1.1x.0 versions.
+        // Weekly top five A to E, daily top five F, G, A, H, I. The rest are versions 1.1.1 to 1.1.9.
         foreach (['A' => 50, 'B' => 40, 'C' => 30, 'D' => 20, 'E' => 10] as $name => $n) {
             $rows[] = ['period' => 'week', 'period_start' => $monday, 'version' => '1.1.'.(ord($name) - 64), 'count' => $n];
         }

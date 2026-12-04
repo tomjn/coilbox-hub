@@ -46,7 +46,8 @@ final class Usage
      */
     public static function users(string $period, int $count): array
     {
-        $starts = self::starts($period, $count);
+        $first = DB::table('app_usage')->where('period', $period)->min('period_start');
+        $starts = self::starts($period, $count, $first === null ? null : substr((string) $first, 0, 10));
         $rows = DB::table('app_usage')
             ->where('period', $period)
             ->where('period_start', '>=', $starts[0])
@@ -94,7 +95,8 @@ final class Usage
      */
     public static function downloads(string $period, int $count): array
     {
-        $starts = self::starts($period, $count);
+        $first = DB::table('download_day')->min('day');
+        $starts = self::starts($period, $count, $first === null ? null : substr((string) $first, 0, 10));
         $rows = DB::table('download_day')
             ->where('day', '>=', $starts[0])
             ->where('day', '<=', now()->toDateString())
@@ -123,11 +125,13 @@ final class Usage
     }
 
     /**
-     * The start dates, oldest first, ending today or this week's Monday.
+     * The start dates, oldest first, ending today or this week's Monday. When
+     * `$firstData` is given, dates before it (or before its Monday, for weeks)
+     * are dropped, always keeping the last one.
      *
      * @return list<string>
      */
-    private static function starts(string $period, int $count): array
+    private static function starts(string $period, int $count, ?string $firstData = null): array
     {
         if (! in_array($period, ['day', 'week'], true)) {
             throw new InvalidArgumentException("Unknown usage period: {$period}");
@@ -137,6 +141,12 @@ final class Usage
         $starts = [];
         for ($i = $count - 1; $i >= 0; $i--) {
             $starts[] = ($period === 'week' ? $last->copy()->subWeeks($i) : $last->copy()->subDays($i))->toDateString();
+        }
+
+        if ($firstData !== null) {
+            $cut = $period === 'week' ? Carbon::parse($firstData)->startOfWeek(Carbon::MONDAY)->toDateString() : $firstData;
+            $kept = array_values(array_filter($starts, fn (string $start) => $start >= $cut));
+            $starts = $kept === [] ? [end($starts)] : $kept;
         }
 
         return $starts;

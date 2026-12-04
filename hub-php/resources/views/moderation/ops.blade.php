@@ -136,15 +136,15 @@
                     @endforeach
                 </dl>
                 <div class="grid gap-6 md:grid-cols-2">
-                    <x-ops.trend label="Weekly users" :series="$usage['weekUsers']" :colours="$versionColours" />
-                    <x-ops.trend label="Daily users" :series="$usage['dayUsers']" :colours="$versionColours" />
+                    <x-ops.trend label="Weekly users" :series="$usage['weekUsers']" empty="No usage reports in this period." :colours="$versionColours" />
+                    <x-ops.trend label="Daily users" :series="$usage['dayUsers']" empty="No usage reports in this period." :colours="$versionColours" />
                 </div>
             @else
                 <p class="text-sm text-neutral-400">No usage reports yet.</p>
             @endif
             <div class="grid gap-6 md:grid-cols-2">
-                <x-ops.trend label="Daily downloads" :series="$usage['dayDownloads']" :colours="$kindColours" />
-                <x-ops.trend label="Weekly downloads" :series="$usage['weekDownloads']" :colours="$kindColours" />
+                <x-ops.trend label="Daily downloads" :series="$usage['dayDownloads']" empty="No downloads in this period." :colours="$kindColours" />
+                <x-ops.trend label="Weekly downloads" :series="$usage['weekDownloads']" empty="No downloads in this period." :colours="$kindColours" />
             </div>
             <p class="max-w-[70ch] text-sm text-neutral-400">Counted from Coilbox's daily report, which holds only the app version. An upgrade counts as a new user that week.</p>
         </section>

@@ -3,7 +3,7 @@
     shape of Usage::users and Usage::downloads. The legend repeats every line's
     name and latest value in text, so colour is never the only signal.
 --}}
-@props(['label', 'series', 'colours' => []])
+@props(['label', 'series', 'colours' => [], 'empty' => 'No downloads in this period.'])
 @use('App\Support\Dates')
 @php
     $width = 320;
@@ -41,10 +41,10 @@
         @endforeach
     </svg>
     <div class="flex justify-between text-[10px] tabular-nums text-neutral-400" aria-hidden="true">
-        <span>{{ Dates::format($starts[0]) }}</span><span>{{ Dates::format($starts[$last]) }}</span>
+        <span>{{ Dates::format($starts[0]) }}</span><span>{{ Dates::format(end($starts)) }}</span>
     </div>
     @if ($lines === [])
-        <p class="text-xs text-neutral-400">No downloads in this period.</p>
+        <p class="text-xs text-neutral-400">{{ $empty }}</p>
     @else
         <ul class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-neutral-300">
             @foreach ($lines as $line)
