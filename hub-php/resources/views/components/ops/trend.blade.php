@@ -24,6 +24,11 @@
             $l['values'],
             array_keys($l['values']),
         ));
+        if (count($starts) === 1) {
+            // One point draws nothing, so show it as a flat line across the chart.
+            $y = round($height - $l['values'][0] / $peak * $height, 1);
+            $points = '0,'.$y.' '.$width.','.$y;
+        }
         $lines[] = ['text' => $l['name'].' '.number_format((int) end($l['values'])), 'colour' => $colour, 'points' => $points];
     }
     $latest = $lines === [] ? 'no data in this period' : implode(', ', array_column($lines, 'text'));
@@ -31,7 +36,9 @@
 <figure class="flex flex-col gap-1.5 rounded-lg border border-neutral-800 bg-card p-3">
     <figcaption class="flex items-baseline justify-between gap-2 text-xs">
         <span class="font-medium">{{ $label }}</span>
-        <span class="tabular-nums text-neutral-400">up to {{ number_format($peak) }}</span>
+        @if ($series['lines'] !== [])
+            <span class="tabular-nums text-neutral-400">up to {{ number_format($peak) }}</span>
+        @endif
     </figcaption>
     <svg viewBox="0 0 {{ $width }} {{ $height }}" preserveAspectRatio="none" class="h-32 w-full overflow-visible" role="img" aria-label="{{ $label }}. Latest: {{ $latest }}.">
         <line x1="0" y1="{{ $height }}" x2="{{ $width }}" y2="{{ $height }}" stroke="rgb(64 64 64)" vector-effect="non-scaling-stroke" />

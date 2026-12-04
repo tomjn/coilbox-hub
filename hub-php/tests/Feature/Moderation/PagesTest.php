@@ -372,6 +372,26 @@ class PagesTest extends ModerationTestCase
         $this->assertCount(5, array_unique($strokes[1]), 'every line on the daily chart has its own colour');
     }
 
+    public function test_a_chart_with_one_day_of_data_draws_each_line_across_the_chart(): void
+    {
+        $this->supabase($this->opsRoutes());
+        $today = now()->toDateString();
+        DB::table('app_usage')->insert([
+            ['period' => 'day', 'period_start' => $today, 'version' => '1.2.0', 'count' => 4],
+            ['period' => 'day', 'period_start' => $today, 'version' => '1.1.0', 'count' => 2],
+        ]);
+        DB::table('download_day')->insert(['kind' => 'map', 'target_id' => '00000000-0000-4000-8000-000000000001', 'day' => $today, 'count' => 3]);
+
+        $html = $this->signedIn()->get('/ops')->assertOk()->getContent();
+
+        preg_match('/Daily users.*?<\/figure>/s', $html, $chart);
+        preg_match_all('/<polyline[^>]* points="([^"]*)"/', $chart[0], $points);
+        $this->assertCount(2, $points[1]);
+        foreach ($points[1] as $line) {
+            $this->assertCount(2, explode(' ', $line), 'a one day line has two points');
+        }
+    }
+
     public function test_the_usage_section_says_when_there_are_no_reports_yet(): void
     {
         $this->supabase($this->opsRoutes());
