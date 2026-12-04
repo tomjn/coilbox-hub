@@ -119,8 +119,27 @@ class ListingTest extends TestCase
         $this->assertSame([
             'shortname' => 'BA', 'title' => 'BA', 'description' => null, 'featured' => false, 'downloads' => [],
             'logo' => null, 'card' => null, 'banner' => null, 'card_renders' => [],
-            'faction_count' => 0, 'unit_count' => 0, 'item_count' => 0, 'base_game' => null,
+            'faction_count' => 0, 'unit_count' => 0, 'item_count' => 0, 'base_game' => null, 'links' => [],
         ], GameList::body([$this->game(['shortname' => 'BA'])])['games'][0]);
+    }
+
+    public function test_the_api_publishes_the_owners_links_in_their_order(): void
+    {
+        $links = [['label' => 'Website', 'url' => 'https://ba.test'], ['label' => 'Discord', 'url' => 'https://discord.test/ba']];
+        $this->assertSame($links, GameList::body([$this->game(['shortname' => 'BA', 'links' => $links])])['games'][0]['links']);
+        $this->assertSame([], GameList::body([$this->game(['shortname' => 'BA', 'links' => []])])['games'][0]['links']);
+    }
+
+    public function test_malformed_stored_links_come_out_as_an_empty_list_or_lose_only_the_bad_entry(): void
+    {
+        $this->assertSame([], GameList::body([$this->game(['shortname' => 'BA', 'links' => 'not a list'])])['games'][0]['links']);
+        $this->assertSame([], GameList::body([$this->game(['shortname' => 'BA', 'links' => ['label' => 'Website', 'url' => 'https://ba.test']])])['games'][0]['links']);
+        $this->assertSame([['label' => 'Website', 'url' => 'https://ba.test']], GameList::body([$this->game(['shortname' => 'BA', 'links' => [
+            ['label' => 'Website', 'url' => 'https://ba.test'],
+            ['label' => 'Script', 'url' => 'javascript:alert(1)'],
+            ['label' => '', 'url' => 'https://empty.test'],
+            'loose string',
+        ]])])['games'][0]['links']);
     }
 
     public function test_the_api_publishes_base_game_title_downloads_and_featured(): void

@@ -96,7 +96,7 @@ final class Tables
             'unit_count' => 'int', 'item_count' => 'int', 'logo_path' => 'text', 'logo_hash' => 'text',
             'logo_staged_tier' => 'text', 'featured_at' => 'ts', 'downloads' => 'json', 'card_path' => 'text',
             'card_hash' => 'text', 'card_staged_tier' => 'text', 'banner_path' => 'text', 'banner_hash' => 'text',
-            'banner_staged_tier' => 'text', 'base_game' => 'text',
+            'banner_staged_tier' => 'text', 'base_game' => 'text', 'links' => 'json',
         ],
         'asset' => [
             'id' => 'uuid', 'game' => 'text', 'unit_name' => 'text', 'map_name' => 'text', 'variant' => 'text',

@@ -11,8 +11,8 @@ use App\Supabase\SupabaseException;
  */
 final class Query
 {
-    /** Everything `public.game_browse` publishes, which is the whole of what a card shows. */
-    public const GAME_SUMMARY_COLUMNS = 'shortname,display_name,description,logo_path,logo_hash,logo_staged_tier,featured_at,downloads,card_path,card_hash,card_staged_tier,banner_path,banner_hash,banner_staged_tier,faction_count,unit_count,item_count,base_game';
+    /** Everything `public.game_browse` publishes: what a card shows, plus the links `GET /api/v1/games` carries. */
+    public const GAME_SUMMARY_COLUMNS = 'shortname,display_name,description,logo_path,logo_hash,logo_staged_tier,featured_at,downloads,card_path,card_hash,card_staged_tier,banner_path,banner_hash,banner_staged_tier,faction_count,unit_count,item_count,base_game,links';
 
     /**
      * Featured first, then alphabetical by the title a reader scans, then by

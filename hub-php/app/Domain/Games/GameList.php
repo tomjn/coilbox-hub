@@ -18,6 +18,9 @@ namespace App\Domain\Games;
  * card art of its own (#878). It is always there, and empty for a game with
  * its own card or no renders, so a client can tell an older hub from a game
  * with nothing to show.
+ *
+ * `links` is the owner's labelled links, in their order, as the game page
+ * shows them (#884). It is always there, and empty for a game with none.
  */
 final class GameList
 {
@@ -55,6 +58,7 @@ final class GameList
                 'unit_count' => $game['unit_count'] ?? 0,
                 'item_count' => $game['item_count'] ?? 0,
                 'base_game' => $game['base_game'] ?? null,
+                'links' => Catalog::parseGameLinks($game['links'] ?? null),
             ] + ($releases === null ? [] : [
                 'releases' => $releases[strtolower($game['shortname'])] ?? [],
             ]), $games),

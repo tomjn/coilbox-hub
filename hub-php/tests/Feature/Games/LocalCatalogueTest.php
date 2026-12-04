@@ -226,6 +226,16 @@ class LocalCatalogueTest extends TestCase
         ], $row);
     }
 
+    public function test_game_browse_carries_the_owners_links(): void
+    {
+        $links = [['label' => 'Website', 'url' => 'https://ba.test'], ['label' => 'Discord', 'url' => 'https://discord.test/ba']];
+        DB::table('game')->where('id', self::GAME)->update(['links' => json_encode($links)]);
+
+        $row = Supabase::anon()->from('game_browse')->select('shortname,links')->eq('shortname', 'BA')->maybeSingle();
+
+        $this->assertSame(['shortname' => 'BA', 'links' => $links], $row);
+    }
+
     public function test_writes_are_refused_while_the_copy_runs_and_reads_go_to_supabase(): void
     {
         config(['hub.games_store' => null]);
