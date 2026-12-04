@@ -349,13 +349,13 @@ class PagesTest extends ModerationTestCase
         $this->assertGreaterThanOrEqual(2, substr_count($html, 'stroke="'.$a[1].'"'));
     }
 
-    public function test_no_two_lines_on_the_daily_chart_share_a_colour_with_ten_versions_in_play(): void
+    public function test_no_two_lines_on_the_daily_chart_share_a_colour_with_nine_versions_in_play(): void
     {
         $this->supabase($this->opsRoutes());
         $today = now()->toDateString();
         $monday = now()->startOfWeek()->toDateString();
         $rows = [];
-        // Weekly top five A to E, daily top five F, G, A, H, I. The rest are versions 1.1.1 to 1.1.9.
+        // Weekly top five A to E, daily top five F, G, A, H, I. That is nine versions, 1.1.1 to 1.1.9.
         foreach (['A' => 50, 'B' => 40, 'C' => 30, 'D' => 20, 'E' => 10] as $name => $n) {
             $rows[] = ['period' => 'week', 'period_start' => $monday, 'version' => '1.1.'.(ord($name) - 64), 'count' => $n];
         }
