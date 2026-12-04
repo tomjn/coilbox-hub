@@ -78,7 +78,7 @@ A "Usage" section on `/ops` (`hub-php/app/Http/Controllers/Moderation/OpsControl
 1. Headline figures: users today and users this week, each split by version.
 2. Weekly users, last 26 weeks, one line per version.
 3. Daily users, last 30 days, one line per version.
-4. Daily downloads, last 30 days, one line per kind (`game`, `map`, `item`), read from `download_day`.
+4. Daily downloads, last 30 days, one line per kind with downloads in the window (`game`, `map`, `item`), read from `download_day`.
 5. Weekly downloads, last 26 weeks, the same daily rows added up by ISO week.
 
 In the version charts, the five versions with the most users in the window get their own line, and the rest are added together as "other". Adding downloads up into weeks is correct, because downloads are counted events and not people.
@@ -91,7 +91,7 @@ The reads are not cached. Only moderators load the page, and the tables are smal
 
 ## Privacy page
 
-`hub-php/resources/views/auth/privacy.blade.php` says the hub has "no analytics". That stops being true, so the page drops those words and gains a line saying what the report sends, what the hub keeps, and that Coilbox's settings turn it off.
+`hub-php/resources/views/auth/privacy.blade.php` says the hub has "no analytics". That stops being true, so the page drops those words and gains a line saying what the report sends, what the hub keeps, that the report says whether it is the app's first of the week, and that Coilbox's settings turn it off.
 
 ## Tests
 
