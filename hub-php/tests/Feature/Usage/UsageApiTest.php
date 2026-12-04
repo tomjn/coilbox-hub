@@ -47,7 +47,6 @@ class UsageApiTest extends TestCase
             'two parts' => [['version' => '1.35']],
             'v prefix' => [['version' => 'v1.35.0']],
             'suffix' => [['version' => '1.35.0-beta']],
-            'trailing newline' => [['version' => "1.35.0\n"]],
             'too long' => [['version' => '1234567.1234567.12345']],
             'number' => [['version' => 135]],
         ];
@@ -69,6 +68,14 @@ class UsageApiTest extends TestCase
         $this->postJson('/api/v1/usage', ['version' => '10.200.3000'])->assertNoContent();
 
         $this->assertSame(1, DB::table('app_usage')->where('version', '10.200.3000')->count());
+    }
+
+    public function test_a_trailing_newline_is_trimmed_and_counted(): void
+    {
+        $this->postJson('/api/v1/usage', ['version' => "1.35.0\n"])->assertNoContent();
+
+        $this->assertSame(1, DB::table('app_usage')->where('version', '1.35.0')->count());
+        $this->assertSame(1, DB::table('app_usage')->count());
     }
 
     public function test_first_this_week_must_be_a_boolean(): void

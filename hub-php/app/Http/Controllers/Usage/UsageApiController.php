@@ -19,10 +19,7 @@ class UsageApiController extends Controller
 
     public function store(Request $request): Response
     {
-        // The raw body, because the trim middleware would turn "1.35.0\n" into
-        // a valid version.
-        $body = json_decode($request->getContent(), true);
-        $validator = Validator::make(is_array($body) ? $body : [], [
+        $validator = Validator::make($request->all(), [
             'version' => ['required', 'string', 'max:20', 'regex:/^\d+\.\d+\.\d+$/D'],
             'first_this_week' => ['sometimes', 'boolean'],
         ]);
