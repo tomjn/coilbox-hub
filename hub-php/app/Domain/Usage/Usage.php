@@ -99,9 +99,11 @@ final class Usage
         $first = DB::table('download_day')->min('day');
         $starts = self::starts($period, $count, $first === null ? null : substr((string) $first, 0, 10));
         $rows = DB::table('download_day')
+            ->whereIn('kind', ['game', 'map', 'item'])
             ->where('day', '>=', $starts[0])
             ->where('day', '<=', now()->toDateString())
-            ->get(['kind', 'day', 'count']);
+            ->groupBy('kind', 'day')
+            ->get(['kind', 'day', DB::raw('SUM(count) as count')]);
 
         $byKind = [];
         foreach ($rows as $row) {
