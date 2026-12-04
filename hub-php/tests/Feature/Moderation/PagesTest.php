@@ -310,7 +310,7 @@ class PagesTest extends ModerationTestCase
             ['period' => 'day', 'period_start' => $today, 'version' => '1.35.0', 'count' => 4],
             ['period' => 'week', 'period_start' => now()->startOfWeek()->toDateString(), 'version' => '1.35.0', 'count' => 7],
         ]);
-        DB::table('download_day')->insert(['kind' => 'map', 'target_id' => 'm1', 'day' => $today, 'count' => 3]);
+        DB::table('download_day')->insert(['kind' => 'map', 'target_id' => '00000000-0000-4000-8000-000000000001', 'day' => $today, 'count' => 3]);
 
         $html = $this->signedIn()->get('/ops')->assertOk()->getContent();
 
