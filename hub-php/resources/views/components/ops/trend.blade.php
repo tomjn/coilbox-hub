@@ -3,13 +3,12 @@
     shape of Usage::users and Usage::downloads. The legend repeats every line's
     name and latest value in text, so colour is never the only signal.
 --}}
-@props(['label', 'series'])
+@props(['label', 'series', 'colours' => []])
 @use('App\Support\Dates')
 @php
     $width = 320;
     $height = 140;
-    // Each is at least 3:1 against the page's dark card (#1b1b1f or darker).
-    $palette = ['#60a5fa', '#fbbf24', '#34d399', '#f472b6', '#a78bfa', '#22d3ee'];
+    // `colours` maps a line's name to its colour, shared by the page's charts.
     $other = '#a3a3a3';
     $starts = $series['starts'];
     $last = max(1, count($starts) - 1);
@@ -18,9 +17,8 @@
         $peak = max($peak, ...$l['values']);
     }
     $lines = [];
-    $next = 0;
     foreach ($series['lines'] as $l) {
-        $colour = $l['name'] === 'other' ? $other : $palette[$next++ % count($palette)];
+        $colour = $colours[$l['name']] ?? $other;
         $points = implode(' ', array_map(
             fn ($n, $at) => round($at / $last * $width, 1).','.round($height - $n / $peak * $height, 1),
             $l['values'],

@@ -48,6 +48,23 @@
 
         return ['label' => $label, 'total' => (int) end($series['total']), 'split' => $split];
     };
+    // Each is at least 3:1 against the page's dark card (#1b1b1f or darker).
+    $palette = ['#60a5fa', '#fbbf24', '#34d399', '#f472b6', '#a78bfa', '#22d3ee'];
+    // One colour per version across both user charts, by the weekly then daily order.
+    // "other" is not listed, so it stays grey. More than six versions reuse colours.
+    $versions = [];
+    foreach ([$usage['weekUsers'], $usage['dayUsers']] as $series) {
+        foreach ($series['lines'] as $line) {
+            if ($line['name'] !== 'other' && ! in_array($line['name'], $versions, true)) {
+                $versions[] = $line['name'];
+            }
+        }
+    }
+    $versionColours = [];
+    foreach ($versions as $at => $name) {
+        $versionColours[$name] = $palette[$at % count($palette)];
+    }
+    $kindColours = ['game' => $palette[0], 'map' => $palette[1], 'item' => $palette[2]];
     $headlines = [$headline($usage['weekUsers'], 'Users this week'), $headline($usage['dayUsers'], 'Users today')];
 @endphp
 
@@ -119,15 +136,15 @@
                     @endforeach
                 </dl>
                 <div class="grid gap-6 md:grid-cols-2">
-                    <x-ops.trend label="Weekly users" :series="$usage['weekUsers']" />
-                    <x-ops.trend label="Daily users" :series="$usage['dayUsers']" />
+                    <x-ops.trend label="Weekly users" :series="$usage['weekUsers']" :colours="$versionColours" />
+                    <x-ops.trend label="Daily users" :series="$usage['dayUsers']" :colours="$versionColours" />
                 </div>
             @else
                 <p class="text-sm text-neutral-400">No usage reports yet.</p>
             @endif
             <div class="grid gap-6 md:grid-cols-2">
-                <x-ops.trend label="Daily downloads" :series="$usage['dayDownloads']" />
-                <x-ops.trend label="Weekly downloads" :series="$usage['weekDownloads']" />
+                <x-ops.trend label="Daily downloads" :series="$usage['dayDownloads']" :colours="$kindColours" />
+                <x-ops.trend label="Weekly downloads" :series="$usage['weekDownloads']" :colours="$kindColours" />
             </div>
             <p class="max-w-[70ch] text-sm text-neutral-400">Counted from Coilbox's daily report, which holds only the app version. An upgrade counts as a new user that week.</p>
         </section>

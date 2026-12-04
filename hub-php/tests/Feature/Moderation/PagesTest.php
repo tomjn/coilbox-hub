@@ -324,6 +324,31 @@ class PagesTest extends ModerationTestCase
         $this->assertStringNotContainsString('No usage reports yet.', $html);
     }
 
+    public function test_a_version_has_the_same_colour_in_the_weekly_and_daily_charts(): void
+    {
+        $this->supabase($this->opsRoutes());
+        $today = now()->toDateString();
+        $monday = now()->startOfWeek()->toDateString();
+        DB::table('app_usage')->insert([
+            ['period' => 'week', 'period_start' => $monday, 'version' => '1.34.0', 'count' => 5],
+            ['period' => 'week', 'period_start' => $monday, 'version' => '1.35.0', 'count' => 3],
+            ['period' => 'day', 'period_start' => $today, 'version' => '1.34.0', 'count' => 1],
+            ['period' => 'day', 'period_start' => $today, 'version' => '1.35.0', 'count' => 9],
+        ]);
+
+        $html = $this->signedIn()->get('/ops')->assertOk()->getContent();
+
+        foreach (['1.34.0', '1.35.0'] as $version) {
+            preg_match_all('/background: (#[0-9a-f]{6})"[^>]*><\/span>\s*<span class="tabular-nums">'.preg_quote($version).' \d/', $html, $found);
+            $this->assertCount(2, $found[1], "{$version} is in both charts");
+            $this->assertSame(1, count(array_unique($found[1])), "{$version} keeps one colour");
+        }
+        preg_match('/background: (#[0-9a-f]{6})"[^>]*><\/span>\s*<span class="tabular-nums">1\.34\.0/', $html, $a);
+        preg_match('/background: (#[0-9a-f]{6})"[^>]*><\/span>\s*<span class="tabular-nums">1\.35\.0/', $html, $b);
+        $this->assertNotSame($a[1], $b[1]);
+        $this->assertGreaterThanOrEqual(2, substr_count($html, 'stroke="'.$a[1].'"'));
+    }
+
     public function test_the_usage_section_says_when_there_are_no_reports_yet(): void
     {
         $this->supabase($this->opsRoutes());
