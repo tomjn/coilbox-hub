@@ -19,8 +19,10 @@ final class Promotion
     public const AGE_DAYS = 1;
 
     /**
-     * How long past due a row can sit before the job has missed a run. The
-     * job runs daily and is allowed 60 minutes, so a day and an hour.
+     * How long past due a row can sit, with nothing promoted in that time,
+     * before the job has missed a run. The job runs daily and is allowed 60
+     * minutes, so a day and an hour. A row past due while promotions are still
+     * landing is a backlog the job is working through, not a missed run.
      */
     public const STALL_HOURS = 25;
 
@@ -35,7 +37,7 @@ final class Promotion
     /**
      * Every count is null when its query failed, which is not the same as none.
      *
-     * @return array{waiting: int|null, due: int|null, dueSince: string|null, stalled: bool, pending: int|null, missing: int|null, leftover: int|null, promotedRecently: int|null, lastPromotedAt: string|null}
+     * @return array{waiting: int|null, due: int|null, dueSince: string|null, stalled: bool, behind: bool, pending: int|null, missing: int|null, leftover: int|null, promotedRecently: int|null, lastPromotedAt: string|null}
      */
     public static function status(Client $admin, DateTimeInterface $now): array
     {
@@ -49,19 +51,23 @@ final class Promotion
             ->lte('updated_at', $cutoff)->order('updated_at')->limit(1), 'updated_at');
         $dueSince = $oldest === null ? null
             : Meters::iso((new DateTimeImmutable($oldest))->modify('+'.(self::AGE_DAYS * self::DAY).' seconds'));
+        $lastPromotedAt = self::first(fn () => $admin->from('asset')->select('promoted_at')
+            ->not('promoted_at', 'is', 'null')->order('promoted_at', ascending: false)->limit(1), 'promoted_at');
+        $longAgo = fn (?string $at) => $at === null
+            || $now->getTimestamp() - (new DateTimeImmutable($at))->getTimestamp() > self::STALL_HOURS * 3600;
+        $overdue = $dueSince !== null && $longAgo($dueSince);
 
         return [
             'waiting' => self::count($approved()->gt('updated_at', $cutoff)),
             'due' => self::count($approved()->lte('updated_at', $cutoff)),
             'dueSince' => $dueSince,
-            'stalled' => $dueSince !== null
-                && $now->getTimestamp() - (new DateTimeImmutable($dueSince))->getTimestamp() > self::STALL_HOURS * 3600,
+            'stalled' => $overdue && $longAgo($lastPromotedAt),
+            'behind' => $overdue && ! $longAgo($lastPromotedAt),
             'pending' => self::count($assets()->eq('tier', 'bucket')->eq('moderation', 'pending')),
             'missing' => self::count($assets()->not('bytes_missing_at', 'is', 'null')),
             'leftover' => self::count($assets()->not('blob_path', 'is', 'null')),
             'promotedRecently' => self::count($assets()->gte('promoted_at', $since)),
-            'lastPromotedAt' => self::first(fn () => $admin->from('asset')->select('promoted_at')
-                ->not('promoted_at', 'is', 'null')->order('promoted_at', ascending: false)->limit(1), 'promoted_at'),
+            'lastPromotedAt' => $lastPromotedAt,
         ];
     }
 

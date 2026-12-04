@@ -288,6 +288,21 @@ class PagesTest extends ModerationTestCase
         $this->assertStringContainsString('>never</dd>', $html);
     }
 
+    public function test_a_backlog_the_job_is_still_moving_is_not_reported_as_a_stalled_job(): void
+    {
+        $this->supabase([
+            ...$this->opsRoutes(),
+            'GET /rest/v1/asset?select=updated_at' => self::reply([['updated_at' => '2026-01-01T00:00:00Z']]),
+            'GET /rest/v1/asset?select=promoted_at' => self::reply([['promoted_at' => now()->subHours(2)->toIso8601String()]]),
+            'HEAD /rest/v1/asset' => Http::response('', 200, ['Content-Range' => '*/3']),
+        ]);
+
+        $html = $this->signedIn()->get('/ops')->assertOk()->getContent();
+
+        $this->assertStringNotContainsString('which is longer than one daily run', $html);
+        $this->assertStringContainsString('More is due than one run moves. Each daily run moves the oldest first', $html);
+    }
+
     /** @return array<string, mixed> */
     private function opsRoutes(): array
     {
