@@ -87,7 +87,11 @@ Download counts have the meaning they already have: one per network, per item, p
 
 Charts are server-rendered SVG, copying `hub-php/resources/views/components/replays/chart.blade.php`. No chart library.
 
-The reads go through `HubCache::remember`. A short cache time is fine, because the page is for moderators and the figures change through the day.
+The reads are not cached. Only moderators load the page, and the tables are small: at most one row per version per day.
+
+## Privacy page
+
+`hub-php/resources/views/auth/privacy.blade.php` says the hub has "no analytics". That stops being true, so the page drops those words and gains a line saying what the report sends, what the hub keeps, and that Coilbox's settings turn it off.
 
 ## Tests
 
