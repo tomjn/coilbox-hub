@@ -6,6 +6,7 @@ import {
   durablePath,
   promotionCutoff,
   runPromotion,
+  runPromotionBatches,
   type PromotableRow,
   type PromotionPorts,
 } from "./promote";
@@ -738,4 +739,105 @@ test("the batch limit bounds one run and the rest waits for the next", async () 
 
   expect((await run({ limit: 1 })).promoted).toBe(1);
   expect([...world.bucket]).toEqual([]);
+});
+
+/** A clock that moves on by `step` milliseconds every time it is read. */
+function ticking(step: number) {
+  let at = 0;
+  return () => (at += step);
+}
+
+const backlog = (count: number) =>
+  Array.from({ length: count }, (_, i) =>
+    unit(`00000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`, `unit${i}`, `h${i}`),
+  );
+
+test("a backlog bigger than one batch moves in batches until nothing is due", async () => {
+  world = new World(backlog(5));
+  let publishes = 0;
+  const ports = fakePorts(world);
+  const publish = ports.publish;
+  ports.publish = async (paths) => {
+    publishes++;
+    await publish(paths);
+  };
+
+  const result = await runPromotionBatches(fakeStore(world), ports, {
+    limit: 2,
+    budgetMs: 60_000,
+    now: ticking(1),
+  });
+
+  expect(result).toEqual({ batches: 3, drained: 0, promoted: 5, skipped: 0, deleted: 5, unreadable: 0 });
+  expect(publishes).toBe(3);
+  expect(world.rows.every((row) => row.tier === "static")).toBe(true);
+  expect([...world.bucket]).toEqual([]);
+  invariants(world);
+});
+
+test("no batch starts once the time budget is spent, and the rest waits for the next run", async () => {
+  world = new World(backlog(5));
+
+  // Read once at the start and once before each further batch.
+  const result = await runPromotionBatches(fakeStore(world), fakePorts(world), {
+    limit: 2,
+    budgetMs: 1_500,
+    now: ticking(1_000),
+  });
+
+  expect(result.batches).toBe(2);
+  expect(result.promoted).toBe(4);
+  expect(world.rows.filter((row) => row.tier === "bucket")).toHaveLength(1);
+  invariants(world);
+});
+
+test("a row that keeps being skipped does not hold back the rows behind it", async () => {
+  world = new World(backlog(4));
+  world.bucket.delete(world.rows[0].path);
+
+  // The first row cannot be read, so it heads every batch. Each batch still
+  // moves the row after it, and the run ends once that row is all that is left.
+  const result = await runPromotionBatches(fakeStore(world), fakePorts(world), {
+    limit: 2,
+    budgetMs: 60_000,
+    now: ticking(1),
+  });
+
+  expect(result.batches).toBe(4);
+  expect(result.promoted).toBe(3);
+  expect(result.unreadable).toBe(4);
+  expect(world.rows.filter((row) => row.tier === "bucket").map((row) => row.id)).toEqual([world.rows[0].id]);
+});
+
+test("a batch of nothing but skipped rows is the last one", async () => {
+  world = new World(backlog(3));
+  world.bucket.delete(world.rows[0].path);
+  world.bucket.delete(world.rows[1].path);
+
+  const result = await runPromotionBatches(fakeStore(world), fakePorts(world), {
+    limit: 2,
+    budgetMs: 60_000,
+    now: ticking(1),
+  });
+
+  expect(result.batches).toBe(1);
+  expect(result.promoted).toBe(0);
+});
+
+test("a batch that fails says what the earlier batches moved before the error goes up", async () => {
+  world = new World(backlog(4));
+  const ports = fakePorts(world);
+  const serving = ports.serving;
+  const secondBatch = world.rows[2].path;
+  ports.serving = async (paths) => {
+    if (paths.includes(secondBatch)) throw new Error("deploy never landed");
+    return serving(paths);
+  };
+
+  await expect(
+    runPromotionBatches(fakeStore(world), ports, { limit: 2, budgetMs: 60_000, now: ticking(1) }),
+  ).rejects.toThrow("deploy never landed");
+
+  expect(world.said).toContain("Before the failure, 1 batch(es) moved 2 row(s) and deleted 2.");
+  invariants(world);
 });

@@ -100,14 +100,13 @@ import { assetObjectPath } from "./path";
 export const PROMOTION_AGE_DAYS = 1;
 
 /**
- * How many rows one run moves.
+ * How many rows one batch moves.
  *
- * Not a #119 batching rule. One run is one push whatever this is, so the
- * deploy costs the same for 1 row as for 200. What this bounds is the run
+ * Not a #119 batching rule. One batch is one push whatever this is, so the
+ * deploy costs the same for 1 row as for 200. What this bounds is the batch
  * itself: the bytes it reads out of the bucket, and how much work is in
- * flight when something goes wrong. At a day behind a moderation queue that
- * shows 240 at a time, a day's approvals fit comfortably inside it, and
- * anything that does not simply moves on the next run.
+ * flight when something goes wrong. A bulk approval can make thousands due at
+ * once, so a run goes on in batches ({@link runPromotionBatches}).
  */
 export const PROMOTION_BATCH = 200;
 
@@ -696,4 +695,57 @@ export async function runPromotion(
   const deleted = await deletePromoted(store, ports, moved);
 
   return { drained, promoted: moved.length, skipped, deleted, unreadable };
+}
+
+/**
+ * Batches of {@link runPromotion}, one after another, until nothing more is
+ * due or the time budget is spent.
+ *
+ * A bulk approval can make thousands of rows due on one day, far more than one
+ * batch. Each batch is still one push and one wait for the durable tier, so a
+ * failure loses at most the batch in flight, and the batches before it stay
+ * moved.
+ *
+ * The budget is checked before a batch starts, not during one. The caller has
+ * to leave room after it for one more batch at its slowest.
+ *
+ * Every row a batch reads is either promoted or skipped, so a batch that read
+ * fewer rows than the limit has emptied the queue and is the last. So is a
+ * batch that moved nothing. Skipped rows stay due and head every later batch,
+ * which still moves the rest, so a run stops early only when nothing but
+ * skipped rows is left.
+ */
+export async function runPromotionBatches(
+  store: PromotionStore,
+  ports: PromotionPorts,
+  options: { limit?: number; budgetMs: number; now: () => number },
+): Promise<PromotionResult & { batches: number }> {
+  const limit = options.limit ?? PROMOTION_BATCH;
+  const start = options.now();
+  const total = { batches: 0, drained: 0, promoted: 0, skipped: 0, deleted: 0, unreadable: 0 };
+
+  while (total.batches === 0 || options.now() - start < options.budgetMs) {
+    let result: PromotionResult;
+    try {
+      result = await runPromotion(store, ports, { limit });
+    } catch (error) {
+      if (total.batches > 0) {
+        ports.say(
+          `Before the failure, ${total.batches} batch(es) moved ${total.promoted} row(s) and deleted ${total.deleted}.`,
+        );
+      }
+      throw error;
+    }
+
+    total.batches++;
+    total.drained += result.drained;
+    total.promoted += result.promoted;
+    total.skipped += result.skipped;
+    total.deleted += result.deleted;
+    total.unreadable += result.unreadable;
+
+    if (result.promoted === 0 || result.promoted + result.skipped < limit) break;
+  }
+
+  return total;
 }

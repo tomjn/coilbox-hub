@@ -24,9 +24,11 @@
             'detail' => $p['missing'] ? 'Their bytes were lost with the old staging store. Pages and promotion skip them, and Coilbox uploads each one again the next time it offers that picture.' : null],
         ['label' => 'Approved, in the '.Promotion::AGE_DAYS.' day hold', 'value' => $figure($p['waiting'])],
         ['label' => 'Due to move now', 'value' => $figure($p['due']),
-            'detail' => $p['dueSince'] ? ($p['stalled']
-                ? 'Due since '.$stamp($p['dueSince']).' UTC, which is longer than one daily run. Check the Promote workflow in tomjn/coilbox-assets.'
-                : 'Due since '.$stamp($p['dueSince']).' UTC. The next daily run moves it.') : null,
+            'detail' => $p['dueSince'] ? match (true) {
+                $p['stalled'] => 'Due since '.$stamp($p['dueSince']).' UTC, which is longer than one daily run. Check the Promote workflow in tomjn/coilbox-assets.',
+                $p['behind'] => 'Due since '.$stamp($p['dueSince']).' UTC. The job is still promoting, so this is a backlog rather than a stopped job. Each daily run moves the oldest first, for up to 30 minutes.',
+                default => 'Due since '.$stamp($p['dueSince']).' UTC. The next daily run moves it.',
+            } : null,
             'alarm' => $p['stalled']],
         ['label' => 'Staging copies still to delete', 'value' => $figure($p['leftover'])],
         ['label' => 'Staged deletions stuck', 'value' => $figure($stuckDeletions),
