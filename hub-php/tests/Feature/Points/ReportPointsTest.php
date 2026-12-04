@@ -5,8 +5,8 @@ namespace Tests\Feature\Points;
 use App\Domain\Container\Container;
 use App\Domain\Points\CommunityPoints;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Tests\Concerns\StartsWithNoPoints;
 use Illuminate\Support\Facades\DB;
+use Tests\Concerns\StartsWithNoPoints;
 use Tests\Feature\Moderation\ModerationTestCase;
 
 /** An upheld report earns its reporter 5 points. A dismissed one earns nothing. */
@@ -51,7 +51,6 @@ class ReportPointsTest extends ModerationTestCase
             'description' => '', 'tags' => '[]', 'container' => json_encode((object) ['format' => 'coilbox']), 'author_id' => self::REPORTER,
             'author_name' => 'Reporter', 'created_at' => '2026-11-01 10:00:00.000000', 'updated_at' => '2026-11-01 10:00:00.000000', 'import_count' => 0,
         ]);
-        $this->supabase(['/auth/v1/user' => self::reply(['id' => self::MODERATOR, 'factors' => [], 'email' => 'x@example.test', 'user_metadata' => []])]);
     }
 
     private function seedReport(string $id, ?string $reporter, bool $map): void
@@ -64,9 +63,7 @@ class ReportPointsTest extends ModerationTestCase
 
     private function act(array $data): void
     {
-        $this->withSession(['supabase' => [
-            'access_token' => 'access', 'refresh_token' => 'refresh', 'expires_at' => time() + 3600, 'user_id' => self::MODERATOR, 'aal' => 'aal1',
-        ]])->post('/moderation/reports', $data)->assertRedirect('/moderation');
+        $this->signedInAs(self::MODERATOR)->post('/moderation/reports', $data)->assertRedirect('/moderation');
     }
 
     public function test_upholding_a_map_report_records_it_and_pays_the_reporter(): void

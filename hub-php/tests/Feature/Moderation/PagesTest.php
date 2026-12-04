@@ -66,7 +66,7 @@ class PagesTest extends ModerationTestCase
 
         Http::assertSent(fn (Request $r) => $r->method() === 'PATCH' && str_contains($r->url(), '/rest/v1/item?id=eq.'.self::ITEM) && isset($r->data()['deleted_at']));
         Http::assertSent(fn (Request $r) => $r->method() === 'PATCH' && str_contains(urldecode($r->url()), '/rest/v1/report?id=in.(1)')
-            && $r->data()['handled_by'] === self::MODERATOR && $r->header('Authorization')[0] === 'Bearer access');
+            && $r->data()['handled_by'] === self::MODERATOR && $r->header('apikey')[0] === 'sb_publishable_test');
     }
 
     public function test_reports_on_the_same_item_are_one_card_with_their_reporters(): void

@@ -4,6 +4,7 @@ namespace Tests\Feature\Assets;
 
 use App\Domain\Assets\Upload;
 use App\Support\HubCache;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
@@ -18,10 +19,14 @@ use Tests\Unit\Assets\ImageAndCapsTest;
  */
 class AssetRoutesTest extends TestCase
 {
+    use RefreshDatabase;
+
     private const USER = '11111111-1111-1111-1111-111111111111';
 
     /** @var list<Request> */
     private array $sent = [];
+
+    private ?string $token = null;
 
     protected function setUp(): void
     {
@@ -59,6 +64,11 @@ class AssetRoutesTest extends TestCase
         });
     }
 
+    private function token(): string
+    {
+        return $this->token ??= $this->hubToken(self::USER);
+    }
+
     private static function reply(mixed $value): mixed
     {
         return Http::response(json_encode($value), 200, ['Content-Type' => 'application/json']);
@@ -73,7 +83,6 @@ class AssetRoutesTest extends TestCase
     private function world(array $overrides = []): array
     {
         return [
-            'GET /auth/v1/user' => self::reply(['id' => self::USER]),
             'POST /rpc/has_capability' => fn (Request $r) => self::reply(in_array($r->data()['capability'], $overrides['capabilities'] ?? [], true)),
             'GET /rest/v1/asset?select=id,source_hash' => self::reply(isset($overrides['existing']) ? [$overrides['existing']] : []),
             'GET /rest/v1/asset?select=id&uploaded_by' => self::counted($overrides['recent'] ?? 0),
@@ -100,7 +109,7 @@ class AssetRoutesTest extends TestCase
         $bytes ??= ImageAndCapsTest::webp(128, 128, true);
         $file = UploadedFile::fake()->createWithContent('buildpic.webp', $bytes);
 
-        return $this->withHeaders(['Authorization' => 'Bearer token', ...$headers])
+        return $this->withHeaders(['Authorization' => 'Bearer '.$this->token(), ...$headers])
             ->post('/api/v1/assets/upload', ['asset' => $declaration ?? $this->declaration(['bytes' => strlen($bytes)]), 'file' => $file]);
     }
 
@@ -265,14 +274,14 @@ class AssetRoutesTest extends TestCase
 
         $this->post('/api/v1/assets/upload')->assertStatus(401)->assertExactJson(['error' => 'Send an access token as "Authorization: Bearer <token>".']);
 
-        $this->withHeaders(['Authorization' => 'Bearer token'])->postJson('/api/v1/assets/upload', ['asset' => 'x'])
+        $this->withHeaders(['Authorization' => 'Bearer '.$this->token()])->postJson('/api/v1/assets/upload', ['asset' => 'x'])
             ->assertStatus(415)->assertExactJson(['error' => 'The request body must be multipart/form-data with an "asset" JSON part and a "file" part.']);
 
-        $this->withHeaders(['Authorization' => 'Bearer token'])->post('/api/v1/assets/upload', ['asset' => $this->declaration()])
+        $this->withHeaders(['Authorization' => 'Bearer '.$this->token()])->post('/api/v1/assets/upload', ['asset' => $this->declaration()])
             ->assertStatus(400)->assertExactJson(['error' => 'The "file" part is required and must carry the encoded bytes.']);
 
         $file = UploadedFile::fake()->createWithContent('b.webp', 'x');
-        $this->withHeaders(['Authorization' => 'Bearer token'])->post('/api/v1/assets/upload', ['file' => $file])
+        $this->withHeaders(['Authorization' => 'Bearer '.$this->token()])->post('/api/v1/assets/upload', ['file' => $file])
             ->assertStatus(400)->assertExactJson(['error' => 'The "asset" part is required and must be the declaration as JSON.']);
 
         $this->upload('{not json')->assertStatus(400)->assertExactJson(['error' => 'The "asset" part must be JSON.']);
@@ -280,7 +289,7 @@ class AssetRoutesTest extends TestCase
         $this->upload($this->declaration(['bytes' => 41]))->assertStatus(400)->assertExactJson(['error' => 'The "file" part is 40 bytes and the declaration says 41.']);
         $this->upload(null, ImageAndCapsTest::webp(128, 128))->assertStatus(400)->assertExactJson(['error' => 'A "buildpic" must be losslessly encoded, and that one is not.']);
 
-        $this->assertEmpty(collect($this->sent)->filter(fn (Request $r) => ! str_contains($r->url(), '/auth/v1/user')));
+        $this->assertEmpty($this->sent);
     }
 
     public function test_preflights(): void
@@ -303,24 +312,24 @@ class AssetRoutesTest extends TestCase
         $this->getJson('/api/v1/auth')->assertOk()
             ->assertHeader('Cache-Control', 'max-age=86400, public, s-maxage=86400')
             ->assertJsonPath('format', 'coilbox-hub-auth')
-            ->assertJsonPath('supabase_url', 'https://sb.test')
-            ->assertJsonPath('publishable_key', 'sb_publishable_test')
+            ->assertJsonMissingPath('supabase_url')
+            ->assertJsonMissingPath('publishable_key')
             ->assertJsonPath('providers', ['discord', 'github', 'twitch'])
             ->assertJsonPath('email_password', false);
 
-        config(['hub.supabase.url' => '']);
-        $this->getJson('/api/v1/auth')->assertStatus(503)->assertExactJson(['error' => 'This deployment has not configured Supabase sign-in.']);
+        // A hub with no Supabase settings still tells Coilbox how to sign in.
+        config(['hub.supabase.url' => '', 'hub.supabase.publishable_key' => '']);
+        $this->getJson('/api/v1/auth')->assertOk()->assertJsonPath('format', 'coilbox-hub-auth');
     }
 
     public function test_the_have_route(): void
     {
         $this->supabase([
-            'GET /auth/v1/user' => self::reply(['id' => self::USER]),
             'GET /rest/v1/asset' => self::reply([
                 ['game' => 'bar', 'unit_name' => 'armsolar', 'map_name' => null, 'faction_key' => null, 'variant' => 'buildpic', 'source_hash' => 'raw-abc', 'moderation' => 'pending', 'bytes_missing_at' => null],
             ]),
         ]);
-        $this->withHeaders(['Authorization' => 'Bearer token'])->postJson('/api/v1/assets/have', ['keys' => [
+        $this->withHeaders(['Authorization' => 'Bearer '.$this->token()])->postJson('/api/v1/assets/have', ['keys' => [
             ['keyed_on' => 'unit', 'game' => 'bar', 'unit_name' => 'armsolar', 'variant' => 'buildpic', 'source_hash' => 'raw-abc'],
             ['keyed_on' => 'unit', 'game' => 'bar', 'unit_name' => 'other', 'variant' => 'buildpic', 'source_hash' => 'raw-abc'],
         ]])->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertExactJson([
@@ -333,8 +342,8 @@ class AssetRoutesTest extends TestCase
         $read = collect($this->sent)->first(fn (Request $r) => str_contains($r->url(), '/rest/v1/asset'));
         $this->assertSame('sb_secret_test', $read->header('apikey')[0]);
 
-        $this->supabase(['GET /auth/v1/user' => self::reply(['id' => self::USER]), 'GET /rest/v1/asset' => Http::response(['message' => 'down'], 500)]);
-        $this->withHeaders(['Authorization' => 'Bearer token'])->postJson('/api/v1/assets/have', ['keys' => [
+        $this->supabase(['GET /rest/v1/asset' => Http::response(['message' => 'down'], 500)]);
+        $this->withHeaders(['Authorization' => 'Bearer '.$this->token()])->postJson('/api/v1/assets/have', ['keys' => [
             ['keyed_on' => 'unit', 'game' => 'bar', 'unit_name' => 'armsolar', 'variant' => 'buildpic', 'source_hash' => 'raw-abc'],
         ]])->assertStatus(503)->assertExactJson(['error' => 'The asset index could not be read just now.']);
     }

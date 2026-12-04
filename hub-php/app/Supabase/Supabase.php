@@ -2,9 +2,11 @@
 
 namespace App\Supabase;
 
-use App\Supabase\Local\SignInStore;
-use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Support\Facades\Http;
+use App\Supabase\Local\GameStore;
+use App\Supabase\Local\ItemStore;
+use App\Supabase\Local\MapStore;
+use App\Supabase\Local\MirrorStore;
+use App\Supabase\Local\PictureStore;
 
 /**
  * Builds Supabase clients from `config/hub.php`. See {@see Client} for which
@@ -32,7 +34,7 @@ class Supabase
         return new Client(self::url(), (string) config('hub.supabase.publishable_key'), null, self::timeout());
     }
 
-    /** `$userId` saves the local store asking Supabase Auth who the token is. */
+    /** `$userId` is who the token belongs to. Without it the local store refuses the token (#636). */
     public static function forToken(string $accessToken, ?string $userId = null): Client
     {
         return new Client(self::url(), (string) config('hub.supabase.publishable_key'), $accessToken, self::timeout(), $userId);
@@ -58,38 +60,10 @@ class Supabase
         return new Client(self::url(), $key, null, self::timeout(), admin: true);
     }
 
-    /**
-     * Who an access token belongs to, asked of Supabase Auth, the same check
-     * the Next app's `authenticateBearer` makes with `auth.getUser(token)`.
-     * Returns the user object, or null when the token is not valid.
-     *
-     * @return array<string, mixed>|null
-     */
-    public static function userForToken(string $accessToken): ?array
-    {
-        try {
-            $response = Http::withHeaders([
-                'apikey' => (string) config('hub.supabase.publishable_key'),
-                'Authorization' => 'Bearer '.$accessToken,
-            ])->acceptJson()->timeout(self::timeout())->get(self::url().'/auth/v1/user');
-        } catch (ConnectionException $e) {
-            throw new SupabaseException('Could not reach Supabase Auth: '.$e->getMessage(), 0, 'CONNECTION');
-        }
-        if ($response->status() === 401 || $response->status() === 403) {
-            return null;
-        }
-        if (! $response->successful()) {
-            throw SupabaseException::fromResponse($response->status(), is_array($response->json()) ? $response->json() : null, 'Supabase Auth request failed');
-        }
-        $user = $response->json();
-
-        return is_array($user) && isset($user['id']) ? $user : null;
-    }
-
     /** Every area the hub reads is in MariaDB, so the clients never reach Supabase for them. */
     private static function allLocal(): bool
     {
-        foreach (SignInStore::NEEDS as $store) {
+        foreach ([GameStore::class, PictureStore::class, MapStore::class, MirrorStore::class, ItemStore::class] as $store) {
             if (! $store::local()) {
                 return false;
             }

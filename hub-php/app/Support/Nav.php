@@ -18,8 +18,8 @@ final class Nav
     /** @return array{id: string, name: string|null, moderation: string}|null */
     public static function current(): ?array
     {
-        // A hub session whose account was deleted or banned, or one left from before going back to Supabase.
-        if (session()->has('hub') && ! HubSession::onHub()) {
+        // A hub session whose account was deleted or banned.
+        if (session()->has('hub') && ! HubSession::signedIn()) {
             return null;
         }
         $nav = session('nav');

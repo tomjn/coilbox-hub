@@ -102,7 +102,7 @@ class PicturesTest extends ModerationTestCase
 
         Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/rpc/approve_assets')
             && $r->data() === ['ids' => [self::ID, self::OTHER]]
-            && $r->header('Authorization')[0] === 'Bearer access');
+            && $r->header('apikey')[0] === 'sb_publishable_test');
     }
 
     public function test_a_rejection_says_which_kind(): void
@@ -196,7 +196,7 @@ class PicturesTest extends ModerationTestCase
 
         Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/rpc/return_asset')
             && $r->data() === ['asset_id' => self::ID]
-            && $r->header('Authorization')[0] === 'Bearer access');
+            && $r->header('apikey')[0] === 'sb_publishable_test');
     }
 
     public function test_the_contact_sheet_draws_each_tile_and_leaves_a_flagged_one_unticked(): void

@@ -49,7 +49,7 @@ class EngineUploadTest extends ModerationTestCase
     /** @param array<string, mixed> $facts */
     private function upload(array $facts = []): TestResponse
     {
-        return $this->call('POST', '/api/v1/uploads', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer tok', 'CONTENT_TYPE' => 'application/json'], json_encode($facts + [
+        return $this->call('POST', '/api/v1/uploads', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$this->hubToken(self::USER), 'CONTENT_TYPE' => 'application/json'], json_encode($facts + [
             'sha256' => str_repeat('a', 64), 'size' => 43, 'filename' => 'recoil_2026.09.03_arm64-macos.7z', 'kind' => 'engine',
             'version' => '2026.09.03', 'platform' => 'arm64-macos', 'note' => 'Test build from the fix-lua branch.',
         ]));
@@ -58,7 +58,6 @@ class EngineUploadTest extends ModerationTestCase
     private function fakeUploader(bool $moderator = false): void
     {
         $this->supabase([
-            '/auth/v1/user' => self::reply(['id' => self::USER]),
             'POST /rpc/is_moderator' => self::reply($moderator),
         ]);
     }

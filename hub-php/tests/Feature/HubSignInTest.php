@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Auth\AuthUsers;
 use App\Auth\Factors;
 use App\Auth\QrCode;
 use App\Auth\Totp;
@@ -46,7 +45,6 @@ class HubSignInTest extends TestCase
             'hub.maps_store' => 'mariadb',
             'hub.mirrors_store' => 'mariadb',
             'hub.items_store' => 'mariadb',
-            'hub.signin_store' => 'mariadb',
             'services.discord' => ['client_id' => 'discord-id', 'client_secret' => 'discord-secret'],
             'services.github' => ['client_id' => 'github-id', 'client_secret' => 'github-secret'],
             'services.twitch' => ['client_id' => 'twitch-id', 'client_secret' => 'twitch-secret'],
@@ -83,24 +81,6 @@ class HubSignInTest extends TestCase
         $this->assertSame("http://localhost/auth/{$provider}/callback", $query['redirect_uri']);
         $this->assertSame("{$provider}-id", $query['client_id']);
         $this->assertSame(40, strlen($query['state']));
-    }
-
-    #[DataProvider('providers')]
-    public function test_with_the_switch_off_sign_in_still_goes_to_supabase(string $provider): void
-    {
-        config(['hub.signin_store' => 'supabase']);
-
-        $location = (string) $this->post('/auth/signin', ['provider' => $provider])->assertStatus(303)->headers->get('Location');
-
-        $this->assertStringStartsWith('https://project.supabase.test/auth/v1/authorize?provider='.$provider.'&', $location);
-        $this->assertStringContainsString(rawurlencode('http://localhost/auth/callback?provider='.$provider), $location);
-    }
-
-    public function test_sign_in_is_paused_while_the_accounts_are_copied(): void
-    {
-        config(['hub.signin_store' => 'frozen']);
-
-        $this->post('/auth/signin', ['provider' => 'github'])->assertStatus(503);
     }
 
     public function test_a_provider_without_its_app_set_up_is_refused(): void
@@ -294,16 +274,15 @@ class HubSignInTest extends TestCase
         $this->signInWith('github', [], '//evil.example/x')->assertRedirect('/');
     }
 
-    public function test_a_session_from_before_the_switch_keeps_its_account(): void
+    public function test_a_browser_still_holding_supabase_tokens_is_signed_out(): void
     {
         $this->account(self::ALICE, 'alice@example.test', [['github', '1']]);
-        DB::table('profile')->insert(['user_id' => self::ALICE, 'display_name' => 'Alice', 'created_at' => now(), 'updated_at' => now()]);
         Http::fake();
 
         $this->withSession(['supabase' => ['access_token' => 'a', 'refresh_token' => 'r', 'expires_at' => time() - 10, 'user_id' => self::ALICE, 'aal' => 'aal1']])
-            ->get('/account')->assertOk()->assertSee('Alice');
+            ->get('/account')->assertRedirect('/publish');
 
-        $this->assertSame(self::ALICE, session('hub.user_id'));
+        $this->assertNull(session('hub'));
         $this->assertNull(session('supabase'));
         Http::assertNothingSent();
     }
@@ -311,16 +290,6 @@ class HubSignInTest extends TestCase
     public function test_a_deleted_account_is_signed_out(): void
     {
         $this->withSession(['hub' => ['user_id' => self::ALICE, 'aal' => 'aal1']])->get('/account')->assertRedirect('/publish');
-        $this->assertNull(session('hub'));
-    }
-
-    public function test_after_going_back_to_supabase_a_hub_session_is_signed_out(): void
-    {
-        $this->account(self::ALICE, 'alice@example.test', [['github', '1']]);
-        config(['hub.signin_store' => 'supabase']);
-
-        $this->withSession(['hub' => ['user_id' => self::ALICE, 'aal' => 'aal1'], 'nav' => ['id' => self::ALICE, 'name' => 'A', 'moderation' => 'none']])
-            ->get('/account')->assertRedirect('/publish');
         $this->assertNull(session('hub'));
     }
 
@@ -509,34 +478,18 @@ class HubSignInTest extends TestCase
         $this->assertSame(0, DB::table('auth_factor')->count());
     }
 
-    public function test_deleting_a_hub_made_account_is_not_stopped_by_supabase_not_having_it(): void
+    public function test_deleting_an_account_removes_it_and_its_providers_without_asking_supabase(): void
     {
         $this->account(self::ALICE, 'alice@example.test', [['github', '1']]);
         DB::table('profile')->insert(['user_id' => self::ALICE, 'display_name' => 'Alice', 'created_at' => now(), 'updated_at' => now()]);
-        Http::fake(['https://project.supabase.test/auth/v1/admin/users/*' => Http::response(['msg' => 'User not found'], 404)]);
+        Http::fake();
 
         $this->asAlice()->post('/account/delete', ['confirm' => 'Alice'])->assertRedirect('/?deleted=1');
 
         $this->assertSame(0, DB::table('auth_user')->count());
+        $this->assertSame(0, DB::table('auth_identity')->count());
         $this->assertNull(session('hub'));
-    }
-
-    public function test_a_supabase_account_seen_through_coilbox_never_takes_a_hub_accounts_provider(): void
-    {
-        $this->account(self::ALICE, 'alice@example.test', [['github', self::PROVIDER_ID]]);
-
-        AuthUsers::keep([
-            'id' => self::BOB,
-            'email' => 'bob@example.test',
-            'identities' => [
-                ['identity_id' => 'eeeeeeee-0000-4000-8000-00000000000e', 'id' => self::PROVIDER_ID, 'provider' => 'github', 'identity_data' => []],
-                ['identity_id' => 'ffffffff-0000-4000-8000-00000000000f', 'id' => '77', 'provider' => 'discord', 'identity_data' => []],
-            ],
-        ]);
-
-        $this->assertSame(self::ALICE, DB::table('auth_identity')->where('provider', 'github')->value('user_id'));
-        $this->assertSame(self::BOB, DB::table('auth_identity')->where('provider', 'discord')->value('user_id'));
-        $this->assertSame(2, DB::table('auth_user')->count());
+        Http::assertNothingSent();
     }
 
     public function test_codes_are_limited_per_account(): void
@@ -559,8 +512,6 @@ class HubSignInTest extends TestCase
     public function test_a_ban_ends_the_session_and_stops_sign_in(): void
     {
         $this->account(self::ALICE, 'alice@example.test', [['github', self::PROVIDER_ID]]);
-        config(['hub.signin_store' => null]);
-        DB::table('data_move')->insert(['area' => 'signin', 'state' => 'mariadb', 'changed_at' => '2026-11-20 00:00:00.000000']);
 
         $this->artisan('users:ban', ['user' => 'ALICE@example.test', '--dry-run' => true])
             ->expectsOutput('Would ban until 9999-12-31 23:59:59.000000 UTC.')->assertExitCode(0);
@@ -578,45 +529,19 @@ class HubSignInTest extends TestCase
         $this->artisan('users:ban', ['user' => 'nobody@example.test'])->expectsOutput('No account has that id or email.')->assertExitCode(1);
     }
 
-    public function test_banning_on_the_hub_waits_for_the_switch(): void
-    {
-        $this->account(self::ALICE, 'alice@example.test', [['github', '1']]);
-        config(['hub.signin_store' => 'supabase']);
-
-        $this->artisan('users:ban', ['user' => self::ALICE])->expectsOutputToContain('Ban the account in the Supabase dashboard')->assertExitCode(1);
-        $this->assertNull(DB::table('auth_user')->value('banned_until'));
-    }
-
-    public function test_a_ban_made_in_supabase_carries_over_but_never_shortens_one_made_here(): void
-    {
-        $this->account(self::ALICE, 'alice@example.test', [['github', '1']]);
-        $supabase = ['id' => self::ALICE, 'email' => 'alice@example.test', 'banned_until' => '2900-01-01T00:00:00Z', 'identities' => []];
-
-        AuthUsers::keep($supabase);
-        $this->assertStringStartsWith('2900-01-01 00:00:00', (string) DB::table('auth_user')->value('banned_until'));
-
-        DB::table('auth_user')->update(['banned_until' => '9999-12-31 23:59:59.000000']);
-        AuthUsers::keep($supabase);
-        $this->assertStringStartsWith('9999-12-31', (string) DB::table('auth_user')->value('banned_until'));
-    }
-
-    public function test_switching_refuses_while_the_environment_fixes_where_sign_in_runs(): void
-    {
-        $this->artisan('users:copy', ['--switch' => true])->expectsOutputToContain('HUB_SIGNIN_STORE is set to mariadb')->assertExitCode(1);
-        $this->artisan('users:store', ['state' => 'supabase'])->expectsOutputToContain('HUB_SIGNIN_STORE is set to mariadb')->assertExitCode(1);
-    }
-
-    public function test_a_coilbox_token_still_has_to_enter_a_code_for_a_supabase_authenticator(): void
+    public function test_only_the_hubs_authenticators_ask_a_moderator_for_a_code(): void
     {
         $this->account(self::ALICE, 'alice@example.test', [['github', '1']]);
         DB::table('user_capability')->insert(['user_id' => self::ALICE, 'capability' => 'can_moderate', 'granted_at' => now()]);
-        Http::fake(['https://project.supabase.test/auth/v1/user' => Http::response(['id' => self::ALICE, 'factors' => [['id' => 'f', 'status' => 'verified', 'factor_type' => 'totp']]])]);
+        Http::fake();
+        $session = fn () => new Caller(Supabase::forUser(self::ALICE, 'aal1'));
 
-        $bearer = new Caller(Supabase::forToken('header.'.rtrim(strtr(base64_encode('{"aal":"aal1"}'), '+/', '-_'), '=').'.sig', self::ALICE));
-        $this->assertSame('verify', ItemFunctions::capabilityAccess($bearer, 'can_moderate'));
-
-        $session = new Caller(Supabase::forUser(self::ALICE, 'aal1'));
-        $this->assertSame('granted', ItemFunctions::capabilityAccess($session, 'can_moderate'));
+        $this->assertSame('granted', ItemFunctions::capabilityAccess($session(), 'can_moderate'));
+        Factors::start(self::ALICE, 'Alice');
+        DB::table('auth_factor')->update(['status' => 'verified']);
+        $this->assertSame('verify', ItemFunctions::capabilityAccess($session(), 'can_moderate'));
+        $this->assertSame('granted', ItemFunctions::capabilityAccess(new Caller(Supabase::forUser(self::ALICE, 'aal2')), 'can_moderate'));
+        Http::assertNothingSent();
     }
 
     /**

@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers\Gallery;
 
-use App\Auth\GoTrue;
+use App\Auth\HubSignIn;
 use App\Domain\Gallery\GalleryQuery;
 use App\Domain\Gallery\Labels;
 use App\Domain\Gallery\Listings;
@@ -37,10 +37,10 @@ class GalleryController extends Controller
         if ($request->query('deleted') === '1') {
             return ['error' => false, 'text' => 'Your account has been deleted.'];
         }
-        $provider = GoTrue::provider($request->query('provider'));
+        $provider = HubSignIn::provider($request->query('provider'));
 
         return match ($request->query('error')) {
-            'sign_in_failed' => ['error' => true, 'text' => ($provider !== null ? 'Signing in with '.GoTrue::PROVIDERS[$provider] : 'Signing in').' did not work. Try again, or sign in another way.'],
+            'sign_in_failed' => ['error' => true, 'text' => ($provider !== null ? 'Signing in with '.HubSignIn::PROVIDERS[$provider] : 'Signing in').' did not work. Try again, or sign in another way.'],
             'no_code' => ['error' => true, 'text' => 'Signing in was not finished. Try again.'],
             default => null,
         };

@@ -52,7 +52,7 @@ class AccessTest extends ModerationTestCase
 
         $this->signedIn()->get($path)->assertNotFound();
         foreach ($this->sent as $request) {
-            $this->assertSame('Bearer access', $request->header('Authorization')[0] ?? null, 'a page asked something as the hub before deciding who is asking');
+            $this->assertNotSame('service-key', $request->header('apikey')[0] ?? null, 'a page asked something as the hub before deciding who is asking');
         }
     }
 

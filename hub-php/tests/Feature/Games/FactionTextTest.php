@@ -25,7 +25,7 @@ class FactionTextTest extends TestCase
         parent::setUp();
         $this->useLocalCatalogue();
         $this->seedCatalogue();
-        $this->fakeSupabaseRemainder(['https://sb.test/auth/v1/user' => Http::response(['id' => self::OWNER])]);
+        $this->fakeSupabaseRemainder();
         Http::fake(['https://sb.test/*' => Http::response([])]);
     }
 
@@ -77,7 +77,7 @@ class FactionTextTest extends TestCase
     {
         $this->edit(self::OWNER, 'arm', 'Tag', 'Words');
 
-        $this->withHeader('Authorization', 'Bearer token')->postJson('/api/v1/games/facts', [
+        $this->withHeader('Authorization', 'Bearer '.$this->hubToken(self::OWNER))->postJson('/api/v1/games/facts', [
             'format' => GameFacts::FORMAT, 'version' => 1, 'shortname' => 'BA', 'release' => '3.0',
             'factions' => [['key' => 'arm', 'name' => 'Arm Renamed'], ['key' => 'core', 'name' => 'Core']], 'units' => [],
         ])->assertOk();

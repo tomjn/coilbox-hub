@@ -129,7 +129,7 @@ class MirrorsTest extends ModerationTestCase
 
         Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/rpc/moderation_add_mirror')
             && $r->data() === ['p_id' => 'scary', 'p_name' => 'Scary', 'p_base_url' => 'https://scary.example.org', 'p_public_key' => self::KEY]
-            && $r->hasHeader('Authorization', 'Bearer access'));
+            && $r->hasHeader('apikey', 'sb_publishable_test'));
     }
 
     public function test_a_refused_add_says_why_keeps_what_was_typed_and_keeps_cached_pages(): void

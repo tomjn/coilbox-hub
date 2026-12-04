@@ -7,7 +7,6 @@ use App\Supabase\Supabase;
 use App\Supabase\SupabaseException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
 use Tests\Concerns\SeedsGameCatalogue;
 use Tests\TestCase;
@@ -27,12 +26,12 @@ class LocalGameFactsTest extends TestCase
         parent::setUp();
         $this->useLocalCatalogue();
         $this->seedCatalogue();
-        $this->fakeSupabaseRemainder(['https://sb.test/auth/v1/user' => Http::response(['id' => self::OWNER])]);
+        $this->fakeSupabaseRemainder();
     }
 
     private function submit(array $body): TestResponse
     {
-        return $this->withHeader('Authorization', 'Bearer token')
+        return $this->withHeader('Authorization', 'Bearer '.$this->hubToken(self::OWNER))
             ->postJson('/api/v1/games/facts', $body + ['format' => GameFacts::FORMAT, 'version' => 1]);
     }
 

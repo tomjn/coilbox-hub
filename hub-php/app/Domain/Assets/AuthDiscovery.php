@@ -3,16 +3,19 @@
 namespace App\Domain\Assets;
 
 use App\Auth\HubSignIn;
-use App\Supabase\Supabase;
 
 /**
  * The body of `GET /api/v1/auth`, `lib/api/auth.ts` with
  * `lib/assets/vocabularyDigest.ts` and `lib/maps/catalogDigest.ts` in the Next
  * app.
  *
- * Tells the desktop app which Supabase project to sign in against, and carries
+ * Tells the desktop app where the hub's sign in endpoints are, and carries
  * digests of the two vendored files so a shipped build can tell it is behind.
  * Advisory only: the upload route still checks the bytes.
+ *
+ * The Supabase project's address and key went in #594. Copies of Coilbox
+ * from before the hub's endpoints fail their discovery check and say to
+ * update. `version` stays 1, because released copies refuse anything higher.
  */
 final class AuthDiscovery
 {
@@ -33,18 +36,12 @@ final class AuthDiscovery
         return 'sha256:'.hash_file('sha256', resource_path('vendor/'.$vendorFile));
     }
 
-    /** Null when the deployment has not configured Supabase, which the route answers with a 503. @return array<string, mixed>|null */
-    public static function body(): ?array
+    /** @return array<string, mixed> */
+    public static function body(): array
     {
-        if (! Supabase::configured()) {
-            return null;
-        }
-
         return [
             'format' => self::FORMAT,
             'version' => self::VERSION,
-            'supabase_url' => Supabase::url(),
-            'publishable_key' => (string) config('hub.supabase.publishable_key'),
             'asset_vocabulary' => self::digest('asset-vocabulary.json'),
             'map_catalog' => self::digest('map-catalog.json'),
             'providers' => array_keys(HubSignIn::offered()),

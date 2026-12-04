@@ -93,7 +93,7 @@ class ArchivesTest extends ModerationTestCase
 
         Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/rpc/remove_archive')
             && $r->data() === ['p_id' => self::ARCHIVE, 'p_reason' => 'withdrawn', 'p_note' => null]
-            && $r->hasHeader('Authorization', 'Bearer access'));
+            && $r->hasHeader('apikey', 'sb_publishable_test'));
     }
 
     public function test_a_refused_withdrawal_says_why_and_keeps_cached_pages(): void

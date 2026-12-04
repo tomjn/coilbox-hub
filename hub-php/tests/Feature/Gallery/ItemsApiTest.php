@@ -50,20 +50,9 @@ class ItemsApiTest extends TestCase
         ];
     }
 
-    private function signedIn(): void
-    {
-        Http::fake(['https://sb.test/auth/v1/user' => Http::response(['id' => self::USER], 200)]);
-    }
-
-    /** Fake the auth check, then each extra URL pattern in order. */
-    private function fakeWithAuth(array $others): void
-    {
-        Http::fake(['https://sb.test/auth/v1/user' => Http::response(['id' => self::USER], 200)] + $others);
-    }
-
     private function bearer(): array
     {
-        return ['HTTP_AUTHORIZATION' => 'Bearer good-token', 'CONTENT_TYPE' => 'application/json'];
+        return ['HTTP_AUTHORIZATION' => 'Bearer '.$this->hubToken(self::USER), 'CONTENT_TYPE' => 'application/json'];
     }
 
     private function postRaw(string $uri, string $body, array $server)
@@ -164,7 +153,7 @@ class ItemsApiTest extends TestCase
 
     public function test_publishing_a_body_that_is_not_json_is_a_400(): void
     {
-        $this->signedIn();
+        Http::fake();
 
         $response = $this->postRaw('/api/v1/items', 'this is not json', $this->bearer());
 
@@ -174,7 +163,7 @@ class ItemsApiTest extends TestCase
 
     public function test_publishing_a_good_code_is_a_201_with_a_container_url_ending_in_the_item_id(): void
     {
-        $this->fakeWithAuth(['https://sb.test/rest/v1/item*' => Http::response([$this->summary()], 201)]);
+        Http::fake(['https://sb.test/rest/v1/item*' => Http::response([$this->summary()], 201)]);
 
         $response = $this->postRaw('/api/v1/items', json_encode(['code' => $this->presetCode(), 'title' => 'Example']), $this->bearer());
 
@@ -188,7 +177,7 @@ class ItemsApiTest extends TestCase
 
     public function test_publishing_a_bad_code_is_a_422(): void
     {
-        $this->signedIn();
+        Http::fake();
 
         $response = $this->postRaw('/api/v1/items', json_encode(['code' => 'not-a-coilbox-code', 'title' => 'Example']), $this->bearer());
 
@@ -198,7 +187,7 @@ class ItemsApiTest extends TestCase
 
     public function test_publishing_an_empty_compound_part_is_a_422_and_writes_no_row(): void
     {
-        $this->signedIn();
+        Http::fake();
         $code = Container::encodeCode('module', Container::SUPPORTED_KIND_VERSIONS['module'], (object) [
             'name' => 'Nothing',
             'packId' => 'coilbox-parts',
@@ -216,7 +205,7 @@ class ItemsApiTest extends TestCase
 
     public function test_publishing_past_the_rate_limit_is_a_429(): void
     {
-        $this->fakeWithAuth(['https://sb.test/rest/v1/item*' => Http::response(
+        Http::fake(['https://sb.test/rest/v1/item*' => Http::response(
             ['message' => 'Too many published in the last hour. Try again later.', 'code' => '53400'],
             400,
         )]);
@@ -297,9 +286,9 @@ class ItemsApiTest extends TestCase
 
     public function test_the_profile_answers_with_the_display_name_uncacheable_by_anything_shared(): void
     {
-        $this->fakeWithAuth(['https://sb.test/rest/v1/profile*' => Http::response([['display_name' => 'Tom']], 200), 'https://sb.test/rest/v1/rpc/is_moderator' => Http::response('false', 200)]);
+        Http::fake(['https://sb.test/rest/v1/profile*' => Http::response([['display_name' => 'Tom']], 200), 'https://sb.test/rest/v1/rpc/is_moderator' => Http::response('false', 200)]);
 
-        $response = $this->getJson('/api/v1/profile', ['Authorization' => 'Bearer good-token']);
+        $response = $this->getJson('/api/v1/profile', ['Authorization' => 'Bearer '.$this->hubToken(self::USER)]);
 
         $response->assertOk();
         $response->assertExactJson(['display_name' => 'Tom', 'can_upload_engines' => false, 'can_seed_replays' => false]);
@@ -312,9 +301,9 @@ class ItemsApiTest extends TestCase
 
     public function test_the_profile_has_a_null_display_name_when_the_account_has_no_profile_row(): void
     {
-        $this->fakeWithAuth(['https://sb.test/rest/v1/profile*' => Http::response([], 200), 'https://sb.test/rest/v1/rpc/is_moderator' => Http::response('false', 200)]);
+        Http::fake(['https://sb.test/rest/v1/profile*' => Http::response([], 200), 'https://sb.test/rest/v1/rpc/is_moderator' => Http::response('false', 200)]);
 
-        $response = $this->getJson('/api/v1/profile', ['Authorization' => 'Bearer good-token']);
+        $response = $this->getJson('/api/v1/profile', ['Authorization' => 'Bearer '.$this->hubToken(self::USER)]);
 
         $response->assertOk();
         $response->assertExactJson(['display_name' => null, 'can_upload_engines' => false, 'can_seed_replays' => false]);
@@ -332,9 +321,9 @@ class ItemsApiTest extends TestCase
 
     public function test_an_invalid_token_is_a_401(): void
     {
-        Http::fake(['https://sb.test/auth/v1/user' => Http::response(['msg' => 'invalid JWT'], 401)]);
+        Http::fake();
 
-        $response = $this->getJson('/api/v1/profile', ['Authorization' => 'Bearer bad-token']);
+        $response = $this->getJson('/api/v1/profile', ['Authorization' => 'Bearer 1|bad-token']);
 
         $response->assertUnauthorized();
         $this->assertStringContainsString('not valid', $response->json('error'));

@@ -3,12 +3,9 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Auth\CoilboxSignIn;
-use App\Auth\GoTrue;
 use App\Auth\HubAccounts;
 use App\Auth\HubSession;
 use App\Auth\HubSignIn;
-use App\Supabase\Local\SignInStore;
-use App\Supabase\SupabaseException;
 use App\Support\Site;
 use GuzzleHttp\Exception\GuzzleException;
 use Illuminate\Http\RedirectResponse;
@@ -43,67 +40,19 @@ class SignInController
         if ($field === null) {
             return redirect('/sign-in?next='.rawurlencode($next), 303);
         }
-        $provider = GoTrue::provider((string) $field);
+        $provider = HubSignIn::provider((string) $field);
         if ($provider === null) {
             return response('Unknown sign in provider', 400);
         }
-
-        $state = SignInStore::fresh();
-        if ($state === SignInStore::FROZEN) {
-            return response('Accounts are being moved. Try signing in again in a minute.', 503);
-        }
-        if ($state === SignInStore::MARIADB) {
-            if (! HubSignIn::configured($provider)) {
-                return response('Signing in with '.GoTrue::PROVIDERS[$provider].' is not set up yet.', 503);
-            }
-
-            return HubSignIn::redirect($provider, $next, null);
+        if (! HubSignIn::configured($provider)) {
+            return response('Signing in with '.HubSignIn::PROVIDERS[$provider].' is not set up yet.', 503);
         }
 
-        $pkce = GoTrue::pkcePair();
-        session()->put('pkce', ['verifier' => $pkce['verifier'], 'next' => $next, 'provider' => $provider, 'link' => false]);
-        $redirectTo = Site::absolute('/auth/callback').'?'.http_build_query(['provider' => $provider]);
-
-        return redirect()->away(GoTrue::authorizeUrl($provider, $redirectTo, $pkce['challenge']), 303);
-    }
-
-    /** Where the provider sends the browser back, with a code to exchange. */
-    public function callback(Request $request): RedirectResponse
-    {
-        $pending = session()->pull('pkce');
-        $code = $request->query('code');
-        $provider = GoTrue::provider($request->query('provider'));
-        $link = is_array($pending) && ($pending['link'] ?? false);
-
-        if ($link && $provider !== null) {
-            $failed = fn (?string $reason) => redirect('/account?link_failed='.$provider.($reason ? '&link_reason='.rawurlencode($reason) : '').'#sign-in-methods');
-            if (! is_string($code) || ! is_array($pending)) {
-                return $failed($request->query('error_code'));
-            }
-            try {
-                HubSession::start(GoTrue::exchangeCode($code, (string) $pending['verifier']));
-            } catch (SupabaseException $e) {
-                return $failed($e->errorCode);
-            }
-
-            return redirect('/account#sign-in-methods');
-        }
-
-        if (! is_string($code) || ! is_array($pending)) {
-            return redirect('/?error=no_code');
-        }
-        try {
-            HubSession::start(GoTrue::exchangeCode($code, (string) $pending['verifier']));
-        } catch (SupabaseException) {
-            return redirect($provider ? '/?error=sign_in_failed&provider='.$provider : '/?error=sign_in_failed');
-        }
-
-        return redirect((string) $pending['next']);
+        return HubSignIn::redirect($provider, $next, null);
     }
 
     /**
-     * Where a provider sends the browser back once the hub runs sign in,
-     * `/auth/<provider>/callback`. Socialite checks the `state` it kept in the
+     * Where a provider sends the browser back, `/auth/<provider>/callback`. Socialite checks the `state` it kept in the
      * session, so a callback this browser did not start is refused.
      */
     public function hubCallback(Request $request, string $provider): RedirectResponse
@@ -120,7 +69,7 @@ class SignInController
         if ($pending === null) {
             return redirect('/?error=no_code');
         }
-        if (SignInStore::fresh() !== SignInStore::MARIADB || ! is_string($request->query('code'))) {
+        if (! is_string($request->query('code'))) {
             return $failed(is_string($request->query('error')) ? $request->query('error') : null);
         }
         try {

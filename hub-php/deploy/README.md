@@ -92,7 +92,7 @@ The hub lives at `/srv/www/hub.coilbox.org`. GitHub Actions builds each release,
    - `DEPLOY_SSH_KEY`: the private key.
    - `DEPLOY_KNOWN_HOSTS`: the output of `ssh-keyscan <droplet address>`.
 
-9. In the Supabase dashboard, under Authentication, URL Configuration, add `https://hub.coilbox.org/auth/callback` to the redirect URLs, and set the Site URL to `https://hub.coilbox.org`. Without the redirect URL, signing in on the website sends people back to the old address.
+9. In each sign in provider's developer settings, register `https://hub.coilbox.org/auth/<provider>/callback` as the OAuth app's callback, with `<provider>` one of `discord`, `github`, `google` or `twitch`. Put each app's client id and secret in the droplet's `.env`, as `deploy/env.example` shows.
 
 10. After the first deploy, install the queue worker. See [Queue worker](#queue-worker).
 

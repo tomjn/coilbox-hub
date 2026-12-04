@@ -6,7 +6,6 @@ use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Psr7\Response;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
@@ -43,8 +42,6 @@ class HubTokensTest extends TestCase
             'hub.maps_store' => 'mariadb',
             'hub.mirrors_store' => 'mariadb',
             'hub.items_store' => 'mariadb',
-            'hub.signin_store' => 'mariadb',
-            'hub.tokens_store' => 'mariadb',
             'services.discord' => ['client_id' => 'discord-id', 'client_secret' => 'discord-secret'],
             'services.github' => ['client_id' => 'github-id', 'client_secret' => 'github-secret'],
             'services.twitch' => ['client_id' => 'twitch-id', 'client_secret' => 'twitch-secret'],
@@ -76,15 +73,6 @@ class HubTokensTest extends TestCase
         $this->assertSame("http://localhost/auth/{$provider}/callback", $query['redirect_uri']);
         $this->assertSame("{$provider}-id", $query['client_id']);
         $this->assertStringStartsWith('coilbox.', $query['state']);
-    }
-
-    public function test_with_the_switch_off_authorize_still_goes_to_supabase(): void
-    {
-        config(['hub.tokens_store' => 'supabase']);
-
-        $location = (string) $this->authorize('discord')->assertStatus(302)->headers->get('Location');
-
-        $this->assertStringStartsWith(self::URL.'/auth/v1/authorize?provider=discord&', $location);
     }
 
     public function test_authorize_refuses_another_address_a_bad_challenge_or_an_unknown_provider(): void
@@ -212,79 +200,24 @@ class HubTokensTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_a_supabase_refresh_token_is_swapped_once_then_refused(): void
+    public function test_users_duplicates_lists_the_second_accounts_coilbox_made_through_supabase(): void
     {
-        $this->supabaseRefreshes(self::ALICE, [['provider' => 'github', 'id' => self::PROVIDER_ID]]);
-
-        $swapped = $this->refresh('supabase-refresh')->assertOk()->json();
-
-        $this->assertSame(self::ANSWER, array_keys($swapped));
-        $this->assertSame(self::ALICE, $swapped['user']['id']);
-        $this->assertStringStartsWith('hubr_', $swapped['refresh_token']);
-        $this->assertMatchesRegularExpression('/\A[0-9]+\|/', $swapped['access_token']);
-        Http::assertSent(fn (Request $sent) => $sent->url() === self::URL.'/auth/v1/token?grant_type=refresh_token'
-            && $sent->data() === ['refresh_token' => 'supabase-refresh']);
-        // The Supabase session is ended, so its old tokens cannot be used at Supabase either.
-        Http::assertSent(fn (Request $sent) => $sent->url() === self::URL.'/auth/v1/logout?scope=local'
-            && $sent->hasHeader('Authorization', 'Bearer eyJsupabase.access.token'));
-
-        $this->refresh($swapped['refresh_token'])->assertOk();
-        $this->travel(11)->seconds();
-        $this->refresh('supabase-refresh')->assertStatus(400)->assertJsonPath('error_code', 'refresh_token_already_used');
-        Http::assertSentCount(2);
-    }
-
-    public function test_a_supabase_refusal_of_its_own_refresh_token_is_passed_on(): void
-    {
-        $refusal = ['code' => 400, 'error_code' => 'refresh_token_already_used', 'msg' => 'Invalid Refresh Token: Already Used'];
-        Http::fake([self::URL.'/auth/v1/token*' => Http::response($refusal, 400)]);
-
-        $this->refresh('supabase-refresh')->assertStatus(400)->assertExactJson($refusal);
-        $this->assertSame(0, DB::table('auth_refresh_token')->count());
-    }
-
-    public function test_with_the_switch_off_a_supabase_refresh_token_still_goes_to_supabase(): void
-    {
-        config(['hub.tokens_store' => 'supabase']);
-        $session = ['access_token' => 'eyJa.b.c', 'token_type' => 'bearer', 'expires_in' => 3600, 'expires_at' => 1900000000, 'refresh_token' => 'next', 'user' => ['id' => self::ALICE]];
-        Http::fake([self::URL.'/auth/v1/token*' => Http::response($session)]);
-
-        $this->refresh('supabase-refresh')->assertOk()->assertExactJson($session);
-        $this->assertSame(0, DB::table('auth_refresh_token')->count());
-    }
-
-    public function test_hub_tokens_keep_working_after_switching_back(): void
-    {
-        $tokens = $this->signedIn();
-        config(['hub.tokens_store' => 'supabase']);
-        Http::fake();
-
-        $next = $this->refresh($tokens['refresh_token'])->assertOk()->json();
-        $this->getJson('/api/v1/profile', ['Authorization' => 'Bearer '.$next['access_token']])->assertOk();
-        Http::assertNothingSent();
-    }
-
-    public function test_a_coilbox_account_made_through_supabase_after_the_browser_switch_lands_on_the_hub_account(): void
-    {
-        // The second account the hub added when Coilbox signed in through Supabase.
+        // The second account the hub added when Coilbox signed in through Supabase, before #636.
         $this->account(self::DUPLICATE, 'alice@example.test', [], ['copy_hash' => '']);
-        $this->supabaseRefreshes(self::DUPLICATE, [['provider' => 'github', 'id' => self::PROVIDER_ID]]);
-
-        $this->refresh('supabase-refresh')->assertOk()->assertJsonPath('user.id', self::ALICE);
 
         $this->artisan('users:duplicates')->expectsOutputToContain('added from Coilbox after the browser sign in moved: 1.')
             ->expectsOutputToContain(self::DUPLICATE)->assertExitCode(0);
     }
 
-    public function test_bearer_takes_a_hub_token_or_a_supabase_one(): void
+    public function test_bearer_takes_a_hub_token_and_refuses_a_supabase_one(): void
     {
         $tokens = $this->signedIn();
-        Http::fake([self::URL.'/auth/v1/user' => Http::response(['id' => self::ALICE, 'email' => 'alice@example.test'])]);
+        Http::fake();
 
         $this->getJson('/api/v1/profile', ['Authorization' => 'Bearer '.$tokens['access_token']])->assertOk()->assertJsonPath('display_name', 'Alice');
+        $this->getJson('/api/v1/profile', ['Authorization' => 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.sig'])->assertStatus(401)
+            ->assertExactJson(['error' => 'That access token is not valid. Sign in again and use a fresh one.']);
         Http::assertNothingSent();
-        $this->getJson('/api/v1/profile', ['Authorization' => 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.sig'])->assertOk()->assertJsonPath('display_name', 'Alice');
-        Http::assertSentCount(1);
 
         [$id] = explode('|', $tokens['access_token']);
         $this->getJson('/api/v1/profile', ['Authorization' => 'Bearer '.$id.'|forged'])->assertStatus(401)
@@ -324,31 +257,6 @@ class HubTokensTest extends TestCase
 
         $this->getJson('/api/v1/profile', ['Authorization' => 'Bearer '.$tokens['access_token']])->assertStatus(401);
         $this->refresh($tokens['refresh_token'])->assertStatus(400)->assertJsonPath('error_code', 'user_banned');
-    }
-
-    public function test_tokens_store_switches_only_once_the_browser_sign_in_has_moved(): void
-    {
-        config(['hub.tokens_store' => null, 'hub.signin_store' => 'supabase']);
-        $this->artisan('tokens:store mariadb')->expectsOutputToContain('Run users:copy --switch first.')->assertExitCode(1);
-
-        config(['hub.signin_store' => null]);
-        DB::table('data_move')->insert(['area' => 'signin', 'state' => 'mariadb', 'changed_at' => now()]);
-        $this->artisan('tokens:store mariadb --dry-run')->expectsOutputToContain('Dry run')->assertExitCode(0);
-        $this->assertNull(DB::table('data_move')->where('area', 'tokens')->value('state'));
-
-        $this->artisan('tokens:store mariadb')->expectsOutputToContain('Coilbox now signs in with the hub.')->assertExitCode(0);
-        $this->assertSame('mariadb', DB::table('data_move')->where('area', 'tokens')->value('state'));
-        $this->artisan('users:store supabase')->expectsOutputToContain('Run tokens:store supabase first.')->assertExitCode(1);
-
-        $this->artisan('tokens:store supabase')->assertExitCode(0);
-        $this->assertSame('supabase', DB::table('data_move')->where('area', 'tokens')->value('state'));
-    }
-
-    public function test_tokens_store_does_not_wait_for_google_which_supabase_never_had(): void
-    {
-        config(['hub.tokens_store' => null, 'hub.signin_store' => 'mariadb', 'services.google' => ['client_id' => null, 'client_secret' => null]]);
-
-        $this->artisan('tokens:store mariadb --dry-run')->expectsOutputToContain('Dry run')->assertExitCode(0);
     }
 
     /** @param array<string, string> $override */
@@ -409,18 +317,6 @@ class HubTokensTest extends TestCase
             $reply(['id' => (int) self::PROVIDER_ID, 'node_id' => 'n', 'login' => 'pat', 'name' => 'Pat Person', 'avatar_url' => 'https://avatars.example.test/p']),
             $reply([['email' => 'alice@example.test', 'primary' => true, 'verified' => true]]),
         ]))]);
-    }
-
-    /** @param list<array{provider: string, id: string}> $identities */
-    private function supabaseRefreshes(string $userId, array $identities): void
-    {
-        Http::fake([
-            self::URL.'/auth/v1/token*' => Http::response([
-                'access_token' => 'eyJsupabase.access.token', 'token_type' => 'bearer', 'expires_in' => 3600, 'expires_at' => 1900000000,
-                'refresh_token' => 'supabase-next', 'user' => ['id' => $userId, 'email' => 'alice@example.test', 'identities' => $identities],
-            ]),
-            self::URL.'/auth/v1/logout*' => Http::response(null, 204),
-        ]);
     }
 
     /** @param list<array{string, string}> $identities */

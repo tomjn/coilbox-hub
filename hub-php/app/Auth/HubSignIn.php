@@ -23,6 +23,15 @@ use SocialiteProviders\Discord\Provider as DiscordProvider;
  */
 final class HubSignIn
 {
+    /** Every provider the hub can sign people in with, in the order offered. */
+    public const PROVIDERS = ['discord' => 'Discord', 'github' => 'GitHub', 'google' => 'Google', 'twitch' => 'Twitch'];
+
+    /** Takes request input as it comes, which can be an array from a crafted query. */
+    public static function provider(mixed $value): ?string
+    {
+        return is_string($value) && isset(self::PROVIDERS[$value]) ? $value : null;
+    }
+
     private const CLASSES = [
         'discord' => DiscordProvider::class,
         'github' => GithubProvider::class,
@@ -46,14 +55,14 @@ final class HubSignIn
 
     /**
      * The providers to offer, id to label, in the order of
-     * {@see GoTrue::PROVIDERS}. A provider whose app is not set up here is
+     * {@see PROVIDERS}. A provider whose app is not set up here is
      * left out, so nobody is shown a button that cannot work.
      *
      * @return array<string, string>
      */
     public static function offered(): array
     {
-        return array_filter(GoTrue::PROVIDERS, fn (string $id) => self::configured($id), ARRAY_FILTER_USE_KEY);
+        return array_filter(self::PROVIDERS, fn (string $id) => self::configured($id), ARRAY_FILTER_USE_KEY);
     }
 
     public static function driver(string $provider): AbstractProvider

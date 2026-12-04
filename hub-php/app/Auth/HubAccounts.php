@@ -23,6 +23,9 @@ use RuntimeException;
  */
 final class HubAccounts
 {
+    /** `copy_hash` on an account made on the hub rather than copied from Supabase. */
+    public const MADE_ON_HUB = 'made-on-hub';
+
     /**
      * What the hub keeps from a provider's answer. `data` follows the
      * `identity_data` keys Supabase Auth stored, so names and avatars read
@@ -176,6 +179,12 @@ final class HubAccounts
         ];
     }
 
+    /** Removes an account and its providers, when its owner deletes it. */
+    public static function forget(string $userId): void
+    {
+        DB::table('auth_user')->where('id', strtolower($userId))->delete();
+    }
+
     /**
      * The ids of the accounts with this id, or with this email in any case.
      *
@@ -277,7 +286,7 @@ final class HubAccounts
             'updated_at' => $now,
             'last_sign_in_at' => $now,
             'copied_at' => $now,
-            'copy_hash' => UserCopy::MADE_ON_HUB,
+            'copy_hash' => self::MADE_ON_HUB,
         ]);
 
         return $id;

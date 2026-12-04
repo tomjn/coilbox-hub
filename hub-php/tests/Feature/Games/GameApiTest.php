@@ -35,7 +35,6 @@ class GameApiTest extends TestCase
     private function fakeSignedIn(array $more = []): void
     {
         Http::fake($more + [
-            'https://sb.test/auth/v1/user' => Http::response(['id' => self::USER]),
             'https://sb.test/rest/v1/rpc/submit_game_facts' => Http::response([['kind' => 'unit', 'name' => 'armcom', 'outcome' => 'accepted', 'said' => null]]),
             'https://sb.test/rest/v1/rpc/offer_game_download_sources' => Http::response('1'),
         ]);
@@ -143,19 +142,18 @@ class GameApiTest extends TestCase
 
     public function test_facts_with_a_bad_token_are_refused(): void
     {
-        Http::fake(['https://sb.test/auth/v1/user' => Http::response(['msg' => 'bad'], 401)]);
+        Http::fake();
 
-        $this->postJson('/api/v1/games/facts', $this->facts(), ['Authorization' => 'Bearer nope'])->assertStatus(401);
-        Http::assertSentCount(1);
+        $this->postJson('/api/v1/games/facts', $this->facts(), ['Authorization' => 'Bearer 1|nope'])->assertStatus(401);
     }
 
     public function test_a_body_that_is_not_json_or_is_malformed_is_a_400_before_any_write(): void
     {
         $this->fakeSignedIn();
 
-        $this->call('POST', '/api/v1/games/facts', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer t', 'CONTENT_TYPE' => 'application/json'], '{not json')
+        $this->call('POST', '/api/v1/games/facts', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$this->hubToken(self::USER), 'CONTENT_TYPE' => 'application/json'], '{not json')
             ->assertStatus(400)->assertJsonPath('error', 'The request body must be JSON.');
-        $this->postJson('/api/v1/games/facts', $this->facts(['slug' => 'x']), ['Authorization' => 'Bearer t'])
+        $this->postJson('/api/v1/games/facts', $this->facts(['slug' => 'x']), ['Authorization' => 'Bearer '.$this->hubToken(self::USER)])
             ->assertStatus(400)->assertJsonPath('error', 'unknown field: slug');
 
         Http::assertNotSent(fn (Request $request) => str_contains($request->url(), '/rpc/'));
@@ -166,7 +164,7 @@ class GameApiTest extends TestCase
         $this->fakeSignedIn();
         $huge = '{"format":"coilbox-hub-games","pad":"'.str_repeat('x', GameFacts::MAX_BYTES).'"}';
 
-        $this->call('POST', '/api/v1/games/facts', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer t', 'CONTENT_TYPE' => 'application/json'], $huge)
+        $this->call('POST', '/api/v1/games/facts', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$this->hubToken(self::USER), 'CONTENT_TYPE' => 'application/json'], $huge)
             ->assertStatus(413);
     }
 
@@ -174,7 +172,7 @@ class GameApiTest extends TestCase
     {
         $this->fakeSignedIn();
 
-        $this->postJson('/api/v1/games/facts', $this->facts(), ['Authorization' => 'Bearer t'])
+        $this->postJson('/api/v1/games/facts', $this->facts(), ['Authorization' => 'Bearer '.$this->hubToken(self::USER)])
             ->assertOk()
             ->assertExactJson(['format' => 'coilbox-hub-games', 'version' => 1, 'results' => [['kind' => 'unit', 'name' => 'armcom', 'outcome' => 'accepted']]]);
 
@@ -197,7 +195,7 @@ class GameApiTest extends TestCase
     {
         $this->fakeSignedIn();
 
-        $this->postJson('/api/v1/games/facts', $this->facts(['downloads' => [['kind' => 'rapid', 'value' => 'ba:stable']]]), ['Authorization' => 'Bearer t'])->assertOk();
+        $this->postJson('/api/v1/games/facts', $this->facts(['downloads' => [['kind' => 'rapid', 'value' => 'ba:stable']]]), ['Authorization' => 'Bearer '.$this->hubToken(self::USER)])->assertOk();
 
         Http::assertSent(function (Request $request) {
             $body = json_decode($request->body(), true);
@@ -211,14 +209,14 @@ class GameApiTest extends TestCase
     {
         $this->fakeSignedIn(['https://sb.test/rest/v1/rpc/offer_game_download_sources' => Http::response(['message' => 'no'], 500)]);
 
-        $this->postJson('/api/v1/games/facts', $this->facts(['downloads' => [['kind' => 'rapid', 'value' => 'ba:stable']]]), ['Authorization' => 'Bearer t'])->assertOk();
+        $this->postJson('/api/v1/games/facts', $this->facts(['downloads' => [['kind' => 'rapid', 'value' => 'ba:stable']]]), ['Authorization' => 'Bearer '.$this->hubToken(self::USER)])->assertOk();
     }
 
     public function test_a_failed_write_is_a_503(): void
     {
         $this->fakeSignedIn(['https://sb.test/rest/v1/rpc/submit_game_facts' => Http::response(['message' => 'no'], 500)]);
 
-        $this->postJson('/api/v1/games/facts', $this->facts(), ['Authorization' => 'Bearer t'])
+        $this->postJson('/api/v1/games/facts', $this->facts(), ['Authorization' => 'Bearer '.$this->hubToken(self::USER)])
             ->assertStatus(503)->assertJsonPath('error', 'The game catalog could not be written just now.');
     }
 
@@ -227,7 +225,7 @@ class GameApiTest extends TestCase
         config(['hub.supabase.service_role_key' => '']);
         $this->fakeSignedIn();
 
-        $this->postJson('/api/v1/games/facts', $this->facts(), ['Authorization' => 'Bearer t'])
+        $this->postJson('/api/v1/games/facts', $this->facts(), ['Authorization' => 'Bearer '.$this->hubToken(self::USER)])
             ->assertStatus(503)->assertJsonPath('error', 'This deployment has not configured Supabase. Set SUPABASE_SERVICE_ROLE_KEY.');
     }
 

@@ -30,16 +30,19 @@ class MapDownloadSourceApiTest extends ModerationTestCase
         'filename' => 'comet_1.0.sd7',
     ];
 
+    /** @var array<string, string> */
+    private array $tokens = [];
+
+    /** The hub's request to Supabase carries no token, so the fake follows who `add()` is sending as. */
+    private bool $sendingAsModerator = false;
+
     protected function setUp(): void
     {
         parent::setUp();
         config(['hub.maps_store' => 'mariadb']);
-        $ids = ['Bearer owner' => self::OWNER, 'Bearer stranger' => self::STRANGER, 'Bearer moderator' => self::MOD];
+        $this->tokens = ['owner' => $this->hubToken(self::OWNER), 'stranger' => $this->hubToken(self::STRANGER), 'moderator' => $this->hubToken(self::MOD)];
         $this->supabase([
-            'GET /auth/v1/user' => fn (Request $r) => isset($ids[$r->header('Authorization')[0]])
-                ? self::reply(['id' => $ids[$r->header('Authorization')[0]]])
-                : self::reply(['message' => 'bad jwt'], 401),
-            'POST /rpc/is_moderator' => fn (Request $r) => self::reply($r->header('Authorization')[0] === 'Bearer moderator'),
+            'POST /rpc/is_moderator' => fn (Request $r) => self::reply($this->sendingAsModerator),
         ]);
         DB::table('map')->insert([
             'id' => self::COMET, 'map_name' => 'Comet 1.0', 'slug' => 'comet', 'width_elmos' => 6144, 'height_elmos' => 6144,
@@ -56,7 +59,8 @@ class MapDownloadSourceApiTest extends ModerationTestCase
     /** @param array<string, string> $body */
     private function add(array $body, ?string $token = 'moderator'): TestResponse
     {
-        $headers = ['Content-Type' => 'application/json'] + ($token === null ? [] : ['Authorization' => 'Bearer '.$token]);
+        $this->sendingAsModerator = $token === 'moderator';
+        $headers = ['Content-Type' => 'application/json'] + ($token === null ? [] : ['Authorization' => 'Bearer '.($this->tokens[$token] ?? $token)]);
 
         return $this->call('POST', '/api/v1/maps/download-sources', [], [], [], $this->transformHeadersToServerVars($headers), json_encode($body));
     }

@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Publish;
 
-use App\Auth\GoTrue;
 use App\Auth\HubSession;
 use App\Domain\Container\Container;
 use App\Domain\Gallery\Labels;
@@ -10,7 +9,6 @@ use App\Domain\Gallery\Publisher;
 use App\Domain\Gallery\PublishPreview;
 use App\Domain\Points\CommunityPoints;
 use App\Http\Controllers\Controller;
-use App\Supabase\Supabase;
 use App\Support\HubCache;
 use App\Support\Nav;
 use App\Support\Site;
@@ -73,16 +71,9 @@ class PublishController extends Controller
         // the field they are about, or `form` for none.
         $fail = fn (array $problems) => redirect('/publish')->with('publish', ['problems' => $problems, 'values' => $values]);
 
-        if (HubSession::onHub()) {
-            // The hub checked who this is when it signed them in.
-            $client = HubSession::client();
-            $userId = HubSession::userId();
-        } else {
-            $token = HubSession::accessToken();
-            $user = $token !== null ? GoTrue::user($token) : null;
-            $userId = $user['id'] ?? null;
-            $client = $token !== null ? Supabase::forToken($token) : null;
-        }
+        // The hub checked who this is when it signed them in.
+        $client = HubSession::client();
+        $userId = HubSession::userId();
         if ($client === null || ! is_string($userId) || $userId === '') {
             return $fail(['form' => 'Sign in before publishing.']);
         }

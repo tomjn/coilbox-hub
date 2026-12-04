@@ -7,7 +7,6 @@ use App\Domain\Moderation\OwnershipRequests;
 use App\Domain\Points\CommunityPoints;
 use App\Supabase\Supabase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Testing\TestResponse;
@@ -88,10 +87,6 @@ class OwnershipTest extends ModerationTestCase
             DB::table('profile')->insert(['user_id' => $id, 'display_name' => $name, 'created_at' => self::AT, 'updated_at' => self::AT]);
         }
         DB::table('user_capability')->insert(['user_id' => self::MODERATOR, 'capability' => 'can_moderate', 'granted_at' => self::AT]);
-        $this->supabase(['/auth/v1/user' => fn (Request $r) => self::reply([
-            'id' => substr($r->header('Authorization')[0], strlen('Bearer ')),
-            'factors' => [], 'email' => 'x@example.test', 'user_metadata' => [],
-        ])]);
 
         // One open request of each kind, a day apart, so the newest is the player claim's.
         $request = fn (string $state, string $day, string $note) => [
@@ -113,12 +108,9 @@ class OwnershipTest extends ModerationTestCase
         $this->ids['player'] = DB::table('player_claim')->insertGetId($claim(self::ASKER, 'Asker', 'open', '15'));
     }
 
-    /** Signed in as this account. The token is the account id, which the fake above answers with. */
     private function as(string $userId): static
     {
-        return $this->withSession(['supabase' => [
-            'access_token' => $userId, 'refresh_token' => 'refresh', 'expires_at' => time() + 3600, 'user_id' => $userId, 'aal' => 'aal1',
-        ]]);
+        return $this->signedInAs($userId);
     }
 
     private function decide(string $kind, bool $approve, string $as = self::MODERATOR, array $extra = []): TestResponse
@@ -328,7 +320,7 @@ class OwnershipTest extends ModerationTestCase
         $this->decide('author', true);
 
         $this->assertSame([self::ASKER], DB::table('author_owner')->where('key', 'beherith')->pluck('user_id')->all());
-        $this->assertTrue(Supabase::forToken(self::ASKER)->rpc('can_edit_map', ['p_map_id' => self::OTHER_MAP]));
+        $this->assertTrue(Supabase::forUser(self::ASKER, 'aal1')->rpc('can_edit_map', ['p_map_id' => self::OTHER_MAP]));
     }
 
     public function test_approving_a_game_clears_its_cached_page_so_the_new_owner_gets_the_edit_controls(): void

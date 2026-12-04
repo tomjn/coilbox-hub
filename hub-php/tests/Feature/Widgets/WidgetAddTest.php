@@ -60,9 +60,10 @@ class WidgetAddTest extends ModerationTestCase
         $this->network = new FakeNetwork(['widgets.example' => [self::PUBLIC_IP], 'inside.example' => ['10.0.0.5'], 'v6.example' => ['fe80::1']]
             + array_fill_keys(['github.com', 'gist.github.com', 'gist.githubusercontent.com', 'raw.githubusercontent.com'], [self::PUBLIC_IP]));
         $this->app->instance(Network::class, $this->network);
-        $this->supabase(['GET /auth/v1/user' => self::reply(['id' => self::MODERATOR, 'email' => 'mod@example.com'])]);
+        $this->supabase();
     }
 
+    /** A signed in session for the moderator, the way HubSession stores one. */
     private static function widgetFile(string $header = self::SOURCE, string $extra = ''): string
     {
         return "-- @updateURL {$header}\nfunction widget:GetInfo()\n  return {\n    name = \"Unit stats\",\n    desc = \"Shows unit stats on hover\",\n    author = \"Someone\",\n    license = \"GPL-2.0-or-later\",\n  }\nend\n{$extra}";
@@ -74,9 +75,9 @@ class WidgetAddTest extends ModerationTestCase
     }
 
     /** @param array<string, mixed> $over */
-    private function submit(array $over = [], string $token = 'access'): TestResponse
+    private function submit(array $over = []): TestResponse
     {
-        return $this->call('POST', '/api/v1/widgets', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$token, 'CONTENT_TYPE' => 'application/json'], json_encode($over + [
+        return $this->call('POST', '/api/v1/widgets', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$this->hubToken(self::MODERATOR, ['email' => 'mod@example.com']), 'CONTENT_TYPE' => 'application/json'], json_encode($over + [
             'source_url' => self::SOURCE,
             'games' => ['byar'],
             'title' => 'Unit stats',
@@ -148,7 +149,7 @@ class WidgetAddTest extends ModerationTestCase
         $this->serve($other, self::widgetFile($other));
 
         $body = ['source_url' => self::SOURCE, 'title' => 'Unit stats', 'author' => 'Someone'];
-        $created = $this->call('POST', '/api/v1/widgets', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer access', 'CONTENT_TYPE' => 'application/json'], json_encode($body))
+        $created = $this->call('POST', '/api/v1/widgets', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$this->hubToken(self::MODERATOR, ['email' => 'mod@example.com']), 'CONTENT_TYPE' => 'application/json'], json_encode($body))
             ->assertCreated()->assertJsonPath('games', []);
         $this->submit(['source_url' => $other, 'games' => []])->assertCreated()->assertJsonPath('games', []);
 
@@ -290,7 +291,7 @@ class WidgetAddTest extends ModerationTestCase
         $this->submit(['author' => null])->assertStatus(400);
         $this->submit(['title' => str_repeat('a', 121)])->assertStatus(400);
         $this->submit(['source_url' => 42])->assertStatus(400);
-        $this->call('POST', '/api/v1/widgets', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer access', 'CONTENT_TYPE' => 'application/json'], '[1]')->assertStatus(400);
+        $this->call('POST', '/api/v1/widgets', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$this->hubToken(self::MODERATOR, ['email' => 'mod@example.com']), 'CONTENT_TYPE' => 'application/json'], '[1]')->assertStatus(400);
         $this->assertSame([], $this->network->connections);
     }
 

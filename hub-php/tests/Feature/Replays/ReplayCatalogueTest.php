@@ -44,7 +44,7 @@ class ReplayCatalogueTest extends ModerationTestCase
             'takes_replays' => true, 'takes_engines' => true, 'created_at' => '2026-11-17 12:00:00.000000',
         ]);
         Queue::fake();
-        $this->supabase(['/auth/v1/user' => fn () => self::reply(['id' => self::USER])]);
+        $this->supabase();
     }
 
     private function replay(string $gameId, string $state, string $sha): void
@@ -237,7 +237,7 @@ class ReplayCatalogueTest extends ModerationTestCase
             'build_orders' => [], 'units' => [],
         ];
 
-        return $this->call('POST', '/api/v1/replays/uploads', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer alice', 'CONTENT_TYPE' => 'application/json'],
+        return $this->call('POST', '/api/v1/replays/uploads', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$this->hubToken(self::USER), 'CONTENT_TYPE' => 'application/json'],
             json_encode(['game_id' => $gameId, 'sha256' => $sha, 'size' => 684112, 'name' => 'Alice', 'summary' => $summary]));
     }
 }

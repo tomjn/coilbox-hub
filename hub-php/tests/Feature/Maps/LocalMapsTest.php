@@ -89,7 +89,7 @@ class LocalMapsTest extends ModerationTestCase
     private function submit(array $entry): array
     {
         $body = json_encode(['format' => 'coilbox-hub-maps', 'version' => 1, 'maps' => [$entry]]);
-        $response = $this->call('POST', '/api/v1/maps', [], [], [], $this->transformHeadersToServerVars(['Content-Type' => 'application/json', 'Authorization' => 'Bearer good']), $body);
+        $response = $this->call('POST', '/api/v1/maps', [], [], [], $this->transformHeadersToServerVars(['Content-Type' => 'application/json', 'Authorization' => 'Bearer '.$this->hubToken(self::USER)]), $body);
         $response->assertOk();
 
         return $response->json('results.0');
@@ -98,7 +98,6 @@ class LocalMapsTest extends ModerationTestCase
     public function test_a_submission_is_written_here_and_nothing_goes_to_supabase(): void
     {
         $this->supabase([
-            'GET /auth/v1/user' => self::reply(['id' => self::USER]),
             'POST /rest/v1/map_source_conflict' => self::reply([], 201),
             'POST /rest/v1/map?' => self::reply([], 201),
         ]);
@@ -133,7 +132,6 @@ class LocalMapsTest extends ModerationTestCase
     public function test_one_bad_entry_is_refused_alone_and_the_rate_limit_refuses_the_batch(): void
     {
         $this->supabase([
-            'GET /auth/v1/user' => self::reply(['id' => self::USER]),
             'POST /rest/v1/map?' => self::reply([], 201),
         ]);
         $this->map(self::DUNE, 'Dune 1.0', 'comet-catcher-remake-1-8');
@@ -156,7 +154,7 @@ class LocalMapsTest extends ModerationTestCase
             DB::table('map')->insert($chunk);
         }
         $body = json_encode(['format' => 'coilbox-hub-maps', 'version' => 1, 'maps' => [['map_name' => 'One More 1.0'] + self::ENTRY]]);
-        $this->call('POST', '/api/v1/maps', [], [], [], $this->transformHeadersToServerVars(['Content-Type' => 'application/json', 'Authorization' => 'Bearer good']), $body)
+        $this->call('POST', '/api/v1/maps', [], [], [], $this->transformHeadersToServerVars(['Content-Type' => 'application/json', 'Authorization' => 'Bearer '.$this->hubToken(self::USER)]), $body)
             ->assertStatus(429);
     }
 
@@ -308,15 +306,13 @@ class LocalMapsTest extends ModerationTestCase
 
     public function test_download_sources_follow_who_may_edit_the_map(): void
     {
-        $this->supabase([
-            'GET /auth/v1/user' => fn (Request $r) => self::reply(['id' => $r->header('Authorization')[0] === 'Bearer owner' ? self::USER : self::STRANGER]),
-        ], moderator: false);
+        $this->supabase(moderator: false);
         $this->map(self::COMET, 'Comet 1.0', 'comet');
         $this->credit(self::COMET, [['Beh', 'beh']]);
         DB::table('author_alias')->insert(['from_key' => 'beh', 'to_key' => 'beherith', 'set_at' => '2026-10-01 10:00:00.000000']);
         DB::table('author_owner')->insert(['key' => 'beherith', 'user_id' => self::USER, 'created_at' => '2026-10-01 10:00:00.000000']);
-        $owner = Supabase::forToken('owner');
-        $stranger = Supabase::forToken('stranger');
+        $owner = Supabase::forToken('owner', self::USER);
+        $stranger = Supabase::forToken('stranger', self::STRANGER);
 
         $this->assertTrue($owner->rpc('can_edit_map', ['p_map_id' => self::COMET]));
         $this->assertFalse($stranger->rpc('can_edit_map', ['p_map_id' => self::COMET]));
@@ -352,11 +348,10 @@ class LocalMapsTest extends ModerationTestCase
     public function test_ownership_requests(): void
     {
         $this->supabase([
-            'GET /auth/v1/user' => self::reply(['id' => self::USER]),
             'POST /rest/v1/rpc/current_author_name' => self::reply('Requester'),
         ], moderator: false);
         $this->map(self::COMET, 'Comet 1.0', 'comet');
-        $user = Supabase::forToken('tok');
+        $user = Supabase::forToken('tok', self::USER);
 
         $user->from('map_ownership_request')->insert([['requested_by' => self::USER, 'note' => 'mine', 'map_id' => self::COMET]])->execute();
         $this->assertSame(['Requester', 'open'], [DB::table('map_ownership_request')->value('requested_by_name'), DB::table('map_ownership_request')->value('state')]);
@@ -391,17 +386,16 @@ class LocalMapsTest extends ModerationTestCase
     public function test_approving_an_author_request_makes_the_requester_the_owner_and_lets_them_edit(): void
     {
         $this->supabase([
-            'GET /auth/v1/user' => fn (Request $r) => self::reply(['id' => $r->header('Authorization')[0] === 'Bearer mapper' ? self::USER : self::STRANGER]),
             'POST /rpc/is_moderator' => fn (Request $r) => self::reply($r->header('Authorization')[0] === 'Bearer moderator'),
         ]);
         $this->map(self::COMET, 'Comet 1.0', 'comet');
         $this->credit(self::COMET, [['Beh', 'beherith']]);
-        $mapper = Supabase::forToken('mapper');
+        $mapper = Supabase::forToken('mapper', self::USER);
         $this->assertFalse($mapper->rpc('can_edit_map', ['p_map_id' => self::COMET]));
         DB::table('map_ownership_request')->insert(['requested_by' => self::USER, 'requested_by_name' => 'Mapper', 'author_key' => 'beherith', 'state' => 'open', 'created_at' => '2026-10-01 10:00:00.000000']);
         $id = (string) DB::table('map_ownership_request')->value('id');
 
-        $this->assertTrue(MapOwnership::decideRequest(Supabase::forToken('moderator'), Supabase::admin(), self::STRANGER, $id, true));
+        $this->assertTrue(MapOwnership::decideRequest(Supabase::forToken('moderator', self::STRANGER), Supabase::admin(), self::STRANGER, $id, true));
 
         $this->assertSame([self::USER], DB::table('author_owner')->where('key', 'beherith')->pluck('user_id')->all());
         $this->assertSame('approved', DB::table('map_ownership_request')->value('state'));
@@ -410,12 +404,12 @@ class LocalMapsTest extends ModerationTestCase
 
     public function test_approving_a_second_author_request_replaces_the_owner(): void
     {
-        $this->supabase(['GET /auth/v1/user' => self::reply(['id' => self::STRANGER])]);
+        $this->supabase();
         DB::table('author_owner')->insert(['key' => 'beherith', 'user_id' => self::STRANGER, 'created_at' => '2026-10-01 10:00:00.000000']);
         DB::table('map_ownership_request')->insert(['requested_by' => self::USER, 'requested_by_name' => 'Mapper', 'author_key' => 'beherith', 'state' => 'open', 'created_at' => '2026-10-01 10:00:00.000000']);
         $id = (string) DB::table('map_ownership_request')->value('id');
 
-        $this->assertTrue(MapOwnership::decideRequest(Supabase::forToken('moderator'), Supabase::admin(), self::STRANGER, $id, true));
+        $this->assertTrue(MapOwnership::decideRequest(Supabase::forToken('moderator', self::STRANGER), Supabase::admin(), self::STRANGER, $id, true));
 
         $this->assertSame([self::USER], DB::table('author_owner')->where('key', 'beherith')->pluck('user_id')->all());
     }

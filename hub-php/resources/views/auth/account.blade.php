@@ -59,7 +59,7 @@
                     @php $failed = ($unlink['identityId'] ?? null) === $method['identityId'] && isset($unlink['error']); @endphp
                     <li class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3 text-sm first:pt-0 last:pb-0">
                         <span class="flex min-w-0 items-center gap-2">
-                            @if (isset(\App\Auth\GoTrue::PROVIDERS[$method['provider']]))<x-provider-logo :provider="$method['provider']" />@endif
+                            @if (isset(\App\Auth\HubSignIn::PROVIDERS[$method['provider']]))<x-provider-logo :provider="$method['provider']" />@endif
                             <span class="min-w-0">{{ $method['label'] }}@if ($method['account'])<span class="break-all text-neutral-400"> as {{ $method['account'] }}</span>@endif</span>
                         </span>
                         @if ($mayChange && $last)

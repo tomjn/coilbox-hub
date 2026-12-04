@@ -2,7 +2,6 @@
 
 namespace App\Domain\Account;
 
-use App\Auth\GoTrue;
 use App\Auth\HubSignIn;
 
 /** lib/account/displayName.ts, confirmDeletion.ts and signInMethods.ts. */
@@ -68,7 +67,7 @@ final class AccountRules
         return array_map(fn (array $identity) => [
             'identityId' => (string) $identity['identity_id'],
             'provider' => (string) $identity['provider'],
-            'label' => GoTrue::PROVIDERS[$identity['provider']] ?? (string) $identity['provider'],
+            'label' => HubSignIn::PROVIDERS[$identity['provider']] ?? (string) $identity['provider'],
             'account' => self::identityAccount($identity),
         ], $identities);
     }
@@ -87,7 +86,7 @@ final class AccountRules
 
     public static function linkFailureMessage(string $provider, ?string $reason): string
     {
-        $label = GoTrue::PROVIDERS[$provider] ?? $provider;
+        $label = HubSignIn::PROVIDERS[$provider] ?? $provider;
         if ($reason === 'identity_already_exists') {
             return "That {$label} account is already linked to another account on the hub. Sign in with it to use that account, or link a different {$label} account.";
         }

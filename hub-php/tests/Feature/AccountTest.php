@@ -6,6 +6,7 @@ use App\Domain\Points\CommunityPoints;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -29,56 +30,55 @@ class AccountTest extends TestCase
     /** A signed in session at the given authenticator level. */
     private function signedIn(string $aal = 'aal1'): static
     {
-        return $this->withSession(['supabase' => [
-            'access_token' => 'access',
-            'refresh_token' => 'refresh',
-            'expires_at' => time() + 3600,
-            'user_id' => 'user-1',
-            'aal' => $aal,
-        ]]);
+        return $this->signedInAs('user-1', $aal);
     }
 
-    /** @param list<array<string, mixed>> $factors */
+    /**
+     * The account with its providers and authenticators on the hub, and its
+     * display name from the faked profile store.
+     *
+     * @param  list<string>  $factors  ids of verified authenticators
+     */
     private function fakeUser(array $factors, int $identities = 2): void
     {
-        Http::fake([
-            self::URL.'/auth/v1/user' => Http::response([
-                'id' => 'user-1',
-                'factors' => $factors,
-                'identities' => array_map(fn ($i) => ['identity_id' => "id-$i", 'provider' => 'discord', 'identity_data' => []], range(1, $identities)),
-            ]),
-            self::URL.'/auth/v1/*' => Http::response([], 200),
-            self::URL.'/rest/v1/*' => Http::response([['display_name' => 'Tom']]),
-        ]);
+        $this->hubToken('user-1');
+        $now = '2026-01-01 00:00:00.000000';
+        foreach (range(1, $identities) as $i) {
+            DB::table('auth_identity')->insert(['id' => "id-$i", 'user_id' => 'user-1', 'provider' => 'discord', 'provider_id' => "d$i", 'identity_data' => '{}', 'created_at' => $now]);
+        }
+        foreach ($factors as $id) {
+            DB::table('auth_factor')->insert(['id' => $id, 'user_id' => 'user-1', 'friendly_name' => 'Phone', 'secret' => 'x', 'status' => 'verified', 'created_at' => $now, 'updated_at' => $now]);
+        }
+        Http::fake([self::URL.'/rest/v1/*' => Http::response([['display_name' => 'Tom']])]);
     }
 
     public function test_removing_an_authenticator_needs_a_code_this_session(): void
     {
-        $this->fakeUser([['id' => 'f1', 'status' => 'verified', 'factor_type' => 'totp']]);
+        $this->fakeUser(['f1']);
 
         $this->signedIn('aal1')->post('/account/factor/remove', ['factorId' => 'f1'])
             ->assertRedirect('/account#second-factor')
             ->assertSessionHas('remove.error');
-        Http::assertNotSent(fn (Request $r) => $r->method() === 'DELETE');
+        $this->assertSame(1, DB::table('auth_factor')->count());
     }
 
     public function test_removing_an_authenticator_at_aal2_deletes_it(): void
     {
-        $this->fakeUser([['id' => 'f1', 'status' => 'verified', 'factor_type' => 'totp']]);
+        $this->fakeUser(['f1']);
 
         $this->signedIn('aal2')->post('/account/factor/remove', ['factorId' => 'f1'])
             ->assertRedirect('/account#second-factor')
             ->assertSessionMissing('remove');
-        Http::assertSent(fn (Request $r) => $r->method() === 'DELETE' && str_ends_with($r->url(), '/auth/v1/factors/f1'));
+        $this->assertSame(0, DB::table('auth_factor')->count());
     }
 
     public function test_cannot_remove_an_authenticator_on_someone_elses_account(): void
     {
-        $this->fakeUser([['id' => 'f1', 'status' => 'verified', 'factor_type' => 'totp']]);
+        $this->fakeUser(['f1']);
 
         $this->signedIn('aal2')->post('/account/factor/remove', ['factorId' => 'other'])
             ->assertSessionHas('remove.error', 'That authenticator is not on your account.');
-        Http::assertNotSent(fn (Request $r) => $r->method() === 'DELETE');
+        $this->assertSame(1, DB::table('auth_factor')->count());
     }
 
     public function test_the_last_sign_in_method_cannot_be_unlinked(): void
@@ -87,12 +87,12 @@ class AccountTest extends TestCase
 
         $this->signedIn()->post('/account/unlink', ['identityId' => 'id-1'])
             ->assertSessionHas('unlink.error');
-        Http::assertNotSent(fn (Request $r) => $r->method() === 'DELETE');
+        $this->assertSame(1, DB::table('auth_identity')->count());
     }
 
     public function test_unlinking_needs_a_code_when_the_account_has_an_authenticator(): void
     {
-        $this->fakeUser([['id' => 'f1', 'status' => 'verified', 'factor_type' => 'totp']]);
+        $this->fakeUser(['f1']);
 
         $this->signedIn('aal1')->post('/account/unlink', ['identityId' => 'id-1'])
             ->assertSessionHas('unlink.error', 'Enter a code from your authenticator before changing how you sign in.');
@@ -104,17 +104,16 @@ class AccountTest extends TestCase
 
         $this->signedIn()->post('/account/delete', ['confirm' => 'tom'])
             ->assertSessionHas('delete.error');
-        Http::assertNotSent(fn (Request $r) => str_contains($r->url(), '/admin/users/'));
+        $this->assertSame(1, DB::table('auth_user')->count());
     }
 
-    public function test_deleting_with_the_name_deletes_the_user_with_the_service_key(): void
+    public function test_deleting_with_the_name_deletes_the_account_without_asking_supabase_auth(): void
     {
         $this->fakeUser([]);
 
         $this->signedIn()->post('/account/delete', ['confirm' => ' Tom '])->assertRedirect('/?deleted=1');
-        Http::assertSent(fn (Request $r) => $r->method() === 'DELETE'
-            && str_ends_with($r->url(), '/auth/v1/admin/users/user-1')
-            && $r->header('Authorization')[0] === 'Bearer service-key');
+        $this->assertSame(0, DB::table('auth_user')->count());
+        Http::assertNotSent(fn (Request $r) => str_contains($r->url(), '/auth/v1/'));
     }
 
     public function test_deleting_the_account_removes_its_community_points(): void

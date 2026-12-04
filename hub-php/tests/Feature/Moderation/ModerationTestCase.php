@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Moderation;
 
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -13,6 +14,8 @@ use Tests\TestCase;
  */
 abstract class ModerationTestCase extends TestCase
 {
+    use RefreshDatabase;
+
     protected const URL = 'https://sb.test';
 
     protected const MODERATOR = 'cccccccc-cccc-cccc-cccc-cccccccccccc';
@@ -34,13 +37,7 @@ abstract class ModerationTestCase extends TestCase
     /** A signed in session, the way HubSession stores one. */
     protected function signedIn(string $aal = 'aal1'): static
     {
-        return $this->withSession(['supabase' => [
-            'access_token' => 'access',
-            'refresh_token' => 'refresh',
-            'expires_at' => time() + 3600,
-            'user_id' => self::MODERATOR,
-            'aal' => $aal,
-        ]]);
+        return $this->signedInAs(self::MODERATOR, $aal, ['email' => 'mod@example.com']);
     }
 
     /**

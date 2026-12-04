@@ -54,15 +54,6 @@ return [
     // capabilities (#601).
     'items_store' => env('HUB_ITEMS_STORE'),
 
-    // Where the browser sign in runs (#602): `supabase`, or `mariadb` once
-    // `php artisan users:copy --switch` has moved it to the hub.
-    'signin_store' => env('HUB_SIGNIN_STORE'),
-
-    // Where Coilbox signs in and gets its tokens (#602, part 3c): `supabase`,
-    // or `mariadb` once `php artisan tokens:store mariadb` has moved it to
-    // the hub.
-    'tokens_store' => env('HUB_TOKENS_STORE'),
-
     // The hub's own tokens for Coilbox, matching what Supabase gave it in
     // supabase/config.toml: `jwt_expiry` for access tokens, and
     // `refresh_token_reuse_interval` for how long a spent refresh token still

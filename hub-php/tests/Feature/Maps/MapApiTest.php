@@ -38,11 +38,6 @@ class MapApiTest extends TestCase
         Http::fake(function (Request $request) {
             $path = (string) parse_url($request->url(), PHP_URL_PATH);
             $this->paths[] = $path;
-            if ($path === '/auth/v1/user') {
-                return $request->header('Authorization')[0] === 'Bearer good'
-                    ? Http::response(['id' => 'user-1'])
-                    : Http::response(['message' => 'bad jwt'], 401);
-            }
             $answer = $this->answers[$path] ?? [];
 
             return $answer instanceof \Closure ? $answer($request) : Http::response($answer);
@@ -53,7 +48,7 @@ class MapApiTest extends TestCase
     {
         $headers = ['Content-Type' => 'application/json'];
         if ($token !== null) {
-            $headers['Authorization'] = 'Bearer '.$token;
+            $headers['Authorization'] = 'Bearer '.($token === 'good' ? $this->hubToken('user-1') : $token);
         }
 
         return $this->call('POST', $uri, [], [], [], $this->transformHeadersToServerVars($headers), is_string($body) ? $body : json_encode($body));
@@ -71,7 +66,7 @@ class MapApiTest extends TestCase
             $response->assertStatus(401)->assertExactJson(['error' => 'Send an access token as "Authorization: Bearer <token>".']);
             $response->assertHeader('Access-Control-Allow-Origin', '*');
         }
-        $this->postJson_('/api/v1/maps', 'not json', 'bad')->assertStatus(401)
+        $this->postJson_('/api/v1/maps', 'not json', '1|nope')->assertStatus(401)
             ->assertExactJson(['error' => 'That access token is not valid. Sign in again and use a fresh one.']);
     }
 
@@ -102,7 +97,7 @@ class MapApiTest extends TestCase
         $response->assertOk()->assertExactJson(['format' => 'coilbox-hub-maps', 'version' => 1, 'results' => [
             ['map_name' => 'Comet Catcher Remake 1.8', 'outcome' => 'refused', 'said' => '`width_elmos` is required and must be a positive integer.'],
         ]]);
-        $this->assertSame(['/auth/v1/user'], $this->paths);
+        $this->assertSame([], $this->paths);
     }
 
     public function test_the_write_failures(): void

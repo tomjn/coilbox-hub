@@ -4,7 +4,6 @@ namespace Tests\Feature\Replays;
 
 use App\Domain\Replays\LobbyServers;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
@@ -60,10 +59,9 @@ class ReplaysGuessLobbyServersTest extends ModerationTestCase
     private function sendAgain(string $host): TestResponse
     {
         // After the check, because this fakes every other request as a failure.
-        $this->supabase(['/auth/v1/user' => fn (Request $r) => self::reply(['id' => self::USER])]);
         $bytes = self::file('bar-tangerine');
 
-        return $this->call('POST', '/api/v1/replays/uploads', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer alice', 'CONTENT_TYPE' => 'application/json'], json_encode([
+        return $this->call('POST', '/api/v1/replays/uploads', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$this->hubToken(self::USER), 'CONTENT_TYPE' => 'application/json'], json_encode([
             'game_id' => self::BAR, 'sha256' => hash('sha256', $bytes), 'size' => strlen($bytes), 'name' => 'Charlson',
             'summary' => self::summary('bar-tangerine'), 'lobby_host' => $host, 'lobby_port' => 8200,
         ], JSON_PRESERVE_ZERO_FRACTION));
