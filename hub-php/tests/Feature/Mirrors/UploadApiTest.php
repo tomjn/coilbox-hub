@@ -4,6 +4,7 @@ namespace Tests\Feature\Mirrors;
 
 use App\Domain\Mirrors\B64;
 use App\Domain\Mirrors\Signing;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
@@ -14,12 +15,13 @@ use Tests\Unit\Mirrors\MirrorFixtures;
 class UploadApiTest extends TestCase
 {
     use MirrorFixtures;
+    use RefreshDatabase;
 
     private const USER = '11111111-1111-1111-1111-111111111111';
 
     private const ID = '22222222-2222-2222-2222-222222222222';
 
-    private const AUTH = ['HTTP_AUTHORIZATION' => 'Bearer tok', 'CONTENT_TYPE' => 'application/json'];
+    private ?string $token = null;
 
     protected function setUp(): void
     {
@@ -34,6 +36,14 @@ class UploadApiTest extends TestCase
             'hub.mirrors.reservation' => 86400,
             'app.url' => 'https://hub.test',
         ]);
+    }
+
+    /** @return array<string, string> */
+    private function auth(): array
+    {
+        $this->token ??= $this->hubToken(self::USER);
+
+        return ['HTTP_AUTHORIZATION' => 'Bearer '.$this->token, 'CONTENT_TYPE' => 'application/json'];
     }
 
     /** @return array<string, mixed> */
@@ -60,14 +70,13 @@ class UploadApiTest extends TestCase
     private function fakeSignedIn(array $more = []): void
     {
         Http::fake($more + [
-            'https://sb.test/auth/v1/user' => Http::response(['id' => self::USER]),
             'https://sb.test/rest/v1/rpc/is_moderator' => Http::response('false'),
         ]);
     }
 
     private function send(array $facts): \Illuminate\Testing\TestResponse
     {
-        return $this->call('POST', '/api/v1/uploads', [], [], [], self::AUTH, json_encode($facts));
+        return $this->call('POST', '/api/v1/uploads', [], [], [], $this->auth(), json_encode($facts));
     }
 
     private function sentTo(string $path): bool
@@ -125,7 +134,7 @@ class UploadApiTest extends TestCase
         $this->send($this->facts())->assertStatus(201);
 
         Http::assertSent(fn (Request $r) => str_contains($r->url(), 'rpc/is_moderator')
-            && $r->header('Authorization') === ['Bearer tok']);
+            && $r->header('apikey') === ['pk']);
         Http::assertSent(fn (Request $r) => str_contains($r->url(), 'rpc/begin_archive_upload')
             && $r['p_user'] === self::USER
             && $r['p_is_moderator'] === true
@@ -224,7 +233,7 @@ class UploadApiTest extends TestCase
         $this->fakeSignedIn();
 
         $this->send($this->facts(['sha256' => 'nope']))->assertStatus(400)->assertJsonPath('reason', 'bad_request');
-        $this->call('POST', '/api/v1/uploads', [], [], [], self::AUTH, 'not json')->assertStatus(400);
+        $this->call('POST', '/api/v1/uploads', [], [], [], $this->auth(), 'not json')->assertStatus(400);
 
         $this->assertFalse($this->sentTo('rpc/begin_archive_upload'));
     }
@@ -269,14 +278,14 @@ class UploadApiTest extends TestCase
     {
         $this->fakeSignedIn(['https://sb.test/rest/v1/rpc/archive_upload_status' => Http::response('null')]);
 
-        $this->getJson('/api/v1/uploads/'.self::ID, ['Authorization' => 'Bearer tok'])->assertStatus(404);
+        $this->getJson('/api/v1/uploads/'.self::ID, ['Authorization' => $this->auth()['HTTP_AUTHORIZATION']])->assertStatus(404);
     }
 
     public function test_a_malformed_upload_id_is_404_without_asking_the_database(): void
     {
         $this->fakeSignedIn();
 
-        $this->getJson('/api/v1/uploads/not-a-uuid', ['Authorization' => 'Bearer tok'])->assertStatus(404);
+        $this->getJson('/api/v1/uploads/not-a-uuid', ['Authorization' => $this->auth()['HTTP_AUTHORIZATION']])->assertStatus(404);
 
         $this->assertFalse($this->sentTo('rpc/archive_upload_status'));
     }
@@ -287,7 +296,7 @@ class UploadApiTest extends TestCase
             'id' => self::ID, 'state' => 'listed', 'filename' => 'a.sd7', 'kind' => 'map', 'reserved_until' => null,
         ])]);
 
-        $response = $this->getJson('/api/v1/uploads/'.self::ID, ['Authorization' => 'Bearer tok']);
+        $response = $this->getJson('/api/v1/uploads/'.self::ID, ['Authorization' => $this->auth()['HTTP_AUTHORIZATION']]);
 
         $response->assertOk()->assertExactJson(['upload' => [
             'id' => self::ID, 'state' => 'listed', 'filename' => 'a.sd7', 'kind' => 'map', 'reserved_until' => null,

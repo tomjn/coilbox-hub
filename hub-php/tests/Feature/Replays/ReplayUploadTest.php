@@ -10,7 +10,6 @@ use App\Domain\Replays\ReplaySummary;
 use App\Jobs\CheckReplay;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -55,7 +54,6 @@ class ReplayUploadTest extends ModerationTestCase
     private function accounts(bool $moderator = false): void
     {
         $this->supabase([
-            '/auth/v1/user' => fn (Request $r) => self::reply(['id' => $r->header('Authorization')[0] === 'Bearer bob' ? self::BOB : self::ALICE]),
             'mirror.test/' => Http::response('', 200),
         ], moderator: $moderator);
     }
@@ -84,7 +82,7 @@ class ReplayUploadTest extends ModerationTestCase
     /** @param array<string, mixed> $over */
     private function send(string $token = 'alice', array $over = []): TestResponse
     {
-        return $this->call('POST', '/api/v1/replays/uploads', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$token, 'CONTENT_TYPE' => 'application/json'], json_encode($over + [
+        return $this->call('POST', '/api/v1/replays/uploads', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$this->hubToken($token === 'bob' ? self::BOB : self::ALICE), 'CONTENT_TYPE' => 'application/json'], json_encode($over + [
             'game_id' => self::GAME_ID, 'sha256' => self::SHA, 'size' => 684112,
             'name' => $token === 'bob' ? 'Bob' : 'Alice', 'summary' => self::summary(),
         ]));
@@ -326,7 +324,7 @@ class ReplayUploadTest extends ModerationTestCase
 
     public function test_bad_requests_say_what_is_wrong(): void
     {
-        $this->call('POST', '/api/v1/replays/uploads', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer alice', 'CONTENT_TYPE' => 'application/json'], 'nope')
+        $this->call('POST', '/api/v1/replays/uploads', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$this->hubToken(self::ALICE), 'CONTENT_TYPE' => 'application/json'], 'nope')
             ->assertStatus(400)->assertJsonPath('error', 'The request body must be JSON.');
         $this->send('alice', ['game_id' => 'ABC'])->assertStatus(400)->assertJsonPath('reason', 'bad_request');
 
@@ -345,7 +343,7 @@ class ReplayUploadTest extends ModerationTestCase
 
     private function ask(string $token = 'alice', string $gameId = self::GAME_ID): TestResponse
     {
-        return $this->call('GET', '/api/v1/replays/'.$gameId.'/uploads/status', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$token]);
+        return $this->call('GET', '/api/v1/replays/'.$gameId.'/uploads/status', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$this->hubToken($token === 'bob' ? self::BOB : self::ALICE)]);
     }
 
     /** @return array<string, mixed> */

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Domain\Container\Container;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -11,6 +12,8 @@ use Tests\TestCase;
 /** `/publish`, `/item/<id>/edit` and withdrawing, against a faked Supabase. */
 class PublishTest extends TestCase
 {
+    use RefreshDatabase;
+
     private const URL = 'https://sb.test';
 
     private const ID = '11111111-1111-4111-8111-111111111111';
@@ -31,8 +34,7 @@ class PublishTest extends TestCase
 
     private function signedIn(): static
     {
-        return $this->withSession([
-            'supabase' => ['access_token' => 'access', 'refresh_token' => 'refresh', 'expires_at' => time() + 3600, 'user_id' => self::USER, 'aal' => 'aal1'],
+        return $this->signedInAs(self::USER)->withSession([
             'nav' => ['id' => self::USER, 'name' => 'Tom', 'moderation' => 'none'],
         ]);
     }
@@ -85,21 +87,8 @@ class PublishTest extends TestCase
             ->assertDontSee('Sign in with Discord');
     }
 
-    public function test_publishing_asks_the_auth_server_and_refuses_without_a_user(): void
-    {
-        Http::fake([self::URL.'/auth/v1/user' => Http::response(['message' => 'bad jwt'], 401)]);
-
-        $this->signedIn()->post('/publish', ['code' => $this->presetCode(), 'title' => 'Mine'])
-            ->assertRedirect('/publish')
-            ->assertSessionHas('publish.problems', ['form' => 'Sign in before publishing.'])
-            ->assertSessionHas('publish.values.title', 'Mine');
-        Http::assertNotSent(fn (Request $r) => str_contains($r->url(), '/rest/v1/item'));
-    }
-
     public function test_a_bad_code_comes_back_with_what_was_typed(): void
     {
-        Http::fake([self::URL.'/auth/v1/user' => Http::response(['id' => self::USER])]);
-
         $this->signedIn()->post('/publish', ['code' => 'nonsense', 'title' => 'Mine', 'description' => 'A long description', 'tags' => 'eco'])
             ->assertRedirect('/publish')
             ->assertSessionHas('publish.values.description', 'A long description');
@@ -116,8 +105,6 @@ class PublishTest extends TestCase
 
     public function test_a_bad_code_and_no_title_are_both_reported(): void
     {
-        Http::fake([self::URL.'/auth/v1/user' => Http::response(['id' => self::USER])]);
-
         $this->signedIn()->post('/publish', ['code' => '', 'title' => ' '])
             ->assertRedirect('/publish')
             ->assertSessionHas('publish.problems', [
@@ -134,8 +121,6 @@ class PublishTest extends TestCase
 
     public function test_a_list_sent_as_the_code_is_refused_like_an_empty_box(): void
     {
-        Http::fake([self::URL.'/auth/v1/user' => Http::response(['id' => self::USER])]);
-
         $this->signedIn()->post('/publish', ['code' => ['x'], 'title' => ['y'], 'description' => ['z'], 'tags' => ['a']])
             ->assertRedirect('/publish')
             ->assertSessionHas('publish.problems', [
@@ -147,7 +132,6 @@ class PublishTest extends TestCase
     public function test_publishing_inserts_as_the_user_and_shows_the_share_link(): void
     {
         Http::fake([
-            self::URL.'/auth/v1/user' => Http::response(['id' => self::USER]),
             self::URL.'/rest/v1/item*' => Http::response([['id' => self::ID, 'kind' => 'preset', 'title' => 'Mine']], 201),
         ]);
 
@@ -160,7 +144,6 @@ class PublishTest extends TestCase
         $insert = Http::recorded(fn (Request $r) => $r->method() === 'POST' && str_contains($r->url(), '/rest/v1/item'))->first()[0];
         $this->assertSame(self::USER, $insert->data()['author_id']);
         $this->assertSame(['eco', '8v8'], $insert->data()['tags']);
-        $this->assertSame('Bearer access', $insert->header('Authorization')[0]);
 
         $this->get('/publish')
             ->assertSee('<title>Published: Mine', false)
@@ -216,8 +199,6 @@ class PublishTest extends TestCase
 
     public function test_a_title_of_only_non_breaking_spaces_is_reported_with_a_bad_code(): void
     {
-        Http::fake([self::URL.'/auth/v1/user' => Http::response(['id' => self::USER])]);
-
         $this->signedIn()->post('/publish', ['code' => 'nonsense', 'title' => "\u{00A0}\u{FEFF}"])
             ->assertSessionHas('publish.problems.title', 'Give it a title so people know what it is.');
     }

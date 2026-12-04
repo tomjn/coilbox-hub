@@ -3,7 +3,6 @@
 namespace Tests\Feature\Replays;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Tests\Concerns\ChecksReplays;
@@ -45,30 +44,24 @@ class ReplayModerationTest extends ModerationTestCase
             DB::table('profile')->insert(['user_id' => $id, 'display_name' => $name, 'created_at' => '2026-10-01 10:00:00.000000', 'updated_at' => '2026-10-01 10:00:00.000000']);
         }
         DB::table('user_capability')->insert(['user_id' => self::MODERATOR, 'capability' => 'can_moderate', 'granted_at' => '2026-10-01 10:00:00.000000']);
-        // Supabase only says who each token belongs to. Everything else is in MariaDB.
-        $this->supabase(['/auth/v1/user' => fn (Request $r) => self::reply([
-            'id' => match ($r->header('Authorization')[0]) {
-                'Bearer mod' => self::MODERATOR, 'Bearer owner' => self::OWNER, default => self::USER,
-            },
-            'factors' => [], 'email' => 'x@example.test', 'user_metadata' => [],
-        ])]);
+        $this->supabase();
     }
 
-    private function as(string $userId, string $token): static
+    private function as(string $userId): static
     {
-        return $this->withSession(['supabase' => [
-            'access_token' => $token, 'refresh_token' => 'refresh', 'expires_at' => time() + 3600, 'user_id' => $userId, 'aal' => 'aal1',
-        ]]);
+        $this->hubToken($userId);
+
+        return $this->withSession(['hub' => ['user_id' => $userId, 'aal' => 'aal1']]);
     }
 
     private function owner(): static
     {
-        return $this->as(self::OWNER, 'owner');
+        return $this->as(self::OWNER);
     }
 
     private function moderator(): static
     {
-        return $this->as(self::MODERATOR, 'mod');
+        return $this->as(self::MODERATOR);
     }
 
     /** A listed track and a kept analysis, as their checks leave them. */
@@ -177,7 +170,7 @@ class ReplayModerationTest extends ModerationTestCase
         $size = (int) DB::table('replay')->where('game_id', self::BAR)->value('size');
         $this->moderator()->post('/moderation/replays/remove', ['game_id' => self::BAR, 'reason' => 'harmful']);
 
-        $send = fn (string $gameId) => $this->call('POST', '/api/v1/replays/uploads', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer sender', 'CONTENT_TYPE' => 'application/json'], json_encode([
+        $send = fn (string $gameId) => $this->call('POST', '/api/v1/replays/uploads', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$this->hubToken(self::USER), 'CONTENT_TYPE' => 'application/json'], json_encode([
             'game_id' => $gameId, 'sha256' => $sha, 'size' => $size, 'name' => 'Charlson', 'summary' => self::summary('bar-tangerine'),
         ]));
         $refused = ['error' => 'A moderator took this match down from the hub, so it cannot be sent again.', 'reason' => 'removed'];
@@ -186,7 +179,7 @@ class ReplayModerationTest extends ModerationTestCase
         $this->assertSame(1, DB::table('replay')->count());
 
         // Its sender still learns what became of it.
-        $this->call('GET', '/api/v1/replays/'.self::BAR.'/uploads/status', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer sender'])
+        $this->call('GET', '/api/v1/replays/'.self::BAR.'/uploads/status', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$this->hubToken(self::USER)])
             ->assertOk()->assertJsonPath('replay.state', 'removed')->assertJsonPath('replay.url', null);
     }
 

@@ -7,7 +7,6 @@ use App\Domain\Replays\LobbyServerOwnership;
 use App\Domain\Widgets\WidgetOwnership;
 use App\Supabase\Supabase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 
 /** Decisions on reports and ownership requests, on `/moderation/trail` and `/moderation/ownership` (#783). */
@@ -63,10 +62,6 @@ class TrailDecisionsTest extends ModerationTestCase
             DB::table('profile')->insert(['user_id' => $id, 'display_name' => $name, 'created_at' => self::AT, 'updated_at' => self::AT]);
         }
         DB::table('user_capability')->insert(['user_id' => self::MODERATOR, 'capability' => 'can_moderate', 'granted_at' => self::AT]);
-        $this->supabase(['/auth/v1/user' => fn (Request $r) => self::reply([
-            'id' => substr($r->header('Authorization')[0], strlen('Bearer ')),
-            'factors' => [], 'email' => 'x@example.test', 'user_metadata' => [],
-        ])]);
         $server = DB::table('lobby_server')->insertGetId(['label' => 'Beyond All Reason', 'slug' => 'bar', 'created_by' => self::MODERATOR, 'created_at' => self::AT]);
 
         $request = fn (string $state, string $day, ?string $by) => [
@@ -97,9 +92,7 @@ class TrailDecisionsTest extends ModerationTestCase
 
     private function as(string $userId): static
     {
-        return $this->withSession(['supabase' => [
-            'access_token' => $userId, 'refresh_token' => 'refresh', 'expires_at' => time() + 3600, 'user_id' => $userId, 'aal' => 'aal1',
-        ]]);
+        return $this->signedInAs($userId);
     }
 
     public function test_the_trail_lists_report_and_ownership_decisions_newest_first_with_who_and_a_link(): void

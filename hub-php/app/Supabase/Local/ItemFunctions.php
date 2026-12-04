@@ -3,9 +3,7 @@
 namespace App\Supabase\Local;
 
 use App\Auth\Factors;
-use App\Auth\GoTrue;
 use App\Supabase\Client;
-use App\Supabase\SupabaseException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
@@ -14,11 +12,10 @@ use Illuminate\Support\Facades\DB;
  * tables (#601), as production's schema defines them on 19 November 2026.
  * Each keeps its grants and its answers.
  *
- * Accounts stay in Supabase Auth. `capability_access` reads the session's
- * authenticator level from its access token and the account's second factors
- * from `/auth/v1/user`, where Postgres read `auth.jwt()` and
- * `auth.mfa_factors`. `moderator_accounts` lists the accounts with the
- * service role's `/auth/v1/admin/users`, where Postgres read `auth.users`.
+ * `capability_access` reads the session's authenticator level and the
+ * account's authenticators from `auth_factor`, where Postgres read
+ * `auth.jwt()` and `auth.mfa_factors`. `moderator_accounts` lists the
+ * accounts in `auth_user`, where Postgres read `auth.users`.
  */
 final class ItemFunctions
 {
@@ -87,17 +84,9 @@ final class ItemFunctions
         if ($caller->client->aal() === 'aal2') {
             return 'granted';
         }
-        // A hub session or hub token has only the hub's authenticators. Once
-        // sign in runs on the hub they count for a Supabase token too, and
-        // Supabase's still count for it until those tokens are gone.
-        if ($caller->client->hubSession()) {
-            return Factors::hasVerified($userId) ? 'verify' : 'granted';
-        }
-        if (SignInStore::state() === SignInStore::MARIADB && Factors::hasVerified($userId)) {
-            return 'verify';
-        }
-
-        return self::hasVerifiedFactor((string) $caller->client->accessToken()) ? 'verify' : 'granted';
+        // The hub's authenticators count for every session. Supabase's
+        // stopped counting in #636.
+        return Factors::hasVerified($userId) ? 'verify' : 'granted';
     }
 
     /** Whether an account holds a capability, whatever its session. */
@@ -113,28 +102,6 @@ final class ItemFunctions
         $name = $userId === null ? null : DB::table('profile')->where('user_id', $userId)->value('display_name');
 
         return is_string($name) ? $name : 'Unknown';
-    }
-
-    /** Asked once per token in a request. */
-    private static function hasVerifiedFactor(string $token): bool
-    {
-        return once(function () use ($token) {
-            try {
-                $user = GoTrue::user($token);
-            } catch (SupabaseException $e) {
-                throw new LocalException($e->getMessage(), 503, null);
-            }
-            if ($user === null) {
-                throw new LocalException('JWT expired', 401, 'PGRST301');
-            }
-            foreach ($user['factors'] ?? [] as $factor) {
-                if (($factor['status'] ?? null) === 'verified') {
-                    return true;
-                }
-            }
-
-            return false;
-        });
     }
 
     /**
@@ -177,14 +144,7 @@ final class ItemFunctions
         if (! $caller->isModerator()) {
             throw new LocalException('moderator_accounts is for moderators', 403, '42501');
         }
-        try {
-            // Accounts made on the hub since sign in moved are only in MariaDB.
-            $users = SignInStore::state() === SignInStore::MARIADB
-                ? DB::table('auth_user')->get(['id', 'created_at'])->map(fn ($row) => ['id' => $row->id, 'created_at' => (string) $row->created_at])->all()
-                : GoTrue::adminUsers();
-        } catch (SupabaseException $e) {
-            throw new LocalException($e->getMessage(), 503, null);
-        }
+        $users = DB::table('auth_user')->get(['id', 'created_at'])->map(fn ($row) => ['id' => $row->id, 'created_at' => (string) $row->created_at])->all();
         $names = DB::table('profile')->pluck('display_name', 'user_id')->all();
         $capabilities = [];
         foreach (DB::table('user_capability')->orderBy('capability')->get() as $row) {

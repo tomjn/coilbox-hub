@@ -204,7 +204,7 @@ class LocalMirrorsTest extends ModerationTestCase
 
     private function upload(array $facts): TestResponse
     {
-        return $this->call('POST', '/api/v1/uploads', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer tok', 'CONTENT_TYPE' => 'application/json'], json_encode($facts + [
+        return $this->call('POST', '/api/v1/uploads', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$this->hubToken(self::USER), 'CONTENT_TYPE' => 'application/json'], json_encode($facts + [
             'sha256' => str_repeat('a', 64), 'size' => 43, 'filename' => 'Comet Catcher 1.9.sd7', 'kind' => 'map',
             'internal_name' => 'Comet Catcher 1.8', 'version' => '1.9', 'shortname' => null, 'author' => 'someone', 'description' => null,
         ]));
@@ -213,7 +213,6 @@ class LocalMirrorsTest extends ModerationTestCase
     private function fakeUploader(bool $moderator = false): void
     {
         $this->supabase([
-            '/auth/v1/user' => self::reply(['id' => self::USER]),
             'POST /rpc/is_moderator' => self::reply($moderator),
         ]);
     }
@@ -235,7 +234,7 @@ class LocalMirrorsTest extends ModerationTestCase
         $this->assertSame($created['id'], $again['id']);
         $this->assertSame(1, DB::table('archive')->count());
 
-        $this->call('GET', '/api/v1/uploads/'.$created['id'], [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer tok'])
+        $this->call('GET', '/api/v1/uploads/'.$created['id'], [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$this->hubToken(self::USER)])
             ->assertOk()->assertJsonPath('upload.state', 'uploading')->assertJsonPath('upload.filename', 'Comet Catcher 1.9.sd7');
         $this->assertSame([], $this->mirrorRequests());
     }

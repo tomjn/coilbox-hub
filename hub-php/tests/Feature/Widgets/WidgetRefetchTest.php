@@ -6,7 +6,6 @@ use App\Domain\Links\Network;
 use App\Domain\Links\Reply;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -60,10 +59,6 @@ class WidgetRefetchTest extends ModerationTestCase
         $this->network = new FakeNetwork(['inside.example' => ['10.0.0.5']]
             + array_fill_keys(['widgets.example', 'github.com', 'gist.github.com', 'gist.githubusercontent.com', 'raw.githubusercontent.com'], ['93.184.216.34']));
         $this->app->instance(Network::class, $this->network);
-        $this->supabase(['/auth/v1/user' => fn (Request $r) => self::reply([
-            'id' => substr($r->header('Authorization')[0], strlen('Bearer ')),
-            'factors' => [], 'email' => 'x@example.test', 'user_metadata' => [],
-        ])]);
         $this->travelTo('2026-11-28 03:00:00');
     }
 
@@ -101,9 +96,7 @@ class WidgetRefetchTest extends ModerationTestCase
 
     private function as(string $userId): static
     {
-        return $this->withSession(['supabase' => [
-            'access_token' => $userId, 'refresh_token' => 'refresh', 'expires_at' => time() + 3600, 'user_id' => $userId, 'aal' => 'aal1',
-        ]]);
+        return $this->signedInAs($userId);
     }
 
     public function test_a_304_keeps_the_hash_and_counts_as_a_good_fetch(): void

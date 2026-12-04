@@ -136,8 +136,7 @@ class ReplayCheckTest extends ModerationTestCase
         $sha = hash('sha256', self::file('bar-tangerine'));
         $this->assertSame([$sha], array_column($this->get('/api/v1/catalogue')->json('removed'), 'sha256'));
 
-        $this->supabase(['/auth/v1/user' => fn () => self::reply(['id' => self::OTHER_USER])]);
-        $again = $this->call('POST', '/api/v1/replays/uploads', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer bob', 'CONTENT_TYPE' => 'application/json'],
+        $again = $this->call('POST', '/api/v1/replays/uploads', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$this->hubToken(self::OTHER_USER), 'CONTENT_TYPE' => 'application/json'],
             json_encode(['game_id' => self::BAR, 'sha256' => $sha, 'size' => strlen(self::file('bar-tangerine')), 'name' => 'Charlson', 'summary' => self::summary('bar-tangerine')], JSON_PRESERVE_ZERO_FRACTION));
         $again->assertStatus(201)->assertJsonPath('upload.state', 'uploading');
     }
@@ -159,12 +158,11 @@ class ReplayCheckTest extends ModerationTestCase
         $this->check(self::BAR);
 
         $this->assertRefused(self::BAR, 'remix', 'Beyond All Reason test-32071-e1cbffe');
-        $this->supabase(['/auth/v1/user' => fn () => self::reply(['id' => self::USER])]);
-        $this->call('GET', '/api/v1/replays/'.self::BAR.'/uploads/status', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer sender'])
+        $this->call('GET', '/api/v1/replays/'.self::BAR.'/uploads/status', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$this->hubToken(self::USER)])
             ->assertOk()->assertJsonPath('replay.state', 'refused')->assertJsonPath('replay.refusal.reason', 'remix')
             ->assertJsonPath('replay.refusal.message', 'The file sent was a remix, a copy of a replay changed to run on another game. The hub only takes the original replay.');
         $original = self::file('bar-tangerine');
-        $this->call('POST', '/api/v1/replays/uploads', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer sender', 'CONTENT_TYPE' => 'application/json'],
+        $this->call('POST', '/api/v1/replays/uploads', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$this->hubToken(self::USER), 'CONTENT_TYPE' => 'application/json'],
             json_encode(['game_id' => self::BAR, 'sha256' => hash('sha256', $original), 'size' => strlen($original), 'name' => 'Charlson', 'summary' => self::summary('bar-tangerine')], JSON_PRESERVE_ZERO_FRACTION))
             ->assertStatus(201)->assertJsonPath('upload.state', 'uploading');
     }

@@ -117,11 +117,10 @@ class ReplaySeedersTest extends ModerationTestCase
     {
         $profile = function (bool $moderator) {
             $this->supabase([
-                '/auth/v1/user' => self::reply(['id' => self::USER]),
                 'POST /rpc/is_moderator' => self::reply($moderator),
             ]);
 
-            return $this->call('GET', '/api/v1/profile', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer tok'])->assertOk()->json('can_seed_replays');
+            return $this->call('GET', '/api/v1/profile', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$this->hubToken(self::USER)])->assertOk()->json('can_seed_replays');
         };
 
         $this->assertFalse($profile(false));

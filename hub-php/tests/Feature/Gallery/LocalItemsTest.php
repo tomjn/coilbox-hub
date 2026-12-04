@@ -87,17 +87,15 @@ class LocalItemsTest extends ModerationTestCase
     }
 
     /** A signed in session as somebody, the way HubSession stores one. */
-    private function as(string $userId, string $token = 'access'): static
+    private function as(string $userId): static
     {
-        return $this->withSession(['supabase' => [
-            'access_token' => $token, 'refresh_token' => 'refresh', 'expires_at' => time() + 3600, 'user_id' => $userId, 'aal' => 'aal1',
-        ]]);
+        return $this->signedInAs($userId, 'aal1', ['email' => 'x@example.test']);
     }
 
-    /** Supabase Auth only: who a token belongs to, with no second factor. */
+    /** A faked Supabase that answers nothing, so any request to it shows in {@see dataRequests()}. */
     private function auth(string $userId = self::OWNER, array $routes = []): void
     {
-        $this->supabase($routes + ['/auth/v1/user' => self::reply(['id' => $userId, 'factors' => [], 'email' => 'x@example.test', 'user_metadata' => []])]);
+        $this->supabase($routes);
     }
 
     /** Every request that reached Supabase for something other than sign in. */
@@ -197,7 +195,7 @@ class LocalItemsTest extends ModerationTestCase
     {
         $this->auth();
 
-        $response = $this->call('POST', '/api/v1/items', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer good-token', 'CONTENT_TYPE' => 'application/json'],
+        $response = $this->call('POST', '/api/v1/items', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$this->hubToken(self::OWNER), 'CONTENT_TYPE' => 'application/json'],
             json_encode(['code' => $this->presetCode(), 'title' => 'Fresh', 'tags' => ['Eco']]));
 
         $response->assertCreated();
@@ -230,7 +228,7 @@ class LocalItemsTest extends ModerationTestCase
             $this->item(sprintf('44444444-4444-4444-8444-%012d', $i), ['created_at' => $now]);
         }
 
-        $response = $this->call('POST', '/api/v1/items', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer good-token', 'CONTENT_TYPE' => 'application/json'],
+        $response = $this->call('POST', '/api/v1/items', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$this->hubToken(self::OWNER), 'CONTENT_TYPE' => 'application/json'],
             json_encode(['code' => $this->presetCode(), 'title' => 'One too many']));
 
         $response->assertStatus(429);
@@ -345,8 +343,9 @@ class LocalItemsTest extends ModerationTestCase
 
     public function test_capability_access_follows_the_session_and_its_second_factor(): void
     {
-        $verified = ['id' => self::MODERATOR, 'factors' => [['id' => 'f', 'status' => 'verified', 'factor_type' => 'totp']]];
-        $this->supabase(['/auth/v1/user' => self::reply($verified)]);
+        $this->supabase();
+        $this->hubToken(self::MODERATOR);
+        DB::table('auth_factor')->insert(['id' => 'f', 'user_id' => self::MODERATOR, 'friendly_name' => 'Phone', 'secret' => 'x', 'status' => 'verified', 'created_at' => '2026-10-01 10:00:00.000000', 'updated_at' => '2026-10-01 10:00:00.000000']);
 
         $aal1 = Supabase::forToken('access', self::MODERATOR);
         $this->assertSame('verify', $aal1->rpc('capability_access', ['capability' => 'can_moderate']));
@@ -365,15 +364,11 @@ class LocalItemsTest extends ModerationTestCase
 
     public function test_the_account_directory_lists_accounts_with_names_and_capabilities(): void
     {
-        $users = [
-            ['id' => self::OWNER, 'created_at' => '2026-10-02T10:00:00.5Z'],
-            ['id' => self::MODERATOR, 'created_at' => '2026-10-03T10:00:00Z'],
-            ['id' => self::STRANGER, 'created_at' => '2026-10-01T10:00:00Z'],
-        ];
-        $this->supabase([
-            '/auth/v1/admin/users' => fn (Request $r) => self::reply(['users' => str_contains($r->url(), 'page=1&') ? $users : []]),
-            '/auth/v1/user' => self::reply(['id' => self::MODERATOR, 'factors' => []]),
-        ]);
+        foreach ([self::OWNER => '2026-10-02 10:00:00.500000', self::MODERATOR => '2026-10-03 10:00:00.000000', self::STRANGER => '2026-10-01 10:00:00.000000'] as $id => $created) {
+            $this->hubToken($id);
+            DB::table('auth_user')->where('id', $id)->update(['created_at' => $created]);
+        }
+        $this->supabase();
 
         $moderator = Supabase::forToken('access', self::MODERATOR);
         $rows = $moderator->rpc('moderator_accounts', ['p_search' => null, 'p_offset' => 0]);
@@ -428,9 +423,10 @@ class LocalItemsTest extends ModerationTestCase
     public function test_a_bearer_request_gives_a_new_coilbox_account_its_profile(): void
     {
         $fresh = 'eeeeeeee-0000-4000-8000-00000000000e';
-        $this->supabase(['/auth/v1/user' => self::reply(['id' => $fresh, 'email' => 'pilot@example.test', 'user_metadata' => ['preferred_username' => 'Pilot']])]);
+        $this->supabase();
+        $token = $this->hubToken($fresh, ['email' => 'pilot@example.test', 'user_metadata' => ['preferred_username' => 'Pilot']]);
 
-        $this->call('GET', '/api/v1/profile', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer t'])->assertOk()->assertJsonPath('display_name', 'Pilot');
+        $this->call('GET', '/api/v1/profile', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$token])->assertOk()->assertJsonPath('display_name', 'Pilot');
     }
 
     public function test_deleting_an_account_takes_its_items_profile_and_capabilities(): void

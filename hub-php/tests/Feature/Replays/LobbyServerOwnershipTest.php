@@ -6,7 +6,6 @@ use App\Domain\Moderation\Orphans;
 use App\Domain\Replays\LobbyServers;
 use App\Supabase\Supabase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -50,18 +49,11 @@ class LobbyServerOwnershipTest extends ModerationTestCase
             DB::table('profile')->insert(['user_id' => $id, 'display_name' => $name, 'created_at' => '2026-10-01 10:00:00.000000', 'updated_at' => '2026-10-01 10:00:00.000000']);
         }
         DB::table('user_capability')->insert(['user_id' => self::MODERATOR, 'capability' => 'can_moderate', 'granted_at' => '2026-10-01 10:00:00.000000']);
-        $this->supabase(['/auth/v1/user' => fn (Request $r) => self::reply([
-            'id' => substr($r->header('Authorization')[0], strlen('Bearer ')),
-            'factors' => [], 'email' => 'x@example.test', 'user_metadata' => [],
-        ])]);
     }
 
-    /** Signed in as this account. The token is the account id, which the fake above answers with. */
     private function as(string $userId): static
     {
-        return $this->withSession(['supabase' => [
-            'access_token' => $userId, 'refresh_token' => 'refresh', 'expires_at' => time() + 3600, 'user_id' => $userId, 'aal' => 'aal1',
-        ]]);
+        return $this->signedInAs($userId);
     }
 
     private function row(): object

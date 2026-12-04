@@ -314,30 +314,27 @@
         <x-developers.fields>
             <x-developers.field name="format" type="string">Always <x-developers.inline>coilbox-hub-auth</x-developers.inline>.</x-developers.field>
             <x-developers.field name="version" type="number">Currently <x-developers.inline>1</x-developers.inline>.</x-developers.field>
-            <x-developers.field name="supabase_url" type="string">The address of the Supabase project that handles sign in.</x-developers.field>
-            <x-developers.field name="publishable_key" type="string">The key for that project. It is public: the website sends the same key to every browser.</x-developers.field>
             <x-developers.field name="asset_vocabulary" type="string">A digest of the picture encoding rules the app must follow when it uploads.</x-developers.field>
             <x-developers.field name="map_catalog" type="string">A digest of the map fact catalog the app must describe maps by.</x-developers.field>
-            <x-developers.field name="providers" type="string[], optional">The sign in providers this hub offers, in the order to show them. Each is a Supabase provider id.</x-developers.field>
+            <x-developers.field name="providers" type="string[], optional">The sign in providers this hub offers, in the order to show them, such as <x-developers.inline>discord</x-developers.inline>.</x-developers.field>
             <x-developers.field name="email_password" type="boolean, optional">Whether email and password sign in is available.</x-developers.field>
-            <x-developers.field name="endpoints" type="object, optional">The hub's own sign in endpoints, as paths on the hub: <x-developers.inline>authorize</x-developers.inline>, <x-developers.inline>token</x-developers.inline> and <x-developers.inline>logout</x-developers.inline>, each described below. A client that uses them never needs <x-developers.inline>supabase_url</x-developers.inline> or <x-developers.inline>publishable_key</x-developers.inline>.</x-developers.field>
+            <x-developers.field name="endpoints" type="object">The hub's sign in endpoints, as paths on the hub: <x-developers.inline>authorize</x-developers.inline>, <x-developers.inline>token</x-developers.inline> and <x-developers.inline>logout</x-developers.inline>, each described below.</x-developers.field>
         </x-developers.fields>
         <x-developers.sub>Example response</x-developers.sub>
         <p class="text-sm text-neutral-400">
-            The address and the key are placeholders. The two digests are the real values.
+            The two digests are the real values.
         </p>
         <x-developers.code label="Example response">{{ $authExample }}</x-developers.code>
-        <x-developers.sub>Errors</x-developers.sub>
-        <x-developers.errors :rows="$apiErrors['auth']" />
     </x-developers.section>
 
     <x-developers.section id="authorize" title="Start signing in" path="GET /api/v1/auth/authorize">
         <p class="text-neutral-300">
-            Open this in the person's browser. It redirects to the sign in service with the same query, so it takes
-            the parameters Supabase's authorize endpoint takes: <x-developers.inline>provider</x-developers.inline>,
+            Open this in the person's browser. It takes <x-developers.inline>provider</x-developers.inline>,
             <x-developers.inline>redirect_to</x-developers.inline>, <x-developers.inline>code_challenge</x-developers.inline> and
-            <x-developers.inline>code_challenge_method=s256</x-developers.inline>. The service sends the browser on to
-            <x-developers.inline>redirect_to</x-developers.inline> with a <x-developers.inline>code</x-developers.inline>, if that address is on its allowed list.
+            <x-developers.inline>code_challenge_method=s256</x-developers.inline>, and sends the browser to the provider. Once the person
+            has signed in, the hub sends the browser on to <x-developers.inline>redirect_to</x-developers.inline> with a one-time
+            <x-developers.inline>code</x-developers.inline>. <x-developers.inline>redirect_to</x-developers.inline> must be
+            <x-developers.inline>http://127.0.0.1</x-developers.inline> on some port.
         </p>
         <x-developers.code label="Example request">{{ $origin }}/api/v1/auth/authorize?provider=discord&amp;redirect_to=REDIRECT_URL&amp;code_challenge=CHALLENGE&amp;code_challenge_method=s256</x-developers.code>
     </x-developers.section>
@@ -356,10 +353,10 @@
             <x-developers.field name="access_token" type="string">Send as <x-developers.inline>Authorization: Bearer &lt;token&gt;</x-developers.inline> on endpoints that need a signed in account.</x-developers.field>
             <x-developers.field name="refresh_token" type="string">Use once, to get the next tokens.</x-developers.field>
             <x-developers.field name="expires_in" type="number">Seconds until the access token expires.</x-developers.field>
-            <x-developers.field name="user" type="object">The signed in account, as the sign in service describes it.</x-developers.field>
+            <x-developers.field name="user" type="object">The signed in account, in the shape Supabase Auth gave it.</x-developers.field>
         </x-developers.fields>
         <p class="text-neutral-300">
-            A refused code or refresh token answers with the sign in service's own status and JSON body, usually
+            A refused code or refresh token answers in Supabase Auth's shape, usually
             <x-developers.inline>400</x-developers.inline> with an <x-developers.inline>error_code</x-developers.inline>.
             An address may make 30 code swaps and 150 refreshes in 5 minutes.
         </p>

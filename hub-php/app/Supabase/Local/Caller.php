@@ -3,18 +3,16 @@
 namespace App\Supabase\Local;
 
 use App\Supabase\Client;
-use App\Supabase\Supabase;
 
 /**
  * Who is asking, as row level security would see them: the role, the user id
  * behind a token and whether they moderate. The last two are worked out only
- * when a rule needs them. Who a token belongs to is asked of Supabase Auth.
+ * when a rule needs them. The client's creator says who the user is: the hub
+ * no longer asks Supabase Auth who a token belongs to (#636).
  */
 final class Caller
 {
     private ?string $userId;
-
-    private bool $userResolved;
 
     private ?bool $moderator = null;
 
@@ -24,7 +22,6 @@ final class Caller
     public function __construct(public readonly Client $client)
     {
         $this->userId = $client->knownUserId();
-        $this->userResolved = $this->userId !== null || $client->accessToken() === null;
     }
 
     public function role(): string
@@ -53,13 +50,9 @@ final class Caller
     /** `auth.uid()`: null for anon and the service role. */
     public function userId(): ?string
     {
-        if (! $this->userResolved) {
-            $this->userResolved = true;
-            $user = Supabase::userForToken((string) $this->client->accessToken());
-            if ($user === null) {
-                throw new LocalException('JWT expired', 401, 'PGRST301');
-            }
-            $this->userId = (string) $user['id'];
+        // A token whose owner the creator did not give is not trusted.
+        if ($this->userId === null && $this->client->accessToken() !== null) {
+            throw new LocalException('JWT expired', 401, 'PGRST301');
         }
 
         return $this->userId;

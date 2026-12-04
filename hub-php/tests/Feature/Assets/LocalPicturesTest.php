@@ -70,7 +70,6 @@ class LocalPicturesTest extends ModerationTestCase
     public function test_an_upload_lands_on_the_disk_and_in_mariadb_without_asking_supabase_for_pictures(): void
     {
         $this->supabase([
-            'GET /auth/v1/user' => self::reply(['id' => self::UPLOADER]),
             'POST /rpc/has_capability' => self::reply(false),
         ]);
         $bytes = ImageAndCapsTest::webp(128, 128, true);
@@ -81,7 +80,7 @@ class LocalPicturesTest extends ModerationTestCase
             'mime' => 'image/webp', 'bytes' => strlen($bytes), 'source_archive' => 'byar_1.2.sdz',
         ]);
 
-        $this->withHeaders(['Authorization' => 'Bearer token'])
+        $this->withHeaders(['Authorization' => 'Bearer '.$this->hubToken(self::UPLOADER)])
             ->post('/api/v1/assets/upload', ['asset' => $declaration, 'file' => UploadedFile::fake()->createWithContent('b.webp', $bytes)])
             ->assertStatus(201)
             ->assertJson(['moderation' => 'pending']);
@@ -101,7 +100,6 @@ class LocalPicturesTest extends ModerationTestCase
     {
         config(['hub.pictures_store' => 'frozen']);
         $this->supabase([
-            'GET /auth/v1/user' => self::reply(['id' => self::UPLOADER]),
             'POST /rpc/has_capability' => self::reply(false),
             'GET /rest/v1/asset' => Http::response('[]', 200, ['Content-Range' => '*/0']),
         ]);
@@ -112,7 +110,7 @@ class LocalPicturesTest extends ModerationTestCase
             'mime' => 'image/webp', 'bytes' => strlen($bytes), 'source_archive' => 'byar_1.2.sdz',
         ]);
 
-        $this->withHeaders(['Authorization' => 'Bearer token'])
+        $this->withHeaders(['Authorization' => 'Bearer '.$this->hubToken(self::UPLOADER)])
             ->post('/api/v1/assets/upload', ['asset' => $declaration, 'file' => UploadedFile::fake()->createWithContent('b.webp', $bytes)])
             ->assertStatus(503);
 
@@ -154,8 +152,8 @@ class LocalPicturesTest extends ModerationTestCase
     {
         $this->supabase([
             'GET /rest/v1/profile' => self::reply([['display_name' => 'Uploader']]),
-            'GET /auth/v1/admin/users/' => self::reply(['id' => self::UPLOADER, 'user_metadata' => ['user_name' => ' gh-name ']]),
         ]);
+        $this->hubToken(self::UPLOADER, ['user_metadata' => ['user_name' => ' gh-name ']]);
         $this->asset(['moderation' => 'approved', 'approval_source' => 'moderator', 'tier' => 'static', 'path' => 'units/BYAR/static.webp']);
 
         $this->signedIn()->post('/moderation/assets/reject', ['asset' => self::ASSET, 'kind' => 'safety']);
@@ -313,8 +311,6 @@ class LocalPicturesTest extends ModerationTestCase
         DB::table('asset')->update(['uploaded_by' => self::MODERATOR]);
         $this->supabase([
             'GET /rest/v1/profile' => self::reply(['display_name' => 'Mod']),
-            'DELETE /auth/v1/admin/users/' => self::reply([]),
-            'POST /auth/v1/logout' => self::reply([]),
         ]);
 
         $this->signedIn()->post('/account/delete', ['confirm' => 'Mod']);

@@ -2,7 +2,6 @@
 
 namespace App\Supabase\Local;
 
-use App\Auth\GoTrue;
 use App\Auth\HubAccounts;
 use App\Domain\Points\PicturePoints;
 use App\Supabase\Supabase;
@@ -188,16 +187,14 @@ final class AssetTriggers
 
     /**
      * The uploader's display name, from whichever database holds profiles,
-     * and the name their sign in provider gave, from whichever runs sign in.
+     * and the name their sign in provider gave.
      *
      * @return array{0: ?string, 1: ?string}
      */
     private static function uploaderNames(string $userId): array
     {
         $profile = Supabase::admin()->from('profile')->select('display_name')->eq('user_id', $userId)->maybeSingle();
-        $metadata = SignInStore::state() === SignInStore::MARIADB
-            ? (HubAccounts::user(strtolower($userId))['user_metadata'] ?? [])
-            : (GoTrue::adminUserMetadata($userId) ?? []);
+        $metadata = HubAccounts::user(strtolower($userId))['user_metadata'] ?? [];
         $provider = null;
         foreach (['preferred_username', 'user_name', 'full_name', 'name'] as $key) {
             $value = $metadata[$key] ?? null;

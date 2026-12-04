@@ -2,9 +2,7 @@
 
 namespace App\Http\Controllers\Auth;
 
-use App\Auth\AuthUsers;
 use App\Auth\Factors;
-use App\Auth\GoTrue;
 use App\Auth\HubAccounts;
 use App\Auth\HubSession;
 use App\Auth\HubSignIn;
@@ -19,7 +17,6 @@ use App\Supabase\Local\Values;
 use App\Supabase\SupabaseException;
 use App\Support\HubCache;
 use App\Support\Nav;
-use App\Support\Site;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -63,7 +60,7 @@ class AccountController
         $verified = HubSession::aal() === 'aal2';
         $holdsCapability = array_filter($access, fn ($answer) => $answer !== 'none') !== [];
 
-        $failed = GoTrue::provider($request->query('link_failed'));
+        $failed = HubSignIn::provider($request->query('link_failed'));
         $linkFailure = $failed ? AccountRules::linkFailureMessage($failed, is_string($request->query('link_reason')) ? $request->query('link_reason') : null) : null;
 
         return view('auth.account', [
@@ -119,15 +116,7 @@ class AccountController
         // Asked first, so a deletion during the picture copy is refused rather than missed.
         $picturesLocal = PictureStore::writeTarget() === PictureStore::MARIADB;
         $itemsLocal = ItemStore::writeTarget() === ItemStore::MARIADB;
-        try {
-            GoTrue::adminDeleteUser($userId);
-        } catch (SupabaseException $e) {
-            // Made on the hub after sign in moved there, so Supabase never had it.
-            if (! HubSession::onHub() || $e->status !== 404) {
-                throw $e;
-            }
-        }
-        AuthUsers::forget($userId);
+        HubAccounts::forget($userId);
         // Always in MariaDB, whatever the store settings say.
         CommunityPoints::forget($userId);
         if ($itemsLocal) {
@@ -149,7 +138,7 @@ class AccountController
     public function link(Request $request): RedirectResponse
     {
         HubSession::signedIn() || abort(redirect('/publish'));
-        $provider = GoTrue::provider($request->input('provider'));
+        $provider = HubSignIn::provider($request->input('provider'));
         if ($provider === null) {
             abort(400, 'Unknown sign in provider');
         }
@@ -157,22 +146,11 @@ class AccountController
         if ($user !== null && self::verifiedFactors($user) !== [] && HubSession::aal() !== 'aal2') {
             return redirect(self::stepUpPath('/account#sign-in-methods'));
         }
-        if (HubSession::onHub()) {
-            if (! HubSignIn::configured($provider)) {
-                return redirect('/account?link_failed='.$provider.'#sign-in-methods');
-            }
+        if (! HubSignIn::configured($provider)) {
+            return redirect('/account?link_failed='.$provider.'#sign-in-methods');
+        }
 
-            return HubSignIn::redirect($provider, '/account', HubSession::userId());
-        }
-        $token = (string) HubSession::accessToken();
-        $pkce = GoTrue::pkcePair();
-        session()->put('pkce', ['verifier' => $pkce['verifier'], 'next' => '/account', 'provider' => $provider, 'link' => true]);
-        $redirectTo = Site::absolute('/auth/callback').'?'.http_build_query(['provider' => $provider, 'link' => 1]);
-        try {
-            return redirect()->away(GoTrue::linkIdentityUrl($token, $provider, $redirectTo, $pkce['challenge']), 303);
-        } catch (SupabaseException $e) {
-            return redirect('/account?link_failed='.$provider.'&link_reason='.rawurlencode((string) $e->errorCode).'#sign-in-methods');
-        }
+        return HubSignIn::redirect($provider, '/account', HubSession::userId());
     }
 
     public function unlink(Request $request): RedirectResponse
@@ -194,21 +172,9 @@ class AccountController
         if (count($identities) <= 1) {
             return $fail(AccountRules::LAST_METHOD_REASON);
         }
-        if (HubSession::onHub()) {
-            if (! HubAccounts::unlink((string) HubSession::userId(), (string) $owned['identity_id'])) {
-                return $fail('Could not remove that way of signing in. Try again.');
-            }
-
-            return redirect('/account#sign-in-methods');
-        }
-        try {
-            GoTrue::unlinkIdentity((string) HubSession::accessToken(), (string) $owned['identity_id']);
-        } catch (SupabaseException) {
+        if (! HubAccounts::unlink((string) HubSession::userId(), (string) $owned['identity_id'])) {
             return $fail('Could not remove that way of signing in. Try again.');
         }
-        // So the removed provider no longer leads to this account in the hub's copy.
-        $user['identities'] = array_values(array_filter($identities, fn ($identity) => $identity !== $owned));
-        AuthUsers::keep($user);
 
         return redirect('/account#sign-in-methods');
     }
@@ -224,30 +190,9 @@ class AccountController
         if (self::verifiedFactors($user) !== [] && HubSession::aal() !== 'aal2') {
             return $fail(self::NEEDS_CODE_FIRST);
         }
-        if (HubSession::onHub()) {
-            $userId = (string) HubSession::userId();
-            $started = Factors::start($userId, Nav::current()['name'] ?? $userId);
-            session()->put('enrolment', ['factorId' => $started['factorId'], 'qrCode' => QrCode::dataUri($started['uri']), 'uri' => $started['uri'], 'secret' => $started['secret']]);
-
-            return redirect('/account#second-factor');
-        }
-        $token = (string) HubSession::accessToken();
-        // A setup somebody abandoned would otherwise block a new one.
-        foreach ($user['factors'] ?? [] as $factor) {
-            if (($factor['status'] ?? '') === 'unverified') {
-                GoTrue::unenrol($token, (string) $factor['id']);
-            }
-        }
-        try {
-            $factor = GoTrue::enrolTotp($token, 'Authenticator added '.gmdate('Y-m-d\TH:i:s.v\Z'));
-        } catch (SupabaseException) {
-            return $fail('Could not start setting up an authenticator. Try again.');
-        }
-        session()->put('enrolment', [
-            'factorId' => (string) $factor['id'],
-            'qrCode' => (string) ($factor['totp']['qr_code'] ?? ''),
-            'secret' => (string) ($factor['totp']['secret'] ?? ''),
-        ]);
+        $userId = (string) HubSession::userId();
+        $started = Factors::start($userId, Nav::current()['name'] ?? $userId);
+        session()->put('enrolment', ['factorId' => $started['factorId'], 'qrCode' => QrCode::dataUri($started['uri']), 'uri' => $started['uri'], 'secret' => $started['secret']]);
 
         return redirect('/account#second-factor');
     }
@@ -267,23 +212,13 @@ class AccountController
 
             return $fail('That setup has expired or finished already. Start again.');
         }
-        if (HubSession::onHub()) {
-            if (! Factors::confirm((string) HubSession::userId(), (string) $pending['id'], $code)) {
-                return $fail(self::CODE_REFUSED);
-            }
-            HubSession::upgrade();
-            session()->forget('enrolment');
-
-            return redirect('/account#second-factor')->with('confirm', ['done' => true, 'hub' => true]);
-        }
-        try {
-            HubSession::replaceTokens(GoTrue::challengeAndVerify((string) HubSession::accessToken(), (string) $pending['id'], $code));
-        } catch (SupabaseException) {
+        if (! Factors::confirm((string) HubSession::userId(), (string) $pending['id'], $code)) {
             return $fail(self::CODE_REFUSED);
         }
+        HubSession::upgrade();
         session()->forget('enrolment');
 
-        return redirect('/account#second-factor')->with('confirm', ['done' => true]);
+        return redirect('/account#second-factor')->with('confirm', ['done' => true, 'hub' => true]);
     }
 
     public function removeFactor(Request $request): RedirectResponse
@@ -298,16 +233,8 @@ class AccountController
         if ($owned === null) {
             return $fail('That authenticator is not on your account.');
         }
-        if (HubSession::onHub()) {
-            if (! Factors::remove((string) HubSession::userId(), (string) $owned['id'])) {
-                return $fail('Could not remove that authenticator. Try again.');
-            }
-        } else {
-            try {
-                GoTrue::unenrol((string) HubSession::accessToken(), (string) $owned['id']);
-            } catch (SupabaseException) {
-                return $fail('Could not remove that authenticator. Try again.');
-            }
+        if (! Factors::remove((string) HubSession::userId(), (string) $owned['id'])) {
+            return $fail('Could not remove that authenticator. Try again.');
         }
         HubSession::refreshNav();
 
@@ -347,18 +274,10 @@ class AccountController
         if ($chosen === null) {
             return $back('Choose one of your authenticators.');
         }
-        if (HubSession::onHub()) {
-            if (! Factors::check((string) HubSession::userId(), (string) $chosen['id'], $code)) {
-                return $back(self::CODE_REFUSED);
-            }
-            HubSession::upgrade();
-        } else {
-            try {
-                HubSession::replaceTokens(GoTrue::challengeAndVerify((string) HubSession::accessToken(), (string) $chosen['id'], $code));
-            } catch (SupabaseException) {
-                return $back(self::CODE_REFUSED);
-            }
+        if (! Factors::check((string) HubSession::userId(), (string) $chosen['id'], $code)) {
+            return $back(self::CODE_REFUSED);
         }
+        HubSession::upgrade();
 
         return redirect(SignInController::next($request->input('next'), null));
     }
@@ -369,22 +288,16 @@ class AccountController
     }
 
     /**
-     * The signed in account's providers and authenticators, from whichever
-     * runs sign in, in the shape Supabase Auth gave them. Null when signed
-     * out or Supabase no longer takes the token.
+     * The signed in account's providers and authenticators, in the shape
+     * Supabase Auth gave them. Null when signed out.
      *
      * @return array<string, mixed>|null
      */
     private static function account(): ?array
     {
-        if (HubSession::onHub()) {
-            $userId = (string) HubSession::userId();
+        $userId = HubSession::userId();
 
-            return ['id' => $userId, 'identities' => HubAccounts::identities($userId), 'factors' => Factors::all($userId)];
-        }
-        $token = HubSession::accessToken();
-
-        return $token === null ? null : GoTrue::user($token);
+        return $userId === null ? null : ['id' => $userId, 'identities' => HubAccounts::identities($userId), 'factors' => Factors::all($userId)];
     }
 
     /**

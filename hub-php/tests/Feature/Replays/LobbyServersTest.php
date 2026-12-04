@@ -8,7 +8,6 @@ use App\Domain\Replays\Players;
 use App\Domain\Replays\ReplaySeeders;
 use App\Domain\Replays\ReplaySummary;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
@@ -48,9 +47,12 @@ class LobbyServersTest extends ModerationTestCase
         ]);
         $this->replayMirror();
         Queue::fake();
-        $this->supabase([
-            '/auth/v1/user' => fn (Request $r) => self::reply(['id' => $r->header('Authorization')[0] === 'Bearer bob' ? self::BOB : self::USER]),
-        ]);
+        $this->supabase();
+    }
+
+    private function bearer(string $token): string
+    {
+        return str_starts_with($token, AutohostKeys::PREFIX) ? $token : $this->hubToken($token === 'bob' ? self::BOB : self::USER);
     }
 
     /** @param array<string, mixed> $over */
@@ -69,7 +71,7 @@ class LobbyServersTest extends ModerationTestCase
             ],
         ];
 
-        return $this->call('POST', '/api/v1/replays/uploads', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$token, 'CONTENT_TYPE' => 'application/json'],
+        return $this->call('POST', '/api/v1/replays/uploads', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$this->bearer($token), 'CONTENT_TYPE' => 'application/json'],
             json_encode($over + $body + ['game_id' => self::GAME_ID, 'sha256' => self::SHA, 'size' => 684112]));
     }
 
@@ -196,7 +198,7 @@ class LobbyServersTest extends ModerationTestCase
 
     private function ask(string $token = 'alice'): TestResponse
     {
-        return $this->call('GET', '/api/v1/replays/'.self::GAME_ID.'/uploads/status', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$token]);
+        return $this->call('GET', '/api/v1/replays/'.self::GAME_ID.'/uploads/status', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$this->bearer($token)]);
     }
 
     public function test_a_listed_replay_with_a_settled_server_says_where_it_was_played_in_its_status_and_its_resend(): void

@@ -35,7 +35,7 @@ final class CoilboxSignIn
 
     private const CODE_PREFIX = 'hubc_';
 
-    /** GoTrue's limits on a PKCE challenge. */
+    /** Supabase Auth's limits on a PKCE challenge, which Coilbox was built against. */
     private const CHALLENGE = '/\A[A-Za-z0-9._~-]{43,128}\z/';
 
     /** Whether a provider's callback belongs to a Coilbox sign in rather than a browser one. */
@@ -52,7 +52,7 @@ final class CoilboxSignIn
      */
     public static function refuse(mixed $provider, mixed $redirectTo, mixed $challenge, mixed $method): ?array
     {
-        $provider = GoTrue::provider($provider);
+        $provider = HubSignIn::provider($provider);
         if ($provider === null || ! HubSignIn::configured($provider)) {
             return HubTokens::refusal(400, 'validation_failed', 'Unsupported provider: provider is not enabled');
         }

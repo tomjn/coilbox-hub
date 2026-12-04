@@ -2,7 +2,7 @@
 
 namespace Tests\Unit;
 
-use App\Auth\GoTrue;
+use App\Auth\HubSignIn;
 use App\Http\Controllers\Auth\SignInController;
 use Tests\TestCase;
 
@@ -57,21 +57,13 @@ class SignInTest extends TestCase
 
     public function test_a_provider_sent_as_an_array_is_refused(): void
     {
-        $this->assertNull(GoTrue::provider(['discord']));
-    }
-
-    public function test_pkce_challenge_is_the_s256_of_the_verifier(): void
-    {
-        $pair = GoTrue::pkcePair();
-        $expected = rtrim(strtr(base64_encode(hash('sha256', $pair['verifier'], true)), '+/', '-_'), '=');
-        $this->assertSame($expected, $pair['challenge']);
-        $this->assertMatchesRegularExpression('/^[A-Za-z0-9_-]{43,128}$/', $pair['verifier']);
+        $this->assertNull(HubSignIn::provider(['discord']));
     }
 
     public function test_only_enabled_providers_are_accepted(): void
     {
-        $this->assertSame('discord', GoTrue::provider('discord'));
-        $this->assertNull(GoTrue::provider('apple'));
-        $this->assertNull(GoTrue::provider(null));
+        $this->assertSame('discord', HubSignIn::provider('discord'));
+        $this->assertNull(HubSignIn::provider('apple'));
+        $this->assertNull(HubSignIn::provider(null));
     }
 }

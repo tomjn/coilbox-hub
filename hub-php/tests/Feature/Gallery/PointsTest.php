@@ -35,27 +35,18 @@ class PointsTest extends ModerationTestCase
     }
 
     /** A signed in session as somebody, the way HubSession stores one. */
-    private function as(string $userId, string $token = 'access'): static
+    private function as(string $userId): static
     {
-        return $this->withSession(['supabase' => [
-            'access_token' => $token, 'refresh_token' => 'refresh', 'expires_at' => time() + 3600, 'user_id' => $userId, 'aal' => 'aal1',
-        ]]);
-    }
-
-    /** Supabase Auth only: who a token belongs to, with no second factor. */
-    private function auth(string $userId = self::OWNER): void
-    {
-        $this->supabase(['/auth/v1/user' => self::reply(['id' => $userId, 'factors' => [], 'email' => 'x@example.test', 'user_metadata' => []])]);
+        return $this->signedInAs($userId);
     }
 
     private function bearer(): array
     {
-        return ['HTTP_AUTHORIZATION' => 'Bearer t'];
+        return ['HTTP_AUTHORIZATION' => 'Bearer '.$this->hubToken(self::OWNER)];
     }
 
     public function test_the_api_answers_the_callers_points(): void
     {
-        $this->auth();
         CommunityPoints::award(self::OWNER, CommunityPoints::ITEM, 'item-1');
         CommunityPoints::award(self::OWNER, CommunityPoints::REPORT, 'report-1');
 
@@ -68,21 +59,18 @@ class PointsTest extends ModerationTestCase
 
     public function test_the_api_answers_zero_for_an_account_with_no_points(): void
     {
-        $this->auth();
 
         $this->call('GET', '/api/v1/profile/points', [], [], [], $this->bearer())->assertOk()->assertExactJson(['points' => 0]);
     }
 
     public function test_the_api_refuses_without_a_token(): void
     {
-        $this->auth();
 
         $this->getJson('/api/v1/profile/points')->assertStatus(401);
     }
 
     public function test_the_owner_sees_their_points_on_their_profile(): void
     {
-        $this->auth();
         CommunityPoints::award(self::OWNER, CommunityPoints::ITEM, 'item-1');
         CommunityPoints::award(self::OWNER, CommunityPoints::REPORT, 'report-1');
 
@@ -91,7 +79,6 @@ class PointsTest extends ModerationTestCase
 
     public function test_another_account_sees_the_points_but_not_the_rename_link(): void
     {
-        $this->auth(self::STRANGER);
         CommunityPoints::award(self::OWNER, CommunityPoints::ITEM, 'item-1');
 
         $this->as(self::STRANGER)->get('/profile/Owner')->assertOk()->assertSee('20')->assertSee('community points')->assertDontSee('Change your name');
@@ -99,7 +86,6 @@ class PointsTest extends ModerationTestCase
 
     public function test_a_signed_out_visitor_sees_the_points(): void
     {
-        $this->auth();
         CommunityPoints::award(self::OWNER, CommunityPoints::ITEM, 'item-1');
 
         $this->get('/profile/Owner')->assertOk()->assertSee('20')->assertSee('community points');
@@ -107,7 +93,6 @@ class PointsTest extends ModerationTestCase
 
     public function test_a_profile_is_found_by_name_whatever_the_capitals(): void
     {
-        $this->auth();
 
         $this->get('/profile/oWnEr')->assertRedirect('/profile/Owner');
         $this->get('/profile/Owner')->assertOk()->assertSee('Owner has not added anything to the hub yet.');
@@ -115,7 +100,6 @@ class PointsTest extends ModerationTestCase
 
     public function test_an_id_address_sends_the_browser_to_the_name(): void
     {
-        $this->auth();
 
         $this->get('/profile/'.self::OWNER)->assertRedirect('/profile/Owner');
         $this->get('/profile/'.strtoupper(self::OWNER))->assertRedirect('/profile/Owner');
@@ -123,7 +107,6 @@ class PointsTest extends ModerationTestCase
 
     public function test_a_name_nobody_has_is_not_found(): void
     {
-        $this->auth();
 
         $this->get('/profile/Nobody')->assertNotFound();
         // A wildcard in the address is a letter, not a pattern.
@@ -133,7 +116,6 @@ class PointsTest extends ModerationTestCase
 
     public function test_a_name_with_a_space_is_found_and_linked_encoded(): void
     {
-        $this->auth();
         DB::table('profile')->where('user_id', self::OWNER)->update(['display_name' => 'The Owner']);
 
         $this->get('/profile/'.self::OWNER)->assertRedirect('/profile/The%20Owner');

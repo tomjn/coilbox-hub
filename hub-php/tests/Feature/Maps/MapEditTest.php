@@ -6,6 +6,7 @@ use App\Domain\Games\Download;
 use App\Domain\Maps\MapEdits;
 use App\Domain\Moderation\OwnershipRequests;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -18,6 +19,8 @@ use Tests\TestCase;
  */
 class MapEditTest extends TestCase
 {
+    use RefreshDatabase;
+
     private const COMET = 'Comet Catcher Remake 1.8';
 
     private const VISITOR = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
@@ -76,8 +79,7 @@ class MapEditTest extends TestCase
 
     private function signedIn(string $moderation = 'none'): static
     {
-        return $this->withSession([
-            'supabase' => ['access_token' => 'access', 'refresh_token' => 'refresh', 'expires_at' => time() + 3600, 'user_id' => self::VISITOR, 'aal' => 'aal2'],
+        return $this->signedInAs(self::VISITOR, 'aal2')->withSession([
             'nav' => ['id' => self::VISITOR, 'name' => 'Visitor', 'moderation' => $moderation],
         ]);
     }

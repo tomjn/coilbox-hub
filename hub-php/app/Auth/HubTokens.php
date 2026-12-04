@@ -4,9 +4,7 @@ namespace App\Auth;
 
 use App\Models\AuthUser;
 use App\Supabase\Local\Values;
-use App\Supabase\SupabaseException;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\PersonalAccessToken;
@@ -26,7 +24,7 @@ use Laravel\Sanctum\PersonalAccessToken;
  */
 final class HubTokens
 {
-    /** The start of every hub refresh token, so one is never sent to Supabase. */
+    /** The start of every hub refresh token. */
     public const REFRESH_PREFIX = 'hubr_';
 
     /** A Sanctum access token: the row id, a bar and the secret. */
@@ -87,64 +85,6 @@ final class HubTokens
 
             return [200, self::answer((string) $row->user_id, (string) $row->session_id, $next)];
         });
-    }
-
-    /**
-     * Swaps a refresh token Supabase issued for the hub's, so nobody signed in
-     * to Coilbox before the switch has to sign in again. Supabase redeems it,
-     * which proves it, and that Supabase session is then ended. The token is
-     * kept as the spent first token of the new session, so presenting it again
-     * follows the same rules as a spent hub token.
-     *
-     * @return array{0: int, 1: array<string, mixed>} status and body, Supabase's own when it refused
-     *
-     * @throws SupabaseException when Supabase Auth could not be reached or failed
-     */
-    public static function swapSupabase(string $token): array
-    {
-        $response = GoTrue::token('refresh_token', ['refresh_token' => $token]);
-        if ($response->serverError()) {
-            throw new SupabaseException('Supabase Auth answered '.$response->status(), $response->status());
-        }
-        $body = $response->json();
-        if (! $response->successful()) {
-            return [$response->status(), is_array($body) ? $body : []];
-        }
-        $user = is_array($body['user'] ?? null) ? $body['user'] : null;
-        if ($user === null || ! is_string($user['id'] ?? null)) {
-            throw new SupabaseException('Supabase Auth gave no user', 500);
-        }
-        try {
-            GoTrue::revoke((string) ($body['access_token'] ?? ''));
-        } catch (SupabaseException $e) {
-            // The Supabase session lasts until its refresh token is next used.
-            report($e);
-        }
-        AuthUsers::keep($user);
-        $userId = self::accountFor($user);
-        if (! HubAccounts::active($userId)) {
-            return self::refusal(400, 'user_banned', 'Invalid Refresh Token: User Banned');
-        }
-
-        try {
-            return DB::transaction(function () use ($token, $userId) {
-                $session = strtolower((string) Str::uuid());
-                DB::table('auth_refresh_token')->insert([
-                    'token_hash' => self::hash($token),
-                    'user_id' => $userId,
-                    'session_id' => $session,
-                    'parent_id' => null,
-                    'created_at' => Values::now(),
-                    'revoked_at' => Values::now(),
-                ]);
-                $first = (int) DB::table('auth_refresh_token')->where('token_hash', self::hash($token))->value('id');
-
-                return [200, self::answer($userId, $session, self::newRefresh($userId, $session, $first))];
-            });
-        } catch (UniqueConstraintViolationException) {
-            // The same token swapped twice at once. The other request kept it.
-            return self::refresh($token) ?? self::refusal(400, 'refresh_token_not_found', 'Invalid Refresh Token: Refresh Token Not Found');
-        }
     }
 
     /** The account a hub access token belongs to, or null when it is unknown, expired or the account may not sign in. */
@@ -208,33 +148,6 @@ final class HubTokens
     public static function refusal(int $status, string $code, string $message): array
     {
         return [$status, ['code' => $status, 'error_code' => $code, 'msg' => $message]];
-    }
-
-    /**
-     * The hub account a Supabase user signs in to. Normally the one with the
-     * same id. A Supabase account made by signing in to Coilbox after the
-     * browser sign in moved has none of its providers on the hub, because a
-     * hub account already held them, so it goes to that account instead.
-     *
-     * @param  array<string, mixed>  $user
-     */
-    private static function accountFor(array $user): string
-    {
-        $userId = strtolower((string) $user['id']);
-        if (DB::table('auth_identity')->where('user_id', $userId)->exists()) {
-            return $userId;
-        }
-        foreach (is_array($user['identities'] ?? null) ? $user['identities'] : [] as $identity) {
-            if (! is_array($identity) || ! is_string($identity['provider'] ?? null) || ! is_string($identity['id'] ?? null)) {
-                continue;
-            }
-            $holder = DB::table('auth_identity')->where('provider', $identity['provider'])->where('provider_id', $identity['id'])->value('user_id');
-            if (is_string($holder)) {
-                return $holder;
-            }
-        }
-
-        return $userId;
     }
 
     /** Whether a spent refresh token was used recently enough to use again, as two refreshes at once do. */

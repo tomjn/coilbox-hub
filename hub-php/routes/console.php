@@ -1,13 +1,9 @@
 <?php
 
 use App\Auth\HubAccounts;
-use App\Auth\HubSignIn;
-use App\Auth\UserCopy;
 use App\Domain\Mirrors\CatalogueStore;
 use App\Domain\Mirrors\HubKeys;
 use App\Domain\Promotion\JobToken;
-use App\Supabase\Local\SignInStore;
-use App\Supabase\Local\TokenStore;
 use App\Supabase\Supabase;
 use App\Supabase\SupabaseException;
 use Illuminate\Foundation\Inspiring;
@@ -110,95 +106,7 @@ Artisan::command('mirrors:status', function () {
     return 0;
 })->purpose('Show each mirror and whether the next hub key is safe to switch to');
 
-Artisan::command('users:copy {--dry-run : Show the counts and write nothing} {--switch : Then run the browser sign in on the hub}', function () {
-    $switch = (bool) $this->option('switch');
-    $copy = new UserCopy(fn (string $line) => $this->line($line));
-    $this->line('The browser sign in runs on '.(SignInStore::fresh() === SignInStore::MARIADB ? 'the hub' : 'Supabase').'.');
-    if ($switch && ($fixed = SignInStore::fixedMessage()) !== null) {
-        $this->error($fixed);
-
-        return 1;
-    }
-    if (($blocked = UserCopy::blocksCopy()) !== null) {
-        $this->error($blocked);
-
-        return 1;
-    }
-    $waiting = $switch ? UserCopy::waitingForSwitch() : [];
-
-    try {
-        if ($this->option('dry-run')) {
-            $counts = $copy->counts();
-        } else {
-            if ($waiting !== []) {
-                $this->error('Sign in cannot move yet:');
-                array_map(fn (string $line) => $this->error('- '.$line), $waiting);
-
-                return 1;
-            }
-            $counts = $switch ? $copy->switch() : $copy->run();
-        }
-    } catch (Throwable $e) {
-        $this->error('The copy stopped: '.$e->getMessage());
-
-        return 1;
-    }
-    $this->line(sprintf('Accounts: Supabase %d, MariaDB %d. Providers: Supabase %d, MariaDB %d.',
-        $counts['supabase_users'], $counts['mariadb_users'], $counts['supabase_identities'], $counts['mariadb_identities']));
-    if ($this->option('dry-run')) {
-        $this->line(sprintf('To add: %d accounts. To remove: %d accounts Supabase no longer has.', $counts['to_add'], $counts['to_remove']));
-        if ($switch) {
-            $this->line($waiting === [] ? 'Sign in can move to the hub.' : 'Sign in cannot move yet:');
-            array_map(fn (string $line) => $this->line('- '.$line), $waiting);
-        }
-        $this->line('Dry run: nothing was written.');
-    } elseif ($switch) {
-        $this->line('The browser sign in now runs on the hub. Coilbox still signs in with Supabase.');
-    }
-
-    return 0;
-})->purpose('Copy Supabase Auth accounts and their sign in providers into MariaDB, keeping their ids. With --switch, then run the browser sign in on the hub');
-
-Artisan::command('users:store {state? : supabase, to go back}', function () {
-    $state = $this->argument('state');
-    $where = fn () => SignInStore::fresh() === SignInStore::MARIADB ? 'the hub' : 'Supabase';
-    if ($state === null) {
-        $this->line('The browser sign in runs on '.$where().'.');
-
-        return 0;
-    }
-    if ($state !== SignInStore::SUPABASE) {
-        $this->error('Only supabase can be set here. users:copy --switch moves sign in to the hub once the accounts are copied.');
-
-        return 1;
-    }
-    if (($fixed = SignInStore::fixedMessage()) !== null) {
-        $this->error($fixed);
-
-        return 1;
-    }
-    if (TokenStore::fresh() === TokenStore::MARIADB) {
-        $this->error('Coilbox signs in on the hub. Run tokens:store supabase first.');
-
-        return 1;
-    }
-    if (SignInStore::fresh() === SignInStore::MARIADB) {
-        $made = UserCopy::madeOnHub();
-        $this->warn(sprintf('%d accounts were made on the hub since the switch. Supabase does not have them, so signing in through Supabase gives each of those people a new, empty account.', $made));
-        $this->warn('Providers linked or removed, and authenticator apps set up, on the hub are not in Supabase. Everybody signed in on the hub has to sign in again.');
-    }
-    SignInStore::set(SignInStore::SUPABASE);
-    $this->line('The browser sign in runs on Supabase.');
-
-    return 0;
-})->purpose('Show where the browser sign in runs, or go back to Supabase');
-
 Artisan::command('users:ban {user : The account id, or its email} {--until= : When the ban ends, such as 2027-01-31. Leave out for no end} {--lift : End the ban now} {--dry-run : Show the account and write nothing}', function () {
-    if (SignInStore::fresh() !== SignInStore::MARIADB) {
-        $this->error('Sign in runs on Supabase. Ban the account in the Supabase dashboard, and the copy carries the ban over.');
-
-        return 1;
-    }
     $found = HubAccounts::find((string) $this->argument('user'));
     if (count($found) !== 1) {
         $this->error($found === [] ? 'No account has that id or email.' : 'More than one account has that email: '.implode(', ', $found).'. Use the id.');
@@ -224,57 +132,10 @@ Artisan::command('users:ban {user : The account id, or its email} {--until= : Wh
     HubAccounts::ban($userId, $until);
     $this->line($until === null
         ? 'The ban is lifted.'
-        : 'Banned until '.$until.' UTC. Their browser session and hub tokens stop working on their next request. Copies of Coilbox that still sign in with Supabase keep working, so ban them in Supabase too.');
+        : 'Banned until '.$until.' UTC. Their browser session and hub tokens stop working on their next request.');
 
     return 0;
-})->purpose('Ban an account from signing in on the hub, or lift a ban, once the hub runs sign in');
-
-Artisan::command('tokens:store {state? : mariadb, to have the hub sign Coilbox in, or supabase, to go back} {--dry-run : Say what would change and write nothing}', function () {
-    $state = $this->argument('state');
-    $where = fn () => TokenStore::fresh() === TokenStore::MARIADB ? 'the hub' : 'Supabase';
-    if ($state === null) {
-        $this->line('Coilbox signs in with '.$where().'.');
-        $this->line(sprintf('Hub sign ins in use: %d.', DB::table('auth_refresh_token')->whereNull('revoked_at')->count()));
-
-        return 0;
-    }
-    if (! in_array($state, [TokenStore::MARIADB, TokenStore::SUPABASE], true)) {
-        $this->error('Give mariadb or supabase.');
-
-        return 1;
-    }
-    if (($fixed = TokenStore::fixedMessage()) !== null) {
-        $this->error($fixed);
-
-        return 1;
-    }
-    if ($state === TokenStore::MARIADB) {
-        if (SignInStore::fresh() !== SignInStore::MARIADB) {
-            $this->error('The browser sign in runs on Supabase. Run users:copy --switch first.');
-
-            return 1;
-        }
-        $missing = array_values(array_filter(UserCopy::SUPABASE_PROVIDERS, fn (string $provider) => ! HubSignIn::configured($provider)));
-        if ($missing !== []) {
-            $this->error('Set the client id and secret for: '.implode(', ', $missing).'.');
-
-            return 1;
-        }
-    }
-    $this->line('Coilbox signs in with '.$where().'.');
-    if ($this->option('dry-run')) {
-        $this->line('Would have Coilbox sign in with '.($state === TokenStore::MARIADB ? 'the hub' : 'Supabase').'.');
-        $this->line('Dry run: nothing was written.');
-
-        return 0;
-    }
-    TokenStore::set($state);
-    $this->line($state === TokenStore::MARIADB
-        ? 'Coilbox now signs in with the hub. Supabase tokens it holds keep working, and each is swapped for the hub\'s at its next refresh.'
-        : 'Coilbox now signs in with Supabase. Tokens the hub already issued keep working.');
-
-    return 0;
-})->purpose('Show where Coilbox signs in and gets its tokens, or switch it between the hub and Supabase');
+})->purpose('Ban an account from signing in, or lift a ban');
 
 Artisan::command('users:duplicates', function () {
     // Made when somebody signed in to Coilbox through Supabase after the

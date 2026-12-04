@@ -23,8 +23,7 @@ class PublishPreviewTest extends TestCase
 
     private function signedIn(string $user = self::USER): static
     {
-        return $this->withSession([
-            'supabase' => ['access_token' => 'access', 'refresh_token' => 'refresh', 'expires_at' => time() + 3600, 'user_id' => $user, 'aal' => 'aal1'],
+        return $this->signedInAs($user)->withSession([
             'nav' => ['id' => $user, 'name' => 'Tom', 'moderation' => 'none'],
         ]);
     }

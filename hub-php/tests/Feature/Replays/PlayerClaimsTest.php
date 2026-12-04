@@ -7,7 +7,6 @@ use App\Domain\Replays\PlayerClaims;
 use App\Domain\Replays\Players;
 use App\Domain\Replays\ReplayListing;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
@@ -59,11 +58,7 @@ class PlayerClaimsTest extends ModerationTestCase
             DB::table('profile')->insert(['user_id' => $id, 'display_name' => $name, 'created_at' => '2026-10-01 10:00:00.000000', 'updated_at' => '2026-10-01 10:00:00.000000']);
         }
         DB::table('user_capability')->insert(['user_id' => self::MODERATOR, 'capability' => 'can_moderate', 'granted_at' => '2026-10-01 10:00:00.000000']);
-        // The access token is the account id, for the API and for a browser session alike.
-        $this->supabase(['/auth/v1/user' => fn (Request $r) => self::reply([
-            'id' => substr($r->header('Authorization')[0], strlen('Bearer ')),
-            'factors' => [], 'email' => 'x@example.test', 'user_metadata' => [], 'app_metadata' => [],
-        ])]);
+        $this->supabase();
     }
 
     /** Lists a match of Alice (4001) on team 0 against Bob (4002) on team 1. */
@@ -90,7 +85,7 @@ class PlayerClaimsTest extends ModerationTestCase
     /** @param array<string, mixed>|string $body */
     private function claim(?string $userId, array|string $body = ['host' => self::HOST, 'port' => 8200, 'account' => 4001]): TestResponse
     {
-        $headers = ['CONTENT_TYPE' => 'application/json'] + ($userId === null ? [] : ['HTTP_AUTHORIZATION' => 'Bearer '.$userId]);
+        $headers = ['CONTENT_TYPE' => 'application/json'] + ($userId === null ? [] : ['HTTP_AUTHORIZATION' => 'Bearer '.$this->hubToken($userId, ['email' => 'x@example.test'])]);
 
         return $this->call('POST', '/api/v1/players/claims', [], [], [], $headers, is_string($body) ? $body : json_encode($body));
     }
@@ -98,9 +93,9 @@ class PlayerClaimsTest extends ModerationTestCase
     /** Signed in in the browser as this account. */
     private function as(string $userId): static
     {
-        return $this->withSession(['supabase' => [
-            'access_token' => $userId, 'refresh_token' => 'refresh', 'expires_at' => time() + 3600, 'user_id' => $userId, 'aal' => 'aal1',
-        ]]);
+        $this->hubToken($userId);
+
+        return $this->withSession(['hub' => ['user_id' => $userId, 'aal' => 'aal1']]);
     }
 
     /** @param array<string, string> $settings */

@@ -11,7 +11,6 @@ use App\Jobs\CheckReplayAnalysis;
 use App\Jobs\CheckReplayTrack;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -68,7 +67,6 @@ class ReplayTrackTest extends ModerationTestCase
         DB::table('replay_sender')->insert(['game_id' => self::SF, 'user_id' => self::ALICE, 'name' => 'Player', 'sent_at' => '2026-11-26 09:00:00.000000']);
         // Each bearer token is one account: `alice` and `bob`.
         $this->supabase([
-            '/auth/v1/user' => fn (Request $r) => self::reply(['id' => $r->header('Authorization')[0] === 'Bearer bob' ? self::BOB : self::ALICE]),
             'mirror.test/replays/' => Http::response($replay),
             'mirror.test/tracks/' => fn () => Http::response($this->served, $this->status),
             'mirror.test/' => Http::response(''),
@@ -90,7 +88,7 @@ class ReplayTrackTest extends ModerationTestCase
 
     private function analysed(): void
     {
-        $id = $this->call('POST', '/api/v1/replays/'.self::SF.'/analyses', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer alice', 'CONTENT_TYPE' => 'application/json'],
+        $id = $this->call('POST', '/api/v1/replays/'.self::SF.'/analyses', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$this->hubToken(self::ALICE), 'CONTENT_TYPE' => 'application/json'],
             json_encode(['logger_version' => 6, 'events' => self::replayFile('sf-tumult.events.jsonl')]))->assertStatus(202)->json('analysis.id');
         (new CheckReplayAnalysis($id))->handle();
         $this->assertDatabaseHas('replay_analysis', ['game_id' => self::SF]);
@@ -99,7 +97,7 @@ class ReplayTrackTest extends ModerationTestCase
     /** @param array<string, mixed> $over */
     private function send(string $token = 'alice', array $over = [], string $gameId = self::SF): TestResponse
     {
-        return $this->call('POST', '/api/v1/replays/'.$gameId.'/tracks/uploads', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$token, 'CONTENT_TYPE' => 'application/json'],
+        return $this->call('POST', '/api/v1/replays/'.$gameId.'/tracks/uploads', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$this->hubToken($token === 'bob' ? self::BOB : self::ALICE), 'CONTENT_TYPE' => 'application/json'],
             json_encode($over + ['format_version' => 1, 'sha256' => hash('sha256', $this->served), 'size' => strlen($this->served)]));
     }
 

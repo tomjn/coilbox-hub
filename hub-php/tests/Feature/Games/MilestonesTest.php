@@ -54,10 +54,7 @@ class MilestonesTest extends TestCase
 
     private function as(string $userId): static
     {
-        return $this->withSession(['supabase' => [
-            'access_token' => 'access', 'refresh_token' => 'refresh', 'expires_at' => time() + 3600,
-            'user_id' => $userId, 'aal' => 'aal2',
-        ]]);
+        return $this->signedInAs($userId, 'aal2');
     }
 
     /** @return array<string, list<string>> */

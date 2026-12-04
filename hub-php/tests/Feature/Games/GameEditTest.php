@@ -7,6 +7,7 @@ use App\Domain\Games\ImageUpload;
 use App\Domain\Moderation\GameDecisions;
 use Illuminate\Foundation\Http\Middleware\TrimStrings;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
@@ -20,6 +21,8 @@ use Tests\TestCase;
  */
 class GameEditTest extends TestCase
 {
+    use RefreshDatabase;
+
     private const URL = 'https://sb.test';
 
     private const OWNER = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
@@ -61,10 +64,7 @@ class GameEditTest extends TestCase
 
     private function as(string $userId): static
     {
-        return $this->withSession(['supabase' => [
-            'access_token' => 'access', 'refresh_token' => 'refresh', 'expires_at' => time() + 3600,
-            'user_id' => $userId, 'aal' => 'aal2',
-        ]]);
+        return $this->signedInAs($userId, 'aal2');
     }
 
     /**
@@ -205,8 +205,7 @@ class GameEditTest extends TestCase
         ])->assertRedirect('/games/BA/edit#details')->assertSessionHas('toggle.message', GameEdits::EDIT_MESSAGES['saved']);
 
         Http::assertSent(fn (Request $r) => $r->method() === 'PATCH' && str_contains(urldecode($r->url()), 'shortname=eq.BA')
-            && $r->data() === ['display_name' => 'Blood Angels', 'description' => null, 'links' => [['label' => 'Home', 'url' => 'https://ba.test']]]
-            && $r->header('Authorization')[0] === 'Bearer access');
+            && $r->data() === ['display_name' => 'Blood Angels', 'description' => null, 'links' => [['label' => 'Home', 'url' => 'https://ba.test']]]);
     }
 
     public function test_a_signed_out_edit_says_so_and_writes_nothing(): void
@@ -466,8 +465,7 @@ class GameEditTest extends TestCase
         $this->as(self::OWNER)->from('/games/BA/edit')->post('/games/BA/edit/offer', ['offer' => '9', 'accept' => 'true'])
             ->assertRedirect('/games/BA/edit#downloads')
             ->assertSessionHas('toggle.message', GameDecisions::OFFER_MESSAGES['accepted']);
-        Http::assertSent(fn (Request $r) => str_contains($r->url(), 'decide_game_download_offer') && $r->data() === ['p_offer_id' => 9, 'p_accept' => true]
-            && $r->header('Authorization')[0] === 'Bearer access');
+        Http::assertSent(fn (Request $r) => str_contains($r->url(), 'decide_game_download_offer') && $r->data() === ['p_offer_id' => 9, 'p_accept' => true]);
     }
 
     // Ownership.
@@ -478,7 +476,7 @@ class GameEditTest extends TestCase
         $this->as(self::STRANGER)->post('/games/BA/ownership', ['note' => ' I made it. '])->assertRedirect('/games/BA#ownership')
             ->assertSessionHas('gameOwnership', 'sent');
         Http::assertSent(fn (Request $r) => $r->method() === 'POST' && str_contains($r->url(), 'game_ownership_request')
-            && $r->data() === ['game_id' => 'game-ba', 'requested_by' => self::STRANGER, 'note' => 'I made it.'] && $r->header('Authorization')[0] === 'Bearer access');
+            && $r->data() === ['game_id' => 'game-ba', 'requested_by' => self::STRANGER, 'note' => 'I made it.']);
     }
 
     public function test_a_second_ownership_ask_says_it_is_already_open_and_a_failed_one_keeps_the_note(): void

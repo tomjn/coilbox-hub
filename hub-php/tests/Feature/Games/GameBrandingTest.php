@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Games;
 
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
@@ -15,6 +16,8 @@ use Tests\TestCase;
  */
 class GameBrandingTest extends TestCase
 {
+    use RefreshDatabase;
+
     private const OWNER = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 
     private const STRANGER = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
@@ -35,14 +38,14 @@ class GameBrandingTest extends TestCase
         ]);
     }
 
+    private ?string $token = null;
+
     private function fakeAs(string $visitor, ?array $heldRow = null): void
     {
+        $this->token = $this->hubToken($visitor);
         Http::fake(function (Request $request) use ($visitor, $heldRow) {
             $url = $request->url();
             $admin = ($request->header('apikey')[0] ?? null) === 'sk';
-            if (str_ends_with($url, '/auth/v1/user')) {
-                return Http::response(['id' => $visitor]);
-            }
             if (str_ends_with($url, '/rpc/is_moderator')) {
                 return Http::response($visitor === self::MODERATOR ? 'true' : 'false');
             }
@@ -71,7 +74,7 @@ class GameBrandingTest extends TestCase
     {
         $file = UploadedFile::fake()->createWithContent($kind.'.png', $bytes ?? base64_decode(self::PNG));
 
-        return $this->post('/api/v1/games/branding', ['shortname' => 'BA', 'kind' => $kind, 'file' => $file], ['Authorization' => 'Bearer token', 'Accept' => 'application/json']);
+        return $this->post('/api/v1/games/branding', ['shortname' => 'BA', 'kind' => $kind, 'file' => $file], ['Authorization' => 'Bearer '.$this->token, 'Accept' => 'application/json']);
     }
 
     private function assertNothingWritten(): void
@@ -140,9 +143,9 @@ class GameBrandingTest extends TestCase
         $this->fakeAs(self::OWNER);
 
         $this->send('poster')->assertStatus(400)->assertJsonPath('error', 'The "kind" part must be one of logo, banner, card.');
-        $this->post('/api/v1/games/branding', ['shortname' => 'BA', 'kind' => 'logo'], ['Authorization' => 'Bearer t'])
+        $this->post('/api/v1/games/branding', ['shortname' => 'BA', 'kind' => 'logo'], ['Authorization' => 'Bearer '.$this->token])
             ->assertStatus(400)->assertJsonPath('error', 'The "file" part is required and must carry the encoded bytes.');
-        $this->call('POST', '/api/v1/games/branding', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer t', 'CONTENT_TYPE' => 'application/json'], '{}')
+        $this->call('POST', '/api/v1/games/branding', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$this->token, 'CONTENT_TYPE' => 'application/json'], '{}')
             ->assertStatus(415);
     }
 

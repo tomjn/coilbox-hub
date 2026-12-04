@@ -2,7 +2,6 @@
 
 namespace App\Supabase;
 
-use App\Auth\GoTrue;
 use App\Supabase\Local\DataMove;
 use App\Supabase\Local\GameFunctions;
 use App\Supabase\Local\GameStore;
@@ -96,7 +95,13 @@ class Client
             return $this->sessionAal;
         }
 
-        return $this->accessToken !== null && (GoTrue::claims($this->accessToken)['aal'] ?? null) === 'aal2' ? 'aal2' : 'aal1';
+        if ($this->accessToken === null) {
+            return 'aal1';
+        }
+        // Not a signature check: the token's creator already knows whose it is.
+        $payload = json_decode((string) base64_decode(strtr(explode('.', $this->accessToken.'.')[1], '-_', '+/')), true);
+
+        return ($payload['aal'] ?? null) === 'aal2' ? 'aal2' : 'aal1';
     }
 
     /** The signed in user's id when the creator knew it. */

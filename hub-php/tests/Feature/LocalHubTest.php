@@ -10,8 +10,6 @@ use App\Supabase\Local\ItemStore;
 use App\Supabase\Local\MapStore;
 use App\Supabase\Local\MirrorStore;
 use App\Supabase\Local\PictureStore;
-use App\Supabase\Local\SignInStore;
-use App\Supabase\Local\TokenStore;
 use App\Supabase\Supabase;
 use App\Supabase\SupabaseException;
 use Database\Seeders\DatabaseSeeder;
@@ -34,8 +32,6 @@ class LocalHubTest extends TestCase
         'hub.maps_store' => MapStore::class,
         'hub.mirrors_store' => MirrorStore::class,
         'hub.items_store' => ItemStore::class,
-        'hub.signin_store' => SignInStore::class,
-        'hub.tokens_store' => TokenStore::class,
     ];
 
     protected function setUp(): void

@@ -2,7 +2,6 @@
 
 namespace App\Support;
 
-use App\Auth\AuthUsers;
 use App\Auth\HubAccounts;
 use App\Auth\HubTokens;
 use App\Domain\Replays\AutohostKeys;
@@ -15,9 +14,9 @@ use Illuminate\Http\Request;
 /**
  * The desktop app's sign in on `/api/v1`, `lib/supabase/bearer.ts` in the Next
  * app. Coilbox sends its access token as `Authorization: Bearer <token>`.
- * A hub token (`id|secret`) is checked on the hub, a Supabase one (a JWT) by
- * Supabase Auth, and nothing else in the request is trusted about who is
- * calling.
+ * The token is a hub token (`id|secret`) or an autohost key, both checked on
+ * the hub, and nothing else in the request is trusted about who is calling.
+ * Supabase's tokens stopped working in #636.
  *
  * {@see authenticate()} returns either the caller or the 401 response to send
  * back, so a controller returns early when it gets a JsonResponse.
@@ -68,28 +67,14 @@ final class Bearer
 
             return new self($user, $key->user_id, Supabase::forUser($key->user_id, 'aal1'), $key);
         }
-        // The hub's own tokens (#602, part 3c). Supabase's still work until
-        // they expire, and from copies of Coilbox that sign in with Supabase.
-        if (HubTokens::isAccessToken($token)) {
-            $userId = HubTokens::userIdFor($token);
-            $user = $userId === null ? null : HubAccounts::user($userId);
-            if ($user === null) {
-                return Api::error('That access token is not valid. Sign in again and use a fresh one.', 401);
-            }
-            Profiles::seed($user);
-
-            // Coilbox does not ask for an authenticator code, so aal1, as its Supabase tokens were.
-            return new self($user, $userId, Supabase::forUser($userId, 'aal1'));
-        }
-        $user = Supabase::userForToken($token);
+        $userId = HubTokens::userIdFor($token);
+        $user = $userId === null ? null : HubAccounts::user($userId);
         if ($user === null) {
             return Api::error('That access token is not valid. Sign in again and use a fresh one.', 401);
         }
-
-        // An account that signed up in Coilbox and has not been here yet.
         Profiles::seed($user);
-        AuthUsers::keep($user);
 
-        return new self($user, (string) $user['id'], Supabase::forToken($token, (string) $user['id']));
+        // Coilbox does not ask for an authenticator code, so aal1.
+        return new self($user, $userId, Supabase::forUser($userId, 'aal1'));
     }
 }
