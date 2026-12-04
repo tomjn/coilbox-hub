@@ -53,7 +53,7 @@ Request body:
 - A success returns `204` with no body.
 - Errors use the existing `Api::error` shape.
 
-Rate limiting uses a new named limiter in `AppServiceProvider`, keyed on the request IP in the cache, like the other limiters there. The IP is never written to the database or logged by this code. An honest install sends a few reports a day, but many installs can share one address, for example at a LAN party. The limit value is an open decision for the owner (see below).
+Rate limiting uses a new named limiter in `AppServiceProvider`, keyed on the request IP in the cache, like the other limiters there. The IP is never written to the database or logged by this code. The limit is 30 reports per 5 minutes per address, the same as the `auth-authorize` limiter. The owner chose it. An honest install sends one or two reports a day, so only a crowd behind one address, like a LAN party, would come near it.
 
 A failure to write the counter is logged without the IP and still returns `204`, as with download counting. A lost report doesn't matter to the app.
 
@@ -109,7 +109,4 @@ PHPUnit tests that pass on SQLite and MariaDB:
 - Downloads split by Coilbox version.
 - A public page.
 - Backfilling. There is no past usage data to fill from.
-
-## Open decision
-
-- The rate limit for `POST /api/v1/usage`. It has to let a LAN party's worth of installs report from one address, and stop one client inflating the counts. The owner picks the number.
+- The Coilbox app change, which is tomjn/coilbox#5606.
