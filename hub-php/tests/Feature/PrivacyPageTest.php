@@ -19,6 +19,14 @@ class PrivacyPageTest extends TestCase
             ->assertSee('href="/account"', false);
     }
 
+    public function test_the_privacy_page_describes_the_usage_report(): void
+    {
+        $this->get('/privacy')
+            ->assertOk()
+            ->assertSee('Coilbox sends the hub a short report once a day')
+            ->assertDontSee('no analytics');
+    }
+
     public function test_every_page_links_to_it_from_the_footer(): void
     {
         $this->get('/add')->assertOk()->assertSee('href="/privacy"', false);

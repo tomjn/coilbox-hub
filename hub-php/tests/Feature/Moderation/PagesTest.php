@@ -3,6 +3,7 @@
 namespace Tests\Feature\Moderation;
 
 use App\Domain\Moderation\ReportQueue;
+use App\Support\Dates;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
@@ -285,6 +286,123 @@ class PagesTest extends ModerationTestCase
         $this->assertStringContainsString('16 Sept 2026', $html);
         $this->assertStringContainsString('>render</td>', $html);
         $this->assertStringContainsString('>never</dd>', $html);
+    }
+
+    /** @return array<string, mixed> */
+    private function opsRoutes(): array
+    {
+        return [
+            'POST /rpc/asset_storage_usage' => self::reply([]),
+            'POST /rpc/staged_pictures_bucket_bytes' => self::reply(0),
+            'POST /rpc/unclaimed_staged_objects' => self::reply([]),
+            'GET /rest/v1/staged_object_deletion' => self::reply([]),
+            'GET /rest/v1/asset?select=updated_at' => self::reply([]),
+            'GET /rest/v1/asset?select=promoted_at' => self::reply([]),
+            'HEAD /rest/v1/asset' => Http::response('', 200, ['Content-Range' => '*/0']),
+        ];
+    }
+
+    public function test_the_allowances_page_shows_usage_and_downloads(): void
+    {
+        $this->supabase($this->opsRoutes());
+        $today = now()->toDateString();
+        DB::table('app_usage')->insert([
+            ['period' => 'day', 'period_start' => $today, 'version' => '1.35.0', 'count' => 4],
+            ['period' => 'week', 'period_start' => now()->startOfWeek()->toDateString(), 'version' => '1.35.0', 'count' => 7],
+        ]);
+        DB::table('download_day')->insert(['kind' => 'map', 'target_id' => '00000000-0000-4000-8000-000000000001', 'day' => $today, 'count' => 3]);
+
+        $html = $this->signedIn()->get('/ops')->assertOk()->getContent();
+
+        foreach (['Usage', 'Users this week', 'Users today', '1.35.0', 'Weekly users', 'Daily users', 'Daily downloads', 'Weekly downloads'] as $text) {
+            $this->assertStringContainsString($text, $html);
+        }
+        $this->assertStringContainsString('<section class="flex flex-col gap-4" aria-labelledby="usage">', $html);
+        $this->assertStringContainsString('1.35.0 7', $html);
+        $this->assertStringContainsString('map 3', $html);
+        $this->assertStringContainsString(Dates::format($today), $html);
+        $this->assertStringNotContainsString('No usage reports yet.', $html);
+    }
+
+    public function test_a_version_has_the_same_colour_in_the_weekly_and_daily_charts(): void
+    {
+        $this->supabase($this->opsRoutes());
+        $today = now()->toDateString();
+        $monday = now()->startOfWeek()->toDateString();
+        DB::table('app_usage')->insert([
+            ['period' => 'week', 'period_start' => $monday, 'version' => '1.34.0', 'count' => 5],
+            ['period' => 'week', 'period_start' => $monday, 'version' => '1.35.0', 'count' => 3],
+            ['period' => 'day', 'period_start' => $today, 'version' => '1.34.0', 'count' => 1],
+            ['period' => 'day', 'period_start' => $today, 'version' => '1.35.0', 'count' => 9],
+        ]);
+
+        $html = $this->signedIn()->get('/ops')->assertOk()->getContent();
+
+        foreach (['1.34.0', '1.35.0'] as $version) {
+            preg_match_all('/background: (#[0-9a-f]{6})"[^>]*><\/span>\s*<span class="tabular-nums">'.preg_quote($version).' \d/', $html, $found);
+            $this->assertCount(2, $found[1], "{$version} is in both charts");
+            $this->assertSame(1, count(array_unique($found[1])), "{$version} keeps one colour");
+        }
+        preg_match('/background: (#[0-9a-f]{6})"[^>]*><\/span>\s*<span class="tabular-nums">1\.34\.0/', $html, $a);
+        preg_match('/background: (#[0-9a-f]{6})"[^>]*><\/span>\s*<span class="tabular-nums">1\.35\.0/', $html, $b);
+        $this->assertNotSame($a[1], $b[1]);
+        $this->assertGreaterThanOrEqual(2, substr_count($html, 'stroke="'.$a[1].'"'));
+    }
+
+    public function test_no_two_lines_on_the_daily_chart_share_a_colour_with_nine_versions_in_play(): void
+    {
+        $this->supabase($this->opsRoutes());
+        $today = now()->toDateString();
+        $monday = now()->startOfWeek()->toDateString();
+        $rows = [];
+        // Weekly top five A to E, daily top five F, G, A, H, I. That is nine versions, 1.1.1 to 1.1.9.
+        foreach (['A' => 50, 'B' => 40, 'C' => 30, 'D' => 20, 'E' => 10] as $name => $n) {
+            $rows[] = ['period' => 'week', 'period_start' => $monday, 'version' => '1.1.'.(ord($name) - 64), 'count' => $n];
+        }
+        foreach (['F' => 60, 'G' => 50, 'A' => 40, 'H' => 30, 'I' => 20] as $name => $n) {
+            $rows[] = ['period' => 'day', 'period_start' => $today, 'version' => '1.1.'.(ord($name) - 64), 'count' => $n];
+        }
+        DB::table('app_usage')->insert($rows);
+
+        $html = $this->signedIn()->get('/ops')->assertOk()->getContent();
+
+        preg_match('/Daily users.*?<\/figure>/s', $html, $chart);
+        preg_match_all('/<polyline[^>]* stroke="(#[0-9a-f]{6})"/', $chart[0], $strokes);
+        $this->assertCount(5, $strokes[1]);
+        $this->assertCount(5, array_unique($strokes[1]), 'every line on the daily chart has its own colour');
+    }
+
+    public function test_a_chart_with_one_day_of_data_draws_each_line_across_the_chart(): void
+    {
+        $this->supabase($this->opsRoutes());
+        $today = now()->toDateString();
+        DB::table('app_usage')->insert([
+            ['period' => 'day', 'period_start' => $today, 'version' => '1.2.0', 'count' => 4],
+            ['period' => 'day', 'period_start' => $today, 'version' => '1.1.0', 'count' => 2],
+        ]);
+        DB::table('download_day')->insert(['kind' => 'map', 'target_id' => '00000000-0000-4000-8000-000000000001', 'day' => $today, 'count' => 3]);
+
+        $html = $this->signedIn()->get('/ops')->assertOk()->getContent();
+
+        preg_match('/Daily users.*?<\/figure>/s', $html, $chart);
+        preg_match_all('/<polyline[^>]* points="([^"]*)"/', $chart[0], $points);
+        $this->assertCount(2, $points[1]);
+        foreach ($points[1] as $line) {
+            $this->assertCount(2, explode(' ', $line), 'a one day line has two points');
+        }
+    }
+
+    public function test_the_usage_section_says_when_there_are_no_reports_yet(): void
+    {
+        $this->supabase($this->opsRoutes());
+
+        $html = $this->signedIn()->get('/ops')->assertOk()->getContent();
+
+        $this->assertStringContainsString('No usage reports yet.', $html);
+        $this->assertStringNotContainsString('Weekly users', $html);
+        $this->assertStringNotContainsString('Users this week', $html);
+        $this->assertStringContainsString('Daily downloads', $html);
+        $this->assertStringContainsString('No downloads in this period.', $html);
     }
 
     /** @param array<string, mixed> $overrides */

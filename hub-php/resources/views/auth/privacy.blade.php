@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 {{-- What the hub keeps about people. Each line here describes what the code
-     does, so a change to sign in, sessions, download counting or account
+     does, so a change to sign in, sessions, download counting, usage counting or account
      deletion needs a matching change here, and a new "last updated" date. --}}
 @php
     $link = 'text-neutral-100 underline underline-offset-4 transition-colors hover:text-white active:text-white';
@@ -14,15 +14,16 @@
             Coilbox Hub is run by Tom J Nowell. This page says what the hub keeps about you, why, and how to have it removed.
             For anything about your data, email <a class="{{ $link }}" href="mailto:admin@tomjn.com">admin@tomjn.com</a>.
         </p>
-        <p class="text-sm text-neutral-400">Last updated 24 November 2026.</p>
+        <p class="text-sm text-neutral-400">Last updated 4 December 2026.</p>
     </header>
 
     <section aria-labelledby="browsing-heading" class="flex flex-col gap-4">
         <h2 id="browsing-heading" class="text-xl font-semibold">If you only look around</h2>
-        <p class="text-neutral-300">You do not need an account to browse or download. The hub has no adverts, no analytics and no tracking cookies.</p>
+        <p class="text-neutral-300">You do not need an account to browse or download. The hub has no adverts and no tracking cookies.</p>
         <ul class="flex list-disc flex-col gap-2 pl-6 text-neutral-300">
             <li>The hub sets two cookies. One keeps your session working, and the hub stores your IP address and browser details with the session until it ends. The other stops other websites sending forms to the hub as you.</li>
             <li>To count downloads without counting the same person twice, the hub keeps a scrambled code made from the day, your IP address and what you downloaded. It cannot be turned back into your address, and it is deleted after a day.</li>
+            <li>Coilbox sends the hub a short report once a day saying which version it is and whether this is its first report that week, so we can count how many people use each version each day and each week. The hub keeps only those counts. They hold nothing that identifies you, not even your IP address. You can turn the report off in Coilbox's settings.</li>
             <li>The web server keeps logs, which include IP addresses, for a short time to keep the hub running and secure.</li>
         </ul>
     </section>

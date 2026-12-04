@@ -35,6 +35,37 @@
         ['label' => 'Promoted in the last 30 days', 'value' => $figure($p['promotedRecently'])],
         ['label' => 'Last promoted', 'value' => $p['lastPromotedAt'] ? $stamp($p['lastPromotedAt']).' UTC' : 'never'],
     ];
+    $hasUsers = array_sum($usage['weekUsers']['total']) + array_sum($usage['dayUsers']['total']) > 0;
+    // The latest period's value for each line that has one.
+    $headline = function (array $series, string $label) {
+        $split = [];
+        foreach ($series['lines'] as $line) {
+            $now = (int) end($line['values']);
+            if ($now > 0) {
+                $split[] = $line['name'].' '.number_format($now);
+            }
+        }
+
+        return ['label' => $label, 'total' => (int) end($series['total']), 'split' => $split];
+    };
+    // Each is at least 3:1 against the page's dark card (#1b1b1f or darker).
+    $palette = ['#60a5fa', '#fbbf24', '#34d399', '#f472b6', '#a78bfa', '#22d3ee', '#fb923c', '#a3e635', '#f87171', '#e879f9'];
+    // One colour per version across both user charts, by the weekly then daily order.
+    // Each window names at most five versions, so the union fits the ten colours. "other" stays grey.
+    $versions = [];
+    foreach ([$usage['weekUsers'], $usage['dayUsers']] as $series) {
+        foreach ($series['lines'] as $line) {
+            if ($line['name'] !== 'other' && ! in_array($line['name'], $versions, true)) {
+                $versions[] = $line['name'];
+            }
+        }
+    }
+    $versionColours = [];
+    foreach ($versions as $at => $name) {
+        $versionColours[$name] = $palette[$at];
+    }
+    $kindColours = ['game' => $palette[0], 'map' => $palette[1], 'item' => $palette[2]];
+    $headlines = [$headline($usage['weekUsers'], 'Users this week'), $headline($usage['dayUsers'], 'Users today')];
 @endphp
 
 @section('content')
@@ -91,6 +122,32 @@
                 @endif
             </section>
         </div>
+
+        <section class="flex flex-col gap-4" aria-labelledby="usage">
+            <h2 id="usage" class="text-xl font-semibold tracking-tight">Usage</h2>
+            @if ($hasUsers)
+                <dl class="grid gap-6 md:grid-cols-2">
+                    @foreach ($headlines as $headline)
+                        <div class="{{ $card }}">
+                            <dt class="text-sm text-neutral-400">{{ $headline['label'] }}</dt>
+                            <dd class="mt-1 text-xl font-semibold tabular-nums text-neutral-100">{{ number_format($headline['total']) }}</dd>
+                            <dd class="mt-1 text-sm tabular-nums text-neutral-300">{{ implode(', ', $headline['split']) }}</dd>
+                        </div>
+                    @endforeach
+                </dl>
+                <div class="grid gap-6 md:grid-cols-2">
+                    <x-ops.trend label="Weekly users" :series="$usage['weekUsers']" empty="No usage reports in this period." :colours="$versionColours" />
+                    <x-ops.trend label="Daily users" :series="$usage['dayUsers']" empty="No usage reports in this period." :colours="$versionColours" />
+                </div>
+            @else
+                <p class="text-sm text-neutral-400">No usage reports yet.</p>
+            @endif
+            <div class="grid gap-6 md:grid-cols-2">
+                <x-ops.trend label="Daily downloads" :series="$usage['dayDownloads']" empty="No downloads in this period." :colours="$kindColours" />
+                <x-ops.trend label="Weekly downloads" :series="$usage['weekDownloads']" empty="No downloads in this period." :colours="$kindColours" />
+            </div>
+            <p class="max-w-[70ch] text-sm text-neutral-400">Counted from Coilbox's daily report, which holds only the app version. An upgrade counts as a new user that week.</p>
+        </section>
 
         <section class="flex flex-col gap-4" aria-labelledby="storage">
             <h2 id="storage" class="text-xl font-semibold tracking-tight">Storage</h2>
