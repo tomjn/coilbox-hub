@@ -61,7 +61,7 @@ import { dirname, join } from "node:path";
 import { staticTierUrl } from "@/lib/assets/cdn";
 import { servingAfterDeploy } from "@/lib/assets/deployWait";
 import { promotionStoreFromEnv } from "@/lib/assets/jobStore";
-import { PROMOTION_BATCH, type PromotionPorts, runPromotion } from "@/lib/assets/promote";
+import { PROMOTION_BATCH, type PromotionPorts, runPromotionBatches } from "@/lib/assets/promote";
 import { runGameImagePromotion } from "@/lib/assets/promoteGameImages";
 import {
   fetchOutstandingWithdrawals,
@@ -75,6 +75,14 @@ import {
  *  inside it with room to spare. */
 const SERVE_TIMEOUT_MS = 25 * 60 * 1000;
 const POLL_MS = 15_000;
+
+/** How long after the passes start a new asset batch may still begin.
+ *  promote.yml gives the job 60 minutes. The game picture pass and the last
+ *  batch can each spend SERVE_TIMEOUT_MS waiting for a deploy. The game pass
+ *  counts against this budget, so only the last batch's wait comes after it.
+ *  The whole job took 1 minute 26 seconds on 4 December 2026, so 30 minutes
+ *  leaves room for that wait and the rest of the job. */
+const BATCH_BUDGET_MS = 30 * 60 * 1000;
 
 /** How many paths one deletion call takes at once. */
 const DELETE_CHUNK = 100;
@@ -225,8 +233,8 @@ const ports: PromotionPorts = {
     // an earlier run. There is nothing to push, but that run's deploy may have
     // failed, and no later push will ask for another. So if any of them is not
     // being served, ask for the deploy here and wait for it like a fresh push.
-    // Promotion runs once a day with one batch, so this costs at most one site
-    // rebuild a day, unlike the seed (see seedBatch.ts).
+    // At most one extra site rebuild per batch, and only when an earlier
+    // deploy failed.
     const staged = await git("diff", "--cached", "--name-status");
     if (staged === "") {
       const missing: string[] = [];
@@ -344,12 +352,30 @@ if (withdrawn) {
   // either needs a person. One pass throwing used to take the other with it,
   // which is how a single unreadable minimap stopped every game picture too.
   let failed = false;
+  const startedAt = Date.now();
+
+  // The game pictures ride the same run and the same ports. First, because
+  // the asset pass goes on in batches for whatever is left of BATCH_BUDGET_MS,
+  // and the game pass can wait as long for its own deploy.
+  try {
+    const images = await runGameImagePromotion(store, ports);
+    if (images.skipped > 0) console.log(`${images.skipped} game picture(s) skipped, listed above.`);
+    if (images.removed > 0) console.log(`${images.removed} game picture(s) removed, listed above.`);
+    if (images.unreadable > 0) failed = true;
+  } catch (error) {
+    console.error("The game picture pass stopped:", error);
+    failed = true;
+  }
 
   try {
-    const result = await runPromotion(store, ports, { limit });
+    const result = await runPromotionBatches(store, ports, {
+      limit,
+      budgetMs: BATCH_BUDGET_MS - (Date.now() - startedAt),
+      now: Date.now,
+    });
 
     console.log(
-      `${result.drained} drained, ${result.promoted} promoted, ${result.deleted} deleted, ${result.skipped} skipped.`,
+      `${result.batches} batch(es): ${result.drained} drained, ${result.promoted} promoted, ${result.deleted} deleted, ${result.skipped} skipped.`,
     );
 
     // A skip is a row the run read and did not move, which is normal once
@@ -361,18 +387,6 @@ if (withdrawn) {
     if (result.unreadable > 0) failed = true;
   } catch (error) {
     console.error("The asset pass stopped:", error);
-    failed = true;
-  }
-
-  // The game pictures ride the same run and the same ports. After the asset
-  // pass, so their files join whatever commit it made or start their own.
-  try {
-    const images = await runGameImagePromotion(store, ports);
-    if (images.skipped > 0) console.log(`${images.skipped} game picture(s) skipped, listed above.`);
-    if (images.removed > 0) console.log(`${images.removed} game picture(s) removed, listed above.`);
-    if (images.unreadable > 0) failed = true;
-  } catch (error) {
-    console.error("The game picture pass stopped:", error);
     failed = true;
   }
 
