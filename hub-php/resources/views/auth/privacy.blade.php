@@ -23,7 +23,7 @@
         <ul class="flex list-disc flex-col gap-2 pl-6 text-neutral-300">
             <li>The hub sets two cookies. One keeps your session working, and the hub stores your IP address and browser details with the session until it ends. The other stops other websites sending forms to the hub as you.</li>
             <li>To count downloads without counting the same person twice, the hub keeps a scrambled code made from the day, your IP address and what you downloaded. It cannot be turned back into your address, and it is deleted after a day.</li>
-            <li>Coilbox sends the hub a short report once a day saying which version it is, so we can count how many people use each version. The hub keeps only the number of reports per version per day and per week. The hub's database doesn't keep your IP address or anything that identifies you. You can turn the report off in Coilbox's settings.</li>
+            <li>Coilbox sends the hub a short report once a day saying which version it is and whether this is its first report that week, so we can count how many people use each version each day and each week. The hub keeps only those counts. They hold nothing that identifies you, not even your IP address. You can turn the report off in Coilbox's settings.</li>
             <li>The web server keeps logs, which include IP addresses, for a short time to keep the hub running and secure.</li>
         </ul>
     </section>
