@@ -3,6 +3,7 @@
 namespace Tests\Feature\Moderation;
 
 use App\Domain\Moderation\ReportQueue;
+use App\Support\Dates;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
@@ -285,6 +286,55 @@ class PagesTest extends ModerationTestCase
         $this->assertStringContainsString('16 Sept 2026', $html);
         $this->assertStringContainsString('>render</td>', $html);
         $this->assertStringContainsString('>never</dd>', $html);
+    }
+
+    /** @return array<string, mixed> */
+    private function opsRoutes(): array
+    {
+        return [
+            'POST /rpc/asset_storage_usage' => self::reply([]),
+            'POST /rpc/staged_pictures_bucket_bytes' => self::reply(0),
+            'POST /rpc/unclaimed_staged_objects' => self::reply([]),
+            'GET /rest/v1/staged_object_deletion' => self::reply([]),
+            'GET /rest/v1/asset?select=updated_at' => self::reply([]),
+            'GET /rest/v1/asset?select=promoted_at' => self::reply([]),
+            'HEAD /rest/v1/asset' => Http::response('', 200, ['Content-Range' => '*/0']),
+        ];
+    }
+
+    public function test_the_allowances_page_shows_usage_and_downloads(): void
+    {
+        $this->supabase($this->opsRoutes());
+        $today = now()->toDateString();
+        DB::table('app_usage')->insert([
+            ['period' => 'day', 'period_start' => $today, 'version' => '1.35.0', 'count' => 4],
+            ['period' => 'week', 'period_start' => now()->startOfWeek()->toDateString(), 'version' => '1.35.0', 'count' => 7],
+        ]);
+        DB::table('download_day')->insert(['kind' => 'map', 'target_id' => 'm1', 'day' => $today, 'count' => 3]);
+
+        $html = $this->signedIn()->get('/ops')->assertOk()->getContent();
+
+        foreach (['Usage', 'Users this week', 'Users today', '1.35.0', 'Weekly users', 'Daily users', 'Daily downloads', 'Weekly downloads'] as $text) {
+            $this->assertStringContainsString($text, $html);
+        }
+        $this->assertStringContainsString('<section class="flex flex-col gap-4" aria-labelledby="usage">', $html);
+        $this->assertStringContainsString('1.35.0 7', $html);
+        $this->assertStringContainsString('map 3', $html);
+        $this->assertStringContainsString(Dates::format($today), $html);
+        $this->assertStringNotContainsString('No usage reports yet.', $html);
+    }
+
+    public function test_the_usage_section_says_when_there_are_no_reports_yet(): void
+    {
+        $this->supabase($this->opsRoutes());
+
+        $html = $this->signedIn()->get('/ops')->assertOk()->getContent();
+
+        $this->assertStringContainsString('No usage reports yet.', $html);
+        $this->assertStringNotContainsString('Weekly users', $html);
+        $this->assertStringNotContainsString('Users this week', $html);
+        $this->assertStringContainsString('Daily downloads', $html);
+        $this->assertStringContainsString('No downloads in this period.', $html);
     }
 
     /** @param array<string, mixed> $overrides */

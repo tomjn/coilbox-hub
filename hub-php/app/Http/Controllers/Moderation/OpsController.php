@@ -6,6 +6,7 @@ use App\Domain\Moderation\Access;
 use App\Domain\Moderation\Meters;
 use App\Domain\Moderation\Orphans;
 use App\Domain\Moderation\Promotion;
+use App\Domain\Usage\Usage;
 use App\Supabase\Supabase;
 use DateTimeImmutable;
 use Illuminate\Http\RedirectResponse;
@@ -39,6 +40,12 @@ class OpsController extends ModerationController
             'promotion' => Promotion::status($admin, $now),
             'stuckDeletions' => count(Orphans::abandonedDeletions($admin, $now)),
             'swept' => ['objects' => count($unclaimed), 'bytes' => array_sum(array_column($unclaimed, 'bytes')), 'since' => $since],
+            'usage' => [
+                'weekUsers' => Usage::users('week', 26),
+                'dayUsers' => Usage::users('day', 30),
+                'weekDownloads' => Usage::downloads('week', 26),
+                'dayDownloads' => Usage::downloads('day', 30),
+            ],
             'measured' => array_values(array_filter($report['meters'], fn ($m) => $m['basis'] !== 'dashboard')),
             'dashboard' => array_values(array_filter($report['meters'], fn ($m) => $m['basis'] === 'dashboard')),
         ]);
