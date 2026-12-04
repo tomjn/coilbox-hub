@@ -49,9 +49,9 @@
         return ['label' => $label, 'total' => (int) end($series['total']), 'split' => $split];
     };
     // Each is at least 3:1 against the page's dark card (#1b1b1f or darker).
-    $palette = ['#60a5fa', '#fbbf24', '#34d399', '#f472b6', '#a78bfa', '#22d3ee'];
+    $palette = ['#60a5fa', '#fbbf24', '#34d399', '#f472b6', '#a78bfa', '#22d3ee', '#fb923c', '#a3e635', '#f87171', '#e879f9'];
     // One colour per version across both user charts, by the weekly then daily order.
-    // "other" is not listed, so it stays grey. More than six versions reuse colours.
+    // Each window names at most five versions, so the union fits the ten colours. "other" stays grey.
     $versions = [];
     foreach ([$usage['weekUsers'], $usage['dayUsers']] as $series) {
         foreach ($series['lines'] as $line) {
@@ -62,7 +62,7 @@
     }
     $versionColours = [];
     foreach ($versions as $at => $name) {
-        $versionColours[$name] = $palette[$at % count($palette)];
+        $versionColours[$name] = $palette[$at];
     }
     $kindColours = ['game' => $palette[0], 'map' => $palette[1], 'item' => $palette[2]];
     $headlines = [$headline($usage['weekUsers'], 'Users this week'), $headline($usage['dayUsers'], 'Users today')];

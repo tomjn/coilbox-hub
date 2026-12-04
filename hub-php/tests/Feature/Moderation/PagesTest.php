@@ -349,6 +349,29 @@ class PagesTest extends ModerationTestCase
         $this->assertGreaterThanOrEqual(2, substr_count($html, 'stroke="'.$a[1].'"'));
     }
 
+    public function test_no_two_lines_on_the_daily_chart_share_a_colour_with_ten_versions_in_play(): void
+    {
+        $this->supabase($this->opsRoutes());
+        $today = now()->toDateString();
+        $monday = now()->startOfWeek()->toDateString();
+        $rows = [];
+        // Weekly top five A to E, daily top five F, G, A, H, I. The rest of the alphabet are 1.1x.0 versions.
+        foreach (['A' => 50, 'B' => 40, 'C' => 30, 'D' => 20, 'E' => 10] as $name => $n) {
+            $rows[] = ['period' => 'week', 'period_start' => $monday, 'version' => '1.1.'.(ord($name) - 64), 'count' => $n];
+        }
+        foreach (['F' => 60, 'G' => 50, 'A' => 40, 'H' => 30, 'I' => 20] as $name => $n) {
+            $rows[] = ['period' => 'day', 'period_start' => $today, 'version' => '1.1.'.(ord($name) - 64), 'count' => $n];
+        }
+        DB::table('app_usage')->insert($rows);
+
+        $html = $this->signedIn()->get('/ops')->assertOk()->getContent();
+
+        preg_match('/Daily users.*?<\/figure>/s', $html, $chart);
+        preg_match_all('/<polyline[^>]* stroke="(#[0-9a-f]{6})"/', $chart[0], $strokes);
+        $this->assertCount(5, $strokes[1]);
+        $this->assertCount(5, array_unique($strokes[1]), 'every line on the daily chart has its own colour');
+    }
+
     public function test_the_usage_section_says_when_there_are_no_reports_yet(): void
     {
         $this->supabase($this->opsRoutes());
