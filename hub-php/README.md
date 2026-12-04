@@ -23,7 +23,7 @@ You need PHP 8.3 or later, Composer and bun.
 
 `php artisan test` runs the tests. They fake Supabase and make no network calls.
 
-Signing in goes through Discord and the Supabase project named in `.env`. There is no local sign in yet, so a local copy cannot sign anyone in unless Discord and that project are set up to send people back to `http://localhost:8100/auth/callback`. Public pages do not need an account.
+With `APP_ENV=local`, the sign in page offers a local sign in that takes any name, to a browser on the same machine, so a local copy needs no provider apps. Public pages do not need an account.
 
 ## Security
 
