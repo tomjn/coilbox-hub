@@ -74,5 +74,12 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(240)->by('link-image|'.$request->ip())
                 ->response(fn (Request $request, array $headers) => Api::error('Too many link pictures from this address. Try again in a minute.', 429)->withHeaders($headers));
         });
+
+        // Usage reports from Coilbox. An install sends one a day, so 30 in
+        // five minutes lets a LAN party of installs report from one address.
+        RateLimiter::for('usage', function (Request $request) {
+            return Limit::perMinutes(5, 30)->by('usage|'.$request->ip())
+                ->response(fn (Request $request, array $headers) => Api::error('Too many usage reports from this address. Try again in a few minutes.', 429)->withHeaders($headers));
+        });
     }
 }
