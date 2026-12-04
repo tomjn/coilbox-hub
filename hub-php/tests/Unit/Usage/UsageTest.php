@@ -6,7 +6,6 @@ use App\Domain\Usage\Usage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class UsageTest extends TestCase
@@ -64,10 +63,9 @@ class UsageTest extends TestCase
 
     public function test_a_database_failure_is_logged_without_throwing(): void
     {
-        Schema::drop('app_usage');
         Log::shouldReceive('error')->once()->withArgs(fn (string $message, array $context = []) => ! array_key_exists('ip', $context));
 
-        Usage::record('1.35.0', true);
+        $this->withBrokenDatabase(fn () => Usage::record('1.35.0', true));
 
         $this->assertTrue(true);
     }
