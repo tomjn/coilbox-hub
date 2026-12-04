@@ -709,9 +709,11 @@ export async function runPromotion(
  * The budget is checked before a batch starts, not during one. The caller has
  * to leave room after it for one more batch at its slowest.
  *
- * A batch that moves fewer rows than the limit is the last. Either nothing
- * more is due, or some rows were skipped, and skipped rows are the oldest due
- * so they would head the next batch too.
+ * Every row a batch reads is either promoted or skipped, so a batch that read
+ * fewer rows than the limit has emptied the queue and is the last. So is a
+ * batch that moved nothing. Skipped rows stay due and head every later batch,
+ * which still moves the rest, so a run stops early only when nothing but
+ * skipped rows is left.
  */
 export async function runPromotionBatches(
   store: PromotionStore,
@@ -742,7 +744,7 @@ export async function runPromotionBatches(
     total.deleted += result.deleted;
     total.unreadable += result.unreadable;
 
-    if (result.promoted < limit) break;
+    if (result.promoted === 0 || result.promoted + result.skipped < limit) break;
   }
 
   return total;

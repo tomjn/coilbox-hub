@@ -26,7 +26,7 @@
         ['label' => 'Due to move now', 'value' => $figure($p['due']),
             'detail' => $p['dueSince'] ? match (true) {
                 $p['stalled'] => 'Due since '.$stamp($p['dueSince']).' UTC, which is longer than one daily run. Check the Promote workflow in tomjn/coilbox-assets.',
-                $p['behind'] => 'Due since '.$stamp($p['dueSince']).' UTC. More is due than one run moves. Each daily run moves the oldest first, for up to 30 minutes, so this clears over the coming runs.',
+                $p['behind'] => 'Due since '.$stamp($p['dueSince']).' UTC. The job is still promoting, so this is a backlog rather than a stopped job. Each daily run moves the oldest first, for up to 30 minutes.',
                 default => 'Due since '.$stamp($p['dueSince']).' UTC. The next daily run moves it.',
             } : null,
             'alarm' => $p['stalled']],

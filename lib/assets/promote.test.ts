@@ -791,12 +791,29 @@ test("no batch starts once the time budget is spent, and the rest waits for the 
   invariants(world);
 });
 
-test("a batch that moves fewer rows than it could is the last one", async () => {
+test("a row that keeps being skipped does not hold back the rows behind it", async () => {
   world = new World(backlog(4));
   world.bucket.delete(world.rows[0].path);
 
-  // The first row cannot be read, so every batch would start with it. Going
-  // round again would read it again and move nothing more.
+  // The first row cannot be read, so it heads every batch. Each batch still
+  // moves the row after it, and the run ends once that row is all that is left.
+  const result = await runPromotionBatches(fakeStore(world), fakePorts(world), {
+    limit: 2,
+    budgetMs: 60_000,
+    now: ticking(1),
+  });
+
+  expect(result.batches).toBe(4);
+  expect(result.promoted).toBe(3);
+  expect(result.unreadable).toBe(4);
+  expect(world.rows.filter((row) => row.tier === "bucket").map((row) => row.id)).toEqual([world.rows[0].id]);
+});
+
+test("a batch of nothing but skipped rows is the last one", async () => {
+  world = new World(backlog(3));
+  world.bucket.delete(world.rows[0].path);
+  world.bucket.delete(world.rows[1].path);
+
   const result = await runPromotionBatches(fakeStore(world), fakePorts(world), {
     limit: 2,
     budgetMs: 60_000,
@@ -804,8 +821,7 @@ test("a batch that moves fewer rows than it could is the last one", async () => 
   });
 
   expect(result.batches).toBe(1);
-  expect(result.promoted).toBe(1);
-  expect(result.unreadable).toBe(1);
+  expect(result.promoted).toBe(0);
 });
 
 test("a batch that fails says what the earlier batches moved before the error goes up", async () => {

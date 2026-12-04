@@ -300,7 +300,7 @@ class PagesTest extends ModerationTestCase
         $html = $this->signedIn()->get('/ops')->assertOk()->getContent();
 
         $this->assertStringNotContainsString('which is longer than one daily run', $html);
-        $this->assertStringContainsString('More is due than one run moves. Each daily run moves the oldest first', $html);
+        $this->assertStringContainsString('The job is still promoting, so this is a backlog rather than a stopped job.', $html);
     }
 
     /** @return array<string, mixed> */
