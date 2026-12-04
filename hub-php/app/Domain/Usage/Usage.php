@@ -19,9 +19,10 @@ final class Usage
     /** A failed count is logged and dropped, so the app is never told about it. */
     public static function record(string $version, bool $firstThisWeek): void
     {
-        $rows = [['period' => 'day', 'period_start' => now()->toDateString(), 'version' => $version, 'count' => 1]];
+        $now = now();
+        $rows = [['period' => 'day', 'period_start' => $now->toDateString(), 'version' => $version, 'count' => 1]];
         if ($firstThisWeek) {
-            $rows[] = ['period' => 'week', 'period_start' => now()->startOfWeek(Carbon::MONDAY)->toDateString(), 'version' => $version, 'count' => 1];
+            $rows[] = ['period' => 'week', 'period_start' => $now->copy()->startOfWeek(Carbon::MONDAY)->toDateString(), 'version' => $version, 'count' => 1];
         }
 
         try {
