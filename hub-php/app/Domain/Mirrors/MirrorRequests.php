@@ -2,9 +2,9 @@
 
 namespace App\Domain\Mirrors;
 
-use App\Supabase\Client;
-use App\Supabase\Supabase;
-use App\Supabase\SupabaseException;
+use App\Data\Client;
+use App\Data\Data;
+use App\Data\DataException;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -104,8 +104,8 @@ final class MirrorRequests
     private static function taken(string $id, string $key): ?array
     {
         try {
-            $mirrors = Supabase::admin()->from('mirror')->select('id,public_key')->get();
-        } catch (SupabaseException) {
+            $mirrors = Data::admin()->from('mirror')->select('id,public_key')->get();
+        } catch (DataException) {
             return self::answer(false, 'unavailable');
         }
         foreach (is_array($mirrors) ? $mirrors : [] as $mirror) {

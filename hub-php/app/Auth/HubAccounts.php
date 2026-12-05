@@ -2,8 +2,8 @@
 
 namespace App\Auth;
 
-use App\Supabase\Local\Profiles;
-use App\Supabase\Local\Values;
+use App\Data\Profiles;
+use App\Data\Values;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;

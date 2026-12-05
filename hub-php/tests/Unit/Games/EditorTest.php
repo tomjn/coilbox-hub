@@ -2,8 +2,8 @@
 
 namespace Tests\Unit\Games;
 
+use App\Data\Data;
 use App\Domain\Games\Editor;
-use App\Supabase\Supabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -54,7 +54,7 @@ class EditorTest extends TestCase
 
     private function ask(string $userId, string $shortname): ?array
     {
-        return Editor::editableGame(Supabase::forToken('token'), $userId, $shortname);
+        return Editor::editableGame(Data::forToken('token'), $userId, $shortname);
     }
 
     public function test_the_owner_may_change_their_own_game(): void

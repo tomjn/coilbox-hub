@@ -2,14 +2,14 @@
 
 namespace Tests\Unit\Gallery;
 
+use App\Data\Data;
+use App\Data\DataException;
+use App\Data\Query;
 use App\Domain\Container\Container;
 use App\Domain\Gallery\ApiItems;
 use App\Domain\Gallery\Filters;
 use App\Domain\Gallery\GalleryQuery;
 use App\Domain\Gallery\SearchParams;
-use App\Supabase\Query;
-use App\Supabase\Supabase;
-use App\Supabase\SupabaseException;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -37,7 +37,7 @@ class GalleryQueryTest extends TestCase
     private function sentParams(callable $build): SearchParams
     {
         Http::fake(['*' => Http::response([], 200)]);
-        $build(Supabase::anon()->from('item'))->get();
+        $build(Data::anon()->from('item'))->get();
 
         $recorded = Http::recorded();
         $this->assertCount(1, $recorded);
@@ -292,7 +292,7 @@ class GalleryQueryTest extends TestCase
         $result = GalleryQuery::fetchAllPages(function (int $from, int $to) use (&$calls, $rows) {
             $calls++;
             if ($calls === 2) {
-                throw new SupabaseException('boom', 500);
+                throw new DataException('boom', 500);
             }
 
             return $this->tablePage($rows, $from, $to);
@@ -322,7 +322,7 @@ class GalleryQueryTest extends TestCase
     public function test_an_offset_past_the_last_row_comes_back_as_an_empty_page_against_the_real_total_not_an_error(): void
     {
         $result = GalleryQuery::fetchPage(
-            fn () => throw new SupabaseException('Requested range not satisfiable', 416, 'PGRST103'),
+            fn () => throw new DataException('Requested range not satisfiable', 416, 'PGRST103'),
             fn () => ['rows' => [], 'count' => 4],
         );
 
@@ -334,8 +334,8 @@ class GalleryQueryTest extends TestCase
     public function test_a_failed_follow_up_count_still_surfaces_an_error_rather_than_a_false_empty_page(): void
     {
         $result = GalleryQuery::fetchPage(
-            fn () => throw new SupabaseException('Requested range not satisfiable', 416, 'PGRST103'),
-            fn () => throw new SupabaseException('boom', 500),
+            fn () => throw new DataException('Requested range not satisfiable', 416, 'PGRST103'),
+            fn () => throw new DataException('boom', 500),
         );
 
         $this->assertSame('boom', $result['error']);
@@ -346,7 +346,7 @@ class GalleryQueryTest extends TestCase
     {
         $countCalls = 0;
         $result = GalleryQuery::fetchPage(
-            fn () => throw new SupabaseException('connection refused', 503, 'PGRST000'),
+            fn () => throw new DataException('connection refused', 503, 'PGRST000'),
             function () use (&$countCalls) {
                 $countCalls++;
 

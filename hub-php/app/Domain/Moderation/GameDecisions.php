@@ -2,10 +2,10 @@
 
 namespace App\Domain\Moderation;
 
+use App\Data\Client;
+use App\Data\DataException;
 use App\Domain\Games\Editor;
 use App\Domain\Points\CommunityPoints;
-use App\Supabase\Client;
-use App\Supabase\SupabaseException;
 use App\Support\HubCache;
 use Illuminate\Support\Facades\Log;
 
@@ -81,7 +81,7 @@ final class GameDecisions
                 'decided_by' => $userId,
                 'decided_at' => Meters::iso(new \DateTimeImmutable),
             ])->eq('id', (int) $id)->execute();
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return true;
         }
         if (! $approve) {
@@ -89,7 +89,7 @@ final class GameDecisions
         }
         try {
             $moved = $admin->from('game')->update(['owner_user_id' => $request['requested_by']])->eq('id', $request['game_id'])->select('id')->get();
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return false;
         }
         if ($moved === []) {
@@ -121,7 +121,7 @@ final class GameDecisions
         }
         try {
             $admin->from('game')->update(self::who('hidden', $hidden, $userId))->eq('id', $game['id'])->execute();
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             Log::error("setGameVisibility: {$shortname} was not updated", ['error' => $e->getMessage()]);
 
             return ['ok' => false, 'message' => self::VISIBILITY_MESSAGES['notSaved']];
@@ -146,7 +146,7 @@ final class GameDecisions
         try {
             $admin->from('game_version')->update(self::who('hidden', $hidden, $userId))
                 ->eq('game_id', $game['id'])->eq('version', $version)->execute();
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             Log::error("setVersionVisibility: {$shortname} {$version} was not updated", ['error' => $e->getMessage()]);
 
             return ['ok' => false, 'message' => self::VISIBILITY_MESSAGES['notSaved']];
@@ -175,7 +175,7 @@ final class GameDecisions
         try {
             $rows = $admin->from('game')->update(self::who('featured', $featured, $userId))
                 ->eq('shortname', $shortname)->select('shortname')->get();
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             Log::error("setGameFeatured: {$shortname} was not updated", ['error' => $e->getMessage()]);
 
             return ['ok' => false, 'message' => self::FEATURED_MESSAGES['notSaved']];
@@ -199,7 +199,7 @@ final class GameDecisions
     {
         try {
             $decided = $session->rpc('decide_game_download_offer', ['p_offer_id' => $offerId, 'p_accept' => $accept]);
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             if ($e->errorCode === '42501') {
                 return ['ok' => false, 'message' => self::OFFER_MESSAGES['notAllowed']];
             }

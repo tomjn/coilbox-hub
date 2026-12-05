@@ -2,25 +2,25 @@
 
 namespace Tests\Feature\Points;
 
+use App\Data\Client;
+use App\Data\Data;
+use App\Data\DataException;
 use App\Domain\Games\GameEdits;
 use App\Domain\Points\CommunityPoints;
-use App\Supabase\Client;
-use App\Supabase\Supabase;
-use App\Supabase\SupabaseException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Tests\Concerns\StartsWithNoPoints;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\SeedsGameCatalogue;
+use Tests\Concerns\StartsWithNoPoints;
 use Tests\TestCase;
 
 /** The first text in a game or faction field earns 5 points, once per field across all accounts. */
 class FirstTextPointsTest extends TestCase
 {
     use RefreshDatabase;
-    use StartsWithNoPoints;
     use SeedsGameCatalogue;
+    use StartsWithNoPoints;
 
     protected function setUp(): void
     {
@@ -33,12 +33,12 @@ class FirstTextPointsTest extends TestCase
 
     private function details(string $userId, string $description): array
     {
-        return GameEdits::editGameDetails(Supabase::forToken('token', $userId), $userId, 'BA', 'Balanced Annihilation', $description, [], []);
+        return GameEdits::editGameDetails(Data::forToken('token', $userId), $userId, 'BA', 'Balanced Annihilation', $description, [], []);
     }
 
     private function faction(string $userId, string $tagline, string $description, string $key = 'arm'): array
     {
-        return GameEdits::editFactionText(Supabase::forToken('token', $userId), $userId, 'BA', $key, $tagline, $description);
+        return GameEdits::editFactionText(Data::forToken('token', $userId), $userId, 'BA', $key, $tagline, $description);
     }
 
     public function test_filling_an_empty_description_gives_5(): void
@@ -133,11 +133,11 @@ class FirstTextPointsTest extends TestCase
     public function test_details_saved_with_the_description_unchanged_give_nothing(): void
     {
         DB::table('game')->where('id', self::GAME)->update(['description' => 'Held']);
-        GameEdits::editGameDetails(Supabase::forToken('token', self::OWNER), self::OWNER, 'BA', 'New name', 'Held', [], []);
+        GameEdits::editGameDetails(Data::forToken('token', self::OWNER), self::OWNER, 'BA', 'New name', 'Held', [], []);
         $this->assertSame(0, DB::table('community_point')->count());
 
         DB::table('game')->where('id', self::GAME)->update(['description' => null]);
-        GameEdits::editGameDetails(Supabase::forToken('token', self::OWNER), self::OWNER, 'BA', 'Newer name', '', [], []);
+        GameEdits::editGameDetails(Data::forToken('token', self::OWNER), self::OWNER, 'BA', 'Newer name', '', [], []);
         $this->assertSame(0, DB::table('community_point')->count());
     }
 
@@ -155,7 +155,7 @@ class FirstTextPointsTest extends TestCase
             {
                 if ($method === 'GET' && (str_contains($query, 'select=description') || str_contains($query, 'select=tagline'))) {
                     if ($this->throws) {
-                        throw new SupabaseException('read refused', 500);
+                        throw new DataException('read refused', 500);
                     }
 
                     return ['rows' => [], 'count' => null];

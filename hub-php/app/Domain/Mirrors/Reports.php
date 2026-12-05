@@ -2,10 +2,10 @@
 
 namespace App\Domain\Mirrors;
 
+use App\Data\Data;
+use App\Data\DataException;
 use App\Domain\Replays\ReplayUploads;
 use App\Domain\Replays\TrackUploads;
-use App\Supabase\Supabase;
-use App\Supabase\SupabaseException;
 use App\Support\HubCache;
 use Illuminate\Support\Facades\Log;
 
@@ -21,7 +21,7 @@ final class Reports
         }
 
         try {
-            $admin = Supabase::admin();
+            $admin = Data::admin();
 
             // The mirror is looked up before the payload is trusted, because its key decides who signed.
             $mirror = $admin->from('mirror')->select('id,base_url,public_key,enabled')->eq('id', $opened['mirror'])->maybeSingle();
@@ -76,7 +76,7 @@ final class Reports
             } catch (\Throwable $e) {
                 Log::warning('Catalogue refresh after a report failed: '.$e->getMessage());
             }
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return self::error(503, 'unavailable');
         }
 

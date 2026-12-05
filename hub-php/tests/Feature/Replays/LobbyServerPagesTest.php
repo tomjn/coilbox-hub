@@ -2,9 +2,9 @@
 
 namespace Tests\Feature\Replays;
 
+use App\Data\PictureFunctions;
+use App\Data\StagedObjects;
 use App\Domain\Replays\LobbyServers;
-use App\Supabase\Local\PictureFunctions;
-use App\Supabase\Local\StagedObjects;
 use Illuminate\Database\Connection;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;

@@ -2,12 +2,12 @@
 
 namespace App\Http\Controllers\Mirrors;
 
+use App\Data\Data;
+use App\Data\DataException;
 use App\Domain\Mirrors\CatalogueStore;
 use App\Domain\Mirrors\HubKeys;
 use App\Http\Controllers\Controller;
 use App\Support\Api;
-use App\Supabase\Supabase;
-use App\Supabase\SupabaseException;
 use Illuminate\Http\Response;
 use Symfony\Component\HttpFoundation\Response as BaseResponse;
 
@@ -16,7 +16,7 @@ class CatalogueController extends Controller
 {
     private function store(): CatalogueStore
     {
-        return new CatalogueStore(Supabase::admin(), HubKeys::fromConfig());
+        return new CatalogueStore(Data::admin(), HubKeys::fromConfig());
     }
 
     /** A plain response, so the signed bytes are never re-encoded. */
@@ -32,7 +32,7 @@ class CatalogueController extends Controller
     {
         try {
             $stored = $this->store()->refresh();
-        } catch (SupabaseException) {
+        } catch (DataException) {
             $stored = null;
         }
 
@@ -45,7 +45,7 @@ class CatalogueController extends Controller
     {
         try {
             $stored = $this->store()->current();
-        } catch (SupabaseException) {
+        } catch (DataException) {
             $stored = null;
         }
 

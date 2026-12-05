@@ -2,8 +2,8 @@
 
 namespace App\Domain\Assets;
 
-use App\Supabase\Client;
-use App\Supabase\SupabaseException;
+use App\Data\Client;
+use App\Data\DataException;
 
 /**
  * A second set of source bytes from the same archive, `lib/assets/sourceConflict.ts`
@@ -65,7 +65,7 @@ final class SourceConflict
             ], 'asset_id,reported_source_hash', true)->execute();
 
             return true;
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return false;
         }
     }

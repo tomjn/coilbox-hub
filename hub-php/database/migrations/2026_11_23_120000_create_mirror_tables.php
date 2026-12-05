@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Schema;
  * has, and each unique key ends in it. Rows with a null never clash.
  *
  * The functions that write these tables are done in PHP by
- * `App\Supabase\Local\MirrorFunctions`. The hub reads Supabase until
+ * `App\Data\MirrorFunctions`. The hub reads Supabase until
  * `php artisan mirrors:copy` has copied the rows and set `data_move` to
  * `mariadb` for `mirrors`.
  */

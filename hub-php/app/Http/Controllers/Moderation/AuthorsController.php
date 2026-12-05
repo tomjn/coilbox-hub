@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers\Moderation;
 
+use App\Data\Data;
 use App\Domain\Moderation\Access;
 use App\Domain\Moderation\AuthorMerge;
-use App\Supabase\Supabase;
 use App\Support\HubCache;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -29,23 +29,23 @@ class AuthorsController extends ModerationController
 
     public function index(Request $request): View|RedirectResponse
     {
-        $supabase = Access::moderatorClient();
-        if ($supabase === null) {
+        $client = Access::moderatorClient();
+        if ($client === null) {
             return Access::refuse('/moderation/authors');
         }
         $outcome = self::first($request->query('outcome'));
         $search = trim(self::first($request->query('q')));
         $ticked = AuthorMerge::selectedKeys(self::all($request, 'merge'));
-        $aliases = AuthorMerge::aliases($supabase);
+        $aliases = AuthorMerge::aliases($client);
 
         return view('moderation.authors', [
             'answer' => self::ANSWERS[$outcome] ?? null,
             'search' => $search,
-            'authors' => AuthorMerge::counts($supabase, $search),
+            'authors' => AuthorMerge::counts($client, $search),
             'aliases' => $aliases,
             'merged' => AuthorMerge::byTarget($aliases),
-            'selected' => AuthorMerge::authors($supabase, $ticked),
-            'choices' => AuthorMerge::nameChoices(AuthorMerge::spellings($supabase, $ticked)),
+            'selected' => AuthorMerge::authors($client, $ticked),
+            'choices' => AuthorMerge::nameChoices(AuthorMerge::spellings($client, $ticked)),
             'ticked' => $ticked,
         ]);
     }
@@ -63,7 +63,7 @@ class AuthorsController extends ModerationController
         $keys = array_map('strval', (array) $request->input('key', []));
         $typedName = trim((string) $request->input('typed_name', ''));
         $outcome = AuthorMerge::merge(
-            Supabase::admin(),
+            Data::admin(),
             (string) $request->input('into', ''),
             $keys,
             $typedName === '' ? (string) $request->input('name', '') : $typedName,
@@ -94,7 +94,7 @@ class AuthorsController extends ModerationController
     {
         $fromKey = (string) $request->input('from', '');
         if (Access::moderatorClient() !== null && $fromKey !== '') {
-            AuthorMerge::unmerge(Supabase::admin(), $fromKey);
+            AuthorMerge::unmerge(Data::admin(), $fromKey);
             HubCache::invalidate([HubCache::MAPS]);
         }
 

@@ -2,8 +2,8 @@
 
 namespace Tests\Feature\Engines;
 
+use App\Data\Data;
 use App\Domain\Mirrors\Catalogue;
-use App\Supabase\Supabase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Feature\Moderation\ModerationTestCase;
@@ -64,7 +64,7 @@ class EngineCatalogueTest extends ModerationTestCase
     {
         $this->supabase();
 
-        return Supabase::admin()->rpc('catalogue_source');
+        return Data::admin()->rpc('catalogue_source');
     }
 
     public function test_a_listed_engine_is_in_engines_and_not_archives(): void

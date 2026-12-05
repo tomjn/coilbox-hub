@@ -2,10 +2,10 @@
 
 namespace Tests\Unit\Games;
 
+use App\Data\Data;
 use App\Domain\Assets\AssetResolver;
 use App\Domain\Assets\Have;
 use App\Domain\Games\Sides;
-use App\Supabase\Supabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -156,7 +156,7 @@ class SidesTest extends TestCase
             '*/rest/v1/asset*' => Http::response([]),
         ]);
 
-        $sides = Sides::loadGameSides(Supabase::anon(), ['BYAR', 'ZK']);
+        $sides = Sides::loadGameSides(Data::anon(), ['BYAR', 'ZK']);
 
         $this->assertSame('Armada Commander', $sides['BYAR']['commanders']['armada']['label']);
         $this->assertSame([], $sides['BYAR']['sample']);
@@ -172,7 +172,7 @@ class SidesTest extends TestCase
         config(['hub.supabase.url' => 'https://sb.test', 'hub.supabase.publishable_key' => 'pk']);
         Http::fake(['*/rest/v1/*' => Http::response(['message' => 'boom'], 500)]);
 
-        $this->assertSame([], Sides::loadGameSides(Supabase::anon(), []));
-        $this->assertSame([], Sides::loadGameSides(Supabase::anon(), ['BYAR']));
+        $this->assertSame([], Sides::loadGameSides(Data::anon(), []));
+        $this->assertSame([], Sides::loadGameSides(Data::anon(), ['BYAR']));
     }
 }

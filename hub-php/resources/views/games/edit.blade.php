@@ -4,7 +4,7 @@
 @use('App\Domain\Games\GameEdits')
 @use('App\Domain\Games\ImageUpload')
 @use('App\Domain\Games\Milestones')
-@use('App\Supabase\Local\GameStore')
+@use('App\Data\GameStore')
 @use('App\Support\Ui')
 
 {{-- app/games/[shortname]/edit/page.tsx. One form per kind of write, so a

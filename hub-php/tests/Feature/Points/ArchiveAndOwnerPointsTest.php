@@ -4,9 +4,9 @@ namespace Tests\Feature\Points;
 
 use App\Domain\Points\CommunityPoints;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Tests\Concerns\StartsWithNoPoints;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Tests\Concerns\StartsWithNoPoints;
 use Tests\Feature\Moderation\ModerationTestCase;
 use Tests\Unit\Mirrors\MirrorFixtures;
 

@@ -2,10 +2,10 @@
 
 namespace Tests\Unit\Assets;
 
+use App\Data\Data;
 use App\Domain\Assets\AssetResolver;
 use App\Domain\Assets\Caps;
 use App\Domain\Assets\Upload;
-use App\Supabase\Supabase;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -91,7 +91,7 @@ class UploadTest extends TestCase
     {
         $this->fake($world);
 
-        return Upload::check(Supabase::admin(), self::USER, $this->declaration($over), self::HASH, $mayReplace);
+        return Upload::check(Data::admin(), self::USER, $this->declaration($over), self::HASH, $mayReplace);
     }
 
     private function refusal(array $result): string
@@ -184,7 +184,7 @@ class UploadTest extends TestCase
         $this->assertTrue($this->check(['unitRenders' => 8], ['identity' => AssetResolver::map('Comet')])['ok']);
 
         $this->fake();
-        Upload::check(Supabase::admin(), self::USER, $this->declaration($render), self::HASH);
+        Upload::check(Data::admin(), self::USER, $this->declaration($render), self::HASH);
         $this->assertNotEmpty(array_filter($this->asked, fn ($u) => str_contains($u, 'variant=like.render:%') && str_contains($u, 'unit_name=eq.armsolar')));
     }
 
@@ -194,7 +194,7 @@ class UploadTest extends TestCase
         $this->assertSame('429 Too many uploads for that subject in the last hour, which is capped at 5000. Try again later.', $this->refusal($this->check(['recent' => 5000])));
 
         $this->fake();
-        Upload::check(Supabase::admin(), self::USER, $this->declaration(), self::HASH);
+        Upload::check(Data::admin(), self::USER, $this->declaration(), self::HASH);
         $this->assertNotEmpty(array_filter($this->asked, fn ($u) => str_contains($u, 'uploaded_by=eq.'.self::USER) && str_contains($u, 'game=eq.BYAR') && str_contains($u, 'seen_at=gte.')));
     }
 
@@ -254,27 +254,27 @@ class UploadTest extends TestCase
     public function test_capabilities(): void
     {
         $this->fake(['capabilities' => ['can_moderate']]);
-        $this->assertTrue(Upload::skipsQueue(Supabase::forToken('t')));
-        $this->assertFalse(Upload::mayReplaceAnyAsset(Supabase::forToken('t')));
+        $this->assertTrue(Upload::skipsQueue(Data::forToken('t')));
+        $this->assertFalse(Upload::mayReplaceAnyAsset(Data::forToken('t')));
 
         $this->fake(['capabilities' => ['can_publish_unreviewed']]);
-        $this->assertTrue(Upload::skipsQueue(Supabase::forToken('t')));
+        $this->assertTrue(Upload::skipsQueue(Data::forToken('t')));
 
         $this->fake(['capabilities' => ['can_seed_assets']]);
-        $this->assertFalse(Upload::skipsQueue(Supabase::forToken('t')));
+        $this->assertFalse(Upload::skipsQueue(Data::forToken('t')));
     }
 
     public function test_a_capability_that_could_not_be_read_is_no(): void
     {
         Http::fake(['*' => Http::response(['message' => 'down'], 500)]);
-        $this->assertFalse(Upload::skipsQueue(Supabase::forToken('t')));
-        $this->assertFalse(Upload::mayReplaceAnyAsset(Supabase::forToken('t')));
+        $this->assertFalse(Upload::skipsQueue(Data::forToken('t')));
+        $this->assertFalse(Upload::mayReplaceAnyAsset(Data::forToken('t')));
     }
 
     public function test_a_new_row(): void
     {
         $this->fake();
-        $id = Upload::write(Supabase::admin(), self::USER, $this->declaration(), self::HASH, 'units/BYAR/buildpic/encabc.webp', ['width' => 128, 'height' => 128], null, false);
+        $id = Upload::write(Data::admin(), self::USER, $this->declaration(), self::HASH, 'units/BYAR/buildpic/encabc.webp', ['width' => 128, 'height' => 128], null, false);
         $this->assertSame('new-row', $id);
 
         Http::assertSent(fn (Request $r) => $r->method() === 'POST' && str_contains($r->url(), '/rest/v1/asset?') && $r->data() === [
@@ -289,7 +289,7 @@ class UploadTest extends TestCase
     public function test_a_faction_row_names_its_faction_and_no_unit_or_map(): void
     {
         $this->fake();
-        Upload::write(Supabase::admin(), self::USER, $this->declaration(['identity' => AssetResolver::faction('BYAR', 'armada')]), self::HASH, 'p', ['width' => 64, 'height' => 64], null, true);
+        Upload::write(Data::admin(), self::USER, $this->declaration(['identity' => AssetResolver::faction('BYAR', 'armada')]), self::HASH, 'p', ['width' => 64, 'height' => 64], null, true);
         Http::assertSent(fn (Request $r) => $r->method() === 'POST'
             && $r->data()['game'] === 'BYAR' && $r->data()['faction_key'] === 'armada' && $r->data()['unit_name'] === null && $r->data()['map_name'] === null
             && $r->data()['moderation'] === 'approved' && $r->data()['approval_source'] === 'bypass');
@@ -298,7 +298,7 @@ class UploadTest extends TestCase
     public function test_a_replacement_goes_back_to_the_queue_as_the_uploaders(): void
     {
         $this->fake();
-        $id = Upload::write(Supabase::admin(), 'new-owner', $this->declaration(), self::HASH, 'p', ['width' => 128, 'height' => 128], 'held', false);
+        $id = Upload::write(Data::admin(), 'new-owner', $this->declaration(), self::HASH, 'p', ['width' => 128, 'height' => 128], 'held', false);
         $this->assertSame('held', $id);
         Http::assertSent(function (Request $r) {
             $d = $r->data();
@@ -313,7 +313,7 @@ class UploadTest extends TestCase
     public function test_a_failed_write_is_null(): void
     {
         Http::fake(['*' => Http::response(['message' => 'nope', 'code' => '23514'], 400)]);
-        $this->assertNull(Upload::write(Supabase::admin(), self::USER, $this->declaration(), self::HASH, 'p', ['width' => 1, 'height' => 1], null, false));
-        $this->assertNull(Upload::write(Supabase::admin(), self::USER, $this->declaration(), self::HASH, 'p', ['width' => 1, 'height' => 1], 'held', false));
+        $this->assertNull(Upload::write(Data::admin(), self::USER, $this->declaration(), self::HASH, 'p', ['width' => 1, 'height' => 1], null, false));
+        $this->assertNull(Upload::write(Data::admin(), self::USER, $this->declaration(), self::HASH, 'p', ['width' => 1, 'height' => 1], 'held', false));
     }
 }

@@ -2,8 +2,8 @@
 
 namespace Tests\Unit\Games;
 
+use App\Data\Data;
 use App\Domain\Games\Tree;
-use App\Supabase\Supabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -281,7 +281,7 @@ class TreeTest extends TestCase
     {
         $this->fakeHub($this->stored(), ['armcom']);
 
-        $tree = Tree::loadTree(Supabase::anon(), 'BA');
+        $tree = Tree::loadTree(Data::anon(), 'BA');
 
         $this->assertNotNull($tree);
         $this->assertSame(['armcom'], array_column($tree['factions'], 'root'));
@@ -292,7 +292,7 @@ class TreeTest extends TestCase
     {
         $this->fakeHub($this->stored(), ['armcom']);
 
-        $this->assertStringNotContainsString('armbrawl', json_encode(Tree::loadTree(Supabase::anon(), 'BA')));
+        $this->assertStringNotContainsString('armbrawl', json_encode(Tree::loadTree(Data::anon(), 'BA')));
     }
 
     public function test_a_game_larger_than_one_response_still_draws_a_whole_tree(): void
@@ -308,7 +308,7 @@ class TreeTest extends TestCase
         $wide[] = ['unit_name' => 'zzlast', 'full_name' => 'Last Unit', 'build_options' => [], 'faction_key' => 'arm', 'removed_at' => null];
         $this->fakeHub($wide, ['armcom'], 3);
 
-        $tree = Tree::loadTree(Supabase::anon(), 'BA');
+        $tree = Tree::loadTree(Data::anon(), 'BA');
 
         // zzlast sorts last, so it is on the final page. Its branch has to survive.
         $this->assertSame(['zzlast'], $this->node($tree['factions'][0]['units'], 'armcom')['builds']);
@@ -319,7 +319,7 @@ class TreeTest extends TestCase
     {
         $this->fakeHub($this->stored(), ['armcom', 'corcom']);
 
-        $tree = Tree::loadTree(Supabase::anon(), 'BA', null, 'core');
+        $tree = Tree::loadTree(Data::anon(), 'BA', null, 'core');
 
         $this->assertSame(['corcom'], array_column($tree['factions'], 'root'));
         // The other side's units do not appear anywhere in the answer, not even
@@ -332,7 +332,7 @@ class TreeTest extends TestCase
         config(['hub.supabase.url' => 'https://sb.test', 'hub.supabase.publishable_key' => 'pk']);
         Http::fake(['*/rest/v1/*' => Http::response(['message' => 'boom'], 500)]);
 
-        $this->assertNull(Tree::loadTree(Supabase::anon(), 'BA'));
+        $this->assertNull(Tree::loadTree(Data::anon(), 'BA'));
     }
 
     public function test_a_versioned_read_takes_the_facts_from_the_revision(): void
@@ -356,7 +356,7 @@ class TreeTest extends TestCase
             return Http::response(($query['offset'] ?? '0') === '0' ? [$row] : []);
         });
 
-        $tree = Tree::loadTree(Supabase::anon(), 'BA', '1.0');
+        $tree = Tree::loadTree(Data::anon(), 'BA', '1.0');
 
         $this->assertSame('Commander then', $tree['factions'][0]['label']);
         $this->assertSame([], $tree['factions'][0]['units'][0]['builds']);

@@ -2,11 +2,11 @@
 
 namespace Tests\Feature\Promotion;
 
+use App\Data\Data;
+use App\Data\DataException;
+use App\Data\StagedObjects;
+use App\Data\Values;
 use App\Domain\Promotion\JobToken;
-use App\Supabase\Local\StagedObjects;
-use App\Supabase\Local\Values;
-use App\Supabase\Supabase;
-use App\Supabase\SupabaseException;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -195,8 +195,8 @@ class PromotionApiTest extends ModerationTestCase
         $this->job()->postJson('/api/v1/promotion/promote', ['ids' => [self::ASSET], 'paths' => ['units/x.webp']])->assertExactJson([]);
         $this->job()->postJson('/api/v1/promotion/promote', ['ids' => [self::ASSET], 'paths' => []])->assertStatus(400);
         $this->assertSame('bucket', DB::table('asset')->value('tier'));
-        $this->expectException(SupabaseException::class);
-        Supabase::admin()->rpc('promote_assets', ['ids' => [self::ASSET], 'paths' => []]);
+        $this->expectException(DataException::class);
+        Data::admin()->rpc('promote_assets', ['ids' => [self::ASSET], 'paths' => []]);
     }
 
     public function test_only_reserved_paths_can_be_deleted(): void
@@ -238,16 +238,16 @@ class PromotionApiTest extends ModerationTestCase
         $this->job()->postJson('/api/v1/promotion/staged/reserve', ['paths' => ['games/BYAR/card.webp', 'units/x.webp'], 'queued_is_claimed' => true])->assertOk();
 
         try {
-            Supabase::admin()->from('game')->update(['card_path' => 'games/BYAR/card.webp', 'card_hash' => 'c', 'card_staged_tier' => 'bucket'])
+            Data::admin()->from('game')->update(['card_path' => 'games/BYAR/card.webp', 'card_hash' => 'c', 'card_staged_tier' => 'bucket'])
                 ->eq('shortname', 'BYAR')->execute();
             $this->fail('the game claimed a reserved path');
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             $this->assertSame('55006', $e->errorCode);
         }
         try {
-            DB::transaction(fn () => Supabase::admin()->from('asset')->insert([$this->assetRequestRow('units/x.webp')])->execute());
+            DB::transaction(fn () => Data::admin()->from('asset')->insert([$this->assetRequestRow('units/x.webp')])->execute());
             $this->fail('a picture claimed a reserved path');
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             $this->assertSame('55006', $e->errorCode);
         }
         $this->assertNull(DB::table('game')->value('card_path'));

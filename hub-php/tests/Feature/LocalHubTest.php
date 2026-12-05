@@ -4,14 +4,14 @@ namespace Tests\Feature;
 
 use App\Auth\HubSession;
 use App\Auth\LocalSignIn;
-use App\Supabase\Local\DataMove;
-use App\Supabase\Local\GameStore;
-use App\Supabase\Local\ItemStore;
-use App\Supabase\Local\MapStore;
-use App\Supabase\Local\MirrorStore;
-use App\Supabase\Local\PictureStore;
-use App\Supabase\Supabase;
-use App\Supabase\SupabaseException;
+use App\Data\Data;
+use App\Data\DataException;
+use App\Data\DataMove;
+use App\Data\GameStore;
+use App\Data\ItemStore;
+use App\Data\MapStore;
+use App\Data\MirrorStore;
+use App\Data\PictureStore;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -156,11 +156,11 @@ class LocalHubTest extends TestCase
         config(['hub.supabase.url' => '', 'hub.supabase.publishable_key' => '', 'hub.supabase.service_role_key' => '']);
         $this->seed(DatabaseSeeder::class);
 
-        $this->assertFalse(Supabase::configured());
-        $this->assertTrue(Supabase::readable());
+        $this->assertFalse(Data::configured());
+        $this->assertTrue(Data::readable());
         $this->get('/games')->assertOk()->assertSee('Sample Skirmish');
         $this->get('/api/v1/games')->assertOk()->assertJsonPath('games.0.shortname', 'sample-conquest');
-        $this->assertSame([], Supabase::admin()->from('game')->select('id')->eq('shortname', 'nobody')->get());
+        $this->assertSame([], Data::admin()->from('game')->select('id')->eq('shortname', 'nobody')->get());
     }
 
     public function test_with_no_supabase_settings_a_profile_page_loads(): void
@@ -179,13 +179,13 @@ class LocalHubTest extends TestCase
         config(['hub.supabase.url' => '', 'hub.supabase.publishable_key' => '', 'hub.supabase.service_role_key' => '']);
         $userId = '11111111-1111-4111-8111-111111111111';
 
-        $admin = Supabase::admin();
+        $admin = Data::admin();
         foreach ([$admin, $admin->remote(), $admin->withTimeout(1)] as $client) {
             $this->assertSame('service_role', $client->role());
         }
         $others = [
-            'anon' => [Supabase::anon()],
-            'authenticated' => [Supabase::forToken('token', $userId), Supabase::forUser($userId, 'aal2')],
+            'anon' => [Data::anon()],
+            'authenticated' => [Data::forToken('token', $userId), Data::forUser($userId, 'aal2')],
         ];
         foreach ($others as $role => $clients) {
             foreach ($clients as $client) {
@@ -194,7 +194,7 @@ class LocalHubTest extends TestCase
                 }
                 $this->assertThrows(
                     fn () => $client->from('asset_licence')->select('*')->get(),
-                    SupabaseException::class,
+                    DataException::class,
                     'permission denied for table asset_licence',
                 );
             }
@@ -206,9 +206,9 @@ class LocalHubTest extends TestCase
     {
         config(['hub.supabase.url' => '', 'hub.supabase.publishable_key' => '', 'hub.supabase.service_role_key' => '']);
 
-        $this->assertFalse(Supabase::readable());
+        $this->assertFalse(Data::readable());
         $this->expectExceptionMessage('SUPABASE_SERVICE_ROLE_KEY is not set');
-        Supabase::admin();
+        Data::admin();
     }
 
     public function test_the_seeder_refuses_production(): void

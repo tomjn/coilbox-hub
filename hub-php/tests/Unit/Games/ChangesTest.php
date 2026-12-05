@@ -2,8 +2,8 @@
 
 namespace Tests\Unit\Games;
 
+use App\Data\Data;
 use App\Domain\Games\Changes;
-use App\Supabase\Supabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -378,7 +378,7 @@ class ChangesTest extends TestCase
             [['version' => '1', 'reported_in_full' => true], ['version' => '2', 'reported_in_full' => true]],
         );
 
-        $changes = Changes::loadReleaseChanges(Supabase::anon(), 'game', '1', '2');
+        $changes = Changes::loadReleaseChanges(Data::anon(), 'game', '1', '2');
 
         // One window of rows and the empty window `ReadAll` stops on, never a
         // read per unit, plus one read of the two releases' completeness.
@@ -402,7 +402,7 @@ class ChangesTest extends TestCase
             [['version' => '1', 'reported_in_full' => true], ['version' => '2', 'reported_in_full' => false]],
         );
 
-        $changes = Changes::loadReleaseChanges(Supabase::anon(), 'game', '1', '2');
+        $changes = Changes::loadReleaseChanges(Data::anon(), 'game', '1', '2');
 
         $this->assertSame([], $changes['removed']);
         $this->assertFalse($changes['removedKnown']);
@@ -414,7 +414,7 @@ class ChangesTest extends TestCase
     {
         $this->fakeRevisions([], 500);
 
-        $this->assertNull(Changes::loadReleaseChanges(Supabase::anon(), 'game', '1', '2'));
+        $this->assertNull(Changes::loadReleaseChanges(Data::anon(), 'game', '1', '2'));
     }
 
     public function test_load_release_changes_is_null_when_the_read_fails(): void
@@ -422,7 +422,7 @@ class ChangesTest extends TestCase
         config(['hub.supabase.url' => 'https://sb.test', 'hub.supabase.publishable_key' => 'pk']);
         Http::fake(['*/rest/v1/*' => Http::response(['message' => 'boom'], 500)]);
 
-        $this->assertNull(Changes::loadReleaseChanges(Supabase::anon(), 'game', '1', '2'));
+        $this->assertNull(Changes::loadReleaseChanges(Data::anon(), 'game', '1', '2'));
     }
 
     public function test_load_game_releases_lists_versions_newest_report_first_and_is_null_on_failure(): void
@@ -436,7 +436,7 @@ class ChangesTest extends TestCase
         $this->assertSame([
             ['version' => '2', 'last_seen_at' => '2026-02-01T00:00:00Z'],
             ['version' => '1', 'last_seen_at' => '2026-01-01T00:00:00Z'],
-        ], Changes::loadGameReleases(Supabase::anon(), 'BA'));
+        ], Changes::loadGameReleases(Data::anon(), 'BA'));
         Http::assertSent(fn (Request $request) => str_contains(urldecode($request->url()), 'order=last_seen_at.desc'));
     }
 
@@ -445,6 +445,6 @@ class ChangesTest extends TestCase
         config(['hub.supabase.url' => 'https://sb.test', 'hub.supabase.publishable_key' => 'pk']);
         Http::fake(['*/rest/v1/game_version*' => Http::response(['message' => 'boom'], 500)]);
 
-        $this->assertNull(Changes::loadGameReleases(Supabase::anon(), 'BA'));
+        $this->assertNull(Changes::loadGameReleases(Data::anon(), 'BA'));
     }
 }

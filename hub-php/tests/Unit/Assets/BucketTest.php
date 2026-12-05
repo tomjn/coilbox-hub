@@ -2,10 +2,10 @@
 
 namespace Tests\Unit\Assets;
 
+use App\Data\Data;
+use App\Data\DataException;
 use App\Domain\Assets\Bucket;
 use App\Domain\Assets\Cdn;
-use App\Supabase\Supabase;
-use App\Supabase\SupabaseException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -46,7 +46,7 @@ class BucketTest extends TestCase
 
     private function fetch(): ?array
     {
-        return Bucket::fetchApprovedStagedPicture(Supabase::anon(), Supabase::admin(), self::PATH);
+        return Bucket::fetchApprovedStagedPicture(Data::anon(), Data::admin(), self::PATH);
     }
 
     public function test_an_approved_bucket_rows_bytes_are_read_from_the_bucket_at_its_path(): void
@@ -109,14 +109,14 @@ class BucketTest extends TestCase
     public function test_any_other_bucket_failure_throws(): void
     {
         $this->fake([['mime' => 'image/webp', 'tier' => 'bucket']], 500);
-        $this->expectException(SupabaseException::class);
+        $this->expectException(DataException::class);
         $this->fetch();
     }
 
     public function test_a_failed_row_read_throws(): void
     {
         $this->fake(['message' => 'connection refused'], 'x', 500);
-        $this->expectException(SupabaseException::class);
+        $this->expectException(DataException::class);
         $this->fetch();
     }
 }

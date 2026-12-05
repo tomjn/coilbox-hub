@@ -2,8 +2,8 @@
 
 namespace App\Domain\Games;
 
-use App\Supabase\Query;
-use App\Supabase\SupabaseException;
+use App\Data\DataException;
+use App\Data\Query;
 use Closure;
 
 /**
@@ -33,7 +33,7 @@ final class ReadAll
         for ($requests = 0; $requests < self::MAX_PAGES; $requests++) {
             try {
                 $held = $query()->range($from, $from + self::PAGE - 1)->get();
-            } catch (SupabaseException) {
+            } catch (DataException) {
                 return null;
             }
             array_push($rows, ...$held);

@@ -2,9 +2,9 @@
 
 namespace App\Domain\Assets;
 
-use App\Supabase\Client;
-use App\Supabase\Query;
-use App\Supabase\SupabaseException;
+use App\Data\Client;
+use App\Data\DataException;
+use App\Data\Query;
 use Closure;
 
 /**
@@ -255,7 +255,7 @@ final class Upload
             ])->select('id')->get();
 
             return count($rows) === 1 && isset($rows[0]['id']) ? (string) $rows[0]['id'] : null;
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return null;
         }
     }
@@ -271,7 +271,7 @@ final class Upload
     {
         try {
             return $admin->from('asset')->select(self::EXISTING_COLUMNS)->or(Have::identityFilter($identity))->maybeSingle();
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return false;
         }
     }
@@ -299,7 +299,7 @@ final class Upload
     {
         try {
             return $query()->limit(1)->getWithCount()['count'] ?? 0;
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return null;
         }
     }
@@ -308,7 +308,7 @@ final class Upload
     {
         try {
             return $user->rpc('has_capability', ['capability' => $capability]) === true;
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return false;
         }
     }

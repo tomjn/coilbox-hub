@@ -2,9 +2,9 @@
 
 namespace Tests\Feature\Games;
 
+use App\Data\Values;
 use App\Domain\Games\Cached;
 use App\Domain\Games\CardArt;
-use App\Supabase\Local\Values;
 use App\Support\HubCache;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;

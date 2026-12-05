@@ -2,8 +2,8 @@
 
 namespace App\Domain\Games;
 
-use App\Supabase\Client;
-use App\Supabase\SupabaseException;
+use App\Data\Client;
+use App\Data\DataException;
 
 /**
  * The games listing's read, `lib/games/query.ts`. One query, no pagination,
@@ -46,11 +46,11 @@ final class Query
     }
 
     /** @return array{games: list<array>, error: string|null} */
-    public static function fetchGames(Client $supabase): array
+    public static function fetchGames(Client $client): array
     {
         try {
-            $rows = $supabase->from('game_browse')->select(self::GAME_SUMMARY_COLUMNS)->get();
-        } catch (SupabaseException $e) {
+            $rows = $client->from('game_browse')->select(self::GAME_SUMMARY_COLUMNS)->get();
+        } catch (DataException $e) {
             return ['games' => [], 'error' => $e->getMessage()];
         }
         usort($rows, self::compareGames(...));
@@ -66,9 +66,9 @@ final class Query
      *
      * @return array<string, list<string>>|null
      */
-    public static function fetchReleases(Client $supabase): ?array
+    public static function fetchReleases(Client $client): ?array
     {
-        $rows = ReadAll::rows(fn () => $supabase
+        $rows = ReadAll::rows(fn () => $client
             ->from('game_version')
             ->select('version,last_seen_at,game!inner(shortname)')
             ->order('last_seen_at', ascending: false)

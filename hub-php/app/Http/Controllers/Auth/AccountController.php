@@ -7,14 +7,12 @@ use App\Auth\HubAccounts;
 use App\Auth\HubSession;
 use App\Auth\HubSignIn;
 use App\Auth\QrCode;
+use App\Data\Client;
+use App\Data\DataException;
+use App\Data\ItemRules;
+use App\Data\Values;
 use App\Domain\Account\AccountRules;
 use App\Domain\Points\CommunityPoints;
-use App\Supabase\Client;
-use App\Supabase\Local\ItemRules;
-use App\Supabase\Local\ItemStore;
-use App\Supabase\Local\PictureStore;
-use App\Supabase\Local\Values;
-use App\Supabase\SupabaseException;
 use App\Support\HubCache;
 use App\Support\Nav;
 use Illuminate\Http\RedirectResponse;
@@ -90,7 +88,7 @@ class AccountController
         try {
             $rows = $client->from('profile')->update(['display_name' => $checked['name']])
                 ->eq('user_id', (string) HubSession::userId())->select('display_name')->get();
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             return redirect('/account')->with('rename', ['error' => AccountRules::renameErrorMessage($e->errorCode), 'typed' => $typed]);
         }
         if ($rows === []) {
@@ -113,21 +111,12 @@ class AccountController
         if (! AccountRules::confirmsDeletion($request->input('confirm'), $name)) {
             return redirect('/account')->with('delete', ['error' => "That is not your name. Type {$name} exactly to delete your account."]);
         }
-        // Asked first, so a deletion during the picture copy is refused rather than missed.
-        $picturesLocal = PictureStore::writeTarget() === PictureStore::MARIADB;
-        $itemsLocal = ItemStore::writeTarget() === ItemStore::MARIADB;
         HubAccounts::forget($userId);
-        // Always in MariaDB, whatever the store settings say.
         CommunityPoints::forget($userId);
-        if ($itemsLocal) {
-            ItemRules::forgetAccount($userId);
-        }
-        if ($picturesLocal) {
-            // `asset.uploaded_by` references `auth.users` on delete set null,
-            // and its update trigger moves `updated_at`. That foreign key
-            // cannot reach MariaDB.
-            DB::table('asset')->where('uploaded_by', $userId)->update(['uploaded_by' => null, 'updated_at' => Values::now()]);
-        }
+        ItemRules::forgetAccount($userId);
+        // `asset.uploaded_by` was a foreign key to the account, on delete set
+        // null, and its update trigger moved `updated_at`.
+        DB::table('asset')->where('uploaded_by', $userId)->update(['uploaded_by' => null, 'updated_at' => Values::now()]);
         HubCache::invalidate([HubCache::ITEMS]);
         HubSession::signOut();
 
@@ -320,7 +309,7 @@ class AccountController
     {
         try {
             $answer = $client->rpc('capability_access', ['capability' => $capability]);
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return 'none';
         }
 

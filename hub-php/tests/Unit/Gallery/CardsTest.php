@@ -2,8 +2,8 @@
 
 namespace Tests\Unit\Gallery;
 
+use App\Data\Data;
 use App\Domain\Gallery\Cards;
-use App\Supabase\Supabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -249,7 +249,7 @@ class CardsTest extends TestCase
             ['id' => 'c', ...self::EMPTY_PARTS, ...$this->blueprintParts()],
         ]);
 
-        $shapes = Cards::shapes(Supabase::anon(), [
+        $shapes = Cards::shapes(Data::anon(), [
             ['id' => 'a', 'kind' => 'challenge', 'mode' => 'conquest', 'game_key' => null],
             ['id' => 'b', 'kind' => 'challenge', 'mode' => 'warpath', 'game_key' => null],
             ['id' => 'c', 'kind' => 'blueprint', 'mode' => null, 'game_key' => null],
@@ -272,7 +272,7 @@ class CardsTest extends TestCase
     {
         $this->fakeShapes([]);
 
-        $shapes = Cards::shapes(Supabase::anon(), [
+        $shapes = Cards::shapes(Data::anon(), [
             ['id' => 'a', 'kind' => 'scenario', 'mode' => null, 'game_key' => null],
             ['id' => 'b', 'kind' => 'preset', 'mode' => null, 'game_key' => null],
         ]);
@@ -285,7 +285,7 @@ class CardsTest extends TestCase
     {
         $this->fakeShapes([]);
 
-        $shapes = Cards::shapes(Supabase::anon(), [['id' => 'a', 'kind' => 'challenge', 'mode' => 'conquest', 'game_key' => null]]);
+        $shapes = Cards::shapes(Data::anon(), [['id' => 'a', 'kind' => 'challenge', 'mode' => 'conquest', 'game_key' => null]]);
 
         $this->assertSame([], $shapes);
         $this->assertArrayNotHasKey('a', $shapes);
@@ -305,7 +305,7 @@ class CardsTest extends TestCase
             ],
         );
 
-        $shapes = Cards::shapes(Supabase::anon(), [
+        $shapes = Cards::shapes(Data::anon(), [
             ['id' => 'c', 'kind' => 'blueprint', 'mode' => null, 'game_key' => 'ba'],
             ['id' => 'f', 'kind' => 'blueprint', 'mode' => null, 'game_key' => 'ba'],
         ]);
@@ -321,7 +321,7 @@ class CardsTest extends TestCase
     {
         $this->fakeShapes([['id' => 'c', ...self::EMPTY_PARTS, ...$this->blueprintParts()]]);
 
-        $shapes = Cards::shapes(Supabase::anon(), [['id' => 'c', 'kind' => 'blueprint', 'mode' => null, 'game_key' => null]]);
+        $shapes = Cards::shapes(Data::anon(), [['id' => 'c', 'kind' => 'blueprint', 'mode' => null, 'game_key' => null]]);
 
         $this->assertSame([], $this->urls('/rest/v1/game_unit'));
         $this->assertSame([], $shapes['c']['roles']);
@@ -336,7 +336,7 @@ class CardsTest extends TestCase
             'disabled' => ['armmex'], 'clone_count' => 3,
         ]], 200)]);
 
-        $counts = Cards::counts(Supabase::anon(), [
+        $counts = Cards::counts(Data::anon(), [
             ['id' => 'a', 'kind' => 'mod-project'],
             ['id' => 'b', 'kind' => 'blueprint'],
             ['id' => 'c', 'kind' => 'preset'],
@@ -353,7 +353,7 @@ class CardsTest extends TestCase
     {
         Http::fake();
 
-        $counts = Cards::counts(Supabase::anon(), [['id' => 'a', 'kind' => 'blueprint'], ['id' => 'b', 'kind' => 'preset']]);
+        $counts = Cards::counts(Data::anon(), [['id' => 'a', 'kind' => 'blueprint'], ['id' => 'b', 'kind' => 'preset']]);
 
         Http::assertNothingSent();
         $this->assertSame([], $counts);
@@ -363,7 +363,7 @@ class CardsTest extends TestCase
     {
         Http::fake(['https://sb.test/rest/v1/item*' => Http::response([], 200)]);
 
-        $counts = Cards::counts(Supabase::anon(), [['id' => 'a', 'kind' => 'mod-project']]);
+        $counts = Cards::counts(Data::anon(), [['id' => 'a', 'kind' => 'mod-project']]);
 
         $this->assertSame([], $counts);
     }
@@ -372,7 +372,7 @@ class CardsTest extends TestCase
     {
         Http::fake(['https://sb.test/rest/v1/item*' => Http::response([], 200)]);
 
-        Cards::counts(Supabase::anon(), [['id' => 'a', 'kind' => 'mod-project']]);
+        Cards::counts(Data::anon(), [['id' => 'a', 'kind' => 'mod-project']]);
 
         $asked = $this->urls('/rest/v1/item');
         $this->assertCount(1, $asked);
@@ -386,7 +386,7 @@ class CardsTest extends TestCase
             'id' => 'a', 'overrides' => null, 'menus' => null, 'text' => null, 'disabled' => null, 'clone_count' => null,
         ]], 200)]);
 
-        $counts = Cards::counts(Supabase::anon(), [['id' => 'a', 'kind' => 'mod-project']]);
+        $counts = Cards::counts(Data::anon(), [['id' => 'a', 'kind' => 'mod-project']]);
 
         $this->assertSame(0, $counts['a']['clones']);
     }
@@ -405,7 +405,7 @@ class CardsTest extends TestCase
     {
         Http::fake();
 
-        $pictures = Cards::mapPictures(Supabase::anon(), [
+        $pictures = Cards::mapPictures(Data::anon(), [
             ['kind' => 'setup-pack', 'map_name' => 'Comet Catcher'],
             ['kind' => 'blueprint', 'map_name' => null],
             ['kind' => 'scenario', 'map_name' => null],
@@ -419,7 +419,7 @@ class CardsTest extends TestCase
     {
         Http::fake(['https://sb.test/rest/v1/asset*' => Http::response([$this->comet()], 200)]);
 
-        $pictures = Cards::mapPictures(Supabase::anon(), [['kind' => 'scenario', 'map_name' => 'Comet Catcher']]);
+        $pictures = Cards::mapPictures(Data::anon(), [['kind' => 'scenario', 'map_name' => 'Comet Catcher']]);
 
         $this->assertSame('static', $pictures['Comet Catcher']['from']);
     }
@@ -428,7 +428,7 @@ class CardsTest extends TestCase
     {
         Http::fake(['https://sb.test/rest/v1/asset*' => Http::response([], 200)]);
 
-        $pictures = Cards::mapPictures(Supabase::anon(), [['kind' => 'preset', 'map_name' => 'Unknown Map']]);
+        $pictures = Cards::mapPictures(Data::anon(), [['kind' => 'preset', 'map_name' => 'Unknown Map']]);
 
         $this->assertSame('placeholder', $pictures['Unknown Map']['from']);
     }
@@ -437,7 +437,7 @@ class CardsTest extends TestCase
     {
         Http::fake(['https://sb.test/rest/v1/asset*' => Http::response([$this->comet()], 200)]);
 
-        $pictures = Cards::mapPictures(Supabase::anon(), [
+        $pictures = Cards::mapPictures(Data::anon(), [
             ['kind' => 'scenario', 'map_name' => 'Comet Catcher'],
             ['kind' => 'preset', 'map_name' => 'Comet Catcher'],
         ]);
@@ -479,7 +479,7 @@ class CardsTest extends TestCase
             ['id' => 'b', 'edits' => ['disabled' => ['armmex']]],
         ], ['armsolar', 'armmex', 'armllt', 'armck', 'armpw', 'armham']);
 
-        $units = Cards::unitPictures(Supabase::anon(), [
+        $units = Cards::unitPictures(Data::anon(), [
             ['id' => 'a', 'kind' => 'mod-project', 'game_key' => 'ba'],
             ['id' => 'b', 'kind' => 'mod-project', 'game_key' => 'ba'],
             ['id' => 'c', 'kind' => 'preset', 'game_key' => 'ba'],
@@ -507,7 +507,7 @@ class CardsTest extends TestCase
         }
         $this->fakeUnits([['id' => 'a', 'edits' => ['overrides' => $overrides]]], ['unit29']);
 
-        $units = Cards::unitPictures(Supabase::anon(), [['id' => 'a', 'kind' => 'mod-project', 'game_key' => 'ba']]);
+        $units = Cards::unitPictures(Data::anon(), [['id' => 'a', 'kind' => 'mod-project', 'game_key' => 'ba']]);
 
         $this->assertCount(1, $units['a']);
         $this->assertStringContainsString('unit_name.eq."unit29"', urldecode(implode('', $this->urls('/rest/v1/asset'))));
@@ -524,7 +524,7 @@ class CardsTest extends TestCase
             ],
         ]], ['armpw', 'armham']);
 
-        $units = Cards::unitPictures(Supabase::anon(), [['id' => 'm', 'kind' => 'module', 'game_key' => 'ba']]);
+        $units = Cards::unitPictures(Data::anon(), [['id' => 'm', 'kind' => 'module', 'game_key' => 'ba']]);
 
         $this->assertCount(2, $units['m']);
         $this->assertStringContainsString('armpw', $units['m'][0]['url']);
@@ -535,7 +535,7 @@ class CardsTest extends TestCase
     {
         $this->fakeUnits([['id' => 'a', 'edits' => ['disabled' => ['armmex']]]], []);
 
-        $units = Cards::unitPictures(Supabase::anon(), [['id' => 'a', 'kind' => 'mod-project', 'game_key' => 'ba']]);
+        $units = Cards::unitPictures(Data::anon(), [['id' => 'a', 'kind' => 'mod-project', 'game_key' => 'ba']]);
 
         $this->assertSame([], $units);
         $this->assertSame('plate', Cards::artChoice(['kind' => 'mod-project', 'map_name' => null], null, null, $units['a'] ?? null));
@@ -545,7 +545,7 @@ class CardsTest extends TestCase
     {
         Http::fake();
 
-        $units = Cards::unitPictures(Supabase::anon(), [['id' => 'a', 'kind' => 'mod-project', 'game_key' => null]]);
+        $units = Cards::unitPictures(Data::anon(), [['id' => 'a', 'kind' => 'mod-project', 'game_key' => null]]);
 
         Http::assertNothingSent();
         $this->assertSame([], $units);
@@ -564,7 +564,7 @@ class CardsTest extends TestCase
     {
         Http::fake(['https://sb.test/rest/v1/item*' => Http::response(['message' => 'down'], 500)]);
 
-        $this->assertSame([], Cards::unitPictures(Supabase::anon(), [['id' => 'a', 'kind' => 'module', 'game_key' => 'ba']]));
+        $this->assertSame([], Cards::unitPictures(Data::anon(), [['id' => 'a', 'kind' => 'module', 'game_key' => 'ba']]));
     }
 
     // projectCountLine (no Next test, covered here for the PHP helper)

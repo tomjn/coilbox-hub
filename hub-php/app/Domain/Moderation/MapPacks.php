@@ -2,9 +2,9 @@
 
 namespace App\Domain\Moderation;
 
+use App\Data\Client;
+use App\Data\DataException;
 use App\Domain\Maps\Packs;
-use App\Supabase\Client;
-use App\Supabase\SupabaseException;
 
 /**
  * The map pack moderation pages' half of `lib/maps/packs.ts`
@@ -94,7 +94,7 @@ final class MapPacks
     {
         try {
             $rows = $admin->rpc('add_maps_to_pack', ['p_pack_id' => $id, 'p_names' => $names]);
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             // 23503 is the foreign key: the pack was deleted under the form.
             if ($e->errorCode === '23503') {
                 return ['ok' => false, 'message' => self::MESSAGES['notFound']];

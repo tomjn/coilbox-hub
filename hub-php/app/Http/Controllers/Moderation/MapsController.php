@@ -3,13 +3,13 @@
 namespace App\Http\Controllers\Moderation;
 
 use App\Auth\HubSession;
+use App\Data\Data;
+use App\Data\DataException;
 use App\Domain\Moderation\Access;
 use App\Domain\Moderation\GameDecisions;
 use App\Domain\Moderation\MapModeration;
 use App\Domain\Moderation\Queue;
 use App\Domain\Moderation\Waiting;
-use App\Supabase\Supabase;
-use App\Supabase\SupabaseException;
 use App\Support\HubCache;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -30,34 +30,34 @@ class MapsController extends ModerationController
 {
     public function index(Request $request): View|RedirectResponse
     {
-        $supabase = Access::moderatorClient();
-        if ($supabase === null) {
+        $client = Access::moderatorClient();
+        if ($client === null) {
             return Access::refuse('/moderation/maps');
         }
         $q = $request->query('q');
         $term = is_string($q) ? $q : '';
         try {
-            $featured = $supabase->from('map')->select('id,slug,map_name,display_name,featured_at')
+            $featured = $client->from('map')->select('id,slug,map_name,display_name,featured_at')
                 ->not('featured_at', 'is', 'null')->order('featured_at', ascending: false)->get();
-        } catch (SupabaseException) {
+        } catch (DataException) {
             $featured = [];
         }
 
         return view('moderation.maps', [
             'term' => $term,
-            'conflicts' => MapModeration::conflicts(Supabase::admin()),
-            'matches' => MapModeration::search($supabase, $term),
+            'conflicts' => MapModeration::conflicts(Data::admin()),
+            'matches' => MapModeration::search($client, $term),
             'featured' => $featured,
         ]);
     }
 
     public function show(string $slug): View|RedirectResponse
     {
-        $supabase = Access::moderatorClient();
-        if ($supabase === null) {
+        $client = Access::moderatorClient();
+        if ($client === null) {
             return Access::refuse('/moderation/maps/'.rawurlencode($slug));
         }
-        $map = MapModeration::moderatedMap($supabase, $slug);
+        $map = MapModeration::moderatedMap($client, $slug);
         if ($map === null) {
             abort(404);
         }
@@ -72,7 +72,7 @@ class MapsController extends ModerationController
         if (Access::moderatorClient() === null || ! Queue::isUuid($id)) {
             return $this->back('/moderation/maps')->with('mapsState', ['ok' => false, 'message' => 'The map was not forgotten. Reload the page and try again.']);
         }
-        $cleared = MapModeration::clearFacts(Supabase::admin(), $id);
+        $cleared = MapModeration::clearFacts(Data::admin(), $id);
         // A map whose facts are gone has no page and leaves the listing.
         HubCache::invalidate([HubCache::MAPS]);
         Waiting::forget();
@@ -92,7 +92,7 @@ class MapsController extends ModerationController
             return $this->back('/moderation/maps/'.rawurlencode($slug))->with('tagsState', ['ok' => false, 'message' => 'The tags were not saved. Reload the page and try again.']);
         }
         $tags = MapModeration::parseCuratedTags((string) $request->input('tags', ''));
-        $saved = MapModeration::setCuratedTags(Supabase::admin(), $id, $tags);
+        $saved = MapModeration::setCuratedTags(Data::admin(), $id, $tags);
         HubCache::invalidate([HubCache::map($slug), HubCache::MAPS]);
 
         return $this->back('/moderation/maps/'.rawurlencode($slug))->with('tagsState', match (true) {
@@ -123,9 +123,9 @@ class MapsController extends ModerationController
             return $answer('notAllowed');
         }
         try {
-            $rows = Supabase::admin()->from('map')->update(GameDecisions::who('featured', $featured, $userId))
+            $rows = Data::admin()->from('map')->update(GameDecisions::who('featured', $featured, $userId))
                 ->eq('id', $id)->select('id')->get();
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             Log::error("setMapFeatured: {$id} was not updated", ['error' => $e->getMessage()]);
 
             return $answer('notSaved');

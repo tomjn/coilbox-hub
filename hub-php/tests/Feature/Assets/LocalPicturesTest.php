@@ -2,12 +2,12 @@
 
 namespace Tests\Feature\Assets;
 
+use App\Data\Data;
+use App\Data\DataException;
+use App\Data\PictureStore;
+use App\Data\StagedObjects;
+use App\Data\Values;
 use App\Domain\Assets\SourceConflict;
-use App\Supabase\Local\PictureStore;
-use App\Supabase\Local\StagedObjects;
-use App\Supabase\Local\Values;
-use App\Supabase\Supabase;
-use App\Supabase\SupabaseException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
@@ -140,9 +140,9 @@ class LocalPicturesTest extends ModerationTestCase
         $this->asset();
 
         try {
-            Supabase::forToken('access', self::MODERATOR)->rpc('approve_assets', ['ids' => [self::ASSET]]);
+            Data::forToken('access', self::MODERATOR)->rpc('approve_assets', ['ids' => [self::ASSET]]);
             $this->fail('Expected a refusal');
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             $this->assertSame('42501', $e->errorCode);
         }
         $this->assertSame('pending', DB::table('asset')->value('moderation'));
@@ -163,19 +163,19 @@ class LocalPicturesTest extends ModerationTestCase
         $this->assertSame('units/BYAR/static.webp', DB::table('asset_withdrawal')->where('asset_id', self::ASSET)->value('path'));
 
         try {
-            Supabase::admin()->from('asset')->update(['path' => 'elsewhere.webp'])->eq('id', self::ASSET)->execute();
+            Data::admin()->from('asset')->update(['path' => 'elsewhere.webp'])->eq('id', self::ASSET)->execute();
             $this->fail('Expected the safety rejection to hold');
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             $this->assertSame('23514', $e->errorCode);
         }
-        $this->assertFalse(Supabase::forToken('access', self::MODERATOR)->rpc('return_asset', ['asset_id' => self::ASSET]));
+        $this->assertFalse(Data::forToken('access', self::MODERATOR)->rpc('return_asset', ['asset_id' => self::ASSET]));
     }
 
     public function test_returning_works_until_an_editorial_rejection_lets_go_of_its_staged_bytes(): void
     {
         $this->supabase();
         $this->asset(['moderation' => 'rejected', 'rejection_kind' => 'editorial']);
-        $moderator = Supabase::forToken('access', self::MODERATOR);
+        $moderator = Data::forToken('access', self::MODERATOR);
 
         $this->assertTrue($moderator->rpc('return_asset', ['asset_id' => self::ASSET]));
         $row = DB::table('asset')->find(self::ASSET);
@@ -197,7 +197,7 @@ class LocalPicturesTest extends ModerationTestCase
         DB::table('game_faction')->insert(['game_id' => $game, 'key' => 'arm', 'name' => 'Arm', 'logo_path' => 'factions/arm.webp', 'logo_hash' => 'h']);
         $this->asset(['unit_name' => null, 'faction_key' => 'arm', 'variant' => 'logo', 'moderation' => 'approved', 'approval_source' => 'moderator', 'tier' => 'static', 'path' => 'factions/arm.webp']);
 
-        $this->assertTrue(Supabase::forToken('access', self::MODERATOR)->rpc('reject_asset', ['asset_id' => self::ASSET, 'kind' => 'editorial']));
+        $this->assertTrue(Data::forToken('access', self::MODERATOR)->rpc('reject_asset', ['asset_id' => self::ASSET, 'kind' => 'editorial']));
 
         $this->assertNull(DB::table('game_faction')->value('logo_path'));
     }
@@ -208,14 +208,14 @@ class LocalPicturesTest extends ModerationTestCase
         $this->asset();
         $this->asset(['id' => 'aaaaaaaa-0000-4000-8000-000000000002', 'unit_name' => 'armmex', 'moderation' => 'approved', 'approval_source' => 'seed', 'world_height_min' => null]);
 
-        $this->assertSame([['unit_name' => 'armmex', 'bytes' => 40]], Supabase::anon()->from('asset')->select('unit_name,bytes')->get());
+        $this->assertSame([['unit_name' => 'armmex', 'bytes' => 40]], Data::anon()->from('asset')->select('unit_name,bytes')->get());
         try {
-            Supabase::anon()->from('asset_event')->select('id')->get();
+            Data::anon()->from('asset_event')->select('id')->get();
             $this->fail('Expected permission denied');
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             $this->assertSame('42501', $e->errorCode);
         }
-        $this->assertCount(2, Supabase::admin()->from('asset')->select('id')->get());
+        $this->assertCount(2, Data::admin()->from('asset')->select('id')->get());
     }
 
     public function test_the_trail_reads_events_with_their_picture(): void
@@ -224,7 +224,7 @@ class LocalPicturesTest extends ModerationTestCase
         $this->asset();
         DB::table('asset_event')->insert(['asset_id' => self::ASSET, 'action' => 'approved', 'actor' => self::MODERATOR, 'uploader' => self::UPLOADER, 'at' => '2026-11-02 10:00:00.5']);
 
-        $rows = Supabase::admin()->from('asset_event')->select('action,at,asset(id,unit_name)')->order('at', ascending: false)->get();
+        $rows = Data::admin()->from('asset_event')->select('action,at,asset(id,unit_name)')->order('at', ascending: false)->get();
 
         $this->assertSame([['action' => 'approved', 'at' => '2026-11-02T10:00:00.5+00:00', 'asset' => ['id' => self::ASSET, 'unit_name' => 'armsolar']]], $rows);
     }
@@ -235,11 +235,11 @@ class LocalPicturesTest extends ModerationTestCase
         $this->asset(['moderation' => 'approved', 'approval_source' => 'moderator']);
         $conflict = ['assetId' => self::ASSET, 'sourceArchive' => 'byar_1.3.sdz', 'heldSourceHash' => 'raw-abc', 'reportedSourceHash' => 'raw-def', 'reportedBy' => self::UPLOADER];
 
-        $this->assertTrue(SourceConflict::record(Supabase::admin(), $conflict));
-        $this->assertTrue(SourceConflict::record(Supabase::admin(), $conflict));
+        $this->assertTrue(SourceConflict::record(Data::admin(), $conflict));
+        $this->assertTrue(SourceConflict::record(Data::admin(), $conflict));
         $this->assertSame(1, DB::table('asset_source_conflict')->count());
 
-        $moderator = Supabase::forToken('access', self::MODERATOR);
+        $moderator = Data::forToken('access', self::MODERATOR);
         $listed = $moderator->rpc('approved_source_conflicts', ['p_limit' => 10]);
         $this->assertSame([self::ASSET, 'raw-def', 1], [$listed[0]['asset_id'], $listed[0]['reported_source_hash'], $listed[0]['total']]);
 
@@ -259,7 +259,7 @@ class LocalPicturesTest extends ModerationTestCase
         $this->stage($this->asset(['id' => 'aaaaaaaa-0000-4000-8000-000000000003', 'unit_name' => 'armwin', 'path' => 'units/held.webp'])['path'], 'held');
         $this->stage('units/orphan.webp', 'orphan!');
         $this->stage('games/BYAR/logo.webp', 'logo');
-        $admin = Supabase::admin();
+        $admin = Data::admin();
 
         $this->assertSame(15, $admin->rpc('staged_pictures_bucket_bytes'));
         $this->assertSame([
@@ -295,13 +295,13 @@ class LocalPicturesTest extends ModerationTestCase
         try {
             $this->stage('units/a.webp', 'two');
             $this->fail('Expected a 409');
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             $this->assertSame(409, $e->status);
         }
         StagedObjects::upload('units/a.webp', 'three', 'image/webp', true);
         $this->assertSame('three', StagedObjects::download('units/a.webp'));
         $this->assertNull(StagedObjects::download('../secret'));
-        $this->expectException(SupabaseException::class);
+        $this->expectException(DataException::class);
         StagedObjects::upload('units/../../escape', 'x', 'image/webp', true);
     }
 

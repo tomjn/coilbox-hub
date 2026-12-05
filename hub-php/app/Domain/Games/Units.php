@@ -2,11 +2,11 @@
 
 namespace App\Domain\Games;
 
+use App\Data\Client;
+use App\Data\DataException;
+use App\Data\Query;
 use App\Domain\Assets\Asset;
 use App\Domain\Assets\AssetResolver;
-use App\Supabase\Client;
-use App\Supabase\Query;
-use App\Supabase\SupabaseException;
 use Closure;
 
 /**
@@ -81,13 +81,13 @@ final class Units
      * @param  list<string>  $exclude
      * @return array{units: list<array<string, mixed>>, count: int, error: ?string}
      */
-    public static function loadUnitGrid(Client $supabase, string $shortname, array $filters, array $exclude = []): array
+    public static function loadUnitGrid(Client $client, string $shortname, array $filters, array $exclude = []): array
     {
         // A game with no sides lists unassigned units despite exclusions.
-        $excluding = $exclude !== [] && self::gameFactions($supabase, $shortname) !== [];
+        $excluding = $exclude !== [] && self::gameFactions($client, $shortname) !== [];
 
-        $listing = function () use ($supabase, $shortname, $filters, $exclude, $excluding): Query {
-            $query = $supabase->from('game_unit')
+        $listing = function () use ($client, $shortname, $filters, $exclude, $excluding): Query {
+            $query = $client->from('game_unit')
                 ->select('unit_name,full_name,faction_key,removed_at,game!inner(shortname)', count: 'exact')
                 ->eq('game.shortname', $shortname);
 
@@ -132,19 +132,19 @@ final class Units
      *
      * @return list<string>
      */
-    public static function unbuildableUnits(Client $supabase, string $shortname): array
+    public static function unbuildableUnits(Client $client, string $shortname): array
     {
         // Paged, because a truncated read would call every unit past the cap a
         // ghost and empty half the shelf.
-        $rows = ReadAll::rows(fn () => $supabase->from('game_unit')
+        $rows = ReadAll::rows(fn () => $client->from('game_unit')
             ->select('unit_name,build_options,game!inner(shortname)')
             ->eq('game.shortname', $shortname)
             ->is('removed_at', null)
             ->order('unit_name'));
 
         try {
-            $game = $supabase->from('game')->select('start_units')->eq('shortname', $shortname)->maybeSingle();
-        } catch (SupabaseException) {
+            $game = $client->from('game')->select('start_units')->eq('shortname', $shortname)->maybeSingle();
+        } catch (DataException) {
             return [];
         }
         if ($rows === null || $game === null) {
@@ -183,16 +183,16 @@ final class Units
      * Whether this game has ever retired a unit. True on a failed read, so a
      * toggle the reader may need stays where it is.
      */
-    public static function hasRetiredUnits(Client $supabase, string $shortname): bool
+    public static function hasRetiredUnits(Client $client, string $shortname): bool
     {
         try {
-            $held = $supabase->from('game_unit')
+            $held = $client->from('game_unit')
                 ->select('unit_name,game!inner(shortname)', count: 'exact')
                 ->eq('game.shortname', $shortname)
                 ->not('removed_at', 'is', null)
                 ->limit(1)
                 ->getWithCount();
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return true;
         }
 
@@ -207,9 +207,9 @@ final class Units
      *
      * @return list<string>
      */
-    public static function morphedAwayUnits(Client $supabase, string $shortname): array
+    public static function morphedAwayUnits(Client $client, string $shortname): array
     {
-        $rows = self::morphRows($supabase, $shortname);
+        $rows = self::morphRows($client, $shortname);
         if ($rows === null) {
             return [];
         }
@@ -246,7 +246,7 @@ final class Units
      * @param  list<array<string, mixed>>|null  $release
      * @return array{stages: list<array<string, mixed>>, stage_stats: list<array<string, mixed>>}
      */
-    public static function loadUnitStages(Client $supabase, string $shortname, string $unitName, ?string $version, ?array $units, ?array $release = null): array
+    public static function loadUnitStages(Client $client, string $shortname, string $unitName, ?string $version, ?array $units, ?array $release = null): array
     {
         $none = ['stages' => [], 'stage_stats' => []];
         $version = self::present($version) ? $version : null;
@@ -272,7 +272,7 @@ final class Units
 
         $names = array_map(fn (array $stage) => $stage['unit_name'], $group['stages']);
         try {
-            $query = $supabase->from('game_unit');
+            $query = $client->from('game_unit');
             if ($version !== null) {
                 $query->select(
                     'unit_name,full_name,build_options,stats,removed_at,game!inner(shortname),'
@@ -287,7 +287,7 @@ final class Units
                     ->in('unit_name', $names);
             }
             $held = $query->get();
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return $none;
         }
 
@@ -414,15 +414,15 @@ final class Units
      *
      * @return list<array{key: string, name: string}>
      */
-    public static function gameFactions(Client $supabase, string $shortname): array
+    public static function gameFactions(Client $client, string $shortname): array
     {
         try {
-            $rows = $supabase->from('game_faction')
+            $rows = $client->from('game_faction')
                 ->select('key,name,game!inner(shortname)')
                 ->eq('game.shortname', $shortname)
                 ->order('id')
                 ->get();
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return [];
         }
 
@@ -444,11 +444,11 @@ final class Units
      *
      * @return array<string, array{name: string, label: string}>|null
      */
-    public static function unitNameLabels(Client $supabase, string $shortname): ?array
+    public static function unitNameLabels(Client $client, string $shortname): ?array
     {
         // Paged, because a name this misses is a blueprint entry that quietly
         // loses its link.
-        $rows = ReadAll::rows(fn () => $supabase->from('game_unit')
+        $rows = ReadAll::rows(fn () => $client->from('game_unit')
             ->select('unit_name,full_name,game!inner(shortname)')
             ->eq('game.shortname', $shortname)
             ->order('unit_name'));
@@ -480,9 +480,9 @@ final class Units
      *
      * @return array<string, string>|null
      */
-    public static function unitRoles(Client $supabase, string $shortname): ?array
+    public static function unitRoles(Client $client, string $shortname): ?array
     {
-        $rows = ReadAll::rows(fn () => $supabase->from('game_unit')
+        $rows = ReadAll::rows(fn () => $client->from('game_unit')
             ->select(
                 'unit_name,build_options,'
                 .'builder:stats->builder,weapon:stats->weapons->0,'
@@ -516,9 +516,9 @@ final class Units
      *
      * @return list<array{unit_name: string, full_name: ?string, build_options: list<string>, morph_targets: mixed, removed: bool}>|null
      */
-    public static function unitCatalog(Client $supabase, string $shortname): ?array
+    public static function unitCatalog(Client $client, string $shortname): ?array
     {
-        $rows = ReadAll::rows(fn () => $supabase->from('game_unit')
+        $rows = ReadAll::rows(fn () => $client->from('game_unit')
             ->select('unit_name,full_name,build_options,morph_targets,removed_at,game!inner(shortname)')
             ->eq('game.shortname', $shortname)
             ->order('unit_name'));
@@ -543,9 +543,9 @@ final class Units
      *
      * @return list<array{unit_name: string, full_name: ?string, build_options: list<string>, morph_targets: mixed}>|null
      */
-    public static function releaseCatalog(Client $supabase, string $shortname, string $version): ?array
+    public static function releaseCatalog(Client $client, string $shortname, string $version): ?array
     {
-        $rows = ReadAll::rows(fn () => $supabase->from('game_unit')
+        $rows = ReadAll::rows(fn () => $client->from('game_unit')
             ->select('unit_name,game!inner(shortname),game_unit_revision!inner(full_name,build_options,morph_targets)')
             ->eq('game.shortname', $shortname)
             ->eq('game_unit_revision.version', $version)
@@ -618,7 +618,7 @@ final class Units
      * @param  list<string>  $versions
      * @return array<string, mixed>|null
      */
-    public static function loadUnitPage(Client $supabase, string $shortname, string $unitName, ?string $version, ?array $units, Closure $release, array $factions, array $versions): ?array
+    public static function loadUnitPage(Client $client, string $shortname, string $unitName, ?string $version, ?array $units, Closure $release, array $factions, array $versions): ?array
     {
         // The revision the reader asked for is narrowed by the server rather
         // than searched for in whatever the embed carried. It is filtered, not
@@ -629,7 +629,7 @@ final class Units
         $columns = 'id,unit_name,full_name,faction_key,build_options,stats,snippet,source_version,removed_at,'
             .'game!inner(shortname)';
         try {
-            $query = $supabase->from('game_unit');
+            $query = $client->from('game_unit');
             if ($asked !== null) {
                 $query->select($columns.',game_unit_revision(version,full_name,faction_key,build_options,stats)')
                     ->eq('game_unit_revision.version', $asked);
@@ -637,7 +637,7 @@ final class Units
                 $query->select($columns);
             }
             $row = $query->eq('game.shortname', $shortname)->eq('unit_name', $unitName)->maybeSingle();
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return null;
         }
         if ($row === null) {
@@ -670,7 +670,7 @@ final class Units
 
         $shown = $revision !== null ? $asked : null;
         $released = $shown !== null ? $release($shown) : null;
-        $staged = self::loadUnitStages($supabase, $shortname, $row['unit_name'], $shown, $units, $released);
+        $staged = self::loadUnitStages($client, $shortname, $row['unit_name'], $shown, $units, $released);
 
         return [
             'unit_name' => $row['unit_name'],
@@ -702,11 +702,11 @@ final class Units
      * @param  array<string, array<string, mixed>>|null  $held
      * @return array<string, array<string, mixed>>
      */
-    public static function unitBuildpics(Client $supabase, string $shortname, array $units, ?array $held = null): array
+    public static function unitBuildpics(Client $client, string $shortname, array $units, ?array $held = null): array
     {
         $identities = array_map(fn (array $unit) => AssetResolver::unit($shortname, $unit['unit_name']), $units);
 
-        $held ??= AssetResolver::fetchHeldAssets($supabase, $identities);
+        $held ??= AssetResolver::fetchHeldAssets($client, $identities);
         $pictures = [];
         foreach ($identities as $index => $identity) {
             $pictures[$units[$index]['unit_name']] = AssetResolver::resolveAsset($identity, $held, null);
@@ -726,14 +726,14 @@ final class Units
      * @param  array<string, array<string, mixed>>|null  $held  as {@see unitBuildpics()}
      * @return list<array{angle: string, asset: array<string, mixed>}>
      */
-    public static function unitRenders(Client $supabase, string $shortname, string $unitName, ?array $held = null): array
+    public static function unitRenders(Client $client, string $shortname, string $unitName, ?array $held = null): array
     {
         $angles = Asset::unitRenderAngles();
         $identities = array_map(
             fn (string $angle) => AssetResolver::unit($shortname, $unitName, Asset::unitRenderVariantPrefix().$angle),
             $angles,
         );
-        $held ??= AssetResolver::fetchHeldAssets($supabase, $identities);
+        $held ??= AssetResolver::fetchHeldAssets($client, $identities);
 
         $renders = [];
         foreach ($angles as $index => $angle) {
@@ -752,10 +752,10 @@ final class Units
      * @param  array<string, array<string, mixed>>|null  $held  as {@see unitBuildpics()}
      * @return array<string, mixed>
      */
-    public static function unitBuildpic(Client $supabase, string $shortname, string $unitName, ?array $held = null): array
+    public static function unitBuildpic(Client $client, string $shortname, string $unitName, ?array $held = null): array
     {
         $identity = AssetResolver::unit($shortname, $unitName);
-        $held ??= AssetResolver::fetchHeldAssets($supabase, [$identity]);
+        $held ??= AssetResolver::fetchHeldAssets($client, [$identity]);
 
         return AssetResolver::resolveAsset($identity, $held, null);
     }
@@ -771,10 +771,10 @@ final class Units
      *
      * @return array<string, mixed>|null
      */
-    public static function loadUnitComparison(Client $supabase, string $shortname, string $unitName, string $leftVersion, string $rightVersion): ?array
+    public static function loadUnitComparison(Client $client, string $shortname, string $unitName, string $leftVersion, string $rightVersion): ?array
     {
         try {
-            $row = $supabase->from('game_unit')
+            $row = $client->from('game_unit')
                 ->select(
                     'unit_name,'
                     .'game!inner(shortname),'
@@ -784,7 +784,7 @@ final class Units
                 ->eq('unit_name', $unitName)
                 ->order('version', ascending: false, foreignTable: 'game_unit_revision')
                 ->maybeSingle();
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return null;
         }
         if ($row === null) {
@@ -835,9 +835,9 @@ final class Units
      *
      * @return list<array{unit_name: string, morph_targets: mixed}>|null
      */
-    private static function morphRows(Client $supabase, string $shortname): ?array
+    private static function morphRows(Client $client, string $shortname): ?array
     {
-        $rows = ReadAll::rows(fn () => $supabase->from('game_unit')
+        $rows = ReadAll::rows(fn () => $client->from('game_unit')
             ->select('unit_name,morph_targets,game!inner(shortname)')
             ->eq('game.shortname', $shortname)
             // `is`, not `eq`: PostgREST refuses `removed_at=eq.null` (#255).
@@ -914,7 +914,7 @@ final class Units
             $held = $run()->getWithCount();
 
             return ['data' => $held['rows'], 'count' => $held['count'] ?? 0, 'error' => null];
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             if ($e->errorCode !== self::OFFSET_PAST_END) {
                 return ['data' => [], 'count' => 0, 'error' => $e->getMessage()];
             }
@@ -922,7 +922,7 @@ final class Units
 
         try {
             $total = $count()->getWithCount();
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             return ['data' => [], 'count' => 0, 'error' => $e->getMessage()];
         }
 

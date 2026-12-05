@@ -1,16 +1,6 @@
 <?php
 
 return [
-    // The Supabase project behind the hub. The publishable key is public: the
-    // hub hands it to the desktop app at /api/v1/auth. The service role key
-    // bypasses row level security and never leaves the server.
-    'supabase' => [
-        'url' => rtrim((string) env('SUPABASE_URL', ''), '/'),
-        'publishable_key' => (string) env('SUPABASE_PUBLISHABLE_KEY', ''),
-        'service_role_key' => (string) env('SUPABASE_SERVICE_ROLE_KEY', ''),
-        'timeout' => (int) env('SUPABASE_TIMEOUT', 10),
-    ],
-
     // Where promoted pictures are published (the coilbox-assets repository on
     // GitHub Pages). Always ends in exactly one slash.
     'asset_cdn_base' => rtrim((string) env('ASSET_CDN_BASE', 'https://tomjn.github.io/coilbox-assets/'), '/').'/',
@@ -36,28 +26,9 @@ return [
         'next_token_hash' => strtolower(trim((string) env('PROMOTION_NEXT_TOKEN_HASH', ''))),
     ],
 
-    // Which database holds the game catalogue. Leave unset in production, where
-    // `data_move` holds it. Set to
-    // `supabase` or `mariadb` to fix it, as the tests do.
-    'games_store' => env('HUB_GAMES_STORE'),
-
-    // The same for pictures and the staged picture bucket (#598).
-    'pictures_store' => env('HUB_PICTURES_STORE'),
-
-    // The same for maps, map authors and map packs (#599).
-    'maps_store' => env('HUB_MAPS_STORE'),
-
-    // The same for the hub mirrors, their archives and the catalogue (#600).
-    'mirrors_store' => env('HUB_MIRRORS_STORE'),
-
-    // The same for published items, reports, profiles and moderator
-    // capabilities (#601).
-    'items_store' => env('HUB_ITEMS_STORE'),
-
-    // The hub's own tokens for Coilbox, matching what Supabase gave it in
-    // supabase/config.toml: `jwt_expiry` for access tokens, and
-    // `refresh_token_reuse_interval` for how long a spent refresh token still
-    // works. Refresh tokens do not expire, but change on every use. A sign in
+    // The hub's own tokens for Coilbox, matching what Supabase Auth gave it:
+    // `jwt_expiry` for access tokens, and `refresh_token_reuse_interval` for
+    // how long a spent refresh token still works. Refresh tokens do not expire, but change on every use. A sign in
     // has as long as Supabase's PKCE flow state, 300 seconds in GoTrue's
     // `defaultFlowStateExpiryDuration`, to come back and swap its code.
     'tokens' => [

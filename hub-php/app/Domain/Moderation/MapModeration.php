@@ -2,8 +2,8 @@
 
 namespace App\Domain\Moderation;
 
-use App\Supabase\Client;
-use App\Supabase\SupabaseException;
+use App\Data\Client;
+use App\Data\DataException;
 
 /**
  * The two things a person does to one map by hand, `lib/maps/moderation.ts`
@@ -88,7 +88,7 @@ final class MapModeration
             $rows = $admin->from('map_source_conflict')
                 ->select('id, map_id, source_archive, held_source_hash, reported_source_hash, reported_by, at')
                 ->order('at', ascending: false)->limit($limit)->get();
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return [];
         }
         if ($rows === []) {
@@ -96,7 +96,7 @@ final class MapModeration
         }
         try {
             $maps = $admin->from('map')->select('id, map_name, slug')->in('id', array_values(array_unique(array_column($rows, 'map_id'))))->get();
-        } catch (SupabaseException) {
+        } catch (DataException) {
             $maps = [];
         }
 
@@ -111,7 +111,7 @@ final class MapModeration
     {
         try {
             return $admin->rpc('clear_map_facts', ['p_map_id' => $mapId]) === true;
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return false;
         }
     }
@@ -152,7 +152,7 @@ final class MapModeration
         try {
             // Only true when a map row took the tags, so a map that has gone is not reported as saved.
             return $admin->from('map')->update(['curated_tags' => $tags])->eq('id', $mapId)->select('id')->get() !== [];
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return false;
         }
     }
@@ -167,7 +167,7 @@ final class MapModeration
     {
         try {
             $map = $session->from('map')->select('id, map_name, slug, display_name, curated_tags, featured_at')->eq('slug', $slug)->maybeSingle();
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return null;
         }
         if ($map === null) {
@@ -175,7 +175,7 @@ final class MapModeration
         }
         try {
             $listing = $session->from('map_listing')->select('tags')->eq('slug', $slug)->maybeSingle();
-        } catch (SupabaseException) {
+        } catch (DataException) {
             $listing = null;
         }
         $curated = $map['curated_tags'] ?? [];
@@ -212,7 +212,7 @@ final class MapModeration
         try {
             $rows = $session->from('map')->select('map_name, slug')->ilike('map_name', self::containsPattern($wanted))
                 ->order('map_name')->limit(self::SEARCH_LIMIT)->get();
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return [];
         }
 

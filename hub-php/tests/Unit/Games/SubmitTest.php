@@ -2,9 +2,9 @@
 
 namespace Tests\Unit\Games;
 
+use App\Data\Data;
 use App\Domain\Games\Js;
 use App\Domain\Games\Submit;
-use App\Supabase\Supabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use stdClass;
@@ -114,7 +114,7 @@ class SubmitTest extends TestCase
             'base_game' => 'BAR',
             'links' => null,
         ]);
-        $written = Submit::submitGameFacts(Supabase::anon(), $built, self::USER);
+        $written = Submit::submitGameFacts(Data::anon(), $built, self::USER);
 
         $this->assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $built['units'][0]['facts_digest']);
         $this->assertTrue($written['ok']);
@@ -136,7 +136,7 @@ class SubmitTest extends TestCase
         config(['hub.supabase.url' => 'https://sb.test', 'hub.supabase.publishable_key' => 'pk']);
         Http::fake(['https://sb.test/*' => Http::response(['code' => 'XX000', 'message' => 'boom'], 500)]);
 
-        $written = Submit::submitGameFacts(Supabase::anon(), Submit::buildGameSubmission([
+        $written = Submit::submitGameFacts(Data::anon(), Submit::buildGameSubmission([
             'shortname' => 'BA', 'release' => '1.9.0', 'complete' => false, 'start_units' => null, 'factions' => null,
             'units' => [], 'display_name' => null, 'description' => null, 'base_game' => null, 'links' => null,
         ]), self::USER);

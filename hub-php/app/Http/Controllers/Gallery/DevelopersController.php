@@ -281,7 +281,6 @@ class DevelopersController extends Controller
                 ],
                 'mapBySlug' => [
                     ['status' => 503, 'body' => '{"error":"The map catalog could not be read just now."}', 'text' => $dbDown],
-                    ['status' => 503, 'body' => '{"error":"This deployment has not configured Supabase. Set SUPABASE_SERVICE_ROLE_KEY."}', 'text' => 'The hub is missing its database settings.'],
                 ],
                 'maps' => [
                     ['status' => 400, 'body' => '{"error":"Unknown query parameter: foo"}', 'text' => 'A parameter name the endpoint does not know.'],

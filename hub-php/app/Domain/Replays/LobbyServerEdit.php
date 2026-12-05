@@ -2,10 +2,10 @@
 
 namespace App\Domain\Replays;
 
+use App\Data\LocalException;
+use App\Data\StagedObjects;
 use App\Domain\Assets\ImageHeader;
 use App\Domain\Games\ImageUpload;
-use App\Supabase\Local\LocalException;
-use App\Supabase\Local\StagedObjects;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 

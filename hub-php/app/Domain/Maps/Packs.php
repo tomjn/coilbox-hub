@@ -2,8 +2,8 @@
 
 namespace App\Domain\Maps;
 
-use App\Supabase\Client;
-use App\Supabase\SupabaseException;
+use App\Data\Client;
+use App\Data\DataException;
 
 /**
  * Map packs, named bundles of maps a moderator puts together for coilbox's Map
@@ -22,7 +22,7 @@ final class Packs
      *
      * @return array{packs: list<array{id: string, title: string, blurb: string|null, featuredAt: string|null, maps: list<array{mapName: string, slug: string|null, displayName: string|null, archiveFilename: string|null, takenDown: bool}>}>, error: string|null}
      */
-    public static function fetch(Client $supabase, Client $licence, ?string $onlyId = null): array
+    public static function fetch(Client $client, Client $licence, ?string $onlyId = null): array
     {
         $rule = Lookup::listingRule($licence);
         if ($rule === null) {
@@ -30,12 +30,12 @@ final class Packs
         }
 
         try {
-            $packQuery = $supabase->from('map_pack')->select('id, title, blurb, featured_at');
+            $packQuery = $client->from('map_pack')->select('id, title, blurb, featured_at');
             if ($onlyId !== null) {
                 $packQuery->eq('id', $onlyId);
             }
             $packRows = $packQuery->get();
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             return ['packs' => [], 'error' => $e->getMessage()];
         }
 
@@ -43,7 +43,7 @@ final class Packs
         $total = null;
         try {
             while ($total === null || count($entryRows) < $total) {
-                $query = $supabase->from('map_pack_entry')->select('pack_id, map_name, slug, display_name, archive_filename', 'exact');
+                $query = $client->from('map_pack_entry')->select('pack_id, map_name, slug, display_name, archive_filename', 'exact');
                 if ($onlyId !== null) {
                     $query->eq('pack_id', $onlyId);
                 }
@@ -55,7 +55,7 @@ final class Packs
                 }
                 array_push($entryRows, ...$page['rows']);
             }
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             return ['packs' => [], 'error' => $e->getMessage()];
         }
 

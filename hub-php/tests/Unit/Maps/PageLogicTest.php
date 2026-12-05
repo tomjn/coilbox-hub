@@ -2,6 +2,7 @@
 
 namespace Tests\Unit\Maps;
 
+use App\Data\Data;
 use App\Domain\Assets\Asset;
 use App\Domain\Assets\AssetResolver;
 use App\Domain\Assets\Have as AssetHave;
@@ -10,7 +11,6 @@ use App\Domain\Maps\Labels;
 use App\Domain\Maps\Listing;
 use App\Domain\Maps\MapPage;
 use App\Domain\Maps\Report;
-use App\Supabase\Supabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -158,14 +158,14 @@ class PageLogicTest extends TestCase
         });
 
         $filters = Listing::parseFilters(['q' => 'comet "remake"', 'tag' => 'Water Map', 'size' => 'small', 'players' => '8', 'sort' => 'size']);
-        Listing::applyOrder(Listing::applyFilters(Supabase::anon()->from('map_browse')->select('slug'), $filters, 'beherith'), $filters['sort'])->get();
+        Listing::applyOrder(Listing::applyFilters(Data::anon()->from('map_browse')->select('slug'), $filters, 'beherith'), $filters['sort'])->get();
         $this->assertSame('select=slug&tags=cs.{"water map"}&tags=cs.{small}&author_keys=cs.{beherith}&start_positions=gte.8&search=wfts.comet "remake"&order=longer_edge_elmos.desc,map_name.asc', $sent[0]);
 
-        Listing::applyOrder(Supabase::anon()->from('map_browse')->select('slug'), 'name')->get();
+        Listing::applyOrder(Data::anon()->from('map_browse')->select('slug'), 'name')->get();
         $this->assertSame('select=slug&order=map_name.asc', $sent[1]);
 
         $uploaded = Listing::parseFilters(['featured' => '1', 'play' => ['1v1', 'team'], 'sort' => 'uploaded']);
-        Listing::applyOrder(Listing::applyFilters(Supabase::anon()->from('map_browse')->select('slug'), $uploaded, null), $uploaded['sort'])->get();
+        Listing::applyOrder(Listing::applyFilters(Data::anon()->from('map_browse')->select('slug'), $uploaded, null), $uploaded['sort'])->get();
         $this->assertSame('select=slug&featured_at=not.is.null&play_types=ov.{1v1,team}&uploaded_at=not.is.null&order=uploaded_at.desc,map_name.asc', $sent[2]);
     }
 
@@ -174,8 +174,8 @@ class PageLogicTest extends TestCase
         config(['hub.supabase.url' => 'https://sb.test', 'hub.supabase.publishable_key' => 'sb_publishable_x']);
         Http::fake(['sb.test/rest/v1/author_alias*' => Http::response([['to_key' => 'beherith-merged']])]);
 
-        $this->assertNull(Listing::resolveAuthorKey(Supabase::anon(), null));
-        $this->assertSame('beherith-merged', Listing::resolveAuthorKey(Supabase::anon(), '[BAR]Beherith'));
+        $this->assertNull(Listing::resolveAuthorKey(Data::anon(), null));
+        $this->assertSame('beherith-merged', Listing::resolveAuthorKey(Data::anon(), '[BAR]Beherith'));
         Http::assertSent(fn (Request $request) => str_contains($request->url(), '/author_alias?select=to_key&from_key=eq.beherith'));
         Http::assertNotSent(fn (Request $request) => str_contains($request->url(), '/rpc/'));
     }
@@ -185,8 +185,8 @@ class PageLogicTest extends TestCase
         config(['hub.supabase.url' => 'https://sb.test', 'hub.supabase.publishable_key' => 'sb_publishable_x']);
         Http::fake(['sb.test/rest/v1/author_alias*' => Http::response([])]);
 
-        $this->assertSame('beherith', Listing::resolveAuthorKey(Supabase::anon(), ' (BAR) Beherith! '));
-        $this->assertSame('', Listing::resolveAuthorKey(Supabase::anon(), '[BAR]'));
+        $this->assertSame('beherith', Listing::resolveAuthorKey(Data::anon(), ' (BAR) Beherith! '));
+        $this->assertSame('', Listing::resolveAuthorKey(Data::anon(), '[BAR]'));
     }
 
     private const HOST = ['name' => 'hakora', 'url_template' => 'http://hakora.xyz/files/springrts/maps/{filename}', 'enabled' => true];
@@ -277,7 +277,7 @@ class PageLogicTest extends TestCase
     {
         config(['hub.supabase.url' => 'https://sb.test', 'hub.supabase.publishable_key' => 'sb_publishable_x']);
         Http::fake(['sb.test/rest/v1/report*' => Http::sequence()->push(null, 201)->push(['message' => 'down'], 503)]);
-        $anon = Supabase::anon();
+        $anon = Data::anon();
 
         $this->assertSame(['ok' => false, 'message' => Report::MESSAGES['notSent']], Report::file($anon, null, '', 'other', 'x'));
         $this->assertSame(['ok' => false, 'message' => Report::MESSAGES['noKind']], Report::file($anon, null, 'm', 'boring', 'x'));

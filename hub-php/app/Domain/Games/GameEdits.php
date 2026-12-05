@@ -2,13 +2,13 @@
 
 namespace App\Domain\Games;
 
+use App\Data\Client;
+use App\Data\Data;
+use App\Data\DataException;
 use App\Domain\Assets\ImageHeader;
 use App\Domain\Assets\Staging;
 use App\Domain\Moderation\GameDecisions;
 use App\Domain\Points\CommunityPoints;
-use App\Supabase\Client;
-use App\Supabase\Supabase;
-use App\Supabase\SupabaseException;
 use App\Support\HubCache;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Log;
@@ -106,7 +106,7 @@ final class GameEdits
         $held = self::heldRow(fn () => $session->from('game_faction')->select('tagline,description')->eq('game_id', $game['id'])->eq('key', $key)->maybeSingle());
         try {
             $rows = $session->from('game_faction')->update($values)->eq('game_id', $game['id'])->eq('key', $key)->select('key')->get();
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             Log::error("editFactionText: {$shortname} {$key} was not updated", ['error' => $e->getMessage()]);
 
             return self::no($messages['notSaved']);
@@ -136,7 +136,7 @@ final class GameEdits
     {
         try {
             return $read();
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             report($e);
 
             return null;
@@ -172,7 +172,7 @@ final class GameEdits
         $note = mb_substr(trim($note), 0, self::OWNERSHIP_NOTE_MAX);
         try {
             $game = $session->from('game')->select('id')->eq('shortname', $shortname)->maybeSingle();
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return 'notSaved';
         }
         if ($game === null) {
@@ -184,7 +184,7 @@ final class GameEdits
                 'requested_by' => $userId,
                 'note' => $note !== '' ? $note : null,
             ])->execute();
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             return $e->errorCode === '23505' ? 'already' : 'notSaved';
         }
 
@@ -201,7 +201,7 @@ final class GameEdits
         try {
             return $session->from('game_ownership_request')->select('id')
                 ->eq('game_id', $gameId)->eq('requested_by', $userId)->eq('state', 'open')->limit(1)->get() !== [];
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return false;
         }
     }
@@ -265,7 +265,7 @@ final class GameEdits
 
         try {
             $held = $session->from('game_download_source')->select('id')->eq('game_id', $game['id'])->get();
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             Log::error("editDownloadSources: {$shortname} could not be read", ['error' => $e->getMessage()]);
 
             return self::no($messages['notSaved']);
@@ -285,7 +285,7 @@ final class GameEdits
             }
             try {
                 $session->from('game_download_source')->insert($rows)->execute();
-            } catch (SupabaseException $e) {
+            } catch (DataException $e) {
                 Log::error("editDownloadSources: {$shortname} was not saved", ['error' => $e->getMessage()]);
 
                 return self::no($messages['notSaved']);
@@ -296,7 +296,7 @@ final class GameEdits
         if ($replaced !== []) {
             try {
                 $session->from('game_download_source')->delete()->in('id', $replaced)->execute();
-            } catch (SupabaseException $e) {
+            } catch (DataException $e) {
                 Log::error("editDownloadSources: {$shortname} kept its old sources", ['error' => $e->getMessage()]);
 
                 return self::no($messages['notSaved']);
@@ -331,7 +331,7 @@ final class GameEdits
         try {
             $rows = $session->from('game_unit')->update(['snippet' => self::orNull($snippet)])
                 ->eq('game_id', $game['id'])->eq('unit_name', $unitName)->select('unit_name')->get();
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             Log::error("setSnippet: {$shortname}/{$unitName} was not updated", ['error' => $e->getMessage()]);
 
             return self::no($messages['notSaved']);
@@ -376,15 +376,10 @@ final class GameEdits
         }
         $path = 'games/'.$shortname.'/'.$kind.'.'.($header['mime'] === 'image/png' ? 'png' : 'webp');
 
-        $admin = self::admin();
-        if ($admin === null) {
-            Log::error("uploadGameImage: no secret key, so {$path} was not stored");
-
-            return self::no($messages['notSaved']);
-        }
+        $admin = Data::admin();
         try {
             Staging::putGameImage($admin, $path, $bytes, $header['mime']);
-        } catch (SupabaseException|ConnectionException $e) {
+        } catch (DataException|ConnectionException $e) {
             Log::error("uploadGameImage: the bucket refused {$path}", ['error' => $e->getMessage()]);
 
             return self::no($messages['notSaved']);
@@ -398,7 +393,7 @@ final class GameEdits
                 // Which store holds the staged copy, so promotion reads the bucket.
                 $kind.'_staged_tier' => 'bucket',
             ])->eq('id', $owned['id'])->execute();
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             Log::error("uploadGameImage: stored {$path} but the game row was not updated", ['error' => $e->getMessage()]);
 
             return self::no($messages['notSaved']);
@@ -431,16 +426,11 @@ final class GameEdits
         if ($owned === null) {
             return self::no($messages['notAllowed']);
         }
-        $admin = self::admin();
-        if ($admin === null) {
-            Log::error("removeGameImage: no secret key, so the {$kind} of {$shortname} was not removed");
-
-            return self::no($messages['notSaved']);
-        }
+        $admin = Data::admin();
         try {
             $admin->from('game')->update([$kind.'_path' => null, $kind.'_hash' => null, $kind.'_staged_tier' => null])
                 ->eq('id', $owned['id'])->execute();
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             Log::error("removeGameImage: the game row for {$shortname} would not clear its {$kind}", ['error' => $e->getMessage()]);
 
             return self::no($messages['notSaved']);
@@ -515,7 +505,7 @@ final class GameEdits
             : null;
         try {
             $rows = $session->from('game')->update($values)->eq('shortname', $shortname)->select('shortname')->get();
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             Log::error("{$action}: {$shortname} was not updated", ['error' => $e->getMessage()]);
 
             return self::no($messages['notSaved']);
@@ -529,16 +519,6 @@ final class GameEdits
         HubCache::invalidate([HubCache::GAMES]);
 
         return ['ok' => true, 'message' => $messages['saved']];
-    }
-
-    /** The secret key client, or null when this deployment has none. */
-    private static function admin(): ?Client
-    {
-        try {
-            return Supabase::admin();
-        } catch (SupabaseException) {
-            return null;
-        }
     }
 
     private static function orNull(string $value): ?string

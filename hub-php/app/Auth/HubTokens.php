@@ -2,8 +2,8 @@
 
 namespace App\Auth;
 
+use App\Data\Values;
 use App\Models\AuthUser;
-use App\Supabase\Local\Values;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;

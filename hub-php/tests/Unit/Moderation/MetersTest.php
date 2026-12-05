@@ -2,8 +2,8 @@
 
 namespace Tests\Unit\Moderation;
 
+use App\Data\Data;
 use App\Domain\Moderation\Meters;
-use App\Supabase\Supabase;
 use DateTimeImmutable;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -33,7 +33,7 @@ class MetersTest extends TestCase
             return Http::response($usage);
         });
 
-        return Meters::fetch(Supabase::admin(), new DateTimeImmutable('2026-08-14T12:00:00Z'));
+        return Meters::fetch(Data::admin(), new DateTimeImmutable('2026-08-14T12:00:00Z'));
     }
 
     private static function meter(array $report, string $name): array

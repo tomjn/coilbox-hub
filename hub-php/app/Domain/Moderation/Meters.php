@@ -2,18 +2,17 @@
 
 namespace App\Domain\Moderation;
 
+use App\Data\Client;
+use App\Data\DataException;
+use App\Data\StagedObjects;
 use App\Domain\Assets\Asset;
-use App\Supabase\Client;
-use App\Supabase\Local\PictureStore;
-use App\Supabase\Local\StagedObjects;
-use App\Supabase\SupabaseException;
 use RuntimeException;
 
 /**
  * What the hub is spending against the allowances that can end it,
  * `lib/assets/meters.ts` (issue #113).
  *
- * Neither the host nor Supabase tells an application what it has used, so
+ * The host does not tell an application what it has used, so
  * every meter says how its number was arrived at: `counted` from Postgres,
  * `estimated` from Postgres for something it only partly describes, or
  * `dashboard`, which has no number at all. A stale constant shown as if it
@@ -31,12 +30,6 @@ final class Meters
     public const PAGES_PUBLISHED_ALLOWANCE_BYTES = self::GIB;
 
     public const PAGES_BANDWIDTH_SOFT_ALLOWANCE_BYTES = 100 * self::GIB;
-
-    /** Supabase's free plan file storage, https://supabase.com/pricing. */
-    public const SUPABASE_STORAGE_ALLOWANCE_BYTES = self::GIB;
-
-    /** 5 GB cached and 5 GB uncached egress, shared across the organisation. */
-    public const SUPABASE_EGRESS_ALLOWANCE_BYTES = 10 * self::GIB;
 
     /** How full a counted meter is before the daily job fails. One fraction for all of them. */
     public const ALERT_FRACTION = 0.75;
@@ -81,14 +74,14 @@ final class Meters
     {
         try {
             $rows = $admin->rpc('asset_storage_usage');
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             throw new RuntimeException('Could not read what the stores hold: '.$e->getMessage(), 0, $e);
         }
         // Null is not zero. A broken query read as an empty store would report
         // full headroom at the moment nobody can check.
         try {
             $bucketBytes = (int) ($admin->rpc('staged_pictures_bucket_bytes') ?? 0);
-        } catch (SupabaseException) {
+        } catch (DataException) {
             $bucketBytes = null;
         }
         $rows = is_array($rows) ? $rows : [];
@@ -103,7 +96,7 @@ final class Meters
             'at' => self::iso($now),
             'durable' => self::durableClasses($rows),
             'meters' => [
-                ...(PictureStore::state() === PictureStore::MARIADB ? self::dropletMeters($bucketBytes) : self::supabaseMeters($bucketBytes)),
+                ...self::dropletMeters($bucketBytes),
                 [
                     'name' => 'Vercel fast data transfer, last '.self::VERCEL_WINDOW_DAYS.' days',
                     'basis' => 'dashboard',
@@ -137,40 +130,9 @@ final class Meters
     }
 
     /**
-     * The staging store's meters while staged pictures are in Supabase's bucket.
-     *
-     * @return list<array<string, mixed>>
-     */
-    private static function supabaseMeters(?int $bucketBytes): array
-    {
-        return [
-            [
-                'name' => 'Supabase Storage',
-                'basis' => 'counted',
-                'used' => $bucketBytes,
-                'allowance' => self::SUPABASE_STORAGE_ALLOWANCE_BYTES,
-                'note' => 'Every object in the staged-pictures bucket, summed by storage.get_size_by_bucket(). '
-                    .'Every upload counts here whatever its moderation state: a rejected picture (#348) is '
-                    .'still bytes in the bucket until somebody decides what happens to it.',
-            ],
-            [
-                'name' => 'Supabase egress this month',
-                'basis' => 'dashboard',
-                'used' => null,
-                'allowance' => self::SUPABASE_EGRESS_ALLOWANCE_BYTES,
-                'note' => '5 GB cached and 5 GB uncached, shared by the database, auth and storage across the '
-                    .'whole organisation and not just this project. /assets/staged/ reads a staged picture '
-                    .'out of the bucket every time a browser has no copy of it. Not exposed to the '
-                    .'application. Read it off the project dashboard.',
-            ],
-        ];
-    }
-
-    /**
-     * The staging store's meters once staged pictures are on the droplet's
-     * disk (#598). Supabase's 1 GB storage allowance no longer applies. What
-     * can run out is the disk, which the hub, its logs and MariaDB share, so
-     * the meter is the whole disk.
+     * The staging store's meters. Staged pictures are on the droplet's disk
+     * (#598). What can run out is the disk, which the hub, its logs and
+     * MariaDB share, so the meter is the whole disk.
      *
      * @return list<array<string, mixed>>
      */
@@ -190,15 +152,6 @@ final class Meters
                 'note' => 'Everything on the disk staged pictures are kept on, which the hub, its logs and MariaDB '
                     .'share. Staged pictures are '.($stagedBytes === null ? 'not measurable' : self::formatBytes($stagedBytes))
                     .' of it, every upload whatever its moderation state. A full disk stops uploads and can stop the hub.',
-            ],
-            [
-                'name' => 'Supabase egress this month',
-                'basis' => 'dashboard',
-                'used' => null,
-                'allowance' => self::SUPABASE_EGRESS_ALLOWANCE_BYTES,
-                'note' => '5 GB cached and 5 GB uncached, shared by the database, auth and storage across the '
-                    .'whole organisation and not just this project. Staged pictures are served from the droplet '
-                    .'now, so they no longer count here. Not exposed to the application. Read it off the project dashboard.',
             ],
         ];
     }

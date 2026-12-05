@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Assets;
 
+use App\Data\Data;
+use App\Data\DataException;
 use App\Domain\Assets\AssetHaveApi;
 use App\Domain\Assets\AssetPicturesApi;
 use App\Domain\Assets\AssetResolver;
@@ -16,8 +18,6 @@ use App\Domain\Assets\Staging;
 use App\Domain\Assets\Upload;
 use App\Domain\Assets\UploadIp;
 use App\Http\Controllers\Controller;
-use App\Supabase\Supabase;
-use App\Supabase\SupabaseException;
 use App\Support\Api;
 use App\Support\Bearer;
 use App\Support\HubCache;
@@ -36,8 +36,6 @@ class AssetApiController extends Controller
 {
     private const NO_STORE = 'no-store';
 
-    private const SERVICE_ROLE_ERROR = 'This deployment has not configured Supabase. Set SUPABASE_SERVICE_ROLE_KEY.';
-
     /**
      * Which of these identities the hub has a picture of, and where. No token:
      * it reads as `anon`, so only approved rows can answer. A failed lookup
@@ -54,7 +52,7 @@ class AssetApiController extends Controller
             return Api::error($parsed['error'], $parsed['status']);
         }
 
-        $held = AssetResolver::fetchHeldAssets(Supabase::anon(), $parsed['keys']);
+        $held = AssetResolver::fetchHeldAssets(Data::anon(), $parsed['keys']);
 
         return Api::json(AssetPicturesApi::body($parsed['keys'], $held), 200, self::NO_STORE);
     }
@@ -79,11 +77,7 @@ class AssetApiController extends Controller
             return Api::error($parsed['error'], $parsed['status']);
         }
 
-        try {
-            $admin = Supabase::admin();
-        } catch (SupabaseException) {
-            return Api::error(self::SERVICE_ROLE_ERROR, 503);
-        }
+        $admin = Data::admin();
 
         $hashes = Have::fetchSourceHashes($admin, array_map(fn (array $key) => $key['identity'], $parsed['keys']));
         if ($hashes === null) {
@@ -156,11 +150,7 @@ class AssetApiController extends Controller
         // The hub's own hash of the bytes. A declared one would let an uploader pick which picture to overwrite.
         $hash = hash('sha256', $bytes);
 
-        try {
-            $admin = Supabase::admin();
-        } catch (SupabaseException) {
-            return Api::error(self::SERVICE_ROLE_ERROR, 503);
-        }
+        $admin = Data::admin();
 
         $check = Upload::check($admin, $auth->userId, $declaration, $hash, fn () => Upload::mayReplaceAnyAsset($auth->client));
 
@@ -177,7 +167,7 @@ class AssetApiController extends Controller
             Staging::put($admin, $check['path'], $bytes, $declaration['mime']);
         } catch (StagedAssetExistsException) {
             // Kept as it is.
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             if ($e->errorCode === 'HUB_FROZEN') {
                 // The pictures area is frozen. Coilbox tries again later.
                 return Api::error($e->getMessage(), 503);

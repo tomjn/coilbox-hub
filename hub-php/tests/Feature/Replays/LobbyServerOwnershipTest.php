@@ -2,9 +2,9 @@
 
 namespace Tests\Feature\Replays;
 
+use App\Data\Data;
 use App\Domain\Moderation\Orphans;
 use App\Domain\Replays\LobbyServers;
-use App\Supabase\Supabase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -248,7 +248,7 @@ class LobbyServerOwnershipTest extends ModerationTestCase
         $this->as(self::RUNNER)->post(self::PAGE.'/image', ['kind' => 'logo', 'image' => UploadedFile::fake()->createWithContent('a.png', $png)])
             ->assertRedirect(self::PAGE.'/edit');
         $this->assertSame(['lobby-servers/'.$this->id.'/icon.png', hash('sha256', $png)], [$this->row()->icon_path, $this->row()->icon_hash]);
-        $this->assertSame([], Orphans::unclaimed(Supabase::admin()));
+        $this->assertSame([], Orphans::unclaimed(Data::admin()));
 
         $this->as(self::RUNNER)->post(self::PAGE.'/image/remove', ['kind' => 'logo'])->assertRedirect(self::PAGE.'/edit');
         $this->assertNull($this->row()->icon_path);

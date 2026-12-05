@@ -2,9 +2,9 @@
 
 namespace Tests\Unit\Profile;
 
+use App\Data\Data;
 use App\Domain\Gallery\GalleryQuery;
 use App\Domain\Profile\Contributions;
-use App\Supabase\Supabase;
 use App\Support\HubCache;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -112,7 +112,7 @@ class ContributionsTest extends TestCase
     {
         $this->fakeTables($tables);
 
-        return Contributions::load(Supabase::anon(), Supabase::admin(), self::ACCOUNT);
+        return Contributions::load(Data::anon(), Data::admin(), self::ACCOUNT);
     }
 
     /** @return list<Request> */
@@ -221,7 +221,7 @@ class ContributionsTest extends TestCase
 
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('licence gate');
-        Contributions::load(Supabase::anon(), Supabase::admin(), self::ACCOUNT);
+        Contributions::load(Data::anon(), Data::admin(), self::ACCOUNT);
     }
 
     public function test_recent_lists_are_newest_first_and_stop_at_their_limit(): void

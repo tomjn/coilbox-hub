@@ -2,9 +2,9 @@
 
 namespace App\Domain\Promotion;
 
+use App\Data\Client;
+use App\Data\StagedObjects;
 use App\Domain\Moderation\Promotion;
-use App\Supabase\Client;
-use App\Supabase\Local\StagedObjects;
 use DateTimeInterface;
 
 /**

@@ -3,10 +3,10 @@
 namespace App\Http\Controllers\Servers;
 
 use App\Auth\HubSession;
+use App\Data\Values;
 use App\Domain\Replays\LobbyServerOwnership;
 use App\Domain\Replays\LobbyServerPages;
 use App\Http\Controllers\Controller;
-use App\Supabase\Local\Values;
 use Illuminate\View\View;
 
 /** `/servers` and each lobby server's page (#808). */

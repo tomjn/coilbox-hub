@@ -2,8 +2,8 @@
 
 namespace App\Domain\Assets;
 
-use App\Supabase\Client;
-use App\Supabase\SupabaseException;
+use App\Data\Client;
+use App\Data\DataException;
 use App\Support\Site;
 
 /**
@@ -35,7 +35,7 @@ final class Bucket
      * approved row there has moved to the durable tier. Null otherwise, and null
      * too when the row exists but the object does not.
      *
-     * Throws {@see SupabaseException} on any other failure.
+     * Throws {@see DataException} on any other failure.
      *
      * @return array{bytes: string, mime: string}|array{promoted: string}|null
      */

@@ -2,10 +2,10 @@
 
 namespace Tests\Unit\Moderation;
 
+use App\Data\Data;
 use App\Domain\Moderation\AuthorMerge;
 use App\Domain\Moderation\MapModeration;
 use App\Domain\Moderation\MapPacks;
-use App\Supabase\Supabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -71,7 +71,7 @@ class MapsAndAuthorsTest extends TestCase
     {
         Http::fake(['*' => Http::response([])]);
 
-        MapModeration::search(Supabase::forToken('t'), 'comet_catcher 100%');
+        MapModeration::search(Data::forToken('t'), 'comet_catcher 100%');
 
         Http::assertSent(fn (Request $r) => str_contains(urldecode($r->url()), 'map_name=ilike.%comet\_catcher 100\%%'));
     }
@@ -80,7 +80,7 @@ class MapsAndAuthorsTest extends TestCase
     {
         Http::fake();
 
-        $this->assertSame([], MapModeration::search(Supabase::forToken('t'), '   '));
+        $this->assertSame([], MapModeration::search(Data::forToken('t'), '   '));
         Http::assertNothingSent();
     }
 
@@ -88,7 +88,7 @@ class MapsAndAuthorsTest extends TestCase
     {
         Http::fake(['*' => Http::response(json_encode('merged'))]);
 
-        $this->assertSame('merged', AuthorMerge::merge(Supabase::admin(), 'beherith', ['original from beherith', 'bherith'], ' Beherith ', '  '));
+        $this->assertSame('merged', AuthorMerge::merge(Data::admin(), 'beherith', ['original from beherith', 'bherith'], ' Beherith ', '  '));
         Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/rpc/merge_author_keys') && $r->data() === [
             'p_into' => 'beherith', 'p_keys' => ['original from beherith', 'bherith'], 'p_name' => 'Beherith', 'p_note' => null,
         ]);
@@ -97,7 +97,7 @@ class MapsAndAuthorsTest extends TestCase
     public function test_merge_answers_other_than_merged_and_chained_are_refusals(): void
     {
         Http::fakeSequence()->push(json_encode('chained'))->push(['message' => 'boom'], 400)->push(json_encode('something else'));
-        $admin = Supabase::admin();
+        $admin = Data::admin();
 
         $this->assertSame('chained', AuthorMerge::merge($admin, 'bherith', ['jools'], '', ''));
         $this->assertSame('refused', AuthorMerge::merge($admin, 'beherith', ['bherith'], '', ''));
@@ -108,7 +108,7 @@ class MapsAndAuthorsTest extends TestCase
     {
         Http::fake(['*' => Http::response('', 204)]);
 
-        $this->assertTrue(AuthorMerge::unmerge(Supabase::admin(), 'bherith'));
+        $this->assertTrue(AuthorMerge::unmerge(Data::admin(), 'bherith'));
     }
 
     public function test_ticked_keys_are_read_once_each_in_order_without_blanks(): void

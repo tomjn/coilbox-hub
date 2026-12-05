@@ -2,11 +2,11 @@
 
 namespace Tests\Feature\Maps;
 
+use App\Data\Data;
+use App\Data\DataException;
+use App\Data\MapStore;
 use App\Domain\Moderation\MapOwnership;
 use App\Domain\Profile\Contributions;
-use App\Supabase\Local\MapStore;
-use App\Supabase\Supabase;
-use App\Supabase\SupabaseException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
@@ -249,7 +249,7 @@ class LocalMapsTest extends ModerationTestCase
         $this->map(self::DUNE, 'Dune 1.0', 'dune');
         $this->credit(self::COMET, [['Beherith', 'beherith'], ['IceXuick', 'icexuick']]);
         $this->credit(self::DUNE, [['[teh]Beherith', 'teh beherith'], ['Beherith', 'beherith']]);
-        $admin = Supabase::admin();
+        $admin = Data::admin();
 
         $this->assertSame('refused', $admin->rpc('merge_author_keys', ['p_into' => ' ', 'p_keys' => ['x'], 'p_name' => null, 'p_note' => null]));
         $this->assertSame('merged', $admin->rpc('merge_author_keys', ['p_into' => 'beherith', 'p_keys' => ['teh beherith', 'beherith', ''], 'p_name' => null, 'p_note' => 'same person']));
@@ -257,14 +257,14 @@ class LocalMapsTest extends ModerationTestCase
         $this->assertSame('beherith', $admin->rpc('resolved_author_key', ['credit_key' => 'teh beherith']));
         $this->assertSame('teh beherith', $admin->rpc('author_key', ['credit' => '  {X} Teh   Beherith.']));
 
-        $counts = Supabase::anon()->from('author_map_count')->select('key, name, maps')->order('maps', false)->order('key')->get();
+        $counts = Data::anon()->from('author_map_count')->select('key, name, maps')->order('maps', false)->order('key')->get();
         $this->assertSame([['key' => 'beherith', 'name' => 'Beherith', 'maps' => 2], ['key' => 'icexuick', 'name' => 'IceXuick', 'maps' => 1]], $counts);
-        $spellings = Supabase::anon()->from('author_spelling')->select('raw, credits')->eq('key', 'beherith')->order('raw')->get();
+        $spellings = Data::anon()->from('author_spelling')->select('raw, credits')->eq('key', 'beherith')->order('raw')->get();
         $this->assertSame([['raw' => '[teh]Beherith', 'credits' => 1], ['raw' => 'Beherith', 'credits' => 2]], $spellings);
 
         $this->assertSame('merged', $admin->rpc('merge_author_keys', ['p_into' => 'beherith', 'p_keys' => [], 'p_name' => 'The Beherith', 'p_note' => null]));
-        $this->assertSame('The Beherith', Supabase::anon()->from('author_map_count')->select('name')->eq('key', 'beherith')->maybeSingle()['name']);
-        $this->assertSame([['key' => 'beherith']], Supabase::anon()->from('author_map_count')->select('key')->ilike('key', '*BEH*')->get());
+        $this->assertSame('The Beherith', Data::anon()->from('author_map_count')->select('name')->eq('key', 'beherith')->maybeSingle()['name']);
+        $this->assertSame([['key' => 'beherith']], Data::anon()->from('author_map_count')->select('key')->ilike('key', '*BEH*')->get());
         $this->assertSame([], $this->mapRequests());
     }
 
@@ -296,7 +296,7 @@ class LocalMapsTest extends ModerationTestCase
         DB::table('author_alias')->insert(['from_key' => 'beh', 'to_key' => 'beherith', 'set_at' => '2026-10-01 10:00:00.000000']);
         DB::table('author_owner')->insert(['key' => 'beherith', 'user_id' => self::USER, 'created_at' => '2026-10-01 10:00:00.000000']);
 
-        $profile = Contributions::load(Supabase::anon(), Supabase::admin(), self::USER);
+        $profile = Contributions::load(Data::anon(), Data::admin(), self::USER);
 
         $this->assertSame(3, $profile['maps']['count']);
         $this->assertSame(['comet', 'dune', 'both'], array_column($profile['maps']['recent'], 'slug'));
@@ -311,8 +311,8 @@ class LocalMapsTest extends ModerationTestCase
         $this->credit(self::COMET, [['Beh', 'beh']]);
         DB::table('author_alias')->insert(['from_key' => 'beh', 'to_key' => 'beherith', 'set_at' => '2026-10-01 10:00:00.000000']);
         DB::table('author_owner')->insert(['key' => 'beherith', 'user_id' => self::USER, 'created_at' => '2026-10-01 10:00:00.000000']);
-        $owner = Supabase::forToken('owner', self::USER);
-        $stranger = Supabase::forToken('stranger', self::STRANGER);
+        $owner = Data::forToken('owner', self::USER);
+        $stranger = Data::forToken('stranger', self::STRANGER);
 
         $this->assertTrue($owner->rpc('can_edit_map', ['p_map_id' => self::COMET]));
         $this->assertFalse($stranger->rpc('can_edit_map', ['p_map_id' => self::COMET]));
@@ -320,13 +320,13 @@ class LocalMapsTest extends ModerationTestCase
         try {
             $stranger->from('map_download_source')->insert([['map_id' => self::COMET, 'kind' => 'url', 'value' => 'https://x.test/c.sd7']])->execute();
             $this->fail('A stranger added a source.');
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             $this->assertSame('42501', $e->errorCode);
         }
         try {
             $owner->from('map_download_source')->insert([['map_id' => self::COMET, 'kind' => 'url', 'value' => 'https://x.test/c.sd7', 'asset' => 'a']])->execute();
             $this->fail('An asset on a url source was kept.');
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             $this->assertSame('23514', $e->errorCode);
         }
         // A stranger's delete touches nothing, as row level security does.
@@ -337,9 +337,9 @@ class LocalMapsTest extends ModerationTestCase
         // Anon may not read the owners or the conflicts at all.
         foreach (['author_owner', 'map_source_conflict'] as $table) {
             try {
-                Supabase::anon()->from($table)->select('*')->get();
+                Data::anon()->from($table)->select('*')->get();
                 $this->fail('Anon read '.$table);
-            } catch (SupabaseException $e) {
+            } catch (DataException $e) {
                 $this->assertSame('42501', $e->errorCode);
             }
         }
@@ -351,34 +351,34 @@ class LocalMapsTest extends ModerationTestCase
             'POST /rest/v1/rpc/current_author_name' => self::reply('Requester'),
         ], moderator: false);
         $this->map(self::COMET, 'Comet 1.0', 'comet');
-        $user = Supabase::forToken('tok', self::USER);
+        $user = Data::forToken('tok', self::USER);
 
         $user->from('map_ownership_request')->insert([['requested_by' => self::USER, 'note' => 'mine', 'map_id' => self::COMET]])->execute();
         $this->assertSame(['Requester', 'open'], [DB::table('map_ownership_request')->value('requested_by_name'), DB::table('map_ownership_request')->value('state')]);
         try {
             $user->from('map_ownership_request')->insert([['requested_by' => self::USER, 'map_id' => self::COMET]])->execute();
             $this->fail('Two open requests for one map.');
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             $this->assertSame('23505', $e->errorCode);
         }
         $user->from('map_ownership_request')->insert([['requested_by' => self::USER, 'author_key' => 'beherith']])->execute();
         try {
             $user->from('map_ownership_request')->insert([['requested_by' => self::USER, 'author_key' => 'x', 'map_id' => self::COMET]])->execute();
             $this->fail('A request naming a map and an author.');
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             $this->assertSame('23514', $e->errorCode);
         }
         $this->assertCount(2, $user->from('map_ownership_request')->select('id')->get());
 
         // The service role reads them and decides, and the embed of the map works.
-        $admin = Supabase::admin();
+        $admin = Data::admin();
         $request = $admin->from('map_ownership_request')->select('map_id,state,map(slug)')->not('map_id', 'is', 'null')->maybeSingle();
         $this->assertSame(['map_id' => self::COMET, 'state' => 'open', 'map' => ['slug' => 'comet']], $request);
         // Production grants the service role no update on `author_owner`, so an upsert there is refused as it is in Postgres. MapOwnership deletes and inserts instead.
         try {
             $admin->from('author_owner')->upsert([['key' => 'beherith', 'user_id' => self::USER]], 'key')->execute();
             $this->fail('An upsert without the update grant.');
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             $this->assertSame('42501', $e->errorCode);
         }
     }
@@ -390,12 +390,12 @@ class LocalMapsTest extends ModerationTestCase
         ]);
         $this->map(self::COMET, 'Comet 1.0', 'comet');
         $this->credit(self::COMET, [['Beh', 'beherith']]);
-        $mapper = Supabase::forToken('mapper', self::USER);
+        $mapper = Data::forToken('mapper', self::USER);
         $this->assertFalse($mapper->rpc('can_edit_map', ['p_map_id' => self::COMET]));
         DB::table('map_ownership_request')->insert(['requested_by' => self::USER, 'requested_by_name' => 'Mapper', 'author_key' => 'beherith', 'state' => 'open', 'created_at' => '2026-10-01 10:00:00.000000']);
         $id = (string) DB::table('map_ownership_request')->value('id');
 
-        $this->assertTrue(MapOwnership::decideRequest(Supabase::forToken('moderator', self::STRANGER), Supabase::admin(), self::STRANGER, $id, true));
+        $this->assertTrue(MapOwnership::decideRequest(Data::forToken('moderator', self::STRANGER), Data::admin(), self::STRANGER, $id, true));
 
         $this->assertSame([self::USER], DB::table('author_owner')->where('key', 'beherith')->pluck('user_id')->all());
         $this->assertSame('approved', DB::table('map_ownership_request')->value('state'));
@@ -409,7 +409,7 @@ class LocalMapsTest extends ModerationTestCase
         DB::table('map_ownership_request')->insert(['requested_by' => self::USER, 'requested_by_name' => 'Mapper', 'author_key' => 'beherith', 'state' => 'open', 'created_at' => '2026-10-01 10:00:00.000000']);
         $id = (string) DB::table('map_ownership_request')->value('id');
 
-        $this->assertTrue(MapOwnership::decideRequest(Supabase::forToken('moderator', self::STRANGER), Supabase::admin(), self::STRANGER, $id, true));
+        $this->assertTrue(MapOwnership::decideRequest(Data::forToken('moderator', self::STRANGER), Data::admin(), self::STRANGER, $id, true));
 
         $this->assertSame([self::USER], DB::table('author_owner')->where('key', 'beherith')->pluck('user_id')->all());
     }
@@ -424,13 +424,13 @@ class LocalMapsTest extends ModerationTestCase
         $pack = '00000000-0000-4000-8000-0000000000bb';
         DB::table('map_pack')->insert(['id' => $pack, 'title' => 'Classics', 'created_at' => '2026-10-01 10:00:00.000000']);
         DB::table('map_pack_map')->insert(['pack_id' => $pack, 'map_name' => 'Dune 1.0', 'position' => 0]);
-        $admin = Supabase::admin();
+        $admin = Data::admin();
 
         $added = $admin->rpc('add_maps_to_pack', ['p_pack_id' => $pack, 'p_names' => ['COMET_V1.SD7', ' ', 'dune 1.0', 'nothing']]);
         $this->assertSame([
             ['wanted' => 'COMET_V1.SD7', 'map_name' => 'Comet 1.0'], ['wanted' => 'dune 1.0', 'map_name' => 'Dune 1.0'], ['wanted' => 'nothing', 'map_name' => null],
         ], $added);
-        $entries = Supabase::anon()->from('map_pack_entry')->select('map_name, slug, position')->eq('pack_id', $pack)->order('position')->get();
+        $entries = Data::anon()->from('map_pack_entry')->select('map_name, slug, position')->eq('pack_id', $pack)->order('position')->get();
         $this->assertSame([['map_name' => 'Dune 1.0', 'slug' => 'dune', 'position' => 0], ['map_name' => 'Comet 1.0', 'slug' => 'comet', 'position' => 1]], $entries);
         $admin->from('map_pack_map')->delete()->eq('pack_id', $pack)->eq('map_name', 'Dune 1.0')->execute();
         $this->assertSame(['Comet 1.0'], DB::table('map_pack_map')->pluck('map_name')->all());
@@ -474,11 +474,11 @@ class LocalMapsTest extends ModerationTestCase
         $this->supabase(['GET /rest/v1/map?' => self::reply([['slug' => 'comet']])]);
 
         try {
-            Supabase::admin()->rpc('merge_author_keys', ['p_into' => 'a', 'p_keys' => ['b'], 'p_name' => null, 'p_note' => null]);
+            Data::admin()->rpc('merge_author_keys', ['p_into' => 'a', 'p_keys' => ['b'], 'p_name' => null, 'p_note' => null]);
             $this->fail('A merge during the copy.');
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             $this->assertSame([503, 'HUB_FROZEN'], [$e->status, $e->errorCode]);
         }
-        $this->assertSame([['slug' => 'comet']], Supabase::anon()->from('map')->select('slug')->get());
+        $this->assertSame([['slug' => 'comet']], Data::anon()->from('map')->select('slug')->get());
     }
 }

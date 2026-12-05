@@ -3,12 +3,12 @@
 namespace App\Http\Controllers\Moderation;
 
 use App\Auth\HubSession;
+use App\Data\DataException;
 use App\Domain\Moderation\Access;
 use App\Domain\Moderation\Meters;
 use App\Domain\Moderation\Waiting;
 use App\Domain\Points\CommunityPoints;
 use App\Domain\Replays\ReplayModeration;
-use App\Supabase\SupabaseException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -25,9 +25,9 @@ class ReplaysController extends ModerationController
      */
     public function remove(Request $request): RedirectResponse
     {
-        $supabase = Access::moderatorClient();
+        $client = Access::moderatorClient();
         $userId = HubSession::userId();
-        if ($supabase === null || $userId === null) {
+        if ($client === null || $userId === null) {
             return $this->back('/moderation');
         }
         $gameId = (string) $request->input('game_id', '');
@@ -40,7 +40,7 @@ class ReplaysController extends ModerationController
         }
 
         try {
-            $handled = $supabase->from('report')
+            $handled = $client->from('report')
                 ->update(['handled_at' => Meters::iso(new \DateTimeImmutable), 'handled_by' => $userId, 'outcome' => 'upheld'])
                 ->eq('replay_id', $gameId)->is('handled_at', null)->select('id,reporter_id')->get();
             foreach ($handled as $row) {
@@ -49,7 +49,7 @@ class ReplaysController extends ModerationController
                     CommunityPoints::award($row['reporter_id'], CommunityPoints::REPORT, $row['id']);
                 }
             }
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             report($e);
         }
 

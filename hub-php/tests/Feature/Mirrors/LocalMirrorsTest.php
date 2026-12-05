@@ -2,9 +2,9 @@
 
 namespace Tests\Feature\Mirrors;
 
+use App\Data\Data;
+use App\Data\DataException;
 use App\Domain\Mirrors\Catalogue;
-use App\Supabase\Supabase;
-use App\Supabase\SupabaseException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
@@ -170,7 +170,7 @@ class LocalMirrorsTest extends ModerationTestCase
         ]);
         $this->supabase();
 
-        $source = Supabase::admin()->rpc('catalogue_source');
+        $source = Data::admin()->rpc('catalogue_source');
         $body = Catalogue::encode($source, 1794787200, null);
 
         $this->assertSame(
@@ -182,7 +182,7 @@ class LocalMirrorsTest extends ModerationTestCase
             $body,
         );
         $this->assertSame(2, (int) DB::table('catalogue_state')->value('next_seq'));
-        $this->assertSame(2, Supabase::admin()->rpc('catalogue_source')['seq']);
+        $this->assertSame(2, Data::admin()->rpc('catalogue_source')['seq']);
     }
 
     public function test_the_catalogue_endpoint_signs_once_and_rebuilds_after_a_change(): void
@@ -369,15 +369,15 @@ class LocalMirrorsTest extends ModerationTestCase
         $this->supabase();
         $copy = ['kind' => 'url', 'value' => 'https://mirror.test/maps/Comet%20Catcher%201.8.sd7', 'sha256' => self::HELD, 'filename' => 'Comet Catcher 1.8.sd7'];
 
-        $this->assertSame([$copy], Supabase::anon()->rpc('map_mirror_sources', ['p_map_name' => 'Comet Catcher 1.8']));
-        $this->assertSame($copy, Supabase::admin()->rpc('map_facts', ['p_names' => ['Comet Catcher 1.8']])[0]['facts']['downloads'][0]);
-        $browse = Supabase::anon()->from('map_browse')->select('map_name,uploaded_at,mirror_urls')->get();
+        $this->assertSame([$copy], Data::anon()->rpc('map_mirror_sources', ['p_map_name' => 'Comet Catcher 1.8']));
+        $this->assertSame($copy, Data::admin()->rpc('map_facts', ['p_names' => ['Comet Catcher 1.8']])[0]['facts']['downloads'][0]);
+        $browse = Data::anon()->from('map_browse')->select('map_name,uploaded_at,mirror_urls')->get();
         $this->assertSame([['map_name' => 'Comet Catcher 1.8', 'uploaded_at' => '2026-11-18T10:00:00+00:00', 'mirror_urls' => [$copy['value']]]], $browse);
-        $game = Supabase::anon()->from('game_browse')->select('shortname,downloads')->get();
+        $game = Data::anon()->from('game_browse')->select('shortname,downloads')->get();
         $this->assertSame('https://mirror.test/games/bar-1.sdz', $game[0]['downloads'][0]['value']);
 
         DB::table('mirror')->update(['healthy' => false]);
-        $this->assertSame([], Supabase::anon()->rpc('map_mirror_sources', ['p_map_name' => 'Comet Catcher 1.8']));
+        $this->assertSame([], Data::anon()->rpc('map_mirror_sources', ['p_map_name' => 'Comet Catcher 1.8']));
         $this->assertSame([], $this->mirrorRequests());
     }
 
@@ -423,7 +423,7 @@ class LocalMirrorsTest extends ModerationTestCase
         $this->archive();
         $this->held();
         $this->supabase(moderator: false);
-        $session = Supabase::forToken('access', self::USER);
+        $session = Data::forToken('access', self::USER);
 
         $status = $session->rpc('map_mirror_status', ['p_map_id' => self::MAP]);
         $this->assertSame([[
@@ -432,7 +432,7 @@ class LocalMirrorsTest extends ModerationTestCase
             'filename' => 'Comet Catcher 1.8.sd7', 'listed_at' => '2026-11-18T10:00:00+00:00', 'created_at' => '2026-11-18T09:00:00+00:00',
             'removed_at' => null, 'removal_reason' => null,
         ]], $status);
-        $this->assertNull(Supabase::forToken('access', self::MODERATOR)->rpc('map_mirror_status', ['p_map_id' => self::MAP]));
+        $this->assertNull(Data::forToken('access', self::MODERATOR)->rpc('map_mirror_status', ['p_map_id' => self::MAP]));
     }
 
     public function test_the_mirror_tables_are_closed_to_browsers(): void
@@ -441,14 +441,14 @@ class LocalMirrorsTest extends ModerationTestCase
 
         foreach (['mirror', 'archive', 'catalogue_state'] as $table) {
             try {
-                Supabase::anon()->from($table)->select('*')->get();
+                Data::anon()->from($table)->select('*')->get();
                 $this->fail('anon read '.$table);
-            } catch (SupabaseException $e) {
+            } catch (DataException $e) {
                 $this->assertSame('42501', $e->errorCode);
             }
         }
-        $this->assertCount(1, Supabase::admin()->from('mirror')->select('id')->get());
-        $this->expectException(SupabaseException::class);
-        Supabase::admin()->from('archive')->select('id')->get();
+        $this->assertCount(1, Data::admin()->from('mirror')->select('id')->get());
+        $this->expectException(DataException::class);
+        Data::admin()->from('archive')->select('id')->get();
     }
 }

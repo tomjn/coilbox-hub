@@ -2,8 +2,8 @@
 
 namespace App\Domain\Assets;
 
-use App\Supabase\Client;
-use App\Supabase\SupabaseException;
+use App\Data\Client;
+use App\Data\DataException;
 
 /**
  * Identity keys and the batch have check, `lib/assets/have.ts` in the Next app.
@@ -129,16 +129,16 @@ final class Have
      * @param  list<array<string, string>>  $identities
      * @return array<string, string>|null
      */
-    public static function fetchSourceHashes(Client $supabase, array $identities): ?array
+    public static function fetchSourceHashes(Client $client, array $identities): ?array
     {
         $hashes = [];
         foreach (self::queryChunks($identities) as $chunk) {
             try {
-                $rows = $supabase->from('asset')
+                $rows = $client->from('asset')
                     ->select(self::HAVE_COLUMNS)
                     ->or(implode(',', array_map(self::identityFilter(...), $chunk)))
                     ->get();
-            } catch (SupabaseException) {
+            } catch (DataException) {
                 return null;
             }
             foreach ($rows as $row) {

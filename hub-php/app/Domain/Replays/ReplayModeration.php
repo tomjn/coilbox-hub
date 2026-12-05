@@ -2,10 +2,10 @@
 
 namespace App\Domain\Replays;
 
+use App\Data\Client;
+use App\Data\DataException;
+use App\Data\Values;
 use App\Domain\Maps\Js;
-use App\Supabase\Client;
-use App\Supabase\Local\Values;
-use App\Supabase\SupabaseException;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -37,9 +37,9 @@ final class ReplayModeration
      *
      * @return array{ok: bool, message: string}
      */
-    public static function report(?Client $supabase, ?string $reporterId, string $gameId, mixed $reason): array
+    public static function report(?Client $client, ?string $reporterId, string $gameId, mixed $reason): array
     {
-        if ($supabase === null || $reporterId === null) {
+        if ($client === null || $reporterId === null) {
             return ['ok' => false, 'message' => self::MESSAGES['signedOut']];
         }
         $reason = Js::trim(is_string($reason) ? $reason : '');
@@ -51,12 +51,12 @@ final class ReplayModeration
         }
 
         try {
-            $supabase->from('report')->insert([
+            $client->from('report')->insert([
                 'replay_id' => $gameId,
                 'reason' => Js::slice($reason, 1000),
                 'reporter_id' => $reporterId,
             ])->execute();
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return ['ok' => false, 'message' => self::MESSAGES['notSaved']];
         }
 

@@ -2,8 +2,8 @@
 
 namespace Tests\Unit\Games;
 
+use App\Data\Data;
 use App\Domain\Games\Page;
-use App\Supabase\Supabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -90,7 +90,7 @@ class PageTest extends TestCase
     {
         $this->fake($this->gameRow(), ['faction_count' => 2, 'unit_count' => 340, 'item_count' => 5]);
 
-        $page = Page::loadGamePage(Supabase::anon(), 'BA');
+        $page = Page::loadGamePage(Data::anon(), 'BA');
 
         $this->assertNotNull($page);
         $this->assertSame([['label' => 'Forum', 'url' => 'https://example.test']], $page['links']);
@@ -111,7 +111,7 @@ class PageTest extends TestCase
     {
         $this->fake($this->gameRow(), self::COUNTS);
 
-        Page::loadGamePage(Supabase::anon(), 'BA');
+        Page::loadGamePage(Data::anon(), 'BA');
 
         Http::assertSent(function (Request $request) {
             $url = urldecode($request->url());
@@ -129,14 +129,14 @@ class PageTest extends TestCase
     {
         $this->fake(null, null);
 
-        $this->assertNull(Page::loadGamePage(Supabase::anon(), 'XX'));
+        $this->assertNull(Page::loadGamePage(Data::anon(), 'XX'));
     }
 
     public function test_a_game_whose_counts_cannot_be_read_is_treated_as_absent_not_as_empty(): void
     {
         $this->fake($this->gameRow(), null);
 
-        $this->assertNull(Page::loadGamePage(Supabase::anon(), 'BA'));
+        $this->assertNull(Page::loadGamePage(Data::anon(), 'BA'));
     }
 
     public function test_a_failed_read_is_not_found(): void
@@ -144,21 +144,21 @@ class PageTest extends TestCase
         config(['hub.supabase.url' => 'https://sb.test', 'hub.supabase.publishable_key' => 'pk']);
         Http::fake(['*/rest/v1/*' => Http::response(['message' => 'boom'], 500)]);
 
-        $this->assertNull(Page::loadGamePage(Supabase::anon(), 'BA'));
+        $this->assertNull(Page::loadGamePage(Data::anon(), 'BA'));
     }
 
     public function test_no_release_reported_yet_means_no_claim_about_freshness(): void
     {
         $this->fake($this->gameRow(['game_version' => []]), self::COUNTS);
 
-        $this->assertNull(Page::loadGamePage(Supabase::anon(), 'BA')['release']);
+        $this->assertNull(Page::loadGamePage(Data::anon(), 'BA')['release']);
     }
 
     public function test_a_game_that_is_not_a_mutator_has_no_base_game_and_no_mutators(): void
     {
         $this->fake($this->gameRow(['base_game' => null]), self::COUNTS);
 
-        $page = Page::loadGamePage(Supabase::anon(), 'BA');
+        $page = Page::loadGamePage(Data::anon(), 'BA');
 
         $this->assertNull($page['base_game']);
         $this->assertNull($page['base']);
@@ -173,7 +173,7 @@ class PageTest extends TestCase
             ['shortname' => 'ba-arena', 'display_name' => 'Arena'],
         ]);
 
-        $page = Page::loadGamePage(Supabase::anon(), 'BA');
+        $page = Page::loadGamePage(Data::anon(), 'BA');
 
         $this->assertSame([
             ['shortname' => 'ba-arena', 'title' => 'Arena'],
@@ -190,7 +190,7 @@ class PageTest extends TestCase
             ['shortname' => 'BA', 'display_name' => 'Balanced Annihilation'],
         );
 
-        $page = Page::loadGamePage(Supabase::anon(), 'BA-Rush');
+        $page = Page::loadGamePage(Data::anon(), 'BA-Rush');
 
         $this->assertSame('BA', $page['base_game']);
         $this->assertSame(['shortname' => 'BA', 'title' => 'Balanced Annihilation'], $page['base']);
@@ -200,7 +200,7 @@ class PageTest extends TestCase
     {
         $this->fake($this->gameRow(['shortname' => 'BA-Rush', 'base_game' => 'Elsewhere']), self::COUNTS);
 
-        $page = Page::loadGamePage(Supabase::anon(), 'BA-Rush');
+        $page = Page::loadGamePage(Data::anon(), 'BA-Rush');
 
         $this->assertSame('Elsewhere', $page['base_game']);
         $this->assertNull($page['base']);

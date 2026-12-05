@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Maps;
 
+use App\Data\Data;
 use App\Domain\Downloads\Downloads;
 use App\Domain\Gallery\SearchParams;
 use App\Domain\Maps\Have;
@@ -16,9 +17,6 @@ use App\Domain\Maps\MapSubmit;
 use App\Domain\Maps\Packs;
 use App\Domain\Maps\Submit;
 use App\Http\Controllers\Controller;
-use App\Supabase\Client;
-use App\Supabase\Supabase;
-use App\Supabase\SupabaseException;
 use App\Support\Api;
 use App\Support\Bearer;
 use App\Support\HubCache;
@@ -37,8 +35,6 @@ use Illuminate\Support\Facades\Log;
  */
 class MapApiController extends Controller
 {
-    private const SERVICE_ROLE_ERROR = 'This deployment has not configured Supabase. Set SUPABASE_SERVICE_ROLE_KEY.';
-
     /**
      * Where a map's facts arrive. Fifty maps travel together and each gets its
      * own outcome inside a 200. The hub works out the slug, the digest and the
@@ -83,10 +79,7 @@ class MapApiController extends Controller
             return $this->answer($parsed['entries'], []);
         }
 
-        $admin = $this->admin();
-        if ($admin === null) {
-            return Api::error(self::SERVICE_ROLE_ERROR, 503);
-        }
+        $admin = Data::admin();
 
         $written = Submit::write($admin, $submissions, $auth->userId);
         if (! $written['ok']) {
@@ -137,10 +130,7 @@ class MapApiController extends Controller
             return Api::error($parsed['error'], $parsed['status']);
         }
 
-        $admin = $this->admin();
-        if ($admin === null) {
-            return Api::error(self::SERVICE_ROLE_ERROR, 503);
-        }
+        $admin = Data::admin();
         $held = Have::fetch($admin, array_column($parsed['keys'], 'mapName'));
         if ($held === null) {
             return Api::error('The map catalog could not be read just now.', 503);
@@ -163,10 +153,7 @@ class MapApiController extends Controller
             return Api::error($parsed['error'], $parsed['status']);
         }
 
-        $admin = $this->admin();
-        if ($admin === null) {
-            return Api::error(self::SERVICE_ROLE_ERROR, 503);
-        }
+        $admin = Data::admin();
         // Asked once per distinct name, answered for every position.
         $facts = Lookup::facts($admin, array_values(array_unique($parsed['names'])));
         if ($facts === null) {
@@ -183,10 +170,7 @@ class MapApiController extends Controller
      */
     public function bySlug(string $slug): JsonResponse
     {
-        $admin = $this->admin();
-        if ($admin === null) {
-            return Api::error(self::SERVICE_ROLE_ERROR, 503);
-        }
+        $admin = Data::admin();
         $found = Lookup::bySlug($admin, $slug);
         if ($found === null) {
             return Api::error('The map catalog could not be read just now.', 503);
@@ -255,10 +239,8 @@ class MapApiController extends Controller
     /** Every map pack, for coilbox's Map packs menu. A failed read is a 503, never an empty list. */
     public function packs(): JsonResponse
     {
-        $admin = $this->admin();
-        $result = $admin === null
-            ? ['packs' => [], 'error' => self::SERVICE_ROLE_ERROR]
-            : Packs::fetch(Supabase::anon(), $admin);
+        $admin = Data::admin();
+        $result = Packs::fetch(Data::anon(), $admin);
         if ($result['error'] !== null) {
             Log::error('GET /api/v1/map-packs: the packs could not be read', ['error' => $result['error']]);
 
@@ -271,15 +253,6 @@ class MapApiController extends Controller
     public function preflight()
     {
         return Api::preflight();
-    }
-
-    private function admin(): ?Client
-    {
-        try {
-            return Supabase::admin();
-        } catch (SupabaseException) {
-            return null;
-        }
     }
 
     /**

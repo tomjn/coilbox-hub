@@ -2,18 +2,18 @@
 
 namespace App\Domain\Profile;
 
-use App\Supabase\Client;
-use App\Supabase\SupabaseException;
+use App\Data\Client;
+use App\Data\DataException;
 
 /** An account's name as other people see it, from the Next app's `lib/author.ts`. */
 final class Author
 {
     /** The display name on the account's `profile` row, or null when it has none or the read fails. */
-    public static function displayName(Client $supabase, string $userId): ?string
+    public static function displayName(Client $client, string $userId): ?string
     {
         try {
-            $row = $supabase->from('profile')->select('display_name')->eq('user_id', $userId)->maybeSingle();
-        } catch (SupabaseException) {
+            $row = $client->from('profile')->select('display_name')->eq('user_id', $userId)->maybeSingle();
+        } catch (DataException) {
             return null;
         }
 
@@ -24,12 +24,12 @@ final class Author
      * The account with this display name, ignoring capitals as the unique
      * index on `lower(display_name)` does. Null when nobody has it or the read fails.
      */
-    public static function idForName(Client $supabase, string $name): ?string
+    public static function idForName(Client $client, string $name): ?string
     {
         $pattern = addcslashes($name, '\\%_');
         try {
-            $rows = $supabase->from('profile')->select('user_id,display_name')->ilike('display_name', $pattern)->limit(2)->get();
-        } catch (SupabaseException) {
+            $rows = $client->from('profile')->select('user_id,display_name')->ilike('display_name', $pattern)->limit(2)->get();
+        } catch (DataException) {
             return null;
         }
 

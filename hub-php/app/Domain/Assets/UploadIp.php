@@ -2,8 +2,8 @@
 
 namespace App\Domain\Assets;
 
-use App\Supabase\Client;
-use App\Supabase\SupabaseException;
+use App\Data\Client;
+use App\Data\DataException;
 use Illuminate\Http\Request;
 
 /**
@@ -48,7 +48,7 @@ final class UploadIp
             $admin->from('asset_upload_ip')->insert(['asset_id' => $assetId, 'ip' => $ip])->execute();
 
             return true;
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return false;
         }
     }

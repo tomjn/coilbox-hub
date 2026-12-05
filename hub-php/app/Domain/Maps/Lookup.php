@@ -2,8 +2,8 @@
 
 namespace App\Domain\Maps;
 
-use App\Supabase\Client;
-use App\Supabase\SupabaseException;
+use App\Data\Client;
+use App\Data\DataException;
 
 /**
  * The facts the hub holds and may publish for each map, `lib/maps/lookup.ts`.
@@ -26,14 +26,14 @@ final class Lookup
      * @param  list<string>  $mapNames
      * @return array<string, mixed>|null
      */
-    public static function facts(Client $supabase, array $mapNames): ?array
+    public static function facts(Client $client, array $mapNames): ?array
     {
         try {
-            $held = $supabase->rpc('map_facts', ['p_names' => $mapNames]);
-        } catch (SupabaseException) {
+            $held = $client->rpc('map_facts', ['p_names' => $mapNames]);
+        } catch (DataException) {
             return null;
         }
-        $licences = self::readLicences($supabase, $mapNames);
+        $licences = self::readLicences($client, $mapNames);
         if (! is_array($held) || $licences === null) {
             return null;
         }
@@ -58,11 +58,11 @@ final class Lookup
      *
      * @return array{map_name: string|null, map: array<string, mixed>|null}|null
      */
-    public static function bySlug(Client $supabase, string $slug): ?array
+    public static function bySlug(Client $client, string $slug): ?array
     {
         try {
-            $row = $supabase->from('map')->select('map_name')->eq('slug', $slug)->maybeSingle();
-        } catch (SupabaseException) {
+            $row = $client->from('map')->select('map_name')->eq('slug', $slug)->maybeSingle();
+        } catch (DataException) {
             return null;
         }
         if ($row === null) {
@@ -70,7 +70,7 @@ final class Lookup
         }
 
         $name = (string) $row['map_name'];
-        $facts = self::facts($supabase, [$name]);
+        $facts = self::facts($client, [$name]);
         if ($facts === null) {
             return null;
         }
@@ -109,9 +109,9 @@ final class Lookup
      * @param  list<string>  $mapNames
      * @return list<string>|null
      */
-    public static function publishedNames(Client $supabase, array $mapNames): ?array
+    public static function publishedNames(Client $client, array $mapNames): ?array
     {
-        $licences = self::readLicences($supabase, $mapNames);
+        $licences = self::readLicences($client, $mapNames);
         if ($licences === null) {
             return null;
         }
@@ -127,11 +127,11 @@ final class Lookup
      *
      * @return array{kind: string, names: list<string>}|null
      */
-    public static function listingRule(Client $supabase): ?array
+    public static function listingRule(Client $client): ?array
     {
         try {
-            $result = $supabase->from('asset_licence')->select('*', 'exact')->or('all_maps.is.true,map_name.not.is.null')->getWithCount();
-        } catch (SupabaseException) {
+            $result = $client->from('asset_licence')->select('*', 'exact')->or('all_maps.is.true,map_name.not.is.null')->getWithCount();
+        } catch (DataException) {
             return null;
         }
         if ($result['count'] !== null && count($result['rows']) < $result['count']) {
@@ -159,7 +159,7 @@ final class Lookup
     /**
      * Narrow a listing query on `map_name` to the maps with a page.
      *
-     * @template Q of \App\Supabase\Query
+     * @template Q of \App\Data\Query
      *
      * @param  Q  $query
      * @param  array{kind: string, names: list<string>}  $rule
@@ -182,15 +182,15 @@ final class Lookup
      * @param  list<string>  $mapNames
      * @return list<array<string, mixed>>|null
      */
-    private static function readLicences(Client $supabase, array $mapNames): ?array
+    private static function readLicences(Client $client, array $mapNames): ?array
     {
         $rows = [];
         try {
             foreach (array_chunk($mapNames, Have::NAMES_PER_QUERY) as $chunk) {
                 $filters = ['all_maps.is.true', ...array_map(Have::nameFilter(...), $chunk)];
-                array_push($rows, ...$supabase->from('asset_licence')->select('*')->or(implode(',', $filters))->get());
+                array_push($rows, ...$client->from('asset_licence')->select('*')->or(implode(',', $filters))->get());
             }
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return null;
         }
 

@@ -2,10 +2,10 @@
 
 namespace App\Domain\Assets;
 
+use App\Data\Client;
+use App\Data\Data;
+use App\Data\DataException;
 use App\Domain\Games\ReadAll;
-use App\Supabase\Client;
-use App\Supabase\Supabase;
-use App\Supabase\SupabaseException;
 use App\Support\HubCache;
 
 /**
@@ -122,7 +122,7 @@ final class AssetResolver
         // A failed read is not cached, so the next view tries again.
         try {
             return HubCache::remember('faction-logos:v1:'.sha1(json_encode(array_keys($wanted))), [HubCache::ASSETS, HubCache::GAMES], HubCache::HOURS, function () use ($wanted) {
-                $rows = Supabase::anon()->from('asset')
+                $rows = Data::anon()->from('asset')
                     ->select('game,faction_key,path')
                     ->in('game', array_values(array_unique(array_column($wanted, 'game'))))
                     ->in('faction_key', array_values(array_unique(array_column($wanted, 'key'))))
@@ -143,7 +143,7 @@ final class AssetResolver
 
                 return $urls;
             });
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return [];
         }
     }
@@ -239,7 +239,7 @@ final class AssetResolver
 
     /**
      * What the hub holds for these identities and their substitutes, ready for
-     * {@see resolveAsset()}. Pass `Supabase::anon()` or a session client.
+     * {@see resolveAsset()}. Pass `Data::anon()` or a session client.
      *
      * A chunk that errors is dropped rather than thrown, so a failed lookup
      * draws placeholders rather than taking a page down over a thumbnail.
@@ -247,29 +247,26 @@ final class AssetResolver
      * @param  list<array<string, string>>  $identities
      * @return array<string, array{tier: string, path: string, width: int, height: int, moderation: string, world_height_min: int|float|null, world_height_max: int|float|null}>
      */
-    public static function fetchHeldAssets(Client $supabase, array $identities): array
+    public static function fetchHeldAssets(Client $client, array $identities): array
     {
         $wanted = self::ladderIdentities($identities);
         $held = [];
 
         foreach (Have::queryChunks($wanted) as $chunk) {
             try {
-                $rows = $supabase->from('asset')
+                $rows = $client->from('asset')
                     ->select(self::SERVE_COLUMNS)
                     ->eq('moderation', 'approved')
                     ->or(implode(',', array_map(Have::identityFilter(...), $chunk)))
                     ->get();
-            } catch (SupabaseException) {
+            } catch (DataException) {
                 continue;
             }
 
             $held = array_merge($held, self::heldRows($rows));
         }
 
-        $admin = self::admin();
-        if ($admin === null) {
-            return $held;
-        }
+        $admin = Data::admin();
         foreach (Have::queryChunks($wanted) as $chunk) {
             try {
                 $pending = $admin->from('asset')
@@ -278,7 +275,7 @@ final class AssetResolver
                     ->is('bytes_missing_at', null)
                     ->or(implode(',', array_map(Have::identityFilter(...), $chunk)))
                     ->get();
-            } catch (SupabaseException) {
+            } catch (DataException) {
                 continue;
             }
             $held = self::withPending($held, $pending);
@@ -295,13 +292,13 @@ final class AssetResolver
      *
      * @return array<string, array<string, mixed>>|null
      */
-    public static function fetchGameUnitPictures(Client $supabase, string $game): ?array
+    public static function fetchGameUnitPictures(Client $client, string $game): ?array
     {
         $variants = [
             Asset::unitBuildpicVariant(),
             ...array_map(fn (string $angle) => Asset::unitRenderVariantPrefix().$angle, Asset::unitRenderAngles()),
         ];
-        $rows = ReadAll::rows(fn () => $supabase->from('asset')
+        $rows = ReadAll::rows(fn () => $client->from('asset')
             ->select(self::SERVE_COLUMNS)
             ->eq('moderation', 'approved')
             ->eq('game', $game)
@@ -315,8 +312,8 @@ final class AssetResolver
         }
         $held = self::heldRows($rows);
 
-        $admin = self::admin();
-        $pending = $admin === null ? null : ReadAll::rows(fn () => $admin->from('asset')
+        $admin = Data::admin();
+        $pending = ReadAll::rows(fn () => $admin->from('asset')
             ->select(self::PENDING_COLUMNS)
             ->eq('moderation', 'pending')
             ->eq('game', $game)
@@ -438,16 +435,6 @@ final class AssetResolver
         }
 
         return $held;
-    }
-
-    /** The secret key client, or null where it is not set, which only costs the pending hint. */
-    private static function admin(): ?Client
-    {
-        try {
-            return Supabase::admin();
-        } catch (SupabaseException) {
-            return null;
-        }
     }
 
     /** The vocabulary's angles in portrait order. A stable sort, so a new angle lands last. @return list<string> */

@@ -2,8 +2,8 @@
 
 namespace Tests\Unit\Games;
 
+use App\Data\Data;
 use App\Domain\Games\Offers;
-use App\Supabase\Supabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -27,7 +27,7 @@ class OffersTest extends TestCase
             ['id' => 4, 'kind' => 'github', 'value' => 'a/b', 'asset' => 'b', 'filename' => 'b.sdz', 'created_at' => '2026-01-02T00:00:00Z', 'game' => null],
         ])]);
 
-        $offers = Offers::fetchDownloadOffers(Supabase::admin());
+        $offers = Offers::fetchDownloadOffers(Data::admin());
 
         $this->assertSame([
             ['id' => 3, 'shortname' => 'BA', 'kind' => 'rapid', 'value' => 'ba:stable', 'asset' => null, 'filename' => null, 'created_at' => '2026-01-01T00:00:00Z'],
@@ -47,7 +47,7 @@ class OffersTest extends TestCase
     {
         Http::fake(['*/rest/v1/game_download_offer*' => Http::response([])]);
 
-        $this->assertSame([], Offers::fetchDownloadOffers(Supabase::admin(), 'g-1'));
+        $this->assertSame([], Offers::fetchDownloadOffers(Data::admin(), 'g-1'));
         Http::assertSent(fn (Request $request) => str_contains(urldecode($request->url()), 'game_id=eq.g-1'));
     }
 
@@ -55,6 +55,6 @@ class OffersTest extends TestCase
     {
         Http::fake(['*/rest/v1/game_download_offer*' => Http::response(['message' => 'boom'], 500)]);
 
-        $this->assertSame([], Offers::fetchDownloadOffers(Supabase::admin()));
+        $this->assertSame([], Offers::fetchDownloadOffers(Data::admin()));
     }
 }

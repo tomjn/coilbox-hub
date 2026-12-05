@@ -2,8 +2,8 @@
 
 namespace App\Domain\Mirrors;
 
-use App\Supabase\Supabase;
-use App\Supabase\SupabaseException;
+use App\Data\Data;
+use App\Data\DataException;
 
 /**
  * An anonymous report that a downloaded archive does not hold what the hub
@@ -76,12 +76,12 @@ final class Mismatch
         }
 
         try {
-            $result = Supabase::admin()->rpc('report_archive_mismatch', [
+            $result = Data::admin()->rpc('report_archive_mismatch', [
                 'p_sha256' => $report['sha256'],
                 'p_found' => (object) $report['found'],
                 'p_ip' => $ip,
             ]);
-        } catch (SupabaseException) {
+        } catch (DataException) {
             $result = null;
         }
 

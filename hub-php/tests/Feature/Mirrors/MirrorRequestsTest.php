@@ -2,11 +2,11 @@
 
 namespace Tests\Feature\Mirrors;
 
+use App\Data\Data;
 use App\Domain\Mirrors\B64;
 use App\Domain\Mirrors\Identity;
 use App\Domain\Mirrors\MirrorRequests;
 use App\Domain\Mirrors\Signing;
-use App\Supabase\Supabase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
@@ -136,7 +136,7 @@ class MirrorRequestsTest extends ModerationTestCase
         $this->fake();
         $this->submit();
         $this->fake(routes: ['POST /rpc/moderation_add_mirror' => self::reply('added')]);
-        MirrorRequests::approve(Supabase::forToken('access'), self::MODERATOR, $this->key, self::identity());
+        MirrorRequests::approve(Data::forToken('access'), self::MODERATOR, $this->key, self::identity());
 
         $result = $this->submit(['name' => 'Again']);
 
@@ -164,7 +164,7 @@ class MirrorRequestsTest extends ModerationTestCase
         $this->submit();
         $this->fake(identityStatus: 500);
 
-        $result = MirrorRequests::approve(Supabase::forToken('access'), self::MODERATOR, $this->key, self::identity());
+        $result = MirrorRequests::approve(Data::forToken('access'), self::MODERATOR, $this->key, self::identity());
 
         $this->assertFalse($result['ok']);
         $this->assertSame(1, DB::table('mirror_request')->count());
@@ -177,14 +177,14 @@ class MirrorRequestsTest extends ModerationTestCase
         $this->submit();
         $this->fake(routes: ['POST /rpc/moderation_add_mirror' => self::reply('added')]);
 
-        $result = MirrorRequests::approve(Supabase::forToken('access'), self::MODERATOR, $this->key, self::identity());
+        $result = MirrorRequests::approve(Data::forToken('access'), self::MODERATOR, $this->key, self::identity());
 
         $this->assertTrue($result['ok'], $result['message']);
         $row = DB::table('mirror_request')->first();
         $this->assertSame(['approved', self::MODERATOR, null], [$row->state, $row->decided_by, $row->rejection_reason]);
         $this->assertNotNull($row->decided_at);
         $this->assertSame([], MirrorRequests::pending());
-        $this->assertFalse(MirrorRequests::approve(Supabase::forToken('access'), self::MODERATOR, $this->key, self::identity())['ok']);
+        $this->assertFalse(MirrorRequests::approve(Data::forToken('access'), self::MODERATOR, $this->key, self::identity())['ok']);
         $add = collect($this->sent)->first(fn (Request $r) => str_contains($r->url(), 'moderation_add_mirror'));
         $this->assertSame(['p_id' => 'my-mirror', 'p_name' => 'My Mirror', 'p_base_url' => self::URL, 'p_public_key' => $this->key], $add->data());
     }
@@ -195,7 +195,7 @@ class MirrorRequestsTest extends ModerationTestCase
         $this->submit();
         $this->fake(routes: ['POST /rpc/moderation_add_mirror' => self::reply('id_taken')]);
 
-        $result = MirrorRequests::approve(Supabase::forToken('access'), self::MODERATOR, $this->key, self::identity());
+        $result = MirrorRequests::approve(Data::forToken('access'), self::MODERATOR, $this->key, self::identity());
 
         $this->assertSame(['ok' => false, 'message' => 'Another mirror already has that ID.'], $result);
         $this->assertSame('waiting', DB::table('mirror_request')->value('state'));
@@ -267,7 +267,7 @@ class MirrorRequestsTest extends ModerationTestCase
         MirrorRequests::reject(self::MODERATOR, $this->key, 'No.');
         $this->fake(routes: ['POST /rpc/moderation_add_mirror' => self::reply('added')]);
 
-        $result = MirrorRequests::approve(Supabase::forToken('access'), self::MODERATOR, $this->key, self::identity());
+        $result = MirrorRequests::approve(Data::forToken('access'), self::MODERATOR, $this->key, self::identity());
 
         $this->assertFalse($result['ok']);
         $this->assertSame('rejected', DB::table('mirror_request')->value('state'));

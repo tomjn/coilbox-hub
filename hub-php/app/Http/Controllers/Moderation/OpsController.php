@@ -2,12 +2,12 @@
 
 namespace App\Http\Controllers\Moderation;
 
+use App\Data\Data;
 use App\Domain\Moderation\Access;
 use App\Domain\Moderation\Meters;
 use App\Domain\Moderation\Orphans;
 use App\Domain\Moderation\Promotion;
 use App\Domain\Usage\Usage;
-use App\Supabase\Supabase;
 use DateTimeImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
@@ -24,7 +24,7 @@ class OpsController extends ModerationController
         if (Access::moderatorClient() === null) {
             return Access::refuse('/ops');
         }
-        $admin = Supabase::admin();
+        $admin = Data::admin();
         $now = new DateTimeImmutable;
         $report = Meters::fetch($admin, $now);
         $unclaimed = Orphans::unclaimed($admin, Orphans::CLEANUP_BATCH);

@@ -3,9 +3,9 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Auth\HubSession;
+use App\Data\DataException;
 use App\Domain\Mirrors\Removal;
 use App\Http\Controllers\Controller;
-use App\Supabase\SupabaseException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -26,7 +26,7 @@ class UploadsController extends Controller
         try {
             $archives = $client->rpc('my_archives');
             $error = ! is_array($archives);
-        } catch (SupabaseException) {
+        } catch (DataException) {
             $archives = null;
             $error = true;
         }

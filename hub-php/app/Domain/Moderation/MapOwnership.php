@@ -2,8 +2,8 @@
 
 namespace App\Domain\Moderation;
 
-use App\Supabase\Client;
-use App\Supabase\SupabaseException;
+use App\Data\Client;
+use App\Data\DataException;
 use App\Support\HubCache;
 use Illuminate\Support\Facades\Log;
 
@@ -37,7 +37,7 @@ final class MapOwnership
                 'decided_by' => $userId,
                 'decided_at' => Meters::iso(new \DateTimeImmutable),
             ])->eq('id', (int) $id)->execute();
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return true;
         }
         if (! $approve) {
@@ -55,7 +55,7 @@ final class MapOwnership
                 // The author's maps are not known here, and every page credited to them caches who owns them.
                 HubCache::invalidate([HubCache::MAPS]);
             }
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             Log::error("decideMapOwnership: request {$id} was approved but ownership did not move", ['error' => $e->getMessage()]);
 
             return false;

@@ -2,8 +2,8 @@
 
 namespace App\Domain\Moderation;
 
-use App\Supabase\Client;
-use App\Supabase\SupabaseException;
+use App\Data\Client;
+use App\Data\DataException;
 
 /**
  * The account directory behind `/moderation/users`, `lib/moderation/accounts.ts`
@@ -32,7 +32,7 @@ final class Accounts
     {
         try {
             $rows = $session->rpc('moderator_accounts', ['p_search' => $search, 'p_offset' => $offset]);
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             return ['accounts' => [], 'error' => $e->getMessage()];
         }
 

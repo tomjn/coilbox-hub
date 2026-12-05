@@ -2,10 +2,10 @@
 
 namespace Tests\Unit\Maps;
 
+use App\Data\Data;
 use App\Domain\Maps\Have;
 use App\Domain\Maps\Lookup;
 use App\Domain\Maps\Packs;
-use App\Supabase\Supabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -79,7 +79,7 @@ class LookupTest extends TestCase
     {
         $this->fake(['map_facts' => [['map_name' => self::COMET, 'facts' => self::facts('comet')]], 'asset_licence' => [self::blanket()]]);
 
-        $facts = Lookup::facts(Supabase::admin(), [self::COMET, 'Never 1.0']);
+        $facts = Lookup::facts(Data::admin(), [self::COMET, 'Never 1.0']);
 
         $this->assertSame([self::COMET], array_keys($facts));
         $this->assertSame('comet', $facts[self::COMET]['slug']);
@@ -98,25 +98,25 @@ class LookupTest extends TestCase
             'asset_licence' => [self::blanket(), self::licence(['map_name' => self::TAKEN_DOWN]), self::licence(['map_name' => 'Rendered 1.0', 'redistribute_rendered' => 'allowed'])],
         ]);
 
-        $this->assertSame([self::COMET, 'Rendered 1.0'], array_keys(Lookup::facts(Supabase::admin(), [self::COMET, self::TAKEN_DOWN, 'Rendered 1.0'])));
+        $this->assertSame([self::COMET, 'Rendered 1.0'], array_keys(Lookup::facts(Data::admin(), [self::COMET, self::TAKEN_DOWN, 'Rendered 1.0'])));
     }
 
     public function test_with_no_licence_row_at_all_nothing_is_published(): void
     {
         $this->fake(['map_facts' => [['map_name' => self::COMET, 'facts' => self::facts('comet')]], 'asset_licence' => []]);
 
-        $this->assertSame([], Lookup::facts(Supabase::admin(), [self::COMET]));
-        $this->assertSame([], Lookup::publishedNames(Supabase::admin(), [self::COMET]));
+        $this->assertSame([], Lookup::facts(Data::admin(), [self::COMET]));
+        $this->assertSame([], Lookup::publishedNames(Data::admin(), [self::COMET]));
     }
 
     public function test_a_read_that_fails_says_so(): void
     {
         $this->fake(['map_facts' => null, 'asset_licence' => [self::blanket()]]);
-        $this->assertNull(Lookup::facts(Supabase::admin(), [self::COMET]));
+        $this->assertNull(Lookup::facts(Data::admin(), [self::COMET]));
 
         $this->fake(['map_facts' => [], 'asset_licence' => null]);
-        $this->assertNull(Lookup::facts(Supabase::admin(), [self::COMET]));
-        $this->assertNull(Lookup::publishedNames(Supabase::admin(), [self::COMET]));
+        $this->assertNull(Lookup::facts(Data::admin(), [self::COMET]));
+        $this->assertNull(Lookup::publishedNames(Data::admin(), [self::COMET]));
     }
 
     public function test_the_licences_are_one_request_per_hundred_names(): void
@@ -124,7 +124,7 @@ class LookupTest extends TestCase
         $this->fake(['asset_licence' => [self::blanket()]]);
         $names = array_map(fn (int $i) => 'Map '.$i, range(0, 249));
 
-        Lookup::facts(Supabase::admin(), $names);
+        Lookup::facts(Data::admin(), $names);
 
         $filters = array_values(array_filter($this->seen, fn ($q) => str_starts_with($q, 'select=*&or=')));
         $this->assertCount(3, $filters);
@@ -137,38 +137,38 @@ class LookupTest extends TestCase
     {
         $this->fake(['asset_licence' => [self::blanket(), self::licence(['map_name' => self::TAKEN_DOWN])]]);
 
-        $this->assertSame([self::COMET], Lookup::publishedNames(Supabase::admin(), [self::COMET, self::TAKEN_DOWN]));
+        $this->assertSame([self::COMET], Lookup::publishedNames(Data::admin(), [self::COMET, self::TAKEN_DOWN]));
     }
 
     public function test_the_listing_rule(): void
     {
         $this->fake(['asset_licence' => [self::blanket(), self::licence(['map_name' => self::TAKEN_DOWN])]]);
-        $this->assertSame(['kind' => 'except', 'names' => [self::TAKEN_DOWN]], Lookup::listingRule(Supabase::admin()));
+        $this->assertSame(['kind' => 'except', 'names' => [self::TAKEN_DOWN]], Lookup::listingRule(Data::admin()));
         $this->assertStringContainsString('or=(all_maps.is.true,map_name.not.is.null)', end($this->seen));
 
         $this->fake(['asset_licence' => [self::blanket(), self::licence(['map_name' => self::COMET, 'redistribute_rendered' => 'allowed'])]]);
-        $this->assertSame(['kind' => 'except', 'names' => []], Lookup::listingRule(Supabase::admin()));
+        $this->assertSame(['kind' => 'except', 'names' => []], Lookup::listingRule(Data::admin()));
 
         $this->fake(['asset_licence' => [self::licence(['all_maps' => true]), self::licence(['map_name' => self::COMET, 'redistribute_extracted' => 'allowed']), self::licence(['map_name' => self::TAKEN_DOWN])]]);
-        $this->assertSame(['kind' => 'only', 'names' => [self::COMET]], Lookup::listingRule(Supabase::admin()));
+        $this->assertSame(['kind' => 'only', 'names' => [self::COMET]], Lookup::listingRule(Data::admin()));
 
         $this->fake(['asset_licence' => []]);
-        $this->assertSame(['kind' => 'only', 'names' => []], Lookup::listingRule(Supabase::admin()));
+        $this->assertSame(['kind' => 'only', 'names' => []], Lookup::listingRule(Data::admin()));
     }
 
     public function test_a_licence_read_cut_short_or_failed_is_not_a_rule(): void
     {
         $this->fake(['asset_licence' => [self::blanket()]], 2);
-        $this->assertNull(Lookup::listingRule(Supabase::admin()));
+        $this->assertNull(Lookup::listingRule(Data::admin()));
 
         $this->fake(['asset_licence' => null]);
-        $this->assertNull(Lookup::listingRule(Supabase::admin()));
+        $this->assertNull(Lookup::listingRule(Data::admin()));
     }
 
     private function filterFor(array $rule): string
     {
         $this->fake(['map_listing' => []]);
-        Lookup::applyListingRule(Supabase::anon()->from('map_listing')->select('slug'), $rule)->get();
+        Lookup::applyListingRule(Data::anon()->from('map_listing')->select('slug'), $rule)->get();
 
         return end($this->seen);
     }
@@ -200,10 +200,10 @@ class LookupTest extends TestCase
     public function test_have_reads_the_two_columns_that_decide_a_status(): void
     {
         $this->fake(['map' => [['map_name' => self::COMET, 'source_hash' => 'src-a', 'catalog_version' => 3]]]);
-        $this->assertSame([self::COMET => ['sourceHash' => 'src-a', 'catalogVersion' => 3]], Have::fetch(Supabase::admin(), [self::COMET, 'Other']));
+        $this->assertSame([self::COMET => ['sourceHash' => 'src-a', 'catalogVersion' => 3]], Have::fetch(Data::admin(), [self::COMET, 'Other']));
 
         $this->fake(['map' => null]);
-        $this->assertNull(Have::fetch(Supabase::admin(), [self::COMET]));
+        $this->assertNull(Have::fetch(Data::admin(), [self::COMET]));
     }
 
     private const PACK_LICENCES = [
@@ -227,7 +227,7 @@ class LookupTest extends TestCase
             ],
         ]);
 
-        $result = Packs::fetch(Supabase::anon(), Supabase::admin());
+        $result = Packs::fetch(Data::anon(), Data::admin());
 
         $this->assertNull($result['error']);
         $this->assertSame(['new', 'old', 'a', 'b'], array_column($result['packs'], 'id'));
@@ -241,12 +241,12 @@ class LookupTest extends TestCase
     public function test_a_failed_pack_read_is_an_error_not_an_empty_list(): void
     {
         $this->fake(['asset_licence' => self::PACK_LICENCES, 'map_pack' => [], 'map_pack_entry' => null]);
-        $result = Packs::fetch(Supabase::anon(), Supabase::admin());
+        $result = Packs::fetch(Data::anon(), Data::admin());
         $this->assertSame('down', $result['error']);
         $this->assertSame([], $result['packs']);
 
         $this->fake(['asset_licence' => null, 'map_pack' => [['id' => 'a', 'title' => 'Alpha', 'blurb' => null, 'featured_at' => null]]]);
-        $result = Packs::fetch(Supabase::anon(), Supabase::admin());
+        $result = Packs::fetch(Data::anon(), Data::admin());
         $this->assertNotNull($result['error']);
         $this->assertSame([], $result['packs']);
     }

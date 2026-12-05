@@ -2,7 +2,7 @@
 
 namespace Tests\Concerns;
 
-use App\Supabase\Local\Values;
+use App\Data\Values;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 

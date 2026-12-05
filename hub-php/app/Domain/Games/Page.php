@@ -2,11 +2,9 @@
 
 namespace App\Domain\Games;
 
-use App\Supabase\Client;
-use App\Supabase\Local\GameStore;
-use App\Supabase\Local\MirrorSources;
-use App\Supabase\Local\MirrorStore;
-use App\Supabase\SupabaseException;
+use App\Data\Client;
+use App\Data\DataException;
+use App\Data\MirrorSources;
 
 /**
  * Everything one game's page shows, in one place a test can reach (#226).
@@ -30,18 +28,16 @@ final class Page
      *
      * @return array<string, mixed>|null
      */
-    public static function loadGamePage(Client $supabase, string $shortname): ?array
+    public static function loadGamePage(Client $client, string $shortname): ?array
     {
         // One query for the row and everything hanging off it, one for the two
         // aggregates. The counts live in public.game_browse rather than on
         // public.game because they are queries and not stored values, which
         // 20260821120000_game_browse.sql argues at length. The embeds ride the
         // foreign keys the catalog tables already declare.
-        // Supabase's copy of the catalogue has no faction text, and asking it
-        // for a column it lacks fails the whole read.
-        $factionColumns = GameStore::local() ? 'key,name,logo_path,tagline,description' : 'key,name,logo_path';
+        $factionColumns = 'key,name,logo_path,tagline,description';
         try {
-            $held = $supabase
+            $held = $client
                 ->from('game')
                 ->select(
                     'id,shortname,display_name,description,links,conquest_factions,owner_user_id,hidden_at,base_game,'.
@@ -58,27 +54,27 @@ final class Page
                 ->order('last_seen_at', ascending: false, foreignTable: 'game_version')
                 ->limit(1, foreignTable: 'game_version')
                 ->maybeSingle();
-            $counts = $supabase
+            $counts = $client
                 ->from('game_browse')
                 ->select('faction_count,unit_count,item_count')
                 ->eq('shortname', $shortname)
                 ->maybeSingle();
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return null;
         }
         if ($held === null || $counts === null) {
             return null;
         }
 
-        $base = ($held['base_game'] ?? null) ? Mutators::loadBaseGame($supabase, $held['base_game']) : null;
-        $mutators = Mutators::loadMutators($supabase, $held['shortname']);
+        $base = ($held['base_game'] ?? null) ? Mutators::loadBaseGame($client, $held['base_game']) : null;
+        $mutators = Mutators::loadMutators($client, $held['shortname']);
 
         $factions = array_values(array_filter(
             $held['game_faction'] ?? [],
             fn (array $faction) => ! Factions::isRandomFaction($faction),
         ));
         $factions = array_map(fn (array $faction) => $faction + ['tagline' => null, 'description' => null], $factions);
-        $factions = self::withLiveLogos($supabase, $held['shortname'], $factions);
+        $factions = self::withLiveLogos($client, $held['shortname'], $factions);
 
         return [
             'id' => $held['id'] ?? null,
@@ -103,7 +99,7 @@ final class Page
             'card_path' => $held['card_path'] ?? null,
             'card_hash' => $held['card_hash'] ?? null,
             'card_staged_tier' => $held['card_staged_tier'] ?? null,
-            'downloads' => [...Download::readDownloads($held['game_download_source'] ?? null), ...self::mirrorCopies($supabase, $held['id'] ?? null)],
+            'downloads' => [...Download::readDownloads($held['game_download_source'] ?? null), ...self::mirrorCopies($client, $held['id'] ?? null)],
             'base_game' => $held['base_game'] ?? null,
             'base' => $base,
             'mutators' => $mutators,
@@ -120,13 +116,13 @@ final class Page
      * @param  list<array<string, mixed>>  $factions
      * @return list<array<string, mixed>>
      */
-    private static function withLiveLogos(Client $supabase, string $shortname, array $factions): array
+    private static function withLiveLogos(Client $client, string $shortname, array $factions): array
     {
         if ($factions === []) {
             return $factions;
         }
         try {
-            $logos = $supabase->from('asset')
+            $logos = $client->from('asset')
                 ->select('faction_key,path')
                 ->eq('game', $shortname)
                 ->eq('variant', 'logo')
@@ -136,7 +132,7 @@ final class Page
                 ->order('updated_at', ascending: false)
                 ->order('id')
                 ->get();
-        } catch (SupabaseException) {
+        } catch (DataException) {
             // The copied logos are the best left to show.
             return $factions;
         }
@@ -155,16 +151,14 @@ final class Page
      *
      * @return list<array<string, mixed>>
      */
-    private static function mirrorCopies(Client $supabase, ?string $gameId): array
+    private static function mirrorCopies(Client $client, ?string $gameId): array
     {
         if ($gameId === null) {
             return [];
         }
         try {
-            $copies = MirrorStore::local()
-                ? MirrorSources::gameUploads($gameId)
-                : $supabase->remote()->rpc('game_mirror_sources', ['p_game_id' => $gameId]);
-        } catch (SupabaseException) {
+            $copies = MirrorSources::gameUploads($gameId);
+        } catch (DataException) {
             return [];
         }
 

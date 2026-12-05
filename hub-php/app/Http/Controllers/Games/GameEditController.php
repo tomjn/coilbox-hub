@@ -3,6 +3,9 @@
 namespace App\Http\Controllers\Games;
 
 use App\Auth\HubSession;
+use App\Data\Client;
+use App\Data\Data;
+use App\Data\DataException;
 use App\Domain\Games\Cached;
 use App\Domain\Games\Editor;
 use App\Domain\Games\GameEdits;
@@ -12,9 +15,6 @@ use App\Domain\Games\Offers;
 use App\Domain\Games\Page;
 use App\Domain\Moderation\GameDecisions;
 use App\Http\Controllers\Moderation\ModerationController;
-use App\Supabase\Client;
-use App\Supabase\Supabase;
-use App\Supabase\SupabaseException;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -55,8 +55,8 @@ class GameEditController extends ModerationController
         // Offers grant a browser session nothing, so they are read with the
         // secret key, and only after the check above found the game.
         try {
-            $offers = Offers::fetchDownloadOffers(Supabase::admin(), $editable['id']);
-        } catch (SupabaseException) {
+            $offers = Offers::fetchDownloadOffers(Data::admin(), $editable['id']);
+        } catch (DataException) {
             $offers = [];
         }
 
@@ -65,7 +65,7 @@ class GameEditController extends ModerationController
         try {
             $versions = $session->from('game_version')->select('version,hidden_at,game!inner(shortname)')
                 ->eq('game.shortname', $shortname)->order('last_seen_at', ascending: false)->get();
-        } catch (SupabaseException) {
+        } catch (DataException) {
             $versions = [];
         }
 
@@ -236,11 +236,7 @@ class GameEditController extends ModerationController
         if ($session === null || $userId === null) {
             return $this->answerAt($request, ['ok' => false, 'message' => $messages['signedOut']], $shortname, 'visibility');
         }
-        try {
-            $admin = Supabase::admin();
-        } catch (SupabaseException) {
-            return $this->answerAt($request, ['ok' => false, 'message' => $messages['notSaved']], $shortname, 'visibility');
-        }
+        $admin = Data::admin();
         $state = $write($session, $admin, $userId);
         if ($state['ok'] && $request->input('onSuccess') === 'edit') {
             return redirect(self::page($shortname).'?visibility='.$state['flash'].'#visibility');

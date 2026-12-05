@@ -2,10 +2,10 @@
 
 namespace App\Domain\Gallery;
 
+use App\Data\Client;
+use App\Data\DataException;
 use App\Domain\Container\Container;
 use App\Domain\Container\Json;
-use App\Supabase\Client;
-use App\Supabase\SupabaseException;
 
 /**
  * Everything between a pasted share code and a stored item, from the Next
@@ -134,7 +134,7 @@ final class Publisher
      *                                                                                               the reason beside it. It is null when no one field is at fault.
      * @return array{ok: true, item: array<string, mixed>}|array{ok: false, reason: string, status: string, field: 'code'|'title'|null}
      */
-    public static function publish(Client $supabase, string $authorId, array $fields): array
+    public static function publish(Client $client, string $authorId, array $fields): array
     {
         $result = self::accept($fields['code']);
         if (! $result['ok']) {
@@ -157,7 +157,7 @@ final class Publisher
 
         $accepted = $result['accepted'];
         try {
-            $item = $supabase->from('item')
+            $item = $client->from('item')
                 ->insert([
                     'kind' => $accepted['kind'],
                     'kind_version' => $accepted['kindVersion'],
@@ -172,7 +172,7 @@ final class Publisher
                 ])
                 ->select(GalleryQuery::ITEM_SUMMARY_COLUMNS)
                 ->single();
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             // 53400 is the rate limit trigger's errcode, passed through by PostgREST.
             $status = $e->errorCode === '53400' ? 'rate_limited' : 'storage_error';
 

@@ -2,11 +2,11 @@
 
 namespace Tests\Unit\Games;
 
+use App\Data\Client;
+use App\Data\Data;
 use App\Domain\Assets\Asset;
 use App\Domain\Games\Changes;
 use App\Domain\Games\Units;
-use App\Supabase\Client;
-use App\Supabase\Supabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use LogicException;
@@ -21,13 +21,13 @@ use Tests\TestCase;
  */
 class UnitsTest extends TestCase
 {
-    private Client $supabase;
+    private Client $client;
 
     protected function setUp(): void
     {
         parent::setUp();
         config(['hub.supabase.url' => 'https://sb.test', 'hub.supabase.publishable_key' => 'pk']);
-        $this->supabase = Supabase::anon();
+        $this->client = Data::anon();
     }
 
     /**
@@ -144,7 +144,7 @@ class UnitsTest extends TestCase
     {
         $this->serve(['game_unit' => $rows, 'game_faction' => $factions]);
 
-        return Units::loadUnitGrid($this->supabase, 'BA', Units::parseUnitGridFilters($filters), $exclude);
+        return Units::loadUnitGrid($this->client, 'BA', Units::parseUnitGridFilters($filters), $exclude);
     }
 
     private const ROWS = [
@@ -300,7 +300,7 @@ class UnitsTest extends TestCase
     {
         Http::fake(['*/rest/v1/game_unit*' => Http::response(['code' => '42501', 'message' => 'denied'], 401)]);
 
-        $grid = Units::loadUnitGrid($this->supabase, 'BA', Units::parseUnitGridFilters([]));
+        $grid = Units::loadUnitGrid($this->client, 'BA', Units::parseUnitGridFilters([]));
 
         $this->assertSame(['units' => [], 'count' => 0, 'error' => 'denied'], $grid);
     }
@@ -322,14 +322,14 @@ class UnitsTest extends TestCase
         $this->catalog(self::CATALOG, ['armcom']);
 
         // armfark is alive but unreachable and unbuilt. oldref does not count, since it retired already.
-        $this->assertSame(['armfark'], Units::unbuildableUnits($this->supabase, 'BA'));
+        $this->assertSame(['armfark'], Units::unbuildableUnits($this->client, 'BA'));
     }
 
     public function test_a_start_unit_never_hides_however_lonely_it_is(): void
     {
         $this->catalog(self::CATALOG, ['armcom', 'ARMFARK']);
 
-        $this->assertSame([], Units::unbuildableUnits($this->supabase, 'BA'));
+        $this->assertSame([], Units::unbuildableUnits($this->client, 'BA'));
     }
 
     public function test_a_game_reporting_no_build_options_at_all_hides_nothing(): void
@@ -341,14 +341,14 @@ class UnitsTest extends TestCase
             ['unit_name' => 'sword', 'build_options' => [], 'removed_at' => null],
         ], ['carrier']);
 
-        $this->assertSame([], Units::unbuildableUnits($this->supabase, 'THIS'));
+        $this->assertSame([], Units::unbuildableUnits($this->client, 'THIS'));
     }
 
     public function test_a_failed_catalog_read_hides_nothing(): void
     {
         Http::fake(['*' => Http::response(['message' => 'boom'], 500)]);
 
-        $this->assertSame([], Units::unbuildableUnits($this->supabase, 'BA'));
+        $this->assertSame([], Units::unbuildableUnits($this->client, 'BA'));
     }
 
     public function test_a_game_with_retired_units_keeps_the_toggle(): void
@@ -360,21 +360,21 @@ class UnitsTest extends TestCase
             ['unit_name' => 'c', 'removed_at' => '2026-01-01'],
         ]]);
 
-        $this->assertTrue(Units::hasRetiredUnits($this->supabase, 'SF'));
+        $this->assertTrue(Units::hasRetiredUnits($this->client, 'SF'));
     }
 
     public function test_a_game_that_has_never_retired_a_unit_loses_the_toggle(): void
     {
         $this->serve(['game_unit' => [self::ROWS[0], self::ROWS[1]]]);
 
-        $this->assertFalse(Units::hasRetiredUnits($this->supabase, 'THIS'));
+        $this->assertFalse(Units::hasRetiredUnits($this->client, 'THIS'));
     }
 
     public function test_a_failed_count_leaves_the_toggle_where_it_is(): void
     {
         Http::fake(['*' => Http::response(['message' => 'boom'], 500)]);
 
-        $this->assertTrue(Units::hasRetiredUnits($this->supabase, 'BA'));
+        $this->assertTrue(Units::hasRetiredUnits($this->client, 'BA'));
     }
 
     private const MORPHING = [
@@ -389,14 +389,14 @@ class UnitsTest extends TestCase
         $this->serve(['game_unit' => self::MORPHING]);
 
         // The stored spelling, because the exclusion is a `unit_name` filter that PostgREST matches exactly.
-        $this->assertSame(['armcom2', 'armcom3'], Units::morphedAwayUnits($this->supabase, 'BA'));
+        $this->assertSame(['armcom2', 'armcom3'], Units::morphedAwayUnits($this->client, 'BA'));
     }
 
     public function test_a_unit_that_turns_into_nothing_is_not_hidden_by_this(): void
     {
         $this->serve(['game_unit' => self::MORPHING]);
 
-        $this->assertNotContains('armsolar', Units::morphedAwayUnits($this->supabase, 'BA'));
+        $this->assertNotContains('armsolar', Units::morphedAwayUnits($this->client, 'BA'));
     }
 
     public function test_a_retired_level_does_not_head_the_group_the_grid_shows(): void
@@ -407,7 +407,7 @@ class UnitsTest extends TestCase
             ['unit_name' => 'armcom3', 'morph_targets' => [], 'removed_at' => null],
         ]]);
 
-        $this->assertSame(['armcom3'], Units::morphedAwayUnits($this->supabase, 'BA'));
+        $this->assertSame(['armcom3'], Units::morphedAwayUnits($this->client, 'BA'));
     }
 
     public function test_a_chain_split_across_the_row_cap_is_still_one_chain(): void
@@ -419,14 +419,14 @@ class UnitsTest extends TestCase
             ...$filler,
         ]], cap: 3);
 
-        $this->assertSame(['armcom2'], Units::morphedAwayUnits($this->supabase, 'BA'));
+        $this->assertSame(['armcom2'], Units::morphedAwayUnits($this->client, 'BA'));
     }
 
     public function test_a_failed_morph_read_hides_nothing(): void
     {
         Http::fake(['*' => Http::response(['message' => 'boom'], 500)]);
 
-        $this->assertSame([], Units::morphedAwayUnits($this->supabase, 'BA'));
+        $this->assertSame([], Units::morphedAwayUnits($this->client, 'BA'));
     }
 
     private const REVISIONS = [
@@ -462,14 +462,14 @@ class UnitsTest extends TestCase
     private function page(string $unit, ?string $version = null): ?array
     {
         return Units::loadUnitPage(
-            $this->supabase,
+            $this->client,
             'BA',
             $unit,
             $version,
-            Units::unitCatalog($this->supabase, 'BA'),
-            fn (string $release) => Units::releaseCatalog($this->supabase, 'BA', $release),
-            Units::gameFactions($this->supabase, 'BA'),
-            array_map(fn (array $release) => $release['version'], Changes::loadGameReleases($this->supabase, 'BA') ?? []),
+            Units::unitCatalog($this->client, 'BA'),
+            fn (string $release) => Units::releaseCatalog($this->client, 'BA', $release),
+            Units::gameFactions($this->client, 'BA'),
+            array_map(fn (array $release) => $release['version'], Changes::loadGameReleases($this->client, 'BA') ?? []),
         );
     }
 
@@ -544,12 +544,12 @@ class UnitsTest extends TestCase
         $this->serve(['game_unit' => $rows ?? self::COMMANDER]);
 
         return Units::loadUnitStages(
-            $this->supabase,
+            $this->client,
             'BA',
             $unit,
             $version,
-            Units::unitCatalog($this->supabase, 'BA'),
-            $version !== null ? Units::releaseCatalog($this->supabase, 'BA', $version) : null,
+            Units::unitCatalog($this->client, 'BA'),
+            $version !== null ? Units::releaseCatalog($this->client, 'BA', $version) : null,
         );
     }
 
@@ -680,7 +680,7 @@ class UnitsTest extends TestCase
     {
         $this->serve(['game_unit' => self::BUILDERS]);
 
-        $this->assertSame([['name' => 'armcom', 'label' => 'Commander']], Units::unitBuilders('armlab', Units::unitCatalog($this->supabase, 'BA')));
+        $this->assertSame([['name' => 'armcom', 'label' => 'Commander']], Units::unitBuilders('armlab', Units::unitCatalog($this->client, 'BA')));
     }
 
     public function test_a_retired_builder_is_not_a_live_path_to_a_unit(): void
@@ -688,7 +688,7 @@ class UnitsTest extends TestCase
         $this->serve(['game_unit' => self::BUILDERS]);
 
         // armshed builds armck too, but it retired, so only the lab counts.
-        $this->assertSame([['name' => 'armlab', 'label' => 'Kbot Lab']], Units::unitBuilders('armck', Units::unitCatalog($this->supabase, 'BA')));
+        $this->assertSame([['name' => 'armlab', 'label' => 'Kbot Lab']], Units::unitBuilders('armck', Units::unitCatalog($this->client, 'BA')));
     }
 
     public function test_a_release_answers_with_that_releases_builders_under_that_releases_names(): void
@@ -698,16 +698,16 @@ class UnitsTest extends TestCase
         // In 1.0 the lab was called a factory and did not build armpw yet, and it had not retired, so the shed still counts.
         $this->assertSame(
             [['name' => 'armlab', 'label' => 'Kbot Factory'], ['name' => 'armshed', 'label' => 'Kbot Shed']],
-            Units::unitBuilders('armck', Units::releaseCatalog($this->supabase, 'BA', '1.0')),
+            Units::unitBuilders('armck', Units::releaseCatalog($this->client, 'BA', '1.0')),
         );
-        $this->assertSame([], Units::unitBuilders('armpw', Units::releaseCatalog($this->supabase, 'BA', '1.0')));
+        $this->assertSame([], Units::unitBuilders('armpw', Units::releaseCatalog($this->client, 'BA', '1.0')));
     }
 
     public function test_a_builder_read_that_fails_answers_with_nothing_rather_than_taking_the_page_down(): void
     {
         Http::fake(['*' => Http::response(['message' => 'nope'], 401)]);
 
-        $this->assertSame([], Units::unitBuilders('armlab', Units::unitCatalog($this->supabase, 'BA')));
+        $this->assertSame([], Units::unitBuilders('armlab', Units::unitCatalog($this->client, 'BA')));
     }
 
     public function test_the_random_side_hides_from_every_faction_list(): void
@@ -719,14 +719,14 @@ class UnitsTest extends TestCase
             ['id' => 4, 'key' => 'random', 'name' => 'Trolls'],
         ]]);
 
-        $this->assertSame([['key' => 'arm', 'name' => 'Arm']], Units::gameFactions($this->supabase, 'BA'));
+        $this->assertSame([['key' => 'arm', 'name' => 'Arm']], Units::gameFactions($this->client, 'BA'));
     }
 
     public function test_a_failed_faction_read_is_no_factions(): void
     {
         Http::fake(['*' => Http::response(['message' => 'nope'], 500)]);
 
-        $this->assertSame([], Units::gameFactions($this->supabase, 'BA'));
+        $this->assertSame([], Units::gameFactions($this->client, 'BA'));
     }
 
     public function test_unit_name_labels_are_keyed_lower_cased_and_fall_back_to_the_name(): void
@@ -739,14 +739,14 @@ class UnitsTest extends TestCase
         $this->assertSame([
             'armcom' => ['name' => 'ArmCom', 'label' => 'Commander'],
             'armmex' => ['name' => 'armmex', 'label' => 'armmex'],
-        ], Units::unitNameLabels($this->supabase, 'BA'));
+        ], Units::unitNameLabels($this->client, 'BA'));
     }
 
     public function test_a_failed_unit_name_read_is_null_rather_than_no_units(): void
     {
         Http::fake(['*' => Http::response(['message' => 'boom'], 500)]);
 
-        $this->assertNull(Units::unitNameLabels($this->supabase, 'BA'));
+        $this->assertNull(Units::unitNameLabels($this->client, 'BA'));
     }
 
     private const NO_STATS = [
@@ -768,7 +768,7 @@ class UnitsTest extends TestCase
             [...self::NO_STATS, 'unit_name' => 'armmex'],
         ]]);
 
-        $this->assertEquals(['armck' => 'builder', 'armllt' => 'weapon', 'armwin' => 'energy'], Units::unitRoles($this->supabase, 'BA'));
+        $this->assertEquals(['armck' => 'builder', 'armllt' => 'weapon', 'armwin' => 'energy'], Units::unitRoles($this->client, 'BA'));
 
         // The stats the rule reads, and not the whole blob.
         $select = $this->params(Http::recorded()->first()[0]->url())['select'];
@@ -780,7 +780,7 @@ class UnitsTest extends TestCase
     {
         Http::fake(['*' => Http::response(['message' => 'boom'], 500)]);
 
-        $this->assertNull(Units::unitRoles($this->supabase, 'BA'));
+        $this->assertNull(Units::unitRoles($this->client, 'BA'));
     }
 
     public function test_the_roles_rule_orders_builder_then_weapon_then_energy(): void
@@ -795,7 +795,7 @@ class UnitsTest extends TestCase
 
         $this->assertEquals(
             ['a' => 'builder', 'b' => 'weapon', 'c' => 'energy', 'e' => 'energy'],
-            Units::unitRoles($this->supabase, 'BA'),
+            Units::unitRoles($this->client, 'BA'),
         );
     }
 
@@ -809,7 +809,7 @@ class UnitsTest extends TestCase
             ],
         ]]]);
 
-        $comparison = Units::loadUnitComparison($this->supabase, 'BA', 'armcom', '1.0', '2.0');
+        $comparison = Units::loadUnitComparison($this->client, 'BA', 'armcom', '1.0', '2.0');
 
         $this->assertSame('armcom', $comparison['unit_name']);
         $this->assertTrue($comparison['left']['found']);
@@ -826,7 +826,7 @@ class UnitsTest extends TestCase
     {
         $this->serve(['game_unit' => [['unit_name' => 'armcom', 'game_unit_revision' => []]]]);
 
-        $comparison = Units::loadUnitComparison($this->supabase, 'BA', 'armcom', '1.0', '2.0');
+        $comparison = Units::loadUnitComparison($this->client, 'BA', 'armcom', '1.0', '2.0');
 
         $this->assertSame(
             ['version' => '1.0', 'found' => false, 'full_name' => null, 'faction_key' => null, 'build_options' => [], 'stats' => []],
@@ -839,7 +839,7 @@ class UnitsTest extends TestCase
     {
         $this->serve(['game_unit' => []]);
 
-        $this->assertNull(Units::loadUnitComparison($this->supabase, 'BA', 'nothere', '1.0', '2.0'));
+        $this->assertNull(Units::loadUnitComparison($this->client, 'BA', 'nothere', '1.0', '2.0'));
     }
 
     private function renderRow(string $angle): array
@@ -861,7 +861,7 @@ class UnitsTest extends TestCase
     {
         $this->serve(['asset' => [$this->renderRow('top'), $this->renderRow('side')]]);
 
-        $renders = Units::unitRenders($this->supabase, 'BA', 'armcom');
+        $renders = Units::unitRenders($this->client, 'BA', 'armcom');
 
         $this->assertSame(Asset::unitRenderAngles(), array_column($renders, 'angle'));
         $filters = implode("\n", $this->sentUrls());
@@ -874,7 +874,7 @@ class UnitsTest extends TestCase
     {
         $this->serve(['asset' => []]);
 
-        Units::unitRenders($this->supabase, 'BA', 'armcom');
+        Units::unitRenders($this->client, 'BA', 'armcom');
 
         // One for approved pictures and one for those in the queue.
         $this->assertCount(2, $this->sentUrls());
@@ -885,7 +885,7 @@ class UnitsTest extends TestCase
         $this->serve(['asset' => [$this->renderRow('top'), $this->renderRow('side')]]);
 
         $by = [];
-        foreach (Units::unitRenders($this->supabase, 'BA', 'armcom') as $entry) {
+        foreach (Units::unitRenders($this->client, 'BA', 'armcom') as $entry) {
             $by[$entry['angle']] = $entry['asset'];
         }
 
@@ -897,11 +897,11 @@ class UnitsTest extends TestCase
     {
         $this->serve(['asset' => [[...$this->renderRow('top'), 'variant' => 'buildpic', 'path' => 'units/BA/buildpic/abc.webp']]]);
 
-        $pictures = Units::unitBuildpics($this->supabase, 'BA', [['unit_name' => 'armcom'], ['unit_name' => 'armsolar']]);
+        $pictures = Units::unitBuildpics($this->client, 'BA', [['unit_name' => 'armcom'], ['unit_name' => 'armsolar']]);
 
         $this->assertSame(['armcom', 'armsolar'], array_keys($pictures));
         $this->assertSame('static', $pictures['armcom']['from']);
         $this->assertSame('placeholder', $pictures['armsolar']['from']);
-        $this->assertSame('static', Units::unitBuildpic($this->supabase, 'BA', 'armcom')['from']);
+        $this->assertSame('static', Units::unitBuildpic($this->client, 'BA', 'armcom')['from']);
     }
 }

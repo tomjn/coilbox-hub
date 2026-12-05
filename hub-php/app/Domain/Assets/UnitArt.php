@@ -2,9 +2,9 @@
 
 namespace App\Domain\Assets;
 
+use App\Data\Data;
+use App\Data\DataException;
 use App\Domain\Games\Cached;
-use App\Supabase\Supabase;
-use App\Supabase\SupabaseException;
 use App\Support\HubCache;
 
 /**
@@ -35,9 +35,6 @@ final class UnitArt
      */
     public static function pick(?string $game = null): ?array
     {
-        if (! Supabase::readable()) {
-            return null;
-        }
         // Artwork never takes a page down, so any failure to read it draws no art.
         try {
             $games = $game !== null ? [$game] : self::someGames();
@@ -65,7 +62,7 @@ final class UnitArt
     {
         try {
             return HubCache::remember('unit-art:v1:'.$game, [HubCache::ASSETS, HubCache::GAMES], HubCache::HOURS, fn () => self::load($game));
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return [];
         }
     }
@@ -73,8 +70,8 @@ final class UnitArt
     /** @return list<array<string, mixed>> */
     private static function load(string $game): array
     {
-        $supabase = Supabase::anon();
-        $rows = $supabase->from('asset')
+        $client = Data::anon();
+        $rows = $client->from('asset')
             ->select('unit_name, tier, path, width, height')
             ->eq('moderation', 'approved')
             ->eq('game', $game)
@@ -89,7 +86,7 @@ final class UnitArt
         }
 
         $labels = [];
-        foreach ($supabase->from('game_unit')
+        foreach ($client->from('game_unit')
             ->select('unit_name, full_name, removed_at, game!inner(shortname)')
             ->eq('game.shortname', $game)
             ->in('unit_name', array_column($rows, 'unit_name'))

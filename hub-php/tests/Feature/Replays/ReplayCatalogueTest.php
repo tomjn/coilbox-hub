@@ -2,11 +2,11 @@
 
 namespace Tests\Feature\Replays;
 
+use App\Data\Data;
 use App\Domain\Mirrors\B64;
 use App\Domain\Mirrors\Signing;
 use App\Domain\Replays\ReplayListing;
 use App\Domain\Replays\ReplaySummary;
-use App\Supabase\Supabase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
@@ -214,7 +214,7 @@ class ReplayCatalogueTest extends ModerationTestCase
         ReplayListing::remove(self::GAME_ID, 'refused');
         $this->assertCount(1, $this->catalogue()['removed']);
 
-        $result = Supabase::admin()->rpc('begin_archive_upload', [
+        $result = Data::admin()->rpc('begin_archive_upload', [
             'p_user' => self::USER, 'p_is_moderator' => true, 'p_reservation_seconds' => 3600,
             'p_facts' => [
                 'kind' => 'engine', 'sha256' => self::sha('a'), 'filename' => 'recoil_1_amd64-linux.7z', 'size' => 43,

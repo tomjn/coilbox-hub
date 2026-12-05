@@ -2,10 +2,10 @@
 
 namespace Tests\Unit\Gallery;
 
+use App\Data\Data;
 use App\Domain\Container\Container;
 use App\Domain\Container\Json;
 use App\Domain\Gallery\Publisher;
-use App\Supabase\Supabase;
 use Illuminate\Support\Facades\Http;
 use stdClass;
 use Tests\TestCase;
@@ -140,7 +140,7 @@ class PublisherTest extends TestCase
 
     private function publish(array $fields): array
     {
-        return Publisher::publish(Supabase::forToken('t'), 'author-1', $fields);
+        return Publisher::publish(Data::forToken('t'), 'author-1', $fields);
     }
 
     public function test_a_preset_code_is_accepted_and_describes_itself(): void

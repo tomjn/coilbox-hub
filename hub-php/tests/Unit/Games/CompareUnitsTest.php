@@ -2,8 +2,8 @@
 
 namespace Tests\Unit\Games;
 
+use App\Data\Data;
 use App\Domain\Games\CompareUnits;
-use App\Supabase\Supabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -146,7 +146,7 @@ class CompareUnitsTest extends TestCase
             ['unit_name' => 'armcom', 'full_name' => 'Commander', 'game' => ['shortname' => 'BA'], 'game_unit_revision' => null],
         ]);
 
-        $pair = CompareUnits::loadUnitPair(Supabase::anon(), 'BA', 'armcom', 'corcom');
+        $pair = CompareUnits::loadUnitPair(Data::anon(), 'BA', 'armcom', 'corcom');
 
         $this->assertSame(['armcom', 'corcom'], [$pair[0]['unit_name'], $pair[1]['unit_name']]);
         $this->assertSame([], $pair[0]['revisions']);
@@ -163,9 +163,9 @@ class CompareUnitsTest extends TestCase
     public function test_the_pair_is_null_when_one_unit_is_missing_or_the_read_fails(): void
     {
         $this->fakeUnits([['unit_name' => 'armcom', 'full_name' => null, 'game_unit_revision' => []]]);
-        $this->assertNull(CompareUnits::loadUnitPair(Supabase::anon(), 'BA', 'armcom', 'corcom'));
+        $this->assertNull(CompareUnits::loadUnitPair(Data::anon(), 'BA', 'armcom', 'corcom'));
 
         Http::fake(['*/rest/v1/game_unit*' => Http::response(['message' => 'nope', 'code' => '42501'], 401)]);
-        $this->assertNull(CompareUnits::loadUnitPair(Supabase::anon(), 'BA', 'armcom', 'corcom'));
+        $this->assertNull(CompareUnits::loadUnitPair(Data::anon(), 'BA', 'armcom', 'corcom'));
     }
 }

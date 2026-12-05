@@ -2,10 +2,10 @@
 
 namespace App\Domain\Moderation;
 
+use App\Data\Client;
+use App\Data\DataException;
 use App\Domain\Assets\AssetResolver;
 use App\Domain\Assets\Staging;
-use App\Supabase\Client;
-use App\Supabase\SupabaseException;
 
 /**
  * The picture moderation queue, `lib/assets/queue.ts` (issue #114).
@@ -68,7 +68,7 @@ final class Queue
             $result = $admin->from('asset')->select(self::TILE_COLUMNS, 'exact')
                 ->eq('moderation', 'pending')->order('seen_at')->limit($limit)->getWithCount();
             $error = false;
-        } catch (SupabaseException) {
+        } catch (DataException) {
             $result = ['rows' => [], 'count' => null];
             $error = true;
         }
@@ -104,7 +104,7 @@ final class Queue
         }
         try {
             $rows = $admin->from('asset_source_conflict')->select('asset_id')->in('asset_id', $assetIds)->get();
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return [];
         }
         $out = [];
@@ -145,7 +145,7 @@ final class Queue
     {
         try {
             $row = $admin->from('asset')->select(self::TILE_COLUMNS)->eq('id', $id)->maybeSingle();
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return null;
         }
         if ($row === null) {
@@ -186,7 +186,7 @@ final class Queue
         }
         try {
             $moved = $session->rpc('approve_assets', ['ids' => $ids]);
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return 0;
         }
 
@@ -198,7 +198,7 @@ final class Queue
     {
         try {
             return $session->rpc('reject_asset', ['asset_id' => $id, 'kind' => $kind]) === true;
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return false;
         }
     }
@@ -208,7 +208,7 @@ final class Queue
     {
         try {
             return $session->rpc('return_asset', ['asset_id' => $id]) === true;
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return false;
         }
     }

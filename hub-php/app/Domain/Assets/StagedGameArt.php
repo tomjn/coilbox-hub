@@ -2,9 +2,9 @@
 
 namespace App\Domain\Assets;
 
+use App\Data\Client;
+use App\Data\DataException;
 use App\Domain\Games\GameArt;
-use App\Supabase\Client;
-use App\Supabase\SupabaseException;
 
 /**
  * The bytes behind `/assets/games/<shortname>/<kind>/<hash>`, the fetching
@@ -22,7 +22,7 @@ final class StagedGameArt
      * `['bytes' => string, 'mime' => string]`, `['promoted' => url]` when the
      * row names this hash and has no staged copy, or null.
      *
-     * Throws {@see SupabaseException} on any other failure.
+     * Throws {@see DataException} on any other failure.
      *
      * @return array{bytes: string, mime: string}|array{promoted: string}|null
      */

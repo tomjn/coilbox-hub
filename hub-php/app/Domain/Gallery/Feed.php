@@ -2,8 +2,8 @@
 
 namespace App\Domain\Gallery;
 
+use App\Data\Data;
 use App\Domain\Container\Container;
-use App\Supabase\Supabase;
 use App\Support\HubCache;
 use App\Support\Site;
 use DateTimeImmutable;
@@ -45,7 +45,7 @@ final class Feed
     public static function cached(?string $kind): string
     {
         return HubCache::remember('feed:'.($kind ?? ''), [HubCache::ITEMS], HubCache::HOURS, function () use ($kind) {
-            $query = Supabase::anon()->from('item')->select(self::COLUMNS);
+            $query = Data::anon()->from('item')->select(self::COLUMNS);
             if ($kind !== null) {
                 $query->eq('kind', $kind);
             }

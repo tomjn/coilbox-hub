@@ -2,7 +2,7 @@
 
 namespace App\Auth;
 
-use App\Supabase\Local\Values;
+use App\Data\Values;
 use Carbon\CarbonImmutable;
 use GuzzleHttp\Exception\GuzzleException;
 use Illuminate\Http\RedirectResponse;

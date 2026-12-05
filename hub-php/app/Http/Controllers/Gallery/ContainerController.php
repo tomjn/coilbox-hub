@@ -2,11 +2,11 @@
 
 namespace App\Http\Controllers\Gallery;
 
+use App\Data\Data;
+use App\Data\DataException;
 use App\Domain\Container\Json;
 use App\Domain\Gallery\GalleryQuery;
 use App\Http\Controllers\Controller;
-use App\Supabase\Supabase;
-use App\Supabase\SupabaseException;
 use App\Support\Api;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
@@ -34,8 +34,8 @@ class ContainerController extends Controller
     public function show(string $id): Response|JsonResponse
     {
         try {
-            $row = Supabase::anon()->from('item')->select('container:container::text')->eq('id', $id)->maybeSingle();
-        } catch (SupabaseException) {
+            $row = Data::anon()->from('item')->select('container:container::text')->eq('id', $id)->maybeSingle();
+        } catch (DataException) {
             $row = null;
         }
         if ($row === null) {
@@ -57,9 +57,9 @@ class ContainerController extends Controller
      */
     public function export(): Response|JsonResponse
     {
-        $supabase = Supabase::anon();
+        $client = Data::anon();
         $result = GalleryQuery::fetchAllPages(
-            fn (int $from, int $to) => $supabase->from('item')
+            fn (int $from, int $to) => $client->from('item')
                 ->select(self::EXPORT_COLUMNS, 'exact')
                 ->order('created_at', ascending: false)
                 ->range($from, $to)

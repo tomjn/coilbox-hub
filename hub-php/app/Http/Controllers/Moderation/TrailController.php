@@ -2,12 +2,12 @@
 
 namespace App\Http\Controllers\Moderation;
 
+use App\Data\Data;
 use App\Domain\Moderation\Access;
 use App\Domain\Moderation\Decisions;
 use App\Domain\Moderation\Queue;
 use App\Domain\Moderation\Trail;
 use App\Domain\Moderation\Waiting;
-use App\Supabase\Supabase;
 use App\Support\HubCache;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -23,13 +23,13 @@ class TrailController extends ModerationController
 {
     public function index(Request $request): View|RedirectResponse
     {
-        $supabase = Access::moderatorClient();
-        if ($supabase === null) {
+        $client = Access::moderatorClient();
+        if ($client === null) {
             return Access::refuse('/moderation/trail');
         }
         $account = $request->query('account');
         $focus = Queue::isUuid($account) ? $account : null;
-        $admin = Supabase::admin();
+        $admin = Data::admin();
         $trail = $focus !== null ? Trail::account($admin, $focus) : null;
 
         return view('moderation.trail', [
@@ -37,7 +37,7 @@ class TrailController extends ModerationController
             'trail' => $trail,
             'recent' => $trail !== null ? [] : Trail::recent($admin),
             // Only on the everything view. An account's trail stays about pictures.
-            'decisions' => $trail !== null ? null : Decisions::recent($supabase, $admin),
+            'decisions' => $trail !== null ? null : Decisions::recent($client, $admin),
         ]);
     }
 
@@ -47,12 +47,12 @@ class TrailController extends ModerationController
      */
     public function return(Request $request): RedirectResponse
     {
-        $supabase = Access::moderatorClient();
+        $client = Access::moderatorClient();
         $ids = Queue::pictureIds((array) $request->input('asset', []));
-        if ($supabase === null || $ids === []) {
+        if ($client === null || $ids === []) {
             return $this->back('/moderation/trail');
         }
-        $returned = Queue::return($supabase, $ids[0]);
+        $returned = Queue::return($client, $ids[0]);
         // Back in the queue means not approved, so anything drawing it must stop.
         HubCache::invalidate([HubCache::ASSETS]);
         Waiting::forget();

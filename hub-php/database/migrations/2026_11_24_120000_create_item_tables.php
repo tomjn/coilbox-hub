@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Schema;
  * mix of capital and small letters, as `profile_display_name_unique` did.
  *
  * The rules Postgres enforced with row level security, triggers and functions
- * are done in PHP by `App\Supabase\Local`. The hub reads Supabase until
+ * are done in PHP by `App\Data`. The hub reads Supabase until
  * `php artisan items:copy` has copied the rows and set `data_move` to
  * `mariadb` for `items`.
  */

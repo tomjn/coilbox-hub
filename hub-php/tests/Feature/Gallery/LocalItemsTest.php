@@ -2,11 +2,11 @@
 
 namespace Tests\Feature\Gallery;
 
+use App\Data\Data;
+use App\Data\DataException;
+use App\Data\ItemRules;
+use App\Data\Profiles;
 use App\Domain\Container\Container;
-use App\Supabase\Local\ItemRules;
-use App\Supabase\Local\Profiles;
-use App\Supabase\Supabase;
-use App\Supabase\SupabaseException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
@@ -174,7 +174,7 @@ class LocalItemsTest extends ModerationTestCase
         $this->supabase();
         $this->item('33333333-3333-4333-8333-333333333333', ['title' => 'Turtle', 'tags' => '["tech"]', 'game_key' => 'zk', 'map_name' => '']);
         $ids = fn ($query) => array_column($query->get(), 'id');
-        $anon = Supabase::anon();
+        $anon = Data::anon();
 
         $this->assertSame([self::ITEM], $ids($anon->from('item')->select('id')->textSearch('search', 'lobsters', type: 'websearch')));
         $this->assertSame([self::ITEM], $ids($anon->from('item')->select('id')->textSearch('search', 'opening -turtle', type: 'websearch')));
@@ -243,7 +243,7 @@ class LocalItemsTest extends ModerationTestCase
         $this->as(self::STRANGER)->post('/item/'.self::ITEM.'/withdraw', ['withdrawn' => 'true'])->assertRedirect();
         $this->as(self::STRANGER)->get('/item/'.self::ITEM.'/edit')->assertNotFound();
 
-        $client = Supabase::forToken('access', self::STRANGER);
+        $client = Data::forToken('access', self::STRANGER);
         $this->assertSame([], $client->from('item')->update(['title' => 'Hacked'])->eq('id', self::ITEM)->select('id')->get());
         $this->assertSame([], $client->from('item')->delete()->eq('id', self::ITEM)->select('id')->get());
         // Nor may they read the author's withdrawn item.
@@ -251,7 +251,7 @@ class LocalItemsTest extends ModerationTestCase
         try {
             $client->from('item')->insert(['kind' => 'preset', 'kind_version' => 1, 'title' => 'As them', 'container' => self::container(), 'author_id' => self::OWNER])->execute();
             $this->fail('published as another account');
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             $this->assertSame('42501', $e->errorCode);
         }
 
@@ -279,14 +279,14 @@ class LocalItemsTest extends ModerationTestCase
         $this->assertNull(DB::table('item')->where('id', self::ITEM)->value('deleted_at'));
 
         // A container cannot be changed after publishing.
-        $this->expectException(SupabaseException::class);
-        Supabase::forToken('access', self::OWNER)->from('item')->update(['container' => self::container()])->eq('id', self::ITEM)->execute();
+        $this->expectException(DataException::class);
+        Data::forToken('access', self::OWNER)->from('item')->update(['container' => self::container()])->eq('id', self::ITEM)->execute();
     }
 
     public function test_a_moderator_edits_withdraws_and_features_any_item(): void
     {
         $this->auth(self::MODERATOR);
-        $moderator = Supabase::forToken('access', self::MODERATOR);
+        $moderator = Data::forToken('access', self::MODERATOR);
 
         $this->assertSame([['id' => self::WITHDRAWN]], $moderator->from('item')->select('id')->eq('id', self::WITHDRAWN)->get());
         $this->assertSame([['id' => self::ITEM]], $moderator->from('item')->update(['title' => 'Tidied'])->eq('id', self::ITEM)->select('id')->get());
@@ -321,16 +321,16 @@ class LocalItemsTest extends ModerationTestCase
         $this->post('/item/'.self::ITEM.'/report', ['reason' => 'Spam'])->assertRedirect();
         $this->post('/item/'.self::ITEM.'/report', ['reason' => 'Spam again'])->assertRedirect();
         $this->assertSame(1, DB::table('report')->count());
-        Supabase::anon()->from('report')->insert(['map_id' => self::MAP, 'kind' => 'crashes_engine', 'reason' => 'Crashes'])->execute();
+        Data::anon()->from('report')->insert(['map_id' => self::MAP, 'kind' => 'crashes_engine', 'reason' => 'Crashes'])->execute();
         $this->assertSame(2, DB::table('report')->count());
 
         try {
-            Supabase::anon()->from('report')->select('id')->get();
+            Data::anon()->from('report')->select('id')->get();
             $this->fail('anon read reports');
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             $this->assertSame('42501', $e->errorCode);
         }
-        $this->assertSame([], Supabase::forToken('access', self::STRANGER)->from('report')->select('id')->get());
+        $this->assertSame([], Data::forToken('access', self::STRANGER)->from('report')->select('id')->get());
 
         $this->as(self::MODERATOR)->get('/moderation')->assertOk()->assertSee('Spam')->assertSee('Lobster rush')->assertSee('Crashes')->assertSee('Comet Catcher Remake');
         $report = DB::table('report')->whereNotNull('item_id')->value('id');
@@ -347,18 +347,18 @@ class LocalItemsTest extends ModerationTestCase
         $this->hubToken(self::MODERATOR);
         DB::table('auth_factor')->insert(['id' => 'f', 'user_id' => self::MODERATOR, 'friendly_name' => 'Phone', 'secret' => 'x', 'status' => 'verified', 'created_at' => '2026-10-01 10:00:00.000000', 'updated_at' => '2026-10-01 10:00:00.000000']);
 
-        $aal1 = Supabase::forToken('access', self::MODERATOR);
+        $aal1 = Data::forToken('access', self::MODERATOR);
         $this->assertSame('verify', $aal1->rpc('capability_access', ['capability' => 'can_moderate']));
         $this->assertFalse($aal1->rpc('is_moderator'));
         $this->assertFalse($aal1->rpc('has_capability', ['capability' => 'can_moderate']));
 
-        $aal2 = Supabase::forToken(self::jwt(['aal' => 'aal2', 'sub' => self::MODERATOR]), self::MODERATOR);
+        $aal2 = Data::forToken(self::jwt(['aal' => 'aal2', 'sub' => self::MODERATOR]), self::MODERATOR);
         $this->assertSame('granted', $aal2->rpc('capability_access', ['capability' => 'can_moderate']));
         $this->assertTrue($aal2->rpc('is_moderator'));
         $this->assertSame('none', $aal2->rpc('capability_access', ['capability' => 'can_seed_unit_assets']));
 
-        $this->assertSame('none', Supabase::forToken('access', self::STRANGER)->rpc('capability_access', ['capability' => 'can_moderate']));
-        $this->assertFalse(Supabase::anon()->rpc('is_moderator'));
+        $this->assertSame('none', Data::forToken('access', self::STRANGER)->rpc('capability_access', ['capability' => 'can_moderate']));
+        $this->assertFalse(Data::anon()->rpc('is_moderator'));
         $this->assertSame([], $this->dataRequests());
     }
 
@@ -370,7 +370,7 @@ class LocalItemsTest extends ModerationTestCase
         }
         $this->supabase();
 
-        $moderator = Supabase::forToken('access', self::MODERATOR);
+        $moderator = Data::forToken('access', self::MODERATOR);
         $rows = $moderator->rpc('moderator_accounts', ['p_search' => null, 'p_offset' => 0]);
         $this->assertSame([self::MODERATOR, self::OWNER, self::STRANGER], array_column($rows, 'id'));
         $this->assertSame(['id' => self::MODERATOR, 'display_name' => 'Moddy', 'created_at' => '2026-10-03T10:00:00+00:00', 'capabilities' => ['can_moderate']], $rows[0]);
@@ -381,9 +381,9 @@ class LocalItemsTest extends ModerationTestCase
         $this->as(self::MODERATOR)->get('/moderation/users')->assertOk()->assertSee('Moddy')->assertSee('Stranger');
 
         try {
-            Supabase::forToken('access', self::STRANGER)->rpc('moderator_accounts', ['p_search' => null, 'p_offset' => 0]);
+            Data::forToken('access', self::STRANGER)->rpc('moderator_accounts', ['p_search' => null, 'p_offset' => 0]);
             $this->fail('a stranger listed the accounts');
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             $this->assertSame('42501', $e->errorCode);
         }
     }
@@ -398,10 +398,10 @@ class LocalItemsTest extends ModerationTestCase
         $this->assertSame('Owner the Second', DB::table('profile')->where('user_id', self::OWNER)->value('display_name'));
 
         // Nobody renames somebody else, and when an account was made is not public.
-        $this->assertSame([], Supabase::forToken('access', self::OWNER)->from('profile')->update(['display_name' => 'Taken'])->eq('user_id', self::STRANGER)->select('user_id')->get());
-        $this->assertSame([['display_name' => 'Stranger']], Supabase::anon()->from('profile')->select('display_name')->eq('user_id', self::STRANGER)->get());
-        $this->expectException(SupabaseException::class);
-        Supabase::anon()->from('profile')->select('created_at')->get();
+        $this->assertSame([], Data::forToken('access', self::OWNER)->from('profile')->update(['display_name' => 'Taken'])->eq('user_id', self::STRANGER)->select('user_id')->get());
+        $this->assertSame([['display_name' => 'Stranger']], Data::anon()->from('profile')->select('display_name')->eq('user_id', self::STRANGER)->get());
+        $this->expectException(DataException::class);
+        Data::anon()->from('profile')->select('created_at')->get();
     }
 
     public function test_a_new_account_gets_a_profile_as_the_sign_up_trigger_gave_one(): void

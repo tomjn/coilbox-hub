@@ -2,10 +2,10 @@
 
 namespace App\Domain\Replays;
 
+use App\Data\Values;
 use App\Domain\Games\Factions;
 use App\Domain\Replays\Lua\BarAwards;
 use App\Domain\Replays\Lua\LuaDecoders;
-use App\Supabase\Local\Values;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;

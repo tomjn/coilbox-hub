@@ -2,11 +2,11 @@
 
 namespace Tests\Unit\Moderation;
 
+use App\Data\Data;
 use App\Domain\Assets\Asset;
 use App\Domain\Moderation\ApprovedConflicts;
 use App\Domain\Moderation\Queue;
 use App\Domain\Moderation\Trail;
-use App\Supabase\Supabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -146,7 +146,7 @@ class QueueAndTrailTest extends TestCase
             ]],
             'total' => 3,
             'error' => null,
-        ], ApprovedConflicts::fetch(Supabase::forToken('t')));
+        ], ApprovedConflicts::fetch(Data::forToken('t')));
         Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/rpc/approved_source_conflicts') && $r->data() === ['p_limit' => Queue::PAGE_SIZE]);
     }
 
@@ -154,20 +154,20 @@ class QueueAndTrailTest extends TestCase
     {
         Http::fake(['*' => Http::response(['message' => 'the list is for moderators'], 403)]);
 
-        $this->assertSame(['conflicts' => [], 'total' => 0, 'error' => 'the list is for moderators'], ApprovedConflicts::fetch(Supabase::forToken('t')));
+        $this->assertSame(['conflicts' => [], 'total' => 0, 'error' => 'the list is for moderators'], ApprovedConflicts::fetch(Data::forToken('t')));
     }
 
     public function test_an_empty_disagreement_list_has_a_total_of_nothing(): void
     {
         Http::fake(['*' => Http::response([])]);
 
-        $this->assertSame(['conflicts' => [], 'total' => 0, 'error' => null], ApprovedConflicts::fetch(Supabase::forToken('t')));
+        $this->assertSame(['conflicts' => [], 'total' => 0, 'error' => null], ApprovedConflicts::fetch(Data::forToken('t')));
     }
 
     public function test_acknowledging_reports_whether_anything_was_cleared(): void
     {
-        Http::fakeSequence()->push("true")->push("false")->push(['message' => 'nope'], 400);
-        $client = Supabase::forToken('t');
+        Http::fakeSequence()->push('true')->push('false')->push(['message' => 'nope'], 400);
+        $client = Data::forToken('t');
 
         $this->assertTrue(ApprovedConflicts::acknowledge($client, 7));
         $this->assertFalse(ApprovedConflicts::acknowledge($client, 7));

@@ -2,13 +2,13 @@
 
 namespace App\Domain\Mirrors;
 
-use App\Domain\Engines\EngineUploaders;
+use App\Data\Client;
+use App\Data\Data;
+use App\Data\DataException;
 use App\Domain\Engines\Engines;
+use App\Domain\Engines\EngineUploaders;
 use App\Support\Bearer;
 use App\Support\Site;
-use App\Supabase\Client;
-use App\Supabase\Supabase;
-use App\Supabase\SupabaseException;
 use Illuminate\Support\Carbon;
 
 /** Reserves an upload slot on a mirror and issues the token that lets Coilbox use it. */
@@ -41,7 +41,7 @@ final class Uploads
         }
 
         try {
-            $admin = Supabase::admin();
+            $admin = Data::admin();
             $result = $admin->rpc('begin_archive_upload', [
                 'p_user' => $auth->userId,
                 'p_is_moderator' => self::isModerator($auth->client),
@@ -56,7 +56,7 @@ final class Uploads
             if ($outcome === 'refused') {
                 return self::refused($result, $facts, $admin);
             }
-        } catch (SupabaseException) {
+        } catch (DataException) {
             // Falls through to the same answer as an outcome the hub does not know.
         }
 
@@ -71,12 +71,12 @@ final class Uploads
         }
 
         try {
-            $row = Supabase::admin()->rpc('archive_upload_status', [
+            $row = Data::admin()->rpc('archive_upload_status', [
                 'p_user' => $auth->userId,
                 'p_id' => strtolower($id),
                 'p_reservation_seconds' => (int) config('hub.mirrors.reservation'),
             ]);
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return ['status' => 503, 'body' => ['error' => 'Uploads are unavailable just now.']];
         }
 
@@ -98,7 +98,7 @@ final class Uploads
     {
         try {
             return $client->rpc('is_moderator') === true;
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return false;
         }
     }

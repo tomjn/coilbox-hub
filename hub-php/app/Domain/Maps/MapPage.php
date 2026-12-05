@@ -2,12 +2,12 @@
 
 namespace App\Domain\Maps;
 
+use App\Data\Client;
+use App\Data\Data;
+use App\Data\DataException;
 use App\Domain\Assets\Asset;
 use App\Domain\Assets\AssetResolver;
 use App\Domain\Gallery\GalleryQuery;
-use App\Supabase\Client;
-use App\Supabase\Supabase;
-use App\Supabase\SupabaseException;
 use App\Support\HubCache;
 
 /**
@@ -35,22 +35,18 @@ final class MapPage
     public static function cached(string $slug): ?array
     {
         return HubCache::remember('maps:page:'.$slug, [HubCache::MAPS, HubCache::map($slug), HubCache::ASSETS, HubCache::ITEMS], HubCache::WEEKS, function () use ($slug) {
-            try {
-                $admin = Supabase::admin();
-            } catch (SupabaseException) {
-                return null;
-            }
+            $admin = Data::admin();
 
-            return self::load(Supabase::anon(), $admin, $slug);
+            return self::load(Data::anon(), $admin, $slug);
         });
     }
 
     /** @return array<string, mixed>|null */
-    public static function load(Client $supabase, Client $admin, string $slug): ?array
+    public static function load(Client $client, Client $admin, string $slug): ?array
     {
         try {
-            $row = $supabase->from('map')->select('id, map_name, map_version, archive_filename, owner_user_id')->eq('slug', $slug)->maybeSingle();
-        } catch (SupabaseException) {
+            $row = $client->from('map')->select('id, map_name, map_version, archive_filename, owner_user_id')->eq('slug', $slug)->maybeSingle();
+        } catch (DataException) {
             $row = null;
         }
         if ($row === null) {
@@ -66,9 +62,9 @@ final class MapPage
         if ($facts === null) {
             return null;
         }
-        $held = AssetResolver::fetchHeldAssets($supabase, [$identity, $overlay]);
-        $played = self::playedHere($supabase, $mapName);
-        $hosts = self::mirrorHosts($supabase);
+        $held = AssetResolver::fetchHeldAssets($client, [$identity, $overlay]);
+        $played = self::playedHere($client, $mapName);
+        $hosts = self::mirrorHosts($client);
         $ownedAuthorKeys = self::ownedAuthorKeys($admin, array_column($facts['authors'] ?? [], 'key'));
 
         // The catalog's own size, so a 12 x 20 with no picture is drawn as a 12 x 20.
@@ -102,12 +98,12 @@ final class MapPage
     }
 
     /** Gallery items made for this map, newest first, one gallery page at most. @return list<array<string, mixed>> */
-    private static function playedHere(Client $supabase, string $mapName): array
+    private static function playedHere(Client $client, string $mapName): array
     {
         try {
-            return $supabase->from('item')->select(GalleryQuery::ITEM_SUMMARY_COLUMNS)->eq('map_name', $mapName)
+            return $client->from('item')->select(GalleryQuery::ITEM_SUMMARY_COLUMNS)->eq('map_name', $mapName)
                 ->order('created_at', false)->limit(GalleryQuery::PAGE_SIZE)->get();
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return [];
         }
     }
@@ -126,17 +122,17 @@ final class MapPage
         }
         try {
             return array_column($admin->from('author_owner')->select('key')->in('key', $keys)->get(), 'key');
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return [];
         }
     }
 
     /** The mirror hosts, best first. An error is no hosts, which draws no section. @return list<array<string, mixed>> */
-    private static function mirrorHosts(Client $supabase): array
+    private static function mirrorHosts(Client $client): array
     {
         try {
-            return $supabase->from('map_mirror_host')->select('name, url_template, enabled')->eq('enabled', true)->order('sort_order', true)->get();
-        } catch (SupabaseException) {
+            return $client->from('map_mirror_host')->select('name, url_template, enabled')->eq('enabled', true)->order('sort_order', true)->get();
+        } catch (DataException) {
             return [];
         }
     }

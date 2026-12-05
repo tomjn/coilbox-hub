@@ -2,14 +2,14 @@
 
 namespace App\Domain\Replays;
 
+use App\Data\Data;
+use App\Data\DataException;
 use App\Domain\Assets\AssetResolver;
 use App\Domain\Gallery\GalleryQuery;
 use App\Domain\Games\Factions;
 use App\Domain\Maps\Labels;
 use App\Domain\Maps\Listing;
 use App\Domain\Maps\Lookup;
-use App\Supabase\Supabase;
-use App\Supabase\SupabaseException;
 use App\Support\HubCache;
 use DateTimeImmutable;
 use Illuminate\Database\Query\Builder;
@@ -395,14 +395,14 @@ final class ReplayList
             // A failed read throws out of the loader, so an error answer is never cached.
             // The key's version changes when the shape does, so entries cached in an older shape are not read.
             return HubCache::remember('replays:maps:v2:'.md5(json_encode($names)), [HubCache::MAPS, HubCache::ASSETS], HubCache::WEEKS, function () use ($names) {
-                $supabase = Supabase::anon();
-                $published = Lookup::publishedNames(Supabase::admin(), $names);
+                $client = Data::anon();
+                $published = Lookup::publishedNames(Data::admin(), $names);
                 if ($published === null) {
-                    throw new SupabaseException('The licence gate could not be read.');
+                    throw new DataException('The licence gate could not be read.');
                 }
-                $rows = $published === [] ? [] : $supabase->from('map_browse')
+                $rows = $published === [] ? [] : $client->from('map_browse')
                     ->select('map_name,slug,display_name,map_version,width_elmos,height_elmos')->in('map_name', $published)->get();
-                $pictures = Listing::pictures($supabase, $rows);
+                $pictures = Listing::pictures($client, $rows);
                 $maps = [];
                 foreach ($rows as $row) {
                     $maps[$row['map_name']] = [
@@ -416,7 +416,7 @@ final class ReplayList
 
                 return $maps;
             });
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return [];
         }
     }

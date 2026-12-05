@@ -29,7 +29,7 @@ class AuthorsAndGamesTest extends ModerationTestCase
 
         $this->assertStringContainsString('Merge 2 keys into one author', $html);
         $this->assertMatchesRegularExpression('/name="into" value="beherith"\s+checked/', $html);
-        $this->assertStringContainsString("The key you kept is itself merged into another author.", $html);
+        $this->assertStringContainsString('The key you kept is itself merged into another author.', $html);
         $this->assertStringContainsString('Merged in: <span class="font-mono">original from beherith</span>', $html);
         $this->assertStringContainsString('Every key containing &quot;her&quot;, by how many maps they made.', $html);
         $this->assertMatchesRegularExpression('/name="merge" value="bherith"\s+checked/', $html);

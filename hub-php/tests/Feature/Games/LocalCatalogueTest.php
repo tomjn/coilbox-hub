@@ -2,9 +2,9 @@
 
 namespace Tests\Feature\Games;
 
-use App\Supabase\Local\GameStore;
-use App\Supabase\Supabase;
-use App\Supabase\SupabaseException;
+use App\Data\Data;
+use App\Data\DataException;
+use App\Data\GameStore;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
@@ -32,7 +32,7 @@ class LocalCatalogueTest extends TestCase
     {
         Http::fake();
 
-        $game = Supabase::anon()->from('game')
+        $game = Data::anon()->from('game')
             ->select('shortname,start_units,links,created_at,game_version(version,last_seen_at,reported_in_full),game_faction(key,name)')
             ->eq('shortname', 'BA')
             ->order('last_seen_at', ascending: false, foreignTable: 'game_version')
@@ -54,7 +54,7 @@ class LocalCatalogueTest extends TestCase
 
     public function test_inner_embeds_filter_their_parents_and_counts_cover_the_whole_match(): void
     {
-        $page = Supabase::anon()->from('game_unit')
+        $page = Data::anon()->from('game_unit')
             ->select('unit_name,full_name,game!inner(shortname)', 'exact')
             ->eq('game.shortname', 'BA')
             ->is('removed_at', null)
@@ -70,7 +70,7 @@ class LocalCatalogueTest extends TestCase
 
     public function test_nested_inner_embeds_reach_through_two_tables(): void
     {
-        $rows = Supabase::anon()->from('game_unit_revision')
+        $rows = Data::anon()->from('game_unit_revision')
             ->select('version,stats,game_unit!inner(unit_name,game!inner(shortname))')
             ->eq('game_unit.game.shortname', 'BA')
             ->eq('game_unit.unit_name', 'armcom')
@@ -85,7 +85,7 @@ class LocalCatalogueTest extends TestCase
 
     public function test_json_paths_select_inside_a_column(): void
     {
-        $row = Supabase::anon()->from('game_unit')
+        $row = Data::anon()->from('game_unit')
             ->select('unit_name,health:stats->health,stats->>metalCost,missing:stats->weapons->0')
             ->eq('unit_name', 'armcom')
             ->maybeSingle();
@@ -96,9 +96,9 @@ class LocalCatalogueTest extends TestCase
     public function test_an_offset_past_the_end_is_refused_as_postgrest_refuses_it(): void
     {
         try {
-            Supabase::anon()->from('game_unit')->select('unit_name', 'exact')->range(50, 99)->getWithCount();
+            Data::anon()->from('game_unit')->select('unit_name', 'exact')->range(50, 99)->getWithCount();
             $this->fail('Expected PGRST103');
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             $this->assertSame('PGRST103', $e->errorCode);
             $this->assertSame(416, $e->status);
         }
@@ -108,12 +108,12 @@ class LocalCatalogueTest extends TestCase
     {
         $this->fakeSupabaseRemainder();
 
-        $this->assertNull(Supabase::anon()->from('game')->select('shortname')->eq('shortname', 'HID')->maybeSingle());
-        $this->assertSame([], Supabase::anon()->from('game_unit')->select('unit_name')->eq('unit_name', 'secret')->get());
-        $this->assertSame([], Supabase::anon()->from('game_unit_revision')->select('version')->eq('unit_id', 5)->get());
+        $this->assertNull(Data::anon()->from('game')->select('shortname')->eq('shortname', 'HID')->maybeSingle());
+        $this->assertSame([], Data::anon()->from('game_unit')->select('unit_name')->eq('unit_name', 'secret')->get());
+        $this->assertSame([], Data::anon()->from('game_unit_revision')->select('version')->eq('unit_id', 5)->get());
 
         DB::table('game')->where('id', self::HIDDEN_GAME)->update(['owner_user_id' => self::OWNER]);
-        $owner = Supabase::forToken('token', self::OWNER);
+        $owner = Data::forToken('token', self::OWNER);
         $this->assertSame(['shortname' => 'HID'], $owner->from('game')->select('shortname')->eq('shortname', 'HID')->maybeSingle());
         $this->assertCount(1, $owner->from('game_unit_revision')->select('version')->eq('unit_id', 5)->get());
     }
@@ -122,7 +122,7 @@ class LocalCatalogueTest extends TestCase
     {
         $this->fakeSupabaseRemainder(['https://sb.test/rest/v1/rpc/is_moderator' => Http::response('true')]);
 
-        $moderator = Supabase::forToken('token', self::STRANGER);
+        $moderator = Data::forToken('token', self::STRANGER);
 
         $this->assertSame(['shortname' => 'HID'], $moderator->from('game')->select('shortname')->eq('shortname', 'HID')->maybeSingle());
     }
@@ -131,7 +131,7 @@ class LocalCatalogueTest extends TestCase
     {
         $this->fakeSupabaseRemainder();
 
-        $rows = Supabase::forToken('token', self::OWNER)->from('game')
+        $rows = Data::forToken('token', self::OWNER)->from('game')
             ->update(['display_name' => 'BA Reloaded'])->eq('shortname', 'BA')->select('shortname')->get();
 
         $this->assertSame([['shortname' => 'BA']], $rows);
@@ -145,21 +145,21 @@ class LocalCatalogueTest extends TestCase
     {
         $this->fakeSupabaseRemainder();
 
-        $rows = Supabase::forToken('token', self::STRANGER)->from('game')
+        $rows = Data::forToken('token', self::STRANGER)->from('game')
             ->update(['display_name' => 'Mine now'])->eq('shortname', 'BA')->select('shortname')->get();
         $this->assertSame([], $rows);
         $this->assertSame('Balanced Annihilation', DB::table('game')->where('id', self::GAME)->value('display_name'));
 
         try {
-            Supabase::forToken('token', self::OWNER)->from('game')->update(['owner_user_id' => self::STRANGER])->eq('shortname', 'BA')->execute();
+            Data::forToken('token', self::OWNER)->from('game')->update(['owner_user_id' => self::STRANGER])->eq('shortname', 'BA')->execute();
             $this->fail('Expected a permission error');
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             $this->assertSame('42501', $e->errorCode);
         }
         try {
-            Supabase::anon()->from('game_download_source')->insert(['game_id' => self::GAME, 'kind' => 'rapid', 'value' => 'x'])->execute();
+            Data::anon()->from('game_download_source')->insert(['game_id' => self::GAME, 'kind' => 'rapid', 'value' => 'x'])->execute();
             $this->fail('Expected a permission error');
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             $this->assertSame('42501', $e->errorCode);
         }
     }
@@ -169,9 +169,9 @@ class LocalCatalogueTest extends TestCase
         $this->fakeSupabaseRemainder();
 
         try {
-            Supabase::forToken('token', self::OWNER)->from('game')->update(['display_name' => str_repeat('x', 257)])->eq('shortname', 'BA')->execute();
+            Data::forToken('token', self::OWNER)->from('game')->update(['display_name' => str_repeat('x', 257)])->eq('shortname', 'BA')->execute();
             $this->fail('Expected a check violation');
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             $this->assertSame('23514', $e->errorCode);
             $this->assertSame('new row for relation "game" violates check constraint "game_display_name_check"', $e->getMessage());
         }
@@ -180,7 +180,7 @@ class LocalCatalogueTest extends TestCase
     public function test_an_owner_replaces_download_sources_and_one_open_ownership_ask_is_allowed(): void
     {
         $this->fakeSupabaseRemainder();
-        $owner = Supabase::forToken('token', self::OWNER);
+        $owner = Data::forToken('token', self::OWNER);
 
         $owner->from('game_download_source')->insert([
             ['game_id' => self::GAME, 'kind' => 'url', 'value' => 'https://example.test/ba.sdz', 'asset' => null, 'filename' => 'ba.sdz', 'sort_order' => 0],
@@ -188,19 +188,19 @@ class LocalCatalogueTest extends TestCase
         $owner->from('game_download_source')->delete()->in('id', [1])->execute();
         $this->assertSame(['url'], DB::table('game_download_source')->pluck('kind')->all());
 
-        $stranger = Supabase::forToken('token', self::STRANGER);
+        $stranger = Data::forToken('token', self::STRANGER);
         $stranger->from('game_ownership_request')->insert(['game_id' => self::GAME, 'requested_by' => self::STRANGER, 'note' => 'mine'])->execute();
         $this->assertSame('Requester', DB::table('game_ownership_request')->value('requested_by_name'));
         try {
             $stranger->from('game_ownership_request')->insert(['game_id' => self::GAME, 'requested_by' => self::STRANGER, 'note' => 'again'])->execute();
             $this->fail('Expected a duplicate');
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             $this->assertSame('23505', $e->errorCode);
         }
         try {
             $stranger->from('game_ownership_request')->insert(['game_id' => self::GAME, 'requested_by' => self::OWNER, 'note' => 'forged'])->execute();
             $this->fail('Expected a policy refusal');
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             $this->assertSame('42501', $e->errorCode);
         }
     }
@@ -212,7 +212,7 @@ class LocalCatalogueTest extends TestCase
             'https://sb.test/rest/v1/rpc/game_mirror_sources' => Http::response([['kind' => 'url', 'value' => 'https://m.test/games/ba.sdz', 'sha256' => 'abc', 'filename' => 'ba.sdz']]),
         ]);
 
-        $row = Supabase::anon()->from('game_browse')->select('shortname,faction_count,unit_count,item_count,downloads')->eq('shortname', 'BA')->maybeSingle();
+        $row = Data::anon()->from('game_browse')->select('shortname,faction_count,unit_count,item_count,downloads')->eq('shortname', 'BA')->maybeSingle();
 
         $this->assertSame([
             'shortname' => 'BA',
@@ -231,7 +231,7 @@ class LocalCatalogueTest extends TestCase
         $links = [['label' => 'Website', 'url' => 'https://ba.test'], ['label' => 'Discord', 'url' => 'https://discord.test/ba']];
         DB::table('game')->where('id', self::GAME)->update(['links' => json_encode($links)]);
 
-        $row = Supabase::anon()->from('game_browse')->select('shortname,links')->eq('shortname', 'BA')->maybeSingle();
+        $row = Data::anon()->from('game_browse')->select('shortname,links')->eq('shortname', 'BA')->maybeSingle();
 
         $this->assertSame(['shortname' => 'BA', 'links' => $links], $row);
     }
@@ -242,11 +242,11 @@ class LocalCatalogueTest extends TestCase
         GameStore::set(GameStore::FROZEN);
         Http::fake(['https://sb.test/rest/v1/game*' => Http::response([['shortname' => 'FROM-SUPABASE']])]);
 
-        $this->assertSame([['shortname' => 'FROM-SUPABASE']], Supabase::anon()->from('game')->select('shortname')->get());
+        $this->assertSame([['shortname' => 'FROM-SUPABASE']], Data::anon()->from('game')->select('shortname')->get());
         try {
-            Supabase::admin()->from('game')->update(['featured_at' => null])->eq('shortname', 'BA')->execute();
+            Data::admin()->from('game')->update(['featured_at' => null])->eq('shortname', 'BA')->execute();
             $this->fail('Expected a refusal');
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             $this->assertSame('HUB_FROZEN', $e->errorCode);
             $this->assertSame(503, $e->status);
         }
@@ -254,7 +254,7 @@ class LocalCatalogueTest extends TestCase
 
     public function test_sample_units_come_only_from_visible_games(): void
     {
-        $rows = Supabase::anon()->rpc('game_sample_units', ['p_shortnames' => ['BA', 'HID'], 'p_count' => 10]);
+        $rows = Data::anon()->rpc('game_sample_units', ['p_shortnames' => ['BA', 'HID'], 'p_count' => 10]);
 
         $this->assertCount(3, $rows);
         $this->assertSame(['BA'], array_values(array_unique(array_column($rows, 'shortname'))));

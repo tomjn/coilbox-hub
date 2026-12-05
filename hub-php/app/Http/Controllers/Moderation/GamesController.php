@@ -3,12 +3,12 @@
 namespace App\Http\Controllers\Moderation;
 
 use App\Auth\HubSession;
+use App\Data\Client;
+use App\Data\Data;
+use App\Data\DataException;
 use App\Domain\Games\Offers;
 use App\Domain\Moderation\Access;
 use App\Domain\Moderation\GameDecisions;
-use App\Supabase\Client;
-use App\Supabase\Supabase;
-use App\Supabase\SupabaseException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -24,9 +24,9 @@ class GamesController extends ModerationController
 
     public function index(Request $request): View|RedirectResponse
     {
-        $supabase = Access::moderatorClient();
+        $client = Access::moderatorClient();
         // This page sends a stranger to /moderation, which decides what they see.
-        if ($supabase === null) {
+        if ($client === null) {
             return redirect('/moderation');
         }
         $visibility = $request->query('visibility');
@@ -35,7 +35,7 @@ class GamesController extends ModerationController
         $read = function (callable $query): array {
             try {
                 return $query();
-            } catch (SupabaseException) {
+            } catch (DataException) {
                 return [];
             }
         };
@@ -43,11 +43,11 @@ class GamesController extends ModerationController
         return view('moderation.games', [
             'flash' => $flash,
             // The secret key, because offers grant a browser session nothing.
-            'offers' => Offers::fetchDownloadOffers(Supabase::admin()),
-            'hiddenGames' => $read(fn () => $supabase->from('game')->select('shortname,hidden_at')->not('hidden_at', 'is', 'null')->get()),
-            'hiddenVersions' => $read(fn () => $supabase->from('game_version')->select('version,hidden_at,game(shortname)')
+            'offers' => Offers::fetchDownloadOffers(Data::admin()),
+            'hiddenGames' => $read(fn () => $client->from('game')->select('shortname,hidden_at')->not('hidden_at', 'is', 'null')->get()),
+            'hiddenVersions' => $read(fn () => $client->from('game_version')->select('version,hidden_at,game(shortname)')
                 ->not('hidden_at', 'is', 'null')->order('hidden_at', ascending: false)->get()),
-            'featured' => $read(fn () => $supabase->from('game')->select('shortname,featured_at')
+            'featured' => $read(fn () => $client->from('game')->select('shortname,featured_at')
                 ->not('featured_at', 'is', 'null')->order('shortname')->get()),
         ]);
     }
@@ -77,11 +77,7 @@ class GamesController extends ModerationController
         if ($session === null || $userId === null) {
             return $this->answer($request, ['ok' => false, 'message' => $messages['signedOut']], self::PAGE);
         }
-        try {
-            $admin = Supabase::admin();
-        } catch (SupabaseException) {
-            return $this->answer($request, ['ok' => false, 'message' => $messages['notSaved']], self::PAGE);
-        }
+        $admin = Data::admin();
 
         return $this->answer($request, GameDecisions::setGameFeatured(
             $session, $admin, $userId, (string) $request->input('shortname'), $request->input('featured') === 'true',
@@ -119,11 +115,7 @@ class GamesController extends ModerationController
         if ($session === null || $userId === null) {
             return $this->answer($request, ['ok' => false, 'message' => $messages['signedOut']], self::PAGE);
         }
-        try {
-            $admin = Supabase::admin();
-        } catch (SupabaseException) {
-            return $this->answer($request, ['ok' => false, 'message' => $messages['notSaved']], self::PAGE);
-        }
+        $admin = Data::admin();
         $state = $write($session, $admin, $userId);
         if ($state['ok'] && $request->input('onSuccess') === 'moderation') {
             return redirect(self::PAGE.'?visibility='.$state['flash']);

@@ -2,8 +2,8 @@
 
 namespace App\Domain\Moderation;
 
-use App\Supabase\Client;
-use App\Supabase\SupabaseException;
+use App\Data\Client;
+use App\Data\DataException;
 use RuntimeException;
 
 /**
@@ -32,7 +32,7 @@ final class Trail
     {
         try {
             $rows = $admin->from('asset_event')->select(self::EVENT_COLUMNS)->order('at', ascending: false)->limit($limit)->get();
-        } catch (SupabaseException) {
+        } catch (DataException) {
             $rows = [];
         }
 
@@ -55,7 +55,7 @@ final class Trail
             $rows = $admin->from('asset_event')->select(self::EVENT_COLUMNS)
                 ->or("actor.eq.{$account},uploader.eq.{$account}")
                 ->order('at', ascending: false)->limit($limit)->get();
-        } catch (SupabaseException) {
+        } catch (DataException) {
             $rows = [];
         }
 
@@ -73,7 +73,7 @@ final class Trail
         try {
             $assets = $admin->from('asset')->select(self::ACCOUNT_ASSET_COLUMNS, 'exact')
                 ->eq('uploaded_by', $account)->order('created_at', ascending: false)->limit($limit)->getWithCount();
-        } catch (SupabaseException) {
+        } catch (DataException) {
             $assets = ['rows' => [], 'count' => null];
         }
         $rows = $assets['rows'];
@@ -111,7 +111,7 @@ final class Trail
         if ($named !== []) {
             try {
                 $profiles = $admin->from('profile')->select('user_id')->in('user_id', array_keys($named))->get();
-            } catch (SupabaseException $e) {
+            } catch (DataException $e) {
                 throw new RuntimeException('Could not check which uploaders still have accounts: '.$e->getMessage(), 0, $e);
             }
             foreach ($profiles as $profile) {

@@ -2,13 +2,13 @@
 
 namespace App\Http\Controllers\Moderation;
 
+use App\Data\Data;
 use App\Domain\Assets\Asset;
 use App\Domain\Assets\AssetPath;
 use App\Domain\Moderation\Access;
 use App\Domain\Moderation\ApprovedConflicts;
 use App\Domain\Moderation\Queue;
 use App\Domain\Moderation\Waiting;
-use App\Supabase\Supabase;
 use App\Support\HubCache;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -31,30 +31,30 @@ class PicturesController extends ModerationController
 
     public function index(): View|RedirectResponse
     {
-        $supabase = Access::moderatorClient();
-        if ($supabase === null) {
+        $client = Access::moderatorClient();
+        if ($client === null) {
             return Access::refuse('/moderation/assets');
         }
 
         return view('moderation.pictures', [
-            'queue' => Queue::fetch(Supabase::admin()),
+            'queue' => Queue::fetch(Data::admin()),
             // The moderator's own session: the function asks is_moderator() itself.
-            'disagreements' => ApprovedConflicts::fetch($supabase),
+            'disagreements' => ApprovedConflicts::fetch($client),
         ]);
     }
 
     /** Approve everything ticked, in one write, as the moderator. */
     public function approve(Request $request): RedirectResponse
     {
-        $supabase = Access::moderatorClient();
-        if ($supabase === null) {
+        $client = Access::moderatorClient();
+        if ($client === null) {
             return $this->back('/moderation/assets');
         }
         $ids = Queue::pictureIds((array) $request->input('asset', []));
         if ($ids === []) {
             return $this->back('/moderation/assets')->with('picturesState', ['ok' => false, 'message' => 'Nothing was ticked, so nothing was approved.']);
         }
-        $moved = Queue::approve($supabase, $ids);
+        $moved = Queue::approve($client, $ids);
         // Approving is what makes a picture public, wherever it is drawn.
         HubCache::invalidate([HubCache::ASSETS]);
         Waiting::forget();
@@ -73,18 +73,18 @@ class PicturesController extends ModerationController
      */
     public function reject(Request $request): RedirectResponse
     {
-        $supabase = Access::moderatorClient();
+        $client = Access::moderatorClient();
         $ids = Queue::pictureIds((array) $request->input('asset', []));
         $kind = (string) $request->input('kind', '');
-        if ($supabase === null || $ids === [] || ! in_array($kind, Asset::MODERATOR_REJECTION_KINDS, true)) {
+        if ($client === null || $ids === [] || ! in_array($kind, Asset::MODERATOR_REJECTION_KINDS, true)) {
             return $this->back('/moderation/assets');
         }
-        if (! Queue::reject($supabase, $ids[0], $kind)) {
+        if (! Queue::reject($client, $ids[0], $kind)) {
             return $this->back('/moderation/assets')->with('picturesState', ['ok' => false, 'message' => 'That picture was not rejected. Another moderator may have decided it first, or the hub could not save it.']);
         }
         HubCache::invalidate([HubCache::ASSETS]);
         Waiting::forget();
-        $name = Queue::name(Supabase::admin(), $ids[0]) ?? 'the picture';
+        $name = Queue::name(Data::admin(), $ids[0]) ?? 'the picture';
 
         return $this->back('/moderation/assets')->with('picturesState', $kind === 'safety'
             ? ['ok' => true, 'message' => "Marked {$name} as unsafe. This is final."]
@@ -95,10 +95,10 @@ class PicturesController extends ModerationController
     /** Take a disagreement off the list. The picture is untouched, so no cache moves. */
     public function acknowledge(Request $request): RedirectResponse
     {
-        $supabase = Access::moderatorClient();
+        $client = Access::moderatorClient();
         $id = ApprovedConflicts::conflictId($request->input('conflict'));
-        if ($supabase !== null && $id !== null) {
-            ApprovedConflicts::acknowledge($supabase, $id);
+        if ($client !== null && $id !== null) {
+            ApprovedConflicts::acknowledge($client, $id);
         }
 
         return $this->back('/moderation/assets');
@@ -116,7 +116,7 @@ class PicturesController extends ModerationController
             return new Response('', 404);
         }
         try {
-            $object = Queue::fetchObject(Supabase::admin(), $id);
+            $object = Queue::fetchObject(Data::admin(), $id);
         } catch (Throwable) {
             // A broken store gets a clean 502, never the raw storage error.
             return new Response('', 502);

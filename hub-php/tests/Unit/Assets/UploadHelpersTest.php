@@ -2,12 +2,12 @@
 
 namespace Tests\Unit\Assets;
 
+use App\Data\Data;
 use App\Domain\Assets\AssetPath;
 use App\Domain\Assets\AssetResolver;
 use App\Domain\Assets\AuthDiscovery;
 use App\Domain\Assets\SourceConflict;
 use App\Domain\Assets\UploadIp;
-use App\Supabase\Supabase;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
@@ -92,7 +92,7 @@ class UploadHelpersTest extends TestCase
         Http::fake(['*' => Http::response('', 201)]);
 
         $conflict = SourceConflict::detect($this->held(['source_archive' => 'byar_1.2.sdz']), $this->declared(), 'stranger');
-        $this->assertTrue(SourceConflict::record(Supabase::admin(), $conflict));
+        $this->assertTrue(SourceConflict::record(Data::admin(), $conflict));
 
         Http::assertSent(function (ClientRequest $r) {
             return $r->method() === 'POST'

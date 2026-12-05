@@ -2,10 +2,10 @@
 
 namespace App\Auth;
 
-use App\Supabase\Client;
-use App\Supabase\Local\Profiles;
-use App\Supabase\Supabase;
-use App\Supabase\SupabaseException;
+use App\Data\Client;
+use App\Data\Data;
+use App\Data\DataException;
+use App\Data\Profiles;
 
 /**
  * The signed in visitor, kept in the Laravel session: the account's id and
@@ -53,7 +53,7 @@ final class HubSession
     {
         $hub = self::hub();
 
-        return $hub === null ? null : Supabase::forUser($hub['user_id'], $hub['aal']);
+        return $hub === null ? null : Data::forUser($hub['user_id'], $hub['aal']);
     }
 
     /** The authenticator level of this session, `aal1` or `aal2`. */
@@ -80,13 +80,13 @@ final class HubSession
         try {
             $row = $client->from('profile')->select('display_name')->eq('user_id', $id)->maybeSingle();
             $name = $row['display_name'] ?? null;
-        } catch (SupabaseException) {
+        } catch (DataException) {
         }
         $moderation = 'none';
         try {
             $answer = $client->rpc('capability_access', ['capability' => 'can_moderate']);
             $moderation = in_array($answer, ['granted', 'verify', 'enrol', 'none'], true) ? $answer : 'none';
-        } catch (SupabaseException) {
+        } catch (DataException) {
         }
         session()->put('nav', ['id' => $id, 'name' => $name, 'moderation' => $moderation]);
     }

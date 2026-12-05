@@ -1,11 +1,11 @@
 <?php
 
 use App\Auth\HubAccounts;
+use App\Data\Data;
+use App\Data\DataException;
 use App\Domain\Mirrors\CatalogueStore;
 use App\Domain\Mirrors\HubKeys;
 use App\Domain\Promotion\JobToken;
-use App\Supabase\Supabase;
-use App\Supabase\SupabaseException;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -24,7 +24,7 @@ Artisan::command('mirrors:catalogue', function () {
     }
 
     try {
-        $admin = Supabase::admin();
+        $admin = Data::admin();
         $store = new CatalogueStore($admin, $keys);
         if (! $store->rebuild()) {
             $this->error('The catalogue was not rebuilt. See the log for the database error.');
@@ -32,7 +32,7 @@ Artisan::command('mirrors:catalogue', function () {
             return 1;
         }
         $state = $admin->from('catalogue_state')->select('seq')->maybeSingle();
-    } catch (SupabaseException $e) {
+    } catch (DataException $e) {
         $this->error('The catalogue was not rebuilt: '.$e->getMessage());
 
         return 1;
@@ -47,14 +47,14 @@ Artisan::command('mirrors:status', function () {
     $yesNo = fn ($value) => $value ? 'yes' : 'no';
 
     try {
-        $admin = Supabase::admin();
+        $admin = Data::admin();
         $mirrors = $admin->from('mirror')
             ->select('id,enabled,healthy,last_report_at,last_catalogue_seq,last_catalogue_generated_at')
             ->order('id', true)
             ->get();
         $state = $admin->from('catalogue_state')->select('seq,next_key_public,next_key_since_seq')->maybeSingle();
         $stale = (new CatalogueStore($admin, HubKeys::fromConfig()))->isStale();
-    } catch (SupabaseException $e) {
+    } catch (DataException $e) {
         $this->error('Could not read the mirror tables: '.$e->getMessage());
 
         return 1;

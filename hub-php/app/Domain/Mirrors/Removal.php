@@ -2,8 +2,8 @@
 
 namespace App\Domain\Mirrors;
 
-use App\Supabase\Client;
-use App\Supabase\SupabaseException;
+use App\Data\Client;
+use App\Data\DataException;
 use App\Support\HubCache;
 
 /**
@@ -48,7 +48,7 @@ final class Removal
     {
         try {
             $outcome = $client->rpc('remove_archive', ['p_id' => $id, 'p_reason' => $reason, 'p_note' => $note]);
-        } catch (SupabaseException) {
+        } catch (DataException) {
             $outcome = null;
         }
 
@@ -70,7 +70,7 @@ final class Removal
     {
         try {
             $count = $client->rpc('dismiss_archive_mismatches', ['p_archive' => $archiveId]);
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return ['ok' => false, 'message' => 'The reports could not be dismissed just now. Try again.'];
         }
 

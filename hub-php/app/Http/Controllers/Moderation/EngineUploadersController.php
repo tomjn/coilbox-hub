@@ -17,13 +17,13 @@ class EngineUploadersController extends ModerationController
 {
     public function index(Request $request): View|RedirectResponse
     {
-        $supabase = Access::moderatorClient();
-        if ($supabase === null) {
+        $client = Access::moderatorClient();
+        if ($client === null) {
             return Access::refuse('/moderation/engines');
         }
         $q = $request->query('q');
         $term = is_string($q) ? trim($q) : '';
-        $found = $term === '' ? null : Accounts::fetch($supabase, $term, 0);
+        $found = $term === '' ? null : Accounts::fetch($client, $term, 0);
 
         $grants = EngineUploaders::all();
         $ids = array_values(array_unique(array_merge(

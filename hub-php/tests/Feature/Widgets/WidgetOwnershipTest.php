@@ -2,8 +2,8 @@
 
 namespace Tests\Feature\Widgets;
 
+use App\Data\Data;
 use App\Domain\Moderation\Orphans;
-use App\Supabase\Supabase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -251,7 +251,7 @@ class WidgetOwnershipTest extends ModerationTestCase
         $this->assertSame($this->png(), $served->getContent());
         $this->get('/assets/widgets/'.self::WIDGET.'/'.str_repeat('0', 64))->assertNotFound();
         // The daily sweep leaves a widget's image alone.
-        $this->assertSame([], Orphans::unclaimed(Supabase::admin()));
+        $this->assertSame([], Orphans::unclaimed(Data::admin()));
     }
 
     public function test_replacing_the_image_with_another_type_removes_the_old_file(): void

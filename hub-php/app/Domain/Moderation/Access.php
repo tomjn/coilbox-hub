@@ -3,9 +3,9 @@
 namespace App\Domain\Moderation;
 
 use App\Auth\HubSession;
+use App\Data\Client;
+use App\Data\DataException;
 use App\Http\Controllers\Auth\AccountController;
-use App\Supabase\Client;
-use App\Supabase\SupabaseException;
 use Illuminate\Http\RedirectResponse;
 
 /**
@@ -37,7 +37,7 @@ final class Access
         }
         try {
             return $client->rpc('is_moderator') === true;
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return false;
         }
     }
@@ -62,7 +62,7 @@ final class Access
         }
         try {
             return self::toCapabilityAccess($client->rpc('capability_access', ['capability' => $capability]));
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return 'none';
         }
     }

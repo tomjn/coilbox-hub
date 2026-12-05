@@ -2,8 +2,8 @@
 
 namespace Tests\Unit\Maps;
 
+use App\Data\Data;
 use App\Domain\Maps\Submit;
-use App\Supabase\Supabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -58,7 +58,7 @@ class SubmitTest extends TestCase
     {
         Http::fake(['sb.test/rest/v1/rpc/submit_map_facts' => Http::response([])]);
 
-        Submit::write(Supabase::admin(), self::submissions('Zed 1.0', 'Alpha 1.0', 'Middle 1.0'), self::USER);
+        Submit::write(Data::admin(), self::submissions('Zed 1.0', 'Alpha 1.0', 'Middle 1.0'), self::USER);
 
         Http::assertSent(function (Request $request) {
             $this->assertSame(self::USER, $request['p_submitted_by']);
@@ -77,7 +77,7 @@ class SubmitTest extends TestCase
             ['map_name' => 'Zed 1.0', 'outcome' => 'conflict', 'said' => null],
         ])]);
 
-        $written = Submit::write(Supabase::admin(), self::submissions('Zed 1.0', 'Alpha 1.0'), self::USER);
+        $written = Submit::write(Data::admin(), self::submissions('Zed 1.0', 'Alpha 1.0'), self::USER);
 
         $this->assertTrue($written['ok']);
         $this->assertSame(['outcome' => 'stored', 'said' => null], $written['outcomes']['Alpha 1.0']);
@@ -90,7 +90,7 @@ class SubmitTest extends TestCase
             ->push(['code' => '53400', 'message' => 'rate limited'], 400)
             ->push(['code' => '57P01', 'message' => 'down'], 503)]);
 
-        $this->assertSame(['ok' => false, 'rateLimited' => true], Submit::write(Supabase::admin(), self::submissions('Alpha 1.0'), self::USER));
-        $this->assertSame(['ok' => false, 'rateLimited' => false], Submit::write(Supabase::admin(), self::submissions('Alpha 1.0'), self::USER));
+        $this->assertSame(['ok' => false, 'rateLimited' => true], Submit::write(Data::admin(), self::submissions('Alpha 1.0'), self::USER));
+        $this->assertSame(['ok' => false, 'rateLimited' => false], Submit::write(Data::admin(), self::submissions('Alpha 1.0'), self::USER));
     }
 }

@@ -2,9 +2,9 @@
 
 namespace Tests\Feature\Games;
 
+use App\Data\Data;
 use App\Domain\Games\GameEdits;
 use App\Domain\Games\GameFacts;
-use App\Supabase\Supabase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -31,7 +31,7 @@ class FactionTextTest extends TestCase
 
     private function edit(string $userId, string $key, string $tagline, string $description): array
     {
-        return GameEdits::editFactionText(Supabase::forToken('token', $userId), $userId, 'BA', $key, $tagline, $description);
+        return GameEdits::editFactionText(Data::forToken('token', $userId), $userId, 'BA', $key, $tagline, $description);
     }
 
     private function arm(): object
