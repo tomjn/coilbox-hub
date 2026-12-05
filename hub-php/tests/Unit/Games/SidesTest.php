@@ -6,8 +6,8 @@ use App\Data\Data;
 use App\Domain\Assets\AssetResolver;
 use App\Domain\Assets\Have;
 use App\Domain\Games\Sides;
-use Illuminate\Http\Client\Request;
-use Illuminate\Support\Facades\Http;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\SeedsGameUnitFacts;
 use Tests\TestCase;
 
 /**
@@ -19,6 +19,9 @@ use Tests\TestCase;
  */
 class SidesTest extends TestCase
 {
+    use RefreshDatabase;
+    use SeedsGameUnitFacts;
+
     /** @return array<string, array<string, mixed>> */
     private function held(string ...$unitNames): array
     {
@@ -144,35 +147,29 @@ class SidesTest extends TestCase
 
     public function test_the_loader_reads_games_then_units_then_a_sample_then_pictures(): void
     {
-        config(['hub.supabase.url' => 'https://sb.test', 'hub.supabase.publishable_key' => 'pk']);
-        $named = $this->byar(['start_units' => ['armcom']]);
-        $unnamed = $this->byar(['shortname' => 'ZK', 'start_units' => null]);
-        Http::fake([
-            '*/rest/v1/game_unit*' => Http::response([$this->units()[0]]),
-            '*/rest/v1/game?*' => Http::response([$named, $unnamed]),
-            '*/rest/v1/rpc/game_sample_units' => Http::response([
-                ['shortname' => 'ZK', 'unit_name' => 'zkcom', 'full_name' => 'Zero Commander'],
-            ]),
-            '*/rest/v1/asset*' => Http::response([]),
-        ]);
+        $sides = [['key' => 'legion', 'name' => 'Legion'], ['key' => 'random', 'name' => 'Random'], ['key' => 'armada', 'name' => 'Armada'], ['key' => 'cortex', 'name' => 'Cortex']];
+        $this->insertGame('BYAR', ['start_units' => ['armcom']]);
+        $this->insertFactions('BYAR', $sides);
+        $this->insertGame('ZK');
+        $this->insertFactions('ZK', $sides);
+        $this->insertUnits('BYAR', [['unit_name' => 'armcom', 'full_name' => 'Armada Commander', 'faction_key' => 'armada'], ['unit_name' => 'armflash']]);
+        $this->insertUnits('ZK', [['unit_name' => 'zkcom', 'full_name' => 'Zero Commander']]);
+        $this->insertUnitPicture('BYAR', 'armcom', 'buildpic');
 
         $sides = Sides::loadGameSides(Data::anon(), ['BYAR', 'ZK']);
 
         $this->assertSame('Armada Commander', $sides['BYAR']['commanders']['armada']['label']);
+        $this->assertSame('static', $sides['BYAR']['commanders']['armada']['picture']['from']);
+        // BYAR names a start unit, so it needs no sample.
         $this->assertSame([], $sides['BYAR']['sample']);
         $this->assertSame(['Zero Commander'], array_column($sides['ZK']['sample'], 'label'));
-        Http::assertSent(function (Request $request) {
-            return str_contains($request->url(), 'rpc/game_sample_units')
-                && $request->data() === ['p_shortnames' => ['ZK'], 'p_count' => Sides::SAMPLE_SIZE];
-        });
     }
 
     public function test_the_loader_gives_nothing_for_no_games_or_a_failed_read(): void
     {
-        config(['hub.supabase.url' => 'https://sb.test', 'hub.supabase.publishable_key' => 'pk']);
-        Http::fake(['*/rest/v1/*' => Http::response(['message' => 'boom'], 500)]);
+        $this->insertGame('BYAR');
 
         $this->assertSame([], Sides::loadGameSides(Data::anon(), []));
-        $this->assertSame([], Sides::loadGameSides(Data::anon(), ['BYAR']));
+        $this->assertSame([], $this->withBrokenDatabase(fn () => Sides::loadGameSides(Data::anon(), ['BYAR'])));
     }
 }

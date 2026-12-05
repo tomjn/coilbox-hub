@@ -29,11 +29,6 @@ class ReportPointsTest extends ModerationTestCase
     {
         parent::setUp();
         config([
-            'hub.games_store' => 'mariadb',
-            'hub.maps_store' => 'mariadb',
-            'hub.pictures_store' => 'mariadb',
-            'hub.mirrors_store' => 'mariadb',
-            'hub.items_store' => 'mariadb',
             'app.url' => 'https://hub.test',
         ]);
         foreach ([self::REPORTER => 'Reporter', self::MODERATOR => 'Moddy'] as $id => $name) {

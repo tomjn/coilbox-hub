@@ -30,7 +30,7 @@ class ReplayAnalysisTest extends ModerationTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['hub.games_store' => 'mariadb', 'hub.maps_store' => 'mariadb', 'hub.mirrors_store' => 'mariadb', 'app.url' => 'https://hub.test']);
+        config(['app.url' => 'https://hub.test']);
         Queue::fake();
         $bytes = file_get_contents(base_path('tests/Fixtures/replays/sf-tumult.sdfz'));
         DB::table('mirror')->insert([
@@ -45,8 +45,8 @@ class ReplayAnalysisTest extends ModerationTestCase
         ]);
         DB::table('replay_sender')->insert(['game_id' => self::SF, 'user_id' => self::ALICE, 'name' => 'Player', 'sent_at' => '2026-11-26 09:00:00.000000']);
         // Each bearer token is one account: `alice` and `bob`.
-        $this->supabase([
-            'mirror.test/' => Http::response($bytes),
+        Http::fake([
+            'mirror.test/*' => Http::response($bytes),
         ]);
         (new CheckReplay(self::SF))->handle();
         $this->assertSame('listed', DB::table('replay')->where('game_id', self::SF)->value('state'));

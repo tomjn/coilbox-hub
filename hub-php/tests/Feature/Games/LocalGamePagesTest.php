@@ -3,17 +3,14 @@
 namespace Tests\Feature\Games;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
 use Tests\Concerns\SeedsGameCatalogue;
 use Tests\TestCase;
 
 /**
  * The game, unit, release and compare pages, the games API and the sitemap
- * with the catalogue in MariaDB (#597). No request reaches Supabase for a
- * catalogue table.
+ * with the catalogue in MariaDB.
  */
 class LocalGamePagesTest extends TestCase
 {
@@ -23,26 +20,11 @@ class LocalGamePagesTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->useLocalCatalogue();
         $this->seedCatalogue();
-        $this->fakeSupabaseRemainder([
-            'https://sb.test/rest/v1/asset*' => fn (Request $request) => Http::response(
-                str_contains(urldecode($request->url()), 'variant=eq.logo')
-                    ? [['faction_key' => 'arm', 'path' => 'factions/arm.webp']]
-                    : [],
-            ),
-        ]);
-        // Maps, items and the rest of the site the sitemap and layout read.
-        Http::fake(['https://sb.test/*' => Http::response([])]);
+        $this->seedFactionLogo('BA', 'arm', 'factions/arm.webp');
     }
 
-    protected function tearDown(): void
-    {
-        Http::assertNotSent(fn (Request $request) => preg_match('#/rest/v1/game[a-z_]*(\?|$)#', $request->url()) === 1);
-        parent::tearDown();
-    }
-
-    public function test_the_game_page_reads_mariadb_and_draws_the_live_side_logo(): void
+    public function test_the_game_page_draws_the_live_side_logo(): void
     {
         $this->get('/games/BA')->assertOk()
             ->assertSee('Balanced Annihilation')

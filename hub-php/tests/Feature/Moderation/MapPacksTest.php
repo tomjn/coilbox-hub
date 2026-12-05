@@ -3,9 +3,9 @@
 namespace Tests\Feature\Moderation;
 
 use App\Domain\Moderation\MapPacks;
-use Illuminate\Http\Client\Request;
-use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
+use Tests\Concerns\SeedsModerationRows;
 
 /**
  * The map pack actions and pages, ported from
@@ -13,17 +13,23 @@ use Illuminate\Testing\TestResponse;
  */
 class MapPacksTest extends ModerationTestCase
 {
+    use SeedsModerationRows;
+
     private const PACK_ID = '9e0f0000-0000-4000-8000-000000000001';
 
-    /** @param array<string, mixed> $routes */
-    private function world(array $routes = [], bool $moderator = true): void
+    protected function setUp(): void
     {
-        $this->supabase($routes + [
-            'PATCH /rest/v1/map_pack?' => self::reply([['id' => self::PACK_ID]]),
-            'POST /rest/v1/map_pack?' => self::reply([['id' => self::PACK_ID]]),
-            'DELETE /rest/v1/map_pack' => self::reply([]),
-            'POST /rpc/add_maps_to_pack' => self::reply([]),
-        ], moderator: $moderator);
+        parent::setUp();
+        $this->grantCapability();
+    }
+
+    /** @param array<string, mixed> $over */
+    private function pack(array $over = []): void
+    {
+        DB::table('map_pack')->insert($over + [
+            'id' => self::PACK_ID, 'title' => 'BAR maps', 'blurb' => 'Every map', 'featured_at' => null, 'featured_by' => null,
+            'created_at' => '2026-10-01 00:00:00.000000',
+        ]);
     }
 
     private function packPost(string $action, array $form, bool $signedIn = true): TestResponse
@@ -35,128 +41,151 @@ class MapPacksTest extends ModerationTestCase
 
     public function test_featuring_a_pack_records_who_did_it(): void
     {
-        $this->world();
+        $this->pack();
 
         $this->packPost('/feature', ['id' => self::PACK_ID, 'featured' => 'true'])
             ->assertSessionHas('toggle.message', MapPacks::MESSAGES['featured']);
-        Http::assertSent(fn (Request $r) => $r->method() === 'PATCH' && $r->data()['featured_by'] === self::MODERATOR);
+
+        $row = DB::table('map_pack')->find(self::PACK_ID);
+        $this->assertSame(self::MODERATOR, $row->featured_by);
+        $this->assertNotNull($row->featured_at);
     }
 
     public function test_unfeaturing_clears_both_columns(): void
     {
-        $this->world();
+        $this->pack(['featured_at' => '2026-10-02 00:00:00.000000', 'featured_by' => self::MODERATOR]);
 
         $this->packPost('/feature', ['id' => self::PACK_ID, 'featured' => 'false'])
             ->assertSessionHas('toggle.message', MapPacks::MESSAGES['unfeatured']);
-        Http::assertSent(fn (Request $r) => $r->method() === 'PATCH' && $r->data() === ['featured_at' => null, 'featured_by' => null]);
+
+        $row = DB::table('map_pack')->find(self::PACK_ID);
+        $this->assertSame([null, null], [$row->featured_at, $row->featured_by]);
     }
 
     public function test_a_session_without_can_moderate_is_refused_before_any_write(): void
     {
-        $this->world(moderator: false);
+        DB::table('user_capability')->delete();
+        $this->pack();
+        DB::table('map_pack_map')->insert(['pack_id' => self::PACK_ID, 'map_name' => 'Isis 1.3', 'position' => 0]);
+        $this->moderationMap('aaaaaaaa-0000-4000-8000-0000000000a1', 'Nowhere 9', 'nowhere');
 
         $this->packPost('/feature', ['id' => self::PACK_ID, 'featured' => 'true'])->assertSessionHas('toggle.message', MapPacks::MESSAGES['notAllowed']);
-        $this->packPost('/add', ['id' => self::PACK_ID, 'names' => 'Isis 1.3'])->assertSessionHas('toggle.message', MapPacks::MESSAGES['notAllowed']);
+        $this->packPost('/add', ['id' => self::PACK_ID, 'names' => 'Nowhere 9'])->assertSessionHas('toggle.message', MapPacks::MESSAGES['notAllowed']);
         $this->packPost('/remove', ['id' => self::PACK_ID, 'map' => 'Isis 1.3'])->assertSessionHas('toggle.message', MapPacks::MESSAGES['notAllowed']);
-        $this->assertSame([], $this->sentWrites());
+        $this->packPost('/delete', ['id' => self::PACK_ID])->assertSessionHas('toggle.message', MapPacks::MESSAGES['notAllowed']);
+
+        $this->assertNull(DB::table('map_pack')->find(self::PACK_ID)->featured_at);
+        $this->assertSame(['Isis 1.3'], DB::table('map_pack_map')->pluck('map_name')->all());
     }
 
     public function test_a_signed_out_visitor_is_asked_to_sign_in(): void
     {
-        $this->world();
+        $this->pack();
 
-        $this->packPost('/save', ['id' => self::PACK_ID, 'title' => 'BAR maps'], signedIn: false)
+        $this->packPost('/save', ['id' => self::PACK_ID, 'title' => 'Changed'], signedIn: false)
             ->assertSessionHas('toggle.message', MapPacks::MESSAGES['signedOut']);
+        $this->assertSame('BAR maps', DB::table('map_pack')->find(self::PACK_ID)->title);
     }
 
-    public function test_an_id_that_is_not_a_uuid_never_reaches_the_database(): void
+    public function test_an_id_that_is_not_a_uuid_changes_nothing(): void
     {
-        $this->world();
+        $this->pack();
 
         $this->packPost('/add', ['id' => 'nope', 'names' => 'Isis 1.3'])->assertSessionHas('toggle.message', MapPacks::MESSAGES['notSent']);
-        $this->assertSame([], $this->sent);
+        $this->packPost('/feature', ['id' => 'nope', 'featured' => 'true'])->assertSessionHas('toggle.message', MapPacks::MESSAGES['notSent']);
+
+        $this->assertNull(DB::table('map_pack')->find(self::PACK_ID)->featured_at);
+        $this->assertSame(0, DB::table('map_pack_map')->count());
     }
 
-    public function test_a_pasted_list_goes_to_add_maps_to_pack_as_trimmed_lines_and_misses_are_named(): void
+    public function test_a_pasted_list_is_added_as_trimmed_lines_and_misses_are_named(): void
     {
-        $this->world(['POST /rpc/add_maps_to_pack' => self::reply([
-            ['wanted' => 'isis_1.3.sd7', 'map_name' => 'Isis 1.3'],
-            ['wanted' => 'Nowhere 9', 'map_name' => null],
-        ])]);
+        $this->pack();
+        $this->moderationMap('aaaaaaaa-0000-4000-8000-0000000000a1', 'Isis 1.3', 'isis', ['archive_filename' => 'isis_1.3.sd7']);
 
         $this->packPost('/add', ['id' => self::PACK_ID, 'names' => " isis_1.3.sd7 \n\nNowhere 9\n"])
             ->assertSessionHas('toggle', ['form' => '', 'ok' => true, 'message' => '1 line matched a map. No map is called: Nowhere 9.']);
-        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/rpc/add_maps_to_pack')
-            && $r->data() === ['p_pack_id' => self::PACK_ID, 'p_names' => ['isis_1.3.sd7', 'Nowhere 9']]);
+
+        $this->assertSame(['Isis 1.3'], DB::table('map_pack_map')->where('pack_id', self::PACK_ID)->pluck('map_name')->all());
     }
 
     public function test_an_empty_paste_is_refused_without_a_call(): void
     {
-        $this->world();
+        $this->pack();
 
         $this->packPost('/add', ['id' => self::PACK_ID, 'names' => " \n "])->assertSessionHas('toggle.message', MapPacks::MESSAGES['nothingPasted']);
-        $this->assertSame([], $this->sent);
+        $this->assertSame(0, DB::table('map_pack_map')->count());
     }
 
     public function test_adding_to_a_pack_deleted_under_the_form_says_it_is_gone(): void
     {
-        $this->world(['POST /rpc/add_maps_to_pack' => self::error('23503', 409)]);
-
         $this->packPost('/add', ['id' => self::PACK_ID, 'names' => 'Isis 1.3'])->assertSessionHas('toggle.message', MapPacks::MESSAGES['notFound']);
     }
 
     public function test_saving_a_pack_that_no_longer_exists_is_reported_as_not_found(): void
     {
-        $this->world(['PATCH /rest/v1/map_pack?' => self::reply([])]);
-
         $this->packPost('/save', ['id' => self::PACK_ID, 'title' => 'BAR maps', 'blurb' => ''])->assertSessionHas('toggle.message', MapPacks::MESSAGES['notFound']);
     }
 
-    public function test_a_blank_title_is_refused_before_anything_is_asked_and_keeps_what_was_typed(): void
+    public function test_saving_a_pack_changes_its_title_and_blurb(): void
     {
-        $this->world();
+        $this->pack();
 
+        $this->packPost('/save', ['id' => self::PACK_ID, 'title' => ' New title ', 'blurb' => ''])->assertSessionHas('toggle.message', MapPacks::MESSAGES['saved']);
+
+        $row = DB::table('map_pack')->find(self::PACK_ID);
+        $this->assertSame(['New title', null], [$row->title, $row->blurb]);
+    }
+
+    public function test_a_blank_title_is_refused_and_keeps_what_was_typed(): void
+    {
         $this->signedIn()->from('/moderation/map-packs')->post('/moderation/map-packs', ['title' => '   ', 'blurb' => 'kept'])
             ->assertRedirect('/moderation/map-packs')
             ->assertSessionHas('toggle.message', MapPacks::MESSAGES['badText'])
             ->assertSessionHasInput('blurb', 'kept');
-        $this->assertSame([], $this->sent);
+        $this->assertSame(0, DB::table('map_pack')->count());
     }
 
     public function test_starting_a_pack_goes_to_its_page(): void
     {
-        $this->world();
+        $response = $this->signedIn()->post('/moderation/map-packs', ['title' => 'BAR maps']);
 
-        $this->signedIn()->post('/moderation/map-packs', ['title' => 'BAR maps'])->assertRedirect('/moderation/map-packs/'.self::PACK_ID);
-        Http::assertSent(fn (Request $r) => $r->method() === 'POST' && str_contains($r->url(), '/rest/v1/map_pack?')
-            && $r->data() === ['title' => 'BAR maps', 'blurb' => null]);
+        $row = DB::table('map_pack')->sole();
+        $response->assertRedirect('/moderation/map-packs/'.$row->id);
+        $this->assertSame(['BAR maps', null], [$row->title, $row->blurb]);
     }
 
     public function test_removing_a_map_names_the_pack_and_the_map(): void
     {
-        $this->world(['DELETE /rest/v1/map_pack_map' => self::reply([])]);
+        $this->pack();
+        DB::table('map_pack_map')->insert([
+            ['pack_id' => self::PACK_ID, 'map_name' => 'Isis 1.3', 'position' => 0],
+            ['pack_id' => self::PACK_ID, 'map_name' => 'Other 2', 'position' => 1],
+        ]);
 
         $this->packPost('/remove', ['id' => self::PACK_ID, 'map' => 'Isis 1.3'])->assertSessionHas('toggle.message', MapPacks::MESSAGES['removed']);
-        Http::assertSent(fn (Request $r) => $r->method() === 'DELETE' && str_contains(urldecode($r->url()), 'pack_id=eq.'.self::PACK_ID.'&map_name=eq.Isis 1.3'));
+
+        $this->assertSame(['Other 2'], DB::table('map_pack_map')->pluck('map_name')->all());
     }
 
     public function test_deleting_a_pack_goes_back_to_the_list(): void
     {
-        $this->world();
+        $this->pack();
+        DB::table('map_pack_map')->insert(['pack_id' => self::PACK_ID, 'map_name' => 'Isis 1.3', 'position' => 0]);
 
         $this->packPost('/delete', ['id' => self::PACK_ID])->assertRedirect('/moderation/map-packs');
+
+        $this->assertSame([0, 0], [DB::table('map_pack')->count(), DB::table('map_pack_map')->count()]);
     }
 
-    /** What the licence rule read and the pack reads answer for the two pages. */
+    /** A pack of two maps, one of which the catalog no longer holds. */
     private function packs(): void
     {
-        $this->world([
-            'GET /rest/v1/asset_licence' => self::reply([]),
-            'GET /rest/v1/map_pack_entry' => self::reply([
-                ['pack_id' => self::PACK_ID, 'map_name' => 'Isis 1.3', 'slug' => 'isis', 'display_name' => null, 'archive_filename' => 'isis.sd7'],
-                ['pack_id' => self::PACK_ID, 'map_name' => 'Gone 2', 'slug' => null, 'display_name' => null, 'archive_filename' => null],
-            ], 200, ['Content-Range' => '0-1/2']),
-            'GET /rest/v1/map_pack?' => self::reply([['id' => self::PACK_ID, 'title' => 'BAR maps', 'blurb' => 'Every map', 'featured_at' => null]]),
+        $this->pack();
+        $this->moderationMap('aaaaaaaa-0000-4000-8000-0000000000a1', 'Isis 1.3', 'isis', ['archive_filename' => 'isis.sd7']);
+        DB::table('map_pack_map')->insert([
+            ['pack_id' => self::PACK_ID, 'map_name' => 'Isis 1.3', 'position' => 0],
+            ['pack_id' => self::PACK_ID, 'map_name' => 'Gone 2', 'position' => 1],
         ]);
     }
 
@@ -195,8 +224,6 @@ class MapPacksTest extends ModerationTestCase
 
     public function test_an_id_that_is_not_a_uuid_is_a_404(): void
     {
-        $this->world();
-
         $this->signedIn()->get('/moderation/map-packs/nope')->assertNotFound();
     }
 }

@@ -20,9 +20,6 @@ class UnitArtTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->useLocalCatalogue();
-        config(['hub.pictures_store' => 'mariadb']);
-        $this->fakeSupabaseRemainder();
         $this->seedCatalogue();
     }
 

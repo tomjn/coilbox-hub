@@ -6,7 +6,6 @@ use App\Data\Data;
 use App\Data\DataException;
 use App\Domain\Mirrors\Catalogue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
@@ -14,10 +13,10 @@ use Tests\Feature\Moderation\ModerationTestCase;
 use Tests\Unit\Mirrors\MirrorFixtures;
 
 /**
- * The hub mirrors read and written in MariaDB once they have moved (#600):
- * reports, the catalogue, uploads, removals, mismatch reports, the moderation
- * pages and the mirror copies listed on map and game pages, with Supabase
- * asked only for what has not moved.
+ * What the hub mirrors' tables hold after reports, the catalogue, uploads,
+ * removals, mismatch reports, the moderation pages and the mirror copies
+ * listed on map and game pages. The API tests in this folder check each
+ * endpoint's answers. These check the rows and pages they leave behind.
  */
 class LocalMirrorsTest extends ModerationTestCase
 {
@@ -35,16 +34,10 @@ class LocalMirrorsTest extends ModerationTestCase
     /** The first hash the fixture report holds. */
     private const HELD = '58648994035e7d2b82ee74b1aa5a66e772655bddf03156fc4ee439a1b8872ef2';
 
-    private const MIRROR_MODERATION_FUNCTIONS = '#/rest/v1/(mirror|archive|catalogue_state)|/rpc/(record_mirror_report|set_mirror_health|catalogue_source|store_catalogue|moderation_|begin_archive_upload|archive_upload_status|remove_archive|dismiss_archive_mismatches|report_archive_mismatch|my_archives|map_mirror_|game_mirror_sources)#';
-
     protected function setUp(): void
     {
         parent::setUp();
         config([
-            'hub.games_store' => 'mariadb',
-            'hub.maps_store' => 'mariadb',
-            'hub.pictures_store' => 'mariadb',
-            'hub.mirrors_store' => 'mariadb',
             'hub.mirrors.secret_key' => self::fixtureKeys()['hub_secret_key'],
             'hub.mirrors.next_secret_key' => '',
             'hub.mirrors.reservation' => 86400,
@@ -88,12 +81,6 @@ class LocalMirrorsTest extends ModerationTestCase
         ]);
     }
 
-    /** @return list<Request> requests that reached Supabase's mirror tables or functions */
-    private function mirrorRequests(): array
-    {
-        return array_values(array_filter($this->sent, fn (Request $r) => preg_match(self::MIRROR_MODERATION_FUNCTIONS, urldecode($r->url())) === 1));
-    }
-
     private function report(): TestResponse
     {
         return $this->call('POST', '/api/v1/mirrors/report', [], [], [], ['CONTENT_TYPE' => 'application/json'], self::fixture('report-upload.json'));
@@ -103,7 +90,7 @@ class LocalMirrorsTest extends ModerationTestCase
     {
         DB::table('mirror')->update(['healthy' => false]);
         $this->archive(['state' => 'uploading', 'listed_at' => null, 'reserved_until' => '2099-01-01 00:00:00.000000']);
-        $this->supabase(['HEAD mirror.test/maps/' => Http::response('', 200, ['Content-Length' => '43']), 'GET mirror.test/engines/' => Http::response('', 200)]);
+        Http::fake(['https://mirror.test/maps/*' => Http::response('', 200, ['Content-Length' => '43']), 'https://mirror.test/engines/' => Http::response('', 200)]);
 
         $this->report()->assertOk()->assertExactJson(['ok' => true]);
 
@@ -124,17 +111,6 @@ class LocalMirrorsTest extends ModerationTestCase
         $this->assertSame((int) $state->changes, (int) $state->built_changes);
         $catalogue = json_decode($state->body, true);
         $this->assertSame([self::HELD], array_column($catalogue['archives'], 'sha256'));
-        $this->assertSame([], $this->mirrorRequests());
-    }
-
-    public function test_an_older_report_is_stale_and_changes_nothing(): void
-    {
-        DB::table('mirror')->update(['last_report_sent_at' => 1794787261]);
-        $this->supabase();
-
-        $this->report()->assertStatus(409)->assertExactJson(['error' => 'stale']);
-
-        $this->assertNull(DB::table('mirror')->value('last_report_at'));
     }
 
     public function test_a_report_revives_a_lapsed_upload_unless_another_took_its_name(): void
@@ -148,7 +124,7 @@ class LocalMirrorsTest extends ModerationTestCase
             'id' => 'dddddddd-0000-4000-8000-000000000003', 'sha256' => str_repeat('e', 64), 'filename' => 'Other.sd7',
             'internal_name' => 'Taken', 'state' => 'listed', 'upload_mirror_id' => null,
         ]);
-        $this->supabase(['HEAD mirror.test' => Http::response('', 200, ['Content-Length' => '43'])]);
+        Http::fake(['https://mirror.test/*' => Http::response('', 200, ['Content-Length' => '43'])]);
 
         $this->report()->assertOk();
 
@@ -168,7 +144,6 @@ class LocalMirrorsTest extends ModerationTestCase
             'id' => 'dddddddd-0000-4000-8000-000000000003', 'sha256' => str_repeat('c', 64), 'filename' => 'Gone.sd7',
             'internal_name' => 'Gone', 'state' => 'removed', 'removal_reason' => 'rights', 'removed_at' => '2026-11-18 11:00:00.900000',
         ]);
-        $this->supabase();
 
         $source = Data::admin()->rpc('catalogue_source');
         $body = Catalogue::encode($source, 1794787200, null);
@@ -187,8 +162,8 @@ class LocalMirrorsTest extends ModerationTestCase
 
     public function test_the_catalogue_endpoint_signs_once_and_rebuilds_after_a_change(): void
     {
+        $this->grantCapability();
         $this->archive();
-        $this->supabase();
 
         $first = $this->get('/api/v1/catalogue')->assertOk()->getContent();
         $this->assertSame($first, $this->get('/api/v1/catalogue')->assertOk()->getContent());
@@ -199,7 +174,6 @@ class LocalMirrorsTest extends ModerationTestCase
 
         $this->get('/api/v1/catalogue')->assertOk();
         $this->assertSame(2, (int) DB::table('catalogue_state')->value('seq'));
-        $this->assertSame([], $this->mirrorRequests());
     }
 
     private function upload(array $facts): TestResponse
@@ -210,17 +184,8 @@ class LocalMirrorsTest extends ModerationTestCase
         ]));
     }
 
-    private function fakeUploader(bool $moderator = false): void
-    {
-        $this->supabase([
-            'POST /rpc/is_moderator' => self::reply($moderator),
-        ]);
-    }
-
     public function test_an_upload_is_reserved_then_reissued_then_checked(): void
     {
-        $this->fakeUploader();
-
         $created = $this->upload([])->assertCreated()->json('upload');
         $this->assertSame('jj-darkstars', $created['mirror']);
         $this->assertSame('https://mirror.test/upload.php', $created['upload_url']);
@@ -236,29 +201,11 @@ class LocalMirrorsTest extends ModerationTestCase
 
         $this->call('GET', '/api/v1/uploads/'.$created['id'], [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$this->hubToken(self::USER)])
             ->assertOk()->assertJsonPath('upload.state', 'uploading')->assertJsonPath('upload.filename', 'Comet Catcher 1.9.sd7');
-        $this->assertSame([], $this->mirrorRequests());
-    }
-
-    public function test_uploads_are_refused_as_the_database_function_refused_them(): void
-    {
-        $this->archive(['uploader' => null]);
-        $this->fakeUploader();
-
-        $this->upload(['filename' => 'COMET CATCHER 1.8.SD7'])->assertStatus(409)
-            ->assertJsonPath('duplicate.check', 'filename')->assertJsonPath('duplicate.url', 'https://hub.test/maps/comet-catcher');
-        $this->upload(['internal_name' => 'Nowhere'])->assertStatus(422)->assertJsonPath('reason', 'unknown_map');
-        $this->upload(['kind' => 'game', 'shortname' => 'nope', 'filename' => 'nope.sdz'])->assertStatus(422)->assertJsonPath('reason', 'unknown_game');
-        DB::table('game')->update(['owner_user_id' => null]);
-        $this->upload(['kind' => 'game', 'shortname' => 'bar', 'filename' => 'bar.sdz'])->assertStatus(403)->assertJsonPath('reason', 'not_owner');
-        DB::table('mirror')->update(['healthy' => false]);
-        $this->upload([])->assertStatus(503)->assertJsonPath('reason', 'no_mirror');
     }
 
     public function test_a_lapsed_reservation_frees_its_hash_for_another_upload(): void
     {
         $this->archive(['state' => 'uploading', 'uploader' => self::MODERATOR, 'sha256' => str_repeat('a', 64), 'reserved_until' => '2020-01-01 00:00:00.000000', 'listed_at' => null]);
-        $this->fakeUploader();
-
         $this->upload(['filename' => 'Other name.sd7', 'version' => '2'])->assertCreated();
 
         $this->assertSame('failed', DB::table('archive')->where('id', self::ARCHIVE)->value('state'));
@@ -266,19 +213,19 @@ class LocalMirrorsTest extends ModerationTestCase
 
     public function test_the_moderation_page_shows_a_mirror_health_after_its_report(): void
     {
-        $this->supabase(['HEAD mirror.test' => Http::response('', 200, ['Content-Length' => '43']), 'GET mirror.test/engines/' => Http::response('', 200)]);
+        $this->grantCapability();
+        Http::fake(['https://mirror.test/maps/*' => Http::response('', 200, ['Content-Length' => '43']), 'https://mirror.test/engines/' => Http::response('', 200)]);
         $this->archive(['state' => 'uploading', 'listed_at' => null, 'reserved_until' => '2099-01-01 00:00:00.000000']);
         DB::table('mirror')->update(['healthy' => false]);
         $this->report()->assertOk();
 
         $this->signedIn()->get('/moderation/mirrors')->assertOk()
             ->assertSeeInOrder(['jj.darkstars.co.uk', 'Healthy', '1 archive']);
-        $this->assertSame([], $this->mirrorRequests());
     }
 
     public function test_a_moderator_adds_removes_and_switches_mirrors_back_on(): void
     {
-        $this->supabase();
+        $this->grantCapability();
         $key = self::fixtureKeys()['mirror_public_key'];
         $changes = fn () => (int) DB::table('catalogue_state')->value('changes');
 
@@ -306,8 +253,6 @@ class LocalMirrorsTest extends ModerationTestCase
 
     public function test_a_stranger_changes_no_mirror(): void
     {
-        $this->supabase(moderator: false);
-
         $this->signedIn()->post('/moderation/mirrors/remove', ['mirror_id' => 'jj-darkstars']);
         $this->signedIn()->post('/moderation/mirrors/add', ['id' => 'x', 'name' => 'X', 'base_url' => 'https://x.test', 'public_key' => self::fixtureKeys()['mirror_public_key']]);
 
@@ -317,9 +262,10 @@ class LocalMirrorsTest extends ModerationTestCase
 
     public function test_mismatch_reports_are_recorded_listed_and_dismissed(): void
     {
+        $this->grantCapability();
         $this->archive();
         $this->held();
-        $this->supabase(['/rest/v1/profile' => self::reply([['user_id' => self::USER, 'display_name' => 'Uploader']])]);
+        DB::table('profile')->insert(['user_id' => self::USER, 'display_name' => 'Uploader', 'created_at' => now(), 'updated_at' => now()]);
         $send = fn (array $found, string $ip = '203.0.113.5') => $this->call('POST', '/api/v1/archives/mismatch', [], [], [], [
             'CONTENT_TYPE' => 'application/json', 'REMOTE_ADDR' => $ip,
         ], json_encode(['sha256' => self::HELD, 'found' => $found]));
@@ -338,13 +284,11 @@ class LocalMirrorsTest extends ModerationTestCase
         $report = DB::table('archive_mismatch')->first();
         $this->assertSame('dismissed', $report->handled_how);
         $this->assertNull($report->ip);
-        $this->assertSame([], $this->mirrorRequests());
     }
 
     public function test_an_uploader_withdraws_their_archive_and_a_stranger_cannot(): void
     {
         $this->archive(['uploader' => self::MODERATOR]);
-        $this->supabase(moderator: false);
 
         $this->signedIn()->get('/account/uploads')->assertOk()->assertSee('Comet Catcher 1.8.sd7');
         $this->signedIn()->post('/moderation/archives/remove', ['archive_id' => self::ARCHIVE, 'reason' => 'broken']);
@@ -366,7 +310,6 @@ class LocalMirrorsTest extends ModerationTestCase
             'kind' => 'game', 'internal_name' => 'Beyond All Reason', 'version' => '1', 'shortname' => 'bar', 'game_id' => self::GAME,
         ]);
         $this->held('dddddddd-0000-4000-8000-000000000002');
-        $this->supabase();
         $copy = ['kind' => 'url', 'value' => 'https://mirror.test/maps/Comet%20Catcher%201.8.sd7', 'sha256' => self::HELD, 'filename' => 'Comet Catcher 1.8.sd7'];
 
         $this->assertSame([$copy], Data::anon()->rpc('map_mirror_sources', ['p_map_name' => 'Comet Catcher 1.8']));
@@ -378,7 +321,6 @@ class LocalMirrorsTest extends ModerationTestCase
 
         DB::table('mirror')->update(['healthy' => false]);
         $this->assertSame([], Data::anon()->rpc('map_mirror_sources', ['p_map_name' => 'Comet Catcher 1.8']));
-        $this->assertSame([], $this->mirrorRequests());
     }
 
     public function test_a_game_page_offers_its_newest_upload_from_each_mirror_and_lists_older_ones(): void
@@ -398,13 +340,10 @@ class LocalMirrorsTest extends ModerationTestCase
         ]);
         $this->held($older);
         $this->held($newer);
-        // The page counts the game's items, and production reads those from MariaDB too.
-        config(['hub.items_store' => 'mariadb']);
         DB::table('archive_mirror')->insert([
             'archive_id' => $newer, 'mirror_id' => 'second',
             'first_seen_at' => '2026-11-19 10:00:00.000000', 'last_seen_at' => '2026-11-19 10:00:00.000000',
         ]);
-        $this->supabase();
 
         $this->get('/games/bar')->assertOk()->assertSeeInOrder([
             '/games/bar/download/0', 'Download bar-2.sdz from mirror.test',
@@ -422,8 +361,7 @@ class LocalMirrorsTest extends ModerationTestCase
     {
         $this->archive();
         $this->held();
-        $this->supabase(moderator: false);
-        $session = Data::forToken('access', self::USER);
+        $session = Data::forUser(self::USER, 'aal1');
 
         $status = $session->rpc('map_mirror_status', ['p_map_id' => self::MAP]);
         $this->assertSame([[
@@ -432,12 +370,11 @@ class LocalMirrorsTest extends ModerationTestCase
             'filename' => 'Comet Catcher 1.8.sd7', 'listed_at' => '2026-11-18T10:00:00+00:00', 'created_at' => '2026-11-18T09:00:00+00:00',
             'removed_at' => null, 'removal_reason' => null,
         ]], $status);
-        $this->assertNull(Data::forToken('access', self::MODERATOR)->rpc('map_mirror_status', ['p_map_id' => self::MAP]));
+        $this->assertNull(Data::forUser(self::MODERATOR, 'aal1')->rpc('map_mirror_status', ['p_map_id' => self::MAP]));
     }
 
     public function test_the_mirror_tables_are_closed_to_browsers(): void
     {
-        $this->supabase();
 
         foreach (['mirror', 'archive', 'catalogue_state'] as $table) {
             try {

@@ -19,13 +19,6 @@ class FactsPointsTest extends ModerationTestCase
 
     private const SECOND = '22222222-2222-2222-2222-222222222222';
 
-    protected function setUp(): void
-    {
-        parent::setUp();
-        config(['hub.games_store' => 'mariadb', 'hub.maps_store' => 'mariadb']);
-        $this->supabase(['POST /rest/v1/' => self::reply([], 201)]);
-    }
-
     private function facts(string $by, string $release, string $digest = 'd1'): void
     {
         Data::admin()->rpc('submit_game_facts', ['p_submitted_by' => $by, 'p_submission' => [

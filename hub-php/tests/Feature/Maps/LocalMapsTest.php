@@ -4,22 +4,22 @@ namespace Tests\Feature\Maps;
 
 use App\Data\Data;
 use App\Data\DataException;
-use App\Data\MapStore;
 use App\Domain\Moderation\MapOwnership;
 use App\Domain\Profile\Contributions;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
+use Tests\Concerns\SeedsMapRows;
 use Tests\Feature\Moderation\ModerationTestCase;
 
 /**
- * Maps read and written in MariaDB once they have moved (#599): submissions,
- * lookups, the listing, the author views, editing and moderation, with
- * Supabase asked only for what has not moved and its `map` rows kept in step.
+ * Maps in the database: submissions, lookups, the listing, the author views,
+ * editing, ownership and moderation, as the code that calls the data client
+ * sees them.
  */
 class LocalMapsTest extends ModerationTestCase
 {
     use RefreshDatabase;
+    use SeedsMapRows;
 
     private const USER = '11111111-1111-1111-1111-111111111111';
 
@@ -45,47 +45,6 @@ class LocalMapsTest extends ModerationTestCase
         ],
     ];
 
-    protected function setUp(): void
-    {
-        parent::setUp();
-        config(['hub.maps_store' => 'mariadb']);
-    }
-
-    /** @param array<string, mixed> $over */
-    private function map(string $id, string $name, string $slug, array $over = []): void
-    {
-        DB::table('map')->insert([
-            'id' => $id, 'map_name' => $name, 'slug' => $slug, 'display_name' => null, 'description' => null, 'map_version' => null,
-            'archive_filename' => null, 'width_elmos' => 6144, 'height_elmos' => 6144, 'world_height_min' => -10.0,
-            'world_height_max' => 300.0, 'min_wind' => null, 'max_wind' => null, 'tidal_strength' => null, 'void_water' => null,
-            'void_ground' => null, 'water_coverage' => null, 'appearance' => '{}', 'curated_tags' => '[]', 'source_hash' => 'h',
-            'source_archive' => $name, 'catalog_version' => 1, 'facts_digest' => 'd', 'submitted_by' => null,
-            'seen_at' => '2026-10-01 10:00:00.000000', 'created_at' => '2026-10-01 10:00:00.000000',
-            'updated_at' => '2026-10-01 10:00:00.000000', 'featured_at' => null, 'featured_by' => null, 'owner_user_id' => null, ...$over,
-        ]);
-    }
-
-    /** @param list<array{0: string, 1: string}> $credits raw and key, in credit order */
-    private function credit(string $mapId, array $credits): void
-    {
-        foreach ($credits as $index => [$raw, $key]) {
-            DB::table('map_author')->insert(['map_id' => $mapId, 'credit_index' => $index, 'raw' => $raw, 'key' => $key]);
-        }
-    }
-
-    private function starts(string $mapId, int $count): void
-    {
-        for ($i = 0; $i < $count; $i++) {
-            DB::table('map_point')->insert(['map_id' => $mapId, 'kind' => 'start', 'ordinal' => $i, 'x' => 1.0, 'z' => 1.0]);
-        }
-    }
-
-    /** @return list<Request> requests that reached Supabase's map tables or functions */
-    private function mapRequests(string $pattern = '#/rest/v1/(map|author_|rpc/(map_facts|submit_map_facts|author_key|resolved_author_key|merge_author_keys|can_edit_map|add_maps_to_pack))#'): array
-    {
-        return array_values(array_filter($this->sent, fn (Request $r) => preg_match($pattern, urldecode($r->url())) === 1));
-    }
-
     private function submit(array $entry): array
     {
         $body = json_encode(['format' => 'coilbox-hub-maps', 'version' => 1, 'maps' => [$entry]]);
@@ -95,12 +54,8 @@ class LocalMapsTest extends ModerationTestCase
         return $response->json('results.0');
     }
 
-    public function test_a_submission_is_written_here_and_nothing_goes_to_supabase(): void
+    public function test_a_submission_is_stored_unchanged_in_conflict_or_replaced(): void
     {
-        $this->supabase([
-            'POST /rest/v1/map_source_conflict' => self::reply([], 201),
-            'POST /rest/v1/map?' => self::reply([], 201),
-        ]);
         DB::table('author_alias')->insert(['from_key' => 'icexuick', 'to_key' => 'ice', 'set_at' => '2026-10-01 10:00:00.000000']);
 
         $this->assertSame(['map_name' => 'Comet Catcher Remake 1.8', 'outcome' => 'stored'], $this->submit(self::ENTRY));
@@ -113,8 +68,6 @@ class LocalMapsTest extends ModerationTestCase
             [['[teh]Beherith', 'beherith'], ['IceXuick', 'ice']],
             DB::table('map_author')->orderBy('credit_index')->get()->map(fn ($a) => [$a->raw, $a->key])->all(),
         );
-        // Supabase's map tables are gone (#630), so no copy goes there.
-        $this->assertSame([], $this->mapRequests('#/rest/v1/map|/rpc/#'));
 
         // The same facts again move seen_at only.
         $this->assertSame('unchanged', $this->submit(self::ENTRY)['outcome']);
@@ -126,15 +79,11 @@ class LocalMapsTest extends ModerationTestCase
         // A newer extraction replaces the facts and the credits.
         $this->assertSame('replaced', $this->submit(['catalog_version' => 4, 'author' => 'Nixa'] + self::ENTRY)['outcome']);
         $this->assertSame(['nixa'], DB::table('map_author')->pluck('key')->all());
-        $this->assertSame([], $this->mapRequests('#/rest/v1/map|/rpc/#'));
     }
 
     public function test_one_bad_entry_is_refused_alone_and_the_rate_limit_refuses_the_batch(): void
     {
-        $this->supabase([
-            'POST /rest/v1/map?' => self::reply([], 201),
-        ]);
-        $this->map(self::DUNE, 'Dune 1.0', 'comet-catcher-remake-1-8');
+        $this->seedMap(self::DUNE, 'Dune 1.0', 'comet-catcher-remake-1-8');
 
         // The slug is taken, so the alternative is used.
         $this->assertSame('stored', $this->submit(self::ENTRY)['outcome']);
@@ -158,18 +107,14 @@ class LocalMapsTest extends ModerationTestCase
             ->assertStatus(429);
     }
 
-    public function test_a_lookup_answers_from_here_with_mirror_copies_from_supabase(): void
+    public function test_a_lookup_answers_with_the_owners_downloads_then_the_mirror_copies(): void
     {
         $sha = str_repeat('ab', 32);
-        $this->supabase([
-            'GET /rest/v1/asset_licence' => self::reply([['all_maps' => true, 'map_name' => null, 'redistribute_extracted' => 'allowed', 'redistribute_rendered' => 'allowed']]),
-            'GET /rest/v1/map_browse' => fn (Request $r) => self::reply(str_contains(urldecode($r->url()), 'offset=0')
-                ? [['map_name' => 'Comet 1.0', 'uploaded_at' => '2026-11-01T10:00:00+00:00', 'mirror_urls' => ['https://m.test/maps/comet.sd7']]] : []),
-            'POST /rest/v1/rpc/map_mirror_sources' => self::reply([['kind' => 'url', 'value' => 'https://m.test/maps/comet.sd7', 'filename' => 'comet.sd7', 'sha256' => $sha]]),
-        ]);
-        $this->map(self::COMET, 'Comet 1.0', 'comet', ['display_name' => 'Comet', 'map_version' => '1.0', 'archive_filename' => 'comet_1.0.sd7', 'water_coverage' => 0.5, 'curated_tags' => '["classic"]', 'appearance' => '{"sky":"blue"}']);
-        $this->map(self::DUNE, 'Dune 1.0', 'dune');
-        $this->credit(self::COMET, [['[teh]Beherith', 'beherith'], ['Beh', 'beh'], ['IceXuick', 'icexuick']]);
+        $this->seedMapLicence();
+        $this->seedMapArchive('Comet 1.0', ['https://m.test']);
+        $this->seedMap(self::COMET, 'Comet 1.0', 'comet', ['display_name' => 'Comet', 'map_version' => '1.0', 'archive_filename' => 'comet_1.0.sd7', 'water_coverage' => 0.5, 'curated_tags' => '["classic"]', 'appearance' => '{"sky":"blue"}']);
+        $this->seedMap(self::DUNE, 'Dune 1.0', 'dune');
+        $this->seedCredits(self::COMET, [['[teh]Beherith', 'beherith'], ['Beh', 'beh'], ['IceXuick', 'icexuick']]);
         DB::table('author_alias')->insert(['from_key' => 'beh', 'to_key' => 'beherith', 'set_at' => '2026-10-01 10:00:00.000000']);
         DB::table('author_name')->insert(['key' => 'beherith', 'name' => 'Beherith', 'set_at' => '2026-10-01 10:00:00.000000']);
         DB::table('map_point')->insert(['map_id' => self::COMET, 'kind' => 'metal', 'ordinal' => 0, 'x' => 1.5, 'z' => 2.0, 'y' => null, 'meta' => '{"amount":2}']);
@@ -189,18 +134,12 @@ class LocalMapsTest extends ModerationTestCase
             ['kind' => 'url', 'value' => 'https://m.test/maps/comet.sd7', 'sha256' => $sha, 'filename' => 'comet.sd7'],
         ], $facts['downloads']);
         $this->assertNull($response->json('results.1.map'));
-        $this->assertSame([], $this->mapRequests('#/rest/v1/(map\?|map_point|map_author|rpc/map_facts)#'));
-        // Only the mirrored map is asked about its copies.
-        $this->assertCount(1, $this->mapRequests('#/rpc/map_mirror_sources#'));
     }
 
     public function test_a_lookup_gives_null_for_a_map_version_and_archive_filename_the_catalogue_lacks(): void
     {
-        $this->supabase([
-            'GET /rest/v1/asset_licence' => self::reply([['all_maps' => true, 'map_name' => null, 'redistribute_extracted' => 'allowed', 'redistribute_rendered' => 'allowed']]),
-            'GET /rest/v1/map_browse' => self::reply([]),
-        ]);
-        $this->map(self::DUNE, 'Dune 1.0', 'dune');
+        $this->seedMapLicence();
+        $this->seedMap(self::DUNE, 'Dune 1.0', 'dune');
 
         $facts = $this->postJson('/api/v1/maps/lookup', ['names' => ['Dune 1.0']])->assertOk()->json('results.0.map');
 
@@ -210,21 +149,16 @@ class LocalMapsTest extends ModerationTestCase
         $this->assertNull($facts['archive_filename']);
     }
 
-    public function test_the_listing_filters_here_and_asks_supabase_only_for_upload_dates(): void
+    public function test_the_listing_filters_by_author_text_tag_players_size_and_upload(): void
     {
-        $this->supabase([
-            'GET /rest/v1/asset_licence' => self::reply([['all_maps' => true, 'map_name' => null, 'redistribute_extracted' => 'allowed', 'redistribute_rendered' => 'allowed']]),
-            'GET /rest/v1/map_browse' => fn (Request $r) => self::reply(str_contains(urldecode($r->url()), 'offset=0')
-                ? [['map_name' => 'Dune 1.0', 'uploaded_at' => '2026-11-01T10:00:00+00:00', 'mirror_urls' => []]] : []),
-            'GET /rest/v1/author_alias' => self::reply([]),
-            'GET /rest/v1/asset' => self::reply([]),
-        ]);
-        $this->map(self::COMET, 'Comet 1.0', 'comet', ['description' => 'Rocky islands in a frozen sea', 'water_coverage' => 0.5]);
-        $this->map(self::DUNE, 'Dune 1.0', 'dune', ['description' => 'Running sand', 'width_elmos' => 20000]);
-        $this->credit(self::COMET, [['[teh]Beherith', 'beherith']]);
-        $this->credit(self::DUNE, [['IceXuick', 'icexuick']]);
-        $this->starts(self::COMET, 2);
-        $this->starts(self::DUNE, 8);
+        $this->seedMapLicence();
+        $this->seedMap(self::COMET, 'Comet 1.0', 'comet', ['description' => 'Rocky islands in a frozen sea', 'water_coverage' => 0.5]);
+        $this->seedMap(self::DUNE, 'Dune 1.0', 'dune', ['description' => 'Running sand', 'width_elmos' => 20000]);
+        $this->seedCredits(self::COMET, [['[teh]Beherith', 'beherith']]);
+        $this->seedCredits(self::DUNE, [['IceXuick', 'icexuick']]);
+        $this->seedStarts(self::COMET, 2);
+        $this->seedStarts(self::DUNE, 8);
+        $this->seedMapArchive('Dune 1.0', []);
 
         $this->get('/maps?author=%5BBAR%5D+Beherith')->assertOk()->assertSee('/map/comet', false)->assertDontSee('/map/dune', false);
         $this->get('/maps?q=isl')->assertOk()->assertSee('/map/comet', false)->assertDontSee('/map/dune', false);
@@ -234,21 +168,14 @@ class LocalMapsTest extends ModerationTestCase
         $this->get('/maps?play=1v1')->assertOk()->assertSee('/map/comet', false)->assertDontSee('/map/dune', false);
         $this->get('/maps?players=8&size=large')->assertOk()->assertSee('/map/dune', false)->assertDontSee('/map/comet', false);
         $this->get('/maps?sort=uploaded')->assertOk()->assertSee('/map/dune', false)->assertDontSee('/map/comet', false);
-
-        $this->assertSame([], $this->mapRequests('#/rpc/|/rest/v1/(map\?|map_author|map_point)#'));
-        $this->assertSame(
-            [],
-            array_filter($this->mapRequests('#/rest/v1/map_browse#'), fn (Request $r) => ! str_contains(urldecode($r->url()), 'select=map_name,uploaded_at,mirror_urls')),
-        );
     }
 
     public function test_the_author_views_and_a_merge(): void
     {
-        $this->supabase();
-        $this->map(self::COMET, 'Comet 1.0', 'comet');
-        $this->map(self::DUNE, 'Dune 1.0', 'dune');
-        $this->credit(self::COMET, [['Beherith', 'beherith'], ['IceXuick', 'icexuick']]);
-        $this->credit(self::DUNE, [['[teh]Beherith', 'teh beherith'], ['Beherith', 'beherith']]);
+        $this->seedMap(self::COMET, 'Comet 1.0', 'comet');
+        $this->seedMap(self::DUNE, 'Dune 1.0', 'dune');
+        $this->seedCredits(self::COMET, [['Beherith', 'beherith'], ['IceXuick', 'icexuick']]);
+        $this->seedCredits(self::DUNE, [['[teh]Beherith', 'teh beherith'], ['Beherith', 'beherith']]);
         $admin = Data::admin();
 
         $this->assertSame('refused', $admin->rpc('merge_author_keys', ['p_into' => ' ', 'p_keys' => ['x'], 'p_name' => null, 'p_note' => null]));
@@ -265,34 +192,30 @@ class LocalMapsTest extends ModerationTestCase
         $this->assertSame('merged', $admin->rpc('merge_author_keys', ['p_into' => 'beherith', 'p_keys' => [], 'p_name' => 'The Beherith', 'p_note' => null]));
         $this->assertSame('The Beherith', Data::anon()->from('author_map_count')->select('name')->eq('key', 'beherith')->maybeSingle()['name']);
         $this->assertSame([['key' => 'beherith']], Data::anon()->from('author_map_count')->select('key')->ilike('key', '*BEH*')->get());
-        $this->assertSame([], $this->mapRequests());
     }
 
     public function test_a_profile_lists_the_maps_and_games_the_account_owns_not_the_ones_it_sent(): void
     {
-        $this->supabase([
-            'GET /rest/v1/profile' => self::reply([['user_id' => self::USER, 'display_name' => 'Zyx Owner']]),
-            'GET /rest/v1/asset_licence' => self::reply([['all_maps' => true, 'map_name' => null, 'redistribute_extracted' => 'allowed', 'redistribute_rendered' => 'allowed']]),
-            'GET /rest/v1/map_browse' => self::reply([]),
-            'GET /rest/v1/game' => fn (Request $r) => self::reply(str_contains(urldecode($r->url()), 'owner_user_id=eq.'.self::USER)
-                ? [['shortname' => 'ZYX', 'display_name' => 'Zyx Game']] : [], 200, ['Content-Range' => '0-0/1']),
-            '/rest/v1/asset?' => self::reply([]),
-            'GET /rest/v1/item' => self::reply([]),
+        $this->seedMapLicence();
+        DB::table('profile')->insert(['user_id' => self::USER, 'display_name' => 'Zyx Owner', 'created_at' => '2026-10-01 10:00:00.000000', 'updated_at' => '2026-10-01 10:00:00.000000']);
+        DB::table('game')->insert([
+            'id' => 'bbbbbbbb-0000-4000-8000-000000000001', 'shortname' => 'ZYX', 'display_name' => 'Zyx Game', 'links' => '[]', 'conquest_factions' => '[]',
+            'owner_user_id' => self::USER, 'created_at' => '2026-10-01 10:00:00.000000', 'updated_at' => '2026-10-01 10:00:00.000000',
         ]);
         $both = 'aaaaaaaa-0000-4000-8000-000000000003';
         $sent = 'aaaaaaaa-0000-4000-8000-000000000004';
         // Credited under a spelling a moderator merged into the name this account owns.
-        $this->map(self::COMET, 'Comet 1.0', 'comet', ['created_at' => '2026-10-03 10:00:00.000000']);
-        $this->credit(self::COMET, [['Beh', 'beh']]);
+        $this->seedMap(self::COMET, 'Comet 1.0', 'comet', ['created_at' => '2026-10-03 10:00:00.000000']);
+        $this->seedCredits(self::COMET, [['Beh', 'beh']]);
         // Owned on its own.
-        $this->map(self::DUNE, 'Dune 1.0', 'dune', ['owner_user_id' => self::USER, 'created_at' => '2026-10-02 10:00:00.000000']);
-        $this->credit(self::DUNE, [['IceXuick', 'icexuick']]);
+        $this->seedMap(self::DUNE, 'Dune 1.0', 'dune', ['owner_user_id' => self::USER, 'created_at' => '2026-10-02 10:00:00.000000']);
+        $this->seedCredits(self::DUNE, [['IceXuick', 'icexuick']]);
         // Owned both ways, so counted once.
-        $this->map($both, 'Both 1.0', 'both', ['owner_user_id' => self::USER, 'created_at' => '2026-10-01 10:00:00.000000']);
-        $this->credit($both, [['Beherith', 'beherith']]);
+        $this->seedMap($both, 'Both 1.0', 'both', ['owner_user_id' => self::USER, 'created_at' => '2026-10-01 10:00:00.000000']);
+        $this->seedCredits($both, [['Beherith', 'beherith']]);
         // Only sent to the hub by this account.
-        $this->map($sent, 'Sent 1.0', 'sent', ['submitted_by' => self::USER, 'created_at' => '2026-10-04 10:00:00.000000']);
-        $this->credit($sent, [['Somebody', 'somebody']]);
+        $this->seedMap($sent, 'Sent 1.0', 'sent', ['submitted_by' => self::USER, 'created_at' => '2026-10-04 10:00:00.000000']);
+        $this->seedCredits($sent, [['Somebody', 'somebody']]);
         DB::table('author_alias')->insert(['from_key' => 'beh', 'to_key' => 'beherith', 'set_at' => '2026-10-01 10:00:00.000000']);
         DB::table('author_owner')->insert(['key' => 'beherith', 'user_id' => self::USER, 'created_at' => '2026-10-01 10:00:00.000000']);
 
@@ -301,18 +224,16 @@ class LocalMapsTest extends ModerationTestCase
         $this->assertSame(3, $profile['maps']['count']);
         $this->assertSame(['comet', 'dune', 'both'], array_column($profile['maps']['recent'], 'slug'));
         $this->assertSame(['count' => 1, 'recent' => [['shortname' => 'ZYX', 'label' => 'Zyx Game', 'logo' => null]]], $profile['games']);
-        $this->assertSame([], array_filter($this->mapRequests('#/rest/v1/game\?#'), fn (Request $r) => str_contains(urldecode($r->url()), 'submitted_by')));
     }
 
     public function test_download_sources_follow_who_may_edit_the_map(): void
     {
-        $this->supabase(moderator: false);
-        $this->map(self::COMET, 'Comet 1.0', 'comet');
-        $this->credit(self::COMET, [['Beh', 'beh']]);
+        $this->seedMap(self::COMET, 'Comet 1.0', 'comet');
+        $this->seedCredits(self::COMET, [['Beh', 'beh']]);
         DB::table('author_alias')->insert(['from_key' => 'beh', 'to_key' => 'beherith', 'set_at' => '2026-10-01 10:00:00.000000']);
         DB::table('author_owner')->insert(['key' => 'beherith', 'user_id' => self::USER, 'created_at' => '2026-10-01 10:00:00.000000']);
-        $owner = Data::forToken('owner', self::USER);
-        $stranger = Data::forToken('stranger', self::STRANGER);
+        $owner = Data::forUser(self::USER, 'aal1');
+        $stranger = Data::forUser(self::STRANGER, 'aal1');
 
         $this->assertTrue($owner->rpc('can_edit_map', ['p_map_id' => self::COMET]));
         $this->assertFalse($stranger->rpc('can_edit_map', ['p_map_id' => self::COMET]));
@@ -347,11 +268,9 @@ class LocalMapsTest extends ModerationTestCase
 
     public function test_ownership_requests(): void
     {
-        $this->supabase([
-            'POST /rest/v1/rpc/current_author_name' => self::reply('Requester'),
-        ], moderator: false);
-        $this->map(self::COMET, 'Comet 1.0', 'comet');
-        $user = Data::forToken('tok', self::USER);
+        DB::table('profile')->insert(['user_id' => self::USER, 'display_name' => 'Requester', 'created_at' => '2026-10-01 10:00:00.000000', 'updated_at' => '2026-10-01 10:00:00.000000']);
+        $this->seedMap(self::COMET, 'Comet 1.0', 'comet');
+        $user = Data::forUser(self::USER, 'aal1');
 
         $user->from('map_ownership_request')->insert([['requested_by' => self::USER, 'note' => 'mine', 'map_id' => self::COMET]])->execute();
         $this->assertSame(['Requester', 'open'], [DB::table('map_ownership_request')->value('requested_by_name'), DB::table('map_ownership_request')->value('state')]);
@@ -385,17 +304,15 @@ class LocalMapsTest extends ModerationTestCase
 
     public function test_approving_an_author_request_makes_the_requester_the_owner_and_lets_them_edit(): void
     {
-        $this->supabase([
-            'POST /rpc/is_moderator' => fn (Request $r) => self::reply($r->header('Authorization')[0] === 'Bearer moderator'),
-        ]);
-        $this->map(self::COMET, 'Comet 1.0', 'comet');
-        $this->credit(self::COMET, [['Beh', 'beherith']]);
-        $mapper = Data::forToken('mapper', self::USER);
+        $this->grantCapability('can_moderate', self::STRANGER);
+        $this->seedMap(self::COMET, 'Comet 1.0', 'comet');
+        $this->seedCredits(self::COMET, [['Beh', 'beherith']]);
+        $mapper = Data::forUser(self::USER, 'aal1');
         $this->assertFalse($mapper->rpc('can_edit_map', ['p_map_id' => self::COMET]));
         DB::table('map_ownership_request')->insert(['requested_by' => self::USER, 'requested_by_name' => 'Mapper', 'author_key' => 'beherith', 'state' => 'open', 'created_at' => '2026-10-01 10:00:00.000000']);
         $id = (string) DB::table('map_ownership_request')->value('id');
 
-        $this->assertTrue(MapOwnership::decideRequest(Data::forToken('moderator', self::STRANGER), Data::admin(), self::STRANGER, $id, true));
+        $this->assertTrue(MapOwnership::decideRequest(Data::forUser(self::STRANGER, 'aal1'), Data::admin(), self::STRANGER, $id, true));
 
         $this->assertSame([self::USER], DB::table('author_owner')->where('key', 'beherith')->pluck('user_id')->all());
         $this->assertSame('approved', DB::table('map_ownership_request')->value('state'));
@@ -404,23 +321,20 @@ class LocalMapsTest extends ModerationTestCase
 
     public function test_approving_a_second_author_request_replaces_the_owner(): void
     {
-        $this->supabase();
+        $this->grantCapability('can_moderate', self::STRANGER);
         DB::table('author_owner')->insert(['key' => 'beherith', 'user_id' => self::STRANGER, 'created_at' => '2026-10-01 10:00:00.000000']);
         DB::table('map_ownership_request')->insert(['requested_by' => self::USER, 'requested_by_name' => 'Mapper', 'author_key' => 'beherith', 'state' => 'open', 'created_at' => '2026-10-01 10:00:00.000000']);
         $id = (string) DB::table('map_ownership_request')->value('id');
 
-        $this->assertTrue(MapOwnership::decideRequest(Data::forToken('moderator', self::STRANGER), Data::admin(), self::STRANGER, $id, true));
+        $this->assertTrue(MapOwnership::decideRequest(Data::forUser(self::STRANGER, 'aal1'), Data::admin(), self::STRANGER, $id, true));
 
         $this->assertSame([self::USER], DB::table('author_owner')->where('key', 'beherith')->pluck('user_id')->all());
     }
 
     public function test_packs_and_clearing_a_map(): void
     {
-        $this->supabase([
-            'POST /rest/v1/rpc/clear_map_facts' => self::reply(true),
-        ]);
-        $this->map(self::COMET, 'Comet 1.0', 'comet', ['archive_filename' => 'comet_v1.sd7']);
-        $this->map(self::DUNE, 'Dune 1.0', 'dune');
+        $this->seedMap(self::COMET, 'Comet 1.0', 'comet', ['archive_filename' => 'comet_v1.sd7']);
+        $this->seedMap(self::DUNE, 'Dune 1.0', 'dune');
         $pack = '00000000-0000-4000-8000-0000000000bb';
         DB::table('map_pack')->insert(['id' => $pack, 'title' => 'Classics', 'created_at' => '2026-10-01 10:00:00.000000']);
         DB::table('map_pack_map')->insert(['pack_id' => $pack, 'map_name' => 'Dune 1.0', 'position' => 0]);
@@ -439,17 +353,14 @@ class LocalMapsTest extends ModerationTestCase
         DB::table('map_source_conflict')->insert(['map_id' => self::COMET, 'source_archive' => 'a', 'held_source_hash' => 'h', 'reported_source_hash' => 'x', 'at' => '2026-10-01 10:00:00.000000']);
         $this->assertTrue($admin->rpc('clear_map_facts', ['p_map_id' => self::COMET]));
         $this->assertFalse(DB::table('map')->where('id', self::COMET)->exists());
-        $this->assertSame([], $this->mapRequests('#/rpc/clear_map_facts#'));
     }
 
-    public function test_the_moderation_pages_read_and_write_here(): void
+    public function test_the_moderation_pages_read_and_write_maps(): void
     {
-        $this->supabase([
-            'GET /rest/v1/asset_licence' => self::reply([['all_maps' => true, 'map_name' => null, 'redistribute_extracted' => 'allowed', 'redistribute_rendered' => 'allowed']]),
-            'POST /rest/v1/map?' => self::reply([], 201),
-        ]);
-        $this->map(self::COMET, 'Comet 1.0', 'comet', ['display_name' => 'Comet', 'featured_at' => '2026-10-02 10:00:00.000000', 'curated_tags' => '["classic"]']);
-        $this->credit(self::COMET, [['Beherith', 'beherith']]);
+        $this->grantCapability();
+        $this->seedMapLicence();
+        $this->seedMap(self::COMET, 'Comet 1.0', 'comet', ['display_name' => 'Comet', 'featured_at' => '2026-10-02 10:00:00.000000', 'curated_tags' => '["classic"]']);
+        $this->seedCredits(self::COMET, [['Beherith', 'beherith']]);
         $pack = '00000000-0000-4000-8000-0000000000bb';
         DB::table('map_pack')->insert(['id' => $pack, 'title' => 'Classics', 'created_at' => '2026-10-01 10:00:00.000000']);
         DB::table('map_pack_map')->insert(['pack_id' => $pack, 'map_name' => 'Comet 1.0', 'position' => 0]);
@@ -464,21 +375,5 @@ class LocalMapsTest extends ModerationTestCase
         $this->assertSame('["classic","ffa"]', DB::table('map')->where('id', self::COMET)->value('curated_tags'));
         $this->signedIn()->post('/moderation/maps/feature', ['id' => self::COMET, 'slug' => 'comet', 'featured' => 'false'])->assertRedirect();
         $this->assertNull(DB::table('map')->where('id', self::COMET)->value('featured_at'));
-        $this->assertSame([], $this->mapRequests('#/rest/v1/map\?#'));
-        $this->assertSame([], $this->mapRequests('#/rest/v1/(map_|author_)|/rpc/(?!is_moderator|capability_access)#'));
-    }
-
-    public function test_writes_during_the_copy_are_refused_and_reads_still_answer(): void
-    {
-        config(['hub.maps_store' => MapStore::FROZEN]);
-        $this->supabase(['GET /rest/v1/map?' => self::reply([['slug' => 'comet']])]);
-
-        try {
-            Data::admin()->rpc('merge_author_keys', ['p_into' => 'a', 'p_keys' => ['b'], 'p_name' => null, 'p_note' => null]);
-            $this->fail('A merge during the copy.');
-        } catch (DataException $e) {
-            $this->assertSame([503, 'HUB_FROZEN'], [$e->status, $e->errorCode]);
-        }
-        $this->assertSame([['slug' => 'comet']], Data::anon()->from('map')->select('slug')->get());
     }
 }

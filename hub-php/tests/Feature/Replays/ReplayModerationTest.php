@@ -25,11 +25,6 @@ class ReplayModerationTest extends ModerationTestCase
     {
         parent::setUp();
         config([
-            'hub.games_store' => 'mariadb',
-            'hub.maps_store' => 'mariadb',
-            'hub.pictures_store' => 'mariadb',
-            'hub.mirrors_store' => 'mariadb',
-            'hub.items_store' => 'mariadb',
             'hub.mirrors.secret_key' => self::fixtureKeys()['hub_secret_key'],
             'hub.mirrors.next_secret_key' => '',
             'app.url' => 'https://hub.test',
@@ -44,7 +39,6 @@ class ReplayModerationTest extends ModerationTestCase
             DB::table('profile')->insert(['user_id' => $id, 'display_name' => $name, 'created_at' => '2026-10-01 10:00:00.000000', 'updated_at' => '2026-10-01 10:00:00.000000']);
         }
         DB::table('user_capability')->insert(['user_id' => self::MODERATOR, 'capability' => 'can_moderate', 'granted_at' => '2026-10-01 10:00:00.000000']);
-        $this->supabase();
     }
 
     private function as(string $userId): static

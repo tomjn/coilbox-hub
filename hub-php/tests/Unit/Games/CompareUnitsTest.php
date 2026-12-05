@@ -4,13 +4,16 @@ namespace Tests\Unit\Games;
 
 use App\Data\Data;
 use App\Domain\Games\CompareUnits;
-use Illuminate\Http\Client\Request;
-use Illuminate\Support\Facades\Http;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\SeedsGameUnitFacts;
 use Tests\TestCase;
 
 /** Ported from `lib/games/compareUnits.test.ts`, plus the pair loader. */
 class CompareUnitsTest extends TestCase
 {
+    use RefreshDatabase;
+    use SeedsGameUnitFacts;
+
     private const UNITS = [
         ['name' => 'armcom', 'label' => 'Commander'],
         ['name' => 'corcom', 'label' => 'Commander'],
@@ -133,39 +136,39 @@ class CompareUnitsTest extends TestCase
         $this->assertFalse($pick['unknownRelease']);
     }
 
-    private function fakeUnits(array $rows): void
-    {
-        config(['hub.supabase.url' => 'https://sb.test', 'hub.supabase.publishable_key' => 'pk']);
-        Http::fake(['*/rest/v1/game_unit*' => Http::response($rows)]);
-    }
-
     public function test_the_pair_loads_in_the_order_asked_with_every_revision(): void
     {
-        $this->fakeUnits([
-            ['unit_name' => 'corcom', 'full_name' => 'Commander', 'game' => ['shortname' => 'BA'], 'game_unit_revision' => [['version' => '1.0', 'full_name' => null, 'faction_key' => 'core', 'stats' => ['health' => 1]]]],
-            ['unit_name' => 'armcom', 'full_name' => 'Commander', 'game' => ['shortname' => 'BA'], 'game_unit_revision' => null],
+        $this->insertGame('BA');
+        $this->insertGame('ZK');
+        $this->insertUnits('BA', [
+            ['unit_name' => 'corcom', 'full_name' => 'Commander', 'game_unit_revision' => [['version' => '1.0', 'full_name' => null, 'faction_key' => 'core', 'stats' => ['health' => 1]]]],
+            ['unit_name' => 'armcom', 'full_name' => 'Commander'],
+            ['unit_name' => 'armmex'],
         ]);
+        // The same names in another game are not the pair.
+        $this->insertUnits('ZK', [['unit_name' => 'armcom'], ['unit_name' => 'corcom']]);
 
         $pair = CompareUnits::loadUnitPair(Data::anon(), 'BA', 'armcom', 'corcom');
 
         $this->assertSame(['armcom', 'corcom'], [$pair[0]['unit_name'], $pair[1]['unit_name']]);
         $this->assertSame([], $pair[0]['revisions']);
         $this->assertSame('1.0', $pair[1]['revisions'][0]['version']);
-        Http::assertSent(function (Request $request) {
-            $url = urldecode($request->url());
-
-            return str_contains($url, 'game.shortname=eq.BA')
-                && str_contains($url, 'unit_name=in.(armcom,corcom)')
-                && str_contains($url, 'select=unit_name,full_name,game!inner(shortname),game_unit_revision(version,full_name,faction_key,stats)');
-        });
+        $this->assertSame('core', $pair[1]['revisions'][0]['faction_key']);
     }
 
-    public function test_the_pair_is_null_when_one_unit_is_missing_or_the_read_fails(): void
+    public function test_the_pair_is_null_when_one_unit_is_missing(): void
     {
-        $this->fakeUnits([['unit_name' => 'armcom', 'full_name' => null, 'game_unit_revision' => []]]);
-        $this->assertNull(CompareUnits::loadUnitPair(Data::anon(), 'BA', 'armcom', 'corcom'));
+        $this->insertGame('BA');
+        $this->insertUnits('BA', [['unit_name' => 'armcom']]);
 
-        Http::fake(['*/rest/v1/game_unit*' => Http::response(['message' => 'nope', 'code' => '42501'], 401)]);
         $this->assertNull(CompareUnits::loadUnitPair(Data::anon(), 'BA', 'armcom', 'corcom'));
+    }
+
+    public function test_the_pair_is_null_when_the_read_fails(): void
+    {
+        $this->insertGame('BA');
+        $this->insertUnits('BA', [['unit_name' => 'armcom'], ['unit_name' => 'corcom']]);
+
+        $this->assertNull($this->withBrokenDatabase(fn () => CompareUnits::loadUnitPair(Data::anon(), 'BA', 'armcom', 'corcom')));
     }
 }

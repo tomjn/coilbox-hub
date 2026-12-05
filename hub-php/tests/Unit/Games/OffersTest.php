@@ -4,8 +4,9 @@ namespace Tests\Unit\Games;
 
 use App\Data\Data;
 use App\Domain\Games\Offers;
-use Illuminate\Http\Client\Request;
-use Illuminate\Support\Facades\Http;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\Concerns\SeedsGameUnitFacts;
 use Tests\TestCase;
 
 /**
@@ -14,47 +15,47 @@ use Tests\TestCase;
  */
 class OffersTest extends TestCase
 {
-    protected function setUp(): void
+    use RefreshDatabase;
+    use SeedsGameUnitFacts;
+
+    private function offer(string $shortname, array $over = []): void
     {
-        parent::setUp();
-        config(['hub.supabase.url' => 'https://sb.test', 'hub.supabase.publishable_key' => 'pk', 'hub.supabase.secret_key' => 'sk']);
+        DB::table('game_download_offer')->insert($over + [
+            'game_id' => $this->gameId($shortname), 'kind' => 'rapid', 'value' => 'ba:stable', 'asset' => null, 'filename' => null,
+            'offered_by' => '11111111-1111-1111-1111-111111111111', 'state' => 'held', 'created_at' => '2026-01-01 00:00:00.000000',
+        ]);
     }
 
     public function test_the_queue_is_the_held_offers_oldest_first_with_the_games_shortname(): void
     {
-        Http::fake(['*/rest/v1/game_download_offer*' => Http::response([
-            ['id' => 3, 'kind' => 'rapid', 'value' => 'ba:stable', 'asset' => null, 'filename' => null, 'created_at' => '2026-01-01T00:00:00Z', 'game' => ['shortname' => 'BA']],
-            ['id' => 4, 'kind' => 'github', 'value' => 'a/b', 'asset' => 'b', 'filename' => 'b.sdz', 'created_at' => '2026-01-02T00:00:00Z', 'game' => null],
-        ])]);
+        $this->insertGame('BA');
+        $this->insertGame('ZK');
+        $this->offer('ZK', ['kind' => 'github', 'value' => 'a/b', 'asset' => 'b', 'filename' => 'b.sdz', 'created_at' => '2026-01-02 00:00:00.000000']);
+        $this->offer('BA');
+        $this->offer('BA', ['state' => 'accepted', 'created_at' => '2026-01-03 00:00:00.000000']);
 
         $offers = Offers::fetchDownloadOffers(Data::admin());
 
         $this->assertSame([
-            ['id' => 3, 'shortname' => 'BA', 'kind' => 'rapid', 'value' => 'ba:stable', 'asset' => null, 'filename' => null, 'created_at' => '2026-01-01T00:00:00Z'],
-            ['id' => 4, 'shortname' => '', 'kind' => 'github', 'value' => 'a/b', 'asset' => 'b', 'filename' => 'b.sdz', 'created_at' => '2026-01-02T00:00:00Z'],
+            ['id' => 2, 'shortname' => 'BA', 'kind' => 'rapid', 'value' => 'ba:stable', 'asset' => null, 'filename' => null, 'created_at' => '2026-01-01T00:00:00+00:00'],
+            ['id' => 1, 'shortname' => 'ZK', 'kind' => 'github', 'value' => 'a/b', 'asset' => 'b', 'filename' => 'b.sdz', 'created_at' => '2026-01-02T00:00:00+00:00'],
         ], $offers);
-        Http::assertSent(function (Request $request) {
-            $url = urldecode($request->url());
-
-            return str_contains($url, 'select=id,kind,value,asset,filename,created_at,game(shortname)')
-                && str_contains($url, 'state=eq.held')
-                && str_contains($url, 'order=created_at.asc')
-                && ! str_contains($url, 'game_id=');
-        });
     }
 
     public function test_a_game_id_narrows_the_queue_to_that_game(): void
     {
-        Http::fake(['*/rest/v1/game_download_offer*' => Http::response([])]);
+        $this->insertGame('BA');
+        $this->insertGame('ZK');
+        $this->offer('BA');
+        $this->offer('ZK');
 
-        $this->assertSame([], Offers::fetchDownloadOffers(Data::admin(), 'g-1'));
-        Http::assertSent(fn (Request $request) => str_contains(urldecode($request->url()), 'game_id=eq.g-1'));
+        $offers = Offers::fetchDownloadOffers(Data::admin(), $this->gameId('ZK'));
+
+        $this->assertSame(['ZK'], array_column($offers, 'shortname'));
     }
 
     public function test_an_unreadable_queue_is_empty_rather_than_an_error(): void
     {
-        Http::fake(['*/rest/v1/game_download_offer*' => Http::response(['message' => 'boom'], 500)]);
-
-        $this->assertSame([], Offers::fetchDownloadOffers(Data::admin()));
+        $this->assertSame([], $this->withBrokenDatabase(fn () => Offers::fetchDownloadOffers(Data::admin())));
     }
 }

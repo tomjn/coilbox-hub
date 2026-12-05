@@ -46,7 +46,6 @@ class ReplayTrackTest extends ModerationTestCase
     {
         parent::setUp();
         config([
-            'hub.games_store' => 'mariadb', 'hub.maps_store' => 'mariadb', 'hub.pictures_store' => 'mariadb', 'hub.mirrors_store' => 'mariadb',
             'hub.mirrors.secret_key' => self::fixtureKeys()['hub_secret_key'], 'hub.mirrors.next_secret_key' => '',
             'hub.mirrors.reservation' => 86400, 'app.url' => 'https://hub.test',
         ]);
@@ -66,10 +65,10 @@ class ReplayTrackTest extends ModerationTestCase
         ]);
         DB::table('replay_sender')->insert(['game_id' => self::SF, 'user_id' => self::ALICE, 'name' => 'Player', 'sent_at' => '2026-11-26 09:00:00.000000']);
         // Each bearer token is one account: `alice` and `bob`.
-        $this->supabase([
-            'mirror.test/replays/' => Http::response($replay),
-            'mirror.test/tracks/' => fn () => Http::response($this->served, $this->status),
-            'mirror.test/' => Http::response(''),
+        Http::fake([
+            'mirror.test/replays/*' => Http::response($replay),
+            'mirror.test/tracks/*' => fn () => Http::response($this->served, $this->status),
+            'mirror.test/*' => Http::response(''),
         ]);
         (new CheckReplay(self::SF))->handle();
         $this->assertSame('listed', DB::table('replay')->where('game_id', self::SF)->value('state'));

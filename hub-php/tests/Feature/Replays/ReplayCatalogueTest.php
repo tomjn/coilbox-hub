@@ -30,10 +30,6 @@ class ReplayCatalogueTest extends ModerationTestCase
     {
         parent::setUp();
         config([
-            'hub.games_store' => 'mariadb',
-            'hub.maps_store' => 'mariadb',
-            'hub.pictures_store' => 'mariadb',
-            'hub.mirrors_store' => 'mariadb',
             'hub.mirrors.secret_key' => self::fixtureKeys()['hub_secret_key'],
             'hub.mirrors.next_secret_key' => '',
             'app.url' => 'https://hub.test',
@@ -44,7 +40,6 @@ class ReplayCatalogueTest extends ModerationTestCase
             'takes_replays' => true, 'takes_engines' => true, 'created_at' => '2026-11-17 12:00:00.000000',
         ]);
         Queue::fake();
-        $this->supabase();
     }
 
     private function replay(string $gameId, string $state, string $sha): void

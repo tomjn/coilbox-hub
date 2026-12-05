@@ -28,7 +28,7 @@ class PicturePointsTest extends ModerationTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['hub.pictures_store' => 'mariadb', 'hub.games_store' => 'mariadb', 'hub.asset_cdn_base' => null]);
+        config(['hub.asset_cdn_base' => null]);
         Storage::fake('staged');
     }
 
@@ -50,7 +50,6 @@ class PicturePointsTest extends ModerationTestCase
 
     public function test_an_upload_that_skips_the_queue_gives_20(): void
     {
-        $this->supabase();
         $declaration = [
             'sourceHash' => 'raw-abc', 'encodeProfile' => 'webp-lossless-256', 'origin' => 'extracted', 'mime' => 'image/webp',
             'bytes' => 40, 'mapWidth' => null, 'mapHeight' => null, 'worldHeightMin' => null, 'worldHeightMax' => null,
@@ -66,7 +65,7 @@ class PicturePointsTest extends ModerationTestCase
 
     public function test_a_pending_upload_gives_nothing_until_a_moderator_approves_it(): void
     {
-        $this->supabase();
+        $this->grantCapability();
         $this->asset();
         Data::admin()->from('asset')->update(['bytes' => 41])->eq('id', self::ASSET)->execute();
         $this->assertSame(0, CommunityPoints::total(self::UPLOADER));
@@ -78,7 +77,7 @@ class PicturePointsTest extends ModerationTestCase
 
     public function test_an_approved_unit_picture_gives_1(): void
     {
-        $this->supabase();
+        $this->grantCapability();
         $this->asset(['unit_name' => 'armsolar', 'faction_key' => null, 'variant' => 'buildpic']);
 
         $this->signedIn()->post('/moderation/assets/approve', ['asset' => [self::ASSET]]);
@@ -88,7 +87,7 @@ class PicturePointsTest extends ModerationTestCase
 
     public function test_rejecting_an_approved_picture_takes_the_points_back(): void
     {
-        $this->supabase();
+        $this->grantCapability();
         $this->asset(['moderation' => 'approved', 'approval_source' => 'moderator']);
         CommunityPoints::award(self::UPLOADER, CommunityPoints::PICTURE, self::ASSET);
 
@@ -99,7 +98,9 @@ class PicturePointsTest extends ModerationTestCase
 
     public function test_a_replacement_moves_the_points_to_the_new_uploader_once_approved(): void
     {
-        $this->supabase(['GET /rest/v1/user_capability' => self::reply([['user_id' => self::REPLACER]])]);
+        $this->grantCapability();
+        // The database hands a picture to another account only if that account may replace any.
+        $this->grantCapability('can_replace_any_asset', self::REPLACER);
         $this->asset(['moderation' => 'approved', 'approval_source' => 'moderator']);
         CommunityPoints::award(self::UPLOADER, CommunityPoints::PICTURE, self::ASSET);
 

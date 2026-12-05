@@ -3,26 +3,39 @@
 namespace Tests\Feature\Moderation;
 
 use App\Domain\Engines\EngineUploaders;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 
 /** `/moderation/engines`, who may upload engine builds. */
 class EngineUploadersTest extends ModerationTestCase
 {
-    use RefreshDatabase;
-
     private const USER = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 
     private const OTHER = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->grantCapability();
+    }
+
+    /** An account with a name, which is what a search finds. */
+    private static function account(string $id, string $name, string $createdAt): void
+    {
+        DB::table('auth_user')->insert([
+            'id' => $id, 'email' => null, 'app_metadata' => '{}', 'user_metadata' => '{}', 'is_anonymous' => false,
+            'created_at' => $createdAt, 'copied_at' => '2026-01-01 00:00:00.000000', 'copy_hash' => '',
+        ]);
+        self::profile($id, $name);
+    }
 
     private static function profile(string $id, string $name): void
     {
         DB::table('profile')->insert(['user_id' => $id, 'display_name' => $name, 'created_at' => now(), 'updated_at' => now()]);
     }
 
-    public function test_a_signed_out_visitor_and_a_stranger_get_404_and_write_nothing(): void
+    public function test_a_signed_out_visitor_and_a_stranger_get_404_and_change_nothing(): void
     {
-        $this->supabase(moderator: false);
+        DB::table('user_capability')->delete();
 
         $this->get('/moderation/engines')->assertNotFound();
         $this->signedIn()->get('/moderation/engines')->assertNotFound();
@@ -32,12 +45,10 @@ class EngineUploadersTest extends ModerationTestCase
 
         $this->assertFalse(EngineUploaders::has(self::USER));
         $this->assertTrue(EngineUploaders::has(self::OTHER));
-        $this->assertSame([], $this->sentWrites());
     }
 
     public function test_the_page_lists_grants_with_names_and_who_granted(): void
     {
-        $this->supabase();
         self::profile(self::USER, 'Ada');
         self::profile(self::MODERATOR, 'Moddy');
         EngineUploaders::grant(self::USER, self::MODERATOR);
@@ -54,22 +65,19 @@ class EngineUploadersTest extends ModerationTestCase
 
     public function test_searching_lists_matching_accounts_with_a_grant_button(): void
     {
-        $this->supabase(['POST /rpc/moderator_accounts' => self::reply([
-            ['id' => self::USER, 'display_name' => 'Ada', 'created_at' => '2026-11-01T10:00:00+00:00', 'capabilities' => []],
-            ['id' => self::OTHER, 'display_name' => 'Bob', 'created_at' => '2026-11-02T10:00:00+00:00', 'capabilities' => []],
-        ])]);
+        self::account(self::USER, 'Ada', '2026-11-01 10:00:00.000000');
+        self::account(self::OTHER, 'Abe', '2026-11-02 10:00:00.000000');
+        self::account('cccccccc-0000-4000-8000-00000000000c', 'Zed', '2026-11-03 10:00:00.000000');
         EngineUploaders::grant(self::OTHER, self::MODERATOR);
 
         $page = $this->signedIn()->get('/moderation/engines?q=a');
 
         $page->assertOk()->assertSeeText('Ada')->assertSeeText('Grant Ada');
-        $page->assertDontSeeText('Grant Bob');
-        $this->assertTrue(collect($this->sent)->contains(fn ($r) => str_contains($r->url(), 'moderator_accounts') && str_contains($r->body(), '"a"')));
+        $page->assertDontSeeText('Grant Abe')->assertDontSeeText('Grant Zed');
     }
 
     public function test_granting_adds_a_row_and_says_so(): void
     {
-        $this->supabase();
 
         $this->signedIn()->post('/moderation/engines/grant', ['user_id' => self::USER])
             ->assertRedirect()
@@ -82,7 +90,6 @@ class EngineUploadersTest extends ModerationTestCase
 
     public function test_granting_twice_says_already_granted(): void
     {
-        $this->supabase();
         EngineUploaders::grant(self::USER, self::MODERATOR);
 
         $this->signedIn()->post('/moderation/engines/grant', ['user_id' => self::USER])
@@ -94,7 +101,6 @@ class EngineUploadersTest extends ModerationTestCase
 
     public function test_granting_needs_a_user_id(): void
     {
-        $this->supabase();
 
         $this->signedIn()->post('/moderation/engines/grant', ['user_id' => ''])
             ->assertSessionHas('engineUploadersState.ok', false);
@@ -104,7 +110,6 @@ class EngineUploadersTest extends ModerationTestCase
 
     public function test_revoking_removes_the_row_and_keeps_their_engines(): void
     {
-        $this->supabase();
         EngineUploaders::grant(self::USER, self::MODERATOR);
         DB::table('archive')->insert($this->engineArchive());
 
@@ -117,7 +122,6 @@ class EngineUploadersTest extends ModerationTestCase
 
     public function test_revoking_someone_with_no_grant_says_so(): void
     {
-        $this->supabase();
 
         $this->signedIn()->post('/moderation/engines/revoke', ['user_id' => self::USER])
             ->assertSessionHas('engineUploadersState.ok', false);
@@ -125,7 +129,6 @@ class EngineUploadersTest extends ModerationTestCase
 
     public function test_the_nav_links_the_page(): void
     {
-        $this->supabase();
 
         $this->signedIn()->get('/moderation/engines')
             ->assertSee('href="/moderation/engines"', false)

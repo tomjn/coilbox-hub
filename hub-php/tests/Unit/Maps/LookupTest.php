@@ -6,78 +6,42 @@ use App\Data\Data;
 use App\Domain\Maps\Have;
 use App\Domain\Maps\Lookup;
 use App\Domain\Maps\Packs;
-use Illuminate\Http\Client\Request;
-use Illuminate\Support\Facades\Http;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\Concerns\SeedsMapRows;
 use Tests\TestCase;
 
 /** Ported from `lib/maps/lookup.test.ts`, `lib/maps/have.test.ts` and `lib/maps/packs.test.ts`. */
 class LookupTest extends TestCase
 {
+    use RefreshDatabase;
+    use SeedsMapRows;
+
     private const COMET = 'Comet Catcher Remake 1.8';
 
     private const TAKEN_DOWN = 'Taken Down 1.0';
 
-    /** @var list<string> The decoded query strings Supabase was sent. */
-    private array $seen = [];
+    /** A name with a comma and quotes in it, which a filter must not split. */
+    private const AWKWARD = 'A, "B" 2.0';
 
-    protected function setUp(): void
+    private int $mapCount = 0;
+
+    /** A map with a made up id and a slug worked out from its name. */
+    private function map(string $name, array $over = []): void
     {
-        parent::setUp();
-        config(['hub.supabase.url' => 'https://sb.test', 'hub.supabase.publishable_key' => 'sb_publishable_x', 'hub.supabase.service_role_key' => 'sb_secret_x']);
-        Http::preventStrayRequests();
-        $this->installFake();
+        $this->seedMap(sprintf('aaaaaaaa-0000-4000-8000-%012d', ++$this->mapCount), $name, 'map-'.$this->mapCount, $over);
     }
 
-    private static function licence(array $overrides = []): array
+    /** @return list<string> the queries since the log was started that read one table */
+    private function queriesOn(string $table): array
     {
-        return $overrides + ['map_name' => null, 'all_maps' => null, 'redistribute_extracted' => 'denied', 'redistribute_rendered' => 'denied'];
-    }
-
-    private static function blanket(): array
-    {
-        return self::licence(['all_maps' => true, 'redistribute_extracted' => 'allowed', 'redistribute_rendered' => 'allowed']);
-    }
-
-    private static function facts(string $slug): array
-    {
-        return ['slug' => $slug, 'tags' => ['large'], 'points' => ['start' => [], 'metal' => [], 'geo' => []], 'appearance' => []];
-    }
-
-    /** @var array<string, list<array<string, mixed>>|null> */
-    private array $answers = [];
-
-    private ?int $count = null;
-
-    /**
-     * Answers each table or function with its rows, or a 503 when given null.
-     * `Http::fake()` keeps its first stub, so one stub reads these properties.
-     *
-     * @param  array<string, list<array<string, mixed>>|null>  $answers
-     */
-    private function fake(array $answers, ?int $count = null): void
-    {
-        $this->answers = $answers;
-        $this->count = $count;
-    }
-
-    private function installFake(): void
-    {
-        Http::fake(function (Request $request) {
-            $path = parse_url($request->url(), PHP_URL_PATH);
-            $this->seen[] = urldecode((string) parse_url($request->url(), PHP_URL_QUERY));
-            $name = preg_replace('#^/rest/v1/(rpc/)?#', '', $path);
-            $rows = array_key_exists($name, $this->answers) ? $this->answers[$name] : [];
-            if ($rows === null) {
-                return Http::response(['message' => 'down'], 503);
-            }
-
-            return Http::response($rows, 200, ['Content-Range' => '0-'.max(0, count($rows) - 1).'/'.($this->count ?? count($rows))]);
-        });
+        return array_values(array_filter(array_column(DB::getQueryLog(), 'query'), fn (string $sql) => preg_match('/from [`"]'.$table.'[`"]/', $sql) === 1));
     }
 
     public function test_a_map_the_hub_holds_comes_back_keyed_on_its_name(): void
     {
-        $this->fake(['map_facts' => [['map_name' => self::COMET, 'facts' => self::facts('comet')]], 'asset_licence' => [self::blanket()]]);
+        $this->seedMapLicence();
+        $this->map(self::COMET, ['slug' => 'comet']);
 
         $facts = Lookup::facts(Data::admin(), [self::COMET, 'Never 1.0']);
 
@@ -89,21 +53,19 @@ class LookupTest extends TestCase
 
     public function test_a_map_taken_down_is_withheld_and_one_still_rendered_keeps_its_facts(): void
     {
-        $this->fake([
-            'map_facts' => [
-                ['map_name' => self::COMET, 'facts' => self::facts('comet')],
-                ['map_name' => self::TAKEN_DOWN, 'facts' => self::facts('down')],
-                ['map_name' => 'Rendered 1.0', 'facts' => self::facts('rendered')],
-            ],
-            'asset_licence' => [self::blanket(), self::licence(['map_name' => self::TAKEN_DOWN]), self::licence(['map_name' => 'Rendered 1.0', 'redistribute_rendered' => 'allowed'])],
-        ]);
+        $this->seedMapLicence();
+        $this->seedMapLicence(self::TAKEN_DOWN, 'denied', 'denied');
+        $this->seedMapLicence('Rendered 1.0', 'denied', 'allowed');
+        foreach ([self::COMET, self::TAKEN_DOWN, 'Rendered 1.0'] as $name) {
+            $this->map($name);
+        }
 
         $this->assertSame([self::COMET, 'Rendered 1.0'], array_keys(Lookup::facts(Data::admin(), [self::COMET, self::TAKEN_DOWN, 'Rendered 1.0'])));
     }
 
     public function test_with_no_licence_row_at_all_nothing_is_published(): void
     {
-        $this->fake(['map_facts' => [['map_name' => self::COMET, 'facts' => self::facts('comet')]], 'asset_licence' => []]);
+        $this->map(self::COMET);
 
         $this->assertSame([], Lookup::facts(Data::admin(), [self::COMET]));
         $this->assertSame([], Lookup::publishedNames(Data::admin(), [self::COMET]));
@@ -111,74 +73,95 @@ class LookupTest extends TestCase
 
     public function test_a_read_that_fails_says_so(): void
     {
-        $this->fake(['map_facts' => null, 'asset_licence' => [self::blanket()]]);
+        $this->seedMapLicence();
+        $this->map(self::COMET);
+
+        $this->failQueriesOn('map');
         $this->assertNull(Lookup::facts(Data::admin(), [self::COMET]));
 
-        $this->fake(['map_facts' => [], 'asset_licence' => null]);
+        $this->failQueriesOn('asset_licence');
         $this->assertNull(Lookup::facts(Data::admin(), [self::COMET]));
         $this->assertNull(Lookup::publishedNames(Data::admin(), [self::COMET]));
     }
 
-    public function test_the_licences_are_one_request_per_hundred_names(): void
+    public function test_the_licences_are_one_query_per_hundred_names(): void
     {
-        $this->fake(['asset_licence' => [self::blanket()]]);
+        $this->seedMapLicence();
         $names = array_map(fn (int $i) => 'Map '.$i, range(0, 249));
+        DB::enableQueryLog();
 
         Lookup::facts(Data::admin(), $names);
 
-        $filters = array_values(array_filter($this->seen, fn ($q) => str_starts_with($q, 'select=*&or=')));
-        $this->assertCount(3, $filters);
-        $this->assertStringStartsWith('select=*&or=(all_maps.is.true,', $filters[0]);
-        $this->assertStringContainsString('map_name.eq."Map 0"', $filters[0]);
-        $this->assertStringContainsString('map_name.eq."Map 249"', $filters[2]);
+        $this->assertCount(3, $this->queriesOn('asset_licence'));
     }
 
     public function test_the_sitemap_names_leave_out_a_map_taken_down(): void
     {
-        $this->fake(['asset_licence' => [self::blanket(), self::licence(['map_name' => self::TAKEN_DOWN])]]);
+        $this->seedMapLicence();
+        $this->seedMapLicence(self::TAKEN_DOWN, 'denied', 'denied');
 
         $this->assertSame([self::COMET], Lookup::publishedNames(Data::admin(), [self::COMET, self::TAKEN_DOWN]));
     }
 
     public function test_the_listing_rule(): void
     {
-        $this->fake(['asset_licence' => [self::blanket(), self::licence(['map_name' => self::TAKEN_DOWN])]]);
+        $this->seedMapLicence();
+        $this->seedMapLicence(self::TAKEN_DOWN, 'denied', 'denied');
         $this->assertSame(['kind' => 'except', 'names' => [self::TAKEN_DOWN]], Lookup::listingRule(Data::admin()));
-        $this->assertStringContainsString('or=(all_maps.is.true,map_name.not.is.null)', end($this->seen));
 
-        $this->fake(['asset_licence' => [self::blanket(), self::licence(['map_name' => self::COMET, 'redistribute_rendered' => 'allowed'])]]);
+        DB::table('asset_licence')->delete();
+        $this->seedMapLicence();
+        $this->seedMapLicence(self::COMET, 'denied', 'allowed');
         $this->assertSame(['kind' => 'except', 'names' => []], Lookup::listingRule(Data::admin()));
 
-        $this->fake(['asset_licence' => [self::licence(['all_maps' => true]), self::licence(['map_name' => self::COMET, 'redistribute_extracted' => 'allowed']), self::licence(['map_name' => self::TAKEN_DOWN])]]);
+        DB::table('asset_licence')->delete();
+        $this->seedMapLicence(null, 'denied', 'denied');
+        $this->seedMapLicence(self::COMET, 'allowed', 'denied');
+        $this->seedMapLicence(self::TAKEN_DOWN, 'denied', 'denied');
         $this->assertSame(['kind' => 'only', 'names' => [self::COMET]], Lookup::listingRule(Data::admin()));
 
-        $this->fake(['asset_licence' => []]);
+        DB::table('asset_licence')->delete();
         $this->assertSame(['kind' => 'only', 'names' => []], Lookup::listingRule(Data::admin()));
     }
 
     public function test_a_licence_read_cut_short_or_failed_is_not_a_rule(): void
     {
-        $this->fake(['asset_licence' => [self::blanket()]], 2);
+        // More rows than one read answers, so the rule would miss some takedowns.
+        $this->seedMapLicence();
+        $now = '2026-10-01 10:00:00.000000';
+        $rows = [];
+        for ($i = 0; $i < 1000; $i++) {
+            $rows[] = ['id' => sprintf('dddddddd-0000-4000-8000-%012d', $i), 'map_name' => 'Map '.$i, 'checked_at' => $now, 'checked_by' => 'test',
+                'redistribute_extracted' => 'denied', 'redistribute_rendered' => 'denied', 'created_at' => $now, 'updated_at' => $now];
+        }
+        foreach (array_chunk($rows, 200) as $chunk) {
+            DB::table('asset_licence')->insert(array_map(fn (array $row) => $row + ['all_maps' => null, 'game' => null], $chunk));
+        }
         $this->assertNull(Lookup::listingRule(Data::admin()));
 
-        $this->fake(['asset_licence' => null]);
+        DB::table('asset_licence')->where('map_name', '!=', 'Map 0')->whereNotNull('map_name')->delete();
+        $this->assertNotNull(Lookup::listingRule(Data::admin()));
+        $this->failQueriesOn('asset_licence');
         $this->assertNull(Lookup::listingRule(Data::admin()));
     }
 
-    private function filterFor(array $rule): string
+    /** @return list<string> the names of the maps the rule lists */
+    private function listedBy(array $rule): array
     {
-        $this->fake(['map_listing' => []]);
-        Lookup::applyListingRule(Data::anon()->from('map_listing')->select('slug'), $rule)->get();
-
-        return end($this->seen);
+        return array_column(Lookup::applyListingRule(Data::anon()->from('map_listing')->select('map_name'), $rule)->order('map_name')->get(), 'map_name');
     }
 
-    public function test_the_listing_rule_becomes_a_filter_with_every_name_quoted(): void
+    public function test_the_listing_rule_keeps_only_the_maps_it_lists_whatever_their_names_hold(): void
     {
-        $this->assertSame('select=slug&map_name=not.in.("Taken Down 1.0","A, \"B\" 2.0")', $this->filterFor(['kind' => 'except', 'names' => [self::TAKEN_DOWN, 'A, "B" 2.0']]));
-        $this->assertSame('select=slug', $this->filterFor(['kind' => 'except', 'names' => []]));
-        $this->assertSame('select=slug&map_name=in.("Comet Catcher Remake 1.8")', $this->filterFor(['kind' => 'only', 'names' => [self::COMET]]));
-        $this->assertSame('select=slug&map_name=in.()', $this->filterFor(['kind' => 'only', 'names' => []]));
+        foreach ([self::TAKEN_DOWN, self::AWKWARD, self::COMET] as $name) {
+            $this->map($name);
+        }
+
+        $this->assertSame([self::COMET], $this->listedBy(['kind' => 'except', 'names' => [self::TAKEN_DOWN, self::AWKWARD]]));
+        $this->assertSame([self::AWKWARD, self::COMET, self::TAKEN_DOWN], $this->listedBy(['kind' => 'except', 'names' => []]));
+        $this->assertSame([self::COMET], $this->listedBy(['kind' => 'only', 'names' => [self::COMET]]));
+        $this->assertSame([self::AWKWARD], $this->listedBy(['kind' => 'only', 'names' => [self::AWKWARD]]));
+        $this->assertSame([], $this->listedBy(['kind' => 'only', 'names' => []]));
     }
 
     public function test_rule_lists_map(): void
@@ -199,38 +182,41 @@ class LookupTest extends TestCase
 
     public function test_have_reads_the_two_columns_that_decide_a_status(): void
     {
-        $this->fake(['map' => [['map_name' => self::COMET, 'source_hash' => 'src-a', 'catalog_version' => 3]]]);
+        $this->map(self::COMET, ['source_hash' => 'src-a', 'catalog_version' => 3]);
         $this->assertSame([self::COMET => ['sourceHash' => 'src-a', 'catalogVersion' => 3]], Have::fetch(Data::admin(), [self::COMET, 'Other']));
 
-        $this->fake(['map' => null]);
+        $this->failQueriesOn('map');
         $this->assertNull(Have::fetch(Data::admin(), [self::COMET]));
     }
 
-    private const PACK_LICENCES = [
-        ['all_maps' => true, 'map_name' => null, 'redistribute_extracted' => 'allowed', 'redistribute_rendered' => 'allowed'],
-        ['all_maps' => null, 'map_name' => 'Gone 1', 'redistribute_extracted' => 'denied', 'redistribute_rendered' => 'denied'],
-    ];
+    private function pack(string $id, string $title, ?string $featuredAt = null, ?string $blurb = null): void
+    {
+        DB::table('map_pack')->insert(['id' => $id, 'title' => $title, 'blurb' => $blurb, 'featured_at' => $featuredAt, 'created_at' => '2026-01-01 00:00:00.000000']);
+    }
+
+    private function packLicences(): void
+    {
+        $this->seedMapLicence();
+        $this->seedMapLicence('Gone 1', 'denied', 'denied');
+    }
 
     public function test_packs_come_back_featured_first_then_by_title_each_with_its_maps(): void
     {
-        $this->fake([
-            'asset_licence' => self::PACK_LICENCES,
-            'map_pack' => [
-                ['id' => 'b', 'title' => 'Beta', 'blurb' => null, 'featured_at' => null],
-                ['id' => 'old', 'title' => 'Old', 'blurb' => null, 'featured_at' => '2026-01-01T00:00:00Z'],
-                ['id' => 'a', 'title' => 'Alpha', 'blurb' => null, 'featured_at' => null],
-                ['id' => 'new', 'title' => 'New', 'blurb' => 'x', 'featured_at' => '2026-09-01T00:00:00Z'],
-            ],
-            'map_pack_entry' => [
-                ['pack_id' => 'new', 'map_name' => 'Isis 1.3', 'slug' => 'isis-1-3', 'display_name' => null, 'archive_filename' => 'isis_1.3.sd7'],
-                ['pack_id' => 'new', 'map_name' => 'Gone 1', 'slug' => null, 'display_name' => null, 'archive_filename' => null],
-            ],
+        $this->packLicences();
+        $this->pack('bbbbbbbb-0000-4000-8000-000000000001', 'Beta');
+        $this->pack('bbbbbbbb-0000-4000-8000-000000000002', 'Old', '2026-01-01 00:00:00.000000');
+        $this->pack('bbbbbbbb-0000-4000-8000-000000000003', 'Alpha');
+        $this->pack('bbbbbbbb-0000-4000-8000-000000000004', 'New', '2026-09-01 00:00:00.000000', 'x');
+        $this->map('Isis 1.3', ['slug' => 'isis-1-3', 'archive_filename' => 'isis_1.3.sd7']);
+        DB::table('map_pack_map')->insert([
+            ['pack_id' => 'bbbbbbbb-0000-4000-8000-000000000004', 'map_name' => 'Isis 1.3', 'position' => 0],
+            ['pack_id' => 'bbbbbbbb-0000-4000-8000-000000000004', 'map_name' => 'Gone 1', 'position' => 1],
         ]);
 
         $result = Packs::fetch(Data::anon(), Data::admin());
 
         $this->assertNull($result['error']);
-        $this->assertSame(['new', 'old', 'a', 'b'], array_column($result['packs'], 'id'));
+        $this->assertSame(['New', 'Old', 'Alpha', 'Beta'], array_column($result['packs'], 'title'));
         $this->assertSame([
             ['mapName' => 'Isis 1.3', 'slug' => 'isis-1-3', 'displayName' => null, 'archiveFilename' => 'isis_1.3.sd7', 'takenDown' => false],
             ['mapName' => 'Gone 1', 'slug' => null, 'displayName' => null, 'archiveFilename' => null, 'takenDown' => true],
@@ -240,12 +226,15 @@ class LookupTest extends TestCase
 
     public function test_a_failed_pack_read_is_an_error_not_an_empty_list(): void
     {
-        $this->fake(['asset_licence' => self::PACK_LICENCES, 'map_pack' => [], 'map_pack_entry' => null]);
+        $this->packLicences();
+        $this->pack('bbbbbbbb-0000-4000-8000-000000000003', 'Alpha');
+
+        $this->failQueriesOn('map_pack_map');
         $result = Packs::fetch(Data::anon(), Data::admin());
-        $this->assertSame('down', $result['error']);
+        $this->assertNotNull($result['error']);
         $this->assertSame([], $result['packs']);
 
-        $this->fake(['asset_licence' => null, 'map_pack' => [['id' => 'a', 'title' => 'Alpha', 'blurb' => null, 'featured_at' => null]]]);
+        $this->failQueriesOn('asset_licence');
         $result = Packs::fetch(Data::anon(), Data::admin());
         $this->assertNotNull($result['error']);
         $this->assertSame([], $result['packs']);

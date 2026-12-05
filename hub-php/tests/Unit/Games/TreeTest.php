@@ -3,9 +3,10 @@
 namespace Tests\Unit\Games;
 
 use App\Data\Data;
+use App\Data\Rest;
 use App\Domain\Games\Tree;
-use Illuminate\Http\Client\Request;
-use Illuminate\Support\Facades\Http;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\SeedsGameUnitFacts;
 use Tests\TestCase;
 
 /**
@@ -16,6 +17,9 @@ use Tests\TestCase;
  */
 class TreeTest extends TestCase
 {
+    use RefreshDatabase;
+    use SeedsGameUnitFacts;
+
     /** @return list<array<string, mixed>> */
     private function units(): array
     {
@@ -224,9 +228,8 @@ class TreeTest extends TestCase
     }
 
     /**
-     * Leaving retired units out is a null check, and PostgREST spells that
-     * `is.null` (#255). `removed_at=eq.null` is refused, and `loadTree` answers
-     * null on a refused read, which the page turns into a 404.
+     * Leaving retired units out is a null check on `removed_at`, and
+     * `loadTree` answers null on a refused read, which the page turns into a 404.
      *
      * @return list<array<string, mixed>>
      */
@@ -241,45 +244,20 @@ class TreeTest extends TestCase
     }
 
     /**
-     * A hub holding `$rows` for one game, answering about null the way
-     * PostgREST does: `is.null` is the null check, and `eq.null` is refused
-     * with a 400. A fake that quietly accepted it would pass while every tree
-     * stayed a 404. The whole game is read a page at a time, so the fake
-     * serves a window of at most `$cap` rows.
+     * A hub holding `$rows` for BA, whose start units are `$startUnits`.
      *
      * @param  list<array<string, mixed>>  $rows
      * @param  list<string>  $startUnits
      */
-    private function fakeHub(array $rows, array $startUnits, int $cap = 1000): void
+    private function hold(array $rows, array $startUnits): void
     {
-        config(['hub.supabase.url' => 'https://sb.test', 'hub.supabase.publishable_key' => 'pk']);
-
-        Http::fake(function (Request $request) use ($rows, $startUnits, $cap) {
-            $url = $request->url();
-            parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
-
-            if (str_contains($url, '/rest/v1/game?')) {
-                return Http::response([['start_units' => $startUnits]]);
-            }
-
-            if (str_contains($url, 'eq.null') || ($query['removed_at'] ?? null) === 'eq.null') {
-                return Http::response(['message' => 'failed to parse filter (eq.null)'], 400);
-            }
-            $held = $rows;
-            if (($query['removed_at'] ?? null) === 'is.null') {
-                $held = array_values(array_filter($held, fn ($row) => $row['removed_at'] === null));
-            }
-            usort($held, fn ($a, $b) => strcmp($a['unit_name'], $b['unit_name']));
-            $offset = (int) ($query['offset'] ?? 0);
-            $limit = min((int) ($query['limit'] ?? $cap), $cap);
-
-            return Http::response(array_slice($held, $offset, $limit));
-        });
+        $this->insertGame('BA', ['start_units' => $startUnits]);
+        $this->insertUnits('BA', $rows);
     }
 
     public function test_the_tree_draws_from_the_units_the_hub_has_not_retired(): void
     {
-        $this->fakeHub($this->stored(), ['armcom']);
+        $this->hold($this->stored(), ['armcom']);
 
         $tree = Tree::loadTree(Data::anon(), 'BA');
 
@@ -290,34 +268,34 @@ class TreeTest extends TestCase
 
     public function test_a_retired_unit_is_left_out_of_the_tree_rather_than_taking_it_down(): void
     {
-        $this->fakeHub($this->stored(), ['armcom']);
+        $this->hold($this->stored(), ['armcom']);
 
         $this->assertStringNotContainsString('armbrawl', json_encode(Tree::loadTree(Data::anon(), 'BA')));
     }
 
     public function test_a_game_larger_than_one_response_still_draws_a_whole_tree(): void
     {
-        // PostgREST caps a response at max_rows. A read that took one request
+        // A response is capped at the hub's row limit. A read that took one request
         // for the lot did not draw a smaller tree, it drew a wrong one: every
         // build option pointing past the cap read as dangling and its branch
         // vanished.
         $wide = [['unit_name' => 'armcom', 'full_name' => 'Commander', 'build_options' => ['zzlast'], 'faction_key' => 'arm', 'removed_at' => null]];
-        for ($index = 0; $index < 8; $index++) {
-            $wide[] = ['unit_name' => 'filler'.$index, 'full_name' => 'Filler '.$index, 'build_options' => [], 'faction_key' => 'arm', 'removed_at' => null];
+        for ($index = 0; $index < Rest::MAX_ROWS; $index++) {
+            $wide[] = ['unit_name' => sprintf('filler%04d', $index), 'full_name' => 'Filler '.$index, 'build_options' => [], 'faction_key' => 'arm', 'removed_at' => null];
         }
         $wide[] = ['unit_name' => 'zzlast', 'full_name' => 'Last Unit', 'build_options' => [], 'faction_key' => 'arm', 'removed_at' => null];
-        $this->fakeHub($wide, ['armcom'], 3);
+        $this->hold($wide, ['armcom']);
 
         $tree = Tree::loadTree(Data::anon(), 'BA');
 
-        // zzlast sorts last, so it is on the final page. Its branch has to survive.
+        // zzlast sorts last, so it is past the first response. Its branch has to survive.
         $this->assertSame(['zzlast'], $this->node($tree['factions'][0]['units'], 'armcom')['builds']);
         $this->assertSame(['armcom', 'zzlast'], $this->names($tree['factions'][0]['units']));
     }
 
     public function test_a_faction_scope_keeps_the_whole_walk_to_that_sides_units(): void
     {
-        $this->fakeHub($this->stored(), ['armcom', 'corcom']);
+        $this->hold($this->stored(), ['armcom', 'corcom']);
 
         $tree = Tree::loadTree(Data::anon(), 'BA', null, 'core');
 
@@ -329,37 +307,24 @@ class TreeTest extends TestCase
 
     public function test_a_failed_read_is_a_null_tree(): void
     {
-        config(['hub.supabase.url' => 'https://sb.test', 'hub.supabase.publishable_key' => 'pk']);
-        Http::fake(['*/rest/v1/*' => Http::response(['message' => 'boom'], 500)]);
+        $this->hold($this->stored(), ['armcom']);
 
-        $this->assertNull(Tree::loadTree(Data::anon(), 'BA'));
+        $this->assertNull($this->withBrokenDatabase(fn () => Tree::loadTree(Data::anon(), 'BA')));
     }
 
     public function test_a_versioned_read_takes_the_facts_from_the_revision(): void
     {
-        config(['hub.supabase.url' => 'https://sb.test', 'hub.supabase.publishable_key' => 'pk']);
-        $row = [
+        $this->hold([[
             'unit_name' => 'armcom',
             'full_name' => 'Commander now',
             'faction_key' => 'arm',
-            'stats' => null,
             'build_options' => ['armsolar'],
-            'morph_targets' => [],
-            'game_unit_revision' => [['full_name' => 'Commander then', 'faction_key' => 'arm', 'build_options' => [], 'morph_targets' => [], 'stats' => null]],
-        ];
-        Http::fake(function (Request $request) use ($row) {
-            if (str_contains($request->url(), '/rest/v1/game?')) {
-                return Http::response([['start_units' => ['armcom']]]);
-            }
-            parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
-
-            return Http::response(($query['offset'] ?? '0') === '0' ? [$row] : []);
-        });
+            'game_unit_revision' => [['version' => '1.0', 'full_name' => 'Commander then', 'faction_key' => 'arm', 'build_options' => []]],
+        ]], ['armcom']);
 
         $tree = Tree::loadTree(Data::anon(), 'BA', '1.0');
 
         $this->assertSame('Commander then', $tree['factions'][0]['label']);
         $this->assertSame([], $tree['factions'][0]['units'][0]['builds']);
-        Http::assertSent(fn (Request $request) => str_contains(urldecode($request->url()), 'game_unit_revision.version=eq.1.0'));
     }
 }

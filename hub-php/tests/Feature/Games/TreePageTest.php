@@ -2,15 +2,17 @@
 
 namespace Tests\Feature\Games;
 
-use Illuminate\Http\Client\Request;
-use Illuminate\Support\Facades\Http;
+use App\Data\Values;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\Concerns\SeedsGameCatalogue;
 use Tests\TestCase;
 
-/** The build tree page, with PostgREST faked. */
+/** The build tree page, over the game catalogue in the database. */
 class TreePageTest extends TestCase
 {
-    /** @var list<string> */
-    private array $urls = [];
+    use RefreshDatabase;
+    use SeedsGameCatalogue;
 
     /**
      * A game with two sides. `cmd` is the start unit. It builds a factory and a
@@ -31,53 +33,25 @@ class TreePageTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config([
-            'cache.default' => 'array',
-            'hub.supabase.url' => 'https://sb.test',
-            'hub.supabase.publishable_key' => 'pk',
-            'app.url' => 'https://hub.test',
+        config(['app.url' => 'https://hub.test']);
+        $at = Values::stored('2026-02-01T00:00:00Z');
+        DB::table('game')->insert($this->gameRow(self::GAME, 'tg', ['display_name' => 'Test Game', 'start_units' => '["cmd","bcmd"]']));
+        DB::table('game_version')->insert([
+            ['id' => 1, 'game_id' => self::GAME, 'version' => 'v2', 'first_seen_at' => $at, 'last_seen_at' => $at, 'reported_in_full' => true],
         ]);
-        Http::preventStrayRequests();
-        Http::fake(function (Request $request) {
-            $this->urls[] = urldecode($request->url());
-            // Not parse_str, which turns the dots in `game.shortname` into underscores.
-            $query = [];
-            foreach (explode('&', (string) parse_url($request->url(), PHP_URL_QUERY)) as $pair) {
-                [$key, $value] = [...explode('=', urldecode($pair), 2), ''];
-                $query[$key] = $value;
-            }
-            $path = (string) parse_url($request->url(), PHP_URL_PATH);
-            $select = (string) ($query['select'] ?? '');
-            $paged = ($query['offset'] ?? '0') !== '0';
-            $known = ($query['shortname'] ?? 'eq.tg') === 'eq.tg';
-
-            return match (true) {
-                $path === '/rest/v1/game' && str_contains($select, 'display_name') => Http::response($known ? [[
-                    'shortname' => 'tg', 'display_name' => 'Test Game', 'description' => null, 'links' => [],
-                    'conquest_factions' => [], 'game_faction' => [['key' => 'a', 'name' => 'Alpha', 'logo_path' => null], ['key' => 'b', 'name' => 'Beta', 'logo_path' => null]],
-                    'game_version' => [['version' => 'v2', 'last_seen_at' => '2026-02-01']],
-                ]] : []),
-                $path === '/rest/v1/game_browse' && isset($query['shortname']) => Http::response($known ? [['faction_count' => 2, 'unit_count' => 6, 'item_count' => 0]] : []),
-                $path === '/rest/v1/game' && $select === 'start_units' => Http::response([['start_units' => ['cmd', 'bcmd']]]),
-                $path === '/rest/v1/game_faction' => Http::response([['key' => 'a', 'name' => 'Alpha'], ['key' => 'b', 'name' => 'Beta']]),
-                $path === '/rest/v1/game_unit' => Http::response($paged ? [] : self::unitRows(isset($query['game_unit_revision.version']))),
-                default => Http::response([]),
-            };
-        });
-    }
-
-    /** @return list<array<string, mixed>> */
-    private static function unitRows(bool $revision): array
-    {
-        return array_map(function (array $unit) use ($revision) {
-            $row = $unit + ['morph_targets' => [], 'removed_at' => null];
-            if ($revision) {
-                $row['game_unit_revision'] = [['version' => 'v1', 'full_name' => $unit['full_name'].' (v1)', 'faction_key' => $unit['faction_key'],
-                    'build_options' => $unit['build_options'], 'morph_targets' => [], 'stats' => $unit['stats']]];
-            }
-
-            return $row;
-        }, self::UNITS);
+        DB::table('game_faction')->insert([
+            ['id' => 1, 'game_id' => self::GAME, 'key' => 'a', 'name' => 'Alpha', 'logo_path' => null, 'logo_hash' => null],
+            ['id' => 2, 'game_id' => self::GAME, 'key' => 'b', 'name' => 'Beta', 'logo_path' => null, 'logo_hash' => null],
+        ]);
+        foreach (self::UNITS as $i => $unit) {
+            $stats = json_encode($unit['stats'] ?? new \stdClass);
+            DB::table('game_unit')->insert($this->unitRow($i + 1, self::GAME, $unit['unit_name'], [
+                'full_name' => $unit['full_name'], 'faction_key' => $unit['faction_key'], 'build_options' => json_encode($unit['build_options']), 'stats' => $stats,
+            ]));
+            DB::table('game_unit_revision')->insert($this->revisionRow($i + 1, $i + 1, 'v1', [
+                'full_name' => $unit['full_name'].' (v1)', 'faction_key' => $unit['faction_key'], 'build_options' => json_encode($unit['build_options']), 'stats' => $stats,
+            ]));
+        }
     }
 
     public function test_it_draws_the_first_faction_from_its_start_unit(): void
@@ -137,7 +111,6 @@ class TreePageTest extends TestCase
 
         $this->assertStringContainsString('Facts as of release v1.', $html);
         $this->assertStringContainsString('Commander (v1)', $html);
-        $this->assertNotEmpty(array_filter($this->urls, fn ($url) => str_contains($url, 'game_unit_revision.version=eq.v1')));
     }
 
     public function test_the_toggle_links_keep_the_release(): void

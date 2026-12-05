@@ -4,6 +4,8 @@ namespace Tests\Feature\Replays;
 
 use App\Domain\Replays\ReplayAnalyses;
 use App\Domain\Replays\TrackChecks;
+use Illuminate\Database\Connection;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -29,11 +31,6 @@ class ReplayListTest extends ModerationTestCase
     {
         parent::setUp();
         config([
-            'hub.games_store' => 'mariadb',
-            'hub.maps_store' => 'mariadb',
-            'hub.pictures_store' => 'mariadb',
-            'hub.mirrors_store' => 'mariadb',
-            'hub.items_store' => 'mariadb',
             'hub.mirrors.secret_key' => self::fixtureKeys()['hub_secret_key'],
             'hub.mirrors.next_secret_key' => '',
             'app.url' => 'https://hub.test',
@@ -234,8 +231,11 @@ class ReplayListTest extends ModerationTestCase
     {
         $this->listBar();
         $this->catalogueBar();
-        config(['hub.pictures_store' => 'supabase', 'hub.supabase.url' => 'https://sb.test', 'hub.supabase.publishable_key' => 'pk']);
-        Http::fake(['*' => Http::response('down', 500)]);
+        DB::beforeExecuting(function (string $sql, array $bindings, Connection $connection) {
+            if (str_contains($sql, 'faction_key') && str_contains($sql, 'asset')) {
+                throw new QueryException((string) $connection->getName(), $sql, $bindings, new \PDOException('gone'));
+            }
+        });
 
         $html = $this->get('/replays')->assertOk()->getContent();
         $this->assertStringNotContainsString('factions/byar', $html);

@@ -2,40 +2,22 @@
 
 namespace Tests\Unit\Assets;
 
+use App\Data\Tables;
 use App\Domain\Assets\Asset;
+use ReflectionMethod;
 use Tests\TestCase;
 
 /**
- * Ported from `lib/assets/asset.test.ts`. The migrations write the
- * vocabularies down as check constraints, and these prove the two copies
- * still agree. They read `supabase/migrations` in the repository root.
+ * Ported from `lib/assets/asset.test.ts`. The database's rules write the
+ * vocabularies down a second time, in {@see Tables}, and these prove the two
+ * copies still agree.
  */
 class AssetTest extends TestCase
 {
-    /** @return list<string> */
-    private function migrations(): array
+    /** The constraint an asset row breaks, or null. */
+    private function assetViolation(array $row): ?string
     {
-        $files = glob(base_path('../supabase/migrations/*.sql')) ?: [];
-        sort($files);
-
-        return array_map(fn ($f) => (string) file_get_contents($f), $files);
-    }
-
-    /** The last migration constraining `$column`, read for its literal list. @return list<string> */
-    private function listTheDatabaseAccepts(string $column): array
-    {
-        $pattern = '/\b'.$column.' in \(([^)]*)\)/';
-        $last = null;
-        foreach ($this->migrations() as $sql) {
-            if (preg_match($pattern, $sql, $m)) {
-                $last = $m[1];
-            }
-        }
-        preg_match_all("/'([^']+)'/", (string) $last, $values);
-        $list = $values[1];
-        sort($list);
-
-        return $list;
+        return (new ReflectionMethod(Tables::class, 'assetViolation'))->invoke(null, $row);
     }
 
     private function sorted(array $list): array
@@ -47,14 +29,23 @@ class AssetTest extends TestCase
 
     public function test_the_database_and_the_hub_agree_on_every_list(): void
     {
-        $this->assertNotSame([], $this->migrations(), 'supabase/migrations not found');
-        $this->assertSame($this->sorted(Asset::TIERS), $this->listTheDatabaseAccepts('tier'));
-        $this->assertSame($this->sorted(Asset::MODERATION_STATES), $this->listTheDatabaseAccepts('moderation'));
-        $this->assertSame($this->sorted(Asset::origins()), $this->listTheDatabaseAccepts('origin'));
-        $this->assertSame($this->sorted(Asset::APPROVAL_SOURCES), $this->listTheDatabaseAccepts('approval_source'));
-        $this->assertSame($this->sorted(Asset::REJECTION_KINDS), $this->listTheDatabaseAccepts('rejection_kind'));
-        $this->assertSame($this->sorted(Asset::EVENT_ACTIONS), $this->listTheDatabaseAccepts('action'));
-        $this->assertSame($this->sorted(Asset::mapVariants()), $this->listTheDatabaseAccepts('variant'));
+        $asset = Tables::ONE_OF['asset'];
+        $this->assertSame($this->sorted(Asset::TIERS), $this->sorted($asset['tier']));
+        $this->assertSame($this->sorted(Asset::MODERATION_STATES), $this->sorted($asset['moderation']));
+        $this->assertSame($this->sorted(Asset::origins()), $this->sorted($asset['origin']));
+        $this->assertSame($this->sorted(Asset::APPROVAL_SOURCES), $this->sorted($asset['approval_source']));
+        $this->assertSame($this->sorted(Asset::REJECTION_KINDS), $this->sorted($asset['rejection_kind']));
+        $this->assertSame($this->sorted(Asset::EVENT_ACTIONS), $this->sorted(Tables::ONE_OF['asset_event']['action']));
+    }
+
+    public function test_the_database_takes_exactly_the_map_variants_the_hub_knows(): void
+    {
+        $map = fn (string $variant) => ['map_name' => 'Delta', 'map_width' => 8, 'map_height' => 8, 'variant' => $variant]
+            + ($variant === 'overlay:height' ? ['world_height_min' => 0, 'world_height_max' => 1] : []);
+        foreach (Asset::mapVariants() as $variant) {
+            $this->assertNull($this->assetViolation($map($variant)), $variant);
+        }
+        $this->assertSame('asset_map_variant_check', $this->assetViolation($map('buildpic')));
     }
 
     public function test_a_moderator_may_only_choose_between_the_two_real_kinds(): void
@@ -63,17 +54,12 @@ class AssetTest extends TestCase
         $this->assertFalse(Asset::isModeratorRejectionKind('unrecorded'));
     }
 
-    public function test_the_unit_variant_rule_is_spelled_the_same_way_in_both_places(): void
+    public function test_the_unit_variant_rule_is_the_same_in_both_places(): void
     {
-        $last = null;
-        foreach ($this->migrations() as $sql) {
-            if (str_contains($sql, 'asset_unit_variant_check')) {
-                $last = $sql;
-            }
-        }
-        $this->assertNotNull($last);
-        $this->assertStringContainsString("variant = '".Asset::unitBuildpicVariant()."'", $last);
-        $this->assertStringContainsString("variant like '".Asset::unitRenderVariantPrefix()."%'", $last);
+        $unit = fn (string $variant) => ['game' => 'BA', 'unit_name' => 'armcom', 'variant' => $variant];
+        $this->assertNull($this->assetViolation($unit(Asset::unitBuildpicVariant())));
+        $this->assertNull($this->assetViolation($unit(Asset::unitRenderVariantPrefix().'top')));
+        $this->assertSame('asset_unit_variant_check', $this->assetViolation($unit('minimap')));
     }
 
     public function test_the_vocabulary_names_the_top_render(): void

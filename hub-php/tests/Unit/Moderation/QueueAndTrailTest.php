@@ -7,23 +7,19 @@ use App\Domain\Assets\Asset;
 use App\Domain\Moderation\ApprovedConflicts;
 use App\Domain\Moderation\Queue;
 use App\Domain\Moderation\Trail;
-use Illuminate\Http\Client\Request;
-use Illuminate\Support\Facades\Http;
-use Tests\TestCase;
+use Illuminate\Support\Facades\DB;
+use Tests\Concerns\SeedsModerationRows;
+use Tests\Feature\Moderation\ModerationTestCase;
 
 /**
  * Ported from `lib/assets/queue.test.ts`, `lib/assets/trail.test.ts` and
  * `lib/assets/approvedConflicts.test.ts`.
  */
-class QueueAndTrailTest extends TestCase
+class QueueAndTrailTest extends ModerationTestCase
 {
-    private const ID = '0f8fad5b-d9cb-469f-a165-70867728950e';
+    use SeedsModerationRows;
 
-    protected function setUp(): void
-    {
-        parent::setUp();
-        config(['hub.supabase.url' => 'https://sb.test', 'hub.supabase.publishable_key' => 'sb_publishable_test']);
-    }
+    private const ID = '0f8fad5b-d9cb-469f-a165-70867728950e';
 
     public function test_a_unit_caption_names_the_game_since_unit_names_repeat_across_games(): void
     {
@@ -129,49 +125,69 @@ class QueueAndTrailTest extends TestCase
         $this->assertNull(Trail::uploaderNameLine(self::event(['uploaderName' => ['displayName' => null, 'providerName' => null, 'accountClosed' => true]])));
     }
 
-    public function test_the_disagreement_list_asks_for_a_queue_page_and_captions_each_row(): void
+    /** An approved picture with `$count` different source bytes reported for it. */
+    private function disagreements(int $count): void
     {
-        Http::fake(['*' => Http::response([[
-            'conflict_id' => 7, 'asset_id' => '0f8fad5b-0000-4000-8000-0000000000a1', 'game' => 'bar', 'unit_name' => 'armsolar', 'map_name' => null,
-            'faction_key' => null, 'variant' => 'buildpic', 'source_archive' => 'bar_1.2.sdz', 'held_source_hash' => 'src-one',
-            'reported_source_hash' => 'src-other', 'reported_by' => '22222222-2222-2222-2222-222222222222',
-            'uploaded_by' => '11111111-1111-1111-1111-111111111111', 'at' => '2026-10-17T09:00:00Z', 'total' => 3,
-        ]])]);
-
-        $this->assertSame([
-            'conflicts' => [[
-                'conflictId' => 7, 'assetId' => '0f8fad5b-0000-4000-8000-0000000000a1', 'name' => 'armsolar', 'detail' => 'bar buildpic',
-                'sourceArchive' => 'bar_1.2.sdz', 'heldSourceHash' => 'src-one', 'reportedSourceHash' => 'src-other',
-                'reportedBy' => '22222222-2222-2222-2222-222222222222', 'uploadedBy' => '11111111-1111-1111-1111-111111111111', 'at' => '2026-10-17T09:00:00Z',
-            ]],
-            'total' => 3,
-            'error' => null,
-        ], ApprovedConflicts::fetch(Data::forToken('t')));
-        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/rpc/approved_source_conflicts') && $r->data() === ['p_limit' => Queue::PAGE_SIZE]);
+        $this->moderationAsset('0f8fad5b-0000-4000-8000-0000000000a1', ['moderation' => 'approved', 'uploaded_by' => '11111111-1111-1111-1111-111111111111']);
+        for ($i = 1; $i <= $count; $i++) {
+            DB::table('asset_source_conflict')->insert([
+                'id' => $i + 6, 'asset_id' => '0f8fad5b-0000-4000-8000-0000000000a1', 'source_archive' => 'bar_1.2.sdz', 'held_source_hash' => 'src-one',
+                'reported_source_hash' => 'src-other-'.$i, 'reported_by' => '22222222-2222-2222-2222-222222222222', 'at' => sprintf('2026-10-17 09:00:0%d.000000', $i),
+            ]);
+        }
     }
 
-    public function test_a_failed_disagreement_read_is_an_error_and_not_an_empty_list(): void
+    public function test_the_disagreement_list_asks_for_a_queue_page_and_captions_each_row(): void
     {
-        Http::fake(['*' => Http::response(['message' => 'the list is for moderators'], 403)]);
+        $this->grantCapability();
+        $this->disagreements(3);
 
-        $this->assertSame(['conflicts' => [], 'total' => 0, 'error' => 'the list is for moderators'], ApprovedConflicts::fetch(Data::forToken('t')));
+        $result = ApprovedConflicts::fetch(Data::forUser(self::MODERATOR, 'aal1'));
+
+        $this->assertSame(3, $result['total']);
+        $this->assertNull($result['error']);
+        $this->assertSame([7, 8, 9], array_column($result['conflicts'], 'conflictId'));
+        $this->assertSame([
+            'conflictId' => 7, 'assetId' => '0f8fad5b-0000-4000-8000-0000000000a1', 'name' => 'armsolar', 'detail' => 'bar buildpic',
+            'sourceArchive' => 'bar_1.2.sdz', 'heldSourceHash' => 'src-one', 'reportedSourceHash' => 'src-other-1',
+            'reportedBy' => '22222222-2222-2222-2222-222222222222', 'uploadedBy' => '11111111-1111-1111-1111-111111111111', 'at' => '2026-10-17T09:00:01+00:00',
+        ], $result['conflicts'][0]);
+    }
+
+    public function test_a_page_of_disagreements_is_cut_short_and_the_total_says_how_many_there_are(): void
+    {
+        $this->grantCapability();
+        $this->disagreements(3);
+
+        $result = ApprovedConflicts::fetch(Data::forUser(self::MODERATOR, 'aal1'), 2);
+
+        $this->assertSame([7, 8], array_column($result['conflicts'], 'conflictId'));
+        $this->assertSame(3, $result['total']);
+    }
+
+    public function test_a_refused_disagreement_read_is_an_error_and_not_an_empty_list(): void
+    {
+        $this->disagreements(1);
+
+        $this->assertSame(['conflicts' => [], 'total' => 0, 'error' => 'the list is for moderators'], ApprovedConflicts::fetch(Data::forUser(self::MODERATOR, 'aal1')));
     }
 
     public function test_an_empty_disagreement_list_has_a_total_of_nothing(): void
     {
-        Http::fake(['*' => Http::response([])]);
+        $this->grantCapability();
 
-        $this->assertSame(['conflicts' => [], 'total' => 0, 'error' => null], ApprovedConflicts::fetch(Data::forToken('t')));
+        $this->assertSame(['conflicts' => [], 'total' => 0, 'error' => null], ApprovedConflicts::fetch(Data::forUser(self::MODERATOR, 'aal1')));
     }
 
     public function test_acknowledging_reports_whether_anything_was_cleared(): void
     {
-        Http::fakeSequence()->push('true')->push('false')->push(['message' => 'nope'], 400);
-        $client = Data::forToken('t');
+        $this->grantCapability();
+        $this->disagreements(1);
+        $client = Data::forUser(self::MODERATOR, 'aal1');
 
         $this->assertTrue(ApprovedConflicts::acknowledge($client, 7));
-        $this->assertFalse(ApprovedConflicts::acknowledge($client, 7));
-        $this->assertFalse(ApprovedConflicts::acknowledge($client, 7));
+        $this->assertFalse(ApprovedConflicts::acknowledge($client, 7), 'already cleared');
+        $this->assertFalse(ApprovedConflicts::acknowledge(Data::forUser('33333333-3333-3333-3333-333333333333', 'aal1'), 7), 'somebody who does not moderate');
     }
 
     public function test_only_a_plain_positive_whole_number_is_an_entry_id(): void

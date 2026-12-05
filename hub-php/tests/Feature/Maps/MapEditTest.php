@@ -7,87 +7,72 @@ use App\Domain\Maps\MapEdits;
 use App\Domain\Moderation\OwnershipRequests;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\Client\Request;
-use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Tests\Concerns\SeedsMapRows;
 use Tests\TestCase;
 
 /**
  * A map's download sources: the edit page, the save, the map page's Download
  * section and edit link, asking to own a map or an author, and a moderator
- * deciding that. Supabase and the session are faked. `can_edit_map` answers
- * whatever `$canEdit` says, because the rule itself is proved in pgTAP.
+ * deciding that. Who may edit comes from the map's owner, the owner of one of
+ * its authors, or the moderator capability, as the database holds them.
  */
 class MapEditTest extends TestCase
 {
     use RefreshDatabase;
+    use SeedsMapRows;
 
     private const COMET = 'Comet Catcher Remake 1.8';
 
+    private const MAP_ID = 'aaaaaaaa-0000-4000-8000-000000000001';
+
     private const VISITOR = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 
-    /** @var array<string, mixed> Rows by table or function name. */
-    private array $answers = [];
-
-    private bool $canEdit = false;
-
-    private bool $moderator = false;
-
-    private bool $refuseOwnerInsert = false;
-
-    /** @var list<Request> */
-    private array $sent = [];
+    private const REQUESTER = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
 
     protected function setUp(): void
     {
         parent::setUp();
-        config(['hub.supabase.url' => 'https://sb.test', 'hub.supabase.publishable_key' => 'pk', 'hub.supabase.service_role_key' => 'service-key']);
         $this->withoutMiddleware(ValidateCsrfToken::class);
-        Http::preventStrayRequests();
-        Http::fake(function (Request $request) {
-            $this->sent[] = $request;
-            $name = preg_replace('#^/rest/v1/(rpc/)?#', '', (string) parse_url($request->url(), PHP_URL_PATH));
-            if ($this->refuseOwnerInsert && $request->method() === 'POST' && $name === 'author_owner') {
-                return Http::response(json_encode(['code' => '42501', 'message' => 'denied']), 403, ['Content-Type' => 'application/json']);
-            }
-            $value = match (true) {
-                $name === 'can_edit_map' => $this->canEdit,
-                $name === 'is_moderator' => $this->moderator,
-                $request->method() !== 'GET' && ! str_contains($request->url(), '/rpc/') => [],
-                default => $this->answers[$name] ?? [],
-            };
 
-            return Http::response(json_encode($value), $request->method() === 'POST' && ! str_contains($request->url(), '/rpc/') ? 201 : 200, ['Content-Type' => 'application/json', 'Content-Range' => '0-0/1']);
-        });
-
-        $this->answers['asset_licence'] = [['all_maps' => true, 'map_name' => null, 'redistribute_extracted' => 'allowed', 'redistribute_rendered' => 'allowed']];
-        $this->answers['map'] = [['id' => 'map-1', 'map_name' => self::COMET, 'archive_filename' => 'comet.sd7', 'owner_user_id' => null]];
-        $this->answers['map_facts'] = [['map_name' => self::COMET, 'facts' => [
-            'slug' => 'comet', 'display_name' => 'Comet Catcher Remake', 'description' => null,
-            'authors' => [['key' => 'beherith', 'name' => 'Beherith'], ['key' => 'jools', 'name' => 'Jools']],
-            'width_elmos' => 6144, 'height_elmos' => 10240, 'world_height_min' => 0, 'world_height_max' => 890,
-            'min_wind' => null, 'max_wind' => null, 'tidal_strength' => null, 'void_water' => null, 'water_coverage' => null,
-            'tags' => [], 'points' => ['start' => [], 'metal' => [], 'geo' => []], 'appearance' => [],
-            'downloads' => [
-                ['kind' => 'url', 'value' => 'https://maps.example.test/comet.sd7', 'filename' => 'comet.sd7'],
-                ['kind' => 'github', 'value' => 'beherith/comet'],
-            ],
-        ]]];
-        $this->answers['map_mirror_host'] = [['name' => 'hakora', 'url_template' => 'http://hakora.xyz/{filename}', 'enabled' => true]];
-        $this->answers['author_owner'] = [['key' => 'jools']];
-        $this->answers['map_download_source'] = [['id' => 7, 'kind' => 'url', 'value' => 'https://old.example.test/comet.sd7', 'asset' => null, 'filename' => 'comet.sd7']];
+        $this->seedMapLicence();
+        $this->seedMap(self::MAP_ID, self::COMET, 'comet', [
+            'display_name' => 'Comet Catcher Remake', 'archive_filename' => 'comet.sd7', 'height_elmos' => 10240,
+            'world_height_min' => 0, 'world_height_max' => 890,
+        ]);
+        $this->seedCredits(self::MAP_ID, [['Beherith', 'beherith'], ['Jools', 'jools']]);
+        $this->seedMapMirrorHost();
+        DB::table('map_download_source')->insert([
+            ['map_id' => self::MAP_ID, 'kind' => 'url', 'value' => 'https://maps.example.test/comet.sd7', 'filename' => 'comet.sd7', 'sort_order' => 0],
+            ['map_id' => self::MAP_ID, 'kind' => 'github', 'value' => 'beherith/comet', 'filename' => null, 'sort_order' => 1],
+        ]);
+        DB::table('author_owner')->insert(['key' => 'jools', 'user_id' => self::REQUESTER, 'created_at' => '2026-10-01 10:00:00.000000']);
     }
 
     private function signedIn(string $moderation = 'none'): static
     {
+        if ($moderation === 'granted') {
+            $this->hubToken(self::VISITOR);
+            DB::table('user_capability')->insert(['user_id' => self::VISITOR, 'capability' => 'can_moderate', 'granted_at' => '2026-10-01 10:00:00.000000']);
+        }
+
         return $this->signedInAs(self::VISITOR, 'aal2')->withSession([
             'nav' => ['id' => self::VISITOR, 'name' => 'Visitor', 'moderation' => $moderation],
         ]);
     }
 
-    /** @return list<Request> */
-    private function writes(): array
+    /** The visitor owns the map, so they may edit it. */
+    private function visitorOwnsTheMap(): void
     {
-        return array_values(array_filter($this->sent, fn (Request $r) => in_array($r->method(), ['POST', 'PATCH', 'DELETE'], true) && ! str_contains($r->url(), '/rpc/')));
+        DB::table('map')->where('id', self::MAP_ID)->update(['owner_user_id' => self::VISITOR]);
+    }
+
+    /** @return list<array{kind: string, value: string, filename: ?string}> */
+    private function sources(): array
+    {
+        return DB::table('map_download_source')->where('map_id', self::MAP_ID)->orderBy('sort_order')
+            ->get(['kind', 'value', 'filename'])->map(fn ($row) => (array) $row)->all();
     }
 
     private static function payload(array $rows): string
@@ -103,13 +88,11 @@ class MapEditTest extends TestCase
             ->assertSeeInOrder(['Download', '/map/comet/download/0', 'Download comet.sd7', '/map/comet/download/1', 'Look for it on hakora'], false)
             ->assertDontSee('Edit this map')
             ->assertDontSee('Did you make this map?');
-        // A signed out visitor costs no permission check.
-        Http::assertNotSent(fn (Request $r) => str_contains($r->url(), 'can_edit_map'));
     }
 
     public function test_a_map_with_no_sources_shows_no_download_section(): void
     {
-        $this->answers['map_facts'][0]['facts']['downloads'] = [];
+        DB::table('map_download_source')->delete();
         $this->get('/map/comet')->assertOk()->assertDontSee('<h2 class="text-xl font-semibold tracking-tight">Download</h2>', false)->assertSee('Look for it on hakora');
     }
 
@@ -126,7 +109,8 @@ class MapEditTest extends TestCase
 
     public function test_a_github_source_first_names_the_releases_in_the_header(): void
     {
-        $this->answers['map_facts'][0]['facts']['downloads'] = [['kind' => 'github', 'value' => 'owner/comet']];
+        DB::table('map_download_source')->delete();
+        DB::table('map_download_source')->insert(['map_id' => self::MAP_ID, 'kind' => 'github', 'value' => 'owner/comet', 'sort_order' => 0]);
         $html = $this->get('/map/comet')->assertOk()->getContent();
         $header = substr($html, strpos($html, '<h1'), strpos($html, '</header>', strpos($html, '<h1')) - strpos($html, '<h1'));
         $this->assertStringContainsString('Releases on GitHub', $header);
@@ -134,13 +118,13 @@ class MapEditTest extends TestCase
 
     public function test_a_map_with_no_sources_has_no_download_button_in_the_header(): void
     {
-        $this->answers['map_facts'][0]['facts']['downloads'] = [];
+        DB::table('map_download_source')->delete();
         $this->get('/map/comet')->assertOk()->assertDontSee('/map/comet/download/', false);
     }
 
     public function test_an_editor_sees_the_edit_link_and_no_ownership_ask(): void
     {
-        $this->canEdit = true;
+        $this->visitorOwnsTheMap();
         $this->signedIn()->get('/map/comet')->assertOk()
             ->assertSee('href="/map/comet/edit"', false)
             ->assertDontSee('Did you make this map?');
@@ -148,11 +132,16 @@ class MapEditTest extends TestCase
 
     public function test_a_moderator_can_edit_every_map_and_is_still_offered_ownership_of_their_own(): void
     {
-        $this->canEdit = true;
         $this->signedIn('granted')->get('/map/comet')->assertOk()
             ->assertSee('href="/map/comet/edit"', false)
             ->assertSee('Did you make this map?')
             ->assertSee('value="author:beherith"', false);
+    }
+
+    public function test_the_owner_of_a_credited_author_can_edit_the_map(): void
+    {
+        DB::table('author_owner')->where('key', 'jools')->update(['user_id' => self::VISITOR]);
+        $this->signedIn()->get('/map/comet')->assertOk()->assertSee('href="/map/comet/edit"', false);
     }
 
     public function test_a_signed_in_stranger_is_offered_the_map_and_each_unowned_author(): void
@@ -169,7 +158,7 @@ class MapEditTest extends TestCase
 
     public function test_an_owned_map_is_not_offered(): void
     {
-        $this->answers['map'][0]['owner_user_id'] = 'someone-else';
+        DB::table('map')->where('id', self::MAP_ID)->update(['owner_user_id' => self::REQUESTER]);
         $this->signedIn()->get('/map/comet')->assertOk()->assertDontSee('value="map"', false)->assertSee('value="author:beherith"', false);
     }
 
@@ -180,17 +169,16 @@ class MapEditTest extends TestCase
         $this->signedIn()->post('/map/comet/ownership', ['target' => 'author:beherith', 'note' => 'I made it'])
             ->assertRedirect('/map/comet')->assertSessionHas('mapOwnership', 'sent');
 
-        $writes = $this->writes();
-        $this->assertCount(1, $writes);
-        $this->assertStringContainsString('/rest/v1/map_ownership_request', $writes[0]->url());
-        $this->assertSame([['requested_by' => self::VISITOR, 'note' => 'I made it', 'author_key' => 'beherith']], $writes[0]->data());
+        $requests = DB::table('map_ownership_request')->get(['requested_by', 'note', 'author_key', 'map_id', 'state']);
+        $this->assertCount(1, $requests);
+        $this->assertSame([self::VISITOR, 'I made it', 'beherith', null, 'open'], array_values((array) $requests[0]));
     }
 
     public function test_a_target_the_page_did_not_offer_files_nothing(): void
     {
         $this->signedIn()->post('/map/comet/ownership', ['target' => 'author:jools'])->assertSessionHas('mapOwnership', 'notSent');
         $this->signedIn()->post('/map/comet/ownership', ['target' => 'author:somebody'])->assertSessionHas('mapOwnership', 'notSent');
-        $this->assertSame([], $this->writes());
+        $this->assertSame(0, DB::table('map_ownership_request')->count());
     }
 
     public function test_asking_signed_out_goes_to_sign_in(): void
@@ -212,25 +200,52 @@ class MapEditTest extends TestCase
 
     public function test_an_editor_gets_the_edit_page_with_the_current_sources(): void
     {
-        $this->canEdit = true;
+        $this->visitorOwnsTheMap();
         $this->signedIn()->get('/map/comet/edit')->assertOk()
             ->assertSee('Edit Comet Catcher Remake')
             ->assertSee('data-list-editor="map-downloads"', false)
-            ->assertSee('https:\/\/old.example.test\/comet.sd7', false)
+            ->assertSee('https:\/\/maps.example.test\/comet.sd7', false)
             ->assertSee('Save downloads')
             ->assertSee('Nobody has uploaded this map to the hub mirrors.')
             ->assertDontSee('data-empty=', false);
     }
 
+    /** @param array<string, mixed> $over */
+    private function upload(string $filename, string $version, string $state, string $createdAt, array $over = []): string
+    {
+        $id = (string) Str::uuid();
+        DB::table('archive')->insert($over + [
+            'id' => $id, 'sha256' => hash('sha256', $filename), 'filename' => $filename, 'filename_lower' => $filename,
+            'kind' => 'map', 'internal_name' => self::COMET, 'version' => $version, 'shortname' => null, 'author' => null,
+            'description' => null, 'size' => 43, 'uploader' => null, 'state' => $state, 'game_id' => null,
+            'upload_mirror_id' => null, 'reserved_until' => null, 'listed_at' => null,
+            'created_at' => $createdAt, 'updated_at' => $createdAt,
+        ]);
+
+        return $id;
+    }
+
+    private function mirror(string $id, string $name, bool $healthy): void
+    {
+        DB::table('mirror')->insert([
+            'id' => $id, 'name' => $name, 'base_url' => 'https://'.$id.'.test', 'public_key' => str_repeat('k', 43),
+            'enabled' => true, 'healthy' => $healthy, 'created_at' => '2026-11-01 10:00:00.000000',
+        ]);
+    }
+
     public function test_the_edit_page_shows_each_hub_mirror_upload(): void
     {
-        $this->canEdit = true;
-        $this->answers['map_mirror_status'] = [
-            ['filename' => 'comet_new.sd7', 'state' => 'listed', 'created_at' => '2026-11-12T10:00:00Z', 'listed_at' => '2026-11-12T10:05:00Z', 'removed_at' => null, 'removal_reason' => null, 'mine' => true,
-                'mirrors' => [['name' => 'One', 'linked' => true, 'last_seen_at' => '2026-11-17T10:00:00Z'], ['name' => 'Sick', 'linked' => false, 'last_seen_at' => '2026-11-17T10:00:00Z']]],
-            ['filename' => 'comet_sent.sd7', 'state' => 'uploading', 'created_at' => '2026-11-11T10:00:00Z', 'listed_at' => null, 'removed_at' => null, 'removal_reason' => null, 'mine' => false, 'mirrors' => []],
-            ['filename' => 'comet_old.sd7', 'state' => 'removed', 'created_at' => '2026-11-10T10:00:00Z', 'listed_at' => '2026-11-10T10:05:00Z', 'removed_at' => '2026-11-11T09:00:00Z', 'removal_reason' => 'withdrawn', 'mine' => false, 'mirrors' => []],
-        ];
+        $this->visitorOwnsTheMap();
+        $listed = $this->upload('comet_new.sd7', '1', 'listed', '2026-11-12 10:00:00.000000', ['uploader' => self::VISITOR, 'listed_at' => '2026-11-12 10:05:00.000000']);
+        $this->upload('comet_sent.sd7', '2', 'uploading', '2026-11-11 10:00:00.000000');
+        $this->upload('comet_old.sd7', '3', 'removed', '2026-11-10 10:00:00.000000', [
+            'listed_at' => '2026-11-10 10:05:00.000000', 'removed_at' => '2026-11-11 09:00:00.000000', 'removal_reason' => 'withdrawn',
+        ]);
+        $this->mirror('one', 'One', true);
+        $this->mirror('sick', 'Sick', false);
+        foreach (['one', 'sick'] as $mirror) {
+            DB::table('archive_mirror')->insert(['archive_id' => $listed, 'mirror_id' => $mirror, 'first_seen_at' => '2026-11-17 10:00:00.000000', 'last_seen_at' => '2026-11-17 10:00:00.000000']);
+        }
 
         $this->signedIn()->get('/map/comet/edit')->assertOk()
             // The sources come first, because they are what an owner comes to change.
@@ -239,14 +254,12 @@ class MapEditTest extends TestCase
                 'comet_old.sd7', 'Removed', 'Withdrawn by its uploader or the game&#039;s owner'], false)
             // The hand-added list says the mirror copy is the download rather than claiming there is none.
             ->assertSee('data-empty="No other sources. The hub mirror copy below is the download."', false);
-        Http::assertSent(fn (Request $r) => str_contains($r->url(), '/rpc/map_mirror_status') && $r['p_map_id'] === 'map-1');
     }
 
     public function test_an_unreadable_upload_list_says_so(): void
     {
-        $this->canEdit = true;
-        // The fake reads null as no answer, so a reply that is not a list stands in for a failed read.
-        $this->answers['map_mirror_status'] = ['message' => 'broken'];
+        $this->visitorOwnsTheMap();
+        $this->failQueriesOn('archive_mirror');
 
         $this->signedIn()->get('/map/comet/edit')->assertOk()
             ->assertSee('The hub mirror uploads could not be read.')
@@ -255,93 +268,97 @@ class MapEditTest extends TestCase
 
     // Saving.
 
-    public function test_saving_inserts_the_new_list_in_order_then_removes_the_old_rows(): void
+    public function test_saving_replaces_the_list_in_order(): void
     {
-        $this->canEdit = true;
+        $this->visitorOwnsTheMap();
+        $old = DB::table('map_download_source')->pluck('id')->all();
+
         $this->signedIn()->post('/map/comet/edit/downloads', ['_form' => 'downloads', 'downloads' => self::payload([
+            ['kind' => 'url', 'value' => 'https://other.example.test/comet.sd7', 'asset' => '', 'filename' => 'comet.sd7'],
             ['kind' => 'github', 'value' => 'beherith/comet', 'asset' => '', 'filename' => ''],
-            ['kind' => 'url', 'value' => 'https://maps.example.test/comet.sd7', 'asset' => '', 'filename' => 'comet.sd7'],
         ])])->assertSessionHas('toggle', ['form' => 'downloads', 'ok' => true, 'message' => 'Downloads saved.']);
 
-        $writes = $this->writes();
-        $this->assertCount(2, $writes);
-        $this->assertSame('POST', $writes[0]->method());
         $this->assertSame([
-            ['map_id' => 'map-1', 'kind' => 'github', 'value' => 'beherith/comet', 'asset' => null, 'filename' => null, 'sort_order' => 0],
-            ['map_id' => 'map-1', 'kind' => 'url', 'value' => 'https://maps.example.test/comet.sd7', 'asset' => null, 'filename' => 'comet.sd7', 'sort_order' => 1],
-        ], $writes[0]->data());
-        $this->assertSame('DELETE', $writes[1]->method());
-        $this->assertStringContainsString('id=in.(7)', urldecode($writes[1]->url()));
+            ['kind' => 'url', 'value' => 'https://other.example.test/comet.sd7', 'filename' => 'comet.sd7'],
+            ['kind' => 'github', 'value' => 'beherith/comet', 'filename' => null],
+        ], $this->sources());
+        // The old rows are gone, not edited.
+        $this->assertSame([], array_intersect($old, DB::table('map_download_source')->pluck('id')->all()));
     }
 
     public function test_a_rapid_source_is_refused_naming_the_row_and_nothing_is_written(): void
     {
-        $this->canEdit = true;
+        $this->visitorOwnsTheMap();
+        $before = $this->sources();
+
         $this->signedIn()->post('/map/comet/edit/downloads', ['_form' => 'downloads', 'downloads' => self::payload([
             ['kind' => 'url', 'value' => 'https://maps.example.test/comet.sd7', 'filename' => 'comet.sd7'],
             ['kind' => 'rapid', 'value' => 'comet:stable'],
         ])])->assertSessionHas('toggle', ['form' => 'downloads', 'ok' => false, 'message' => 'Source 2: Pick how the map is downloaded.']);
-        $this->assertSame([], $this->writes());
+
+        $this->assertSame($before, $this->sources());
     }
 
     public function test_somebody_who_cannot_edit_is_refused_and_nothing_is_written(): void
     {
+        $before = $this->sources();
+
         $this->signedIn()->post('/map/comet/edit/downloads', ['_form' => 'downloads', 'downloads' => '[]'])
             ->assertSessionHas('toggle', ['form' => 'downloads', 'ok' => false, 'message' => MapEdits::DOWNLOADS_MESSAGES['notAllowed']]);
-        $this->assertSame([], $this->writes());
+
+        $this->assertSame($before, $this->sources());
     }
 
     // Deciding.
 
+    private function openRequest(array $row): string
+    {
+        DB::table('map_ownership_request')->insert($row + [
+            'requested_by' => self::REQUESTER, 'requested_by_name' => 'Requester', 'state' => 'open', 'created_at' => '2026-10-01 10:00:00.000000',
+        ]);
+
+        return (string) DB::table('map_ownership_request')->max('id');
+    }
+
     public function test_approving_an_author_request_makes_the_requester_its_owner(): void
     {
-        $this->moderator = true;
-        $this->answers['map_ownership_request'] = [['map_id' => null, 'author_key' => 'beherith', 'state' => 'open', 'requested_by' => self::VISITOR, 'map' => null]];
+        $id = $this->openRequest(['author_key' => 'beherith']);
 
-        $this->signedIn('granted')->post('/moderation/ownership/decide', ['kind' => 'author', 'request_id' => '3', 'approve' => 'true'])->assertRedirect('/moderation/ownership');
+        $this->signedIn('granted')->post('/moderation/ownership/decide', ['kind' => 'author', 'request_id' => $id, 'approve' => 'true'])->assertRedirect('/moderation/ownership');
 
-        $writes = $this->writes();
-        $this->assertCount(3, $writes);
-        $this->assertSame('PATCH', $writes[0]->method());
-        $this->assertSame('approved', $writes[0]->data()['state']);
-        // Delete then insert, because the service role has no update grant for an upsert.
-        $this->assertSame('DELETE', $writes[1]->method());
-        $this->assertStringContainsString('/rest/v1/author_owner?key=eq.beherith', urldecode($writes[1]->url()));
-        $this->assertSame('POST', $writes[2]->method());
-        $this->assertStringContainsString('/rest/v1/author_owner', $writes[2]->url());
-        $this->assertSame([['key' => 'beherith', 'user_id' => self::VISITOR]], $writes[2]->data());
-        $this->assertSame([], array_filter($writes[2]->header('Prefer'), fn ($p) => str_contains($p, 'resolution')));
+        $request = DB::table('map_ownership_request')->where('id', $id)->first();
+        $this->assertSame(['approved', self::VISITOR], [$request->state, $request->decided_by]);
+        $this->assertSame([self::REQUESTER], DB::table('author_owner')->where('key', 'beherith')->pluck('user_id')->all());
     }
 
     public function test_the_moderator_is_told_when_approval_does_not_move_ownership(): void
     {
-        $this->moderator = true;
-        $this->answers['map_ownership_request'] = [['map_id' => null, 'author_key' => 'beherith', 'state' => 'open', 'requested_by' => self::VISITOR, 'map' => null]];
-        $this->refuseOwnerInsert = true;
+        $id = $this->openRequest(['author_key' => 'beherith']);
+        $this->failQueriesOn('author_owner');
 
-        $this->signedIn('granted')->post('/moderation/ownership/decide', ['kind' => 'author', 'request_id' => '3', 'approve' => 'true'])
+        $this->signedIn('granted')->post('/moderation/ownership/decide', ['kind' => 'author', 'request_id' => $id, 'approve' => 'true'])
             ->assertRedirect('/moderation/ownership')
             ->assertSessionHas('ownershipError', OwnershipRequests::NOT_MOVED);
     }
 
     public function test_approving_a_map_request_sets_the_map_owner(): void
     {
-        $this->moderator = true;
-        $this->answers['map_ownership_request'] = [['map_id' => 'map-1', 'author_key' => null, 'state' => 'open', 'requested_by' => self::VISITOR, 'map' => ['slug' => 'comet']]];
+        $id = $this->openRequest(['map_id' => self::MAP_ID]);
 
-        $this->signedIn('granted')->post('/moderation/ownership/decide', ['kind' => 'map', 'request_id' => '3', 'approve' => 'true']);
+        $this->signedIn('granted')->post('/moderation/ownership/decide', ['kind' => 'map', 'request_id' => $id, 'approve' => 'true']);
 
-        $writes = $this->writes();
-        $this->assertCount(2, $writes);
-        $this->assertStringContainsString('/rest/v1/map?', $writes[1]->url());
-        $this->assertSame(['owner_user_id' => self::VISITOR], $writes[1]->data());
+        $this->assertSame(self::REQUESTER, DB::table('map')->where('id', self::MAP_ID)->value('owner_user_id'));
+        $this->assertSame('approved', DB::table('map_ownership_request')->where('id', $id)->value('state'));
     }
 
     public function test_a_non_moderator_decides_nothing(): void
     {
-        $this->answers['map_ownership_request'] = [['map_id' => 'map-1', 'author_key' => null, 'state' => 'open', 'requested_by' => self::VISITOR, 'map' => ['slug' => 'comet']]];
-        $this->signedIn()->post('/moderation/ownership/decide', ['kind' => 'map', 'request_id' => '3', 'approve' => 'true']);
-        $this->assertSame([], $this->writes());
+        $id = $this->openRequest(['map_id' => self::MAP_ID]);
+
+        $this->signedIn()->post('/moderation/ownership/decide', ['kind' => 'map', 'request_id' => $id, 'approve' => 'true']);
+
+        $this->assertNull(DB::table('map')->where('id', self::MAP_ID)->value('owner_user_id'));
+        $this->assertSame('open', DB::table('map_ownership_request')->where('id', $id)->value('state'));
     }
 
     // Parsing.

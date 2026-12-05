@@ -8,16 +8,14 @@ use App\Data\ItemRules;
 use App\Data\Profiles;
 use App\Domain\Container\Container;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Tests\Feature\Moderation\ModerationTestCase;
 
 /**
- * Published items, reports, profiles and moderator capabilities read and
- * written in MariaDB once they have moved (#601): the gallery, `/i/{id}`,
- * `/export`, the items API, publishing, editing, reporting, featuring, the
- * moderator checks and the account directory, with Supabase asked only who a
- * token belongs to.
+ * Published items, reports, profiles and moderator capabilities in the
+ * database (#601): the gallery, `/i/{id}`, `/export`, the items API,
+ * publishing, editing, reporting, featuring, the moderator checks and the
+ * account directory.
  */
 class LocalItemsTest extends ModerationTestCase
 {
@@ -36,14 +34,7 @@ class LocalItemsTest extends ModerationTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config([
-            'hub.games_store' => 'mariadb',
-            'hub.maps_store' => 'mariadb',
-            'hub.pictures_store' => 'mariadb',
-            'hub.mirrors_store' => 'mariadb',
-            'hub.items_store' => 'mariadb',
-            'app.url' => 'https://hub.test',
-        ]);
+        config(['app.url' => 'https://hub.test']);
         DB::table('map')->insert([
             'id' => self::MAP, 'map_name' => 'Comet Catcher Remake', 'slug' => 'comet-catcher-remake', 'width_elmos' => 6144, 'height_elmos' => 6144,
             'world_height_min' => -10.0, 'world_height_max' => 300.0, 'appearance' => '{}', 'curated_tags' => '[]', 'source_hash' => 'h',
@@ -92,29 +83,8 @@ class LocalItemsTest extends ModerationTestCase
         return $this->signedInAs($userId, 'aal1', ['email' => 'x@example.test']);
     }
 
-    /** A faked Supabase that answers nothing, so any request to it shows in {@see dataRequests()}. */
-    private function auth(string $userId = self::OWNER, array $routes = []): void
+    public function test_the_gallery_the_api_the_container_and_the_export_read_the_database(): void
     {
-        $this->supabase($routes);
-    }
-
-    /** Every request that reached Supabase for something other than sign in. */
-    private function dataRequests(): array
-    {
-        return array_values(array_filter($this->sent, fn (Request $r) => ! str_contains($r->url(), '/auth/v1/')));
-    }
-
-    private static function jwt(array $claims): string
-    {
-        $part = fn (array $value) => rtrim(strtr(base64_encode(json_encode($value)), '+/', '-_'), '=');
-
-        return $part(['alg' => 'none']).'.'.$part($claims).'.sig';
-    }
-
-    public function test_the_gallery_the_api_the_container_and_the_export_read_mariadb(): void
-    {
-        $this->supabase();
-
         $this->get('/gallery')->assertOk()->assertSee('Lobster rush')->assertDontSee('Old plan');
         $this->getJson('/api/v1/items')->assertOk()->assertJsonPath('total', 1)->assertJsonPath('items.0.id', self::ITEM);
         $this->getJson('/api/v1/items/'.self::ITEM)->assertOk()->assertJsonPath('item.title', 'Lobster rush');
@@ -130,28 +100,21 @@ class LocalItemsTest extends ModerationTestCase
         $this->assertStringContainsString('"modOptionValues":{}', $export->getContent());
 
         $this->get('/item/'.self::ITEM)->assertOk()->assertSee('Lobster rush');
-        $this->assertSame([], $this->dataRequests());
     }
 
     public function test_the_author_on_a_card_and_an_item_page_links_to_their_profile(): void
     {
-        $this->supabase();
-
         $this->get('/gallery')->assertOk()->assertSee('href="/profile/'.self::OWNER.'"', false);
         $this->get('/item/'.self::ITEM)->assertOk()->assertSee('href="/profile/'.self::OWNER.'"', false);
     }
 
     public function test_an_item_page_says_what_the_item_is_under_its_title(): void
     {
-        $this->supabase();
-
         $this->get('/item/'.self::ITEM)->assertOk()->assertSee('Preset for Beyond All Reason, on Comet Catcher Remake');
     }
 
     public function test_the_author_is_told_their_edit_is_saved(): void
     {
-        $this->auth();
-
         $this->as(self::OWNER)->followingRedirects()
             ->post('/item/'.self::ITEM.'/edit', ['title' => 'Lobster rush 2', 'description' => 'New words', 'tags' => ''])
             ->assertOk()->assertSee('Your changes are saved.');
@@ -160,8 +123,6 @@ class LocalItemsTest extends ModerationTestCase
 
     public function test_saving_a_withdrawn_item_lands_on_its_withdrawn_page_with_the_saved_message(): void
     {
-        $this->auth();
-
         $this->as(self::OWNER)->post('/item/'.self::WITHDRAWN.'/edit', ['title' => 'Old plan 2', 'description' => '', 'tags' => ''])
             ->assertRedirect('/item/'.self::WITHDRAWN.'/withdrawn');
         $this->as(self::OWNER)->followingRedirects()
@@ -171,7 +132,6 @@ class LocalItemsTest extends ModerationTestCase
 
     public function test_search_tags_and_facets_filter_as_postgres_did(): void
     {
-        $this->supabase();
         $this->item('33333333-3333-4333-8333-333333333333', ['title' => 'Turtle', 'tags' => '["tech"]', 'game_key' => 'zk', 'map_name' => '']);
         $ids = fn ($query) => array_column($query->get(), 'id');
         $anon = Data::anon();
@@ -193,8 +153,6 @@ class LocalItemsTest extends ModerationTestCase
 
     public function test_publishing_from_coilbox_writes_the_item_with_the_authors_name(): void
     {
-        $this->auth();
-
         $response = $this->call('POST', '/api/v1/items', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$this->hubToken(self::OWNER), 'CONTENT_TYPE' => 'application/json'],
             json_encode(['code' => $this->presetCode(), 'title' => 'Fresh', 'tags' => ['Eco']]));
 
@@ -206,23 +164,18 @@ class LocalItemsTest extends ModerationTestCase
         $this->assertSame(['eco'], json_decode($row->tags, true));
         $this->assertNull($row->mode);
         $this->get('/i/'.$id)->assertOk()->assertJsonPath('payload.mapName', 'Comet Catcher Remake');
-        $this->assertSame([], $this->dataRequests());
     }
 
     public function test_publishing_from_the_website_writes_the_item(): void
     {
-        $this->auth();
-
         $this->as(self::OWNER)->post('/publish', ['code' => $this->presetCode(), 'title' => 'From the site'])
             ->assertRedirect('/publish')->assertSessionHas('publish.published.id');
 
         $this->assertSame('From the site', DB::table('item')->where('id', session('publish.published.id'))->value('title'));
-        $this->assertSame([], $this->dataRequests());
     }
 
     public function test_publishing_past_twenty_in_an_hour_is_refused(): void
     {
-        $this->auth();
         $now = now('UTC')->format('Y-m-d H:i:s.u');
         for ($i = 0; $i < ItemRules::PUBLISH_PER_HOUR; $i++) {
             $this->item(sprintf('44444444-4444-4444-8444-%012d', $i), ['created_at' => $now]);
@@ -237,13 +190,11 @@ class LocalItemsTest extends ModerationTestCase
 
     public function test_somebody_who_is_not_the_author_or_a_moderator_cannot_edit_withdraw_or_delete_an_item(): void
     {
-        $this->auth(self::STRANGER);
-
         $this->as(self::STRANGER)->post('/item/'.self::ITEM.'/edit', ['title' => 'Hacked', 'description' => 'x', 'tags' => ''])->assertRedirect();
         $this->as(self::STRANGER)->post('/item/'.self::ITEM.'/withdraw', ['withdrawn' => 'true'])->assertRedirect();
         $this->as(self::STRANGER)->get('/item/'.self::ITEM.'/edit')->assertNotFound();
 
-        $client = Data::forToken('access', self::STRANGER);
+        $client = Data::forUser(self::STRANGER, 'aal1');
         $this->assertSame([], $client->from('item')->update(['title' => 'Hacked'])->eq('id', self::ITEM)->select('id')->get());
         $this->assertSame([], $client->from('item')->delete()->eq('id', self::ITEM)->select('id')->get());
         // Nor may they read the author's withdrawn item.
@@ -263,8 +214,6 @@ class LocalItemsTest extends ModerationTestCase
 
     public function test_the_author_edits_withdraws_and_puts_back_their_item(): void
     {
-        $this->auth();
-
         $this->as(self::OWNER)->get('/item/'.self::WITHDRAWN.'/edit')->assertOk()->assertSee('Old plan');
         $this->as(self::OWNER)->post('/item/'.self::ITEM.'/edit', ['title' => 'Lobster rush 2', 'description' => 'New words', 'tags' => 'Eco, team'])
             ->assertRedirect('/item/'.self::ITEM);
@@ -280,13 +229,12 @@ class LocalItemsTest extends ModerationTestCase
 
         // A container cannot be changed after publishing.
         $this->expectException(DataException::class);
-        Data::forToken('access', self::OWNER)->from('item')->update(['container' => self::container()])->eq('id', self::ITEM)->execute();
+        Data::forUser(self::OWNER, 'aal1')->from('item')->update(['container' => self::container()])->eq('id', self::ITEM)->execute();
     }
 
     public function test_a_moderator_edits_withdraws_and_features_any_item(): void
     {
-        $this->auth(self::MODERATOR);
-        $moderator = Data::forToken('access', self::MODERATOR);
+        $moderator = Data::forUser(self::MODERATOR, 'aal1');
 
         $this->assertSame([['id' => self::WITHDRAWN]], $moderator->from('item')->select('id')->eq('id', self::WITHDRAWN)->get());
         $this->assertSame([['id' => self::ITEM]], $moderator->from('item')->update(['title' => 'Tidied'])->eq('id', self::ITEM)->select('id')->get());
@@ -302,13 +250,10 @@ class LocalItemsTest extends ModerationTestCase
         $this->assertFalse($moderator->rpc('set_item_featured', ['item_id' => self::WITHDRAWN, 'featured' => true]));
         $this->assertTrue($moderator->rpc('set_item_featured', ['item_id' => self::ITEM, 'featured' => false]));
         $this->assertNull(DB::table('item')->where('id', self::ITEM)->value('featured_at'));
-        $this->assertSame([], $this->dataRequests());
     }
 
     public function test_somebody_who_is_not_a_moderator_cannot_feature(): void
     {
-        $this->auth(self::STRANGER);
-
         $this->as(self::STRANGER)->post('/item/'.self::ITEM.'/feature', ['id' => self::ITEM, 'featured' => 'true'])
             ->assertSessionHas('featureState', ['ok' => false, 'message' => 'Only a moderator can feature a gallery item.']);
         $this->assertNull(DB::table('item')->where('id', self::ITEM)->value('featured_at'));
@@ -316,8 +261,6 @@ class LocalItemsTest extends ModerationTestCase
 
     public function test_reports_are_taken_from_anybody_once_and_handled_by_a_moderator(): void
     {
-        $this->auth(self::MODERATOR);
-
         $this->post('/item/'.self::ITEM.'/report', ['reason' => 'Spam'])->assertRedirect();
         $this->post('/item/'.self::ITEM.'/report', ['reason' => 'Spam again'])->assertRedirect();
         $this->assertSame(1, DB::table('report')->count());
@@ -330,7 +273,7 @@ class LocalItemsTest extends ModerationTestCase
         } catch (DataException $e) {
             $this->assertSame('42501', $e->errorCode);
         }
-        $this->assertSame([], Data::forToken('access', self::STRANGER)->from('report')->select('id')->get());
+        $this->assertSame([], Data::forUser(self::STRANGER, 'aal1')->from('report')->select('id')->get());
 
         $this->as(self::MODERATOR)->get('/moderation')->assertOk()->assertSee('Spam')->assertSee('Lobster rush')->assertSee('Crashes')->assertSee('Comet Catcher Remake');
         $report = DB::table('report')->whereNotNull('item_id')->value('id');
@@ -338,28 +281,25 @@ class LocalItemsTest extends ModerationTestCase
 
         $this->assertNotNull(DB::table('item')->where('id', self::ITEM)->value('deleted_at'));
         $this->assertSame(self::MODERATOR, DB::table('report')->where('id', $report)->value('handled_by'));
-        $this->assertSame([], $this->dataRequests());
     }
 
     public function test_capability_access_follows_the_session_and_its_second_factor(): void
     {
-        $this->supabase();
         $this->hubToken(self::MODERATOR);
         DB::table('auth_factor')->insert(['id' => 'f', 'user_id' => self::MODERATOR, 'friendly_name' => 'Phone', 'secret' => 'x', 'status' => 'verified', 'created_at' => '2026-10-01 10:00:00.000000', 'updated_at' => '2026-10-01 10:00:00.000000']);
 
-        $aal1 = Data::forToken('access', self::MODERATOR);
+        $aal1 = Data::forUser(self::MODERATOR, 'aal1');
         $this->assertSame('verify', $aal1->rpc('capability_access', ['capability' => 'can_moderate']));
         $this->assertFalse($aal1->rpc('is_moderator'));
         $this->assertFalse($aal1->rpc('has_capability', ['capability' => 'can_moderate']));
 
-        $aal2 = Data::forToken(self::jwt(['aal' => 'aal2', 'sub' => self::MODERATOR]), self::MODERATOR);
+        $aal2 = Data::forUser(self::MODERATOR, 'aal2');
         $this->assertSame('granted', $aal2->rpc('capability_access', ['capability' => 'can_moderate']));
         $this->assertTrue($aal2->rpc('is_moderator'));
         $this->assertSame('none', $aal2->rpc('capability_access', ['capability' => 'can_seed_unit_assets']));
 
-        $this->assertSame('none', Data::forToken('access', self::STRANGER)->rpc('capability_access', ['capability' => 'can_moderate']));
+        $this->assertSame('none', Data::forUser(self::STRANGER, 'aal1')->rpc('capability_access', ['capability' => 'can_moderate']));
         $this->assertFalse(Data::anon()->rpc('is_moderator'));
-        $this->assertSame([], $this->dataRequests());
     }
 
     public function test_the_account_directory_lists_accounts_with_names_and_capabilities(): void
@@ -368,9 +308,7 @@ class LocalItemsTest extends ModerationTestCase
             $this->hubToken($id);
             DB::table('auth_user')->where('id', $id)->update(['created_at' => $created]);
         }
-        $this->supabase();
-
-        $moderator = Data::forToken('access', self::MODERATOR);
+        $moderator = Data::forUser(self::MODERATOR, 'aal1');
         $rows = $moderator->rpc('moderator_accounts', ['p_search' => null, 'p_offset' => 0]);
         $this->assertSame([self::MODERATOR, self::OWNER, self::STRANGER], array_column($rows, 'id'));
         $this->assertSame(['id' => self::MODERATOR, 'display_name' => 'Moddy', 'created_at' => '2026-10-03T10:00:00+00:00', 'capabilities' => ['can_moderate']], $rows[0]);
@@ -381,7 +319,7 @@ class LocalItemsTest extends ModerationTestCase
         $this->as(self::MODERATOR)->get('/moderation/users')->assertOk()->assertSee('Moddy')->assertSee('Stranger');
 
         try {
-            Data::forToken('access', self::STRANGER)->rpc('moderator_accounts', ['p_search' => null, 'p_offset' => 0]);
+            Data::forUser(self::STRANGER, 'aal1')->rpc('moderator_accounts', ['p_search' => null, 'p_offset' => 0]);
             $this->fail('a stranger listed the accounts');
         } catch (DataException $e) {
             $this->assertSame('42501', $e->errorCode);
@@ -390,15 +328,13 @@ class LocalItemsTest extends ModerationTestCase
 
     public function test_display_names_are_renamed_once_in_any_case_and_read_by_anybody(): void
     {
-        $this->auth();
-
         $this->as(self::OWNER)->post('/account/rename', ['displayName' => 'STRANGER'])
             ->assertSessionHas('rename.error', 'That name is already in use, in any mix of capital and small letters. Choose another.');
         $this->as(self::OWNER)->post('/account/rename', ['displayName' => 'Owner the Second'])->assertSessionHas('rename.saved', 'Owner the Second');
         $this->assertSame('Owner the Second', DB::table('profile')->where('user_id', self::OWNER)->value('display_name'));
 
         // Nobody renames somebody else, and when an account was made is not public.
-        $this->assertSame([], Data::forToken('access', self::OWNER)->from('profile')->update(['display_name' => 'Taken'])->eq('user_id', self::STRANGER)->select('user_id')->get());
+        $this->assertSame([], Data::forUser(self::OWNER, 'aal1')->from('profile')->update(['display_name' => 'Taken'])->eq('user_id', self::STRANGER)->select('user_id')->get());
         $this->assertSame([['display_name' => 'Stranger']], Data::anon()->from('profile')->select('display_name')->eq('user_id', self::STRANGER)->get());
         $this->expectException(DataException::class);
         Data::anon()->from('profile')->select('created_at')->get();
@@ -414,16 +350,11 @@ class LocalItemsTest extends ModerationTestCase
         $other = 'ffffffff-0000-4000-8000-00000000000f';
         $this->assertSame('mail', Profiles::seed(['id' => $other, 'email' => 'mail@example.test', 'user_metadata' => ['name' => 'x']]));
         $this->assertSame('Coilbox user 12345678', Profiles::base('12345678-9abc-4000-8000-000000000000', [], 'a@example.test'));
-
-        config(['hub.items_store' => 'supabase']);
-        $this->assertNull(Profiles::seed(['id' => '99999999-0000-4000-8000-000000000009']));
-        $this->assertSame(0, DB::table('profile')->where('user_id', '99999999-0000-4000-8000-000000000009')->count());
     }
 
     public function test_a_bearer_request_gives_a_new_coilbox_account_its_profile(): void
     {
         $fresh = 'eeeeeeee-0000-4000-8000-00000000000e';
-        $this->supabase();
         $token = $this->hubToken($fresh, ['email' => 'pilot@example.test', 'user_metadata' => ['preferred_username' => 'Pilot']]);
 
         $this->call('GET', '/api/v1/profile', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$token])->assertOk()->assertJsonPath('display_name', 'Pilot');

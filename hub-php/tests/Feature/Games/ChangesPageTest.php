@@ -2,87 +2,60 @@
 
 namespace Tests\Feature\Games;
 
-use Illuminate\Http\Client\Request;
-use Illuminate\Support\Facades\Http;
+use App\Data\Values;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\Concerns\SeedsGameCatalogue;
 use Tests\TestCase;
 
-/** The release changes page, with PostgREST faked. */
+/** The release changes page, over the game catalogue in the database. */
 class ChangesPageTest extends TestCase
 {
-    /** @var list<string> the release names the fake game holds, newest first */
-    private array $releases = ['v3', 'v2', 'v1'];
+    use RefreshDatabase;
+    use SeedsGameCatalogue;
 
-    /** @var list<string> the releases the hub does not know were reported in full */
-    private array $partial = [];
-
-    /** @var list<array<string, mixed>> */
-    private array $revisions = [];
-
-    /** @var list<string> */
-    private array $urls = [];
+    /** Unit name => its id in `game_unit`. */
+    private const UNIT_IDS = ['old' => 1, 'same' => 2, 'moved' => 3, 'new' => 4, 'gun' => 5, 'gun2' => 6];
 
     protected function setUp(): void
     {
         parent::setUp();
-        config([
-            'cache.default' => 'array',
-            'hub.supabase.url' => 'https://sb.test',
-            'hub.supabase.publishable_key' => 'pk',
-            'app.url' => 'https://hub.test',
+        config(['app.url' => 'https://hub.test']);
+        $at = fn (string $time) => Values::stored($time);
+        DB::table('game')->insert($this->gameRow(self::GAME, 'tg', ['display_name' => 'Test Game']));
+        DB::table('game_version')->insert([
+            ['id' => 1, 'game_id' => self::GAME, 'version' => 'v1', 'first_seen_at' => $at('2026-01-01T00:00:00Z'), 'last_seen_at' => $at('2026-01-01T00:00:00Z'), 'reported_in_full' => true],
+            ['id' => 2, 'game_id' => self::GAME, 'version' => 'v2', 'first_seen_at' => $at('2026-01-02T00:00:00Z'), 'last_seen_at' => $at('2026-01-02T00:00:00Z'), 'reported_in_full' => true],
+            ['id' => 3, 'game_id' => self::GAME, 'version' => 'v3', 'first_seen_at' => $at('2026-01-03T00:00:00Z'), 'last_seen_at' => $at('2026-01-03T00:00:00Z'), 'reported_in_full' => true],
         ]);
-        $this->revisions = [
-            $this->revision('v1', 'old', 'Old unit', 'a', ['gun']),
-            $this->revision('v1', 'same', 'Same unit', 'a', []),
-            $this->revision('v1', 'moved', 'Moved unit', 'a', ['gun'], ['hp' => 100]),
-            $this->revision('v2', 'same', 'Same unit', 'a', []),
-            $this->revision('v2', 'moved', 'Moved unit', 'b', ['gun', 'gun2'], ['hp' => 150]),
-            $this->revision('v2', 'new', 'New unit', 'a', []),
-        ];
-        Http::preventStrayRequests();
-        Http::fake(function (Request $request) {
-            $this->urls[] = urldecode($request->url());
-            $query = [];
-            foreach (explode('&', (string) parse_url($request->url(), PHP_URL_QUERY)) as $pair) {
-                [$key, $value] = [...explode('=', urldecode($pair), 2), ''];
-                $query[$key] = $value;
-            }
-            $path = (string) parse_url($request->url(), PHP_URL_PATH);
-            $select = $query['select'] ?? '';
-            $known = ($query['shortname'] ?? $query['game.shortname'] ?? 'eq.tg') === 'eq.tg';
-            $paged = ($query['offset'] ?? '0') !== '0';
-
-            return match (true) {
-                $path === '/rest/v1/game' => Http::response($known ? [[
-                    'shortname' => 'tg', 'display_name' => 'Test Game', 'description' => null, 'links' => [], 'conquest_factions' => [],
-                    'game_faction' => [], 'game_version' => [],
-                ]] : []),
-                $path === '/rest/v1/game_browse' && isset($query['shortname']) => Http::response($known ? [['faction_count' => 2, 'unit_count' => 3, 'item_count' => 0]] : []),
-                $path === '/rest/v1/game_faction' => Http::response([['key' => 'a', 'name' => 'Alpha'], ['key' => 'b', 'name' => 'Beta']]),
-                $path === '/rest/v1/game_version' && str_contains($select, 'reported_in_full') => Http::response(array_map(
-                    fn (string $version) => ['version' => $version, 'reported_in_full' => ! in_array($version, $this->partial, true)],
-                    $this->releases,
-                )),
-                $path === '/rest/v1/game_version' => Http::response(array_map(
-                    fn (string $version) => ['version' => $version, 'last_seen_at' => '2026-01-01'],
-                    $this->releases,
-                )),
-                $path === '/rest/v1/game_unit_revision' => Http::response($paged ? [] : $this->revisions),
-                $path === '/rest/v1/game_unit' => Http::response($paged ? [] : [
-                    ['unit_name' => 'gun', 'full_name' => 'Gun'],
-                    ['unit_name' => 'gun2', 'full_name' => 'Big gun'],
-                ]),
-                default => Http::response([]),
-            };
-        });
+        DB::table('game_faction')->insert([
+            ['id' => 1, 'game_id' => self::GAME, 'key' => 'a', 'name' => 'Alpha', 'logo_path' => null, 'logo_hash' => null],
+            ['id' => 2, 'game_id' => self::GAME, 'key' => 'b', 'name' => 'Beta', 'logo_path' => null, 'logo_hash' => null],
+        ]);
+        DB::table('game_unit')->insert(array_map(
+            fn (string $name, int $id) => $this->unitRow($id, self::GAME, $name, ['full_name' => ['gun' => 'Gun', 'gun2' => 'Big gun'][$name] ?? null]),
+            array_keys(self::UNIT_IDS),
+            array_values(self::UNIT_IDS),
+        ));
+        $this->revision('v1', 'old', 'Old unit', 'a', ['gun']);
+        $this->revision('v1', 'same', 'Same unit', 'a', []);
+        $this->revision('v1', 'moved', 'Moved unit', 'a', ['gun'], ['hp' => 100]);
+        $this->revision('v2', 'same', 'Same unit', 'a', []);
+        $this->revision('v2', 'moved', 'Moved unit', 'b', ['gun', 'gun2'], ['hp' => 150]);
+        $this->revision('v2', 'new', 'New unit', 'a', []);
     }
 
-    /** @return array<string, mixed> */
-    private function revision(string $version, string $unit, string $name, string $faction, array $builds, array $stats = []): array
+    private function revision(string $version, string $unit, string $name, string $faction, array $builds, array $stats = []): void
     {
-        return [
-            'id' => count($this->revisions ?? []) + 1, 'version' => $version, 'full_name' => $name, 'faction_key' => $faction,
-            'build_options' => $builds, 'stats' => $stats, 'game_unit' => ['unit_name' => $unit, 'game' => ['shortname' => 'tg']],
-        ];
+        DB::table('game_unit_revision')->insert($this->revisionRow(DB::table('game_unit_revision')->count() + 1, self::UNIT_IDS[$unit], $version, [
+            'full_name' => $name, 'faction_key' => $faction, 'build_options' => json_encode($builds), 'stats' => json_encode($stats ?: new \stdClass),
+        ]));
+    }
+
+    /** @param array<string, mixed> $stats */
+    private function setStats(string $version, string $unit, array $stats): void
+    {
+        DB::table('game_unit_revision')->where('version', $version)->where('unit_id', self::UNIT_IDS[$unit])->update(['stats' => json_encode($stats)]);
     }
 
     public function test_the_newest_two_releases_are_compared_by_default(): void
@@ -123,8 +96,8 @@ class ChangesPageTest extends TestCase
     public function test_a_changed_weapons_list_draws_only_the_records_that_differ(): void
     {
         $beam = ['range' => 300, 'damage' => 75, 'projectile' => 'BeamLaser'];
-        $this->revisions[2]['stats'] = ['weapons' => [$beam, ['range' => 500, 'damage' => 20, 'projectile' => 'Cannon']]];
-        $this->revisions[4]['stats'] = ['weapons' => [$beam, ['range' => 550, 'damage' => 25, 'projectile' => 'Cannon']]];
+        $this->setStats('v1', 'moved', ['weapons' => [$beam, ['range' => 500, 'damage' => 20, 'projectile' => 'Cannon']]]);
+        $this->setStats('v2', 'moved', ['weapons' => [$beam, ['range' => 550, 'damage' => 25, 'projectile' => 'Cannon']]]);
 
         $html = $this->get('/games/tg/changes?from=v1&to=v2')->assertOk()->getContent();
 
@@ -139,8 +112,8 @@ class ChangesPageTest extends TestCase
     public function test_a_record_that_was_only_added_leaves_the_other_side_as_none_not_json(): void
     {
         $beam = ['range' => 300, 'damage' => 75, 'projectile' => 'BeamLaser'];
-        $this->revisions[2]['stats'] = ['weapons' => [$beam]];
-        $this->revisions[4]['stats'] = ['weapons' => [$beam, ['range' => 500, 'damage' => 20, 'projectile' => 'Cannon']]];
+        $this->setStats('v1', 'moved', ['weapons' => [$beam]]);
+        $this->setStats('v2', 'moved', ['weapons' => [$beam, ['range' => 500, 'damage' => 20, 'projectile' => 'Cannon']]]);
 
         $html = $this->get('/games/tg/changes?from=v1&to=v2')->assertOk()->getContent();
 
@@ -201,7 +174,7 @@ class ChangesPageTest extends TestCase
 
     public function test_a_release_not_reported_in_full_is_not_listed_as_added(): void
     {
-        $this->partial = ['v1'];
+        DB::table('game_version')->where('version', 'v1')->update(['reported_in_full' => false]);
 
         $html = $this->get('/games/tg/changes?from=v1&to=v2')->assertOk()->getContent();
 
@@ -212,7 +185,7 @@ class ChangesPageTest extends TestCase
 
     public function test_one_release_has_nothing_to_compare(): void
     {
-        $this->releases = ['v1'];
+        DB::table('game_version')->where('version', '<>', 'v1')->delete();
 
         $this->get('/games/tg/changes')->assertOk()
             ->assertSee('The hub holds one release of this game, v1, so there is nothing to compare it with yet.')
@@ -221,7 +194,7 @@ class ChangesPageTest extends TestCase
 
     public function test_no_releases_says_so(): void
     {
-        $this->releases = [];
+        DB::table('game_version')->delete();
 
         $this->get('/games/tg/changes')->assertOk()->assertSee('The hub holds no releases of this game yet.');
     }

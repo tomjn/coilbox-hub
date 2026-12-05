@@ -28,10 +28,6 @@ class EngineReportTest extends ModerationTestCase
     {
         parent::setUp();
         config([
-            'hub.games_store' => 'mariadb',
-            'hub.maps_store' => 'mariadb',
-            'hub.pictures_store' => 'mariadb',
-            'hub.mirrors_store' => 'mariadb',
             'hub.mirrors.secret_key' => self::fixtureKeys()['hub_secret_key'],
             'hub.mirrors.next_secret_key' => '',
             'hub.mirrors.reservation' => 86400,
@@ -77,7 +73,7 @@ class EngineReportTest extends ModerationTestCase
 
     public function test_a_report_with_engine_in_kinds_sets_takes_engines(): void
     {
-        $this->supabase(['HEAD mirror.test/' => Http::response('', 200)]);
+        Http::fake(['mirror.test/*' => Http::response('', 200)]);
 
         $this->report(['kinds' => ['map', 'engine']])->assertOk();
 
@@ -87,7 +83,7 @@ class EngineReportTest extends ModerationTestCase
     public function test_a_report_without_kinds_clears_takes_engines(): void
     {
         DB::table('mirror')->update(['takes_engines' => true]);
-        $this->supabase(['mirror.test/listing.json' => Http::response('{}', 200)]);
+        Http::fake(['mirror.test/listing.json' => Http::response('{}', 200)]);
 
         $this->report()->assertOk();
         $this->assertFalse((bool) DB::table('mirror')->value('takes_engines'));
@@ -103,7 +99,7 @@ class EngineReportTest extends ModerationTestCase
             'kind' => 'engine', 'internal_name' => 'recoil', 'version' => '2026.09.03', 'platform' => 'arm64-macos',
             'filename' => 'recoil_2026.09.03_arm64-macos.7z',
         ]);
-        $this->supabase(['HEAD mirror.test/engines/' => Http::response('', 200, ['Content-Length' => '43'])]);
+        Http::fake(['mirror.test/engines/*' => Http::response('', 200, ['Content-Length' => '43'])]);
 
         $this->report(['event' => 'upload', 'upload' => 'up-1', 'held' => [self::HELD], 'kinds' => ['engine']])->assertOk();
 
@@ -114,7 +110,7 @@ class EngineReportTest extends ModerationTestCase
     public function test_listing_a_map_still_awards_points(): void
     {
         $this->uploading();
-        $this->supabase(['HEAD mirror.test/maps/' => Http::response('', 200, ['Content-Length' => '43'])]);
+        Http::fake(['mirror.test/maps/*' => Http::response('', 200, ['Content-Length' => '43'])]);
 
         $this->report(['event' => 'upload', 'upload' => 'up-1', 'held' => [self::HELD]])->assertOk();
 

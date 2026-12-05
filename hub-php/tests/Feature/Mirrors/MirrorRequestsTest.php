@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Mirrors;
 
+use App\Data\Client;
 use App\Data\Data;
 use App\Domain\Mirrors\B64;
 use App\Domain\Mirrors\Identity;
@@ -10,6 +11,7 @@ use App\Domain\Mirrors\Signing;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Tests\Feature\Moderation\ModerationTestCase;
 
 /** Requests to add a mirror, from asking to approval. */
@@ -21,7 +23,12 @@ class MirrorRequestsTest extends ModerationTestCase
 
     public const URL = 'https://mirror.example.org';
 
+    /** The `Http::fake()` pattern that matches a mirror's `identity.php`. */
+    public const IDENTITY = '*identity.php*';
+
     private string $secret;
+
+    private int $identityStatus = 200;
 
     public string $key;
 
@@ -42,12 +49,12 @@ class MirrorRequestsTest extends ModerationTestCase
     {
         return function (Request $request) use ($secret, $id, $status) {
             if ($status !== 200) {
-                return self::reply(['error' => 'down'], $status);
+                return Http::response(['error' => 'down'], $status);
             }
             parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
             $challenge = B64::decode((string) $query['challenge']);
 
-            return self::reply([
+            return Http::response([
                 'mirror_id' => $id,
                 'base_url' => self::URL,
                 'public_key' => B64::encode(sodium_crypto_sign_publickey_from_secretkey($secret)),
@@ -56,12 +63,27 @@ class MirrorRequestsTest extends ModerationTestCase
         };
     }
 
-    private function fake(array $mirrors = [], int $identityStatus = 200, array $routes = []): void
+    /** A later fake does not replace an earlier one, so every fake reads the status set last. */
+    private function fake(int $identityStatus = 200): void
     {
-        $this->supabase($routes + [
-            'GET /rest/v1/mirror' => self::reply($mirrors),
-            'identity.php' => self::identityAnswer($this->secret, status: $identityStatus),
+        $this->identityStatus = $identityStatus;
+        Http::fake([self::IDENTITY => fn (Request $request) => self::identityAnswer($this->secret, status: $this->identityStatus)($request)]);
+    }
+
+    /** A mirror already on the hub. */
+    private function mirrorOnHub(string $id, string $publicKey): void
+    {
+        DB::table('mirror')->insert([
+            'id' => $id, 'name' => $id, 'base_url' => 'https://other.example.org', 'public_key' => $publicKey,
+            'enabled' => true, 'healthy' => false, 'created_at' => '2026-11-17 12:00:00.000000',
         ]);
+    }
+
+    private function moderator(): Client
+    {
+        $this->grantCapability();
+
+        return Data::forUser(self::MODERATOR, 'aal1');
     }
 
     private function submit(array $overrides = []): array
@@ -96,16 +118,18 @@ class MirrorRequestsTest extends ModerationTestCase
             $this->assertFalse($result['ok'], json_encode($overrides));
             $this->assertSame(array_key_first($overrides), $result['field'] ?? null, json_encode($overrides));
         }
-        $this->assertSame([], $this->sent);
+        Http::assertNothingSent();
         $this->assertSame(0, DB::table('mirror_request')->count());
     }
 
     public function test_an_id_or_key_already_on_the_hub_is_refused(): void
     {
-        $this->fake([['id' => 'my-mirror', 'public_key' => 'x']]);
+        $this->fake();
+        $this->mirrorOnHub('my-mirror', 'x');
         $this->assertSame('Another mirror already has that ID.', $this->submit()['message']);
 
-        $this->fake([['id' => 'other', 'public_key' => $this->key]]);
+        DB::table('mirror')->delete();
+        $this->mirrorOnHub('other', $this->key);
         $this->assertSame('A mirror with that public key is already on the hub.', $this->submit()['message']);
 
         $this->assertSame(0, DB::table('mirror_request')->count());
@@ -135,8 +159,7 @@ class MirrorRequestsTest extends ModerationTestCase
     {
         $this->fake();
         $this->submit();
-        $this->fake(routes: ['POST /rpc/moderation_add_mirror' => self::reply('added')]);
-        MirrorRequests::approve(Data::forToken('access'), self::MODERATOR, $this->key, self::identity());
+        MirrorRequests::approve($this->moderator(), self::MODERATOR, $this->key, self::identity());
 
         $result = $this->submit(['name' => 'Again']);
 
@@ -164,38 +187,43 @@ class MirrorRequestsTest extends ModerationTestCase
         $this->submit();
         $this->fake(identityStatus: 500);
 
-        $result = MirrorRequests::approve(Data::forToken('access'), self::MODERATOR, $this->key, self::identity());
+        $result = MirrorRequests::approve($this->moderator(), self::MODERATOR, $this->key, self::identity());
 
         $this->assertFalse($result['ok']);
         $this->assertSame(1, DB::table('mirror_request')->count());
-        $this->assertSame([], $this->sentWrites());
+        $this->assertSame('waiting', DB::table('mirror_request')->value('state'));
+        $this->assertSame(0, DB::table('mirror')->count());
     }
 
     public function test_approve_adds_the_mirror_and_keeps_the_request_as_approved(): void
     {
         $this->fake();
         $this->submit();
-        $this->fake(routes: ['POST /rpc/moderation_add_mirror' => self::reply('added')]);
+        $moderator = $this->moderator();
 
-        $result = MirrorRequests::approve(Data::forToken('access'), self::MODERATOR, $this->key, self::identity());
+        $result = MirrorRequests::approve($moderator, self::MODERATOR, $this->key, self::identity());
 
         $this->assertTrue($result['ok'], $result['message']);
         $row = DB::table('mirror_request')->first();
         $this->assertSame(['approved', self::MODERATOR, null], [$row->state, $row->decided_by, $row->rejection_reason]);
         $this->assertNotNull($row->decided_at);
         $this->assertSame([], MirrorRequests::pending());
-        $this->assertFalse(MirrorRequests::approve(Data::forToken('access'), self::MODERATOR, $this->key, self::identity())['ok']);
-        $add = collect($this->sent)->first(fn (Request $r) => str_contains($r->url(), 'moderation_add_mirror'));
-        $this->assertSame(['p_id' => 'my-mirror', 'p_name' => 'My Mirror', 'p_base_url' => self::URL, 'p_public_key' => $this->key], $add->data());
+        $this->assertFalse(MirrorRequests::approve($moderator, self::MODERATOR, $this->key, self::identity())['ok']);
+        $mirror = (array) DB::table('mirror')->first();
+        $this->assertSame(
+            ['my-mirror', 'My Mirror', self::URL, $this->key],
+            [$mirror['id'], $mirror['name'], $mirror['base_url'], $mirror['public_key']],
+        );
+        $this->assertSame(1, DB::table('mirror')->count());
     }
 
     public function test_approve_keeps_the_request_when_the_hub_refuses_the_mirror(): void
     {
         $this->fake();
         $this->submit();
-        $this->fake(routes: ['POST /rpc/moderation_add_mirror' => self::reply('id_taken')]);
+        $this->mirrorOnHub('my-mirror', 'x');
 
-        $result = MirrorRequests::approve(Data::forToken('access'), self::MODERATOR, $this->key, self::identity());
+        $result = MirrorRequests::approve($this->moderator(), self::MODERATOR, $this->key, self::identity());
 
         $this->assertSame(['ok' => false, 'message' => 'Another mirror already has that ID.'], $result);
         $this->assertSame('waiting', DB::table('mirror_request')->value('state'));
@@ -265,13 +293,12 @@ class MirrorRequestsTest extends ModerationTestCase
         $this->fake();
         $this->submit();
         MirrorRequests::reject(self::MODERATOR, $this->key, 'No.');
-        $this->fake(routes: ['POST /rpc/moderation_add_mirror' => self::reply('added')]);
 
-        $result = MirrorRequests::approve(Data::forToken('access'), self::MODERATOR, $this->key, self::identity());
+        $result = MirrorRequests::approve($this->moderator(), self::MODERATOR, $this->key, self::identity());
 
         $this->assertFalse($result['ok']);
         $this->assertSame('rejected', DB::table('mirror_request')->value('state'));
-        $this->assertFalse(collect($this->sent)->contains(fn (Request $r) => str_contains($r->url(), 'moderation_add_mirror')));
+        $this->assertSame(0, DB::table('mirror')->count());
     }
 
     public function test_check_mirror_reports_whether_the_key_is_proved(): void

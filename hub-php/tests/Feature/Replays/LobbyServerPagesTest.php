@@ -26,12 +26,9 @@ class LobbyServerPagesTest extends ModerationTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config([
-            'hub.games_store' => 'mariadb', 'hub.maps_store' => 'mariadb', 'hub.pictures_store' => 'mariadb',
-            'app.url' => 'https://hub.test',
-        ]);
+        config(['app.url' => 'https://hub.test']);
         Storage::fake('staged');
-        $this->supabase();
+        $this->grantCapability();
     }
 
     private function server(string $label, string $host, ?string $slug): int
@@ -135,10 +132,7 @@ class LobbyServerPagesTest extends ModerationTestCase
 
         $this->get('/servers')->assertOk()->assertDontSee('href="/servers/bar"', false)->assertSee('href="/servers/spring"', false);
         $this->get('/servers/bar')->assertOk()->assertSeeText('Beyond All Reason')->assertSee('noindex');
-        // The sitemap reads items too, which are in the faked Supabase here.
-        $this->supabase(['GET /rest/v1/' => self::reply([])]);
         $this->get('/sitemap.xml')->assertOk()->assertSee('/servers/spring</loc>', false)->assertDontSee('/servers/bar</loc>', false);
-        $this->supabase();
 
         $this->save($bar)->assertSessionHas('lobbyServersState.ok', true);
         $this->get('/servers')->assertSee('href="/servers/bar"', false);
@@ -454,7 +448,7 @@ class LobbyServerPagesTest extends ModerationTestCase
     public function test_a_stranger_cannot_see_or_change_a_server_s_fields(): void
     {
         $id = $this->server('BAR', self::BAR, 'bar');
-        $this->supabase(moderator: false);
+        DB::table('user_capability')->delete();
 
         $this->signedIn()->get('/moderation/lobby-servers/'.$id)->assertNotFound();
         $this->save($id)->assertSessionMissing('lobbyServersState');

@@ -21,9 +21,8 @@ class WidgetCardTest extends ModerationTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['hub.games_store' => 'mariadb', 'hub.items_store' => 'mariadb', 'app.url' => 'https://hub.test']);
+        config(['app.url' => 'https://hub.test']);
         Storage::fake('staged');
-        $this->supabase();
         DB::table('widget')->insert([
             'id' => self::WIDGET, 'source_url' => 'https://gist.github.com/someone/abc', 'source_key' => hash('sha256', 'abc'),
             'title' => 'Unit stats', 'description' => 'Shows unit stats', 'author' => 'Someone', 'state' => 'listed',

@@ -32,10 +32,6 @@ class ArchiveAndOwnerPointsTest extends ModerationTestCase
     {
         parent::setUp();
         config([
-            'hub.games_store' => 'mariadb',
-            'hub.maps_store' => 'mariadb',
-            'hub.pictures_store' => 'mariadb',
-            'hub.mirrors_store' => 'mariadb',
             'hub.mirrors.secret_key' => self::fixtureKeys()['hub_secret_key'],
             'hub.mirrors.next_secret_key' => '',
             'hub.mirrors.reservation' => 86400,
@@ -63,7 +59,7 @@ class ArchiveAndOwnerPointsTest extends ModerationTestCase
 
     private function report(): void
     {
-        $this->supabase(['HEAD mirror.test' => Http::response('', 200, ['Content-Length' => '43'])]);
+        Http::fake(['https://mirror.test/*' => Http::response('', 200, ['Content-Length' => '43'])]);
         $this->call('POST', '/api/v1/mirrors/report', [], [], [], ['CONTENT_TYPE' => 'application/json'], self::fixture('report-upload.json'))->assertOk();
     }
 
@@ -121,6 +117,7 @@ class ArchiveAndOwnerPointsTest extends ModerationTestCase
         $this->archive();
         $this->report();
         $this->assertSame(20, CommunityPoints::total(self::USER));
+        $this->grantCapability();
 
         $this->signedIn()->post('/moderation/archives/remove', ['archive_id' => self::ARCHIVE, 'reason' => 'broken']);
 
@@ -146,8 +143,7 @@ class ArchiveAndOwnerPointsTest extends ModerationTestCase
 
     private function decide(int $id, bool $approve): void
     {
-        // Only the moderator check goes to Supabase.
-        $this->supabase();
+        $this->grantCapability();
         $this->signedIn()->post('/moderation/ownership/decide', ['kind' => 'game', 'request_id' => (string) $id, 'approve' => $approve ? 'true' : 'false']);
     }
 

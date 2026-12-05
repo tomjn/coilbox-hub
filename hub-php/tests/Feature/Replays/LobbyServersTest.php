@@ -36,10 +36,6 @@ class LobbyServersTest extends ModerationTestCase
     {
         parent::setUp();
         config([
-            'hub.games_store' => 'mariadb',
-            'hub.maps_store' => 'mariadb',
-            'hub.pictures_store' => 'mariadb',
-            'hub.mirrors_store' => 'mariadb',
             'hub.mirrors.secret_key' => self::fixtureKeys()['hub_secret_key'],
             'hub.mirrors.next_secret_key' => '',
             'hub.mirrors.reservation' => 86400,
@@ -47,7 +43,7 @@ class LobbyServersTest extends ModerationTestCase
         ]);
         $this->replayMirror();
         Queue::fake();
-        $this->supabase();
+        $this->grantCapability();
     }
 
     private function bearer(string $token): string
@@ -354,7 +350,7 @@ class LobbyServersTest extends ModerationTestCase
 
     public function test_a_stranger_cannot_see_or_change_the_list(): void
     {
-        $this->supabase(moderator: false);
+        DB::table('user_capability')->delete();
 
         $this->signedIn()->get('/moderation/lobby-servers')->assertNotFound();
         $this->signedIn()->from('/elsewhere')->post('/moderation/lobby-servers', ['label' => 'Mine', 'host' => self::S4, 'port' => '8200'])

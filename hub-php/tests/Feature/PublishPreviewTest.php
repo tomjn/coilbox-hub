@@ -15,12 +15,6 @@ class PublishPreviewTest extends TestCase
 
     private const USER = 'user-1';
 
-    protected function setUp(): void
-    {
-        parent::setUp();
-        config(['hub.items_store' => 'mariadb']);
-    }
-
     private function signedIn(string $user = self::USER): static
     {
         return $this->signedInAs($user)->withSession([

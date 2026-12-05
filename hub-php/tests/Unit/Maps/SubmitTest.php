@@ -4,21 +4,18 @@ namespace Tests\Unit\Maps;
 
 use App\Data\Data;
 use App\Domain\Maps\Submit;
-use Illuminate\Http\Client\Request;
-use Illuminate\Support\Facades\Http;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\Concerns\SeedsMapRows;
 use Tests\TestCase;
 
 /** Ported from `lib/maps/submit.test.ts`. */
 class SubmitTest extends TestCase
 {
-    private const USER = '11111111-1111-1111-1111-111111111111';
+    use RefreshDatabase;
+    use SeedsMapRows;
 
-    protected function setUp(): void
-    {
-        parent::setUp();
-        config(['hub.supabase.url' => 'https://sb.test', 'hub.supabase.publishable_key' => 'sb_publishable_x', 'hub.supabase.service_role_key' => 'sb_secret_x']);
-        Http::preventStrayRequests();
-    }
+    private const USER = '11111111-1111-1111-1111-111111111111';
 
     private static function entry(string $mapName): array
     {
@@ -54,43 +51,31 @@ class SubmitTest extends TestCase
         $this->assertStringNotContainsString($submission['facts_digest'], json_encode($submission['entry']));
     }
 
-    public function test_a_batch_is_sent_in_a_settled_order(): void
+    public function test_a_batch_is_written_in_a_settled_order(): void
     {
-        Http::fake(['sb.test/rest/v1/rpc/submit_map_facts' => Http::response([])]);
+        DB::enableQueryLog();
 
         Submit::write(Data::admin(), self::submissions('Zed 1.0', 'Alpha 1.0', 'Middle 1.0'), self::USER);
 
-        Http::assertSent(function (Request $request) {
-            $this->assertSame(self::USER, $request['p_submitted_by']);
-            $this->assertSame(['Alpha 1.0', 'Middle 1.0', 'Zed 1.0'], array_map(fn ($one) => $one['entry']['map_name'], $request['p_maps']));
-            // An empty appearance goes to the function as an object, not a list.
-            $this->assertStringContainsString('"appearance":{}', $request->body());
-
-            return true;
-        });
+        $looked = array_values(array_map(
+            fn (array $query) => $query['bindings'][0],
+            array_filter(DB::getQueryLog(), fn (array $query) => str_starts_with($query['query'], 'select * from "map" where "map_name" = ')),
+        ));
+        $this->assertSame(['Alpha 1.0', 'Middle 1.0', 'Zed 1.0'], $looked);
+        // An empty appearance is stored as an object, not a list.
+        $this->assertSame('{}', DB::table('map')->where('map_name', 'Alpha 1.0')->value('appearance'));
+        $this->assertSame([self::USER], DB::table('map')->pluck('submitted_by')->unique()->values()->all());
     }
 
     public function test_the_outcomes_come_back_keyed_by_name(): void
     {
-        Http::fake(['sb.test/rest/v1/rpc/submit_map_facts' => Http::response([
-            ['map_name' => 'Alpha 1.0', 'outcome' => 'stored', 'said' => null],
-            ['map_name' => 'Zed 1.0', 'outcome' => 'conflict', 'said' => null],
-        ])]);
+        // Zed is held under other bytes, so what is sent for it is a conflict.
+        $this->seedMap('aaaaaaaa-0000-4000-8000-000000000001', 'Zed 1.0', 'zed-1-0', ['source_hash' => 'held']);
 
         $written = Submit::write(Data::admin(), self::submissions('Zed 1.0', 'Alpha 1.0'), self::USER);
 
         $this->assertTrue($written['ok']);
         $this->assertSame(['outcome' => 'stored', 'said' => null], $written['outcomes']['Alpha 1.0']);
         $this->assertSame(['outcome' => 'conflict', 'said' => null], $written['outcomes']['Zed 1.0']);
-    }
-
-    public function test_a_rate_limited_batch_is_told_apart_from_a_database_that_is_down(): void
-    {
-        Http::fake(['sb.test/rest/v1/rpc/submit_map_facts' => Http::sequence()
-            ->push(['code' => '53400', 'message' => 'rate limited'], 400)
-            ->push(['code' => '57P01', 'message' => 'down'], 503)]);
-
-        $this->assertSame(['ok' => false, 'rateLimited' => true], Submit::write(Data::admin(), self::submissions('Alpha 1.0'), self::USER));
-        $this->assertSame(['ok' => false, 'rateLimited' => false], Submit::write(Data::admin(), self::submissions('Alpha 1.0'), self::USER));
     }
 }

@@ -35,16 +35,11 @@ class PromotionApiTest extends ModerationTestCase
     {
         parent::setUp();
         config([
-            'hub.pictures_store' => 'mariadb',
-            'hub.games_store' => 'mariadb',
             'hub.promotion.token_hash' => hash('sha256', self::TOKEN),
             'hub.promotion.next_token_hash' => '',
         ]);
         Storage::fake('staged');
         CarbonImmutable::setTestNow('2026-11-19T12:00:00Z');
-        $this->supabase([
-            'POST /rest/v1/game' => self::reply([], 201),
-        ]);
     }
 
     protected function tearDown(): void
@@ -320,6 +315,5 @@ class PromotionApiTest extends ModerationTestCase
         $this->assertGreaterThan(0, $report['meters'][0]['used']);
         $this->assertGreaterThanOrEqual($report['meters'][0]['used'], $report['meters'][0]['allowance']);
         $this->assertStringContainsString('Staged pictures are 2.0 KiB', $report['meters'][0]['note']);
-        $this->assertNotContains('Supabase Storage', array_column($report['meters'], 'name'));
     }
 }

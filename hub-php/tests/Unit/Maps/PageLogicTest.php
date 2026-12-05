@@ -11,13 +11,17 @@ use App\Domain\Maps\Labels;
 use App\Domain\Maps\Listing;
 use App\Domain\Maps\MapPage;
 use App\Domain\Maps\Report;
-use Illuminate\Http\Client\Request;
-use Illuminate\Support\Facades\Http;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\Concerns\SeedsMapRows;
 use Tests\TestCase;
 
 /** Ported from `lib/maps/labels.test.ts`, `query.test.ts`, `mirrors.test.ts`, `preview.test.ts` and `page.test.ts`. */
 class PageLogicTest extends TestCase
 {
+    use RefreshDatabase;
+    use SeedsMapRows;
+
     private const COMET = 'Comet Catcher Remake 1.8';
 
     public function test_labels(): void
@@ -146,45 +150,50 @@ class PageLogicTest extends TestCase
         $this->assertSame(['tag' => ['tidal']], Listing::withTag($filters, 'tidal'));
     }
 
-    /** What each filter and sort asks PostgREST for, read off the request the query sends. */
-    public function test_filters_and_orders_become_one_query(): void
+    /** @return list<string> the names of the maps the filters keep, in the order the sort gives */
+    private function browse(array $params): array
     {
-        config(['hub.supabase.url' => 'https://sb.test', 'hub.supabase.publishable_key' => 'sb_publishable_x']);
-        $sent = [];
-        Http::fake(function (Request $request) use (&$sent) {
-            $sent[] = urldecode((string) parse_url($request->url(), PHP_URL_QUERY));
+        $filters = Listing::parseFilters($params);
+        $query = Listing::applyFilters(Data::anon()->from('map_browse')->select('map_name', 'exact'), $filters, null);
 
-            return Http::response([]);
-        });
+        return array_column(Listing::applyOrder($query, $filters['sort'])->get(), 'map_name');
+    }
 
-        $filters = Listing::parseFilters(['q' => 'comet "remake"', 'tag' => 'Water Map', 'size' => 'small', 'players' => '8', 'sort' => 'size']);
-        Listing::applyOrder(Listing::applyFilters(Data::anon()->from('map_browse')->select('slug'), $filters, 'beherith'), $filters['sort'])->get();
-        $this->assertSame('select=slug&tags=cs.{"water map"}&tags=cs.{small}&author_keys=cs.{beherith}&start_positions=gte.8&search=wfts.comet "remake"&order=longer_edge_elmos.desc,map_name.asc', $sent[0]);
+    public function test_filters_and_orders_narrow_and_order_the_listing(): void
+    {
+        $this->seedMap('aaaaaaaa-0000-4000-8000-000000000001', 'Alpha 1.0', 'alpha', ['description' => 'Rocky islands', 'water_coverage' => 0.5]);
+        $this->seedMap('aaaaaaaa-0000-4000-8000-000000000002', 'Bravo 1.0', 'bravo', ['width_elmos' => 20000, 'featured_at' => '2026-11-01 10:00:00.000000']);
+        $this->seedMap('aaaaaaaa-0000-4000-8000-000000000003', 'Charlie 1.0', 'charlie', ['curated_tags' => '["classic"]']);
+        $this->seedStarts('aaaaaaaa-0000-4000-8000-000000000001', 2);
+        $this->seedStarts('aaaaaaaa-0000-4000-8000-000000000002', 8);
+        $this->seedStarts('aaaaaaaa-0000-4000-8000-000000000003', 4);
+        $this->seedMapArchive('Charlie 1.0', []);
 
-        Listing::applyOrder(Data::anon()->from('map_browse')->select('slug'), 'name')->get();
-        $this->assertSame('select=slug&order=map_name.asc', $sent[1]);
-
-        $uploaded = Listing::parseFilters(['featured' => '1', 'play' => ['1v1', 'team'], 'sort' => 'uploaded']);
-        Listing::applyOrder(Listing::applyFilters(Data::anon()->from('map_browse')->select('slug'), $uploaded, null), $uploaded['sort'])->get();
-        $this->assertSame('select=slug&featured_at=not.is.null&play_types=ov.{1v1,team}&uploaded_at=not.is.null&order=uploaded_at.desc,map_name.asc', $sent[2]);
+        $this->assertSame(['Bravo 1.0', 'Alpha 1.0', 'Charlie 1.0'], $this->browse(['sort' => 'size']));
+        $this->assertSame(['Bravo 1.0', 'Charlie 1.0', 'Alpha 1.0'], $this->browse(['sort' => 'players']));
+        $this->assertSame(['Alpha 1.0', 'Bravo 1.0', 'Charlie 1.0'], $this->browse(['sort' => 'name']));
+        $this->assertSame(['Alpha 1.0'], $this->browse(['q' => 'islands', 'sort' => 'name']));
+        $this->assertSame(['Alpha 1.0'], $this->browse(['tag' => 'Water Map', 'size' => 'small', 'sort' => 'name']));
+        $this->assertSame(['Bravo 1.0', 'Charlie 1.0'], $this->browse(['players' => '4', 'sort' => 'name']));
+        $this->assertSame(['Bravo 1.0'], $this->browse(['featured' => '1', 'sort' => 'name']));
+        $this->assertSame(['Charlie 1.0'], $this->browse(['sort' => 'uploaded']));
+        $this->assertSame(['Alpha 1.0'], $this->browse(['play' => ['1v1'], 'sort' => 'name']));
+        $this->assertSame(['Bravo 1.0', 'Charlie 1.0'], $this->browse(['play' => ['team'], 'sort' => 'name']));
+        // Ticking both play types widens the list.
+        $this->assertSame(['Alpha 1.0', 'Bravo 1.0', 'Charlie 1.0'], $this->browse(['play' => ['1v1', 'team'], 'sort' => 'name']));
+        $this->assertSame(['Bravo 1.0'], $this->browse(['tag' => 'large', 'sort' => 'name']));
     }
 
     public function test_an_author_key_is_folded_here_then_follows_a_merge(): void
     {
-        config(['hub.supabase.url' => 'https://sb.test', 'hub.supabase.publishable_key' => 'sb_publishable_x']);
-        Http::fake(['sb.test/rest/v1/author_alias*' => Http::response([['to_key' => 'beherith-merged']])]);
+        DB::table('author_alias')->insert(['from_key' => 'beherith', 'to_key' => 'beherith-merged', 'set_at' => '2026-10-01 10:00:00.000000']);
 
         $this->assertNull(Listing::resolveAuthorKey(Data::anon(), null));
         $this->assertSame('beherith-merged', Listing::resolveAuthorKey(Data::anon(), '[BAR]Beherith'));
-        Http::assertSent(fn (Request $request) => str_contains($request->url(), '/author_alias?select=to_key&from_key=eq.beherith'));
-        Http::assertNotSent(fn (Request $request) => str_contains($request->url(), '/rpc/'));
     }
 
     public function test_an_author_without_a_merge_keeps_the_folded_key(): void
     {
-        config(['hub.supabase.url' => 'https://sb.test', 'hub.supabase.publishable_key' => 'sb_publishable_x']);
-        Http::fake(['sb.test/rest/v1/author_alias*' => Http::response([])]);
-
         $this->assertSame('beherith', Listing::resolveAuthorKey(Data::anon(), ' (BAR) Beherith! '));
         $this->assertSame('', Listing::resolveAuthorKey(Data::anon(), '[BAR]'));
     }
@@ -275,18 +284,20 @@ class PageLogicTest extends TestCase
 
     public function test_a_report_is_checked_then_filed(): void
     {
-        config(['hub.supabase.url' => 'https://sb.test', 'hub.supabase.publishable_key' => 'sb_publishable_x']);
-        Http::fake(['sb.test/rest/v1/report*' => Http::sequence()->push(null, 201)->push(['message' => 'down'], 503)]);
+        $id = 'aaaaaaaa-0000-4000-8000-000000000001';
+        $this->seedMap($id, self::COMET, 'comet');
         $anon = Data::anon();
 
         $this->assertSame(['ok' => false, 'message' => Report::MESSAGES['notSent']], Report::file($anon, null, '', 'other', 'x'));
-        $this->assertSame(['ok' => false, 'message' => Report::MESSAGES['noKind']], Report::file($anon, null, 'm', 'boring', 'x'));
-        $this->assertSame(['ok' => false, 'message' => Report::MESSAGES['noReason']], Report::file($anon, null, 'm', 'other', '   '));
-        Http::assertNothingSent();
+        $this->assertSame(['ok' => false, 'message' => Report::MESSAGES['noKind']], Report::file($anon, null, $id, 'boring', 'x'));
+        $this->assertSame(['ok' => false, 'message' => Report::MESSAGES['noReason']], Report::file($anon, null, $id, 'other', '   '));
+        $this->assertSame(0, DB::table('report')->count());
 
-        $this->assertSame(['ok' => true, 'message' => 'Reported. Thank you.'], Report::file($anon, 'user-1', 'm', 'wrong_map', ' '.str_repeat('a', 1200).' '));
-        Http::assertSent(fn (Request $request) => $request['map_id'] === 'm' && $request['kind'] === 'wrong_map' && strlen($request['reason']) === 1000 && $request['reporter_id'] === 'user-1');
-        $this->assertSame(['ok' => false, 'message' => Report::MESSAGES['notSaved']], Report::file($anon, null, 'm', 'other', 'x'));
+        $this->assertSame(['ok' => true, 'message' => 'Reported. Thank you.'], Report::file($anon, 'user-1', $id, 'wrong_map', ' '.str_repeat('a', 1200).' '));
+        $report = DB::table('report')->first();
+        $this->assertSame([$id, 'wrong_map', 1000, 'user-1'], [$report->map_id, $report->kind, strlen($report->reason), $report->reporter_id]);
+
+        $this->assertSame(['ok' => false, 'message' => Report::MESSAGES['notSaved']], $this->withBrokenDatabase(fn () => Report::file($anon, null, $id, 'other', 'x')));
     }
 
     public function test_listing_cache_keys_change_with_the_columns_read(): void

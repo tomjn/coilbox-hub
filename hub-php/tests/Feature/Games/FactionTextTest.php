@@ -7,7 +7,6 @@ use App\Domain\Games\GameEdits;
 use App\Domain\Games\GameFacts;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
 use Tests\Concerns\SeedsGameCatalogue;
 use Tests\TestCase;
 
@@ -23,15 +22,12 @@ class FactionTextTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->useLocalCatalogue();
         $this->seedCatalogue();
-        $this->fakeSupabaseRemainder();
-        Http::fake(['https://sb.test/*' => Http::response([])]);
     }
 
     private function edit(string $userId, string $key, string $tagline, string $description): array
     {
-        return GameEdits::editFactionText(Data::forToken('token', $userId), $userId, 'BA', $key, $tagline, $description);
+        return GameEdits::editFactionText(Data::forUser($userId, 'aal1'), $userId, 'BA', $key, $tagline, $description);
     }
 
     private function arm(): object

@@ -12,9 +12,8 @@ use Tests\Concerns\SeedsGameCatalogue;
 use Tests\TestCase;
 
 /**
- * `POST /api/v1/games/facts` and the download offers with the catalogue in
- * MariaDB: `submit_game_facts`, `offer_game_download_sources` and
- * `decide_game_download_offer` done in PHP (#597).
+ * `POST /api/v1/games/facts` and the download offers: `submit_game_facts`,
+ * `offer_game_download_sources` and `decide_game_download_offer` done in PHP.
  */
 class LocalGameFactsTest extends TestCase
 {
@@ -24,9 +23,7 @@ class LocalGameFactsTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->useLocalCatalogue();
         $this->seedCatalogue();
-        $this->fakeSupabaseRemainder();
     }
 
     private function submit(array $body): TestResponse
@@ -47,7 +44,7 @@ class LocalGameFactsTest extends TestCase
         ]);
 
         // Answers are matched to the request by kind and name, so a side named
-        // twice reads the second answer both times, as it did with Supabase.
+        // twice reads the second answer both times.
         $refusedTwice = ['kind' => 'faction', 'name' => 'good', 'outcome' => 'refused', 'said' => 'duplicate key value violates unique constraint "game_faction_identity_idx"'];
         $response->assertOk()->assertJsonPath('results', [
             $refusedTwice,
@@ -126,10 +123,10 @@ class LocalGameFactsTest extends TestCase
         $this->assertCount(1, $offers);
         $this->assertSame('ba:test', $offers[0]->value);
 
-        $this->assertTrue(Data::forToken('token', self::OWNER)->rpc('decide_game_download_offer', ['p_offer_id' => $offers[0]->id, 'p_accept' => true]));
+        $this->assertTrue(Data::forUser(self::OWNER, 'aal1')->rpc('decide_game_download_offer', ['p_offer_id' => $offers[0]->id, 'p_accept' => true]));
         $this->assertSame(['ba:stable', 'ba:test'], DB::table('game_download_source')->orderBy('sort_order')->pluck('value')->all());
         $this->assertSame('accepted', DB::table('game_download_offer')->value('state'));
-        $this->assertFalse(Data::forToken('token', self::OWNER)->rpc('decide_game_download_offer', ['p_offer_id' => $offers[0]->id, 'p_accept' => true]));
+        $this->assertFalse(Data::forUser(self::OWNER, 'aal1')->rpc('decide_game_download_offer', ['p_offer_id' => $offers[0]->id, 'p_accept' => true]));
     }
 
     public function test_a_stranger_cannot_decide_an_offer_and_anon_cannot_submit(): void
@@ -137,7 +134,7 @@ class LocalGameFactsTest extends TestCase
         DB::table('game_download_offer')->insert(['id' => 7, 'game_id' => self::GAME, 'kind' => 'rapid', 'value' => 'x:y', 'offered_by' => self::OWNER, 'state' => 'held', 'created_at' => '2026-11-01 00:00:00.000000']);
 
         try {
-            Data::forToken('token', self::STRANGER)->rpc('decide_game_download_offer', ['p_offer_id' => 7, 'p_accept' => true]);
+            Data::forUser(self::STRANGER, 'aal1')->rpc('decide_game_download_offer', ['p_offer_id' => 7, 'p_accept' => true]);
             $this->fail('Expected a refusal');
         } catch (DataException $e) {
             $this->assertSame('42501', $e->errorCode);

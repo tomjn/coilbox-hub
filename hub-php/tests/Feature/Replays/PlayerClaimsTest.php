@@ -39,8 +39,7 @@ class PlayerClaimsTest extends ModerationTestCase
     {
         parent::setUp();
         config([
-            'hub.games_store' => 'mariadb', 'hub.maps_store' => 'mariadb', 'hub.pictures_store' => 'mariadb',
-            'hub.mirrors_store' => 'mariadb', 'hub.items_store' => 'mariadb', 'app.url' => 'https://hub.test',
+            'app.url' => 'https://hub.test',
             'hub.mirrors.secret_key' => self::fixtureKeys()['hub_secret_key'], 'hub.mirrors.next_secret_key' => '',
         ]);
         $this->replayMirror();
@@ -58,7 +57,6 @@ class PlayerClaimsTest extends ModerationTestCase
             DB::table('profile')->insert(['user_id' => $id, 'display_name' => $name, 'created_at' => '2026-10-01 10:00:00.000000', 'updated_at' => '2026-10-01 10:00:00.000000']);
         }
         DB::table('user_capability')->insert(['user_id' => self::MODERATOR, 'capability' => 'can_moderate', 'granted_at' => '2026-10-01 10:00:00.000000']);
-        $this->supabase();
     }
 
     /** Lists a match of Alice (4001) on team 0 against Bob (4002) on team 1. */
@@ -400,11 +398,10 @@ class PlayerClaimsTest extends ModerationTestCase
             ->assertSeeText('POST /api/v1/players/claims')->assertSeeText('The hub does not know a lobby server at that address.');
     }
 
-    public function test_removing_the_server_removes_its_claims_and_nothing_is_written_to_supabase(): void
+    public function test_removing_the_server_removes_its_claims(): void
     {
         $this->claim(self::ALICE);
         $this->save(self::ALICE, ['hide_page' => '1']);
-        $this->assertSame([], $this->sentWrites());
 
         $this->assertTrue(LobbyServers::delete($this->serverId));
 

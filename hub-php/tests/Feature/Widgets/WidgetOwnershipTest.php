@@ -39,11 +39,6 @@ class WidgetOwnershipTest extends ModerationTestCase
     {
         parent::setUp();
         config([
-            'hub.games_store' => 'mariadb',
-            'hub.maps_store' => 'mariadb',
-            'hub.pictures_store' => 'mariadb',
-            'hub.mirrors_store' => 'mariadb',
-            'hub.items_store' => 'mariadb',
             'app.url' => 'https://hub.test',
         ]);
         Storage::fake('staged');
@@ -284,15 +279,5 @@ class WidgetOwnershipTest extends ModerationTestCase
         $this->assertNull($this->row()->image_path);
         $this->assertSame(0, DB::table('staged_object')->count());
         $this->get('/assets/widgets/'.self::WIDGET.'/'.hash('sha256', $this->png()))->assertNotFound();
-    }
-
-    public function test_nothing_is_sent_to_supabase_but_the_account_lookup(): void
-    {
-        $this->ask(self::AUTHOR);
-        $this->decide($this->requestId(self::AUTHOR), true);
-        $this->as(self::AUTHOR)->post('/widget/'.self::WIDGET.'/edit', ['title' => 'T', 'author' => 'A', 'games' => ['byar']]);
-        $this->as(self::AUTHOR)->post('/widget/'.self::WIDGET.'/image', ['image' => UploadedFile::fake()->createWithContent('a.png', $this->png())]);
-
-        $this->assertSame([], $this->sentWrites());
     }
 }

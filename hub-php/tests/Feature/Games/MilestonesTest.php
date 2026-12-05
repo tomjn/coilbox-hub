@@ -6,7 +6,6 @@ use App\Domain\Games\Milestones;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
 use Tests\Concerns\SeedsGameCatalogue;
 use Tests\TestCase;
 
@@ -25,7 +24,6 @@ class MilestonesTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->useLocalCatalogue();
         $this->seedCatalogue();
         $this->withoutMiddleware(ValidateCsrfToken::class);
 
@@ -137,9 +135,6 @@ class MilestonesTest extends TestCase
 
     public function test_the_owner_adds_renames_and_removes_a_milestone_on_the_edit_page(): void
     {
-        $this->fakeSupabaseRemainder();
-        Http::fake(['https://sb.test/*' => Http::response([])]);
-
         $this->as(self::OWNER)->post('/games/BA/edit/milestones/add', ['_form' => 'milestones', 'unit_name' => 'armfus', 'milestone_label' => '  Fusion  '])
             ->assertRedirect('/games/BA/edit#milestones')->assertSessionHas('toggle.message', Milestones::MESSAGES['added']);
         $this->assertSame([['unit_name' => 'armfus', 'label' => 'Fusion']], Milestones::chosen(self::GAME));
@@ -161,7 +156,7 @@ class MilestonesTest extends TestCase
 
     public function test_a_moderator_may_change_milestones(): void
     {
-        $this->fakeSupabaseRemainder(['https://sb.test/rest/v1/rpc/is_moderator' => Http::response('true')]);
+        DB::table('user_capability')->insert(['user_id' => self::MODERATOR, 'capability' => 'can_moderate', 'granted_at' => '2026-10-01 10:00:00.000000']);
 
         $this->as(self::MODERATOR)->post('/games/BA/edit/milestones/add', ['unit_name' => 'armfus', 'milestone_label' => 'Fusion'])
             ->assertSessionHas('toggle.message', Milestones::MESSAGES['added']);
@@ -170,7 +165,6 @@ class MilestonesTest extends TestCase
 
     public function test_a_stranger_or_a_signed_out_visitor_changes_nothing(): void
     {
-        $this->fakeSupabaseRemainder();
         DB::table('game_milestone_unit')->insert(['game_id' => self::GAME, 'unit_name' => 'armfus', 'label' => 'Fusion', 'created_at' => now(), 'updated_at' => now()]);
 
         $this->as(self::STRANGER)->post('/games/BA/edit/milestones/add', ['unit_name' => 'armlab', 'milestone_label' => 'Lab'])
@@ -188,7 +182,6 @@ class MilestonesTest extends TestCase
 
     public function test_a_bad_label_an_unknown_unit_or_a_second_pick_of_one_unit_is_refused(): void
     {
-        $this->fakeSupabaseRemainder();
 
         $this->as(self::OWNER)->post('/games/BA/edit/milestones/add', ['unit_name' => 'armfus', 'milestone_label' => '   '])
             ->assertSessionHas('toggle.message', Milestones::MESSAGES['noLabel']);
@@ -212,9 +205,6 @@ class MilestonesTest extends TestCase
 
     public function test_a_refused_milestone_keeps_its_label_and_leaves_the_details_links_alone(): void
     {
-        $this->fakeSupabaseRemainder();
-        Http::fake(['https://sb.test/*' => Http::response([])]);
-
         $this->as(self::OWNER)->post('/games/BA/edit/milestones/add', ['unit_name' => 'secret', 'milestone_label' => 'Kept label']);
 
         $this->as(self::OWNER)->get('/games/BA/edit')->assertOk()

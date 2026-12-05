@@ -2,11 +2,11 @@
 
 namespace Tests\Feature\Gallery;
 
+use App\Data\ItemRules;
 use App\Domain\Container\Container;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
+use Tests\Concerns\SeedsGalleryRows;
 use Tests\TestCase;
 
 /**
@@ -16,6 +16,7 @@ use Tests\TestCase;
 class ItemsApiTest extends TestCase
 {
     use RefreshDatabase;
+    use SeedsGalleryRows;
 
     private const USER = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 
@@ -24,11 +25,7 @@ class ItemsApiTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config([
-            'hub.supabase.url' => 'https://sb.test',
-            'hub.supabase.publishable_key' => 'pk',
-            'app.url' => 'https://hub.test',
-        ]);
+        config(['app.url' => 'https://hub.test']);
     }
 
     private function summary(string $id = self::ID): array
@@ -45,9 +42,18 @@ class ItemsApiTest extends TestCase
             'tags' => ['eco'],
             'author_name' => 'Someone',
             'author_id' => self::USER,
-            'created_at' => '2026-01-01T00:00:00Z',
+            'created_at' => '2026-01-01T00:00:00+00:00',
             'featured_at' => null,
         ];
+    }
+
+    /** Adds the item {@see summary()} describes, and any more of the same shape. */
+    private function seedSummarised(string $id = self::ID, array $over = []): string
+    {
+        return $this->galleryItem($over + [
+            'id' => $id, 'title' => 'Example', 'game_name' => 'Beyond All Reason', 'tags' => ['eco'], 'author_name' => 'Someone',
+            'author_id' => self::USER, 'created_at' => '2026-01-01 00:00:00.000000', 'updated_at' => '2026-01-01 00:00:00.000000',
+        ]);
     }
 
     private function bearer(): array
@@ -73,7 +79,9 @@ class ItemsApiTest extends TestCase
 
     public function test_the_list_answers_200_with_the_format_marker_paging_and_a_cache_header(): void
     {
-        Http::fake(['https://sb.test/rest/v1/item*' => Http::response([$this->summary()], 200, ['Content-Range' => '0-0/30'])]);
+        for ($i = 1; $i <= 30; $i++) {
+            $this->seedSummarised(sprintf('11111111-1111-1111-1111-%012d', $i), ['created_at' => sprintf('2026-01-01 00:00:%02d.000000', $i)]);
+        }
 
         $response = $this->getJson('/api/v1/items?page=1');
 
@@ -84,7 +92,10 @@ class ItemsApiTest extends TestCase
             'page' => 1,
             'page_size' => 24,
             'total' => 30,
-            'items' => [$this->summary()],
+            'items' => array_map(
+                fn (int $i) => ['id' => sprintf('11111111-1111-1111-1111-%012d', $i), 'created_at' => sprintf('2026-01-01T00:00:%02d+00:00', $i)] + $this->summary(),
+                range(30, 7),
+            ),
         ]);
         $this->assertStringContainsString('public', $response->headers->get('Cache-Control'));
         $this->assertStringContainsString('max-age=60', $response->headers->get('Cache-Control'));
@@ -94,20 +105,20 @@ class ItemsApiTest extends TestCase
 
     public function test_an_unknown_query_parameter_is_a_400_and_never_reaches_the_database(): void
     {
-        Http::fake();
+        DB::enableQueryLog();
 
         $response = $this->getJson('/api/v1/items?orderBy=title');
 
         $response->assertStatus(400);
         $response->assertExactJson(['error' => 'Unknown query parameter: orderBy']);
-        Http::assertNothingSent();
+        $this->assertSame([], DB::getQueryLog());
     }
 
     public function test_a_range_past_the_last_row_is_an_empty_page_with_the_real_total(): void
     {
-        Http::fake(['https://sb.test/rest/v1/item*' => Http::sequence()
-            ->push(['message' => 'Requested range not satisfiable', 'code' => 'PGRST103'], 416)
-            ->push([$this->summary()], 200, ['Content-Range' => '0-0/4'])]);
+        for ($i = 1; $i <= 4; $i++) {
+            $this->seedSummarised(sprintf('11111111-1111-1111-1111-%012d', $i));
+        }
 
         $response = $this->getJson('/api/v1/items?page=9');
 
@@ -119,7 +130,7 @@ class ItemsApiTest extends TestCase
 
     public function test_one_item_carries_a_container_url_rather_than_the_container(): void
     {
-        Http::fake(['https://sb.test/rest/v1/item*' => Http::response([$this->summary()], 200)]);
+        $this->seedSummarised();
 
         $response = $this->getJson('/api/v1/items/'.self::ID);
 
@@ -132,8 +143,6 @@ class ItemsApiTest extends TestCase
 
     public function test_an_unknown_item_is_a_404(): void
     {
-        Http::fake(['https://sb.test/rest/v1/item*' => Http::response([], 200)]);
-
         $response = $this->getJson('/api/v1/items/'.self::ID);
 
         $response->assertNotFound();
@@ -142,19 +151,15 @@ class ItemsApiTest extends TestCase
 
     public function test_publishing_without_a_token_is_a_401(): void
     {
-        Http::fake();
-
         $response = $this->postJson('/api/v1/items', ['code' => $this->presetCode(), 'title' => 'T']);
 
         $response->assertUnauthorized();
         $this->assertStringContainsString('Authorization: Bearer', $response->json('error'));
-        Http::assertNothingSent();
+        $this->assertSame(0, DB::table('item')->count());
     }
 
     public function test_publishing_a_body_that_is_not_json_is_a_400(): void
     {
-        Http::fake();
-
         $response = $this->postRaw('/api/v1/items', 'this is not json', $this->bearer());
 
         $response->assertStatus(400);
@@ -163,22 +168,18 @@ class ItemsApiTest extends TestCase
 
     public function test_publishing_a_good_code_is_a_201_with_a_container_url_ending_in_the_item_id(): void
     {
-        Http::fake(['https://sb.test/rest/v1/item*' => Http::response([$this->summary()], 201)]);
-
         $response = $this->postRaw('/api/v1/items', json_encode(['code' => $this->presetCode(), 'title' => 'Example']), $this->bearer());
 
         $response->assertStatus(201);
         $response->assertJsonPath('format', 'coilbox-hub-item');
-        $this->assertStringEndsWith('/i/'.self::ID, $response->json('item.container_url'));
-        $inserts = Http::recorded(fn (Request $request) => $request->method() === 'POST' && str_contains($request->url(), '/rest/v1/item'));
-        $this->assertCount(1, $inserts);
-        $this->assertSame(self::USER, $inserts->first()[0]->data()['author_id']);
+        $id = $response->json('item.id');
+        $this->assertStringEndsWith('/i/'.$id, $response->json('item.container_url'));
+        $this->assertSame(1, DB::table('item')->count());
+        $this->assertSame(self::USER, DB::table('item')->where('id', $id)->value('author_id'));
     }
 
     public function test_publishing_a_bad_code_is_a_422(): void
     {
-        Http::fake();
-
         $response = $this->postRaw('/api/v1/items', json_encode(['code' => 'not-a-coilbox-code', 'title' => 'Example']), $this->bearer());
 
         $response->assertStatus(422);
@@ -187,7 +188,6 @@ class ItemsApiTest extends TestCase
 
     public function test_publishing_an_empty_compound_part_is_a_422_and_writes_no_row(): void
     {
-        Http::fake();
         $code = Container::encodeCode('module', Container::SUPPORTED_KIND_VERSIONS['module'], (object) [
             'name' => 'Nothing',
             'packId' => 'coilbox-parts',
@@ -200,15 +200,15 @@ class ItemsApiTest extends TestCase
 
         $response->assertStatus(422);
         $this->assertSame('This compound part has nothing in it. Add a lego part, a shape or your own mesh before you share it.', $response->json('error'));
-        Http::assertNotSent(fn (Request $request) => $request->method() === 'POST' && str_contains($request->url(), '/rest/v1/item'));
+        $this->assertSame(0, DB::table('item')->count());
     }
 
     public function test_publishing_past_the_rate_limit_is_a_429(): void
     {
-        Http::fake(['https://sb.test/rest/v1/item*' => Http::response(
-            ['message' => 'Too many published in the last hour. Try again later.', 'code' => '53400'],
-            400,
-        )]);
+        $now = now('UTC')->format('Y-m-d H:i:s.u');
+        for ($i = 0; $i < ItemRules::PUBLISH_PER_HOUR; $i++) {
+            $this->seedSummarised(sprintf('44444444-4444-4444-8444-%012d', $i), ['created_at' => $now]);
+        }
 
         $response = $this->postRaw('/api/v1/items', json_encode(['code' => $this->presetCode(), 'title' => 'Example']), $this->bearer());
 
@@ -218,7 +218,7 @@ class ItemsApiTest extends TestCase
 
     public function test_the_import_ping_is_a_204_and_counts_a_live_item(): void
     {
-        Http::fake(['https://sb.test/rest/v1/item*' => Http::response([['id' => self::ID]])]);
+        $this->seedSummarised();
 
         $response = $this->postJson('/api/v1/items/'.self::ID.'/imported');
 
@@ -226,11 +226,9 @@ class ItemsApiTest extends TestCase
         $this->assertSame(1, (int) DB::table('download_day')->where('kind', 'item')->where('target_id', self::ID)->value('count'));
     }
 
-    public function test_the_import_ping_is_a_404_when_supabase_fails(): void
+    public function test_the_import_ping_is_a_404_when_the_database_fails(): void
     {
-        Http::fake(['https://sb.test/rest/v1/item*' => Http::response(['message' => 'down'], 500)]);
-
-        $this->postJson('/api/v1/items/'.self::ID.'/imported')->assertNotFound()->assertExactJson(['error' => 'No such item.']);
+        $this->withBrokenDatabase(fn () => $this->postJson('/api/v1/items/'.self::ID.'/imported')->assertNotFound()->assertExactJson(['error' => 'No such item.']));
     }
 
     public function test_the_import_ping_answers_a_preflight(): void
@@ -240,8 +238,6 @@ class ItemsApiTest extends TestCase
 
     public function test_the_import_ping_is_a_404_for_an_item_that_is_gone(): void
     {
-        Http::fake(['https://sb.test/rest/v1/item*' => Http::response([])]);
-
         $response = $this->postJson('/api/v1/items/'.self::ID.'/imported');
 
         $response->assertNotFound();
@@ -250,28 +246,23 @@ class ItemsApiTest extends TestCase
 
     public function test_the_raw_container_keeps_an_empty_object_as_an_empty_object(): void
     {
-        Http::fake(['https://sb.test/rest/v1/item*' => Http::response([['container' => '{"a": {}}']], 200)]);
+        $this->seedSummarised(over: ['container' => '{"a": {}}']);
 
         $response = $this->get('/i/'.self::ID);
 
         $response->assertOk();
         $this->assertSame('{"a":{}}', $response->getContent());
         $this->assertStringContainsString('application/json', $response->headers->get('Content-Type'));
-        $recorded = Http::recorded();
-        $this->assertStringContainsString('container%3A%3Atext', (string) $recorded[0][0]->url());
     }
 
     public function test_an_unknown_container_is_a_404(): void
     {
-        Http::fake(['https://sb.test/rest/v1/item*' => Http::response([], 200)]);
-
         $this->get('/i/'.self::ID)->assertNotFound();
     }
 
     public function test_the_export_lists_every_item_with_its_container_and_a_content_disposition(): void
     {
-        $row = ['id' => self::ID, 'kind' => 'preset', 'title' => 'Example', 'container' => '{"a": {}}'];
-        Http::fake(['https://sb.test/rest/v1/item*' => Http::response([$row], 200, ['Content-Range' => '0-0/1'])]);
+        $this->seedSummarised(over: ['container' => '{"a": {}}']);
 
         $response = $this->get('/export');
 
@@ -279,40 +270,27 @@ class ItemsApiTest extends TestCase
         $this->assertSame('inline; filename="coilbox-hub.json"', $response->headers->get('Content-Disposition'));
         $this->assertStringContainsString('application/json', $response->headers->get('Content-Type'));
         $this->assertSame(
-            '{"format":"coilbox-hub-export","version":1,"count":1,"items":[{"id":"'.self::ID.'","kind":"preset","title":"Example","container":{"a":{}}}]}',
+            '{"format":"coilbox-hub-export","version":1,"count":1,"items":[{"id":"'.self::ID.'","kind":"preset","mode":null,"title":"Example","description":"","game_name":"Beyond All Reason","game_key":null,"map_name":null,"tags":["eco"],"container":{"a":{}},"author_name":"Someone","created_at":"2026-01-01T00:00:00+00:00","updated_at":"2026-01-01T00:00:00+00:00"}]}',
             $response->getContent(),
         );
     }
 
     public function test_the_profile_answers_with_the_display_name_uncacheable_by_anything_shared(): void
     {
-        Http::fake(['https://sb.test/rest/v1/profile*' => Http::response([['display_name' => 'Tom']], 200), 'https://sb.test/rest/v1/rpc/is_moderator' => Http::response('false', 200)]);
+        $token = $this->hubToken(self::USER);
+        DB::table('profile')->updateOrInsert(['user_id' => self::USER], ['display_name' => 'Tom', 'created_at' => '2026-01-01 00:00:00.000000', 'updated_at' => '2026-01-01 00:00:00.000000']);
 
-        $response = $this->getJson('/api/v1/profile', ['Authorization' => 'Bearer '.$this->hubToken(self::USER)]);
+        $response = $this->getJson('/api/v1/profile', ['Authorization' => 'Bearer '.$token]);
 
         $response->assertOk();
         $response->assertExactJson(['display_name' => 'Tom', 'can_upload_engines' => false, 'can_seed_replays' => false]);
         $this->assertStringContainsString('private', $response->headers->get('Cache-Control'));
         $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
         $this->assertSame('*', $response->headers->get('Access-Control-Allow-Origin'));
-        $asked = Http::recorded(fn (Request $request) => str_contains($request->url(), '/rest/v1/profile'));
-        $this->assertStringContainsString('user_id=eq.'.self::USER, urldecode($asked->first()[0]->url()));
-    }
-
-    public function test_the_profile_has_a_null_display_name_when_the_account_has_no_profile_row(): void
-    {
-        Http::fake(['https://sb.test/rest/v1/profile*' => Http::response([], 200), 'https://sb.test/rest/v1/rpc/is_moderator' => Http::response('false', 200)]);
-
-        $response = $this->getJson('/api/v1/profile', ['Authorization' => 'Bearer '.$this->hubToken(self::USER)]);
-
-        $response->assertOk();
-        $response->assertExactJson(['display_name' => null, 'can_upload_engines' => false, 'can_seed_replays' => false]);
     }
 
     public function test_a_missing_token_is_a_401_that_tells_the_client_what_to_send(): void
     {
-        Http::fake();
-
         $response = $this->getJson('/api/v1/profile');
 
         $response->assertUnauthorized();
@@ -321,8 +299,6 @@ class ItemsApiTest extends TestCase
 
     public function test_an_invalid_token_is_a_401(): void
     {
-        Http::fake();
-
         $response = $this->getJson('/api/v1/profile', ['Authorization' => 'Bearer 1|bad-token']);
 
         $response->assertUnauthorized();

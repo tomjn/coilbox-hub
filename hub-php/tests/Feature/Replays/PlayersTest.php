@@ -37,8 +37,7 @@ class PlayersTest extends ModerationTestCase
     {
         parent::setUp();
         config([
-            'hub.games_store' => 'mariadb', 'hub.maps_store' => 'mariadb', 'hub.pictures_store' => 'mariadb',
-            'hub.mirrors_store' => 'mariadb', 'app.url' => 'https://hub.test',
+            'app.url' => 'https://hub.test',
             'hub.mirrors.secret_key' => self::fixtureKeys()['hub_secret_key'], 'hub.mirrors.next_secret_key' => '',
         ]);
         $this->replayMirror();
@@ -228,7 +227,7 @@ class PlayersTest extends ModerationTestCase
     {
         $this->assertNull(LobbyServers::create('Beyond All Reason', self::S4, 8200, self::MODERATOR));
         $this->assertNull(LobbyServers::create('Spring', self::SFC, 8200, self::MODERATOR));
-        $this->supabase();
+        $this->grantCapability();
         $bar = (int) DB::table('lobby_server')->where('label', 'Beyond All Reason')->value('id');
         $spring = (int) DB::table('lobby_server')->where('label', 'Spring')->value('id');
 
@@ -255,7 +254,6 @@ class PlayersTest extends ModerationTestCase
     public function test_a_stranger_cannot_set_an_address_name(): void
     {
         $this->assertNull(LobbyServers::create('Beyond All Reason', self::S4, 8200, self::MODERATOR));
-        $this->supabase(moderator: false);
 
         $this->signedIn()->from('/elsewhere')->post('/moderation/lobby-servers/slug', ['id' => DB::table('lobby_server')->value('id'), 'slug' => 'bar'])
             ->assertRedirect('/elsewhere')->assertSessionMissing('lobbyServersState');

@@ -25,11 +25,6 @@ class WidgetListingTest extends ModerationTestCase
     {
         parent::setUp();
         config([
-            'hub.games_store' => 'mariadb',
-            'hub.maps_store' => 'mariadb',
-            'hub.pictures_store' => 'mariadb',
-            'hub.mirrors_store' => 'mariadb',
-            'hub.items_store' => 'mariadb',
             'app.url' => 'https://hub.test',
         ]);
         foreach ([self::BAR => ['byar', 'Beyond All Reason'], self::ZK => ['zk', 'Zero-K']] as $id => [$shortname, $name]) {
@@ -61,7 +56,6 @@ class WidgetListingTest extends ModerationTestCase
 
     public function test_the_page_shows_the_listing_with_its_source_and_an_import_link(): void
     {
-        $this->supabase();
 
         $this->get('/widget/'.self::WIDGET)->assertOk()
             ->assertSee('Unit stats panel')
@@ -78,7 +72,6 @@ class WidgetListingTest extends ModerationTestCase
 
     public function test_the_page_says_since_when_the_source_could_not_be_reached(): void
     {
-        $this->supabase();
         DB::table('widget')->where('id', self::WIDGET)->update(['fetch_error' => 'HTTP 404', 'fetch_error_at' => '2026-11-25 09:30:00.000000']);
 
         $this->get('/widget/'.self::WIDGET)->assertOk()
@@ -89,7 +82,6 @@ class WidgetListingTest extends ModerationTestCase
 
     public function test_an_error_older_than_the_last_good_fetch_is_not_shown(): void
     {
-        $this->supabase();
         DB::table('widget')->where('id', self::WIDGET)->update(['fetch_error' => 'HTTP 500', 'fetch_error_at' => '2026-11-18 09:30:00.000000']);
 
         $this->get('/widget/'.self::WIDGET)->assertOk()->assertDontSee('has not been able to read');
@@ -97,7 +89,6 @@ class WidgetListingTest extends ModerationTestCase
 
     public function test_a_missing_or_removed_listing_has_no_page(): void
     {
-        $this->supabase();
 
         $this->get('/widget/'.self::REMOVED)->assertNotFound();
         $this->get('/widget/not-a-widget')->assertNotFound();
@@ -105,7 +96,6 @@ class WidgetListingTest extends ModerationTestCase
 
     public function test_the_gallery_lists_widgets_and_its_game_filter_applies_to_them(): void
     {
-        $this->supabase();
         $this->widget('cccccccc-0000-4000-8000-00000000000e', ['title' => 'Zero-K helper', 'created_at' => '2026-11-21 10:00:00.000000'], [self::ZK]);
 
         $this->get('/gallery')->assertOk()->assertSee('Unit stats panel')->assertSee('Zero-K helper')->assertDontSee('Gone widget')
@@ -117,7 +107,6 @@ class WidgetListingTest extends ModerationTestCase
 
     public function test_a_game_filter_keeps_widgets_made_for_no_particular_game(): void
     {
-        $this->supabase();
         $this->widget('cccccccc-0000-4000-8000-00000000000e', ['title' => 'Zero-K helper', 'created_at' => '2026-11-21 10:00:00.000000'], [self::ZK]);
         $this->widget('cccccccc-0000-4000-8000-00000000000f', ['title' => 'Any game clock', 'created_at' => '2026-11-22 10:00:00.000000']);
 
@@ -127,7 +116,6 @@ class WidgetListingTest extends ModerationTestCase
 
     public function test_the_page_names_a_declared_game_as_made_for_and_shows_nothing_for_no_game(): void
     {
-        $this->supabase();
         $this->get('/widget/'.self::WIDGET)->assertOk()->assertSee('Made for')->assertSee('Beyond All Reason');
 
         DB::table('widget_game')->delete();
@@ -137,7 +125,6 @@ class WidgetListingTest extends ModerationTestCase
 
     public function test_filters_widgets_do_not_carry_leave_them_out(): void
     {
-        $this->supabase();
 
         $this->get('/gallery?kind=preset')->assertOk()->assertDontSee('Unit stats panel');
         $this->get('/gallery?tag=eco')->assertOk()->assertDontSee('Unit stats panel');
