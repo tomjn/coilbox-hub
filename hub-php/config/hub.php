@@ -37,6 +37,16 @@ return [
         'sign_in_seconds' => (int) env('HUB_SIGN_IN_SECONDS', 300),
     ],
 
+    'runners' => [
+        // Coilbox's LOGGER_VERSION and RECORDER_VERSION. Raise them by pull request when Coilbox raises its own.
+        'logger_version' => 9,
+        'recorder_version' => 5,
+        // Choices about how the queue behaves, not measurements.
+        'lease_seconds' => (int) env('HUB_RUNNER_LEASE_SECONDS', 900),
+        'open_claims' => (int) env('HUB_RUNNER_OPEN_CLAIMS', 4),
+        'idle_seconds' => (int) env('HUB_RUNNER_IDLE_SECONDS', 300),
+    ],
+
     // The Coilbox desktop app's website.
     'coilbox_url' => 'https://coilbox.org/',
 ];

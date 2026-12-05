@@ -1,0 +1,177 @@
+<?php
+
+namespace App\Domain\Replays;
+
+use App\Data\Values;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * The next replay a runner should take. There is no queue table. The answer is
+ * worked out on each request from the replay, analysis, track, claim and failure
+ * tables, so a replay is offered again as soon as the row that hid it is gone.
+ */
+final class RunnerQueue
+{
+    public const NEEDS = ['analysis', 'track', 'newer_analysis', 'newer_track'];
+
+    /**
+     * The next replay for the request. `$except` names replays this request
+     * already tried and could not take, so the next one down is offered.
+     *
+     * @param  list<string>  $except
+     * @return object{game_id: string, need: string}|null
+     */
+    public static function next(RunnerRequest $request, string $userId, array $except = []): ?object
+    {
+        foreach (self::NEEDS as $need) {
+            $query = self::forNeed($need, $request, $userId);
+            if ($query === null) {
+                continue;
+            }
+            if ($except !== []) {
+                $query->whereNotIn('replay.game_id', $except);
+            }
+            $found = $query->orderByDesc('replay.started_at')->orderBy('replay.game_id')->first(['replay.game_id']);
+            if ($found !== null) {
+                return (object) ['game_id' => $found->game_id, 'need' => $need];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * How many listed replays have each need, for a runner on the hub's current versions and track format 1, ignoring claims and failures.
+     *
+     * @return array<string, int>
+     */
+    public static function counts(): array
+    {
+        $request = new RunnerRequest(
+            'counts', 'amd64-linux', (int) config('hub.runners.logger_version'), (int) config('hub.runners.recorder_version'), 1,
+        );
+        $counts = [];
+        $earlier = [];
+        foreach (self::NEEDS as $need) {
+            $query = self::forNeed($need, $request, null);
+            if ($query === null) {
+                $counts[$need] = 0;
+
+                continue;
+            }
+            foreach ($earlier as $before) {
+                $query->whereNotIn('replay.game_id', (clone $before)->select('replay.game_id'));
+            }
+            $counts[$need] = $query->count();
+            $earlier[] = self::forNeed($need, $request, null);
+        }
+
+        return $counts;
+    }
+
+    /** The replays that have this need, or null when the request cannot take it. */
+    private static function forNeed(string $need, RunnerRequest $request, ?string $userId): ?Builder
+    {
+        $query = self::base($request, $userId);
+        $now = Values::now();
+
+        switch ($need) {
+            case 'analysis':
+                return $query->whereNotExists(fn ($q) => $q->from('replay_analysis')->whereColumn('replay_analysis.game_id', 'replay.game_id'));
+            case 'track':
+                // The track route refuses any other format, so the run would be wasted.
+                if ($request->trackFormat !== TrackFile::FORMAT || ReplayUploads::mirror(null, 'takes_tracks') === null) {
+                    return null;
+                }
+
+                return $query
+                    ->whereExists(fn ($q) => $q->from('replay_analysis')->whereColumn('replay_analysis.game_id', 'replay.game_id'))
+                    ->whereNotExists(fn ($q) => $q->from('replay_track')
+                        ->whereColumn('replay_track.game_id', 'replay.game_id')
+                        ->where('replay_track.format_version', $request->trackFormat)
+                        ->where(fn ($q) => $q->whereIn('replay_track.state', ['listed', 'checking'])
+                            ->orWhere(fn ($q) => $q->where('replay_track.state', 'uploading')->where('replay_track.reserved_until', '>', $now))));
+            case 'newer_analysis':
+                if ($request->loggerVersion < (int) config('hub.runners.logger_version')) {
+                    return null;
+                }
+
+                return $query->whereExists(fn ($q) => $q->from('replay_analysis')
+                    ->whereColumn('replay_analysis.game_id', 'replay.game_id')
+                    ->where('replay_analysis.logger_version', '<', $request->loggerVersion));
+            case 'newer_track':
+                if ($request->trackFormat !== TrackFile::FORMAT
+                    || $request->recorderVersion < (int) config('hub.runners.recorder_version')
+                    || ReplayUploads::mirror(null, 'replaces_tracks') === null) {
+                    return null;
+                }
+
+                return $query
+                    ->whereExists(fn ($q) => $q->from('replay_track')
+                        ->whereColumn('replay_track.game_id', 'replay.game_id')
+                        ->where('replay_track.format_version', $request->trackFormat)
+                        ->where('replay_track.state', 'listed')
+                        ->where('replay_track.replacing', false)
+                        ->whereNotNull('replay_track.recorder_version')
+                        ->where('replay_track.recorder_version', '<', $request->recorderVersion))
+                    ->whereNotExists(fn ($q) => $q->from('replay_track')
+                        ->whereColumn('replay_track.game_id', 'replay.game_id')
+                        ->where('replay_track.format_version', $request->trackFormat)
+                        ->where('replay_track.replacing', true)
+                        ->where(fn ($q) => $q->where('replay_track.state', 'checking')
+                            ->orWhere(fn ($q) => $q->where('replay_track.state', 'uploading')->where('replay_track.reserved_until', '>', $now))));
+        }
+
+        return null;
+    }
+
+    /**
+     * Listed replays on a mirror that can serve them, that nobody holds and the
+     * runner has not failed at its versions, and that pass its restrictions.
+     * A null `$userId` leaves out the claim and failure checks.
+     */
+    private static function base(RunnerRequest $request, ?string $userId): Builder
+    {
+        $query = DB::table('replay')
+            ->where('replay.state', 'listed')
+            ->whereIn('replay.upload_mirror_id', fn ($q) => $q->select('mirror.id')->from('mirror')->where('mirror.enabled', true)->where('mirror.healthy', true));
+
+        if ($userId !== null) {
+            $query
+                ->whereNotExists(fn ($q) => $q->from('replay_work_claim')
+                    ->whereColumn('replay_work_claim.game_id', 'replay.game_id')
+                    ->where('replay_work_claim.expires_at', '>', Values::now()))
+                ->whereNotExists(fn ($q) => $q->from('replay_work_failure')
+                    ->whereColumn('replay_work_failure.game_id', 'replay.game_id')
+                    ->where('replay_work_failure.user_id', $userId)
+                    ->where('replay_work_failure.runner', $request->runner)
+                    ->where('replay_work_failure.logger_version', $request->loggerVersion)
+                    ->where('replay_work_failure.recorder_version', $request->recorderVersion));
+        }
+
+        if ($request->gamesOnly !== null) {
+            $query->whereIn('replay.game', $request->gamesOnly);
+        }
+        if ($request->gamesExcept !== null) {
+            $query->whereNotIn('replay.game', $request->gamesExcept);
+        }
+        if ($request->enginesOnly !== null) {
+            $query->whereIn('replay.engine', $request->enginesOnly);
+        }
+        if ($request->enginesExcept !== null) {
+            $query->whereNotIn('replay.engine', $request->enginesExcept);
+        }
+        if ($request->maxDuration !== null) {
+            $query->where('replay.duration', '<=', $request->maxDuration);
+        }
+        if ($request->maxPlayers !== null) {
+            $query->where(DB::table('replay_player')
+                ->selectRaw('count(*)')
+                ->whereColumn('replay_player.game_id', 'replay.game_id')
+                ->whereIn('replay_player.kind', ['player', 'ai']), '<=', $request->maxPlayers);
+        }
+
+        return $query;
+    }
+}

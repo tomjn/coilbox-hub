@@ -26,7 +26,7 @@ class ReplayTrackController extends Controller
 
     public function store(Request $request, string $gameId): JsonResponse
     {
-        $auth = Bearer::authenticate($request);
+        $auth = Bearer::authenticate($request, runner: true);
         if ($auth instanceof JsonResponse) {
             return $auth;
         }
