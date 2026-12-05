@@ -6,7 +6,7 @@ Send one only for a run Coilbox found reproduced the match, with no disagreement
 
 ## Sending one
 
-`POST /api/v1/replays/{game_id}/analyses` with the signed in user's bearer token and a JSON body:
+`POST /api/v1/replays/{game_id}/analyses` with the signed in user's bearer token and a JSON body. A runner key or an autohost key works in place of the token, as [replay-runners.md](replay-runners.md) says. The analysis then counts as sent by the key's account:
 
 ```json
 {

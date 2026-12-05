@@ -46,7 +46,7 @@ When a seeder's `name` is not in the summary, the hub takes the replay anyway, a
 
 ### Autohosts
 
-An autohost, such as a SPADS server, sends every finished match it hosts with an autohost key (#751). A moderator makes one for a seeder on `/moderation/replay-seeders`. The key starts `cbah_`, is shown once, and the hub keeps only its hash. It works as `Authorization: Bearer <key>` on this route and the [status route](#asking-what-became-of-a-replay), and is refused on every other route. It stops working when a moderator revokes it, when the account loses the seeding grant, or when the account is banned.
+An autohost, such as a SPADS server, sends every finished match it hosts with an autohost key (#751). A moderator makes one for a seeder on `/moderation/replay-seeders`. The key starts `cbah_`, is shown once, and the hub keeps only its hash. It works as `Authorization: Bearer <key>` on this route and the [status route](#asking-what-became-of-a-replay). It also works on the analysis route, the track upload route and the runner routes, which [replay-runners.md](replay-runners.md) describes, and is refused on every other route. It stops working when a moderator revokes it, when the account loses the seeding grant, or when the account is banned.
 
 With an autohost key, `name` and `summary` may be left out. The sender's name is then the key's label, and the upload is seeded. With no `summary`, the check compares nothing and builds the summary from the file instead, as [Summaries from the file](#summaries-from-the-file) says. An autohost that sends a `summary` is checked as Coilbox is.
 
@@ -260,7 +260,7 @@ A track is Coilbox's recording of where everything was during a replay, as `docs
 
 ### Starting a track upload
 
-`POST /api/v1/replays/{game_id}/tracks/uploads` with the signed in user's bearer token and a JSON body:
+`POST /api/v1/replays/{game_id}/tracks/uploads` with the signed in user's bearer token and a JSON body. A runner key or an autohost key works in place of the token, as [replay-runners.md](replay-runners.md) says:
 
 ```json
 { "format_version": 1, "recorder_version": 5, "sha256": "c019be55a4d0e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d2e1f0a9b8c7d6e5f4", "size": 233823 }
