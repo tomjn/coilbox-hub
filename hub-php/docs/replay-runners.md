@@ -72,7 +72,7 @@ A replay is never offered when any of these is true:
 | `platform` | One of `amd64-linux`, `amd64-windows`, `arm64-macos` or `arm64-linux`. The hub keeps it with a claim and a failure and does not filter by it. |
 | `logger_version` | The runner's logger version. A whole number from 1 to 4294967295. |
 | `recorder_version` | The runner's recorder version. A whole number from 1 to 4294967295. |
-| `track_format` | The track format the runner makes. A whole number, at least 1. The hub takes track format 1 only, so a runner that sends another number is offered needs `analysis` and `newer_analysis` and never a track. |
+| `track_format` | The track format the runner makes. A whole number, at least 1. The hub takes track format 1 only, so a runner that sends another number is never offered `track` or `newer_track`. It is still offered analyses, by the version rule above. |
 
 ### Restrictions
 
