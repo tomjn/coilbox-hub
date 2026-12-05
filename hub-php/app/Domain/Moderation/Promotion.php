@@ -9,9 +9,9 @@ use DateTimeImmutable;
 use DateTimeInterface;
 
 /**
- * Where the staging tier stands, the status block from `lib/assets/promote.ts`
+ * Where the staging tier stands, the status block from the Next app's `lib/assets/promote.ts`
  * that the allowances page shows. The promotion job itself runs elsewhere.
- * Every count comes from Postgres, which is where the job decides from.
+ * Every count comes from the hub's database, which is where the job decides from.
  */
 final class Promotion
 {
