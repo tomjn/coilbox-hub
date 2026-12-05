@@ -9,9 +9,10 @@ use DateTimeInterface;
 use RuntimeException;
 
 /**
- * The two reads the allowances page takes from `lib/assets/orphan.ts`
+ * The two reads the allowances page took from the Next app's `lib/assets/orphan.ts`
  * (issues #113 and #335): bucket objects no row claims, and deletions a dead
- * sweep reserved and never released. The sweep itself runs elsewhere.
+ * sweep reserved and never released. The sweep itself is the daily job in
+ * tomjn/coilbox-assets.
  */
 final class Orphans
 {

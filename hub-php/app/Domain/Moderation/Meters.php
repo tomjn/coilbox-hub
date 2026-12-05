@@ -10,7 +10,9 @@ use RuntimeException;
 
 /**
  * What the hub is spending against the allowances that can end it,
- * `lib/assets/meters.ts` (issue #113).
+ * ported from the Next app's `lib/assets/meters.ts` (issue #113). The daily
+ * job in tomjn/coilbox-assets reads them and fails when one is past the alert
+ * fraction.
  *
  * The host does not tell an application what it has used, so
  * every meter says how its number was arrived at: `counted` from the hub's

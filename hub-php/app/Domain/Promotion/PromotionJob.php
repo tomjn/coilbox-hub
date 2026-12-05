@@ -9,12 +9,10 @@ use DateTimeInterface;
 
 /**
  * What the daily promotion job asks of the hub (#616), one method per
- * endpoint under `/api/v1/promotion`. The job in tomjn/coilbox-assets used to
- * ask Supabase these with the service role key. Each goes through the admin
- * client.
+ * endpoint under `/api/v1/promotion`. Each goes through the admin client.
  *
  * The order of the run and why each step is safe are in
- * `lib/assets/promote.ts` and `lib/assets/orphan.ts`, which call these.
+ * `.github/promotion/` in tomjn/coilbox-assets, which calls these.
  * The hub holds the rules a leaked token could otherwise bend: the moderation
  * hold is worked out here, only approved pictures and staged game art can be
  * read, and only paths reserved for deletion can be deleted.
