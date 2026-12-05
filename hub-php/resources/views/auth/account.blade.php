@@ -188,6 +188,7 @@
         <section id="runner-keys" aria-labelledby="runner-keys-heading" class="{{ $card }} scroll-mt-24">
             <h2 id="runner-keys-heading" class="{{ $heading }}">Replay runner keys</h2>
             <p class="text-sm text-neutral-400">A replay runner is a program you leave running on a spare computer. It plays back replays that have no analysis and sends the results here. Give each computer its own key.</p>
+            <p class="text-sm text-neutral-400">The easiest way to get a key is to run <code class="font-mono text-neutral-200">coilbox-runner login</code> on that computer. It shows a code, which you enter on <a href="/add-runner" class="{{ Ui::LINK }}">Add a replay runner</a>, and the runner gets its key by itself. If you cannot run that, make a key here and copy it to the runner.</p>
             @if ($newRunnerKey)
                 <div role="status" class="{{ $success }} flex flex-col gap-2">
                     <p>Copy this key now. The hub does not keep it and cannot show it again.</p>

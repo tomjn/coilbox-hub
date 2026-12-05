@@ -45,6 +45,15 @@ return [
         'lease_seconds' => (int) env('HUB_RUNNER_LEASE_SECONDS', 900),
         'open_claims' => (int) env('HUB_RUNNER_OPEN_CLAIMS', 4),
         'idle_seconds' => (int) env('HUB_RUNNER_IDLE_SECONDS', 300),
+        // Choices about how a runner signs in from its terminal (#892), not measurements.
+        // How long the device code and user code last.
+        'login_seconds' => (int) env('HUB_RUNNER_LOGIN_SECONDS', 900),
+        // How long a runner waits between asking for the answer.
+        'login_interval' => (int) env('HUB_RUNNER_LOGIN_INTERVAL', 5),
+        // Logins one address may start in five minutes. The auth-authorize limit.
+        'login_starts' => (int) env('HUB_RUNNER_LOGIN_STARTS', 30),
+        // Codes one account may type on /add-runner in five minutes. The auth-code limit.
+        'login_codes' => (int) env('HUB_RUNNER_LOGIN_CODES', 30),
     ],
 
     // The Coilbox desktop app's website.

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Replays;
 
+use App\Domain\Replays\RunnerLogins;
 use App\Domain\Replays\RunnerWork;
 use App\Http\Controllers\Controller;
 use App\Support\Api;
@@ -11,9 +12,20 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\RateLimiter;
 
-/** `/api/v1/runner/claims`, for replay runners. */
+/** `/api/v1/runner/claims` and `/api/v1/runner/logins`, for replay runners. */
 class RunnerController extends Controller
 {
+    /** Starts a sign in from the runner's terminal. No key, so it is limited by address with `runner-login`. */
+    public function login(Request $request): JsonResponse|Response
+    {
+        return self::answer(RunnerLogins::start($request->getContent()));
+    }
+
+    public function token(Request $request): JsonResponse|Response
+    {
+        return self::answer(RunnerLogins::token($request->getContent()));
+    }
+
     public function claim(Request $request): JsonResponse|Response
     {
         $auth = Bearer::authenticate($request, runner: true);

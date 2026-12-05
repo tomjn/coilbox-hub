@@ -2,6 +2,7 @@
 
 use App\Auth\HubSignIn;
 use App\Http\Controllers\Auth\AccountController;
+use App\Http\Controllers\Auth\AddRunnerController;
 use App\Http\Controllers\Auth\MirrorRequestsController;
 use App\Http\Controllers\Auth\RunnerKeysController;
 use App\Http\Controllers\Auth\SignInController;
@@ -28,6 +29,9 @@ Route::post('/account/factor/confirm', [AccountController::class, 'confirmEnrolm
 Route::post('/account/factor/remove', [AccountController::class, 'removeFactor']);
 Route::post('/account/runner-keys', [RunnerKeysController::class, 'make']);
 Route::post('/account/runner-keys/revoke', [RunnerKeysController::class, 'revoke']);
+Route::get('/add-runner', [AddRunnerController::class, 'show']);
+Route::post('/add-runner', [AddRunnerController::class, 'code'])->middleware('throttle:runner-code');
+Route::post('/add-runner/answer', [AddRunnerController::class, 'answer']);
 Route::get('/account/uploads', [UploadsController::class, 'show']);
 Route::post('/account/uploads/withdraw', [UploadsController::class, 'withdraw']);
 Route::get('/account/mirror-requests', [MirrorRequestsController::class, 'show']);
