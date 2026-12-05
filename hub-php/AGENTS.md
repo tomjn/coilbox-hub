@@ -1,6 +1,6 @@
 # Coilbox Hub in PHP
 
-This folder is the hub, a Laravel app. It is the only hub. It runs on a DigitalOcean droplet at `https://hub.coilbox.org`. The Next.js app in the repository root used to be the hub. Only its `next.config.ts` is left, which forwards `coilbox-hub.vercel.app` traffic here: pages redirect, and `/api/v1/*` and `/i/*` are proxied so installed copies of Coilbox keep working.
+This folder is the hub, a Laravel app. It is the only hub. It runs on a DigitalOcean droplet at `https://hub.coilbox.org`. The Next.js app in the repository root used to be the hub. Only its `next.config.ts` and a placeholder page Next needs to build are left. The config forwards `coilbox-hub.vercel.app` traffic here: pages redirect, and `/api/v1/*` and `/i/*` are proxied so installed copies of Coilbox keep working.
 
 The hub keeps every table in MariaDB and signs people in itself. It used Supabase until #603. Accounts, tokens and errors on `/api/v1/auth` still answer in Supabase Auth's shapes, because Coilbox was built against them.
 

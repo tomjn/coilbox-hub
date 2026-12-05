@@ -625,7 +625,8 @@ class PublisherTest extends TestCase
 
         $this->assertFalse($outcome['ok']);
         $this->assertSame('storage_error', $outcome['status']);
-        $this->assertStringStartsWith('Could not publish it: ', $outcome['reason']);
+        // The database's own message can name tables and SQL, so it stays in the log.
+        $this->assertSame('Could not publish it just now. Try again in a few minutes.', $outcome['reason']);
     }
 
     public function test_publish_stores_a_module_of_parts_under_its_title(): void

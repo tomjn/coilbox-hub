@@ -440,8 +440,8 @@ final class ArchiveFunctions
     }
 
     /**
-     * Display names from `profile`. Anyone may read a name there, and the
-     * service role holds no grant on it.
+     * Display names from `profile`, read as nobody in particular because
+     * anyone may read a name there.
      *
      * @param  list<string>  $userIds
      * @return array<string, string>

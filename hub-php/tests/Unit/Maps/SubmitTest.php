@@ -59,7 +59,7 @@ class SubmitTest extends TestCase
 
         $looked = array_values(array_map(
             fn (array $query) => $query['bindings'][0],
-            array_filter(DB::getQueryLog(), fn (array $query) => str_starts_with($query['query'], 'select * from "map" where "map_name" = ')),
+            array_filter(DB::getQueryLog(), fn (array $query) => preg_match('/^select \* from [`"]map[`"] where [`"]map_name[`"] = /', $query['query']) === 1),
         ));
         $this->assertSame(['Alpha 1.0', 'Middle 1.0', 'Zed 1.0'], $looked);
         // An empty appearance is stored as an object, not a list.

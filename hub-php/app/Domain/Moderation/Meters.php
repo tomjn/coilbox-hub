@@ -13,8 +13,8 @@ use RuntimeException;
  * `lib/assets/meters.ts` (issue #113).
  *
  * The host does not tell an application what it has used, so
- * every meter says how its number was arrived at: `counted` from Postgres,
- * `estimated` from Postgres for something it only partly describes, or
+ * every meter says how its number was arrived at: `counted` from the hub's
+ * database, `estimated` from it for something it only partly describes, or
  * `dashboard`, which has no number at all. A stale constant shown as if it
  * were live would be worse than no meter.
  */

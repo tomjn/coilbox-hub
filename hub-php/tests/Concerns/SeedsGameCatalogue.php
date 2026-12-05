@@ -98,7 +98,7 @@ trait SeedsGameCatalogue
             'encode_profile' => 'webp-lossless-256', 'path' => $path, 'origin' => 'extracted', 'tier' => 'static', 'mime' => 'image/webp',
             'bytes' => 40, 'width' => 128, 'height' => 128, 'map_width' => null, 'map_height' => null, 'source_archive' => 'ba.sdz',
             'seen_at' => '2026-11-01 10:00:00.000000', 'promoted_at' => null, 'uploaded_by' => null, 'moderation' => 'approved',
-            'approval_source' => null, 'created_at' => '2026-11-01 10:00:00.000000', 'updated_at' => '2026-11-01 10:00:00.000000',
+            'approval_source' => 'seed', 'created_at' => '2026-11-01 10:00:00.000000', 'updated_at' => '2026-11-01 10:00:00.000000',
             'world_height_min' => null, 'world_height_max' => null, 'rejection_kind' => null, 'blob_path' => null, 'blob_path_tier' => null,
             'bytes_missing_at' => null, 'faction_key' => $factionKey,
         ]);

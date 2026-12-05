@@ -2,7 +2,7 @@
 
 The hub is the website behind [Coilbox](https://github.com/tomjn/coilbox), the desktop app. It holds content that players share, facts the app has read from games and maps, and the pages that show both. It is a Laravel app in `hub-php/`, live at https://hub.coilbox.org. It keeps its data in MariaDB and signs people in itself.
 
-The Next.js app in the repository root used to be the hub. Only its `next.config.ts` is left. On Vercel it redirects old `coilbox-hub.vercel.app` addresses to `hub.coilbox.org`, as set up in `next.config.ts`. See [Deployment and migrations](#deployment-and-migrations).
+The Next.js app in the repository root used to be the hub. Only its `next.config.ts` and a placeholder page Next needs to build are left. On Vercel it redirects old `coilbox-hub.vercel.app` addresses to `hub.coilbox.org`, as set up in `next.config.ts`. See [Deployment and migrations](#deployment-and-migrations).
 
 What the hub holds:
 
@@ -27,7 +27,7 @@ The public ways in that are not pages for people:
 
 ## Run it locally
 
-You need PHP 8.3 or later, [Composer](https://getcomposer.org), [bun](https://bun.sh), and a container runtime that the `docker` command talks to, such as Docker Desktop or colima. The script in step 2 also uses `lsof` and `pgrep`.
+You need PHP 8.3 or later with the GD extension, [Composer](https://getcomposer.org), [bun](https://bun.sh), and a container runtime that the `docker` command talks to, such as Docker Desktop or colima. The script in step 2 also uses `lsof` and `pgrep`.
 
 1. Install the dependencies and build the CSS and JavaScript.
 

@@ -6,11 +6,11 @@ use App\Domain\Games\ReadAll;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The `game_browse` view Supabase had, worked out from the local tables. Two
- * of its columns need other tables and are worked out only when selected:
- * `item_count` from published items, read as the same caller, and the mirror
- * half of `downloads` from {@see MirrorSources}, as `game_mirror_sources`
- * gave it.
+ * The `game_browse` view Supabase had, worked out from the hub's tables. Its
+ * counts and downloads are worked out only when selected. `item_count` is
+ * read from published items as the same caller, and the mirror half of
+ * `downloads` comes from {@see MirrorSources}, as `game_mirror_sources` gave
+ * it.
  */
 final class GameBrowse
 {

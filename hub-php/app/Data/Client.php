@@ -2,16 +2,6 @@
 
 namespace App\Data;
 
-use App\Data\GameFunctions;
-use App\Data\ItemFunctions;
-use App\Data\LocalException;
-use App\Data\MapFunctions;
-use App\Data\MirrorFunctions;
-use App\Data\PictureFunctions;
-use App\Data\Rest;
-use App\Data\StagedObjects;
-use App\Data\Tables;
-
 /**
  * One caller's way into the hub's data in MariaDB. The hub's code was ported
  * from supabase-js, so it still asks in that shape: {@see from()} for tables
@@ -80,7 +70,7 @@ class Client
      */
     public function downloadObject(string $bucket, string $path): ?string
     {
-        self::checkBucket($bucket);
+        $this->checkBucket($bucket);
 
         return StagedObjects::download($path);
     }
@@ -91,7 +81,7 @@ class Client
      */
     public function uploadObject(string $bucket, string $path, string $bytes, string $contentType, bool $upsert = false): void
     {
-        self::checkBucket($bucket);
+        $this->checkBucket($bucket);
         StagedObjects::upload($path, $bytes, $contentType, $upsert);
     }
 
@@ -101,7 +91,7 @@ class Client
         if ($paths === []) {
             return;
         }
-        self::checkBucket($bucket);
+        $this->checkBucket($bucket);
         StagedObjects::remove($paths);
     }
 
@@ -120,9 +110,12 @@ class Client
         return Rest::handle($this, $method, $table, $query, $body, $headers);
     }
 
-    /** The staged picture bucket is the only one the hub has. */
-    private static function checkBucket(string $bucket): void
+    /** The staged picture bucket is the only one the hub has, and it is private. */
+    private function checkBucket(string $bucket): void
     {
+        if (! $this->admin) {
+            throw new LocalException('new row violates row-level security policy', 403, 'Unauthorized');
+        }
         if ($bucket !== StagedObjects::BUCKET) {
             throw new LocalException('Bucket not found', 404, 'NoSuchBucket');
         }

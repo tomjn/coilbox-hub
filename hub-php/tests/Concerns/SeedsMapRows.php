@@ -30,9 +30,10 @@ trait SeedsMapRows
             return;
         }
         $this->failureListening = true;
-        DB::listen(function ($query) {
-            if ($this->failingTable !== null && preg_match('/\b(from|join|into|update)\s+[`"]?'.preg_quote($this->failingTable, '/').'[`"]?(\s|$)/i', $query->sql) === 1) {
-                throw new QueryException($query->connectionName, $query->sql, $query->bindings, new \Exception('The table is unreadable.'));
+        // Before the query runs, so a write to the table never happens.
+        DB::beforeExecuting(function (string $sql, array $bindings, $connection) {
+            if ($this->failingTable !== null && preg_match('/\b(from|join|into|update)\s+[`"]?'.preg_quote($this->failingTable, '/').'[`"]?(\s|$)/i', $sql) === 1) {
+                throw new QueryException($connection->getName(), $sql, $bindings, new \Exception('The table is unreadable.'));
             }
         });
     }
@@ -84,12 +85,12 @@ trait SeedsMapRows
     protected function seedMapPicture(string $mapName, array $over = []): void
     {
         $now = '2026-10-01 10:00:00.000000';
-        DB::table('asset')->insert($over + [
+        DB::table('asset')->insert(array_merge([
             'id' => (string) Str::uuid(), 'game' => null, 'unit_name' => null, 'map_name' => $mapName, 'variant' => 'minimap',
             'source_hash' => 'raw', 'hash' => str_repeat('9', 64), 'encode_profile' => 'webp', 'path' => 'maps/comet.webp',
             'origin' => 'extracted', 'tier' => 'static', 'mime' => 'image/webp', 'bytes' => 40, 'width' => 256, 'height' => 256,
             'source_archive' => $mapName, 'seen_at' => $now, 'moderation' => 'approved', 'created_at' => $now, 'updated_at' => $now,
-        ]);
+        ], $over));
     }
 
     protected function seedMapMirrorHost(string $name = 'hakora', string $template = 'http://hakora.xyz/{filename}', int $sort = 0): void

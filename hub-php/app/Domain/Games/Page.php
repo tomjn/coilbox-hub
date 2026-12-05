@@ -5,6 +5,7 @@ namespace App\Domain\Games;
 use App\Data\Client;
 use App\Data\DataException;
 use App\Data\MirrorSources;
+use Illuminate\Database\QueryException;
 
 /**
  * Everything one game's page shows, in one place a test can reach (#226).
@@ -154,7 +155,7 @@ final class Page
         }
         try {
             $copies = MirrorSources::gameUploads($gameId);
-        } catch (DataException) {
+        } catch (DataException|QueryException) {
             return [];
         }
 

@@ -105,7 +105,7 @@ sudo systemctl reload php8.4-fpm
 php /srv/www/hub.coilbox.org/current/artisan queue:restart
 ```
 
-Rolling back past the release that removed Supabase (#603) needs the `data_move` table back, because older releases read it on every request and answer 503 without it. Run `php artisan migrate:rollback --step=1` in the new release first, while it is still current, if #603's migration was the last to run. It puts the table back with every area set to `mariadb`.
+Never roll back to a release older than #597. The game catalogue moved to MariaDB then, and Supabase's copies of it are gone.
 
 Rolling back past the release that kept decided mirror requests (#761) makes `/moderation/mirrors` list approved and rejected requests as waiting, and its Approve button would add a rejected mirror. The older release does not know the `state` column. Before rolling back, run `DELETE FROM mirror_request WHERE state <> 'waiting'` in MariaDB, which drops the kept history.
 

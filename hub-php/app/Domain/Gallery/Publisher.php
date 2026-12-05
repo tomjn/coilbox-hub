@@ -176,7 +176,11 @@ final class Publisher
             // 53400 is the rate limit trigger's errcode, passed through by PostgREST.
             $status = $e->errorCode === '53400' ? 'rate_limited' : 'storage_error';
 
-            return ['ok' => false, 'reason' => 'Could not publish it: '.$e->getMessage(), 'status' => $status, 'field' => null];
+            if ($status === 'storage_error') {
+                report($e);
+            }
+
+            return ['ok' => false, 'reason' => $status === 'rate_limited' ? 'Could not publish it: '.$e->getMessage() : 'Could not publish it just now. Try again in a few minutes.', 'status' => $status, 'field' => null];
         }
 
         return ['ok' => true, 'item' => $item];
