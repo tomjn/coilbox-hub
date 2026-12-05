@@ -1,0 +1,11 @@
+{
+  "repo": "tomjn/coilbox",
+  "ref": "main",
+  "dir": "crates/tauri-plugin-coilbox-workshop/tests/fixtures",
+  "files": {
+    "bar-pack-golden.json": "cf22f34bb50ad32ea2f2af14180a376f5e0c89c6"
+  },
+  "sha256": {
+    "bar-pack-golden.json": "e9039798a6da764ff84a21a3f67639910cc30a03289c4a006564ef24b07e2ad5"
+  }
+}

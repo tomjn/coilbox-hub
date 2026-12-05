@@ -1,0 +1,11 @@
+{
+  "repo": "tomjn/coilbox",
+  "ref": "main",
+  "dir": ".",
+  "files": {
+    "catalog.json": "d6d328041879db5d6ac63f96caa49bb8d724a29a"
+  },
+  "sha256": {
+    "catalog.json": "7d83ff1e17261d163ffdfa69284d4f93bc28c6e8f07b975b7518c195b743fb82"
+  }
+}
