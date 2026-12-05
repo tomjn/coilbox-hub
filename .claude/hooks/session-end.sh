@@ -37,7 +37,7 @@ for pid in $(pgrep -x claude || true); do
   esac
 done
 
-# SessionEnd hooks get very little time, and `supabase stop` needs more than that.
+# SessionEnd hooks get very little time, and stopping the services needs more than that.
 log "running down"
 nohup "$ROOT/scripts/local-services.sh" down >>"$LOG" 2>&1 &
 exit 0

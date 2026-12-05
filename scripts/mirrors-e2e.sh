@@ -8,9 +8,10 @@
 #
 # Usage: scripts/mirrors-e2e.sh [--keep]
 #
-# Needs local Supabase already running (start it with scripts/local-services.sh up).
-# It never touches the linked production project. With --keep the temp folder and its
-# logs are left in place. The servers and database rows are always cleaned up.
+# Needs the local MariaDB already running, started with scripts/local-services.sh up mariadb,
+# and its tables made with php artisan migrate in hub-php/. It only touches that local
+# database. With --keep the temp folder and its logs are left in place. The servers and
+# database rows are always cleaned up.
 # The last line printed is "e2e ok" and the exit status is 0 when every check passes.
 
 set -euo pipefail
@@ -39,8 +40,9 @@ USER_ID=""
 JJ_DISABLED=0
 MIRRORS_INSERTED=0
 STARTED_PORTS=()
-API_URL=""
-SERVICE_KEY=""
+# The local MariaDB that scripts/local-services.sh up mariadb starts.
+DB_CONTAINER_NAME="coilbox-hub-mariadb"
+HUB_DB_ENV=(DB_CONNECTION=mariadb DB_HOST=127.0.0.1 DB_PORT=3307 DB_DATABASE=hub DB_USERNAME=hub DB_PASSWORD=hub)
 
 die() {
   echo "e2e FAILED: $*" >&2
@@ -52,23 +54,20 @@ php84() {
   PATH="$PHP84_BIN:$PATH" php "$@"
 }
 
-# Runs SQL from stdin in the local database container.
+# Runs SQL from stdin in the local database container. Output has no headers or
+# column padding, and a failed statement stops the run.
 sql() {
-  docker exec -i "$DB_CONTAINER" psql -U postgres -v ON_ERROR_STOP=1 -qAt
+  docker exec -i "$DB_CONTAINER" mariadb -uhub -phub hub -N -B
+}
+
+# Runs PHP in the hub's artisan tinker against the local database. Prints what it echoes.
+hub_tinker() {
+  (cd "$REPO/hub-php" && env "${HUB_DB_ENV[@]}" php artisan tinker --execute="$1")
 }
 
 # Reads one key from a JSON object on stdin. Fails if the key is missing or not text.
 json_get() {
   php -r '$j = json_decode(stream_get_contents(STDIN), true); $v = is_array($j) ? ($j[$argv[1]] ?? null) : null; if (!is_string($v)) { exit(1); } echo $v;' "$1"
-}
-
-# Calls the local Auth API. The key goes in through a curl config on stdin so it
-# never appears in a process list. Arguments after the third are passed to curl.
-auth_call() {
-  local key="$1" method="$2" path="$3"
-  shift 3
-  printf 'header = "apikey: %s"\nheader = "Authorization: Bearer %s"\n' "$key" "$key" |
-    curl -sS -K - -X "$method" "$API_URL$path" "$@"
 }
 
 cleanup() {
@@ -95,15 +94,16 @@ cleanup() {
     if [[ $MIRRORS_INSERTED -eq 1 ]]; then
       # Archives first, because archive.upload_mirror_id points at the mirrors.
       # archive_mirror rows go with them by cascade.
-      printf "delete from public.archive where internal_name like 'E2E Map v1.0 %%' or upload_mirror_id in ('e2e-a', 'e2e-b');\ndelete from public.mirror where id in ('e2e-a', 'e2e-b');\n" | sql >/dev/null
+      printf "delete from archive where internal_name like 'E2E Map v1.0 %%' or upload_mirror_id in ('e2e-a', 'e2e-b');\ndelete from mirror where id in ('e2e-a', 'e2e-b');\n" | sql >/dev/null
     fi
     if [[ $JJ_DISABLED -eq 1 ]]; then
-      echo "update public.mirror set enabled = true where id = 'jj-darkstars';" | sql >/dev/null
+      echo "update mirror set enabled = true where id = 'jj-darkstars';" | sql >/dev/null
     fi
-  fi
-
-  if [[ -n "$USER_ID" && -n "$API_URL" ]]; then
-    auth_call "$SERVICE_KEY" DELETE "/auth/v1/admin/users/$USER_ID" -o /dev/null
+    if [[ -n "$USER_ID" ]]; then
+      # Refresh tokens and linked providers go with the account by cascade. Access
+      # tokens, the profile and points have no such link.
+      printf "delete from personal_access_tokens where tokenable_id = '%s';\ndelete from community_point where user_id = '%s';\ndelete from profile where user_id = '%s';\ndelete from auth_user where id = '%s';\n" "$USER_ID" "$USER_ID" "$USER_ID" "$USER_ID" | sql >/dev/null
+    fi
   fi
 
   if [[ -n "$TMP" && -d "$TMP" ]]; then
@@ -129,21 +129,8 @@ do
   fi
 done
 
-DB_CONTAINER="$(docker ps --filter name=supabase_db --format '{{.Names}}' | head -n 1)"
-[[ -n "$DB_CONTAINER" ]] || die "no local Supabase database container is running"
-
-STATUS_JSON="$(supabase status -o json 2>/dev/null)" || die "supabase status failed, is local Supabase running?"
-API_URL="$(json_get API_URL <<<"$STATUS_JSON")"
-# The older JWT style keys are preferred when present. Otherwise use the newer names.
-PUBLISHABLE_KEY="$(json_get ANON_KEY <<<"$STATUS_JSON" || json_get PUBLISHABLE_KEY <<<"$STATUS_JSON")"
-SERVICE_KEY="$(json_get SERVICE_ROLE_KEY <<<"$STATUS_JSON" || json_get SECRET_KEY <<<"$STATUS_JSON")"
-JWT_SECRET="$(json_get JWT_SECRET <<<"$STATUS_JSON")"
-unset STATUS_JSON
-
-case "$API_URL" in
-  http://127.0.0.1:*|http://localhost:*) ;;
-  *) die "supabase status reports a non-local API URL, refusing to continue" ;;
-esac
+DB_CONTAINER="$(docker ps --filter "name=^$DB_CONTAINER_NAME\$" --format '{{.Names}}' | head -n 1)"
+[[ -n "$DB_CONTAINER" ]] || die "the local MariaDB container is not running, run scripts/local-services.sh up mariadb"
 
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/mirrors-e2e.XXXXXX")"
 echo "temp folder $TMP"
@@ -201,14 +188,14 @@ done
 echo "select 1;" | sql >/dev/null || die "cannot run SQL in $DB_CONTAINER"
 MIRRORS_INSERTED=1
 sql >/dev/null <<SQL
-delete from public.archive where internal_name like 'E2E Map v1.0 %' or upload_mirror_id in ('e2e-a', 'e2e-b');
-delete from public.mirror where id in ('e2e-a', 'e2e-b');
-insert into public.mirror (id, name, base_url, public_key, enabled, healthy) values
+delete from archive where internal_name like 'E2E Map v1.0 %' or upload_mirror_id in ('e2e-a', 'e2e-b');
+delete from mirror where id in ('e2e-a', 'e2e-b');
+insert into mirror (id, name, base_url, public_key, enabled, healthy) values
   ('e2e-a', 'E2E mirror A', 'http://127.0.0.1:$MIRROR_A_PORT', '${MIRROR_PUBLIC[a]}', true, true),
   ('e2e-b', 'E2E mirror B', 'http://127.0.0.1:$MIRROR_B_PORT', '${MIRROR_PUBLIC[b]}', true, true);
 SQL
 # Disabled for the run so the real mirror gets no upload. Cleanup turns it back on.
-echo "update public.mirror set enabled = false where id = 'jj-darkstars';" | sql >/dev/null
+echo "update mirror set enabled = false where id = 'jj-darkstars';" | sql >/dev/null
 JJ_DISABLED=1
 
 # --- 3. Start the mirrors and the hub ---
@@ -228,7 +215,7 @@ start_mirror b $MIRROR_B_PORT
 STARTED_PORTS+=("$HUB_PORT")
 (
   cd "$REPO/hub-php"
-  export SUPABASE_URL="$API_URL" SUPABASE_PUBLISHABLE_KEY="$PUBLISHABLE_KEY" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_KEY"
+  export "${HUB_DB_ENV[@]}"
   export HUB_MIRROR_SECRET_KEY="$HUB_SECRET" HUB_MIRROR_NEXT_SECRET_KEY=""
   export CACHE_STORE=array SESSION_DRIVER=array PHP_CLI_SERVER_WORKERS=4
   nohup php artisan serve --host=127.0.0.1 --port=$HUB_PORT --no-reload >"$TMP/hub.log" 2>&1 &
@@ -244,44 +231,25 @@ echo "mirrors and hub are up"
 # --- 4. A local test user and its access token ---
 
 EMAIL="e2e-$(openssl rand -hex 6)@example.test"
-PASSWORD="$(openssl rand -hex 16)"
-created="$(auth_call "$SERVICE_KEY" POST /auth/v1/admin/users \
-  -H 'Content-Type: application/json' \
-  -d "{\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\",\"email_confirm\":true}")"
-USER_ID="$(json_get id <<<"$created")" || die "could not create the test user: $created"
-
-signin="$(auth_call "$PUBLISHABLE_KEY" POST '/auth/v1/token?grant_type=password' \
-  -H 'Content-Type: application/json' \
-  -d "{\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\"}")"
-if ! E2E_ACCESS_TOKEN="$(json_get access_token <<<"$signin")"
-then
-  # The local project has email sign in turned off, because the hub signs people in
-  # with GitHub. So the run signs a short lived token for the test user with the local
-  # project's own JWT secret instead. The secret only works against local Supabase.
-  echo "password sign in is off locally ($(json_get error_code <<<"$signin" || echo unknown)), signing a local token instead"
-  # Auth only accepts a token whose session exists, so make one. It goes when the user does.
-  SESSION_ID="$(php -r 'echo sprintf("%s-%s-4%s-8%s-%s", bin2hex(random_bytes(4)), bin2hex(random_bytes(2)), substr(bin2hex(random_bytes(2)), 1), substr(bin2hex(random_bytes(2)), 1), bin2hex(random_bytes(6)));')"
-  echo "insert into auth.sessions (id, user_id, aal, created_at, updated_at) values ('$SESSION_ID', '$USER_ID', 'aal1', now(), now());" | sql >/dev/null
-  E2E_ACCESS_TOKEN="$(LOCAL_JWT_SECRET="$JWT_SECRET" php -r '
-    $b64 = fn (string $s): string => rtrim(strtr(base64_encode($s), "+/", "-_"), "=");
-    $now = time();
-    $claims = ["aud" => "authenticated", "role" => "authenticated", "sub" => $argv[1], "iat" => $now, "exp" => $now + 600,
-      "aal" => "aal1", "email" => $argv[2], "session_id" => $argv[3]];
-    $head = $b64(json_encode(["alg" => "HS256", "typ" => "JWT"]));
-    $body = $b64(json_encode($claims));
-    echo $head.".".$body.".".$b64(hash_hmac("sha256", $head.".".$body, getenv("LOCAL_JWT_SECRET"), true));
-  ' "$USER_ID" "$EMAIL" "$SESSION_ID")"
-fi
+# The id is chosen here, so cleanup can remove the account even if a later step fails.
+USER_ID="$(uuidgen | tr 'A-Z' 'a-z')"
+# Makes the account the way the hub's tests do, then starts a session for it. The
+# last line printed is the access token.
+E2E_ACCESS_TOKEN="$(hub_tinker '
+Illuminate\Support\Facades\DB::table("auth_user")->insert([
+  "id" => "'"$USER_ID"'", "email" => "'"$EMAIL"'", "app_metadata" => "{}", "user_metadata" => "{}",
+  "is_anonymous" => false, "created_at" => gmdate("Y-m-d H:i:s.u"), "copied_at" => gmdate("Y-m-d H:i:s.u"), "copy_hash" => "",
+]);
+echo "token:", App\Auth\HubTokens::start("'"$USER_ID"'")["access_token"], "\n";
+' | sed -n 's/^token://p' | tail -n 1)"
+[[ -n "$E2E_ACCESS_TOKEN" ]] || die "could not make the test user and its token"
 export E2E_ACCESS_TOKEN
-unset PASSWORD signin created JWT_SECRET
 echo "test user signed in"
 
 # --- 5. Upload as Coilbox ---
 
 mkdir -p "$TMP/client"
 upload_out="$(php "$REPO/scripts/mirrors-e2e-upload.php" "$HUB_URL" "$TMP/client")" || die "the upload client failed"
-# Kept for withdrawing the upload in step 8, but no longer in the environment.
-USER_TOKEN="$E2E_ACCESS_TOKEN"
 unset E2E_ACCESS_TOKEN
 upload_json="$(tail -n 1 <<<"$upload_out")"
 FILENAME="$(json_get filename <<<"$upload_json")"
@@ -353,7 +321,7 @@ echo "catalogue seq {$catalogue['seq']} verifies and lists the archive\n";
 PHP
 
 # The hub should also know that both mirrors hold the file, from their reports.
-holders="$(echo "select count(*) from public.archive_mirror where archive_id = '$ARCHIVE_ID' and mirror_id in ('e2e-a', 'e2e-b');" | sql)"
+holders="$(echo "select count(*) from archive_mirror where archive_id = '$ARCHIVE_ID' and mirror_id in ('e2e-a', 'e2e-b');" | sql)"
 [[ "$holders" == "2" ]] || die "the hub records $holders mirrors holding the archive, expected 2"
 echo "hub records both mirrors as holding the archive"
 
@@ -368,16 +336,14 @@ echo "hub took a mismatch report"
 
 # --- 8. The uploader withdraws it, and both mirrors delete it ---
 
-# Through PostgREST as the test user, the way the uploads page calls it.
-removed="$(printf 'header = "apikey: %s"\nheader = "Authorization: Bearer %s"\n' "$PUBLISHABLE_KEY" "$USER_TOKEN" |
-  curl -sS -K - -X POST -H 'Content-Type: application/json' \
-    -d "{\"p_id\":\"$ARCHIVE_ID\",\"p_reason\":\"withdrawn\",\"p_note\":null}" \
-    "$API_URL/rest/v1/rpc/remove_archive")"
-unset USER_TOKEN
+# Through the hub's remove_archive as the test user, the way the uploads page calls it.
+removed="$(hub_tinker '
+echo "removed:", json_encode(App\Data\Data::forUser("'"$USER_ID"'", "aal1")->rpc("remove_archive", ["p_id" => "'"$ARCHIVE_ID"'", "p_reason" => "withdrawn", "p_note" => null])), "\n";
+' | sed -n 's/^removed://p' | tail -n 1)"
 [[ "$removed" == '"removed"' ]] || die "remove_archive answered $removed"
 echo "uploader withdrew the archive"
 
-open_reports="$(echo "select count(*) from public.archive_mismatch where archive_id = '$ARCHIVE_ID' and (handled_how is distinct from 'removed' or ip is not null);" | sql)"
+open_reports="$(echo "select count(*) from archive_mismatch where archive_id = '$ARCHIVE_ID' and (not (handled_how <=> 'removed') or ip is not null);" | sql)"
 [[ "$open_reports" == "0" ]] || die "$open_reports mismatch reports are still open or keep an address after removal"
 
 for id in a b
