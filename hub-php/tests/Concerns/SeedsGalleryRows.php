@@ -48,7 +48,7 @@ trait SeedsGalleryRows
      */
     protected function galleryBuildpic(string $game, string $unit, array $over = []): void
     {
-        $this->galleryAsset($over + ['game' => $game, 'unit_name' => $unit, 'variant' => 'buildpic', 'path' => 'units/'.$unit.'.webp', 'width' => 256, 'height' => 256]);
+        $this->galleryAsset($over + ['game' => $game, 'unit_name' => $unit, 'variant' => 'buildpic', 'path' => 'units/'.$game.'/buildpic/'.$unit.'.webp', 'width' => 256, 'height' => 256]);
     }
 
     /** @param array<string, mixed> $over */
