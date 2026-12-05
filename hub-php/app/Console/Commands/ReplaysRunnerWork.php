@@ -7,6 +7,7 @@ use App\Domain\Replays\RunnerQueue;
 use App\Domain\Replays\RunnerWork;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\Console\Formatter\OutputFormatter;
 
 /**
  * Shows the replay runner queue: how many replays each need has, the claims
@@ -40,7 +41,7 @@ class ReplaysRunnerWork extends Command
             $this->line('No live claims.');
         }
         foreach ($claims as $claim) {
-            $this->line("{$claim->game_id} {$claim->user_id} {$claim->runner} {$claim->need} {$claim->claimed_at} {$claim->expires_at}");
+            $this->line("{$claim->game_id} {$claim->user_id} ".self::shown($claim->runner)." {$claim->need} {$claim->claimed_at} {$claim->expires_at}");
         }
 
         $this->line('Failures:');
@@ -56,13 +57,26 @@ class ReplaysRunnerWork extends Command
     private function listFailures(): int
     {
         foreach (DB::table('replay_work_failure')->orderByDesc('failed_at')->orderByDesc('id')->get() as $failure) {
-            $this->line("{$failure->failed_at} {$failure->game_id} {$failure->user_id} {$failure->runner} {$failure->platform} {$failure->logger_version} {$failure->recorder_version} {$failure->reason}");
+            $this->line("{$failure->failed_at} {$failure->game_id} {$failure->user_id} ".self::shown($failure->runner)." {$failure->platform} {$failure->logger_version} {$failure->recorder_version} {$failure->reason}");
             if ($failure->detail !== null && $failure->detail !== '') {
-                $this->line('  '.$failure->detail);
+                $this->line('  '.self::shown($failure->detail));
             }
         }
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Text a runner sent, made safe to print. A runner picks its own name and
+     * detail, so control characters become spaces and console tags are printed
+     * as they were typed.
+     */
+    private static function shown(string $text): string
+    {
+        // Null means the text is not valid UTF-8, so keep only printable ASCII.
+        $plain = preg_replace('/\p{C}/u', ' ', $text) ?? preg_replace('/[^\x20-\x7E]/', '?', $text);
+
+        return OutputFormatter::escape((string) $plain);
     }
 
     private function clearFailures(bool $dry): int

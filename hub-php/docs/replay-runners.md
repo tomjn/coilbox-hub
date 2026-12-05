@@ -97,7 +97,7 @@ Each list must hold at least one entry and at most 100. Each entry is text of 1 
 | `409` | `reason` `too_many_claims` | The account already holds the most replays it may, counting all its runner names. `Retry-After` says how many seconds to wait, as on a `204`. |
 | `400` | `reason` `bad_request` | `error` says what is wrong with the body. |
 | `401` | `error` | No key, or a key that does not work. |
-| `429` | `reason` `too_many_requests` | The account made 120 claims in the last five minutes, counting all its keys and runner names. `Retry-After` says how many seconds until it may ask again. |
+| `429` | `reason` `too_many_requests` | The account sent 120 claim requests in a five minute window that starts at its first, counting all its keys and runner names and whatever the hub answered. `Retry-After` says how many seconds until it may ask again. |
 
 Every refusal from these routes has the body `{"error": "<sentence>", "reason": "<code>"}`, except `401`, which has only `error`.
 
@@ -143,7 +143,7 @@ A claim lasts `lease_seconds` from when it is made or renewed. The hub's setting
 
 An account can hold `open_claims` replays at once across all its runner names. The hub's setting is 4. When the hub has nothing to give, it tells the runner to wait `idle_seconds` in `Retry-After`. The hub's setting is 300 seconds. These three are choices about how the queue behaves, not measurements, and they are set in `config/hub.php`.
 
-The claim route allows 120 claims in five minutes for each account, whichever key or runner name sends them. That too is a choice. A runner that obeys `Retry-After` sends far fewer. Past the limit the hub answers `429`.
+The claim route allows 120 claim requests in a five minute window for each account, whichever key or runner name sends them. That too is a choice. A runner that obeys `Retry-After` sends far fewer. Past the limit the hub answers `429`.
 
 ## Renewing a claim
 

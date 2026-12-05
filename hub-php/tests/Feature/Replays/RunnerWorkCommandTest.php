@@ -3,6 +3,7 @@
 namespace Tests\Feature\Replays;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\SeedsRunnerReplays;
 use Tests\TestCase;
@@ -51,6 +52,26 @@ class RunnerWorkCommandTest extends TestCase
             ->expectsOutputToContain('  tick 4411 differed')
             ->doesntExpectOutputToContain('Needs:')
             ->assertSuccessful();
+    }
+
+    public function test_what_a_runner_sent_cannot_drive_the_terminal(): void
+    {
+        // A runner chooses its own name and detail, and the owner reads them in a terminal.
+        DB::table('replay_work_failure')->where('reason', 'diverged')->update([
+            'runner' => 'attic <fg=red>1</>',
+            'detail' => "bad\e[2Jscreen\nforged <fg=red>line</>",
+        ]);
+        DB::table('replay_work_claim')->update(['runner' => 'attic <fg=red>1</>']);
+
+        Artisan::call('replays:runner-work', ['--failures' => true]);
+        $failures = Artisan::output();
+        Artisan::call('replays:runner-work');
+        $claims = Artisan::output();
+
+        $this->assertStringNotContainsString("\e", $failures);
+        $this->assertStringContainsString('  bad [2Jscreen forged <fg=red>line</>', $failures);
+        $this->assertStringContainsString('attic <fg=red>1</> amd64-linux', $failures);
+        $this->assertStringContainsString('attic <fg=red>1</> analysis', $claims);
     }
 
     public function test_it_says_when_no_claim_is_live(): void
