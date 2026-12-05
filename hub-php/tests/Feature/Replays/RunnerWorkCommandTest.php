@@ -35,10 +35,21 @@ class RunnerWorkCommandTest extends TestCase
         $this->artisan('replays:runner-work')
             ->expectsOutputToContain('analysis 1')
             ->expectsOutputToContain('track 0')
-            ->expectsOutputToContain($this->a.' attic-1 analysis '.self::FUTURE)
+            ->expectsOutputToContain($this->a.' '.self::ALICE.' attic-1 analysis '.self::PAST.' '.self::FUTURE)
             ->expectsOutputToContain('no_map 2')
             ->expectsOutputToContain('diverged 1')
             ->expectsOutputToContain('crashed 0')
+            ->assertSuccessful();
+    }
+
+    public function test_failures_lists_each_failure_with_its_detail(): void
+    {
+        DB::table('replay_work_failure')->where('reason', 'diverged')->update(['detail' => 'tick 4411 differed']);
+
+        $this->artisan('replays:runner-work', ['--failures' => true])
+            ->expectsOutputToContain(self::PAST.' '.$this->b.' '.self::ALICE.' attic-1 amd64-linux 9 5 diverged')
+            ->expectsOutputToContain('  tick 4411 differed')
+            ->doesntExpectOutputToContain('Needs:')
             ->assertSuccessful();
     }
 

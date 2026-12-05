@@ -14,7 +14,7 @@ use Illuminate\Http\Request;
 
 /**
  * The desktop app's sign in on `/api/v1`. Coilbox sends its access token as `Authorization: Bearer <token>`.
- * The token is a hub token (`id|secret`) or an autohost key, both checked on
+ * The token is a hub token (`id|secret`), an autohost key or a runner key, all checked on
  * the hub, and nothing else in the request is trusted about who is calling.
  * Supabase's tokens stopped working in #636.
  *

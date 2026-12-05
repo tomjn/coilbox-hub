@@ -79,7 +79,7 @@ class RunnerKeysAccountTest extends TestCase
 
     public function test_signed_out_visitors_cannot_make_a_key(): void
     {
-        $this->post('/account/runner-keys', ['label' => 'attic-1'])->assertRedirect();
+        $this->post('/account/runner-keys', ['label' => 'attic-1'])->assertRedirect('/publish');
 
         $this->assertSame(0, DB::table('runner_key')->count());
     }
@@ -89,7 +89,7 @@ class RunnerKeysAccountTest extends TestCase
         $this->hubToken(self::OTHER);
         RunnerKeys::create(self::OTHER, 'theirs');
 
-        $this->post('/account/runner-keys/revoke', ['id' => (string) DB::table('runner_key')->value('id')])->assertRedirect();
+        $this->post('/account/runner-keys/revoke', ['id' => (string) DB::table('runner_key')->value('id')])->assertRedirect('/publish');
 
         $this->assertSame(1, DB::table('runner_key')->count());
     }

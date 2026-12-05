@@ -43,6 +43,30 @@ class RunnerRequestTest extends TestCase
         $this->assertNull($request->maxPlayers);
     }
 
+    public function test_null_counts_as_absent_for_the_optional_fields(): void
+    {
+        $request = RunnerRequest::parse(json_encode(self::REQUIRED + ['games' => null, 'engines' => null, 'max_duration' => null, 'max_players' => null]));
+
+        $this->assertInstanceOf(RunnerRequest::class, $request);
+        $this->assertNull($request->gamesOnly);
+        $this->assertNull($request->gamesExcept);
+        $this->assertNull($request->enginesOnly);
+        $this->assertNull($request->enginesExcept);
+        $this->assertNull($request->maxDuration);
+        $this->assertNull($request->maxPlayers);
+    }
+
+    public function test_the_largest_versions_and_lists_parse(): void
+    {
+        $request = RunnerRequest::parse(json_encode(['logger_version' => 4294967295, 'recorder_version' => 4294967295,
+            'games' => ['only' => array_fill(0, 100, 'a')], 'engines' => ['except' => array_fill(0, 100, 'a')]] + self::REQUIRED));
+
+        $this->assertInstanceOf(RunnerRequest::class, $request);
+        $this->assertSame(4294967295, $request->loggerVersion);
+        $this->assertCount(100, $request->gamesOnly);
+        $this->assertCount(100, $request->enginesExcept);
+    }
+
     public function test_the_runner_name_is_trimmed_and_extra_keys_are_ignored(): void
     {
         $request = RunnerRequest::parse(json_encode(['runner' => '  attic-1 ', 'extra' => true] + self::REQUIRED));
@@ -74,6 +98,12 @@ class RunnerRequestTest extends TestCase
             'engines.except text' => [$with(['engines' => ['except' => 'x']]), 'engines.except'],
             'max_duration zero' => [$with(['max_duration' => 0]), 'max_duration'],
             'max_players negative' => [$with(['max_players' => -1]), 'max_players'],
+            'runner null' => [$with(['runner' => null]), 'runner'],
+            'logger_version too big' => [$with(['logger_version' => 4294967296]), 'logger_version'],
+            'recorder_version too big' => [$with(['recorder_version' => 4294967296]), 'recorder_version'],
+            'runner with an escape character' => [$with(['runner' => "att\u{1b}[31mic"]), 'runner'],
+            'games.only has 101 entries' => [$with(['games' => ['only' => array_fill(0, 101, 'a')]]), 'games.only'],
+            'engines.except has 101 entries' => [$with(['engines' => ['except' => array_fill(0, 101, 'a')]]), 'engines.except'],
         ];
     }
 

@@ -3,6 +3,7 @@
 namespace Tests\Feature\Replays;
 
 use App\Domain\Replays\ReplayAnalyses;
+use App\Domain\Replays\RunnerKeys;
 use App\Jobs\CheckReplay;
 use App\Jobs\CheckReplayAnalysis;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -97,6 +98,24 @@ class ReplayAnalysisTest extends ModerationTestCase
         $this->assertSame([6, self::events()], [(int) $kept->logger_version, $kept->events]);
         $this->assertSame(['unit_created' => 72, 'unit_destroyed' => 7, 'game_over' => 1], array_intersect_key(json_decode($kept->counts, true), ['unit_created' => 0, 'unit_destroyed' => 0, 'game_over' => 0]));
         $this->assertSame(1, ReplayAnalyses::agreements(self::SF));
+    }
+
+    public function test_a_runner_key_sends_an_analysis_as_its_account(): void
+    {
+        DB::table('auth_user')->where('id', self::ALICE)->delete();
+        DB::table('auth_user')->insert([
+            'id' => self::ALICE, 'email' => self::ALICE.'@example.test', 'email_confirmed_at' => '2026-01-01 00:00:00.000000',
+            'app_metadata' => '{}', 'user_metadata' => '{}', 'is_anonymous' => false,
+            'created_at' => '2026-01-01 00:00:00.000000', 'copied_at' => '2026-11-19 00:00:00.000000', 'copy_hash' => str_repeat('0', 40),
+        ]);
+        $key = RunnerKeys::create(self::ALICE, 'attic-1');
+
+        $id = $this->call('POST', '/api/v1/replays/'.self::SF.'/analyses', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$key, 'CONTENT_TYPE' => 'application/json'],
+            json_encode(['logger_version' => 6, 'events' => self::events()]))->assertStatus(202)->json('analysis.id');
+        (new CheckReplayAnalysis($id))->handle();
+
+        $row = DB::table('replay_analysis_submission')->where('id', $id)->first();
+        $this->assertSame([self::ALICE, 'kept'], [$row->user_id, $row->state]);
     }
 
     public function test_an_analysis_with_one_changed_total_is_refused_with_its_reason(): void

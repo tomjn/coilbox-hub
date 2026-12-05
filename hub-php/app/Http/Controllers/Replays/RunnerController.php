@@ -9,6 +9,7 @@ use App\Support\Bearer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\RateLimiter;
 
 /** `/api/v1/runner/claims`, for replay runners. */
 class RunnerController extends Controller
@@ -17,7 +18,11 @@ class RunnerController extends Controller
     {
         $auth = Bearer::authenticate($request, runner: true);
 
-        return $auth instanceof JsonResponse ? $auth : self::answer(RunnerWork::claim($auth, $request->getContent()));
+        if ($auth instanceof JsonResponse) {
+            return $auth;
+        }
+
+        return self::tooMany($auth->userId) ?? self::answer(RunnerWork::claim($auth, $request->getContent()));
     }
 
     public function renew(Request $request, string $id): JsonResponse|Response
@@ -44,6 +49,27 @@ class RunnerController extends Controller
     public function preflight(): Response
     {
         return Api::preflight();
+    }
+
+    /**
+     * Counts a claim against the account. Gives the `429` once the account has
+     * made 120 in five minutes. The 120 is a choice and not a measurement. It is
+     * counted by account after the key is checked, so a made up key makes no
+     * entry. Four runners that obey the wait the hub gives send 4 in five minutes.
+     */
+    private static function tooMany(string $userId): ?JsonResponse
+    {
+        $key = 'runner-claim|'.$userId;
+        if (RateLimiter::tooManyAttempts($key, 120)) {
+            return Api::json(
+                ['error' => 'Too many claims from this account. Wait for the time the hub gave, then ask again.', 'reason' => 'too_many_requests'],
+                429,
+                'no-store',
+            )->withHeaders(['Retry-After' => (string) RateLimiter::availableIn($key)]);
+        }
+        RateLimiter::hit($key, 300);
+
+        return null;
     }
 
     /**

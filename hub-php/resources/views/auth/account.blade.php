@@ -224,7 +224,7 @@
             </form>
         </section>
 
-        <section aria-labelledby="delete-heading"class="flex flex-col gap-4 rounded-md border border-red-950 bg-card p-5">
+        <section aria-labelledby="delete-heading" class="flex flex-col gap-4 rounded-md border border-red-950 bg-card p-5">
             <h2 id="delete-heading" class="{{ $heading }}">Delete your account</h2>
             <p class="text-sm text-neutral-400">This removes your account and everything you have published, including anything you had already withdrawn. Import links for those items stop working. You cannot undo it. Withdrawing a single item is different, and you can undo that.</p>
             <p class="text-sm text-neutral-400">If a moderator rejected a picture you uploaded for safety reasons, your display name and your username from the service you signed in with stay with that record, so it still says who uploaded it.</p>

@@ -197,6 +197,23 @@ class RunnerQueueTest extends TestCase
         $this->assertNull($this->next());
     }
 
+    public function test_a_replay_on_a_mirror_that_is_switched_off_is_not_offered(): void
+    {
+        $this->listed($this->a);
+        DB::table('mirror')->update(['enabled' => false]);
+
+        $this->assertNull($this->next());
+    }
+
+    public function test_restrictions_apply_together(): void
+    {
+        $this->listed($this->a, ['game' => 'Other', 'duration' => 100, 'started_at' => '2026-11-26 09:00:00']);
+        $this->listed($this->b, ['game' => 'SplinterFaction', 'duration' => 5000, 'started_at' => '2026-11-25 09:00:00']);
+        $this->listed($this->c, ['game' => 'SplinterFaction', 'duration' => 100, 'started_at' => '2026-11-01 09:00:00']);
+
+        $this->assertNext($this->c, 'analysis', $this->next(['gamesOnly' => ['SplinterFaction'], 'maxDuration' => 600]));
+    }
+
     public function test_a_track_upload_that_lapsed_does_not_hide_the_replay(): void
     {
         $this->listed($this->a);

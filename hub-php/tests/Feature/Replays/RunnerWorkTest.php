@@ -8,6 +8,7 @@ use App\Domain\Replays\ReplaySeeders;
 use App\Domain\Replays\RunnerKeys;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Testing\TestResponse;
 use Tests\Concerns\SeedsRunnerReplays;
 use Tests\Feature\Moderation\ModerationTestCase;
@@ -21,6 +22,15 @@ class RunnerWorkTest extends ModerationTestCase
     {
         parent::setUp();
         $this->setUpRunnerReplays();
+        RateLimiter::clear('runner-claim|'.self::ALICE);
+        RateLimiter::clear('runner-claim|'.self::BOB);
+    }
+
+    protected function tearDown(): void
+    {
+        RateLimiter::clear('runner-claim|'.self::ALICE);
+        RateLimiter::clear('runner-claim|'.self::BOB);
+        parent::tearDown();
     }
 
     /** @param array<string, mixed> $body */
@@ -69,11 +79,27 @@ class RunnerWorkTest extends ModerationTestCase
                 'map' => 'Supreme Isthmus v1.8', 'duration' => 600,
             ]);
         $this->assertEqualsWithDelta(time() + 900, $response->json('claim.expires_at'), 10);
+        $response->assertJsonPath('claim.lease_seconds', 900);
         $this->assertSame(1, DB::table('replay_work_claim')->where('game_id', $this->a)->where('user_id', self::ALICE)->count());
 
         $this->claim()->assertStatus(204)->assertHeader('Retry-After', '300')->assertHeader('Cache-Control', 'no-store, private')
             ->assertHeader('Access-Control-Allow-Origin', '*');
         $this->assertSame('', $this->claim()->getContent());
+    }
+
+    public function test_an_account_is_limited_to_120_claims_in_five_minutes(): void
+    {
+        $token = $this->hubToken(self::ALICE);
+        for ($i = 0; $i < 120; $i++) {
+            $this->claimWith($token)->assertStatus(204);
+        }
+
+        $response = $this->claimWith($token)->assertStatus(429)->assertJsonPath('reason', 'too_many_requests')
+            ->assertJsonStructure(['error'])->assertHeader('Access-Control-Allow-Origin', '*');
+        $this->assertGreaterThan(0, (int) $response->headers->get('Retry-After'));
+        $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
+        $this->claim([], self::BOB)->assertStatus(204);
+        $this->call('POST', '/api/v1/runner/claims', [], [], [], ['CONTENT_TYPE' => 'application/json'], '{}')->assertStatus(401);
     }
 
     public function test_a_runner_two_versions_behind_is_told_to_update(): void
@@ -100,8 +126,22 @@ class RunnerWorkTest extends ModerationTestCase
 
         $this->claim()->assertStatus(201);
         $this->claim(['runner' => 'attic-2'])->assertStatus(201);
-        $this->claim()->assertStatus(409)->assertJsonPath('reason', 'too_many_claims');
+        $this->claim()->assertStatus(409)->assertJsonPath('reason', 'too_many_claims')->assertHeader('Retry-After', '300');
         $this->claim([], self::BOB)->assertStatus(201);
+    }
+
+    public function test_a_claim_that_ran_out_does_not_count_towards_open_claims(): void
+    {
+        config(['hub.runners.open_claims' => 1]);
+        $this->listed($this->a);
+        $this->listed($this->b);
+        DB::table('replay_work_claim')->insert([
+            'game_id' => $this->a, 'id' => '55555555-5555-4555-8555-555555555555', 'user_id' => self::ALICE, 'runner' => 'attic-1',
+            'platform' => 'amd64-linux', 'logger_version' => 9, 'recorder_version' => 5, 'need' => 'analysis',
+            'claimed_at' => self::PAST, 'expires_at' => self::PAST,
+        ]);
+
+        $this->claim()->assertStatus(201);
     }
 
     public function test_renew_moves_the_expiry_and_a_lapsed_claim_taken_by_another_is_gone(): void
@@ -112,7 +152,7 @@ class RunnerWorkTest extends ModerationTestCase
         DB::table('replay_work_claim')->where('id', $id)->update(['expires_at' => self::PAST]);
         $response = $this->act('renew', $id)->assertStatus(200)->assertJsonPath('claim.id', $id)->assertJsonPath('claim.need', 'analysis')
             ->assertJsonMissingPath('claim.replay');
-        $this->assertSame(['id', 'need', 'expires_at'], array_keys($response->json('claim')));
+        $this->assertSame(['id', 'need', 'expires_at', 'lease_seconds'], array_keys($response->json('claim')));
         $this->assertEqualsWithDelta(time() + 900, $response->json('claim.expires_at'), 10);
         $this->assertGreaterThan(gmdate('Y-m-d H:i:s'), (string) DB::table('replay_work_claim')->where('id', $id)->value('expires_at'));
 
@@ -175,6 +215,16 @@ class RunnerWorkTest extends ModerationTestCase
         $this->assertSame(0, DB::table('replay_work_claim')->count());
         $this->claim()->assertStatus(204);
         $this->claim(['runner' => 'attic-2'])->assertStatus(201);
+    }
+
+    public function test_fail_cuts_a_long_detail_to_2000_characters(): void
+    {
+        $this->listed($this->a);
+        $id = $this->claimId($this->claim());
+
+        $this->act('fail', $id, self::ALICE, ['reason' => 'crashed', 'detail' => str_repeat('é', 3000)])->assertStatus(204);
+
+        $this->assertSame(2000, mb_strlen((string) DB::table('replay_work_failure')->value('detail')));
     }
 
     public function test_fail_refuses_an_unknown_reason(): void

@@ -10,6 +10,12 @@ final class RunnerRequest
 {
     public const PLATFORMS = ['amd64-linux', 'amd64-windows', 'arm64-macos', 'arm64-linux'];
 
+    /** The most entries a restriction list may hold. A policy choice, not a measurement. */
+    public const MAX_LIST_ENTRIES = 100;
+
+    /** The largest a version may be, as the claim row stores it in an unsigned 32 bit column. */
+    private const MAX_VERSION = 4294967295;
+
     /**
      * @param  list<string>|null  $gamesOnly
      * @param  list<string>|null  $gamesExcept
@@ -40,8 +46,8 @@ final class RunnerRequest
 
         $runner = $json['runner'] ?? null;
         $runner = is_string($runner) ? trim($runner) : null;
-        if ($runner === null || mb_strlen($runner) < 1 || mb_strlen($runner) > 100) {
-            return 'runner must be text of 1 to 100 characters.';
+        if ($runner === null || mb_strlen($runner) < 1 || mb_strlen($runner) > 100 || preg_match('/\p{Cc}/u', $runner) !== 0) {
+            return 'runner must be text of 1 to 100 characters, with no control characters.';
         }
         $platform = $json['platform'] ?? null;
         if (! is_string($platform) || ! in_array($platform, self::PLATFORMS, true)) {
@@ -52,8 +58,13 @@ final class RunnerRequest
                 return $field.' must be a whole number, at least 1.';
             }
         }
+        foreach (['logger_version', 'recorder_version'] as $field) {
+            if ($json[$field] > self::MAX_VERSION) {
+                return $field.' must be at most '.self::MAX_VERSION.'.';
+            }
+        }
         foreach (['max_duration', 'max_players'] as $field) {
-            if (array_key_exists($field, $json) && (! is_int($json[$field]) || $json[$field] < 1)) {
+            if (($json[$field] ?? null) !== null && (! is_int($json[$field]) || $json[$field] < 1)) {
                 return $field.' must be a whole number, at least 1.';
             }
         }
@@ -83,7 +94,7 @@ final class RunnerRequest
      */
     private static function restriction(array $json, string $field): array|string
     {
-        if (! array_key_exists($field, $json)) {
+        if (($json[$field] ?? null) === null) {
             return [];
         }
         $value = $json[$field];
@@ -95,6 +106,9 @@ final class RunnerRequest
         $list = $value[$key];
         if (! is_array($list) || $list === [] || ! array_is_list($list)) {
             return $field.'.'.$key.' must be a list with at least one entry.';
+        }
+        if (count($list) > self::MAX_LIST_ENTRIES) {
+            return $field.'.'.$key.' must have at most '.self::MAX_LIST_ENTRIES.' entries.';
         }
         foreach ($list as $entry) {
             if (! is_string($entry) || mb_strlen($entry) < 1 || mb_strlen($entry) > 255) {

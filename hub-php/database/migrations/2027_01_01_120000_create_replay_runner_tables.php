@@ -9,7 +9,9 @@ use Illuminate\Support\Facades\Schema;
  * Tables for the replay runner queue. A runner key lets a program on a spare
  * computer ask for replays that need an analysis or a track. A claim holds a
  * replay for one runner, and a failure records a run that did not finish.
- * None of them has a foreign key to `replay`, so a removed replay keeps its rows.
+ * None of them has a foreign key to `replay`. A removed replay keeps its `replay`
+ * row in state `removed`, so nothing deletes its claim and failure rows for us.
+ * `RunnerWork::forgetReplay` deletes them by hand.
  */
 return new class extends Migration
 {

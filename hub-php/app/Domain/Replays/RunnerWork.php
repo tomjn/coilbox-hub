@@ -22,8 +22,8 @@ final class RunnerWork
 {
     public const REASONS = ['no_replay', 'no_engine', 'no_game', 'no_map', 'diverged', 'timeout', 'crashed', 'refused'];
 
-    /** The most a MariaDB `TEXT` column holds, in bytes. */
-    private const DETAIL_BYTES = 65535;
+    /** How many characters of a failure's detail are kept, as for a refused analysis or file. */
+    private const DETAIL_CHARACTERS = 2000;
 
     /**
      * Gives the runner the next replay it can take, or says why not.
@@ -47,7 +47,9 @@ final class RunnerWork
 
         $open = DB::table('replay_work_claim')->where('user_id', $auth->userId)->where('expires_at', '>', Values::now())->count();
         if ($open >= (int) config('hub.runners.open_claims')) {
-            return self::refuse(409, 'This account holds as many replays as it may. Finish one first.', 'too_many_claims');
+            return self::refuse(409, 'This account holds as many replays as it may. Finish one first.', 'too_many_claims', [], [
+                'Retry-After' => (string) (int) config('hub.runners.idle_seconds'),
+            ]);
         }
 
         // Another runner may take the replay between the query and the write.
@@ -112,9 +114,10 @@ final class RunnerWork
         if (! is_string($reason) || ! in_array($reason, self::REASONS, true)) {
             return self::refuse(400, 'reason must be one of '.implode(', ', self::REASONS).'.', 'bad_request');
         }
-        if ($detail !== null && (! is_string($detail) || strlen($detail) > self::DETAIL_BYTES)) {
-            return self::refuse(400, 'detail must be text of at most '.self::DETAIL_BYTES.' bytes.', 'bad_request');
+        if ($detail !== null && ! is_string($detail)) {
+            return self::refuse(400, 'detail must be text.', 'bad_request');
         }
+        $detail = $detail === null ? null : mb_substr($detail, 0, self::DETAIL_CHARACTERS);
 
         $kept = DB::transaction(function () use ($auth, $id, $claim, $reason, $detail): bool {
             if (! self::release($auth, $id)) {
@@ -219,23 +222,25 @@ final class RunnerWork
         ]]];
     }
 
-    /** @return array{id: string, need: string, expires_at: int} */
+    /** @return array{id: string, need: string, expires_at: int, lease_seconds: int} */
     private static function claimFields(object $claim): array
     {
         return [
             'id' => $claim->id,
             'need' => $claim->need,
             'expires_at' => CarbonImmutable::parse((string) $claim->expires_at, 'UTC')->getTimestamp(),
+            'lease_seconds' => (int) config('hub.runners.lease_seconds'),
         ];
     }
 
     /**
      * @param  array<string, mixed>  $extra
+     * @param  array<string, string>  $headers
      * @return array{status: int, body: array<string, mixed>, headers: array<string, string>}
      */
-    private static function refuse(int $status, string $message, string $reason, array $extra = []): array
+    private static function refuse(int $status, string $message, string $reason, array $extra = [], array $headers = []): array
     {
-        return ['status' => $status, 'body' => ['error' => $message, 'reason' => $reason] + $extra, 'headers' => []];
+        return ['status' => $status, 'body' => ['error' => $message, 'reason' => $reason] + $extra, 'headers' => $headers];
     }
 
     /** @return array{status: int, body: array<string, mixed>, headers: array<string, string>} */

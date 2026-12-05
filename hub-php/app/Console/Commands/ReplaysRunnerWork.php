@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  */
 class ReplaysRunnerWork extends Command
 {
-    protected $signature = 'replays:runner-work {--clear-failures : Delete every failure so the replays are offered again} {--dry-run : With --clear-failures, say how many would go and delete nothing}';
+    protected $signature = 'replays:runner-work {--failures : List every failure with its detail} {--clear-failures : Delete every failure so the replays are offered again} {--dry-run : With --clear-failures, say how many would go and delete nothing}';
 
     protected $description = 'Show the replay runner queue, its claims and its failures';
 
@@ -23,6 +23,10 @@ class ReplaysRunnerWork extends Command
     {
         if ($this->option('clear-failures')) {
             return $this->clearFailures((bool) $this->option('dry-run'));
+        }
+
+        if ($this->option('failures')) {
+            return $this->listFailures();
         }
 
         $this->line('Needs:');
@@ -36,13 +40,26 @@ class ReplaysRunnerWork extends Command
             $this->line('No live claims.');
         }
         foreach ($claims as $claim) {
-            $this->line("{$claim->game_id} {$claim->runner} {$claim->need} {$claim->expires_at}");
+            $this->line("{$claim->game_id} {$claim->user_id} {$claim->runner} {$claim->need} {$claim->claimed_at} {$claim->expires_at}");
         }
 
         $this->line('Failures:');
         $failures = DB::table('replay_work_failure')->selectRaw('reason, count(*) as total')->groupBy('reason')->pluck('total', 'reason');
         foreach (RunnerWork::REASONS as $reason) {
             $this->line($reason.' '.(int) ($failures[$reason] ?? 0));
+        }
+
+        return self::SUCCESS;
+    }
+
+    /** One line for each failure, newest first, with its detail on the line after. */
+    private function listFailures(): int
+    {
+        foreach (DB::table('replay_work_failure')->orderByDesc('failed_at')->orderByDesc('id')->get() as $failure) {
+            $this->line("{$failure->failed_at} {$failure->game_id} {$failure->user_id} {$failure->runner} {$failure->platform} {$failure->logger_version} {$failure->recorder_version} {$failure->reason}");
+            if ($failure->detail !== null && $failure->detail !== '') {
+                $this->line('  '.$failure->detail);
+            }
         }
 
         return self::SUCCESS;
