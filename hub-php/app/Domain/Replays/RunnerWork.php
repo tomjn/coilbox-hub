@@ -5,7 +5,8 @@ namespace App\Domain\Replays;
 use App\Data\Values;
 use App\Support\Bearer;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\DeadlockException;
+use Illuminate\Database\ConcurrencyErrorDetector;
+use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -49,10 +50,12 @@ final class RunnerWork
             return self::refuse(409, 'This account holds as many replays as it may. Finish one first.', 'too_many_claims');
         }
 
-        // Another runner may take the replay between the query and the insert.
-        // The insert then fails on the primary key and the query, which now
-        // leaves that replay out, gives the next one.
-        while (($next = RunnerQueue::next($request, $auth->userId)) !== null) {
+        // Another runner may take the replay between the query and the write.
+        // The write then fails and the query, which now leaves that replay out,
+        // gives the next one. A replay that failed once is not tried again in
+        // this request, so the loop ends even when the same error keeps coming.
+        $taken = [];
+        while (($next = RunnerQueue::next($request, $auth->userId)) !== null && ! isset($taken[$next->game_id])) {
             $replay = DB::table('replay')->where('game_id', $next->game_id)->first();
             if ($replay === null || ReplayPage::replayUrl($replay) === null) {
                 break;
@@ -61,25 +64,32 @@ final class RunnerWork
             if ($claim !== null) {
                 return ['status' => 201, 'body' => self::body($claim, $replay), 'headers' => []];
             }
+            $taken[$next->game_id] = true;
         }
 
         return ['status' => 204, 'body' => null, 'headers' => ['Retry-After' => (string) (int) config('hub.runners.idle_seconds')]];
     }
 
-    /** @return array{status: int, body: ?array<string, mixed>, headers: array<string, string>} */
+    /**
+     * Moves the claim's expiry on. It depends on the claim row alone, so work
+     * in progress is not dropped when the replay or its mirror changes.
+     *
+     * @return array{status: int, body: ?array<string, mixed>, headers: array<string, string>}
+     */
     public static function renew(Bearer $auth, string $id): array
     {
-        $claim = self::find($auth, $id);
-        $replay = $claim === null ? null : DB::table('replay')->where('game_id', $claim->game_id)->where('state', 'listed')->first();
-        if ($claim === null || $replay === null || ReplayPage::replayUrl($replay) === null) {
+        if (! Str::isUuid($id)) {
             return self::lapsed();
         }
 
         $expires = self::expiry();
-        DB::table('replay_work_claim')->where('id', $id)->where('user_id', $auth->userId)->update(['expires_at' => $expires]);
-        $claim->expires_at = $expires;
+        $changed = DB::table('replay_work_claim')->where('id', $id)->where('user_id', $auth->userId)->update(['expires_at' => $expires]);
+        $claim = $changed === 1 ? self::find($auth, $id) : null;
+        if ($claim === null) {
+            return self::lapsed();
+        }
 
-        return ['status' => 200, 'body' => self::body($claim, $replay), 'headers' => []];
+        return ['status' => 200, 'body' => ['claim' => self::claimFields($claim)], 'headers' => []];
     }
 
     /** @return array{status: int, body: ?array<string, mixed>, headers: array<string, string>} */
@@ -123,8 +133,10 @@ final class RunnerWork
     }
 
     /**
-     * Holds the replay for the runner. Clears the replay's claim if it has run
-     * out, then inserts. Null when another runner holds the replay.
+     * Holds the replay for the runner. One update takes over the replay's row
+     * when its claim has run out, else one insert adds the row. Neither is in a
+     * transaction, so there is no lock held between them to deadlock on.
+     * Null when another runner got there first.
      */
     private static function reserve(Bearer $auth, RunnerRequest $request, string $need, object $replay): ?object
     {
@@ -134,14 +146,22 @@ final class RunnerWork
             'platform' => $request->platform, 'logger_version' => $request->loggerVersion, 'recorder_version' => $request->recorderVersion,
             'need' => $need, 'claimed_at' => $now, 'expires_at' => self::expiry(),
         ];
+        $fields = (array) $claim;
+        unset($fields['game_id']);
 
         try {
-            DB::transaction(function () use ($claim, $now): void {
-                DB::table('replay_work_claim')->where('game_id', $claim->game_id)->where('expires_at', '<=', $now)->delete();
-                DB::table('replay_work_claim')->insert((array) $claim);
-            });
-        } catch (UniqueConstraintViolationException|DeadlockException) {
+            $table = DB::table('replay_work_claim');
+            if ((clone $table)->where('game_id', $claim->game_id)->where('expires_at', '<=', $now)->update($fields) === 1) {
+                return $claim;
+            }
+            $table->insert((array) $claim);
+        } catch (UniqueConstraintViolationException) {
             return null;
+        } catch (QueryException $e) {
+            if ((new ConcurrencyErrorDetector)->causedByConcurrencyError($e)) {
+                return null;
+            }
+            throw $e;
         }
 
         return $claim;
@@ -172,22 +192,27 @@ final class RunnerWork
     /** @return array<string, mixed> */
     private static function body(object $claim, object $replay): array
     {
-        return ['claim' => [
+        return ['claim' => self::claimFields($claim) + ['replay' => [
+            'game_id' => $replay->game_id,
+            'url' => ReplayPage::replayUrl($replay),
+            'sha256' => $replay->sha256,
+            'size' => (int) $replay->size,
+            'engine' => $replay->engine,
+            'game' => $replay->game,
+            'game_version' => $replay->game_version,
+            'map' => $replay->map,
+            'duration' => $replay->duration === null ? null : (int) $replay->duration,
+        ]]];
+    }
+
+    /** @return array{id: string, need: string, expires_at: int} */
+    private static function claimFields(object $claim): array
+    {
+        return [
             'id' => $claim->id,
-            'expires_at' => CarbonImmutable::parse((string) $claim->expires_at, 'UTC')->getTimestamp(),
             'need' => $claim->need,
-            'replay' => [
-                'game_id' => $replay->game_id,
-                'url' => ReplayPage::replayUrl($replay),
-                'sha256' => $replay->sha256,
-                'size' => (int) $replay->size,
-                'engine' => $replay->engine,
-                'game' => $replay->game,
-                'game_version' => $replay->game_version,
-                'map' => $replay->map,
-                'duration' => $replay->duration === null ? null : (int) $replay->duration,
-            ],
-        ]];
+            'expires_at' => CarbonImmutable::parse((string) $claim->expires_at, 'UTC')->getTimestamp(),
+        ];
     }
 
     /**

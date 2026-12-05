@@ -105,8 +105,8 @@ A `201` body is:
 {
   "claim": {
     "id": "0b6f6c2e-6d0a-4c43-9d55-2f9a7c1e8b10",
-    "expires_at": 1794787560,
     "need": "analysis",
+    "expires_at": 1794787560,
     "replay": {
       "game_id": "9f2c4b1ad07e5386c1f4a92b6e8d0375",
       "url": "https://mirror.example/replays/9f2c4b1ad07e5386c1f4a92b6e8d0375.sdfz",
@@ -127,6 +127,7 @@ A `201` body is:
 | `id` | The claim's id, a UUID. It is the `{id}` in the routes below. |
 | `expires_at` | When the claim runs out, in whole Unix seconds. |
 | `need` | `analysis`, `track`, `newer_analysis` or `newer_track`. |
+| `replay` | The replay to run. Only the claim answer has it. A renew answer does not repeat it. |
 | `replay.url` | Where to download the replay file. Check the file against `sha256` and `size`. |
 | `replay.game_version`, `replay.map` | Can be `null` for a replay whose summary named none. |
 
@@ -146,11 +147,17 @@ The claim route allows 120 requests in five minutes for each key. That too is a 
 
 | Status | Body | What it means |
 |---|---|---|
-| `200` | `claim` | The claim now runs out `lease_seconds` from now. The body has the same shape as above, with the new `expires_at`. |
-| `404` | `reason` `lapsed` | There is no such claim for this account. The claim ran out and another runner took the replay, or the id is not the account's, or the replay is no longer listed or has no mirror to serve it. Stop work on it. |
+| `200` | `claim` with `id`, `need` and `expires_at` | The claim now runs out `lease_seconds` from now. |
+| `404` | `reason` `lapsed` | There is no such claim for this account. The claim ran out and is gone, or another runner has the replay, or the id is not the account's. Stop work on it. |
 | `401` | `error` | No key, or a key that does not work. |
 
-A claim whose time has passed but that no other runner has taken can still be renewed.
+```json
+{ "claim": { "id": "0b6f6c2e-6d0a-4c43-9d55-2f9a7c1e8b10", "need": "analysis", "expires_at": 1794788460 } }
+```
+
+A renew answer has no `replay`. Keep the replay's details from the claim answer. The hub decides a renew from the claim alone, so work in progress carries on if the replay's mirror goes off or unhealthy.
+
+A claim whose time has passed can still be renewed, as long as no other runner has taken the replay. Once another runner takes it, the old claim's `id` matches nothing.
 
 ## Finishing a claim
 

@@ -109,13 +109,44 @@ class RunnerWorkTest extends ModerationTestCase
         $id = $this->claimId($this->claim());
 
         DB::table('replay_work_claim')->where('id', $id)->update(['expires_at' => self::PAST]);
-        $response = $this->act('renew', $id)->assertStatus(200)->assertJsonPath('claim.id', $id)->assertJsonPath('claim.need', 'analysis');
+        $response = $this->act('renew', $id)->assertStatus(200)->assertJsonPath('claim.id', $id)->assertJsonPath('claim.need', 'analysis')
+            ->assertJsonMissingPath('claim.replay');
+        $this->assertSame(['id', 'need', 'expires_at'], array_keys($response->json('claim')));
         $this->assertEqualsWithDelta(time() + 900, $response->json('claim.expires_at'), 10);
         $this->assertGreaterThan(gmdate('Y-m-d H:i:s'), (string) DB::table('replay_work_claim')->where('id', $id)->value('expires_at'));
 
         DB::table('replay_work_claim')->where('id', $id)->update(['expires_at' => self::PAST]);
         $this->claim([], self::BOB)->assertStatus(201);
         $this->act('renew', $id)->assertStatus(404)->assertJsonPath('reason', 'lapsed');
+    }
+
+    public function test_renew_does_not_depend_on_the_mirror(): void
+    {
+        $this->listed($this->a);
+        $id = $this->claimId($this->claim());
+
+        DB::table('mirror')->update(['healthy' => false]);
+
+        $this->act('renew', $id)->assertStatus(200)->assertJsonPath('claim.id', $id);
+    }
+
+    public function test_a_claim_takes_over_a_row_whose_claim_ran_out(): void
+    {
+        $this->listed($this->a);
+        $old = '55555555-5555-4555-8555-555555555555';
+        DB::table('replay_work_claim')->insert([
+            'game_id' => $this->a, 'id' => $old, 'user_id' => self::BOB, 'runner' => 'attic-2',
+            'platform' => 'amd64-linux', 'logger_version' => 9, 'recorder_version' => 5, 'need' => 'analysis',
+            'claimed_at' => self::PAST, 'expires_at' => self::PAST,
+        ]);
+
+        $id = $this->claimId($this->claim());
+
+        $this->assertNotSame($old, $id);
+        $rows = DB::table('replay_work_claim')->where('game_id', $this->a)->get();
+        $this->assertCount(1, $rows);
+        $this->assertSame([self::ALICE, $id, 'attic-1'], [$rows[0]->user_id, $rows[0]->id, $rows[0]->runner]);
+        $this->act('renew', $old, self::BOB)->assertStatus(404)->assertJsonPath('reason', 'lapsed');
     }
 
     public function test_done_frees_the_replay(): void
