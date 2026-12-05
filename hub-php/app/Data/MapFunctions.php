@@ -4,8 +4,6 @@ namespace App\Data;
 
 use App\Domain\Maps\Authors;
 use App\Domain\Points\CommunityPoints;
-use App\Data\Client;
-use App\Data\DataException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
@@ -210,7 +208,10 @@ final class MapFunctions
                     }
                     $outcome = 'refused';
                     $said = $e->getMessage();
-                } catch (QueryException|DataException $e) {
+                } catch (QueryException $e) {
+                    // A database fault, not a refusal of this entry.
+                    throw new LocalException($e->getMessage(), 503, null);
+                } catch (DataException $e) {
                     $outcome = 'refused';
                     $said = $e->getMessage();
                 }

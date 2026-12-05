@@ -115,11 +115,14 @@ final class Filter
                 $where->whereIn($qualified, $list);
                 break;
             case 'like':
-                $where->where($qualified, 'like', str_replace('*', '%', $value));
-                break;
             case 'ilike':
+                // A backslash escapes `%` and `_`, as it does in Postgres and
+                // MariaDB. SQLite has no escape character unless told.
                 $wrapped = $where->getGrammar()->wrap($qualified);
-                $where->whereRaw('lower('.$wrapped.') like lower(?)', [str_replace('*', '%', $value)]);
+                $escape = $where->getConnection()->getDriverName() === 'sqlite' ? " escape '\\'" : '';
+                $where->whereRaw($filter['operator'] === 'like'
+                    ? $wrapped.' like ?'.$escape
+                    : 'lower('.$wrapped.') like lower(?)'.$escape, [str_replace('*', '%', $value)]);
                 break;
             case 'cs':
             case 'ov':

@@ -2,17 +2,16 @@
 
 namespace App\Data;
 
-use App\Data\Client;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 /**
  * The `staged-pictures` bucket on the droplet's disk (#598): files on the
- * `staged` disk, and a `staged_object` row for each, as Supabase keeps
- * `storage.objects` beside its files. {@see Client} hands the
- * bucket's downloads, uploads and removals here once pictures have moved, so
- * the code that stages pictures did not change.
+ * `staged` disk, and a `staged_object` row for each, as Supabase kept
+ * `storage.objects` beside its files. {@see Client} hands the bucket's
+ * downloads, uploads and removals here, so the code that stages pictures
+ * did not change.
  */
 final class StagedObjects
 {
@@ -32,7 +31,7 @@ final class StagedObjects
 
     /**
      * Writes one object. Without `$upsert`, refuses with a 409 when the path is
-     * taken, as Supabase Storage does.
+     * taken, as Supabase Storage did.
      */
     public static function upload(string $path, string $bytes, string $contentType, bool $upsert): void
     {
@@ -79,17 +78,17 @@ final class StagedObjects
 
     /**
      * Writes a file whole, through a temporary name, so a reader never sees
-     * half of it. Also used by the copy, which records rows itself.
+     * half of it. A failure is a LocalException, never a PHP warning.
      */
     public static function write(string $path, string $bytes): void
     {
         $file = self::file($path);
         $folder = dirname($file);
-        if (! is_dir($folder) && ! mkdir($folder, 0775, true) && ! is_dir($folder)) {
+        if (! is_dir($folder) && ! @mkdir($folder, 0775, true) && ! is_dir($folder)) {
             throw new LocalException('Could not make the folder for '.$path, 500, null);
         }
         $temporary = $file.'.'.bin2hex(random_bytes(6)).'.part';
-        if (file_put_contents($temporary, $bytes) !== strlen($bytes) || ! rename($temporary, $file)) {
+        if (@file_put_contents($temporary, $bytes) !== strlen($bytes) || ! @rename($temporary, $file)) {
             @unlink($temporary);
             throw new LocalException('Could not write '.$path, 500, null);
         }

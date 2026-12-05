@@ -2,10 +2,9 @@
 
 namespace App\Data;
 
-use App\Data\Client;
-use App\Data\Data;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -62,26 +61,30 @@ final class PictureFunctions
             throw new LocalException('permission denied for function '.$function, 401, '42501');
         }
 
-        return match ($function) {
-            'approve_assets' => self::approve($caller, self::ids($args['ids'] ?? [])),
-            'reject_asset' => self::reject($caller, (string) ($args['asset_id'] ?? ''), $args['kind'] ?? null),
-            'return_asset' => self::return($caller, (string) ($args['asset_id'] ?? '')),
-            'acknowledge_source_conflict' => self::acknowledge($caller, (int) ($args['p_conflict_id'] ?? 0)),
-            'approved_source_conflicts' => self::approvedConflicts($caller, $args['p_limit'] ?? null),
-            'asset_storage_usage' => array_map(fn ($row) => [
-                'tier' => $row->tier, 'variant' => $row->variant, 'objects' => (int) $row->objects, 'bytes' => (int) $row->bytes,
-            ], DB::table('asset')->select('tier', 'variant')->selectRaw('count(*) as objects, coalesce(sum(bytes), 0) as bytes')
-                ->groupBy('tier', 'variant')->orderBy('tier')->orderBy('variant')->get()->all()),
-            'staged_pictures_bucket_bytes' => (int) DB::table('staged_object')->sum('bytes'),
-            'unclaimed_staged_objects' => self::unclaimed((int) ($args['max_objects'] ?? 0)),
-            'promote_assets' => self::promote($caller, self::ids($args['ids'] ?? []), self::ids($args['paths'] ?? [])),
-            'clear_promoted_blob_paths' => DB::table('asset')->whereIn('id', self::ids($args['ids'] ?? []))
-                ->whereNotNull('blob_path')->update(['blob_path' => null, 'blob_path_tier' => null]),
-            'record_asset_withdrawn' => DB::table('asset_withdrawal')->whereIn('asset_id', self::ids($args['ids'] ?? []))
-                ->whereNull('withdrawn_at')->update(['withdrawn_at' => Values::now()]),
-            'reserve_staged_deletions' => self::reserve(self::ids($args['object_paths'] ?? []), (bool) ($args['queued_is_claimed'] ?? false)),
-            'release_staged_deletions' => DB::table('staged_object_deletion')->whereIn('path', self::ids($args['object_paths'] ?? []))->delete(),
-        };
+        try {
+            return match ($function) {
+                'approve_assets' => self::approve($caller, self::ids($args['ids'] ?? [])),
+                'reject_asset' => self::reject($caller, (string) ($args['asset_id'] ?? ''), $args['kind'] ?? null),
+                'return_asset' => self::return($caller, (string) ($args['asset_id'] ?? '')),
+                'acknowledge_source_conflict' => self::acknowledge($caller, (int) ($args['p_conflict_id'] ?? 0)),
+                'approved_source_conflicts' => self::approvedConflicts($caller, $args['p_limit'] ?? null),
+                'asset_storage_usage' => array_map(fn ($row) => [
+                    'tier' => $row->tier, 'variant' => $row->variant, 'objects' => (int) $row->objects, 'bytes' => (int) $row->bytes,
+                ], DB::table('asset')->select('tier', 'variant')->selectRaw('count(*) as objects, coalesce(sum(bytes), 0) as bytes')
+                    ->groupBy('tier', 'variant')->orderBy('tier')->orderBy('variant')->get()->all()),
+                'staged_pictures_bucket_bytes' => (int) DB::table('staged_object')->sum('bytes'),
+                'unclaimed_staged_objects' => self::unclaimed((int) ($args['max_objects'] ?? 0)),
+                'promote_assets' => self::promote($caller, self::ids($args['ids'] ?? []), self::ids($args['paths'] ?? [])),
+                'clear_promoted_blob_paths' => DB::table('asset')->whereIn('id', self::ids($args['ids'] ?? []))
+                    ->whereNotNull('blob_path')->update(['blob_path' => null, 'blob_path_tier' => null]),
+                'record_asset_withdrawn' => DB::table('asset_withdrawal')->whereIn('asset_id', self::ids($args['ids'] ?? []))
+                    ->whereNull('withdrawn_at')->update(['withdrawn_at' => Values::now()]),
+                'reserve_staged_deletions' => self::reserve(self::ids($args['object_paths'] ?? []), (bool) ($args['queued_is_claimed'] ?? false)),
+                'release_staged_deletions' => DB::table('staged_object_deletion')->whereIn('path', self::ids($args['object_paths'] ?? []))->delete(),
+            };
+        } catch (QueryException $e) {
+            throw new LocalException($e->getMessage(), 503, null);
+        }
     }
 
     /** Updated before this, an editorial rejection no longer holds its staged bytes. */

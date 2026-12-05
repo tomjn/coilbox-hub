@@ -3,7 +3,7 @@
 namespace App\Data;
 
 use App\Domain\Points\CommunityPoints;
-use App\Data\Client;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use stdClass;
 
@@ -45,12 +45,16 @@ final class GameFunctions
         // Arguments as Postgres receives them: JSON, objects kept as objects.
         $args = json_decode(json_encode($args, JSON_THROW_ON_ERROR), false, 512, JSON_THROW_ON_ERROR);
 
-        return match ($function) {
-            'submit_game_facts' => self::submitGameFacts($caller, $args->p_submission ?? null, $args->p_submitted_by ?? null),
-            'offer_game_download_sources' => self::offerGameDownloadSources($args->p_shortname ?? null, $args->p_sources ?? null, $args->p_offered_by ?? null),
-            'decide_game_download_offer' => self::decideGameDownloadOffer($caller, (int) ($args->p_offer_id ?? 0), (bool) ($args->p_accept ?? false)),
-            'game_sample_units' => self::gameSampleUnits($caller, (array) ($args->p_shortnames ?? []), $args->p_count ?? null),
-        };
+        try {
+            return match ($function) {
+                'submit_game_facts' => self::submitGameFacts($caller, $args->p_submission ?? null, $args->p_submitted_by ?? null),
+                'offer_game_download_sources' => self::offerGameDownloadSources($args->p_shortname ?? null, $args->p_sources ?? null, $args->p_offered_by ?? null),
+                'decide_game_download_offer' => self::decideGameDownloadOffer($caller, (int) ($args->p_offer_id ?? 0), (bool) ($args->p_accept ?? false)),
+                'game_sample_units' => self::gameSampleUnits($caller, (array) ($args->p_shortnames ?? []), $args->p_count ?? null),
+            };
+        } catch (QueryException $e) {
+            throw new LocalException($e->getMessage(), 503, null);
+        }
     }
 
     /**
