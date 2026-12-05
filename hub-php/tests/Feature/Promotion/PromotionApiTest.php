@@ -134,9 +134,11 @@ class PromotionApiTest extends ModerationTestCase
         $due = $this->job()->getJson('/api/v1/promotion/due?limit=10')->assertOk()->json();
 
         $this->assertSame([self::OTHER, self::ASSET], array_column($due, 'id'));
-        $this->assertSame(['id', 'game', 'unit_name', 'map_name', 'faction_key', 'variant', 'hash', 'mime', 'tier', 'path', 'bytes', 'updated_at'], array_keys($due[0]));
+        $this->assertShape([
+            'id' => 'string', 'game' => '?string', 'unit_name' => '?string', 'map_name' => '?string', 'faction_key' => '?string',
+            'variant' => 'string', 'hash' => 'string', 'mime' => 'string', 'tier' => 'string', 'path' => 'string', 'bytes' => 'int', 'updated_at' => 'string',
+        ], $due[0]);
         $this->assertSame('2026-11-16T10:00:00+00:00', $due[0]['updated_at']);
-        $this->assertIsInt($due[0]['bytes']);
         $this->assertSame([self::OTHER], array_column($this->job()->getJson('/api/v1/promotion/due?limit=1')->json(), 'id'));
         $this->job()->postJson('/api/v1/promotion/due/check', ['ids' => [self::ASSET, 'aaaaaaaa-0000-4000-8000-000000000004']])
             ->assertExactJson(['ids' => [self::ASSET]]);
@@ -230,9 +232,7 @@ class PromotionApiTest extends ModerationTestCase
 
         $unclaimed = $this->job()->getJson('/api/v1/promotion/staged/unclaimed')->json();
         $this->assertSame(['games/BYAR/banner.webp'], array_column($unclaimed, 'path'));
-        $this->assertSame(['path', 'bytes', 'created_at'], array_keys($unclaimed[0]));
-        $this->assertIsInt($unclaimed[0]['bytes']);
-        $this->assertIsString($unclaimed[0]['created_at']);
+        $this->assertShape(['path' => 'string', 'bytes' => 'int', 'created_at' => 'string'], $unclaimed[0]);
         $this->job()->postJson('/api/v1/promotion/staged/reserve', ['paths' => ['games/BYAR/logo.webp', 'games/BYAR/card.webp'], 'queued_is_claimed' => true])
             ->assertExactJson(['paths' => []]);
     }
@@ -259,6 +259,33 @@ class PromotionApiTest extends ModerationTestCase
         $this->assertNull(DB::table('game')->value('card_path'));
     }
 
+    /**
+     * The fields the promotion job reads, each with its type. Extra fields
+     * pass, because the job ignores them.
+     *
+     * @param  array<string, string>  $types  `string`, `int` or `list`, with a leading `?` for nullable
+     * @param  array<string, mixed>  $answer
+     */
+    private function assertShape(array $types, array $answer): void
+    {
+        foreach ($types as $key => $type) {
+            $this->assertArrayHasKey($key, $answer);
+            $value = $answer[$key];
+            if (str_starts_with($type, '?')) {
+                if ($value === null) {
+                    continue;
+                }
+                $type = substr($type, 1);
+            }
+            $ok = match ($type) {
+                'string' => is_string($value),
+                'int' => is_int($value),
+                'list' => is_array($value) && array_is_list($value),
+            };
+            $this->assertTrue($ok, $key.' is '.json_encode($value).', not '.$types[$key]);
+        }
+    }
+
     /** @return array<string, mixed> */
     private function assetRequestRow(string $path): array
     {
@@ -276,12 +303,12 @@ class PromotionApiTest extends ModerationTestCase
         $games = $this->job()->getJson('/api/v1/promotion/games')->assertOk()->json();
         $this->assertSame('games/BYAR/banner.webp', $games[0]['banner_path']);
         $this->assertSame('bucket', $games[0]['banner_staged_tier']);
-        $this->assertEqualsCanonicalizing([
-            'shortname',
-            'logo_path', 'logo_hash', 'logo_staged_tier',
-            'banner_path', 'banner_hash', 'banner_staged_tier',
-            'card_path', 'card_hash', 'card_staged_tier',
-        ], array_keys($games[0]));
+        $this->assertShape([
+            'shortname' => 'string',
+            'logo_path' => '?string', 'logo_hash' => '?string', 'logo_staged_tier' => '?string',
+            'banner_path' => '?string', 'banner_hash' => '?string', 'banner_staged_tier' => '?string',
+            'card_path' => '?string', 'card_hash' => '?string', 'card_staged_tier' => '?string',
+        ], $games[0]);
 
         $clear = fn (string $hash) => $this->job()->postJson('/api/v1/promotion/games/clear-staged', [
             'shortname' => 'BYAR', 'kind' => 'banner', 'path' => 'games/BYAR/banner.webp', 'hash' => $hash,
@@ -331,9 +358,7 @@ class PromotionApiTest extends ModerationTestCase
         $this->assertGreaterThan(0, $report['meters'][0]['used']);
         $this->assertGreaterThanOrEqual($report['meters'][0]['used'], $report['meters'][0]['allowance']);
         $this->assertStringContainsString('Staged pictures are 2.0 KiB', $report['meters'][0]['note']);
-        $this->assertSame(['name', 'basis', 'used', 'allowance', 'note'], array_keys($report['meters'][0]));
-        $this->assertIsInt($report['meters'][0]['used']);
-        $this->assertIsList($report['durable']);
-        $this->assertIsString($report['at']);
+        $this->assertShape(['meters' => 'list', 'durable' => 'list', 'at' => 'string'], $report);
+        $this->assertShape(['name' => 'string', 'basis' => 'string', 'used' => '?int', 'allowance' => 'int', 'note' => 'string'], $report['meters'][0]);
     }
 }
