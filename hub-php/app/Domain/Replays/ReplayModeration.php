@@ -82,6 +82,7 @@ final class ReplayModeration
                 return false;
             }
             DB::table('replay_unit_first')->where('game_id', $gameId)->delete();
+            RunnerWork::forgetReplay($gameId);
             DB::table('replay_team_help')->where('game_id', $gameId)->delete();
             DB::table('replay_analysis')->where('game_id', $gameId)->delete();
             DB::table('replay_analysis_submission')->where('game_id', $gameId)->delete();

@@ -10,6 +10,7 @@
     $enrol = session('enrol', []);
     $confirm = session('confirm', []);
     $remove = session('remove', []);
+    $runnerKeyError = session('runner_key_error');
     $mayChange = $authenticators === [] || $verified;
     $last = count($methods) <= 1;
     $card = Ui::CARD.' flex flex-col gap-4';
@@ -184,7 +185,46 @@
             </section>
         @endif
 
-        <section aria-labelledby="delete-heading" class="flex flex-col gap-4 rounded-md border border-red-950 bg-card p-5">
+        <section id="runner-keys" aria-labelledby="runner-keys-heading" class="{{ $card }} scroll-mt-24">
+            <h2 id="runner-keys-heading" class="{{ $heading }}">Replay runner keys</h2>
+            <p class="text-sm text-neutral-400">A replay runner is a program you leave running on a spare computer. It plays back replays that have no analysis and sends the results here. Give each computer its own key.</p>
+            @if ($newRunnerKey)
+                <div role="status" class="{{ $success }} flex flex-col gap-2">
+                    <p>Copy this key now. The hub does not keep it and cannot show it again.</p>
+                    <code class="select-all self-start break-all rounded bg-neutral-900 px-3 py-2 font-mono text-base text-neutral-100">{{ $newRunnerKey }}</code>
+                </div>
+            @endif
+            @if ($runnerKeys !== [])
+                <ul class="flex flex-col divide-y divide-neutral-800">
+                    @foreach ($runnerKeys as $key)
+                        <li class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3 text-sm first:pt-0 last:pb-0">
+                            <span class="min-w-0">
+                                <span class="break-all">{{ $key['label'] }}</span>
+                                <span class="block text-neutral-400">Made <x-ui.date-time :value="$key['created_at']" />. @if ($key['last_used_at']) Last used <x-ui.date-time :value="$key['last_used_at']" />. @else Never used. @endif</span>
+                            </span>
+                            <form action="/account/runner-keys/revoke" method="post">
+                                @csrf
+                                <input type="hidden" name="id" value="{{ $key['id'] }}">
+                                <button type="submit" class="{{ Ui::button('destructive', 'sm') }}">Revoke<span class="sr-only"> {{ $key['label'] }}</span></button>
+                            </form>
+                        </li>
+                    @endforeach
+                </ul>
+            @else
+                <p class="text-sm text-neutral-400">You have no runner keys.</p>
+            @endif
+            <form action="/account/runner-keys" method="post" class="flex flex-col gap-3">
+                @csrf
+                <label class="flex flex-col gap-2">
+                    <span class="text-sm text-neutral-400">Name for this computer</span>
+                    <input name="label" required maxlength="100" autocomplete="off" spellcheck="false" @isset($runnerKeyError) aria-invalid="true" aria-describedby="runner-key-error" @endisset class="{{ Ui::FIELD }} aria-invalid:border-red-500">
+                </label>
+                @isset($runnerKeyError)<p id="runner-key-error" role="alert" class="text-sm text-red-400">{{ $runnerKeyError }}</p>@endisset
+                <button type="submit" class="{{ Ui::button('ghost', 'base', 'self-start') }}">Make a key</button>
+            </form>
+        </section>
+
+        <section aria-labelledby="delete-heading"class="flex flex-col gap-4 rounded-md border border-red-950 bg-card p-5">
             <h2 id="delete-heading" class="{{ $heading }}">Delete your account</h2>
             <p class="text-sm text-neutral-400">This removes your account and everything you have published, including anything you had already withdrawn. Import links for those items stop working. You cannot undo it. Withdrawing a single item is different, and you can undo that.</p>
             <p class="text-sm text-neutral-400">If a moderator rejected a picture you uploaded for safety reasons, your display name and your username from the service you signed in with stay with that record, so it still says who uploaded it.</p>

@@ -13,6 +13,8 @@ use App\Data\ItemRules;
 use App\Data\Values;
 use App\Domain\Account\AccountRules;
 use App\Domain\Points\CommunityPoints;
+use App\Domain\Replays\RunnerKeys;
+use App\Domain\Replays\RunnerWork;
 use App\Support\HubCache;
 use App\Support\Nav;
 use Illuminate\Http\RedirectResponse;
@@ -74,6 +76,8 @@ class AccountController
             'showAuthenticators' => $holdsCapability || $authenticators !== [],
             'linkFailure' => $linkFailure,
             'enrolment' => session('enrolment'),
+            'runnerKeys' => RunnerKeys::of($userId),
+            'newRunnerKey' => session('runner_key'),
         ]);
     }
 
@@ -113,6 +117,8 @@ class AccountController
         }
         HubAccounts::forget($userId);
         CommunityPoints::forget($userId);
+        RunnerKeys::revokeAllFor($userId);
+        RunnerWork::forgetAccount($userId);
         ItemRules::forgetAccount($userId);
         // `asset.uploaded_by` was a foreign key to the account, on delete set
         // null, and its update trigger moved `updated_at`.

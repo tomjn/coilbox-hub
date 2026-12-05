@@ -3,6 +3,7 @@
 namespace Tests\Feature\Replays;
 
 use App\Domain\Replays\AutohostKeys;
+use App\Domain\Replays\ReplayModeration;
 use App\Domain\Replays\ReplaySeeders;
 use App\Domain\Replays\RunnerKeys;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -269,6 +270,27 @@ class RunnerWorkTest extends ModerationTestCase
             [self::ALICE, self::BOB],
             DB::table('replay_work_claim')->pluck('user_id')->all(),
         );
+    }
+
+    public function test_removing_a_replay_ends_its_claim_and_drops_its_failures(): void
+    {
+        $this->listed($this->a);
+        $this->listed($this->b);
+        $id = $this->claimId($this->claim());
+        DB::table('replay_work_failure')->insert([
+            ['game_id' => $this->a, 'user_id' => self::BOB, 'runner' => 'attic-2', 'platform' => 'amd64-linux', 'logger_version' => 9,
+                'recorder_version' => 5, 'reason' => 'crashed', 'detail' => null, 'failed_at' => self::PAST],
+            ['game_id' => $this->b, 'user_id' => self::BOB, 'runner' => 'attic-2', 'platform' => 'amd64-linux', 'logger_version' => 9,
+                'recorder_version' => 5, 'reason' => 'crashed', 'detail' => null, 'failed_at' => self::PAST],
+        ]);
+
+        $this->assertTrue(ReplayModeration::remove($this->a, 'other', self::MODERATOR));
+
+        $this->assertSame(0, DB::table('replay_work_claim')->where('game_id', $this->a)->count());
+        $this->assertSame(0, DB::table('replay_work_failure')->where('game_id', $this->a)->count());
+        $this->assertSame(1, DB::table('replay_work_failure')->where('game_id', $this->b)->count());
+        $this->act('renew', $id)->assertStatus(404)->assertJsonPath('reason', 'lapsed');
+        $this->act('done', $id)->assertStatus(404)->assertJsonPath('reason', 'lapsed');
     }
 
     public function test_the_claim_routes_answer_preflights(): void

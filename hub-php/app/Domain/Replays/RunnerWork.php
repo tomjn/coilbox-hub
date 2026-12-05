@@ -132,6 +132,20 @@ final class RunnerWork
         return $kept ? self::ended() : self::lapsed();
     }
 
+    /** Ends the replay's claim and drops its failures, for a replay a moderator removed. */
+    public static function forgetReplay(string $gameId): void
+    {
+        DB::table('replay_work_claim')->where('game_id', $gameId)->delete();
+        DB::table('replay_work_failure')->where('game_id', $gameId)->delete();
+    }
+
+    /** Ends the account's claims and drops its failures, for an account that was deleted. */
+    public static function forgetAccount(string $userId): void
+    {
+        DB::table('replay_work_claim')->where('user_id', $userId)->delete();
+        DB::table('replay_work_failure')->where('user_id', $userId)->delete();
+    }
+
     /**
      * Holds the replay for the runner. One update takes over the replay's row
      * when its claim has run out, else one insert adds the row. Neither is in a
