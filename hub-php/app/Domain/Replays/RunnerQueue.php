@@ -107,7 +107,9 @@ final class RunnerQueue
                     ->whereNotExists(fn ($q) => $q->from('replay_track')
                         ->whereColumn('replay_track.game_id', 'replay.game_id')
                         ->where('replay_track.format_version', $request->trackFormat)
-                        ->where('replay_track.replacing', true));
+                        ->where('replay_track.replacing', true)
+                        ->where(fn ($q) => $q->where('replay_track.state', 'checking')
+                            ->orWhere(fn ($q) => $q->where('replay_track.state', 'uploading')->where('replay_track.reserved_until', '>', $now))));
         }
 
         return null;

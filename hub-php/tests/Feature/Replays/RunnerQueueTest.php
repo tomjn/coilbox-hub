@@ -316,6 +316,19 @@ class RunnerQueueTest extends TestCase
         $this->assertNull($this->next());
     }
 
+    public function test_a_replacement_upload_that_lapsed_does_not_hide_the_replay(): void
+    {
+        $this->listed($this->a);
+        $this->analysed($this->a, 9);
+        $this->tracked($this->a, 4);
+        $this->tracked($this->a, null, 'uploading', ['replacing' => true, 'reserved_until' => self::FUTURE]);
+
+        $this->assertNull($this->next());
+
+        DB::table('replay_track')->where('game_id', $this->a)->where('replacing', true)->update(['reserved_until' => self::PAST]);
+        $this->assertNext($this->a, 'newer_track', $this->next());
+    }
+
     public function test_counts_give_each_need_for_a_current_runner(): void
     {
         $this->four();
