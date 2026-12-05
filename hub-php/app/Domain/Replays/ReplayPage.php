@@ -753,7 +753,7 @@ final class ReplayPage
      * the hub only knows the one it was uploaded to holds it, so this is null
      * while that mirror is off or unhealthy, as for tracks.
      */
-    private static function replayUrl(object $row): ?string
+    public static function replayUrl(object $row): ?string
     {
         $base = DB::table('mirror')->where('id', $row->upload_mirror_id)->where('enabled', true)->where('healthy', true)->value('base_url');
 

@@ -1,0 +1,206 @@
+# Running a replay runner against the hub
+
+This is how a replay runner takes work from the hub. A runner is a program on a spare computer. It asks the hub for a replay that needs an analysis or a track, plays the replay back in the engine, and sends the results to the hub. The hub has no queue table. It works out the next replay from the replay, analysis, track, claim and failure tables each time a runner asks.
+
+## Who can run a runner
+
+A runner sends `Authorization: Bearer <key>` with one of these:
+
+- A runner key. Anybody signed in makes one on their account page, with a label, and can revoke it there. It starts `cbrn_`, is shown once, and the hub keeps only its hash. It stops working when its account is banned or deleted.
+- An autohost key, which starts `cbah_`. An autohost's owner can run a runner with the key they already have.
+
+A hub access token also works on these routes, but it lasts an hour and a runner has no way to get a new one.
+
+Both keys work on the four runner routes below, on `POST /api/v1/replays/{game_id}/analyses` and on `POST /api/v1/replays/{game_id}/tracks/uploads`. A runner key is refused on every other route. An autohost key keeps the routes it has today.
+
+Everything a runner sends counts as sent by the key's account.
+
+## Versions
+
+The hub holds the current `logger_version` (9) and `recorder_version` (5) in `config/hub.php`, under `runners`. A runner sends its own with each claim.
+
+- A runner whose logger version or recorder version is more than one below the hub's gets `409` with `reason` `outdated`. It takes no work until it is updated.
+- A runner above the hub's version is served as a current one.
+- A runner exactly one version behind on either number is offered only replays with no analysis, or with no track (needs 1 and 2 below). It is never offered the two needs that bring a replay up to a newer version.
+
+These rules apply to the claim route only. The analysis and track routes take any version.
+
+## What a runner is given
+
+The hub gives the runner the first replay that matches the first need below. Within one need, the match that started most recently comes first. A replay has one need at a time, the lowest that applies.
+
+| Order | `need` | When |
+|---|---|---|
+| 1 | `analysis` | The replay has no kept analysis. |
+| 2 | `track` | The replay has an analysis and no track of the runner's `track_format` that is listed, being checked, or being uploaded under a reservation that has not run out. Offered only while a mirror takes tracks. |
+| 3 | `newer_analysis` | The kept analysis has a logger version below the runner's. Offered only when the runner's logger version is the hub's or above. |
+| 4 | `newer_track` | The listed track has a recorder version below the runner's, and a mirror reports that it replaces tracks. Offered only when the runner's recorder version is the hub's or above. A track with no recorder version is never replaced. Not offered while a replacement is being checked or uploaded. |
+
+The runner does the same thing for every need. It sends the log, waits for the hub's check, then sends the track. The analysis and track routes answer that the hub already has whichever one the replay did not need.
+
+A replay is never offered when any of these is true:
+
+- It is not listed.
+- Another runner holds a claim on it that has not run out.
+- The mirror that holds its file is off or unhealthy, so the hub has no link to give.
+- The same account and runner name reported a failure for it at the same logger and recorder versions.
+- It does not pass the runner's restrictions.
+
+## Claiming a replay
+
+`POST /api/v1/runner/claims` with a JSON body:
+
+```json
+{
+  "runner": "attic-1",
+  "platform": "amd64-linux",
+  "logger_version": 9,
+  "recorder_version": 5,
+  "track_format": 1,
+  "games": { "only": ["Beyond All Reason"] },
+  "engines": { "except": ["105.1.1-2511-g747f18b BAR105"] },
+  "max_duration": 3600,
+  "max_players": 8
+}
+```
+
+| Field | What it is |
+|---|---|
+| `runner` | A name the owner picks for the machine. Text of 1 to 100 characters. The hub keeps failures by account and runner name. |
+| `platform` | One of `amd64-linux`, `amd64-windows`, `arm64-macos` or `arm64-linux`. The hub keeps it with a claim and a failure and does not filter by it. |
+| `logger_version` | The runner's logger version. A whole number, at least 1. |
+| `recorder_version` | The runner's recorder version. A whole number, at least 1. |
+| `track_format` | The track format the runner makes. A whole number, at least 1. |
+
+### Restrictions
+
+All of these are optional. The runner keeps them in its own config and sends them with each claim. The hub stores none.
+
+| Field | What it limits |
+|---|---|
+| `games.only` or `games.except` | A list of game names, compared with the replay's game exactly. Send one of the two, not both. |
+| `engines.only` or `engines.except` | A list of engine versions, compared with the replay's engine exactly. Send one of the two, not both. |
+| `max_duration` | The longest match, in whole game seconds. A whole number, at least 1. |
+| `max_players` | The most seats, counting players and AIs but not spectators. A whole number, at least 1. A replay with no seat rows passes. |
+
+Each list must hold at least one entry. Each entry is text of 1 to 255 characters.
+
+### Answers
+
+| Status | Body | What it means |
+|---|---|---|
+| `201` | `claim` | The replay is the runner's until `expires_at`. |
+| `204` | None | Nothing for this runner now. `Retry-After` says how many seconds to wait. |
+| `409` | `reason` `outdated`, with `logger_version` and `recorder_version` | The runner is more than one version behind. The numbers are the hub's current ones. |
+| `409` | `reason` `too_many_claims` | The account already holds the most replays it may, counting all its runner names. |
+| `400` | `reason` `bad_request` | `error` says what is wrong with the body. |
+| `401` | `error` | No key, or a key that does not work. |
+| `429` | `error` | Too many claims from this key. |
+
+Every refusal from these routes has the body `{"error": "<sentence>", "reason": "<code>"}`, except `401` and `429`, which have only `error`.
+
+A `201` body is:
+
+```json
+{
+  "claim": {
+    "id": "0b6f6c2e-6d0a-4c43-9d55-2f9a7c1e8b10",
+    "expires_at": 1794787560,
+    "need": "analysis",
+    "replay": {
+      "game_id": "9f2c4b1ad07e5386c1f4a92b6e8d0375",
+      "url": "https://mirror.example/replays/9f2c4b1ad07e5386c1f4a92b6e8d0375.sdfz",
+      "sha256": "77ab12c4...",
+      "size": 684112,
+      "engine": "2025.04.01",
+      "game": "Beyond All Reason",
+      "game_version": "test-28000-abc1234",
+      "map": "Supreme Isthmus v1.8",
+      "duration": 1830
+    }
+  }
+}
+```
+
+| Field | What it is |
+|---|---|
+| `id` | The claim's id, a UUID. It is the `{id}` in the routes below. |
+| `expires_at` | When the claim runs out, in whole Unix seconds. |
+| `need` | `analysis`, `track`, `newer_analysis` or `newer_track`. |
+| `replay.url` | Where to download the replay file. Check the file against `sha256` and `size`. |
+| `replay.game_version`, `replay.map` | Can be `null` for a replay whose summary named none. |
+
+All answers carry `Cache-Control: no-store` and the API's CORS headers. A `204` has no body.
+
+## The lease
+
+A claim lasts `lease_seconds` from when it is made or renewed. The hub's setting is 900 seconds. The runner renews at a third of the lease, which is every 300 seconds at that setting, and works out the time from `expires_at` in the last answer rather than assuming 900. If the runner stops, the claim runs out and the hub offers the replay to another runner.
+
+An account can hold `open_claims` replays at once across all its runner names. The hub's setting is 4. When the hub has nothing to give, it tells the runner to wait `idle_seconds` in `Retry-After`. The hub's setting is 300 seconds. These three are choices about how the queue behaves, not measurements, and they are set in `config/hub.php`.
+
+The claim route allows 120 requests in five minutes for each key. That too is a choice. A runner that obeys `Retry-After` sends far fewer.
+
+## Renewing a claim
+
+`POST /api/v1/runner/claims/{id}/renew` with no body.
+
+| Status | Body | What it means |
+|---|---|---|
+| `200` | `claim` | The claim now runs out `lease_seconds` from now. The body has the same shape as above, with the new `expires_at`. |
+| `404` | `reason` `lapsed` | There is no such claim for this account. The claim ran out and another runner took the replay, or the id is not the account's, or the replay is no longer listed or has no mirror to serve it. Stop work on it. |
+| `401` | `error` | No key, or a key that does not work. |
+
+A claim whose time has passed but that no other runner has taken can still be renewed.
+
+## Finishing a claim
+
+`POST /api/v1/runner/claims/{id}/done` with no body. The runner calls it after it has sent everything the replay needed.
+
+| Status | Body | What it means |
+|---|---|---|
+| `204` | None | The hub deleted the claim. |
+| `404` | `reason` `lapsed` | There is no such claim for this account. |
+| `401` | `error` | No key, or a key that does not work. |
+
+A replay whose results passed has no need left at the runner's versions, so the hub does not offer it again.
+
+## Reporting a failure
+
+`POST /api/v1/runner/claims/{id}/fail` with a JSON body:
+
+```json
+{ "reason": "no_map", "detail": "Supreme Isthmus v1.8 is on none of the map sources." }
+```
+
+| Field | What it is |
+|---|---|
+| `reason` | One of the codes below. |
+| `detail` | Optional text for whoever reads the hub's reports. At most 65535 bytes. |
+
+| `reason` | What happened |
+|---|---|
+| `no_replay` | The replay file could not be fetched, or was not the file the hub described. |
+| `no_engine` | The runner could not get the replay's engine for its platform. |
+| `no_game` | The runner could not get the replay's game. |
+| `no_map` | The runner could not get the replay's map. |
+| `diverged` | The run finished but did not reproduce the match, by Coilbox's own rules. |
+| `timeout` | The engine did not finish in the time the runner allows. |
+| `crashed` | The engine stopped before the end of the match. |
+| `refused` | The hub's check refused the analysis or the track. `detail` holds the hub's reason. |
+
+| Status | Body | What it means |
+|---|---|---|
+| `204` | None | The hub kept the failure and deleted the claim. |
+| `404` | `reason` `lapsed` | There is no such claim for this account. |
+| `400` | `reason` `bad_request` | `reason` is not one of the codes above, or `detail` is not text of the allowed size. The claim is still held. |
+| `401` | `error` | No key, or a key that does not work. |
+
+The hub then does not offer that replay to the same account and runner name at the same logger and recorder versions. Another runner can still take it, and a runner that updates is offered it again.
+
+## Sending the results
+
+A runner sends its results with the same key to `POST /api/v1/replays/{game_id}/analyses` and `POST /api/v1/replays/{game_id}/tracks/uploads`. They are described in `replay-analyses.md` and `replay-uploads.md`. The hub's checks are the same as for a player's results.
+
+## Calling from a browser
+
+Every route answers `OPTIONS` with `204` and the API's CORS headers.

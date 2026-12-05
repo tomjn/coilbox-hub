@@ -1,0 +1,250 @@
+<?php
+
+namespace Tests\Feature\Replays;
+
+use App\Domain\Replays\AutohostKeys;
+use App\Domain\Replays\ReplaySeeders;
+use App\Domain\Replays\RunnerKeys;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Testing\TestResponse;
+use Tests\Concerns\SeedsRunnerReplays;
+use Tests\Feature\Moderation\ModerationTestCase;
+
+/** A runner claims a replay, keeps it with renew, and ends it with done or fail. */
+class RunnerWorkTest extends ModerationTestCase
+{
+    use RefreshDatabase, SeedsRunnerReplays;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->setUpRunnerReplays();
+    }
+
+    /** @param array<string, mixed> $body */
+    private function send(string $token, string $path, array|string $body): TestResponse
+    {
+        return $this->call('POST', '/api/v1/runner/'.$path, [], [], [], [
+            'HTTP_AUTHORIZATION' => 'Bearer '.$token, 'CONTENT_TYPE' => 'application/json',
+        ], is_string($body) ? $body : json_encode($body));
+    }
+
+    /** @param array<string, mixed> $over */
+    private function claim(array $over = [], string $user = self::ALICE): TestResponse
+    {
+        return $this->claimWith($this->hubToken($user), $over);
+    }
+
+    /** @param array<string, mixed> $over */
+    private function claimWith(string $token, array $over = []): TestResponse
+    {
+        return $this->send($token, 'claims', [
+            'runner' => 'attic-1', 'platform' => 'amd64-linux', 'logger_version' => 9, 'recorder_version' => 5, 'track_format' => 1,
+            ...$over,
+        ]);
+    }
+
+    /** @param array<string, mixed> $body */
+    private function act(string $action, string $id, string $user = self::ALICE, array $body = []): TestResponse
+    {
+        return $this->send($this->hubToken($user), 'claims/'.$id.'/'.$action, $body);
+    }
+
+    private function claimId(TestResponse $response): string
+    {
+        return (string) $response->assertStatus(201)->json('claim.id');
+    }
+
+    public function test_a_claim_answers_the_replay_and_reserves_it(): void
+    {
+        $this->listed($this->a, ['game_version' => 'test-28000-abc', 'map' => 'Supreme Isthmus v1.8']);
+
+        $response = $this->claim()->assertStatus(201);
+        $response->assertJsonPath('claim.need', 'analysis')
+            ->assertJsonPath('claim.replay', [
+                'game_id' => $this->a, 'url' => 'https://mirror.test/replays/'.$this->a.'.sdfz', 'sha256' => hash('sha256', $this->a),
+                'size' => 1000, 'engine' => '2025.04.01', 'game' => 'SplinterFaction', 'game_version' => 'test-28000-abc',
+                'map' => 'Supreme Isthmus v1.8', 'duration' => 600,
+            ]);
+        $this->assertEqualsWithDelta(time() + 900, $response->json('claim.expires_at'), 10);
+        $this->assertSame(1, DB::table('replay_work_claim')->where('game_id', $this->a)->where('user_id', self::ALICE)->count());
+
+        $this->claim()->assertStatus(204)->assertHeader('Retry-After', '300')->assertHeader('Cache-Control', 'no-store, private')
+            ->assertHeader('Access-Control-Allow-Origin', '*');
+        $this->assertSame('', $this->claim()->getContent());
+    }
+
+    public function test_a_runner_two_versions_behind_is_told_to_update(): void
+    {
+        $this->listed($this->a);
+
+        foreach ([['logger_version' => 7], ['recorder_version' => 3]] as $over) {
+            $this->claim($over)->assertStatus(409)->assertExactJson([
+                'error' => 'This runner is out of date. Update it to take work.', 'reason' => 'outdated',
+                'logger_version' => 9, 'recorder_version' => 5,
+            ]);
+        }
+        $this->claim(['logger_version' => 8, 'recorder_version' => 4])->assertStatus(201);
+        DB::table('replay_work_claim')->delete();
+        $this->assertContains($this->claim(['logger_version' => 11])->getStatusCode(), [201, 204]);
+    }
+
+    public function test_an_account_holds_no_more_than_open_claims_replays(): void
+    {
+        config(['hub.runners.open_claims' => 2]);
+        foreach ([$this->a, $this->b, $this->c] as $gameId) {
+            $this->listed($gameId);
+        }
+
+        $this->claim()->assertStatus(201);
+        $this->claim(['runner' => 'attic-2'])->assertStatus(201);
+        $this->claim()->assertStatus(409)->assertJsonPath('reason', 'too_many_claims');
+        $this->claim([], self::BOB)->assertStatus(201);
+    }
+
+    public function test_renew_moves_the_expiry_and_a_lapsed_claim_taken_by_another_is_gone(): void
+    {
+        $this->listed($this->a);
+        $id = $this->claimId($this->claim());
+
+        DB::table('replay_work_claim')->where('id', $id)->update(['expires_at' => self::PAST]);
+        $response = $this->act('renew', $id)->assertStatus(200)->assertJsonPath('claim.id', $id)->assertJsonPath('claim.need', 'analysis');
+        $this->assertEqualsWithDelta(time() + 900, $response->json('claim.expires_at'), 10);
+        $this->assertGreaterThan(gmdate('Y-m-d H:i:s'), (string) DB::table('replay_work_claim')->where('id', $id)->value('expires_at'));
+
+        DB::table('replay_work_claim')->where('id', $id)->update(['expires_at' => self::PAST]);
+        $this->claim([], self::BOB)->assertStatus(201);
+        $this->act('renew', $id)->assertStatus(404)->assertJsonPath('reason', 'lapsed');
+    }
+
+    public function test_done_frees_the_replay(): void
+    {
+        $this->listed($this->a);
+        $id = $this->claimId($this->claim());
+
+        $this->act('done', $id)->assertStatus(204)->assertHeader('Access-Control-Allow-Origin', '*');
+        $this->assertSame(0, DB::table('replay_work_claim')->count());
+        $this->act('done', $id)->assertStatus(404)->assertJsonPath('reason', 'lapsed');
+    }
+
+    public function test_fail_keeps_the_reason_and_hides_the_replay_from_that_runner(): void
+    {
+        $this->listed($this->a);
+        $id = $this->claimId($this->claim());
+
+        $this->act('fail', $id, self::ALICE, ['reason' => 'no_map', 'detail' => 'x'])->assertStatus(204);
+
+        $failure = DB::table('replay_work_failure')->first();
+        $this->assertSame(
+            [$this->a, self::ALICE, 'attic-1', 'amd64-linux', 9, 5, 'no_map', 'x'],
+            [$failure->game_id, $failure->user_id, $failure->runner, $failure->platform, (int) $failure->logger_version, (int) $failure->recorder_version, $failure->reason, $failure->detail],
+        );
+        $this->assertSame(0, DB::table('replay_work_claim')->count());
+        $this->claim()->assertStatus(204);
+        $this->claim(['runner' => 'attic-2'])->assertStatus(201);
+    }
+
+    public function test_fail_refuses_an_unknown_reason(): void
+    {
+        $this->listed($this->a);
+        $id = $this->claimId($this->claim());
+
+        $this->act('fail', $id, self::ALICE, ['reason' => 'bored'])->assertStatus(400)->assertJsonPath('reason', 'bad_request');
+        $this->act('fail', $id, self::ALICE, ['reason' => 'crashed', 'detail' => 7])->assertStatus(400)->assertJsonPath('reason', 'bad_request');
+        $this->assertSame(1, DB::table('replay_work_claim')->count());
+        $this->assertSame(0, DB::table('replay_work_failure')->count());
+    }
+
+    public function test_another_accounts_claim_answers_lapsed(): void
+    {
+        $this->listed($this->a);
+        $id = $this->claimId($this->claim());
+        $before = (array) DB::table('replay_work_claim')->first();
+
+        foreach (['renew' => [], 'done' => [], 'fail' => ['reason' => 'crashed']] as $action => $body) {
+            $this->act($action, $id, self::BOB, $body)->assertStatus(404)->assertJsonPath('reason', 'lapsed');
+        }
+        $this->assertSame($before, (array) DB::table('replay_work_claim')->first());
+        $this->assertSame(0, DB::table('replay_work_failure')->count());
+    }
+
+    public function test_an_id_that_is_not_a_uuid_answers_lapsed(): void
+    {
+        $this->act('renew', 'nope')->assertStatus(404)->assertJsonPath('reason', 'lapsed');
+    }
+
+    public function test_a_replay_taken_between_the_query_and_the_insert_goes_to_the_next(): void
+    {
+        $this->listed($this->a, ['started_at' => '2026-11-26 09:00:00']);
+        $this->listed($this->b, ['started_at' => '2026-11-01 09:00:00']);
+        DB::table('replay_work_claim')->insert([
+            'game_id' => $this->a, 'id' => '55555555-5555-4555-8555-555555555555', 'user_id' => self::BOB, 'runner' => 'attic-2',
+            'platform' => 'amd64-linux', 'logger_version' => 9, 'recorder_version' => 5, 'need' => 'analysis',
+            'claimed_at' => self::PAST, 'expires_at' => self::FUTURE,
+        ]);
+
+        $this->claim()->assertStatus(201)->assertJsonPath('claim.replay.game_id', $this->b);
+
+        DB::table('replay')->where('game_id', $this->b)->update(['state' => 'removed']);
+        DB::table('replay_work_claim')->where('user_id', self::ALICE)->delete();
+        $this->claim()->assertStatus(204);
+    }
+
+    public function test_a_replay_taken_after_the_query_but_before_the_insert_goes_to_the_next(): void
+    {
+        $this->listed($this->a, ['started_at' => '2026-11-26 09:00:00']);
+        $this->listed($this->b, ['started_at' => '2026-11-01 09:00:00']);
+        $taken = false;
+        // The replay is read after the queue chose it and before the insert.
+        DB::beforeExecuting(function (string $sql, array $bindings) use (&$taken): void {
+            if ($taken || ! str_contains($sql, 'from "replay" where "game_id" = ?') || $bindings[0] !== $this->a) {
+                return;
+            }
+            $taken = true;
+            DB::table('replay_work_claim')->insert([
+                'game_id' => $this->a, 'id' => '55555555-5555-4555-8555-555555555555', 'user_id' => self::BOB, 'runner' => 'attic-2',
+                'platform' => 'amd64-linux', 'logger_version' => 9, 'recorder_version' => 5, 'need' => 'analysis',
+                'claimed_at' => self::PAST, 'expires_at' => self::FUTURE,
+            ]);
+        });
+
+        $this->claim()->assertStatus(201)->assertJsonPath('claim.replay.game_id', $this->b);
+        $this->assertTrue($taken);
+        $this->assertSame(self::BOB, DB::table('replay_work_claim')->where('game_id', $this->a)->value('user_id'));
+    }
+
+    public function test_bad_requests_and_missing_keys_are_refused(): void
+    {
+        $this->call('POST', '/api/v1/runner/claims', [], [], [], ['CONTENT_TYPE' => 'application/json'], '{}')->assertStatus(401);
+
+        $this->send($this->hubToken(self::ALICE), 'claims', '[]')->assertStatus(400)
+            ->assertJsonPath('reason', 'bad_request')->assertJsonStructure(['error']);
+    }
+
+    public function test_a_runner_key_and_an_autohost_key_can_claim(): void
+    {
+        $this->listed($this->a);
+        $this->listed($this->b);
+        $this->hubToken(self::ALICE);
+        $this->hubToken(self::BOB);
+        $this->hubToken(self::MODERATOR);
+        ReplaySeeders::grant(self::BOB, self::MODERATOR);
+
+        $this->claimWith(RunnerKeys::create(self::ALICE, 'attic-1'))->assertStatus(201);
+        $this->claimWith(AutohostKeys::create(self::BOB, 'SF autohost 1', self::MODERATOR))->assertStatus(201);
+
+        $this->assertEqualsCanonicalizing(
+            [self::ALICE, self::BOB],
+            DB::table('replay_work_claim')->pluck('user_id')->all(),
+        );
+    }
+
+    public function test_the_claim_routes_answer_preflights(): void
+    {
+        $this->call('OPTIONS', '/api/v1/runner/claims')->assertStatus(204)->assertHeader('Access-Control-Allow-Origin', '*');
+        $this->call('OPTIONS', '/api/v1/runner/claims/x/renew')->assertStatus(204);
+        $this->call('OPTIONS', '/api/v1/runner/claims/x/done')->assertStatus(204);
+        $this->call('OPTIONS', '/api/v1/runner/claims/x/fail')->assertStatus(204);
+    }
+}

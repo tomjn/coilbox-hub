@@ -6,6 +6,7 @@ use App\Auth\HubSession;
 use App\Domain\Links\CurlNetwork;
 use App\Domain\Links\Network;
 use App\Support\Api;
+use App\Support\Bearer;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -73,6 +74,17 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('link-image', function (Request $request) {
             return Limit::perMinute(240)->by('link-image|'.$request->ip())
                 ->response(fn (Request $request, array $headers) => Api::error('Too many link pictures from this address. Try again in a minute.', 429)->withHeaders($headers));
+        });
+
+        // Replay runners asking for work. Per key, so one runner cannot crowd
+        // out another from the same address. Four runners that obey the wait
+        // the hub tells them send 4 claims in five minutes while the queue is
+        // empty. The 120 is a choice and not a measurement.
+        RateLimiter::for('runner-claim', function (Request $request) {
+            $token = Bearer::token($request);
+
+            return Limit::perMinutes(5, 120)->by('runner-claim|'.($token === null ? $request->ip() : hash('sha256', $token)))
+                ->response(fn (Request $request, array $headers) => Api::error('Too many claims from this key. Wait for the time the hub gave, then ask again.', 429)->withHeaders($headers));
         });
 
         // Usage reports from Coilbox. An install sends one a day, so 30 in
