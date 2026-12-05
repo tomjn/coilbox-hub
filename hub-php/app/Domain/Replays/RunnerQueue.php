@@ -15,13 +15,22 @@ final class RunnerQueue
 {
     public const NEEDS = ['analysis', 'track', 'newer_analysis', 'newer_track'];
 
-    /** @return object{game_id: string, need: string}|null */
-    public static function next(RunnerRequest $request, string $userId): ?object
+    /**
+     * The next replay for the request. `$except` names replays this request
+     * already tried and could not take, so the next one down is offered.
+     *
+     * @param  list<string>  $except
+     * @return object{game_id: string, need: string}|null
+     */
+    public static function next(RunnerRequest $request, string $userId, array $except = []): ?object
     {
         foreach (self::NEEDS as $need) {
             $query = self::forNeed($need, $request, $userId);
             if ($query === null) {
                 continue;
+            }
+            if ($except !== []) {
+                $query->whereNotIn('replay.game_id', $except);
             }
             $found = $query->orderByDesc('replay.started_at')->orderBy('replay.game_id')->first(['replay.game_id']);
             if ($found !== null) {
@@ -71,7 +80,8 @@ final class RunnerQueue
             case 'analysis':
                 return $query->whereNotExists(fn ($q) => $q->from('replay_analysis')->whereColumn('replay_analysis.game_id', 'replay.game_id'));
             case 'track':
-                if (ReplayUploads::mirror(null, 'takes_tracks') === null) {
+                // The track route refuses any other format, so the run would be wasted.
+                if ($request->trackFormat !== TrackFile::FORMAT || ReplayUploads::mirror(null, 'takes_tracks') === null) {
                     return null;
                 }
 
@@ -91,7 +101,8 @@ final class RunnerQueue
                     ->whereColumn('replay_analysis.game_id', 'replay.game_id')
                     ->where('replay_analysis.logger_version', '<', $request->loggerVersion));
             case 'newer_track':
-                if ($request->recorderVersion < (int) config('hub.runners.recorder_version')
+                if ($request->trackFormat !== TrackFile::FORMAT
+                    || $request->recorderVersion < (int) config('hub.runners.recorder_version')
                     || ReplayUploads::mirror(null, 'replaces_tracks') === null) {
                     return null;
                 }

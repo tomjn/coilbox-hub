@@ -60,14 +60,14 @@ class RunnerController extends Controller
     private static function tooMany(string $userId): ?JsonResponse
     {
         $key = 'runner-claim|'.$userId;
-        if (RateLimiter::tooManyAttempts($key, 120)) {
+        // Counting first means two requests at once cannot both slip under the limit.
+        if (RateLimiter::hit($key, 300) > 120) {
             return Api::json(
                 ['error' => 'Too many claims from this account. Wait for the time the hub gave, then ask again.', 'reason' => 'too_many_requests'],
                 429,
                 'no-store',
             )->withHeaders(['Retry-After' => (string) RateLimiter::availableIn($key)]);
         }
-        RateLimiter::hit($key, 300);
 
         return null;
     }

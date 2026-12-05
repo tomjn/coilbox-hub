@@ -56,7 +56,7 @@ class ReplaysRunnerWork extends Command
     /** One line for each failure, newest first, with its detail on the line after. */
     private function listFailures(): int
     {
-        foreach (DB::table('replay_work_failure')->orderByDesc('failed_at')->orderByDesc('id')->get() as $failure) {
+        foreach (DB::table('replay_work_failure')->orderByDesc('failed_at')->orderByDesc('id')->cursor() as $failure) {
             $this->line("{$failure->failed_at} {$failure->game_id} {$failure->user_id} ".self::shown($failure->runner)." {$failure->platform} {$failure->logger_version} {$failure->recorder_version} {$failure->reason}");
             if ($failure->detail !== null && $failure->detail !== '') {
                 $this->line('  '.self::shown($failure->detail));
@@ -81,16 +81,16 @@ class ReplaysRunnerWork extends Command
 
     private function clearFailures(bool $dry): int
     {
-        $count = DB::table('replay_work_failure')->count();
-        $noun = $count === 1 ? 'failure' : 'failures';
         if ($dry) {
-            $this->line("Would delete {$count} {$noun}.");
+            $count = DB::table('replay_work_failure')->count();
+            $this->line("Would delete {$count} ".($count === 1 ? 'failure' : 'failures').'.');
             $this->line('Dry run: nothing was deleted.');
 
             return self::SUCCESS;
         }
-        DB::table('replay_work_failure')->delete();
-        $this->line("Deleted {$count} {$noun}.");
+        // The number deleted, not a count taken before, since runners keep reporting.
+        $count = DB::table('replay_work_failure')->delete();
+        $this->line("Deleted {$count} ".($count === 1 ? 'failure' : 'failures').'.');
 
         return self::SUCCESS;
     }

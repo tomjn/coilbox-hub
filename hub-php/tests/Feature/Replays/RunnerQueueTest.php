@@ -107,6 +107,37 @@ class RunnerQueueTest extends TestCase
 
         $this->listed($this->b);
         $this->assertNext($this->b, 'analysis', $this->next($behind));
+
+        $this->analysed($this->b, 8);
+        $this->assertNext($this->b, 'track', $this->next($behind));
+
+        $this->tracked($this->b, 4);
+        $this->assertNull($this->next($behind));
+    }
+
+    public function test_a_runner_on_a_track_format_the_hub_does_not_take_is_offered_no_tracks(): void
+    {
+        // The track route refuses any format but the one the hub reads, so the run would be wasted.
+        $this->listed($this->a);
+        $this->analysed($this->a, 9);
+        $this->assertNext($this->a, 'track', $this->next());
+        $this->assertNull($this->next(['trackFormat' => 2]));
+
+        $this->tracked($this->a, 4);
+        $this->assertNext($this->a, 'newer_track', $this->next());
+        $this->assertNull($this->next(['trackFormat' => 2]));
+
+        $this->listed($this->b);
+        $this->assertNext($this->b, 'analysis', $this->next(['trackFormat' => 2]));
+    }
+
+    public function test_replays_named_as_already_tried_are_left_out(): void
+    {
+        $this->listed($this->a, ['started_at' => '2026-11-26 09:00:00']);
+        $this->listed($this->b, ['started_at' => '2026-11-01 09:00:00']);
+
+        $this->assertSame($this->b, RunnerQueue::next($this->request(), self::ALICE, [$this->a])?->game_id);
+        $this->assertNull(RunnerQueue::next($this->request(), self::ALICE, [$this->a, $this->b]));
     }
 
     public function test_each_restriction_leaves_replays_out(): void
@@ -295,6 +326,10 @@ class RunnerQueueTest extends TestCase
             'game_id' => $this->d, 'id' => '55555555-5555-4555-8555-555555555555', 'user_id' => self::BOB, 'runner' => 'attic-2',
             'platform' => 'amd64-linux', 'logger_version' => 9, 'recorder_version' => 5, 'need' => 'analysis',
             'claimed_at' => Values::now(), 'expires_at' => self::FUTURE,
+        ]);
+        DB::table('replay_work_failure')->insert([
+            'game_id' => $this->c, 'user_id' => self::ALICE, 'runner' => 'attic-1', 'platform' => 'amd64-linux',
+            'logger_version' => 9, 'recorder_version' => 5, 'reason' => 'no_map', 'failed_at' => self::PAST,
         ]);
         // Replay b is behind on both versions, but counts only under its first need.
         DB::table('replay_track')->where('game_id', $this->b)->update(['recorder_version' => 4]);

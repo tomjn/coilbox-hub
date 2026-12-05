@@ -52,21 +52,21 @@ final class RunnerWork
             ]);
         }
 
-        // Another runner may take the replay between the query and the write.
-        // The write then fails and the query, which now leaves that replay out,
-        // gives the next one. A replay that failed once is not tried again in
-        // this request, so the loop ends even when the same error keeps coming.
-        $taken = [];
-        while (($next = RunnerQueue::next($request, $auth->userId)) !== null && ! isset($taken[$next->game_id])) {
-            $replay = DB::table('replay')->where('game_id', $next->game_id)->first();
+        // Between the query and the write another runner may take the replay, a
+        // moderator may remove it, or its mirror may go off. The replay is then
+        // left out and the query gives the next one. Each replay is tried once
+        // in a request, so the loop ends.
+        $tried = [];
+        while (($next = RunnerQueue::next($request, $auth->userId, $tried)) !== null) {
+            $tried[] = $next->game_id;
+            $replay = DB::table('replay')->where('game_id', $next->game_id)->where('state', 'listed')->first();
             if ($replay === null || ReplayPage::replayUrl($replay) === null) {
-                break;
+                continue;
             }
             $claim = self::reserve($auth, $request, $next->need, $replay);
             if ($claim !== null) {
                 return ['status' => 201, 'body' => self::body($claim, $replay), 'headers' => []];
             }
-            $taken[$next->game_id] = true;
         }
 
         return ['status' => 204, 'body' => null, 'headers' => ['Retry-After' => (string) (int) config('hub.runners.idle_seconds')]];

@@ -280,7 +280,7 @@ class RunnerWorkTest extends ModerationTestCase
         $taken = false;
         // The replay is read after the queue chose it and before the insert.
         DB::beforeExecuting(function (string $sql, array $bindings) use (&$taken): void {
-            if ($taken || ! str_contains($sql, 'from "replay" where "game_id" = ?') || $bindings[0] !== $this->a) {
+            if ($taken || ! self::readsReplay($sql) || $bindings[0] !== $this->a) {
                 return;
             }
             $taken = true;
@@ -294,6 +294,31 @@ class RunnerWorkTest extends ModerationTestCase
         $this->claim()->assertStatus(201)->assertJsonPath('claim.replay.game_id', $this->b);
         $this->assertTrue($taken);
         $this->assertSame(self::BOB, DB::table('replay_work_claim')->where('game_id', $this->a)->value('user_id'));
+    }
+
+    public function test_a_replay_removed_after_the_query_is_not_claimed_and_the_next_one_is(): void
+    {
+        $this->listed($this->a, ['started_at' => '2026-11-26 09:00:00']);
+        $this->listed($this->b, ['started_at' => '2026-11-01 09:00:00']);
+        $removed = false;
+        // A moderator removes the replay after the queue chose it and before it is read.
+        DB::beforeExecuting(function (string $sql, array $bindings) use (&$removed): void {
+            if ($removed || ! self::readsReplay($sql) || $bindings[0] !== $this->a) {
+                return;
+            }
+            $removed = true;
+            DB::table('replay')->where('game_id', $this->a)->update(['state' => 'removed']);
+        });
+
+        $this->claim()->assertStatus(201)->assertJsonPath('claim.replay.game_id', $this->b);
+        $this->assertTrue($removed);
+        $this->assertDatabaseMissing('replay_work_claim', ['game_id' => $this->a]);
+    }
+
+    /** Whether the query is the claim's read of one replay, on SQLite or MariaDB, which quote names differently. */
+    private static function readsReplay(string $sql): bool
+    {
+        return str_contains(str_replace(['"', '`'], '', $sql), 'from replay where game_id = ?');
     }
 
     public function test_bad_requests_and_missing_keys_are_refused(): void
