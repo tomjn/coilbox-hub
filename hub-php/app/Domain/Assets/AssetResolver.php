@@ -101,9 +101,8 @@ final class AssetResolver
      * The logo URLs of several factions in one cached read, for a page that
      * draws a small logo beside many players. The game page's rule applies:
      * the newest approved logo on the static tier. A faction with no logo is
-     * left out, so the caller shows its name. It reads through the Supabase
-     * client, which answers from whichever database holds the pictures, and a
-     * failed read gives no logos rather than an error.
+     * left out, so the caller shows its name. A failed read gives no logos
+     * rather than an error.
      *
      * @param  list<array{game: string, key: string}>  $factions  `game` is the shortname
      * @return array<string, string> URL by {@see factionLogoKey()}

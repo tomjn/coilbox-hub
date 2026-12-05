@@ -26,8 +26,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        // The limits Supabase Auth applies per address, `token_refresh` and
-        // `sign_in_sign_ups` under [auth.rate_limit] in supabase/config.toml.
+        // The limits Supabase Auth applied per address, `token_refresh` and
+        // `sign_in_sign_ups`.
         RateLimiter::for('auth-token', function (Request $request) {
             $refresh = $request->query('grant_type', $request->input('grant_type')) === 'refresh_token';
             $limit = $refresh
@@ -45,8 +45,8 @@ class AppServiceProvider extends ServiceProvider
         });
 
         // Codes from an authenticator app, per account so a stolen provider
-        // account cannot keep guessing. `token_verifications` under
-        // [auth.rate_limit] in supabase/config.toml, Supabase's own limit.
+        // account cannot keep guessing. The same limit Supabase Auth set for
+        // `token_verifications`.
         RateLimiter::for('auth-code', function (Request $request) {
             return Limit::perMinutes(5, 30)
                 ->by('code|'.(HubSession::userId() ?? $request->ip()))

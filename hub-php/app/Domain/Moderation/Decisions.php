@@ -59,13 +59,11 @@ final class Decisions
      */
     private static function reports(Client $client, int $limit): array
     {
-        // Supabase's copy of the table has neither column (#671, #784).
-        $extra = ',replay_id,outcome';
         // The limit counts decisions, not reports, so read pages of reports until enough decisions have formed.
         $groups = [];
         for ($from = 0; ; $from += $limit) {
             $page = $client->from('report')
-                ->select('id,item_id,map_id,handled_at,handled_by'.$extra.',item(id,title,deleted_at),map(slug,map_name,display_name,map_version)')
+                ->select('id,item_id,map_id,handled_at,handled_by,replay_id,outcome,item(id,title,deleted_at),map(slug,map_name,display_name,map_version)')
                 ->not('handled_at', 'is', 'null')->order('handled_at', ascending: false)->order('id', ascending: false)
                 ->range($from, $from + $limit - 1)->get();
             foreach ($page as $report) {

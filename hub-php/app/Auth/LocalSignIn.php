@@ -3,7 +3,7 @@
 namespace App\Auth;
 
 /**
- * Signing in on a developer's machine without Supabase or an OAuth app
+ * Signing in on a developer's machine without an OAuth app
  * (#723). The routes exist only when `APP_ENV` is `local`, and only answer a
  * browser on the same machine, so a production hub never offers it. A name
  * signs in to the same account each time, as a `local` provider account.

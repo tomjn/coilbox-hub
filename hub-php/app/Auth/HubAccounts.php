@@ -23,7 +23,7 @@ use RuntimeException;
  */
 final class HubAccounts
 {
-    /** `copy_hash` on an account made on the hub rather than copied from Supabase. */
+    /** `copy_hash` on an account made on the hub rather than brought over from a Supabase account. */
     public const MADE_ON_HUB = 'made-on-hub';
 
     /**

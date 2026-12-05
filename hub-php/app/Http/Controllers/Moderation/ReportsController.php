@@ -32,11 +32,9 @@ class ReportsController extends ModerationController
             return Access::refuse('/moderation');
         }
 
-        // Supabase's copy of the table has no replay_id (#671).
-        $replayColumn = ',replay_id';
         try {
             $reports = $client->from('report')
-                ->select('id,item_id,map_id,kind,reason,created_at,reporter_id'.$replayColumn.',item(id,title,kind,deleted_at,author_name),map(slug,map_name,display_name,map_version)')
+                ->select('id,item_id,map_id,kind,reason,created_at,reporter_id,replay_id,item(id,title,kind,deleted_at,author_name),map(slug,map_name,display_name,map_version)')
                 ->is('handled_at', null)->order('created_at', ascending: false)->limit(100)->get();
         } catch (DataException) {
             $reports = [];

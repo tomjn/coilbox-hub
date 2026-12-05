@@ -12,9 +12,9 @@ use Illuminate\Support\Facades\DB;
  * `author_map_count`. The catalog is a few hundred maps, so each read works
  * out every row, then filters, orders and pages them here as PostgREST would.
  *
- * Two `map_browse` columns come from the hub mirrors, which are still in
- * Supabase (#600): `uploaded_at` and `mirror_urls`. {@see MapArchives} reads
- * them there in one request, and only when the read names them. `search` stands for the
+ * Two `map_browse` columns come from the hub mirrors' archives:
+ * `uploaded_at` and `mirror_urls`. {@see MapArchives} reads them in one
+ * query, and only when the read names them. `search` stands for the
  * tsvector and can only be searched, with {@see TextSearch}.
  */
 final class MapViews
@@ -25,7 +25,7 @@ final class MapViews
     /** `constant.elmos_per_square` in `map_listing`. */
     private const ELMOS_PER_SQUARE = 512;
 
-    /** Columns read from Supabase, worked out only when a read names them. */
+    /** Columns read from the mirrors' archives, worked out only when a read names them. */
     private const MIRRORED = ['uploaded_at', 'mirror_urls'];
 
     /** @return array{rows: list<array<string, mixed>>, count: int|null} */
@@ -173,7 +173,7 @@ final class MapViews
         return array_map('strval', DB::table('author_alias')->pluck('to_key', 'from_key')->all());
     }
 
-    /** Text in the order Supabase's `en_US.UTF-8` collation gives. Only equal text compares equal. */
+    /** Text in the order Supabase's `en_US.UTF-8` collation gave. Only equal text compares equal. */
     public static function compareText(string $a, string $b): int
     {
         static $collator = null;

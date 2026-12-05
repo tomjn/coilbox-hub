@@ -12,8 +12,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * The desktop app's sign in on `/api/v1`, `lib/supabase/bearer.ts` in the Next
- * app. Coilbox sends its access token as `Authorization: Bearer <token>`.
+ * The desktop app's sign in on `/api/v1`. Coilbox sends its access token as `Authorization: Bearer <token>`.
  * The token is a hub token (`id|secret`) or an autohost key, both checked on
  * the hub, and nothing else in the request is trusted about who is calling.
  * Supabase's tokens stopped working in #636.

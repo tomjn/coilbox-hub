@@ -23,9 +23,8 @@ use Illuminate\Support\Facades\DB;
  * cannot be put back here. That covers an author's withdrawal and a
  * moderator's from a queue page that was out of date.
  *
- * `report.outcome` exists only in MariaDB, as the queue's own actions already
- * need. Reading it from a Supabase copy of the table fails, which is a
- * `DataException`, so it is reported as `unknown` and nothing is written.
+ * A failed read of the reports throws a `DataException`, so it is reported as
+ * `unknown` and nothing is written.
  */
 final class ItemRestore
 {
@@ -53,10 +52,9 @@ final class ItemRestore
      * moderator's report-queue withdrawal made it), `live` (not withdrawn) or
      * `gone`. A write failure throws.
      *
-     * With the items in MariaDB the item, its reports and the points change in
-     * one transaction, so a failure changes none of them. Reads come first, so
-     * with the reports in Supabase, whose copy has no `outcome`, the read
-     * fails before anything is written.
+     * The item, its reports and the points change in one transaction, so a
+     * failure changes none of them. Reads come first, so a failed read stops
+     * before anything is written.
      *
      * @return 'restored'|'no_report'|'live'|'gone'
      */

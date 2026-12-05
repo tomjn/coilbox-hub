@@ -4,11 +4,10 @@ namespace App\Data;
 
 use App\Auth\HubAccounts;
 use App\Domain\Points\PicturePoints;
-use App\Data\Data;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The triggers on Supabase's `public.asset`, run around the local store's
+ * The triggers Supabase had on `public.asset`, run around the local store's
  * inserts and updates (#598). Each method names the trigger and function it
  * stands for. They run in Postgres's order: before triggers, then after
  * triggers, each set by name.

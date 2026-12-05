@@ -177,7 +177,7 @@ final class CoilboxSignIn
         return [200, HubTokens::start((string) $row->user_id)];
     }
 
-    /** `http://127.0.0.1:<port>/<path>`, the one entry for Coilbox on Supabase's allowed list. */
+    /** `http://127.0.0.1:<port>/<path>`, the one form of address Coilbox had on Supabase's allowed list. */
     private static function loopback(string $url): bool
     {
         $parts = parse_url($url);

@@ -6,14 +6,11 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The grants and row level security policies on the game catalogue, from
- * `supabase/migrations` (20260821100000, 20260821130000, 20260821140000,
- * 20260914200000, 20260918170000 and 20260918180000), and on the picture
- * tables (`asset_read_approved` and the grants in production's schema) and
- * the map tables (production's schema on 19 November 2026) and the mirror
- * tables (20261117120000_hub_mirrors.sql) and the item, report, profile and
- * capability tables (production's schema on 19 November 2026), for anon and
- * authenticated callers. The service role bypasses row level
+ * The grants and row level security policies Supabase had on the game
+ * catalogue, the picture tables (`asset_read_approved` and the grants), the
+ * map tables, the mirror tables and the item, report, profile and capability
+ * tables, as of 19 November 2026, for anon and authenticated callers. The
+ * service role bypasses row level
  * security, as it does in Postgres, but holds only the privileges granted on
  * the picture and map tables.
  */
@@ -368,7 +365,7 @@ final class Policies
 
     /**
      * Whether anything is hidden. While nothing is, visibility needs no
-     * question to Supabase about who moderates.
+     * question about who moderates.
      */
     private static function anyHidden(): bool
     {

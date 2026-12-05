@@ -79,7 +79,7 @@ final class Lookup
     }
 
     /**
-     * The Supabase client decodes JSON objects as PHP arrays, so an empty
+     * The data client decodes JSON objects as PHP arrays, so an empty
      * `appearance` or `meta` object would go back out as `[]`. Those two are
      * always objects, so an empty one is put back.
      *

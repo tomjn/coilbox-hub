@@ -2,13 +2,10 @@
 
 namespace App\Data;
 
-use App\Data\Client;
-
 /**
  * Who is asking, as row level security would see them: the role, the user id
  * behind a token and whether they moderate. The last two are worked out only
- * when a rule needs them. The client's creator says who the user is: the hub
- * no longer asks Supabase Auth who a token belongs to (#636).
+ * when a rule needs them. The client's creator says who the user is.
  */
 final class Caller
 {

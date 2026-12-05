@@ -7,9 +7,9 @@ use App\Data\Query;
 use Closure;
 
 /**
- * Every row a query answers with, however many requests that takes, as
- * `lib/supabase/readAll.ts`. PostgREST caps a response at 1000 rows, and a
- * game may carry 2000 units, so a single read would be silently short.
+ * Every row a query answers with, however many requests that takes. A
+ * response is capped at 1000 rows, as PostgREST's was, and a game may carry
+ * 2000 units, so a single read would be silently short.
  *
  * The loop advances by what arrived and stops on the first empty page, so it
  * is right whatever the cap is. The caller must order the query and must not

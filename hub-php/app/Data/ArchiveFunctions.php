@@ -6,10 +6,10 @@ use App\Domain\Engines\Engines;
 use App\Domain\Engines\EngineUploaders;
 use App\Domain\Points\CommunityPoints;
 use App\Domain\Replays\ReplayListing;
-use App\Data\Data;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * The archive half of the hub mirror functions (#600): uploads, removals,
@@ -91,7 +91,7 @@ final class ArchiveFunctions
                 return ['outcome' => 'refused', 'reason' => $engine ? 'no_engine_mirror' : 'no_mirror'];
             }
 
-            $id = (string) \Illuminate\Support\Str::uuid();
+            $id = (string) Str::uuid();
             try {
                 DB::transaction(fn () => DB::table('archive')->insert([
                     'id' => $id, 'sha256' => $fact('sha256'), 'filename' => $fact('filename'),
@@ -440,8 +440,8 @@ final class ArchiveFunctions
     }
 
     /**
-     * Display names from Supabase's `profile`, which has not moved. Anyone may
-     * read a name there, and the service role holds no grant on it.
+     * Display names from `profile`. Anyone may read a name there, and the
+     * service role holds no grant on it.
      *
      * @param  list<string>  $userIds
      * @return array<string, string>

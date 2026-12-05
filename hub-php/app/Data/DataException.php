@@ -5,7 +5,7 @@ namespace App\Data;
 use RuntimeException;
 
 /**
- * A request to Supabase failed. `code` is PostgREST's or Postgres's error code
+ * A data request failed. `code` is PostgREST's or Postgres's error code
  * (for example `PGRST116` or `23505`), the same value supabase-js puts on
  * `error.code`, so ported code can branch on it the same way.
  */

@@ -29,7 +29,7 @@ return [
     // The hub's own tokens for Coilbox, matching what Supabase Auth gave it:
     // `jwt_expiry` for access tokens, and `refresh_token_reuse_interval` for
     // how long a spent refresh token still works. Refresh tokens do not expire, but change on every use. A sign in
-    // has as long as Supabase's PKCE flow state, 300 seconds in GoTrue's
+    // has as long as Supabase's PKCE flow state had, 300 seconds in GoTrue's
     // `defaultFlowStateExpiryDuration`, to come back and swap its code.
     'tokens' => [
         'access_seconds' => (int) env('HUB_ACCESS_TOKEN_SECONDS', 3600),

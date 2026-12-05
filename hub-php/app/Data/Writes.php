@@ -9,8 +9,7 @@ use Illuminate\Support\Facades\DB;
  * Inserts and updates on the local tables with what Postgres adds around
  * them: defaults, the `updated_at` triggers, check constraints, unique keys
  * (the two partial ones included), foreign keys, the `with check` policies,
- * the triggers on `asset` ({@see AssetTriggers}) and `item` ({@see ItemRules}), and Supabase's copies of
- * `game` and `map` kept in step for the areas that still read them.
+ * the triggers on `asset` ({@see AssetTriggers}) and `item` ({@see ItemRules}).
  *
  * Callers run these inside a transaction.
  */

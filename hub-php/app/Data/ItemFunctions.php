@@ -3,7 +3,6 @@
 namespace App\Data;
 
 use App\Auth\Factors;
-use App\Data\Client;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
@@ -84,8 +83,8 @@ final class ItemFunctions
         if ($caller->client->aal() === 'aal2') {
             return 'granted';
         }
-        // The hub's authenticators count for every session. Supabase's
-        // stopped counting in #636.
+
+        // The hub's authenticators count for every session.
         return Factors::hasVerified($userId) ? 'verify' : 'granted';
     }
 

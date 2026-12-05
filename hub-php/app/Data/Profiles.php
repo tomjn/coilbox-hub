@@ -2,17 +2,16 @@
 
 namespace App\Data;
 
-use App\Data\DataException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Gives a new account its profile once profiles are in MariaDB (#601).
+ * Gives a new account its profile (#601).
  *
- * In Supabase the `profile_on_sign_up` trigger on `auth.users` called
- * `public.seed_profile` for every new account. That trigger cannot reach
- * MariaDB, so the hub calls {@see seed()} whenever it sees an account sign in
- * or use an access token. The name rules are `seed_profile`'s.
+ * Supabase had a `profile_on_sign_up` trigger on `auth.users` that called
+ * `public.seed_profile` for every new account. MariaDB has no such trigger,
+ * so the hub calls {@see seed()} whenever it sees an account sign in or use
+ * an access token. The name rules are `seed_profile`'s.
  */
 final class Profiles
 {
@@ -24,11 +23,11 @@ final class Profiles
     private const MAX = 40;
 
     /**
-     * Makes sure this Supabase Auth user has a profile and answers its display
-     * name. Does nothing and answers null while profiles are in Supabase. A
-     * database failure is reported, not thrown, so it never stops a sign in.
+     * Makes sure this account has a profile and answers its display name.
+     * Answers null when the user has no id. A database failure is reported,
+     * not thrown, so it never stops a sign in.
      *
-     * @param  array<string, mixed>  $user  as Supabase Auth gives it: `id`, `email`, `user_metadata`
+     * @param  array<string, mixed>  $user  in the shape Supabase Auth gave users: `id`, `email`, `user_metadata`
      */
     public static function seed(array $user): ?string
     {

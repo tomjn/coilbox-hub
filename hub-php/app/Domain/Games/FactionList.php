@@ -28,10 +28,8 @@ final class FactionList
      */
     public static function load(Client $client, string $shortname): ?array
     {
-        // Supabase's copy of the catalogue has no faction text.
-        $columns = 'key,name,tagline,description';
         $game = $client->from('game')
-            ->select('shortname,game_faction('.$columns.')')
+            ->select('shortname,game_faction(key,name,tagline,description)')
             ->eq('shortname', $shortname)
             ->order('id', ascending: true, foreignTable: 'game_faction')
             ->maybeSingle();

@@ -32,8 +32,7 @@ final class Page
     {
         // One query for the row and everything hanging off it, one for the two
         // aggregates. The counts live in public.game_browse rather than on
-        // public.game because they are queries and not stored values, which
-        // 20260821120000_game_browse.sql argues at length. The embeds ride the
+        // public.game because they are queries and not stored values. The embeds ride the
         // foreign keys the catalog tables already declare.
         $factionColumns = 'key,name,logo_path,tagline,description';
         try {
@@ -107,11 +106,8 @@ final class Page
     }
 
     /**
-     * Each side's logo, read from the approved logo pictures. In Supabase a
-     * trigger on `asset` copies the newest approved logo onto `game_faction`.
-     * Pictures stay in Supabase until #598 while sides moved to MariaDB, so
-     * no trigger reaches them, and the page asks the pictures directly. The
-     * stored column stays as it was copied.
+     * Each side's logo, read from the approved logo pictures, so the page
+     * shows the newest approved logo whatever the stored `logo_path` says.
      *
      * @param  list<array<string, mixed>>  $factions
      * @return list<array<string, mixed>>
@@ -133,7 +129,7 @@ final class Page
                 ->order('id')
                 ->get();
         } catch (DataException) {
-            // The copied logos are the best left to show.
+            // The stored logos are the best left to show.
             return $factions;
         }
         $newest = [];
@@ -146,7 +142,7 @@ final class Page
 
     /**
      * The game's uploads on the healthy hub mirrors, newest upload first.
-     * Supabase's function knows only the newest upload. A failed read leaves
+     * Supabase's function knew only the newest upload. A failed read leaves
      * the page without them rather than without the page.
      *
      * @return list<array<string, mixed>>

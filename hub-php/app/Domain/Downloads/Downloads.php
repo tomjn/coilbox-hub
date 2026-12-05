@@ -140,7 +140,7 @@ final class Downloads
 
     /**
      * The id of the map, visible game or live item a download names, or null
-     * when there is none or Supabase could not say. Read as admin, because a
+     * when there is none or the read failed. Read as admin, because a
      * map behind the licence gate still counts.
      */
     private static function targetId(string $kind, string $target): ?string

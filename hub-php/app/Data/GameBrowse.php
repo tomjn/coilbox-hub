@@ -6,11 +6,11 @@ use App\Domain\Games\ReadAll;
 use Illuminate\Support\Facades\DB;
 
 /**
- * `public.game_browse` (latest in 20261117120300_hub_mirror_downloads.sql),
- * worked out from the local tables. Two of its columns come from areas still
- * in Supabase and are asked there, as the same caller and only when selected:
- * `item_count` from published items, and the mirror half of `downloads` from
- * `public.game_mirror_sources`.
+ * The `game_browse` view Supabase had, worked out from the local tables. Two
+ * of its columns need other tables and are worked out only when selected:
+ * `item_count` from published items, read as the same caller, and the mirror
+ * half of `downloads` from {@see MirrorSources}, as `game_mirror_sources`
+ * gave it.
  */
 final class GameBrowse
 {
@@ -100,14 +100,14 @@ final class GameBrowse
             $out['item_count'] = self::itemCounts($caller, $games);
         }
         if (in_array('downloads', $columns, true)) {
-            $out['downloads'] = self::downloads($caller, $ids);
+            $out['downloads'] = self::downloads($ids);
         }
 
         return $out;
     }
 
     /**
-     * Published items per game, read from whichever database holds `item`, as the caller.
+     * Published items per game, read as the caller.
      *
      * @param  list<array<string, mixed>>  $games
      * @return array<string, int>
@@ -141,7 +141,7 @@ final class GameBrowse
      * @param  list<string>  $ids
      * @return array<string, list<array<string, mixed>>>
      */
-    private static function downloads(Caller $caller, array $ids): array
+    private static function downloads(array $ids): array
     {
         $sources = [];
         if ($ids !== []) {

@@ -511,8 +511,7 @@ curl "{{ $origin }}/api/v1/items?page=3"</x-developers.code>
             people and its wording can change. Each endpoint above lists the errors it can return.
         </p>
         <p class="text-neutral-300">
-            The feed is the exception: its error is plain text. A 503 from any <x-developers.inline>/api</x-developers.inline>
-            path with a message about Supabase settings means the hub itself is misconfigured.
+            The feed is the exception: its error is plain text.
         </p>
     </x-developers.section>
 

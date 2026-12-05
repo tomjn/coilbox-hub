@@ -2,8 +2,6 @@
 
 namespace App\Data;
 
-use App\Data\Client;
-use App\Data\Query;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -24,7 +22,7 @@ use Illuminate\Support\Str;
  */
 final class Rest
 {
-    /** PostgREST's `max-rows` on Supabase: no response carries more. */
+    /** PostgREST's `max-rows` on Supabase, kept as the row cap: no response carries more. */
     public const MAX_ROWS = 1000;
 
     private const OPERATORS = ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'like', 'ilike', 'is', 'in'];
@@ -264,7 +262,7 @@ final class Rest
     }
 
     /**
-     * Supabase's databases sort text by the `en_US.UTF-8` locale, where case
+     * Supabase's databases sorted text by the `en_US.UTF-8` locale, where case
      * comes second: `BYAR`, `ca`, `EE`. A Unicode collation is the nearest
      * MariaDB has, and SQLite's NOCASE stands in for it in tests.
      */

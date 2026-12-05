@@ -11,7 +11,7 @@ use App\Data\DataException;
  */
 final class Packs
 {
-    /** `max_rows` in `supabase/config.toml`. Paging copes with a lower cap. */
+    /** The row cap PostgREST had on Supabase. Paging copes with a lower cap. */
     private const ENTRY_PAGE_SIZE = 1000;
 
     /**

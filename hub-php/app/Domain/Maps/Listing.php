@@ -69,7 +69,7 @@ final class Listing
     /** The sorts by matches in shared replays and the days each counts, as the popular sorts do. */
     private const PLAYED_DAYS = ['played-month' => 30, 'played-6-months' => 182];
 
-    /** The most rows PostgREST returns for one request, `max_rows` in `supabase/config.toml`. */
+    /** The most rows one request returns, the row cap PostgREST had on Supabase. */
     private const MAX_ROWS = 1000;
 
     public static function isSize(?string $value): bool

@@ -21,21 +21,18 @@ final class Tables
         'staged_object_deletion',
     ];
 
-    /** The map tables and views (#599). They move on their own switch. */
+    /** The map tables and views (#599). */
     public const MAPS = [
         'map', 'map_point', 'map_author', 'author_name', 'author_alias', 'author_owner', 'map_pack', 'map_pack_map',
         'map_download_source', 'map_mirror_host', 'map_ownership_request', 'map_source_conflict',
         'map_browse', 'map_listing', 'map_pack_entry', 'author_spelling', 'author_display_name', 'author_map_count',
     ];
 
-    /** The hub mirror tables (#600). They move on their own switch. */
+    /** The hub mirror tables (#600). */
     public const MIRRORS = ['mirror', 'archive', 'archive_mirror', 'archive_mismatch', 'catalogue_state'];
 
-    /** Published items, reports, profiles and capabilities (#601), with the `item_facet` view. They move on their own switch. */
+    /** Published items, reports, profiles and capabilities (#601), with the `item_facet` view. */
     public const ITEMS = ['item', 'report', 'profile', 'user_capability', 'item_facet'];
-
-    /** Columns real Supabase does not have, so a copy from it must not select them. @var array<string, list<string>> */
-    public const MARIADB_ONLY = ['report' => ['outcome', 'replay_id']];
 
     /** Views worked out by {@see MapViews}. Read only. */
     public const MAP_VIEWS = ['map_browse', 'map_listing', 'map_pack_entry', 'author_spelling', 'author_display_name', 'author_map_count'];
@@ -485,25 +482,25 @@ final class Tables
         return isset(self::COLUMNS[$table]);
     }
 
-    /** Whether a table belongs to the pictures, which move on their own switch. */
+    /** Whether a table belongs to the pictures. */
     public static function isPicture(string $table): bool
     {
         return in_array($table, self::PICTURES, true);
     }
 
-    /** Whether a table or view belongs to the maps, which move on their own switch. */
+    /** Whether a table or view belongs to the maps. */
     public static function isMap(string $table): bool
     {
         return in_array($table, self::MAPS, true);
     }
 
-    /** Whether a table belongs to the hub mirrors, which move on their own switch. */
+    /** Whether a table belongs to the hub mirrors. */
     public static function isMirror(string $table): bool
     {
         return in_array($table, self::MIRRORS, true);
     }
 
-    /** Whether a table belongs to the published items and accounts, which move on their own switch. */
+    /** Whether a table belongs to the published items and accounts. */
     public static function isItem(string $table): bool
     {
         return in_array($table, self::ITEMS, true);

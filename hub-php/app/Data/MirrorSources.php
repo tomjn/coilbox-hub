@@ -94,8 +94,7 @@ final class MirrorSources
     /**
      * Map name => when its newest listed archive was listed (stored form) and
      * the mirror URLs of that archive, for maps with a listed archive. Every
-     * such map when `$names` is null. The same answer {@see MapArchives}
-     * reads from Supabase.
+     * such map when `$names` is null. {@see MapArchives::listed()} passes it on.
      *
      * @param  list<string>|null  $names
      * @return array<string, array{uploaded_at: string, urls: list<string>}>
