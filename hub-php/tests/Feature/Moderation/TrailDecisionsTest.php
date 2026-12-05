@@ -2,10 +2,10 @@
 
 namespace Tests\Feature\Moderation;
 
+use App\Data\Data;
 use App\Domain\Moderation\Decisions;
 use App\Domain\Replays\LobbyServerOwnership;
 use App\Domain\Widgets\WidgetOwnership;
-use App\Supabase\Supabase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 
@@ -32,11 +32,6 @@ class TrailDecisionsTest extends ModerationTestCase
     {
         parent::setUp();
         config([
-            'hub.games_store' => 'mariadb',
-            'hub.maps_store' => 'mariadb',
-            'hub.pictures_store' => 'mariadb',
-            'hub.mirrors_store' => 'mariadb',
-            'hub.items_store' => 'mariadb',
         ]);
         DB::table('game')->insert([
             'id' => self::GAME, 'shortname' => 'byar', 'display_name' => 'Beyond All Reason', 'links' => '[]', 'conquest_factions' => '[]',
@@ -119,8 +114,8 @@ class TrailDecisionsTest extends ModerationTestCase
 
     public function test_the_list_is_cut_to_the_trail_page_size_with_the_newest_kept(): void
     {
-        $supabase = Supabase::admin();
-        $result = Decisions::recent($supabase, $supabase, 2);
+        $client = Data::admin();
+        $result = Decisions::recent($client, $client, 2);
 
         $this->assertSame(['Comet Catcher', 'Widget: Unit stats'], array_column($result['rows'], 'what'));
     }
@@ -175,8 +170,8 @@ class TrailDecisionsTest extends ModerationTestCase
         DB::table('lobby_server_ownership_request')->insert(['lobby_server_id' => $server] + $this->decided('approved', '2026-11-25 10:00:00.100000', self::MODERATOR));
         DB::table('lobby_server_ownership_request')->insert(['lobby_server_id' => $server] + $this->decided('declined', '2026-11-25 10:00:00.900000', self::OTHER_MODERATOR));
 
-        $supabase = Supabase::admin();
-        $rows = Decisions::recent($supabase, $supabase, 2)['rows'];
+        $client = Data::admin();
+        $rows = Decisions::recent($client, $client, 2)['rows'];
 
         $this->assertSame(['Other Mod', 'Moddy'], array_column($rows, 'by_name'));
     }
@@ -201,8 +196,8 @@ class TrailDecisionsTest extends ModerationTestCase
         DB::table('report')->insert(['id' => '00000000-0000-4000-8000-000000000005', 'map_id' => self::MAP, 'reason' => 'bad', 'created_at' => self::AT,
             'outcome' => 'dismissed', 'handled_at' => '2026-11-14 10:00:00.000000', 'handled_by' => self::OTHER_MODERATOR]);
 
-        $supabase = Supabase::admin();
-        $rows = Decisions::recent($supabase, $supabase, 3)['rows'];
+        $client = Data::admin();
+        $rows = Decisions::recent($client, $client, 3)['rows'];
 
         $this->assertSame(['Comet Catcher', 'Widget: Unit stats', 'Turtle preset'], array_column($rows, 'what'));
         $this->assertSame(3, $rows[0]['count']);

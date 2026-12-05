@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Moderation;
 
 use App\Auth\HubSession;
+use App\Data\DataException;
 use App\Domain\Moderation\Access;
 use App\Domain\Moderation\ItemRestore;
 use App\Domain\Moderation\Meters;
@@ -10,8 +11,6 @@ use App\Domain\Moderation\ReportQueue;
 use App\Domain\Moderation\Waiting;
 use App\Domain\Points\CommunityPoints;
 use App\Domain\Replays\ReplayModeration;
-use App\Supabase\Local\ItemStore;
-use App\Supabase\SupabaseException;
 use App\Support\HubCache;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
@@ -28,33 +27,31 @@ class ReportsController extends ModerationController
 
     public function index(): View|RedirectResponse
     {
-        $supabase = Access::moderatorClient();
-        if ($supabase === null) {
+        $client = Access::moderatorClient();
+        if ($client === null) {
             return Access::refuse('/moderation');
         }
 
-        // Supabase's copy of the table has no replay_id (#671).
-        $replayColumn = ItemStore::state() === 'mariadb' ? ',replay_id' : '';
         try {
-            $reports = $supabase->from('report')
-                ->select('id,item_id,map_id,kind,reason,created_at,reporter_id'.$replayColumn.',item(id,title,kind,deleted_at,author_name),map(slug,map_name,display_name,map_version)')
+            $reports = $client->from('report')
+                ->select('id,item_id,map_id,kind,reason,created_at,reporter_id,replay_id,item(id,title,kind,deleted_at,author_name),map(slug,map_name,display_name,map_version)')
                 ->is('handled_at', null)->order('created_at', ascending: false)->limit(100)->get();
-        } catch (SupabaseException) {
+        } catch (DataException) {
             $reports = [];
         }
         $replays = ReplayModeration::reported(array_values(array_filter(array_column($reports, 'replay_id'))));
         // Who reported, so a moderator can tell one person reporting twice from two people.
         $reporterIds = array_values(array_unique(array_filter(array_column($reports, 'reporter_id'))));
         try {
-            $reporters = $reporterIds === [] ? [] : array_column($supabase->from('profile')->select('user_id,display_name')->in('user_id', $reporterIds)->get(), 'display_name', 'user_id');
-        } catch (SupabaseException) {
+            $reporters = $reporterIds === [] ? [] : array_column($client->from('profile')->select('user_id,display_name')->in('user_id', $reporterIds)->get(), 'display_name', 'user_id');
+        } catch (DataException) {
             $reporters = [];
         }
         // Featuring happens on an item's own page. This is the way back to one.
         try {
-            $featured = $supabase->from('item')->select('id,title,featured_at')
+            $featured = $client->from('item')->select('id,title,featured_at')
                 ->not('featured_at', 'is', 'null')->order('featured_at', ascending: false)->get();
-        } catch (SupabaseException) {
+        } catch (DataException) {
             $featured = [];
         }
 
@@ -71,9 +68,9 @@ class ReportsController extends ModerationController
     {
         // Row level security refuses a stranger too. This refuses them before
         // any write is sent, as every other moderation action does.
-        $supabase = Access::moderatorClient();
+        $client = Access::moderatorClient();
         $userId = HubSession::userId();
-        if ($supabase === null || $userId === null) {
+        if ($client === null || $userId === null) {
             return $this->back('/moderation');
         }
         $ids = ReportQueue::ids($request->input('report_id'));
@@ -89,11 +86,11 @@ class ReportsController extends ModerationController
             try {
                 // Only a live item, so a stale form cannot restamp an item somebody withdrew already.
                 // Putting an item back finds a moderator's withdrawal by this exact instant.
-                $changed = $supabase->from('item')->update(['deleted_at' => $now])->eq('id', $itemId)->is('deleted_at', null)->select('id')->get();
+                $changed = $client->from('item')->update(['deleted_at' => $now])->eq('id', $itemId)->is('deleted_at', null)->select('id')->get();
                 if ($changed !== []) {
                     CommunityPoints::revoke(CommunityPoints::ITEM, $itemId);
                 }
-            } catch (SupabaseException $e) {
+            } catch (DataException $e) {
                 report($e);
 
                 return redirect('/moderation')->with('reportsState', ['ok' => false, 'message' => self::NOT_SAVED]);
@@ -109,7 +106,7 @@ class ReportsController extends ModerationController
         $outcome = $withdraw || $request->input('outcome') === 'upheld' ? 'upheld' : 'dismissed';
         try {
             // Open reports only, so a stale page cannot overwrite a decision already made.
-            $handled = $supabase->from('report')->update(['handled_at' => $now, 'handled_by' => $userId, 'outcome' => $outcome])
+            $handled = $client->from('report')->update(['handled_at' => $now, 'handled_by' => $userId, 'outcome' => $outcome])
                 ->in('id', $ids)->is('handled_at', null)->select('id,reporter_id')->get();
             foreach ($outcome === 'upheld' ? $handled : [] as $row) {
                 // A moderator does not earn points for upholding their own report.
@@ -117,7 +114,7 @@ class ReportsController extends ModerationController
                     CommunityPoints::award($row['reporter_id'], CommunityPoints::REPORT, (string) $row['id']);
                 }
             }
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             report($e);
             $handled = null;
         }
@@ -155,8 +152,8 @@ class ReportsController extends ModerationController
      */
     public function restore(Request $request): RedirectResponse
     {
-        $supabase = Access::moderatorClient();
-        if ($supabase === null) {
+        $client = Access::moderatorClient();
+        if ($client === null) {
             $access = Access::capabilityAccess('can_moderate');
             abort_if(! in_array($access, ['verify', 'enrol'], true), 403);
 
@@ -174,8 +171,8 @@ class ReportsController extends ModerationController
             : redirect('/item/'.$itemId.($page === 'withdrawn' ? '/withdrawn' : ''))->with('featureState', ['ok' => $ok, 'message' => $message]);
 
         try {
-            $result = ItemRestore::restore($supabase, $itemId);
-        } catch (SupabaseException|QueryException $e) {
+            $result = ItemRestore::restore($client, $itemId);
+        } catch (DataException|QueryException $e) {
             report($e);
             HubCache::invalidate([HubCache::item($itemId), HubCache::ITEMS]);
 
@@ -197,15 +194,15 @@ class ReportsController extends ModerationController
      */
     public function reopen(Request $request): RedirectResponse
     {
-        $supabase = Access::moderatorClient();
+        $client = Access::moderatorClient();
         $ids = ReportQueue::ids($request->input('report_id'));
-        if ($supabase === null || $ids === []) {
+        if ($client === null || $ids === []) {
             return $this->back('/moderation');
         }
         try {
-            $reopened = $supabase->from('report')->update(['handled_at' => null, 'handled_by' => null, 'outcome' => null])
+            $reopened = $client->from('report')->update(['handled_at' => null, 'handled_by' => null, 'outcome' => null])
                 ->in('id', $ids)->eq('outcome', 'dismissed')->select('id')->get();
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             report($e);
 
             return redirect('/moderation')->with('reportsState', ['ok' => false, 'message' => self::NOT_SAVED]);

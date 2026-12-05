@@ -2,15 +2,16 @@
 
 namespace Tests\Unit\Gallery;
 
+use App\Data\Data;
+use App\Data\DataException;
+use App\Data\Query;
 use App\Domain\Container\Container;
 use App\Domain\Gallery\ApiItems;
 use App\Domain\Gallery\Filters;
 use App\Domain\Gallery\GalleryQuery;
 use App\Domain\Gallery\SearchParams;
-use App\Supabase\Query;
-use App\Supabase\Supabase;
-use App\Supabase\SupabaseException;
-use Illuminate\Support\Facades\Http;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\SeedsGalleryRows;
 use Tests\TestCase;
 
 /** Ported from `lib/gallery/query.test.ts`. */
@@ -22,27 +23,22 @@ class GalleryQueryTest extends TestCase
 
     private const MAX_SAFE_INTEGER = 9007199254740991;
 
-    protected function setUp(): void
-    {
-        parent::setUp();
-        config(['hub.supabase.url' => 'https://sb.test', 'hub.supabase.publishable_key' => 'pk']);
-    }
+    use RefreshDatabase;
+    use SeedsGalleryRows;
 
     /**
-     * Build a real query, let the callback add to it, send it, and read back
-     * the query string PostgREST would have received.
+     * Build a real query, let the callback add to it, run it against the
+     * items in the database, and answer the titles it returned in order.
      *
      * @param  callable(Query): mixed  $build
+     * @return list<string>
      */
-    private function sentParams(callable $build): SearchParams
+    private function titles(callable $build): array
     {
-        Http::fake(['*' => Http::response([], 200)]);
-        $build(Supabase::anon()->from('item'))->get();
+        $query = Data::anon()->from('item')->select('title');
+        $build($query);
 
-        $recorded = Http::recorded();
-        $this->assertCount(1, $recorded);
-
-        return SearchParams::parse((string) parse_url((string) $recorded[0][0]->url(), PHP_URL_QUERY));
+        return array_column($query->get(), 'title');
     }
 
     private function tablePage(array $rows, int $from, int $to): array
@@ -141,46 +137,63 @@ class GalleryQueryTest extends TestCase
     public function test_the_game_filter_matches_game_key_not_game_name(): void
     {
         // Issue #50. game_name can hold a version carrying archive name unique to one row.
-        $params = $this->sentParams(fn (Query $q) => GalleryQuery::applyFilters($q, GalleryQuery::parseFilters(['game' => 'BA'])));
+        $this->galleryItem(['title' => 'By key', 'game_key' => 'BA', 'game_name' => 'Balanced Annihilation v9.0']);
+        $this->galleryItem(['title' => 'By name only', 'game_key' => 'BAR', 'game_name' => 'BA']);
 
-        $this->assertSame(['eq.BA'], $params->getAll('game_key'));
-        $this->assertNotContains('game_name', $params->keys());
+        $titles = $this->titles(fn (Query $q) => GalleryQuery::applyFilters($q, GalleryQuery::parseFilters(['game' => 'BA'])));
+
+        $this->assertSame(['By key'], $titles);
     }
 
     public function test_kind_and_author_filter_with_in_a_union_even_for_one_value(): void
     {
-        $params = $this->sentParams(fn (Query $q) => GalleryQuery::applyFilters(
+        $this->galleryItem(['title' => 'Alice preset', 'kind' => 'preset', 'author_name' => 'Alice']);
+        $this->galleryItem(['title' => 'Alice blueprint', 'kind' => 'blueprint', 'author_name' => 'Alice']);
+        $this->galleryItem(['title' => 'Alice scenario', 'kind' => 'scenario', 'author_name' => 'Alice']);
+        $this->galleryItem(['title' => 'Bob preset', 'kind' => 'preset', 'author_name' => 'Bob']);
+
+        $titles = $this->titles(fn (Query $q) => GalleryQuery::applyFilters(
             $q,
             GalleryQuery::parseFilters(['kind' => ['preset', 'blueprint'], 'author' => 'Alice']),
         ));
 
-        $this->assertSame(['in.(preset,blueprint)'], $params->getAll('kind'));
-        $this->assertSame(['in.(Alice)'], $params->getAll('author_name'));
+        $this->assertEqualsCanonicalizing(['Alice preset', 'Alice blueprint'], $titles);
     }
 
     public function test_tag_filters_with_overlaps_matching_any_of_the_given_tags(): void
     {
-        $params = $this->sentParams(fn (Query $q) => GalleryQuery::applyFilters($q, GalleryQuery::parseFilters(['tag' => ['eco', 'pvp']])));
+        $this->galleryItem(['title' => 'Eco', 'tags' => ['eco']]);
+        $this->galleryItem(['title' => 'Both', 'tags' => ['pvp', 'water']]);
+        $this->galleryItem(['title' => 'Water', 'tags' => ['water']]);
+        $this->galleryItem(['title' => 'None', 'tags' => []]);
 
-        $this->assertSame(['ov.{eco,pvp}'], $params->getAll('tags'));
+        $titles = $this->titles(fn (Query $q) => GalleryQuery::applyFilters($q, GalleryQuery::parseFilters(['tag' => ['eco', 'pvp']])));
+
+        $this->assertEqualsCanonicalizing(['Eco', 'Both'], $titles);
     }
 
     public function test_featured_items_are_ordered_above_the_readers_own_sort(): void
     {
-        $params = $this->sentParams(fn (Query $q) => GalleryQuery::applyOrder($q, 'newest'));
+        $this->galleryItem(['title' => 'Old featured', 'created_at' => '2026-01-01 00:00:00.000000', 'featured_at' => '2026-02-01 00:00:00.000000']);
+        $this->galleryItem(['title' => 'Older', 'created_at' => '2026-03-01 00:00:00.000000']);
+        $this->galleryItem(['title' => 'Newest', 'created_at' => '2026-04-01 00:00:00.000000']);
 
-        $calls = explode(',', $params->get('order'));
-        $this->assertStringStartsWith('featured_at.', $calls[0]);
-        $this->assertSame('created_at.desc', $calls[1]);
+        $titles = $this->titles(fn (Query $q) => GalleryQuery::applyOrder($q, 'newest'));
+
+        $this->assertSame(['Old featured', 'Newest', 'Older'], $titles);
     }
 
     public function test_items_nobody_has_featured_sort_last_not_first(): void
     {
         // Postgres sorts nulls first on a descending column, so the default
         // would put every unfeatured item above the featured ones.
-        $params = $this->sentParams(fn (Query $q) => GalleryQuery::applyOrder($q, 'title'));
+        $this->galleryItem(['title' => 'Alpha']);
+        $this->galleryItem(['title' => 'Beta']);
+        $this->galleryItem(['title' => 'Zulu', 'featured_at' => '2026-02-01 00:00:00.000000']);
 
-        $this->assertSame(['featured_at.desc.nullslast,title.asc'], $params->getAll('order'));
+        $titles = $this->titles(fn (Query $q) => GalleryQuery::applyOrder($q, 'title'));
+
+        $this->assertSame(['Zulu', 'Alpha', 'Beta'], $titles);
     }
 
     public function test_changing_a_filter_keeps_the_others_and_drops_the_page(): void
@@ -215,18 +228,22 @@ class GalleryQueryTest extends TestCase
 
     public function test_account_filters_on_author_id_not_on_the_author_name_snapshot(): void
     {
-        $params = $this->sentParams(fn (Query $q) => GalleryQuery::applyFilters($q, GalleryQuery::parseFilters(['account' => self::ADA])));
+        $this->galleryItem(['title' => 'By id', 'author_id' => self::ADA, 'author_name' => 'Renamed']);
+        $this->galleryItem(['title' => 'By name only', 'author_id' => self::BOB, 'author_name' => self::ADA]);
 
-        $this->assertSame(['in.('.self::ADA.')'], $params->getAll('author_id'));
-        $this->assertNotContains('author_name', $params->keys());
+        $titles = $this->titles(fn (Query $q) => GalleryQuery::applyFilters($q, GalleryQuery::parseFilters(['account' => self::ADA])));
+
+        $this->assertSame(['By id'], $titles);
     }
 
     public function test_the_older_author_name_filter_still_matches_author_name(): void
     {
-        $params = $this->sentParams(fn (Query $q) => GalleryQuery::applyFilters($q, GalleryQuery::parseFilters(['author' => 'Alice'])));
+        $this->galleryItem(['title' => 'By name', 'author_id' => self::ADA, 'author_name' => 'Alice']);
+        $this->galleryItem(['title' => 'By id only', 'author_id' => 'Alice', 'author_name' => 'Bob']);
 
-        $this->assertSame(['in.(Alice)'], $params->getAll('author_name'));
-        $this->assertNotContains('author_id', $params->keys());
+        $titles = $this->titles(fn (Query $q) => GalleryQuery::applyFilters($q, GalleryQuery::parseFilters(['author' => 'Alice'])));
+
+        $this->assertSame(['By name'], $titles);
     }
 
     public function test_filter_href_keeps_and_clears_the_account_filter(): void
@@ -292,7 +309,7 @@ class GalleryQueryTest extends TestCase
         $result = GalleryQuery::fetchAllPages(function (int $from, int $to) use (&$calls, $rows) {
             $calls++;
             if ($calls === 2) {
-                throw new SupabaseException('boom', 500);
+                throw new DataException('boom', 500);
             }
 
             return $this->tablePage($rows, $from, $to);
@@ -322,7 +339,7 @@ class GalleryQueryTest extends TestCase
     public function test_an_offset_past_the_last_row_comes_back_as_an_empty_page_against_the_real_total_not_an_error(): void
     {
         $result = GalleryQuery::fetchPage(
-            fn () => throw new SupabaseException('Requested range not satisfiable', 416, 'PGRST103'),
+            fn () => throw new DataException('Requested range not satisfiable', 416, 'PGRST103'),
             fn () => ['rows' => [], 'count' => 4],
         );
 
@@ -334,8 +351,8 @@ class GalleryQueryTest extends TestCase
     public function test_a_failed_follow_up_count_still_surfaces_an_error_rather_than_a_false_empty_page(): void
     {
         $result = GalleryQuery::fetchPage(
-            fn () => throw new SupabaseException('Requested range not satisfiable', 416, 'PGRST103'),
-            fn () => throw new SupabaseException('boom', 500),
+            fn () => throw new DataException('Requested range not satisfiable', 416, 'PGRST103'),
+            fn () => throw new DataException('boom', 500),
         );
 
         $this->assertSame('boom', $result['error']);
@@ -346,7 +363,7 @@ class GalleryQueryTest extends TestCase
     {
         $countCalls = 0;
         $result = GalleryQuery::fetchPage(
-            fn () => throw new SupabaseException('connection refused', 503, 'PGRST000'),
+            fn () => throw new DataException('connection refused', 503, 'PGRST000'),
             function () use (&$countCalls) {
                 $countCalls++;
 

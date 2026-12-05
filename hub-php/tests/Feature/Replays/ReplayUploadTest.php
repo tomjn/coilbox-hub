@@ -35,7 +35,6 @@ class ReplayUploadTest extends ModerationTestCase
     {
         parent::setUp();
         config([
-            'hub.mirrors_store' => 'mariadb',
             'hub.mirrors.secret_key' => self::fixtureKeys()['hub_secret_key'],
             'hub.mirrors.next_secret_key' => '',
             'hub.mirrors.reservation' => 86400,
@@ -47,15 +46,7 @@ class ReplayUploadTest extends ModerationTestCase
             'takes_replays' => true, 'created_at' => '2026-11-17 12:00:00.000000',
         ]);
         Queue::fake();
-        $this->accounts();
-    }
-
-    /** Each bearer token is one account: `alice` and `bob`. Neither moderates unless `$moderator`. */
-    private function accounts(bool $moderator = false): void
-    {
-        $this->supabase([
-            'mirror.test/' => Http::response('', 200),
-        ], moderator: $moderator);
+        Http::fake(['https://mirror.test/*' => Http::response('', 200)]);
     }
 
     /** @return array<string, mixed> */
@@ -272,7 +263,8 @@ class ReplayUploadTest extends ModerationTestCase
 
     public function test_a_moderator_may_seed_without_the_grant(): void
     {
-        $this->accounts(moderator: true);
+        $this->hubToken(self::ALICE);
+        DB::table('user_capability')->insert(['user_id' => self::ALICE, 'capability' => 'can_moderate', 'granted_at' => '2026-01-01 00:00:00.000000']);
 
         $this->send('alice', ['name' => 'Seeder'])->assertCreated();
 

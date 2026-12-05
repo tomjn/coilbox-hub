@@ -2,14 +2,14 @@
 
 namespace App\Domain\Gallery;
 
+use App\Data\Client;
+use App\Data\Data;
+use App\Data\DataException;
 use App\Domain\Assets\Asset;
 use App\Domain\Assets\AssetResolver;
 use App\Domain\Container\Json;
 use App\Domain\Maps\Labels as MapLabels;
 use App\Domain\Maps\Lookup;
-use App\Supabase\Client;
-use App\Supabase\Supabase;
-use App\Supabase\SupabaseException;
 use App\Support\HubCache;
 
 /**
@@ -39,20 +39,17 @@ final class ItemPage
     public static function public(string $id): ?array
     {
         $view = HubCache::remember('item:'.$id, [HubCache::ITEMS, HubCache::item($id), HubCache::ASSETS, HubCache::MAPS], HubCache::HOURS, function () use ($id) {
-            if (! Supabase::readable()) {
-                return null;
-            }
-            $supabase = Supabase::anon();
+            $client = Data::anon();
             try {
-                $row = $supabase->from('item')->select(self::DETAIL_COLUMNS)->eq('id', $id)->maybeSingle();
-            } catch (SupabaseException) {
+                $row = $client->from('item')->select(self::DETAIL_COLUMNS)->eq('id', $id)->maybeSingle();
+            } catch (DataException) {
                 return null;
             }
             if ($row === null) {
                 return null;
             }
             $item = self::decode($row);
-            $pictures = self::pictures($supabase, self::admin(), $item);
+            $pictures = self::pictures($client, Data::admin(), $item);
             // The cache will not unserialize objects, so the object form is
             // rebuilt from the text on the way out.
             unset($item['payload']);
@@ -72,11 +69,11 @@ final class ItemPage
      *
      * @return array<string, mixed>|null
      */
-    public static function forVisitor(Client $supabase, string $id): ?array
+    public static function forVisitor(Client $client, string $id): ?array
     {
         try {
-            $row = $supabase->from('item')->select(self::DETAIL_COLUMNS.',deleted_at')->eq('id', $id)->maybeSingle();
-        } catch (SupabaseException) {
+            $row = $client->from('item')->select(self::DETAIL_COLUMNS.',deleted_at')->eq('id', $id)->maybeSingle();
+        } catch (DataException) {
             return null;
         }
 
@@ -111,7 +108,7 @@ final class ItemPage
      * @param  array<string, mixed>  $item
      * @return array{map: array<string, mixed>|null, units: array<string, array<string, mixed>>, packMaps: array<string, array<string, mixed>>, catalog: array<string, array<string, mixed>>}
      */
-    public static function pictures(Client $supabase, ?Client $admin, array $item): array
+    public static function pictures(Client $client, ?Client $admin, array $item): array
     {
         $mapIdentity = ($item['map_name'] ?? '') !== '' ? AssetResolver::map($item['map_name']) : null;
         $packNames = $item['kind'] === 'setup-pack' ? Previews::setupPackMaps($item['container']) : [];
@@ -124,7 +121,7 @@ final class ItemPage
         $mapIdentities = [...($mapIdentity !== null ? [$mapIdentity] : []), ...$packIdentities];
         $mapNames = array_values(array_unique(array_map(fn ($identity) => $identity['mapName'], $mapIdentities)));
 
-        $held = AssetResolver::fetchHeldAssets($supabase, [...$mapIdentities, ...$unitIdentities]);
+        $held = AssetResolver::fetchHeldAssets($client, [...$mapIdentities, ...$unitIdentities]);
         $catalog = $admin !== null && $mapNames !== [] ? (Lookup::facts($admin, $mapNames) ?? []) : [];
 
         $footprint = function (string $mapName) use ($catalog): ?array {
@@ -199,14 +196,5 @@ final class ItemPage
         $units = array_map(fn ($row) => $row['unit'], $rows);
 
         return array_map(fn ($unit) => AssetResolver::unit($game, $unit, Asset::unitBuildpicVariant()), $units);
-    }
-
-    private static function admin(): ?Client
-    {
-        try {
-            return Supabase::admin();
-        } catch (SupabaseException) {
-            return null;
-        }
     }
 }

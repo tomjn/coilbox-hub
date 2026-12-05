@@ -20,11 +20,11 @@ class MirrorsController extends ModerationController
 {
     public function index(): View|RedirectResponse
     {
-        $supabase = Access::moderatorClient();
-        if ($supabase === null) {
+        $client = Access::moderatorClient();
+        if ($client === null) {
             return Access::refuse('/moderation/mirrors');
         }
-        $data = Registry::list($supabase);
+        $data = Registry::list($client);
         $keys = HubKeys::fromConfig();
         try {
             $requests = MirrorRequests::pending();
@@ -45,12 +45,12 @@ class MirrorsController extends ModerationController
 
     public function add(Request $request): RedirectResponse
     {
-        $supabase = Access::moderatorClient();
-        if ($supabase === null) {
+        $client = Access::moderatorClient();
+        if ($client === null) {
             return $this->back('/moderation/mirrors');
         }
         $state = Registry::add(
-            $supabase,
+            $client,
             (string) $request->input('id', ''),
             (string) $request->input('name', ''),
             (string) $request->input('base_url', ''),
@@ -63,22 +63,22 @@ class MirrorsController extends ModerationController
 
     public function remove(Request $request): RedirectResponse
     {
-        $supabase = Access::moderatorClient();
-        if ($supabase === null) {
+        $client = Access::moderatorClient();
+        if ($client === null) {
             return $this->back('/moderation/mirrors');
         }
-        $state = Registry::remove($supabase, (string) $request->input('mirror_id', ''));
+        $state = Registry::remove($client, (string) $request->input('mirror_id', ''));
 
         return redirect()->back(fallback: '/moderation/mirrors')->with('mirrorsState', $state);
     }
 
     public function enable(Request $request): RedirectResponse
     {
-        $supabase = Access::moderatorClient();
-        if ($supabase === null) {
+        $client = Access::moderatorClient();
+        if ($client === null) {
             return $this->back('/moderation/mirrors');
         }
-        $state = Registry::enable($supabase, (string) $request->input('mirror_id', ''));
+        $state = Registry::enable($client, (string) $request->input('mirror_id', ''));
 
         return redirect()->back(fallback: '/moderation/mirrors')->with('mirrorsState', $state);
     }
@@ -86,12 +86,12 @@ class MirrorsController extends ModerationController
     /** Asks a mirror on the hub to prove it holds the key on record. */
     public function check(Request $request): RedirectResponse
     {
-        $supabase = Access::moderatorClient();
-        if ($supabase === null) {
+        $client = Access::moderatorClient();
+        if ($client === null) {
             return $this->back('/moderation/mirrors');
         }
         $id = (string) $request->input('mirror_id', '');
-        $mirror = collect(Registry::list($supabase)['mirrors'] ?? [])->firstWhere('id', $id);
+        $mirror = collect(Registry::list($client)['mirrors'] ?? [])->firstWhere('id', $id);
         $state = $mirror === null
             ? ['ok' => false, 'message' => 'That mirror no longer exists.']
             : MirrorRequests::checkMirror($mirror, app(Identity::class));
@@ -101,11 +101,11 @@ class MirrorsController extends ModerationController
 
     public function approve(Request $request): RedirectResponse
     {
-        $supabase = Access::moderatorClient();
-        if ($supabase === null) {
+        $client = Access::moderatorClient();
+        if ($client === null) {
             return $this->back('/moderation/mirrors');
         }
-        $state = MirrorRequests::approve($supabase, (string) HubSession::userId(), (string) $request->input('public_key', ''), app(Identity::class));
+        $state = MirrorRequests::approve($client, (string) HubSession::userId(), (string) $request->input('public_key', ''), app(Identity::class));
 
         Waiting::forget();
 

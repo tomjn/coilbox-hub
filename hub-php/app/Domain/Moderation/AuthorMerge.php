@@ -2,8 +2,8 @@
 
 namespace App\Domain\Moderation;
 
-use App\Supabase\Client;
-use App\Supabase\SupabaseException;
+use App\Data\Client;
+use App\Data\DataException;
 
 /**
  * Saying that several author keys are one person, `lib/maps/authorMerge.ts`
@@ -38,7 +38,7 @@ final class AuthorMerge
         }
         try {
             return $query->order('maps', ascending: false)->order('key')->limit($limit)->get();
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return [];
         }
     }
@@ -78,7 +78,7 @@ final class AuthorMerge
         foreach ($keys as $key) {
             try {
                 $row = $session->from('author_map_count')->select('key, name, maps')->eq('key', $key)->maybeSingle();
-            } catch (SupabaseException) {
+            } catch (DataException) {
                 $row = null;
             }
             if ($row !== null) {
@@ -99,7 +99,7 @@ final class AuthorMerge
         foreach ($keys as $key) {
             try {
                 array_push($found, ...$session->from('author_spelling')->select('key, raw, credits')->eq('key', $key)->get());
-            } catch (SupabaseException) {
+            } catch (DataException) {
             }
         }
 
@@ -169,7 +169,7 @@ final class AuthorMerge
     {
         try {
             $rows = $session->from('author_alias')->select('from_key, to_key, note, set_at')->order('from_key')->limit($limit)->get();
-        } catch (SupabaseException) {
+        } catch (DataException) {
             $rows = [];
         }
 
@@ -191,7 +191,7 @@ final class AuthorMerge
                 'p_name' => trim($name) === '' ? null : trim($name),
                 'p_note' => trim($note) === '' ? null : trim($note),
             ]);
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return 'refused';
         }
 
@@ -203,7 +203,7 @@ final class AuthorMerge
     {
         try {
             $admin->from('author_alias')->delete()->eq('from_key', $fromKey)->execute();
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return false;
         }
 

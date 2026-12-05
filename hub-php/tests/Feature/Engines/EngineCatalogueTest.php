@@ -2,8 +2,8 @@
 
 namespace Tests\Feature\Engines;
 
+use App\Data\Data;
 use App\Domain\Mirrors\Catalogue;
-use App\Supabase\Supabase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Feature\Moderation\ModerationTestCase;
@@ -21,10 +21,6 @@ class EngineCatalogueTest extends ModerationTestCase
     {
         parent::setUp();
         config([
-            'hub.games_store' => 'mariadb',
-            'hub.maps_store' => 'mariadb',
-            'hub.pictures_store' => 'mariadb',
-            'hub.mirrors_store' => 'mariadb',
             'hub.mirrors.secret_key' => self::fixtureKeys()['hub_secret_key'],
             'hub.mirrors.next_secret_key' => '',
             'app.url' => 'https://hub.test',
@@ -62,9 +58,7 @@ class EngineCatalogueTest extends ModerationTestCase
     /** @return array<string, mixed> */
     private function source(): array
     {
-        $this->supabase();
-
-        return Supabase::admin()->rpc('catalogue_source');
+        return Data::admin()->rpc('catalogue_source');
     }
 
     public function test_a_listed_engine_is_in_engines_and_not_archives(): void

@@ -2,8 +2,8 @@
 
 namespace App\Domain\Mirrors;
 
-use App\Supabase\Client;
-use App\Supabase\SupabaseException;
+use App\Data\Client;
+use App\Data\DataException;
 use App\Support\HubCache;
 
 /**
@@ -33,7 +33,7 @@ final class Registry
     {
         try {
             $data = $client->rpc('moderation_mirrors');
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return null;
         }
 
@@ -91,7 +91,7 @@ final class Registry
     {
         try {
             $outcome = $client->rpc($function, $args);
-        } catch (SupabaseException) {
+        } catch (DataException) {
             $outcome = null;
         }
         $ok = in_array($outcome, (array) $success, true);

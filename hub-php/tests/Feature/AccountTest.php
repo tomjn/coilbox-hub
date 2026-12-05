@@ -5,25 +5,16 @@ namespace Tests\Feature;
 use App\Domain\Points\CommunityPoints;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class AccountTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const URL = 'https://project.supabase.test';
-
     protected function setUp(): void
     {
         parent::setUp();
-        config([
-            'hub.supabase.url' => self::URL,
-            'hub.supabase.publishable_key' => 'sb_publishable_test',
-            'hub.supabase.service_role_key' => 'service-key',
-        ]);
         $this->withoutMiddleware(ValidateCsrfToken::class);
     }
 
@@ -35,7 +26,7 @@ class AccountTest extends TestCase
 
     /**
      * The account with its providers and authenticators on the hub, and its
-     * display name from the faked profile store.
+     * display name.
      *
      * @param  list<string>  $factors  ids of verified authenticators
      */
@@ -49,7 +40,7 @@ class AccountTest extends TestCase
         foreach ($factors as $id) {
             DB::table('auth_factor')->insert(['id' => $id, 'user_id' => 'user-1', 'friendly_name' => 'Phone', 'secret' => 'x', 'status' => 'verified', 'created_at' => $now, 'updated_at' => $now]);
         }
-        Http::fake([self::URL.'/rest/v1/*' => Http::response([['display_name' => 'Tom']])]);
+        DB::table('profile')->insert(['user_id' => 'user-1', 'display_name' => 'Tom', 'created_at' => $now, 'updated_at' => $now]);
     }
 
     public function test_removing_an_authenticator_needs_a_code_this_session(): void
@@ -107,13 +98,12 @@ class AccountTest extends TestCase
         $this->assertSame(1, DB::table('auth_user')->count());
     }
 
-    public function test_deleting_with_the_name_deletes_the_account_without_asking_supabase_auth(): void
+    public function test_deleting_with_the_name_deletes_the_account(): void
     {
         $this->fakeUser([]);
 
         $this->signedIn()->post('/account/delete', ['confirm' => ' Tom '])->assertRedirect('/?deleted=1');
         $this->assertSame(0, DB::table('auth_user')->count());
-        Http::assertNotSent(fn (Request $r) => str_contains($r->url(), '/auth/v1/'));
     }
 
     public function test_deleting_the_account_removes_its_community_points(): void

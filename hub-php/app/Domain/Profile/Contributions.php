@@ -2,6 +2,8 @@
 
 namespace App\Domain\Profile;
 
+use App\Data\Client;
+use App\Data\Data;
 use App\Domain\Gallery\Cards;
 use App\Domain\Gallery\GalleryQuery;
 use App\Domain\Games\GameArt;
@@ -9,8 +11,6 @@ use App\Domain\Maps\Authors;
 use App\Domain\Maps\Have;
 use App\Domain\Maps\Listing;
 use App\Domain\Maps\Lookup;
-use App\Supabase\Client;
-use App\Supabase\Supabase;
 use App\Support\HubCache;
 use RuntimeException;
 
@@ -42,7 +42,7 @@ final class Contributions
     {
         // v3 lists owned maps and games and carries gallery card data, including unit pictures. An older entry lacks them.
         return HubCache::remember('profile:v3:'.$userId, [HubCache::ITEMS, HubCache::MAPS, HubCache::GAMES, HubCache::ASSETS], HubCache::HOURS, function () use ($userId) {
-            return Supabase::readable() ? self::load(Supabase::anon(), Supabase::admin(), $userId) : null;
+            return self::load(Data::anon(), Data::admin(), $userId);
         });
     }
 

@@ -2,25 +2,21 @@
 
 namespace Tests\Unit\Moderation;
 
+use App\Data\Data;
 use App\Domain\Moderation\AuthorMerge;
 use App\Domain\Moderation\MapModeration;
 use App\Domain\Moderation\MapPacks;
-use App\Supabase\Supabase;
-use Illuminate\Http\Client\Request;
-use Illuminate\Support\Facades\Http;
-use Tests\TestCase;
+use Illuminate\Support\Facades\DB;
+use Tests\Concerns\SeedsModerationRows;
+use Tests\Feature\Moderation\ModerationTestCase;
 
 /**
  * Ported from `lib/maps/moderation.test.ts`, `lib/maps/authorMerge.test.ts`
  * and the form rules in `lib/maps/packs.test.ts`.
  */
-class MapsAndAuthorsTest extends TestCase
+class MapsAndAuthorsTest extends ModerationTestCase
 {
-    protected function setUp(): void
-    {
-        parent::setUp();
-        config(['hub.supabase.url' => 'https://sb.test', 'hub.supabase.publishable_key' => 'sb_publishable_test', 'hub.supabase.service_role_key' => 'service-key']);
-    }
+    use SeedsModerationRows;
 
     private static function report(int $id, string $mapId, string $at): array
     {
@@ -69,46 +65,47 @@ class MapsAndAuthorsTest extends TestCase
 
     public function test_a_wildcard_in_a_map_name_is_searched_for_rather_than_obeyed(): void
     {
-        Http::fake(['*' => Http::response([])]);
+        $this->moderationMap('one', 'Comet_Catcher 100%', 'comet-catcher');
+        $this->moderationMap('two', 'CometXCatcher 1000', 'cometx-catcher');
 
-        MapModeration::search(Supabase::forToken('t'), 'comet_catcher 100%');
+        $found = MapModeration::search(Data::forUser(self::MODERATOR, 'aal1'), 'comet_catcher 100%');
 
-        Http::assertSent(fn (Request $r) => str_contains(urldecode($r->url()), 'map_name=ilike.%comet\_catcher 100\%%'));
+        $this->assertSame([['mapName' => 'Comet_Catcher 100%', 'slug' => 'comet-catcher']], $found);
     }
 
-    public function test_an_empty_search_asks_the_database_nothing(): void
+    public function test_an_empty_search_finds_nothing_rather_than_every_map(): void
     {
-        Http::fake();
+        $this->moderationMap('one', 'Comet Catcher', 'comet-catcher');
 
-        $this->assertSame([], MapModeration::search(Supabase::forToken('t'), '   '));
-        Http::assertNothingSent();
+        $this->assertSame([], MapModeration::search(Data::forUser(self::MODERATOR, 'aal1'), '   '));
     }
 
     public function test_a_merge_is_one_call_with_every_key_in_it(): void
     {
-        Http::fake(['*' => Http::response(json_encode('merged'))]);
+        $this->assertSame('merged', AuthorMerge::merge(Data::admin(), 'beherith', ['original from beherith', 'bherith'], ' Beherith ', '  '));
 
-        $this->assertSame('merged', AuthorMerge::merge(Supabase::admin(), 'beherith', ['original from beherith', 'bherith'], ' Beherith ', '  '));
-        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/rpc/merge_author_keys') && $r->data() === [
-            'p_into' => 'beherith', 'p_keys' => ['original from beherith', 'bherith'], 'p_name' => 'Beherith', 'p_note' => null,
-        ]);
+        $this->assertSame([['bherith', 'beherith', null], ['original from beherith', 'beherith', null]], DB::table('author_alias')->orderBy('from_key')->get()
+            ->map(fn ($a) => [$a->from_key, $a->to_key, $a->note])->all());
+        $this->assertSame('Beherith', DB::table('author_name')->where('key', 'beherith')->value('name'));
     }
 
     public function test_merge_answers_other_than_merged_and_chained_are_refusals(): void
     {
-        Http::fakeSequence()->push(json_encode('chained'))->push(['message' => 'boom'], 400)->push(json_encode('something else'));
-        $admin = Supabase::admin();
+        DB::table('author_alias')->insert(['from_key' => 'bherith', 'to_key' => 'beherith', 'note' => null, 'set_at' => '2026-08-19 10:00:00.000000']);
+        $admin = Data::admin();
 
         $this->assertSame('chained', AuthorMerge::merge($admin, 'bherith', ['jools'], '', ''));
-        $this->assertSame('refused', AuthorMerge::merge($admin, 'beherith', ['bherith'], '', ''));
-        $this->assertSame('refused', AuthorMerge::merge($admin, 'beherith', ['bherith'], '', ''));
+        $this->assertSame('refused', AuthorMerge::merge($admin, 'beherith', ['beherith'], '', ''), 'nothing to merge and no name to set');
+        $this->assertSame('refused', AuthorMerge::merge($admin, '', ['bherith'], '', ''));
+        $this->assertSame(['bherith'], DB::table('author_alias')->pluck('from_key')->all());
     }
 
     public function test_withdrawing_a_merge_says_whether_it_went(): void
     {
-        Http::fake(['*' => Http::response('', 204)]);
+        DB::table('author_alias')->insert(['from_key' => 'bherith', 'to_key' => 'beherith', 'note' => null, 'set_at' => '2026-08-19 10:00:00.000000']);
 
-        $this->assertTrue(AuthorMerge::unmerge(Supabase::admin(), 'bherith'));
+        $this->assertTrue(AuthorMerge::unmerge(Data::admin(), 'bherith'));
+        $this->assertSame(0, DB::table('author_alias')->count());
     }
 
     public function test_ticked_keys_are_read_once_each_in_order_without_blanks(): void

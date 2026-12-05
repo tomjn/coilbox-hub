@@ -2,38 +2,44 @@
 
 namespace Tests\Unit\Moderation;
 
+use App\Data\Data;
 use App\Domain\Moderation\Meters;
-use App\Supabase\Supabase;
 use DateTimeImmutable;
-use Illuminate\Http\Client\Request;
-use Illuminate\Support\Facades\Http;
-use Tests\TestCase;
+use Illuminate\Support\Facades\DB;
+use Tests\Concerns\SeedsModerationRows;
+use Tests\Feature\Moderation\ModerationTestCase;
 
 /**
  * Ported from `lib/assets/meters.test.ts`. The claim worth testing is that a
  * meter nothing can measure has no figure, never a zero, and cannot raise or
  * clear an alert.
  */
-class MetersTest extends TestCase
+class MetersTest extends ModerationTestCase
 {
-    protected function setUp(): void
-    {
-        parent::setUp();
-        config(['hub.supabase.url' => 'https://sb.test', 'hub.supabase.service_role_key' => 'service-key']);
-    }
+    use SeedsModerationRows;
 
-    /** @param list<array<string, mixed>> $usage */
-    private function report(array $usage, ?int $bucketBytes = 0): array
+    /**
+     * Stores each entry as `objects` pictures that share its bytes, then reads
+     * the meters.
+     *
+     * @param  list<array{tier: string, variant: string, objects: int, bytes: int}>  $usage
+     */
+    private function report(array $usage, int $stagedBytes = 0): array
     {
-        Http::fake(function (Request $r) use ($usage, $bucketBytes) {
-            if (str_ends_with($r->url(), 'staged_pictures_bucket_bytes')) {
-                return $bucketBytes === null ? Http::response(['message' => 'no'], 400) : Http::response(json_encode($bucketBytes));
+        $n = 0;
+        foreach ($usage as $entry) {
+            for ($i = 0; $i < $entry['objects']; $i++) {
+                $this->moderationAsset(sprintf('aaaaaaaa-0000-4000-8000-%012d', ++$n), [
+                    'unit_name' => 'unit'.$n, 'tier' => $entry['tier'], 'variant' => $entry['variant'], 'bytes' => intdiv($entry['bytes'], $entry['objects']),
+                ]);
             }
+        }
+        if ($stagedBytes > 0) {
+            DB::table('staged_object')->insert(['path' => 'staged/one.webp', 'bytes' => $stagedBytes, 'mime' => 'image/webp',
+                'created_at' => '2026-08-01 00:00:00.000000', 'updated_at' => '2026-08-01 00:00:00.000000']);
+        }
 
-            return Http::response($usage);
-        });
-
-        return Meters::fetch(Supabase::admin(), new DateTimeImmutable('2026-08-14T12:00:00Z'));
+        return Meters::fetch(Data::admin(), new DateTimeImmutable('2026-08-14T12:00:00Z'));
     }
 
     private static function meter(array $report, string $name): array
@@ -91,23 +97,18 @@ class MetersTest extends TestCase
     {
         $report = $this->report([]);
 
-        foreach (['Supabase egress', 'Vercel fast data transfer', 'GitHub Pages bandwidth'] as $name) {
+        foreach (['Vercel fast data transfer', 'GitHub Pages bandwidth'] as $name) {
             $this->assertSame(['dashboard', null], [self::meter($report, $name)['basis'], self::meter($report, $name)['used']], $name);
         }
     }
 
-    public function test_the_supabase_storage_meter_is_the_bucket_size(): void
+    public function test_the_droplet_disk_meter_is_counted_and_names_the_staged_bytes(): void
     {
-        $meter = self::meter($this->report([], 123456), 'Supabase Storage');
+        $meter = self::meter($this->report([], 123456), 'Droplet disk');
 
-        $this->assertSame(123456, $meter['used']);
         $this->assertSame('counted', $meter['basis']);
-        $this->assertSame(Meters::SUPABASE_STORAGE_ALLOWANCE_BYTES, $meter['allowance']);
-    }
-
-    public function test_a_bucket_size_that_could_not_be_read_is_not_zero(): void
-    {
-        $this->assertNull(self::meter($this->report([], null), 'Supabase Storage')['used']);
+        $this->assertStringContainsString('Staged pictures are '.Meters::formatBytes(123456).' of it', $meter['note']);
+        $this->assertGreaterThan(0, $meter['allowance']);
     }
 
     public function test_nothing_measurable_is_nothing_to_alert_on(): void

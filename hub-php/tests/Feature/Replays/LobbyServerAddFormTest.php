@@ -18,8 +18,8 @@ class LobbyServerAddFormTest extends ModerationTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['hub.games_store' => 'mariadb', 'hub.maps_store' => 'mariadb', 'hub.pictures_store' => 'mariadb', 'app.url' => 'https://hub.test']);
-        $this->supabase();
+        config(['app.url' => 'https://hub.test']);
+        $this->grantCapability();
     }
 
     /** @param array<string, mixed> $over */
@@ -161,7 +161,7 @@ class LobbyServerAddFormTest extends ModerationTestCase
 
     public function test_a_stranger_cannot_add_a_server_with_the_new_fields(): void
     {
-        $this->supabase(moderator: false);
+        DB::table('user_capability')->delete();
 
         $this->signedIn()->from('/elsewhere')->post('/moderation/lobby-servers', ['label' => 'Mine', 'host' => self::BAR, 'port' => '8200', 'slug' => 'mine'])
             ->assertRedirect('/elsewhere');

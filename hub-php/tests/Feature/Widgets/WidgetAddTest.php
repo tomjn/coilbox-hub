@@ -44,11 +44,6 @@ class WidgetAddTest extends ModerationTestCase
     {
         parent::setUp();
         config([
-            'hub.games_store' => 'mariadb',
-            'hub.maps_store' => 'mariadb',
-            'hub.pictures_store' => 'mariadb',
-            'hub.mirrors_store' => 'mariadb',
-            'hub.items_store' => 'mariadb',
             'app.url' => 'https://hub.test',
         ]);
         foreach ([self::BAR => ['byar', 'Beyond All Reason'], self::ZK => ['zk', 'Zero-K']] as $id => [$shortname, $name]) {
@@ -60,7 +55,6 @@ class WidgetAddTest extends ModerationTestCase
         $this->network = new FakeNetwork(['widgets.example' => [self::PUBLIC_IP], 'inside.example' => ['10.0.0.5'], 'v6.example' => ['fe80::1']]
             + array_fill_keys(['github.com', 'gist.github.com', 'gist.githubusercontent.com', 'raw.githubusercontent.com'], [self::PUBLIC_IP]));
         $this->app->instance(Network::class, $this->network);
-        $this->supabase();
     }
 
     /** A signed in session for the moderator, the way HubSession stores one. */

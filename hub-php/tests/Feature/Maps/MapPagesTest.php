@@ -2,77 +2,50 @@
 
 namespace Tests\Feature\Maps;
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\Client\Request;
 use App\Domain\Maps\Listing;
 use App\Support\HubCache;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\SeedsMapRows;
 use Tests\TestCase;
 
-/** `/maps` and `/map/{slug}` with Supabase faked. Ports the page cases of `lib/maps/page.test.ts`. */
+/** `/maps` and `/map/{slug}` read from the database. Ports the page cases of `lib/maps/page.test.ts`. */
 class MapPagesTest extends TestCase
 {
     use RefreshDatabase;
+    use SeedsMapRows;
 
     private const COMET = 'Comet Catcher Remake 1.8';
 
-    /** @var array<string, mixed> */
-    private array $answers = [];
+    private const COMET_ID = 'aaaaaaaa-0000-0000-0000-000000000001';
 
     protected function setUp(): void
     {
         parent::setUp();
-        config(['hub.supabase.url' => 'https://sb.test', 'hub.supabase.publishable_key' => 'sb_publishable_x', 'hub.supabase.service_role_key' => 'sb_secret_x']);
-        Http::preventStrayRequests();
-        Http::fake(function (Request $request) {
-            $name = preg_replace('#^/rest/v1/(rpc/)?#', '', (string) parse_url($request->url(), PHP_URL_PATH));
-            $rows = array_key_exists($name, $this->answers) ? $this->answers[$name] : [];
-            // A closure answers by query string, for tests that need two answers from one table.
-            if ($rows instanceof \Closure) {
-                $rows = $rows(urldecode((string) parse_url($request->url(), PHP_URL_QUERY)));
-            }
-            if ($rows === null) {
-                return Http::response(['message' => 'down'], 503);
-            }
-
-            return Http::response($rows, 200, ['Content-Range' => '0-0/'.count($rows)]);
-        });
-        $this->answers['asset_licence'] = [['all_maps' => true, 'map_name' => null, 'redistribute_extracted' => 'allowed', 'redistribute_rendered' => 'allowed']];
+        $this->seedMapLicence();
     }
 
-    private static function facts(): array
+    /** The map the page tests read, with the facts its page shows. @param array<string, mixed> $over */
+    private function holdComet(array $over = []): void
     {
-        return [
-            'slug' => 'comet', 'display_name' => 'Comet Catcher Remake', 'description' => 'A remake', 'authors' => [['key' => 'beherith', 'name' => 'Beherith']],
+        $this->seedMap(self::COMET_ID, self::COMET, 'comet', $over + [
+            'display_name' => 'Comet Catcher Remake', 'description' => 'A remake', 'archive_filename' => 'comet.sd7',
             'width_elmos' => 6144, 'height_elmos' => 10240, 'world_height_min' => -120.5, 'world_height_max' => 890,
-            'min_wind' => 5, 'max_wind' => 25, 'tidal_strength' => 18, 'void_water' => true, 'water_coverage' => null,
-            'tags' => ['large', 'water map'],
-            'points' => ['start' => [['x' => 512, 'z' => 512, 'y' => null, 'meta' => null]], 'metal' => [], 'geo' => []],
-            'appearance' => [],
-        ];
-    }
-
-    private function holdComet(): void
-    {
-        $this->answers['map'] = [['id' => 'aaaaaaaa-0000-0000-0000-000000000001', 'map_name' => self::COMET, 'archive_filename' => 'comet.sd7']];
-        $this->answers['map_facts'] = [['map_name' => self::COMET, 'facts' => self::facts()]];
-        $this->answers['map_mirror_host'] = [['name' => 'hakora', 'url_template' => 'http://hakora.xyz/{filename}', 'enabled' => true]];
+            'min_wind' => 5, 'max_wind' => 25, 'tidal_strength' => 18, 'void_water' => true, 'curated_tags' => '["water map"]',
+        ]);
+        $this->seedCredits(self::COMET_ID, [['Beherith', 'beherith']]);
+        DB::table('map_point')->insert(['map_id' => self::COMET_ID, 'kind' => 'start', 'ordinal' => 0, 'x' => 512.0, 'z' => 512.0]);
+        $this->seedMapMirrorHost();
     }
 
     public function test_owner_and_mirror_sources_are_labelled_with_their_host(): void
     {
         $this->holdComet();
-        $facts = self::facts() + ['downloads' => [
-            ['kind' => 'url', 'value' => 'https://owner.test/comet.sd7', 'filename' => 'comet.sd7'],
-            ['kind' => 'url', 'value' => 'https://mirror-a.test/maps/comet.sd7', 'filename' => 'comet.sd7', 'sha256' => str_repeat('ab', 32)],
-            ['kind' => 'url', 'value' => 'https://mirror-b.test/maps/comet.sd7', 'filename' => 'comet.sd7', 'sha256' => str_repeat('ab', 32)],
-        ]];
-        $this->answers['map_facts'] = [['map_name' => self::COMET, 'facts' => $facts]];
+        DB::table('map_download_source')->insert(['map_id' => self::COMET_ID, 'kind' => 'url', 'value' => 'https://owner.test/comet.sd7', 'filename' => 'comet.sd7', 'sort_order' => 0]);
+        $this->seedMapArchive(self::COMET, ['https://mirror-a.test', 'https://mirror-b.test']);
 
         $this->get('/map/comet')
             ->assertOk()
@@ -86,24 +59,22 @@ class MapPagesTest extends TestCase
         $this->get('/map/nothing')->assertNotFound();
     }
 
-    public function test_a_map_the_hub_holds_no_facts_for_is_not_found(): void
-    {
-        $this->holdComet();
-        $this->answers['map_facts'] = [];
-        $this->get('/map/comet')->assertNotFound();
-    }
-
     public function test_a_takedown_or_an_unreadable_licence_is_not_found(): void
     {
         $this->holdComet();
-        $this->answers['asset_licence'] = [['all_maps' => null, 'map_name' => self::COMET, 'redistribute_extracted' => 'denied', 'redistribute_rendered' => 'denied']];
+        $this->seedMapLicence(self::COMET, 'denied', 'denied');
         $this->get('/map/comet')->assertNotFound();
 
-        $this->answers['asset_licence'] = null;
-        $this->get('/map/comet-again')->assertNotFound();
+        DB::table('asset_licence')->where('map_name', self::COMET)->delete();
+        Cache::flush();
+        $this->get('/map/comet')->assertOk();
+
+        Cache::flush();
+        $this->failQueriesOn('asset_licence');
+        $this->get('/map/comet')->assertNotFound();
     }
 
-    public function test_a_map_page_shows_the_facts_the_catalog_answered_with(): void
+    public function test_a_map_page_shows_the_facts_the_catalog_holds(): void
     {
         $this->holdComet();
 
@@ -128,11 +99,9 @@ class MapPagesTest extends TestCase
 
     public function test_the_listing_shows_a_card_per_map_and_a_pager(): void
     {
-        $this->answers['map_browse'] = [[
-            'id' => 'map-1', 'map_name' => self::COMET, 'slug' => 'comet', 'display_name' => null,
-            'width_elmos' => 6144, 'height_elmos' => 10240, 'tags' => ['medium'], 'start_positions' => 8,
-            'author_keys' => ['beherith'], 'author_names' => ['Beherith'], 'featured_at' => '2026-01-01T00:00:00Z',
-        ]];
+        $this->seedMap(self::COMET_ID, self::COMET, 'comet', ['height_elmos' => 10240, 'featured_at' => '2026-01-01 00:00:00.000000']);
+        $this->seedStarts(self::COMET_ID, 8);
+        $this->seedCredits(self::COMET_ID, [['Beherith', 'beherith']]);
 
         $this->get('/maps?sort=players&size=medium')->assertOk()
             ->assertSee('<option value="players" selected>Players most first</option>', false)
@@ -151,12 +120,9 @@ class MapPagesTest extends TestCase
 
     public function test_a_map_a_mirror_holds_gets_a_download_button(): void
     {
-        $this->answers['map_browse'] = [[
-            'id' => 'map-1', 'map_name' => self::COMET, 'slug' => 'comet', 'display_name' => null,
-            'width_elmos' => 6144, 'height_elmos' => 10240, 'tags' => [], 'start_positions' => 8,
-            'author_keys' => [], 'author_names' => [], 'featured_at' => null,
-            'mirror_urls' => ['https://one.example/maps/comet.sd7', 'https://two.example/maps/comet.sd7'],
-        ]];
+        $this->seedMap(self::COMET_ID, self::COMET, 'comet', ['height_elmos' => 10240]);
+        $this->seedStarts(self::COMET_ID, 8);
+        $this->seedMapArchive(self::COMET, ['https://one.example', 'https://two.example']);
 
         $this->get('/maps?size=medium')->assertOk()
             // Through the counter, which picks a mirror at random.
@@ -200,7 +166,7 @@ class MapPagesTest extends TestCase
 
     public function test_the_listing_grid_has_two_columns_on_phones(): void
     {
-        $this->answers['map_browse'] = [self::row('plain', 'Plain Map')];
+        $this->seedRow('plain', 'Plain Map');
 
         $this->get('/maps?sort=size')->assertOk()
             ->assertSee('grid-cols-[repeat(auto-fill,minmax(min(200px,calc(50%_-_8px)),1fr))]', false);
@@ -222,7 +188,7 @@ class MapPagesTest extends TestCase
 
     public function test_section_rows_hide_overflow_with_css(): void
     {
-        $this->holdSections([self::row('fresh', 'Fresh Map')]);
+        $this->holdSections(true);
 
         $this->get('/maps')->assertOk()->assertSee('class="map-row', false);
         $this->get('/maps')->assertSee('grid-cols-[repeat(auto-fill,minmax(min(200px,calc(50%_-_8px)),1fr))]', false);
@@ -248,7 +214,9 @@ class MapPagesTest extends TestCase
         $this->get('/map/comet')->assertOk()->assertDontSee('Downloads</dt>', false);
 
         Cache::flush();
-        $this->withBrokenDatabase(fn () => $this->get('/map/comet')->assertOk()->assertSee('Comet Catcher Remake')->assertDontSee('Downloads</dt>', false));
+        DB::table('download_day')->insert(['kind' => 'map', 'target_id' => self::COMET_ID, 'day' => now()->toDateString(), 'count' => 5]);
+        $this->failQueriesOn('download_day');
+        $this->get('/map/comet')->assertOk()->assertSee('Comet Catcher Remake')->assertDontSee('Downloads</dt>', false);
     }
 
     public function test_the_popular_sorts_are_kept_and_order_by_downloads_then_name(): void
@@ -265,14 +233,10 @@ class MapPagesTest extends TestCase
         $this->assertTrue(Listing::isLanding(Listing::parseFilters(['sort' => 'popular-6-months'])));
         $this->assertFalse(Listing::isLanding(Listing::parseFilters(['sort' => 'name'])));
 
-        // Supabase lists the ids in name order, then the page's cards in any order.
         $rows = [];
-        foreach (['alpha', 'bravo', 'charlie', 'delta'] as $index => $slug) {
-            $rows[$slug] = ['id' => 'aaaaaaaa-0000-0000-0000-00000000000'.($index + 1)] + self::row($slug, ucfirst($slug).' Map');
+        foreach (['alpha', 'bravo', 'charlie', 'delta'] as $slug) {
+            $rows[$slug] = ['id' => $this->seedRow($slug, ucfirst($slug).' Map')];
         }
-        $this->answers['map_browse'] = fn (string $query) => str_starts_with($query, 'select=id,map_name&')
-            ? array_map(fn (array $row) => ['id' => $row['id']], array_values($rows))
-            : array_reverse(array_values($rows));
         $day = fn (int $ago) => now()->subDays($ago)->toDateString();
         DB::table('download_day')->insert([
             // Charlie and bravo tie this month, so name order puts bravo first.
@@ -301,10 +265,8 @@ class MapPagesTest extends TestCase
 
         // With the counts unreadable, the default falls back to name order instead of an error.
         Cache::flush();
-        Schema::drop('download_day');
-        $order(null);
-        $named = Http::recorded(fn (Request $r) => str_contains($r->url(), '/map_browse?') && ! str_contains($r->url(), 'select=id,map_name&') && str_contains($r->url(), 'order=map_name.asc'));
-        $this->assertNotEmpty($named);
+        $this->failQueriesOn('download_day');
+        $this->assertSame(['alpha', 'bravo', 'charlie', 'delta'], $order(null));
     }
 
     public function test_the_sort_control_labels_the_popular_sorts(): void
@@ -315,17 +277,26 @@ class MapPagesTest extends TestCase
     }
 
     /**
-     * Maps in name order, answered as the ordered read and the card read ask.
+     * Maps named after their slugs.
      *
-     * @param  list<string>  $slugs  in name order
+     * @param  list<string>  $slugs
      */
     private function holdNamed(array $slugs): void
     {
-        $rows = [];
         foreach ($slugs as $slug) {
-            $rows[] = self::row($slug, ucfirst($slug).' Map');
+            $this->seedRow($slug, ucfirst($slug).' Map');
         }
-        $this->answers['map_browse'] = fn (string $query) => str_starts_with($query, 'select=id,map_name&') ? $rows : array_reverse($rows);
+    }
+
+    /** A map with a made up id, 10240 elmos long and so medium sized. Gives the id. */
+    private function seedRow(string $slug, string $name, ?string $featured = null): string
+    {
+        static $next = 0;
+        $id = sprintf('cccccccc-0000-4000-8000-%012d', ++$next);
+        $this->seedMap($id, $name, $slug, ['height_elmos' => 10240, 'featured_at' => $featured]);
+        $this->seedStarts($id, 8);
+
+        return $id;
     }
 
     /**
@@ -430,7 +401,6 @@ class MapPagesTest extends TestCase
 
         $this->assertSame(['charlie', 'alpha'], $this->listed('/maps?played=1v1&sort=played-month'));
         $this->assertSame(['alpha', 'charlie'], $this->listed('/maps?played=1v1&sort=name'));
-        Http::assertSent(fn (Request $r) => str_contains(urldecode($r->url()), 'select=id,map_name&') && str_contains(urldecode($r->url()), 'order=map_name.asc'));
         $this->get('/maps?played=1v1')->assertSee('Matching maps')->assertSee('2 maps</span>', false)
             ->assertSee('<details open', false)
             ->assertSee('<option value="1v1" selected>1v1</option>', false)
@@ -466,7 +436,7 @@ class MapPagesTest extends TestCase
     public function test_unreadable_replay_counts_say_the_catalog_could_not_be_read(): void
     {
         $this->holdNamed(['alpha']);
-        Schema::drop('replay_map_share');
+        $this->failQueriesOn('replay_map_share');
 
         $this->get('/maps?sort=played-month')->assertOk()->assertSee('The catalog could not be read just now.');
     }
@@ -499,19 +469,20 @@ class MapPagesTest extends TestCase
         ];
     }
 
-    /** @param list<array<string, mixed>>|null $uploaded */
-    private function holdSections(?array $uploaded): void
+    /** A featured map, a plain one, and when `$uploaded` a map with a listed archive. */
+    private function holdSections(bool $uploaded): void
     {
-        $this->answers['map_browse'] = fn (string $query) => match (true) {
-            str_contains($query, 'featured_at=not.is.null') => [self::row('star', 'Star Map', '2026-01-01T00:00:00Z')],
-            str_contains($query, 'uploaded_at=not.is.null') => $uploaded,
-            default => [self::row('plain', 'Plain Map')],
-        };
+        $this->seedRow('star', 'Star Map', '2026-01-01 00:00:00.000000');
+        $this->seedRow('plain', 'Plain Map');
+        if ($uploaded) {
+            $this->seedRow('fresh', 'Fresh Map');
+            $this->seedMapArchive('Fresh Map', ['https://one.example'], 'fresh.sd7');
+        }
     }
 
     public function test_the_first_page_shows_the_sections(): void
     {
-        $this->holdSections([self::row('fresh', 'Fresh Map')]);
+        $this->holdSections(true);
 
         $this->get('/maps')->assertOk()
             ->assertSee('Featured')
@@ -525,7 +496,7 @@ class MapPagesTest extends TestCase
 
     public function test_sections_only_show_on_the_unfiltered_first_page(): void
     {
-        $this->holdSections([self::row('fresh', 'Fresh Map')]);
+        $this->holdSections(true);
 
         foreach (['/maps?page=2', '/maps?sort=size', '/maps?featured=1'] as $url) {
             $this->get($url)->assertOk()->assertDontSee('View all featured');
@@ -534,26 +505,29 @@ class MapPagesTest extends TestCase
 
     public function test_an_empty_or_failed_section_is_left_out(): void
     {
-        $this->holdSections([]);
+        $this->holdSections(false);
         $this->get('/maps')->assertOk()->assertDontSee('Newest uploads')->assertSee('View all featured');
 
-        \Illuminate\Support\Facades\Cache::flush();
-        $this->holdSections(null);
-        $this->get('/maps')->assertOk()->assertDontSee('Newest uploads')->assertSee('href="/map/plain"', false);
+        // The cards and the upload dates come from one read, so an unreadable archive table takes the grid with it.
+        Cache::flush();
+        $this->failQueriesOn('archive');
+        $this->get('/maps')->assertOk()->assertDontSee('Newest uploads')->assertDontSee('View all featured')
+            ->assertSee('The catalog could not be read just now.');
     }
 
     public function test_a_failed_section_read_is_not_cached(): void
     {
-        $this->holdSections(null);
+        $this->holdSections(true);
+        $this->failQueriesOn('archive');
         $this->get('/maps')->assertOk()->assertDontSee('Newest uploads');
 
-        $this->holdSections([self::row('fresh', 'Fresh Map')]);
+        $this->failQueriesOn(null);
         $this->get('/maps')->assertOk()->assertSee('Newest uploads')->assertSee('href="/map/fresh"', false);
     }
 
     public function test_the_results_have_a_heading_with_the_count(): void
     {
-        $this->answers['map_browse'] = [self::row('comet', 'Comet_Catcher_Remake')];
+        $this->seedRow('comet', 'Comet_Catcher_Remake');
 
         $this->get('/maps')->assertOk()->assertSee('All maps')->assertSee('1 map</span>', false);
         $this->get('/maps?q=comet')->assertOk()->assertSee('Matching maps');
@@ -561,14 +535,14 @@ class MapPagesTest extends TestCase
 
     public function test_a_card_title_can_break_after_an_underscore(): void
     {
-        $this->answers['map_browse'] = [self::row('comet', 'Comet_Catcher_Remake')];
+        $this->seedRow('comet', 'Comet_Catcher_Remake');
 
         $this->get('/maps')->assertOk()->assertSee('Comet_<wbr>Catcher_<wbr>Remake', false);
     }
 
     public function test_the_filter_bar_sits_above_the_sections(): void
     {
-        $this->holdSections([self::row('fresh', 'Fresh Map')]);
+        $this->holdSections(true);
 
         // Search is in reach on a phone without scrolling past a row of cards.
         $html = $this->get('/maps')->assertOk()->getContent();
@@ -594,21 +568,24 @@ class MapPagesTest extends TestCase
 
     public function test_a_failed_listing_read_is_not_cached(): void
     {
-        $this->answers['map_browse'] = null;
+        $this->seedMap('cccccccc-0000-4000-8000-000000000001', 'Duel Map', 'duel');
+        $this->seedStarts('cccccccc-0000-4000-8000-000000000001', 2);
+        $this->failQueriesOn('map');
         $this->get('/maps?play=1v1')->assertOk()->assertSee('The catalog could not be read just now.');
 
-        $this->answers['map_browse'] = [self::row('duel', 'Duel Map')];
+        $this->failQueriesOn(null);
         $this->get('/maps?play=1v1')->assertOk()->assertSee('href="/map/duel"', false);
     }
 
     public function test_a_popular_listing_is_held_for_the_count_lifetime_and_others_for_longer(): void
     {
-        $this->answers['map_browse'] = [self::row('duel', 'Duel Map')];
+        $this->seedRow('duel', 'Duel Map');
         foreach (['/maps?sort=popular-month', '/maps?sort=popular-6-months', '/maps?sort=name'] as $url) {
             $this->get($url)->assertOk()->assertSee('href="/map/duel"', false);
         }
 
-        $this->answers['map_browse'] = [self::row('rematch', 'Rematch Map')];
+        DB::table('map')->where('slug', 'duel')->delete();
+        $this->seedRow('rematch', 'Rematch Map');
         $this->travel(HubCache::DOWNLOAD_COUNTS + 1)->seconds();
 
         $this->get('/maps?sort=popular-month')->assertSee('href="/map/rematch"', false);
@@ -621,18 +598,21 @@ class MapPagesTest extends TestCase
         $this->get('/maps')->assertOk()->assertSee('The hub holds facts about no maps yet.');
         $this->get('/maps?q=zzz')->assertOk()->assertSee('No map matches that.');
 
-        $this->answers['asset_licence'] = null;
+        Cache::flush();
+        $this->failQueriesOn('asset_licence');
         $this->get('/maps?q=other')->assertOk()->assertSee('The catalog could not be read just now.');
     }
 
     public function test_a_report_without_a_script_comes_back_to_the_page(): void
     {
-        $this->post('/map/comet/report', ['map_id' => 'map-1', 'kind' => 'nonsense', 'reason' => 'x'])
+        $this->holdComet();
+        $this->post('/map/comet/report', ['map_id' => self::COMET_ID, 'kind' => 'nonsense', 'reason' => 'x'])
             ->assertRedirect('/map/comet#map-report')
             ->assertSessionHas('mapReport', ['ok' => false, 'message' => 'Choose what is wrong with the map.']);
 
-        $this->postJson('/map/comet/report', ['map_id' => 'map-1', 'kind' => 'other', 'reason' => 'It crashes'])
+        $this->postJson('/map/comet/report', ['map_id' => self::COMET_ID, 'kind' => 'other', 'reason' => 'It crashes'])
             ->assertExactJson(['ok' => true, 'message' => 'Reported. Thank you.']);
-        Http::assertSent(fn (Request $request) => str_contains($request->url(), '/rest/v1/report') && $request['reporter_id'] === null);
+        $report = DB::table('report')->first();
+        $this->assertSame([self::COMET_ID, 'other', 'It crashes', null], [$report->map_id, $report->kind, $report->reason, $report->reporter_id]);
     }
 }

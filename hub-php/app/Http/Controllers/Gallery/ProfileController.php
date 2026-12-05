@@ -3,11 +3,11 @@
 namespace App\Http\Controllers\Gallery;
 
 use App\Auth\HubSession;
+use App\Data\Data;
 use App\Domain\Points\CommunityPoints;
 use App\Domain\Profile\Author;
 use App\Domain\Profile\Contributions;
 use App\Http\Controllers\Controller;
-use App\Supabase\Supabase;
 use App\Support\Site;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Response;
@@ -18,7 +18,7 @@ class ProfileController extends Controller
     public function show(string $id): Response|RedirectResponse
     {
         $accountId = Contributions::parseAccountId($id)
-            ?? (Supabase::readable() ? Author::idForName(Supabase::anon(), $id) : null);
+            ?? Author::idForName(Data::anon(), $id);
         $contributions = $accountId !== null ? Contributions::cached($accountId) : null;
         if ($contributions === null) {
             abort(404);

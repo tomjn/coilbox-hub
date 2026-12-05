@@ -2,8 +2,8 @@
 
 namespace App\Domain\Widgets;
 
+use App\Data\StagedObjects;
 use App\Domain\Gallery\Filters;
-use App\Supabase\Local\StagedObjects;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;

@@ -1,6 +1,6 @@
 # Coilbox Hub in PHP
 
-The hub at https://hub.coilbox.org, a Laravel app. It is the only hub. The Next.js app in the repository root only redirects old `coilbox-hub.vercel.app` addresses here. The hub keeps using Supabase for some data, sign in and the staging picture bucket, and moves data to MariaDB one area at a time.
+The hub at https://hub.coilbox.org, a Laravel app. It is the only hub. The Next.js app in the repository root only redirects old `coilbox-hub.vercel.app` addresses here. The hub keeps its data in MariaDB and signs people in itself.
 
 - `AGENTS.md` says how the code is laid out and how to work on it.
 - `deploy/README.md` says how the droplet is set up and how releases go out.
@@ -18,10 +18,10 @@ You need PHP 8.3 or later, Composer and bun.
    ```
 
 2. Start MariaDB from the repository root with `scripts/local-services.sh up mariadb`. It listens on port 3307, which `deploy/env.example` expects.
-3. Copy `deploy/env.example` to `.env`, run `php artisan key:generate`, fill in the three `SUPABASE_` settings, then run `php artisan migrate`.
+3. Copy `deploy/env.example` to `.env`, run `php artisan key:generate`, then run `php artisan migrate`.
 4. Start it with `php artisan serve --port=8100`, or from the repository root with `scripts/local-services.sh up dev`.
 
-`php artisan test` runs the tests. They fake Supabase and make no network calls.
+`php artisan test` runs the tests. They make no network calls.
 
 With `APP_ENV=local`, the sign in page offers a local sign in that takes any name, to a browser on the same machine, so a local copy needs no provider apps. Public pages do not need an account.
 

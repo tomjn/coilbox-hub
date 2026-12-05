@@ -2,9 +2,9 @@
 
 namespace App\Domain\Games;
 
+use App\Data\Client;
+use App\Data\DataException;
 use App\Domain\Assets\AssetResolver;
-use App\Supabase\Client;
-use App\Supabase\SupabaseException;
 
 /**
  * Each game's sides, and the unit a player starts each one with.
@@ -167,7 +167,7 @@ final class Sides
      * @param  list<string>  $shortnames
      * @return array<string, list<array{unit_name: string, full_name: string|null}>>
      */
-    private static function sampleUnits(Client $supabase, array $shortnames): array
+    private static function sampleUnits(Client $client, array $shortnames): array
     {
         $sampled = [];
         if ($shortnames === []) {
@@ -175,8 +175,8 @@ final class Sides
         }
 
         try {
-            $data = $supabase->rpc('game_sample_units', ['p_shortnames' => $shortnames, 'p_count' => self::SAMPLE_SIZE]);
-        } catch (SupabaseException) {
+            $data = $client->rpc('game_sample_units', ['p_shortnames' => $shortnames, 'p_count' => self::SAMPLE_SIZE]);
+        } catch (DataException) {
             return $sampled;
         }
         if (! is_array($data)) {
@@ -204,19 +204,19 @@ final class Sides
      * @param  list<string>  $shortnames
      * @return array<string, array<string, mixed>>
      */
-    public static function loadGameSides(Client $supabase, array $shortnames): array
+    public static function loadGameSides(Client $client, array $shortnames): array
     {
         if ($shortnames === []) {
             return [];
         }
 
         try {
-            $games = $supabase
+            $games = $client
                 ->from('game')
                 ->select('shortname,start_units,game_faction(key,name)')
                 ->in('shortname', $shortnames)
                 ->get();
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return [];
         }
 
@@ -231,19 +231,19 @@ final class Sides
         $units = [];
         if ($startUnits !== []) {
             try {
-                $units = $supabase
+                $units = $client
                     ->from('game_unit')
                     ->select('unit_name,full_name,faction_key,game!inner(shortname)')
                     ->in('game.shortname', $shortnames)
                     ->in('unit_name', $startUnits)
                     ->is('removed_at', null)
                     ->get();
-            } catch (SupabaseException) {
+            } catch (DataException) {
                 $units = [];
             }
         }
 
-        $sampled = self::sampleUnits($supabase, self::gamesNeedingSample($games, $units));
+        $sampled = self::sampleUnits($client, self::gamesNeedingSample($games, $units));
 
         $identities = array_map(fn (array $unit) => AssetResolver::unit($unit['game']['shortname'], $unit['unit_name']), $units);
         foreach ($sampled as $shortname => $sample) {
@@ -251,7 +251,7 @@ final class Sides
                 $identities[] = AssetResolver::unit((string) $shortname, $unit['unit_name']);
             }
         }
-        $held = AssetResolver::fetchHeldAssets($supabase, $identities);
+        $held = AssetResolver::fetchHeldAssets($client, $identities);
 
         return self::assembleSides($games, $units, $held, $sampled);
     }

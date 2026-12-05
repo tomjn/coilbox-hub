@@ -2,28 +2,31 @@
 
 namespace Tests\Unit\Games;
 
+use App\Data\Data;
 use App\Domain\Games\Page;
-use App\Supabase\Supabase;
-use Illuminate\Http\Client\Request;
-use Illuminate\Support\Facades\Http;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Tests\Concerns\SeedsGameUnitFacts;
 use Tests\TestCase;
 
 /**
  * Ported from `lib/games/page.test.ts`: what one game's page reads and
- * assembles (#226), against a faked Supabase. The rules behind the tables are
- * proved in pgTAP. Under test here is the shape the page receives and the two
- * decisions the module makes on its way out: which release counts as current,
- * and what a malformed links blob contributes.
+ * assembles (#226), from the game's rows in the database. Under test here is
+ * the shape the page receives and the two decisions the module makes on its way
+ * out: which release counts as current, and what a malformed links blob
+ * contributes.
  */
 class PageTest extends TestCase
 {
-    /** @return array<string, mixed> */
-    private function gameRow(array $over = []): array
+    use RefreshDatabase;
+    use SeedsGameUnitFacts;
+
+    /** Adds BA the way a game with everything on its page is held. */
+    private function addGame(array $over = []): void
     {
-        return [
-            'shortname' => 'BA',
+        $this->insertGame('BA', $over + [
             'display_name' => 'Balanced Annihilation',
-            'description' => null,
             'links' => [
                 ['label' => 'Forum', 'url' => 'https://example.test'],
                 ['label' => '', 'url' => 'https://example.test/empty'],
@@ -34,131 +37,83 @@ class PageTest extends TestCase
                 ['color' => '#ff3524'],
                 'junk',
             ],
-            'game_download_source' => [
-                ['kind' => 'github', 'value' => 'springraaar/metal_factions', 'asset' => 'metal_factions', 'filename' => null],
-                ['kind' => 'rapid', 'value' => 'metalfactions:stable', 'asset' => null, 'filename' => null],
-                ['kind' => 'torrent', 'value' => 'whatever', 'asset' => null, 'filename' => null],
-            ],
-            'game_faction' => [
-                ['key' => 'armada', 'name' => 'Armada', 'logo_path' => null],
-                ['key' => 'cortex', 'name' => 'Cortex', 'logo_path' => 'factions/cortex.webp'],
-                ['key' => 'random', 'name' => 'Random', 'logo_path' => null],
-            ],
-            'game_version' => [['version' => '2.0.0', 'last_seen_at' => '2026-08-21T00:00:00Z']],
-            ...$over,
-        ];
+        ]);
+        $shortname = $over['shortname'] ?? 'BA';
+        $gameId = $this->gameId($shortname);
+        // Out of order, so the page's own ordering shows.
+        DB::table('game_download_source')->insert([
+            ['game_id' => $gameId, 'kind' => 'torrent', 'value' => 'whatever', 'asset' => null, 'filename' => null, 'sort_order' => 2],
+            ['game_id' => $gameId, 'kind' => 'rapid', 'value' => 'metalfactions:stable', 'asset' => null, 'filename' => null, 'sort_order' => 1],
+            ['game_id' => $gameId, 'kind' => 'github', 'value' => 'springraaar/metal_factions', 'asset' => 'metal_factions', 'filename' => null, 'sort_order' => 0],
+        ]);
+        $this->insertFactions($shortname, [
+            ['key' => 'random', 'name' => 'Random'],
+            ['key' => 'cortex', 'name' => 'Cortex', 'logo_path' => 'factions/cortex.webp'],
+            ['key' => 'armada', 'name' => 'Armada'],
+        ]);
+        $this->insertReleases($shortname, [
+            ['version' => '1.0.0', 'last_seen_at' => '2026-07-01T00:00:00Z'],
+            ['version' => '2.0.0', 'last_seen_at' => '2026-08-21T00:00:00Z'],
+        ]);
+        // The approved side logo the page draws.
+        $this->insertUnitPicture($shortname, 'unused', 'logo', ['unit_name' => null, 'faction_key' => 'cortex', 'path' => 'factions/cortex.webp']);
     }
-
-    /**
-     * `$row` answers the game read, `$counts` the `game_browse` aggregates (null
-     * for no row), `$base` the lookup of the game's own base game and
-     * `$mutators` the read of games built on this one.
-     *
-     * @param  array<string, mixed>|null  $row
-     * @param  array<string, mixed>|null  $counts
-     * @param  array<string, mixed>|null  $base
-     * @param  list<array<string, mixed>>  $mutators
-     */
-    private function fake(?array $row, ?array $counts, ?array $base = null, array $mutators = []): void
-    {
-        config(['hub.supabase.url' => 'https://sb.test', 'hub.supabase.publishable_key' => 'pk']);
-
-        Http::fake(function (Request $request) use ($row, $counts, $base, $mutators) {
-            $url = urldecode($request->url());
-            if (str_contains($url, '/rest/v1/asset')) {
-                // The approved side logos the page draws.
-                return Http::response([['faction_key' => 'cortex', 'path' => 'factions/cortex.webp']]);
-            }
-            if (str_contains($url, '/rest/v1/game_browse')) {
-                if (str_contains($url, 'base_game=eq.')) {
-                    return Http::response($mutators);
-                }
-                if (str_contains($url, 'select=shortname,display_name')) {
-                    return Http::response($base === null ? [] : [$base]);
-                }
-
-                return Http::response($counts === null ? [] : [$counts]);
-            }
-
-            return Http::response($row === null ? [] : [$row]);
-        });
-    }
-
-    private const COUNTS = ['faction_count' => 0, 'unit_count' => 0, 'item_count' => 0];
 
     public function test_a_page_carries_the_rows_facts_with_the_junk_and_the_random_side_dropped(): void
     {
-        $this->fake($this->gameRow(), ['faction_count' => 2, 'unit_count' => 340, 'item_count' => 5]);
+        $this->addGame();
+        $this->insertUnits('BA', [['unit_name' => 'armcom'], ['unit_name' => 'corcom'], ['unit_name' => 'old', 'removed_at' => '2026-01-01']]);
+        foreach (['one', 'two'] as $title) {
+            DB::table('item')->insert([
+                'id' => (string) Str::uuid(), 'kind' => 'preset', 'kind_version' => 1, 'title' => $title,
+                'description' => '', 'game_name' => 'Balanced Annihilation', 'game_key' => 'BA', 'map_name' => 'Map', 'tags' => '[]',
+                'container' => '{}', 'author_id' => '11111111-1111-1111-1111-111111111111', 'author_name' => 'Owner',
+                'created_at' => '2026-11-01 10:00:00.000000', 'updated_at' => '2026-11-01 10:00:00.000000', 'import_count' => 0,
+            ]);
+        }
 
-        $page = Page::loadGamePage(Supabase::anon(), 'BA');
+        $page = Page::loadGamePage(Data::anon(), 'BA');
 
         $this->assertNotNull($page);
         $this->assertSame([['label' => 'Forum', 'url' => 'https://example.test']], $page['links']);
         $this->assertSame([['name' => 'Arm', 'color' => '#2f7dff', 'side' => 'ARM']], $page['conquest_factions']);
         $this->assertSame(['Armada', 'Cortex'], array_column($page['factions'], 'name'));
-        // In the order the query asked for, with the kind nothing knows what to
-        // do with left out.
+        $this->assertSame('factions/cortex.webp', $page['factions'][1]['logo_path']);
+        // In the owner's order, with the kind nothing knows what to do with left out.
         $this->assertSame([
             ['kind' => 'github', 'value' => 'springraaar/metal_factions', 'asset' => 'metal_factions'],
             ['kind' => 'rapid', 'value' => 'metalfactions:stable'],
         ], $page['downloads']);
         $this->assertSame('2.0.0', $page['release']);
-        $this->assertSame(340, $page['unit_count']);
-        $this->assertSame(5, $page['item_count']);
-    }
-
-    public function test_the_query_asks_for_the_embeds_in_the_order_the_page_relies_on(): void
-    {
-        $this->fake($this->gameRow(), self::COUNTS);
-
-        Page::loadGamePage(Supabase::anon(), 'BA');
-
-        Http::assertSent(function (Request $request) {
-            $url = urldecode($request->url());
-
-            return str_contains($url, '/rest/v1/game?')
-                && str_contains($url, 'game_download_source(kind,value,asset,filename,sort_order),game_faction(key,name,logo_path),game_version(version,last_seen_at)')
-                && str_contains($url, 'game_download_source.order=sort_order.asc,id.asc')
-                && str_contains($url, 'game_faction.order=name.asc')
-                && str_contains($url, 'game_version.order=last_seen_at.desc')
-                && str_contains($url, 'game_version.limit=1');
-        });
+        $this->assertSame(2, $page['faction_count']);
+        $this->assertSame(2, $page['unit_count']);
+        $this->assertSame(2, $page['item_count']);
     }
 
     public function test_a_shortname_nobody_holds_is_not_found(): void
     {
-        $this->fake(null, null);
-
-        $this->assertNull(Page::loadGamePage(Supabase::anon(), 'XX'));
-    }
-
-    public function test_a_game_whose_counts_cannot_be_read_is_treated_as_absent_not_as_empty(): void
-    {
-        $this->fake($this->gameRow(), null);
-
-        $this->assertNull(Page::loadGamePage(Supabase::anon(), 'BA'));
+        $this->assertNull(Page::loadGamePage(Data::anon(), 'XX'));
     }
 
     public function test_a_failed_read_is_not_found(): void
     {
-        config(['hub.supabase.url' => 'https://sb.test', 'hub.supabase.publishable_key' => 'pk']);
-        Http::fake(['*/rest/v1/*' => Http::response(['message' => 'boom'], 500)]);
+        $this->addGame();
 
-        $this->assertNull(Page::loadGamePage(Supabase::anon(), 'BA'));
+        $this->assertNull($this->withBrokenDatabase(fn () => Page::loadGamePage(Data::anon(), 'BA')));
     }
 
     public function test_no_release_reported_yet_means_no_claim_about_freshness(): void
     {
-        $this->fake($this->gameRow(['game_version' => []]), self::COUNTS);
+        $this->insertGame('BA');
 
-        $this->assertNull(Page::loadGamePage(Supabase::anon(), 'BA')['release']);
+        $this->assertNull(Page::loadGamePage(Data::anon(), 'BA')['release']);
     }
 
     public function test_a_game_that_is_not_a_mutator_has_no_base_game_and_no_mutators(): void
     {
-        $this->fake($this->gameRow(['base_game' => null]), self::COUNTS);
+        $this->insertGame('BA', ['base_game' => null]);
 
-        $page = Page::loadGamePage(Supabase::anon(), 'BA');
+        $page = Page::loadGamePage(Data::anon(), 'BA');
 
         $this->assertNull($page['base_game']);
         $this->assertNull($page['base']);
@@ -167,13 +122,13 @@ class PageTest extends TestCase
 
     public function test_a_base_game_lists_its_mutators_by_the_title_a_reader_sees(): void
     {
-        $this->fake($this->gameRow(), self::COUNTS, null, [
-            ['shortname' => 'zz-rush', 'display_name' => null],
-            ['shortname' => 'ba-wrapper', 'display_name' => 'Wrapper'],
-            ['shortname' => 'ba-arena', 'display_name' => 'Arena'],
-        ]);
+        $this->insertGame('BA');
+        $this->insertGame('zz-rush', ['base_game' => 'BA', 'display_name' => null]);
+        $this->insertGame('ba-wrapper', ['base_game' => 'BA', 'display_name' => 'Wrapper']);
+        $this->insertGame('ba-arena', ['base_game' => 'BA', 'display_name' => 'Arena']);
+        $this->insertGame('unrelated', ['display_name' => 'Unrelated']);
 
-        $page = Page::loadGamePage(Supabase::anon(), 'BA');
+        $page = Page::loadGamePage(Data::anon(), 'BA');
 
         $this->assertSame([
             ['shortname' => 'ba-arena', 'title' => 'Arena'],
@@ -184,13 +139,10 @@ class PageTest extends TestCase
 
     public function test_a_mutator_links_to_its_base_game_when_the_hub_holds_it(): void
     {
-        $this->fake(
-            $this->gameRow(['shortname' => 'BA-Rush', 'base_game' => 'BA']),
-            self::COUNTS,
-            ['shortname' => 'BA', 'display_name' => 'Balanced Annihilation'],
-        );
+        $this->insertGame('BA', ['display_name' => 'Balanced Annihilation']);
+        $this->insertGame('BA-Rush', ['base_game' => 'BA']);
 
-        $page = Page::loadGamePage(Supabase::anon(), 'BA-Rush');
+        $page = Page::loadGamePage(Data::anon(), 'BA-Rush');
 
         $this->assertSame('BA', $page['base_game']);
         $this->assertSame(['shortname' => 'BA', 'title' => 'Balanced Annihilation'], $page['base']);
@@ -198,9 +150,9 @@ class PageTest extends TestCase
 
     public function test_a_mutator_whose_base_game_is_not_on_the_hub_keeps_the_name_and_has_no_link_target(): void
     {
-        $this->fake($this->gameRow(['shortname' => 'BA-Rush', 'base_game' => 'Elsewhere']), self::COUNTS);
+        $this->insertGame('BA-Rush', ['base_game' => 'Elsewhere']);
 
-        $page = Page::loadGamePage(Supabase::anon(), 'BA-Rush');
+        $page = Page::loadGamePage(Data::anon(), 'BA-Rush');
 
         $this->assertSame('Elsewhere', $page['base_game']);
         $this->assertNull($page['base']);

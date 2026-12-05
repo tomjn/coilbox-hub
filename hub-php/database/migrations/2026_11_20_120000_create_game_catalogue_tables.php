@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Schema;
  *
  * Postgres has two partial unique indexes on these tables, one open ownership
  * request per person per game and one held offer per source. MariaDB has no
- * partial indexes, so `App\Supabase\Local` checks both before it writes.
+ * partial indexes, so `App\Data` checks both before it writes.
  *
  * `data_move` records which database holds an area. The hub reads Supabase
  * until `php artisan games:copy` has copied the rows and set it to `mariadb`.

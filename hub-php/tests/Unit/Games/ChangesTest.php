@@ -2,15 +2,19 @@
 
 namespace Tests\Unit\Games;
 
+use App\Data\Data;
 use App\Domain\Games\Changes;
-use App\Supabase\Supabase;
-use Illuminate\Http\Client\Request;
-use Illuminate\Support\Facades\Http;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\Concerns\SeedsGameUnitFacts;
 use Tests\TestCase;
 
 /** Ported from `lib/games/changes.test.ts`. */
 class ChangesTest extends TestCase
 {
+    use RefreshDatabase;
+    use SeedsGameUnitFacts;
+
     private const FULL = ['from' => true, 'to' => true];
 
     /** @param array<string, mixed> $over @return array<string, mixed> */
@@ -332,77 +336,67 @@ class ChangesTest extends TestCase
         $this->assertSame(['from' => null, 'to' => null, 'notes' => []], Changes::resolveReleasePair([], '1', '2'));
     }
 
-    /** @param array<string, mixed> $over @return array<string, mixed> */
-    private function revision(string $name, string $version, array $over = []): array
+    /**
+     * One unit of `game` with a revision in each release named.
+     *
+     * @param  array<string, array<string, mixed>>  $revisions  release => the revision's own columns
+     * @return array<string, mixed>
+     */
+    private function held(string $name, array $revisions): array
     {
         return [
-            'version' => $version,
-            'full_name' => strtoupper($name),
-            'faction_key' => 'arm',
-            'build_options' => [],
-            'stats' => ['health' => 1],
-            'game_unit' => ['unit_name' => $name],
-            ...$over,
+            'unit_name' => $name,
+            'game_unit_revision' => array_map(fn (string $version) => [
+                'version' => $version,
+                'full_name' => strtoupper($name),
+                'faction_key' => 'arm',
+                'build_options' => [],
+                'stats' => ['health' => 1],
+                ...$revisions[$version],
+            ], array_keys($revisions)),
         ];
     }
 
-    /**
-     * Revisions come back a window at a time, as `ReadAll` pages through them.
-     *
-     * @param  list<array<string, mixed>>  $rows
-     * @param  list<array<string, mixed>>|int  $versions  the `game_version` rows, or a status code to fail with
-     */
-    private function fakeRevisions(array $rows, array|int $versions = []): void
+    public function test_load_release_changes_reads_both_releases_and_splits_the_rows_by_release(): void
     {
-        config(['hub.supabase.url' => 'https://sb.test', 'hub.supabase.publishable_key' => 'pk']);
+        $this->insertGame('game');
+        $this->insertReleases('game', [['version' => '1', 'reported_in_full' => true], ['version' => '2', 'reported_in_full' => true]]);
+        $this->insertUnits('game', [
+            $this->held('kept', ['1' => [], '2' => ['stats' => ['health' => 2]]]),
+            $this->held('gone', ['1' => []]),
+            $this->held('fresh', ['2' => []]),
+        ]);
 
-        Http::fake(function (Request $request) use ($rows, $versions) {
-            if (str_contains($request->url(), '/rest/v1/game_version')) {
-                return is_int($versions) ? Http::response(['message' => 'boom'], $versions) : Http::response($versions);
-            }
-            parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
+        $changes = Changes::loadReleaseChanges(Data::anon(), 'game', '1', '2');
 
-            return Http::response(array_slice($rows, (int) ($query['offset'] ?? 0), (int) ($query['limit'] ?? 1000)));
-        });
-    }
-
-    public function test_load_release_changes_reads_both_releases_with_one_paged_query_and_splits_the_rows_by_release(): void
-    {
-        $this->fakeRevisions(
-            [
-                $this->revision('kept', '1'),
-                $this->revision('kept', '2', ['stats' => ['health' => 2]]),
-                $this->revision('gone', '1'),
-                $this->revision('fresh', '2'),
-            ],
-            [['version' => '1', 'reported_in_full' => true], ['version' => '2', 'reported_in_full' => true]],
-        );
-
-        $changes = Changes::loadReleaseChanges(Supabase::anon(), 'game', '1', '2');
-
-        // One window of rows and the empty window `ReadAll` stops on, never a
-        // read per unit, plus one read of the two releases' completeness.
-        $revisionReads = 0;
-        $versionReads = 0;
-        foreach (Http::recorded() as [$request]) {
-            $revisionReads += str_contains($request->url(), '/rest/v1/game_unit_revision') ? 1 : 0;
-            $versionReads += str_contains($request->url(), '/rest/v1/game_version') ? 1 : 0;
-        }
-        $this->assertSame(2, $revisionReads);
-        $this->assertSame(1, $versionReads);
         $this->assertSame(['fresh'], $this->names($changes['added']));
         $this->assertSame(['gone'], $this->names($changes['removed']));
         $this->assertSame(['kept'], $this->names($changes['changed']));
     }
 
+    public function test_load_release_changes_reads_the_units_in_one_go_rather_than_one_read_each(): void
+    {
+        $this->insertGame('game');
+        $this->insertReleases('game', [['version' => '1', 'reported_in_full' => true], ['version' => '2', 'reported_in_full' => true]]);
+        $this->insertUnits('game', [$this->held('a', ['1' => [], '2' => []])]);
+        DB::enableQueryLog();
+        Changes::loadReleaseChanges(Data::anon(), 'game', '1', '2');
+        $few = count(DB::getQueryLog());
+
+        $this->insertUnits('game', array_map(fn (int $i) => $this->held("unit{$i}", ['1' => [], '2' => []]), range(1, 20)));
+        DB::flushQueryLog();
+        Changes::loadReleaseChanges(Data::anon(), 'game', '1', '2');
+
+        $this->assertSame($few, count(DB::getQueryLog()));
+    }
+
     public function test_load_release_changes_reads_a_release_as_not_complete_when_the_hub_holds_no_word_that_it_is(): void
     {
-        $this->fakeRevisions(
-            [$this->revision('gone', '1'), $this->revision('fresh', '2')],
-            [['version' => '1', 'reported_in_full' => true], ['version' => '2', 'reported_in_full' => false]],
-        );
+        $this->insertGame('game');
+        $this->insertReleases('game', [['version' => '1', 'reported_in_full' => true], ['version' => '2', 'reported_in_full' => false]]);
+        $this->insertUnits('game', [$this->held('gone', ['1' => []]), $this->held('fresh', ['2' => []])]);
 
-        $changes = Changes::loadReleaseChanges(Supabase::anon(), 'game', '1', '2');
+        $changes = Changes::loadReleaseChanges(Data::anon(), 'game', '1', '2');
 
         $this->assertSame([], $changes['removed']);
         $this->assertFalse($changes['removedKnown']);
@@ -410,41 +404,29 @@ class ChangesTest extends TestCase
         $this->assertTrue($changes['addedKnown']);
     }
 
-    public function test_load_release_changes_is_null_when_the_read_of_completeness_fails(): void
-    {
-        $this->fakeRevisions([], 500);
-
-        $this->assertNull(Changes::loadReleaseChanges(Supabase::anon(), 'game', '1', '2'));
-    }
-
     public function test_load_release_changes_is_null_when_the_read_fails(): void
     {
-        config(['hub.supabase.url' => 'https://sb.test', 'hub.supabase.publishable_key' => 'pk']);
-        Http::fake(['*/rest/v1/*' => Http::response(['message' => 'boom'], 500)]);
-
-        $this->assertNull(Changes::loadReleaseChanges(Supabase::anon(), 'game', '1', '2'));
+        $this->assertNull($this->withBrokenDatabase(fn () => Changes::loadReleaseChanges(Data::anon(), 'game', '1', '2')));
     }
 
-    public function test_load_game_releases_lists_versions_newest_report_first_and_is_null_on_failure(): void
+    public function test_load_game_releases_lists_versions_newest_report_first(): void
     {
-        config(['hub.supabase.url' => 'https://sb.test', 'hub.supabase.publishable_key' => 'pk']);
-        Http::fake(['*/rest/v1/game_version*' => Http::response([
-            ['version' => '2', 'last_seen_at' => '2026-02-01T00:00:00Z', 'game' => ['shortname' => 'BA']],
-            ['version' => '1', 'last_seen_at' => '2026-01-01T00:00:00Z', 'game' => ['shortname' => 'BA']],
-        ])]);
+        $this->insertGame('BA');
+        $this->insertGame('ZK');
+        $this->insertReleases('BA', [
+            ['version' => '1', 'last_seen_at' => '2026-01-01T00:00:00Z'],
+            ['version' => '2', 'last_seen_at' => '2026-02-01T00:00:00Z'],
+        ]);
+        $this->insertReleases('ZK', [['version' => '9', 'last_seen_at' => '2026-03-01T00:00:00Z']]);
 
         $this->assertSame([
-            ['version' => '2', 'last_seen_at' => '2026-02-01T00:00:00Z'],
-            ['version' => '1', 'last_seen_at' => '2026-01-01T00:00:00Z'],
-        ], Changes::loadGameReleases(Supabase::anon(), 'BA'));
-        Http::assertSent(fn (Request $request) => str_contains(urldecode($request->url()), 'order=last_seen_at.desc'));
+            ['version' => '2', 'last_seen_at' => '2026-02-01T00:00:00+00:00'],
+            ['version' => '1', 'last_seen_at' => '2026-01-01T00:00:00+00:00'],
+        ], Changes::loadGameReleases(Data::anon(), 'BA'));
     }
 
     public function test_load_game_releases_is_null_on_a_failed_read(): void
     {
-        config(['hub.supabase.url' => 'https://sb.test', 'hub.supabase.publishable_key' => 'pk']);
-        Http::fake(['*/rest/v1/game_version*' => Http::response(['message' => 'boom'], 500)]);
-
-        $this->assertNull(Changes::loadGameReleases(Supabase::anon(), 'BA'));
+        $this->assertNull($this->withBrokenDatabase(fn () => Changes::loadGameReleases(Data::anon(), 'BA')));
     }
 }

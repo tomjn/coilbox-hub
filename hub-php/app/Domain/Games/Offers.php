@@ -2,8 +2,8 @@
 
 namespace App\Domain\Games;
 
-use App\Supabase\Client;
-use App\Supabase\SupabaseException;
+use App\Data\Client;
+use App\Data\DataException;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -44,7 +44,7 @@ final class Offers
 
         try {
             $rows = $query->get();
-        } catch (SupabaseException $error) {
+        } catch (DataException $error) {
             Log::error('fetchDownloadOffers: the queue could not be read', ['error' => $error->getMessage()]);
 
             return [];

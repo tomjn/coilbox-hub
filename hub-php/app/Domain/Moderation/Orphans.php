@@ -2,8 +2,8 @@
 
 namespace App\Domain\Moderation;
 
-use App\Supabase\Client;
-use App\Supabase\SupabaseException;
+use App\Data\Client;
+use App\Data\DataException;
 use DateTimeImmutable;
 use DateTimeInterface;
 use RuntimeException;
@@ -30,7 +30,7 @@ final class Orphans
     {
         try {
             $rows = $admin->rpc('unclaimed_staged_objects', ['max_objects' => $limit]);
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             throw new RuntimeException('Could not list what nothing claims in the bucket: '.$e->getMessage(), 0, $e);
         }
 
@@ -47,7 +47,7 @@ final class Orphans
         $before = Meters::iso(DateTimeImmutable::createFromInterface($now)->modify('-'.(self::ABANDONED_RESERVATION_MINUTES * 60).' seconds'));
         try {
             $rows = $admin->from('staged_object_deletion')->select('path')->lt('reserved_at', $before)->order('reserved_at')->get();
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             throw new RuntimeException('Could not read the reserved bucket deletions: '.$e->getMessage(), 0, $e);
         }
 

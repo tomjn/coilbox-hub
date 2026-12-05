@@ -3,11 +3,10 @@
 namespace App\Http\Controllers\Moderation;
 
 use App\Auth\HubSession;
+use App\Data\Data;
 use App\Domain\Moderation\Access;
 use App\Domain\Moderation\OwnershipRequests;
 use App\Domain\Moderation\Waiting;
-use App\Supabase\Supabase;
-use App\Supabase\SupabaseException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -21,14 +20,14 @@ class OwnershipController extends ModerationController
 {
     public function index(Request $request): View|RedirectResponse
     {
-        $supabase = Access::moderatorClient();
-        if ($supabase === null) {
+        $client = Access::moderatorClient();
+        if ($client === null) {
             return Access::refuse(OwnershipRequests::PAGE);
         }
         $kind = OwnershipRequests::kind($request->query('kind'));
         $state = OwnershipRequests::state($request->query('state'));
         // Every kind is read, so each filter chip can say how many it holds.
-        $all = OwnershipRequests::list($supabase, Supabase::admin(), null, $state);
+        $all = OwnershipRequests::list($client, Data::admin(), null, $state);
 
         return view('moderation.ownership', [
             'kind' => $kind,
@@ -50,11 +49,7 @@ class OwnershipController extends ModerationController
         if ($session === null || $userId === null) {
             return $back;
         }
-        try {
-            $admin = Supabase::admin();
-        } catch (SupabaseException) {
-            return $back->with('ownershipError', OwnershipRequests::NOT_SAVED);
-        }
+        $admin = Data::admin();
         $approve = $request->input('approve') === 'true';
         $kind = (string) $request->input('kind', '');
         $id = (string) $request->input('request_id', '');

@@ -46,64 +46,43 @@ class AccessTest extends ModerationTestCase
     }
 
     #[DataProvider('pages')]
-    public function test_a_signed_in_stranger_gets_a_404_and_nothing_is_read_with_the_secret_key(string $path): void
+    public function test_a_signed_in_stranger_gets_a_404(string $path): void
     {
-        $this->supabase(moderator: false, access: 'none');
-
         $this->signedIn()->get($path)->assertNotFound();
-        foreach ($this->sent as $request) {
-            $this->assertNotSame('service-key', $request->header('apikey')[0] ?? null, 'a page asked something as the hub before deciding who is asking');
-        }
     }
 
     #[DataProvider('pages')]
-    public function test_a_signed_out_visitor_gets_a_404_without_a_question_asked(string $path): void
+    public function test_a_signed_out_visitor_gets_a_404(string $path): void
     {
-        $this->supabase();
-
         $this->get($path)->assertNotFound();
-        $this->assertSame([], $this->sent);
     }
 
     public function test_a_moderator_who_has_not_entered_a_code_is_sent_to_enter_one(): void
     {
-        $this->supabase(moderator: false, access: 'verify');
+        $this->grantCapability();
+        $this->requireSecondFactor();
 
         $this->signedIn()->get('/moderation/assets')->assertRedirect('/account/verify?next=%2Fmoderation%2Fassets');
     }
 
-    public function test_a_moderator_required_to_enrol_is_sent_to_the_account_page(): void
+    public function test_a_moderator_who_has_entered_a_code_gets_the_page(): void
     {
-        $this->supabase(moderator: false, access: 'enrol');
+        $this->grantCapability();
+        $this->requireSecondFactor();
 
-        $this->signedIn()->get('/moderation')->assertRedirect('/account#second-factor');
-    }
-
-    public function test_an_error_from_the_database_is_a_404_not_a_redirect(): void
-    {
-        $this->supabase(['POST /rpc/capability_access' => self::error()], moderator: false);
-
-        $this->signedIn()->get('/moderation')->assertNotFound();
-    }
-
-    public function test_granted_is_still_refused_once_is_moderator_has_said_no(): void
-    {
-        $this->supabase(moderator: false, access: 'granted');
-
-        $this->signedIn()->get('/moderation')->assertNotFound();
+        $this->signedIn('aal2')->get('/moderation/assets')->assertOk();
     }
 
     public function test_the_step_up_path_keeps_a_slug_encoded(): void
     {
-        $this->supabase(moderator: false, access: 'verify');
+        $this->grantCapability();
+        $this->requireSecondFactor();
 
         $this->signedIn()->get('/moderation/maps/a%20b')->assertRedirect('/account/verify?next=%2Fmoderation%2Fmaps%2Fa%2520b');
     }
 
     public function test_the_games_queue_sends_a_stranger_to_the_reports_page(): void
     {
-        $this->supabase(moderator: false);
-
         $this->signedIn()->get('/moderation/games')->assertRedirect('/moderation');
     }
 
@@ -131,9 +110,10 @@ class AccessTest extends ModerationTestCase
     #[DataProvider('writeRoutes')]
     public function test_a_stranger_posting_by_hand_writes_nothing(string $path, array $form): void
     {
-        $this->supabase(moderator: false);
+        $this->signedIn();
+        $before = $this->rowCounts();
 
-        $this->signedIn()->post($path, $form)->assertRedirect();
-        $this->assertSame([], $this->sentWrites());
+        $this->post($path, $form)->assertRedirect();
+        $this->assertSame($before, $this->rowCounts());
     }
 }

@@ -18,7 +18,6 @@ git diff --quiet "$prev" "${VERCEL_GIT_COMMIT_SHA:-HEAD}" -- . \
   ':(exclude)docs' \
   ':(exclude)hub-php' \
   ':(exclude)scripts' \
-  ':(exclude)supabase' \
   ':(exclude).github' \
   ':(glob,exclude)**/*.md' \
   ':(glob,exclude)**/*.test.ts' \

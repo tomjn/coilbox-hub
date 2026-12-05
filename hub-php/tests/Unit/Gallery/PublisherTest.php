@@ -2,17 +2,25 @@
 
 namespace Tests\Unit\Gallery;
 
+use App\Data\Data;
+use App\Data\ItemRules;
 use App\Domain\Container\Container;
 use App\Domain\Container\Json;
 use App\Domain\Gallery\Publisher;
-use App\Supabase\Supabase;
-use Illuminate\Support\Facades\Http;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use stdClass;
+use Tests\Concerns\SeedsGalleryRows;
 use Tests\TestCase;
 
 /** Ported from `lib/gallery/publish.test.ts`. */
 class PublisherTest extends TestCase
 {
+    use RefreshDatabase;
+    use SeedsGalleryRows;
+
+    private const AUTHOR = 'aaaaaaaa-0000-4000-8000-00000000000a';
+
     private const LIFTED_REFUSAL = 'This module holds a piece from Beyond All Reason: barrel. Geometry lifted from a game cannot be uploaded to the hub.';
 
     private const PART_PIECES = [
@@ -27,7 +35,7 @@ class PublisherTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['hub.supabase.url' => 'https://sb.test', 'hub.supabase.publishable_key' => 'pk']);
+        DB::table('profile')->insert(['user_id' => self::AUTHOR, 'display_name' => 'Someone', 'created_at' => '2026-10-01 10:00:00.000000', 'updated_at' => '2026-10-01 10:00:00.000000']);
     }
 
     private function j(string $json): mixed
@@ -124,23 +132,17 @@ class PublisherTest extends TestCase
         return $result['reason'];
     }
 
-    /** The first request's body, as the row PostgREST was asked to insert. */
-    private function insertedRow(): array
+    /** The only item in the database, as the row was stored. */
+    private function storedRow(): object
     {
-        $recorded = Http::recorded();
-        $this->assertCount(1, $recorded);
+        $this->assertSame(1, DB::table('item')->count());
 
-        return $recorded[0][0]->data();
-    }
-
-    private function fakeInsert(mixed $body, int $status = 201): void
-    {
-        Http::fake(['*' => Http::response($body, $status)]);
+        return DB::table('item')->first();
     }
 
     private function publish(array $fields): array
     {
-        return Publisher::publish(Supabase::forToken('t'), 'author-1', $fields);
+        return Publisher::publish(Data::forUser(self::AUTHOR, 'aal1'), self::AUTHOR, $fields);
     }
 
     public function test_a_preset_code_is_accepted_and_describes_itself(): void
@@ -542,32 +544,30 @@ class PublisherTest extends TestCase
 
     public function test_publish_rejects_a_code_accept_rejects_without_touching_the_database(): void
     {
-        Http::fake();
+        DB::enableQueryLog();
 
         $outcome = $this->publish(['code' => 'not-a-coilbox-code', 'title' => 'Title', 'description' => '', 'tags' => []]);
 
         $this->assertFalse($outcome['ok']);
         $this->assertSame('invalid', $outcome['status']);
         $this->assertStringContainsString('not something Coilbox made', $outcome['reason']);
-        Http::assertNothingSent();
+        $this->assertSame([], DB::getQueryLog());
     }
 
     public function test_publish_rejects_a_blank_title_without_touching_the_database(): void
     {
-        Http::fake();
+        DB::enableQueryLog();
 
         $outcome = $this->publish(['code' => $this->presetCode(), 'title' => '   ', 'description' => '', 'tags' => []]);
 
         $this->assertFalse($outcome['ok']);
         $this->assertSame('invalid', $outcome['status']);
         $this->assertSame('Give it a title so people know what it is.', $outcome['reason']);
-        Http::assertNothingSent();
+        $this->assertSame([], DB::getQueryLog());
     }
 
     public function test_publish_normalises_tags_the_same_way_the_form_does_trimmed_lowercased_blanks_dropped_capped_at_8(): void
     {
-        $this->fakeInsert([['id' => 'item-1']]);
-
         $this->publish([
             'code' => $this->presetCode(),
             'title' => 'Title',
@@ -575,13 +575,17 @@ class PublisherTest extends TestCase
             'tags' => [' Eco ', '', 'RUSH', 'eco', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'],
         ]);
 
-        $this->assertSame(['eco', 'rush', 'eco', 'a', 'b', 'c', 'd', 'e'], $this->insertedRow()['tags']);
+        $this->assertSame(['eco', 'rush', 'eco', 'a', 'b', 'c', 'd', 'e'], json_decode($this->storedRow()->tags, true));
     }
 
     public function test_publish_inserts_as_the_given_author_and_returns_the_stored_item_on_success(): void
     {
-        $storedRow = [
-            'id' => 'item-1',
+        $outcome = $this->publish(['code' => $this->presetCode(), 'title' => 'Title', 'description' => ' a description ', 'tags' => ['eco']]);
+
+        $this->assertTrue($outcome['ok']);
+        $row = $this->storedRow();
+        $this->assertSame([
+            'id' => $row->id,
             'kind' => 'preset',
             'mode' => null,
             'title' => 'Title',
@@ -591,59 +595,53 @@ class PublisherTest extends TestCase
             'map_name' => 'Comet Catcher Remake',
             'tags' => ['eco'],
             'author_name' => 'Someone',
-            'author_id' => 'author-1',
-            'created_at' => '2026-01-01T00:00:00Z',
+            'author_id' => self::AUTHOR,
+            'created_at' => $outcome['item']['created_at'],
             'featured_at' => null,
-        ];
-        $this->fakeInsert([$storedRow]);
-
-        $outcome = $this->publish(['code' => $this->presetCode(), 'title' => 'Title', 'description' => ' a description ', 'tags' => ['eco']]);
-
-        $this->assertTrue($outcome['ok']);
-        $this->assertSame($storedRow, $outcome['item']);
-        $row = $this->insertedRow();
-        $this->assertSame('author-1', $row['author_id']);
-        $this->assertSame('a description', $row['description']);
-        $this->assertSame('preset', $row['kind']);
+        ], $outcome['item']);
+        $this->assertSame(self::AUTHOR, $row->author_id);
+        $this->assertSame('Someone', $row->author_name);
+        $this->assertSame('a description', $row->description);
     }
 
     public function test_publish_maps_the_rate_limit_triggers_errcode_to_a_rate_limited_status(): void
     {
-        $this->fakeInsert(['message' => 'Too many published in the last hour. Try again later.', 'code' => '53400'], 400);
+        $now = now('UTC')->format('Y-m-d H:i:s.u');
+        for ($i = 0; $i < ItemRules::PUBLISH_PER_HOUR; $i++) {
+            $this->galleryItem(['author_id' => self::AUTHOR, 'created_at' => $now]);
+        }
 
         $outcome = $this->publish(['code' => $this->presetCode(), 'title' => 'Title', 'description' => '', 'tags' => []]);
 
         $this->assertFalse($outcome['ok']);
         $this->assertSame('rate_limited', $outcome['status']);
         $this->assertSame('Could not publish it: Too many published in the last hour. Try again later.', $outcome['reason']);
+        $this->assertSame(ItemRules::PUBLISH_PER_HOUR, DB::table('item')->count());
     }
 
     public function test_publish_maps_any_other_database_error_to_a_storage_error_status(): void
     {
-        $this->fakeInsert(['message' => 'connection refused', 'code' => '08006'], 400);
-
-        $outcome = $this->publish(['code' => $this->presetCode(), 'title' => 'Title', 'description' => '', 'tags' => []]);
+        $outcome = $this->withBrokenDatabase(fn () => $this->publish(['code' => $this->presetCode(), 'title' => 'Title', 'description' => '', 'tags' => []]));
 
         $this->assertFalse($outcome['ok']);
         $this->assertSame('storage_error', $outcome['status']);
-        $this->assertSame('Could not publish it: connection refused', $outcome['reason']);
+        // The database's own message can name tables and SQL, so it stays in the log.
+        $this->assertSame('Could not publish it just now. Try again in a few minutes.', $outcome['reason']);
     }
 
     public function test_publish_stores_a_module_of_parts_under_its_title(): void
     {
-        $this->fakeInsert([['id' => 'item-1']]);
-
         $outcome = $this->publish(['code' => $this->moduleCode($this->partPieces()), 'title' => 'Twin barrel turret', 'description' => '', 'tags' => []]);
 
         $this->assertTrue($outcome['ok']);
-        $row = $this->insertedRow();
-        $this->assertSame('module', $row['kind']);
-        $this->assertSame('Twin barrel turret', $row['title']);
+        $row = $this->storedRow();
+        $this->assertSame('module', $row->kind);
+        $this->assertSame('Twin barrel turret', $row->title);
     }
 
     public function test_publish_refuses_a_module_holding_a_lifted_piece_without_touching_the_database(): void
     {
-        Http::fake();
+        DB::enableQueryLog();
 
         $outcome = $this->publish([
             'code' => $this->moduleCode($this->partPieces(self::LIFTED_BARREL)),
@@ -653,6 +651,6 @@ class PublisherTest extends TestCase
         ]);
 
         $this->assertSame(['ok' => false, 'reason' => self::LIFTED_REFUSAL, 'status' => 'invalid', 'field' => 'code'], $outcome);
-        Http::assertNothingSent();
+        $this->assertSame([], DB::getQueryLog());
     }
 }

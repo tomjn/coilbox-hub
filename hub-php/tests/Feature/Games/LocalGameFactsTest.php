@@ -2,9 +2,9 @@
 
 namespace Tests\Feature\Games;
 
+use App\Data\Data;
+use App\Data\DataException;
 use App\Domain\Games\GameFacts;
-use App\Supabase\Supabase;
-use App\Supabase\SupabaseException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
@@ -12,9 +12,8 @@ use Tests\Concerns\SeedsGameCatalogue;
 use Tests\TestCase;
 
 /**
- * `POST /api/v1/games/facts` and the download offers with the catalogue in
- * MariaDB: `submit_game_facts`, `offer_game_download_sources` and
- * `decide_game_download_offer` done in PHP (#597).
+ * `POST /api/v1/games/facts` and the download offers: `submit_game_facts`,
+ * `offer_game_download_sources` and `decide_game_download_offer` done in PHP.
  */
 class LocalGameFactsTest extends TestCase
 {
@@ -24,9 +23,7 @@ class LocalGameFactsTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->useLocalCatalogue();
         $this->seedCatalogue();
-        $this->fakeSupabaseRemainder();
     }
 
     private function submit(array $body): TestResponse
@@ -47,7 +44,7 @@ class LocalGameFactsTest extends TestCase
         ]);
 
         // Answers are matched to the request by kind and name, so a side named
-        // twice reads the second answer both times, as it did with Supabase.
+        // twice reads the second answer both times.
         $refusedTwice = ['kind' => 'faction', 'name' => 'good', 'outcome' => 'refused', 'said' => 'duplicate key value violates unique constraint "game_faction_identity_idx"'];
         $response->assertOk()->assertJsonPath('results', [
             $refusedTwice,
@@ -76,7 +73,7 @@ class LocalGameFactsTest extends TestCase
 
     public function test_a_unit_the_table_refuses_costs_only_itself(): void
     {
-        $results = Supabase::admin()->rpc('submit_game_facts', ['p_submitted_by' => self::OWNER, 'p_submission' => [
+        $results = Data::admin()->rpc('submit_game_facts', ['p_submitted_by' => self::OWNER, 'p_submission' => [
             'shortname' => 'BA', 'release' => '2.0', 'complete' => true,
             'units' => [
                 ['unit' => ['name' => 'armcom', 'full_name' => str_repeat('x', 257), 'faction_key' => null, 'build_options' => [], 'stats' => (object) [], 'morph_targets' => []], 'facts_digest' => 'new'],
@@ -126,10 +123,10 @@ class LocalGameFactsTest extends TestCase
         $this->assertCount(1, $offers);
         $this->assertSame('ba:test', $offers[0]->value);
 
-        $this->assertTrue(Supabase::forToken('token', self::OWNER)->rpc('decide_game_download_offer', ['p_offer_id' => $offers[0]->id, 'p_accept' => true]));
+        $this->assertTrue(Data::forUser(self::OWNER, 'aal1')->rpc('decide_game_download_offer', ['p_offer_id' => $offers[0]->id, 'p_accept' => true]));
         $this->assertSame(['ba:stable', 'ba:test'], DB::table('game_download_source')->orderBy('sort_order')->pluck('value')->all());
         $this->assertSame('accepted', DB::table('game_download_offer')->value('state'));
-        $this->assertFalse(Supabase::forToken('token', self::OWNER)->rpc('decide_game_download_offer', ['p_offer_id' => $offers[0]->id, 'p_accept' => true]));
+        $this->assertFalse(Data::forUser(self::OWNER, 'aal1')->rpc('decide_game_download_offer', ['p_offer_id' => $offers[0]->id, 'p_accept' => true]));
     }
 
     public function test_a_stranger_cannot_decide_an_offer_and_anon_cannot_submit(): void
@@ -137,15 +134,15 @@ class LocalGameFactsTest extends TestCase
         DB::table('game_download_offer')->insert(['id' => 7, 'game_id' => self::GAME, 'kind' => 'rapid', 'value' => 'x:y', 'offered_by' => self::OWNER, 'state' => 'held', 'created_at' => '2026-11-01 00:00:00.000000']);
 
         try {
-            Supabase::forToken('token', self::STRANGER)->rpc('decide_game_download_offer', ['p_offer_id' => 7, 'p_accept' => true]);
+            Data::forUser(self::STRANGER, 'aal1')->rpc('decide_game_download_offer', ['p_offer_id' => 7, 'p_accept' => true]);
             $this->fail('Expected a refusal');
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             $this->assertSame('42501', $e->errorCode);
         }
         try {
-            Supabase::anon()->rpc('submit_game_facts', ['p_submission' => ['shortname' => 'X'], 'p_submitted_by' => self::OWNER]);
+            Data::anon()->rpc('submit_game_facts', ['p_submission' => ['shortname' => 'X'], 'p_submitted_by' => self::OWNER]);
             $this->fail('Expected a refusal');
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             $this->assertSame('42501', $e->errorCode);
         }
     }

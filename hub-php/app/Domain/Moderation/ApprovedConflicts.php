@@ -2,8 +2,8 @@
 
 namespace App\Domain\Moderation;
 
-use App\Supabase\Client;
-use App\Supabase\SupabaseException;
+use App\Data\Client;
+use App\Data\DataException;
 
 /**
  * Source disagreements on pictures already approved, `lib/assets/approvedConflicts.ts`
@@ -24,7 +24,7 @@ final class ApprovedConflicts
     {
         try {
             $rows = $session->rpc('approved_source_conflicts', ['p_limit' => $limit]);
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             return ['conflicts' => [], 'total' => 0, 'error' => $e->getMessage()];
         }
         $rows = is_array($rows) ? $rows : [];
@@ -51,7 +51,7 @@ final class ApprovedConflicts
     {
         try {
             return $session->rpc('acknowledge_source_conflict', ['p_conflict_id' => $id]) === true;
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return false;
         }
     }

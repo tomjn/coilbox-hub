@@ -3,7 +3,6 @@
 namespace App\Domain\Games;
 
 use App\Domain\Assets\UnitArt;
-use App\Supabase\Supabase;
 
 /**
  * Unit renders that stand in for a game's own art. On the games listing they
@@ -31,9 +30,6 @@ final class CardArt
      */
     public static function forGames(array $games, array $sides): array
     {
-        if (! Supabase::readable()) {
-            return [];
-        }
         $wanted = [];
         foreach ($games as $game) {
             if (GameArt::fromRow($game, 'card') === null && (int) ($game['unit_count'] ?? 0) > 0) {
@@ -72,9 +68,6 @@ final class CardArt
      */
     public static function forBanner(string $shortname): array
     {
-        if (! Supabase::readable()) {
-            return [];
-        }
         $pool = UnitArt::pool($shortname);
         shuffle($pool);
 

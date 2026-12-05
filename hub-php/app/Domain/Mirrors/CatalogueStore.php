@@ -2,8 +2,8 @@
 
 namespace App\Domain\Mirrors;
 
-use App\Supabase\Client;
-use App\Supabase\SupabaseException;
+use App\Data\Client;
+use App\Data\DataException;
 use Illuminate\Support\Facades\Log;
 
 /** Builds, signs, stores and reads the catalogue. Only the admin client may touch these tables. */
@@ -68,7 +68,7 @@ final class CatalogueStore
                 'p_sig' => $sig,
                 'p_next_key' => $nextKey['public_key'] ?? null,
             ]);
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             Log::warning('Catalogue rebuild failed: '.$e->getMessage());
 
             return false;
@@ -90,7 +90,7 @@ final class CatalogueStore
             }
 
             return $this->current();
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             Log::warning('Catalogue read failed: '.$e->getMessage());
 
             return null;

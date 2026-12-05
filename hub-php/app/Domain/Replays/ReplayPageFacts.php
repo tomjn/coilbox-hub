@@ -2,9 +2,9 @@
 
 namespace App\Domain\Replays;
 
-use App\Supabase\Local\Values;
-use App\Supabase\Supabase;
-use App\Supabase\SupabaseException;
+use App\Data\Data;
+use App\Data\DataException;
+use App\Data\Values;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -24,8 +24,8 @@ final class ReplayPageFacts
     public static function mapSize(string $map): ?array
     {
         try {
-            $row = Supabase::anon()->from('map')->select('width_elmos,height_elmos')->eq('map_name', $map)->maybeSingle();
-        } catch (SupabaseException) {
+            $row = Data::anon()->from('map')->select('width_elmos,height_elmos')->eq('map_name', $map)->maybeSingle();
+        } catch (DataException) {
             return null;
         }
         $width = (int) ($row['width_elmos'] ?? 0);

@@ -2,7 +2,7 @@
 
 namespace App\Domain\Replays;
 
-use App\Supabase\Local\Values;
+use App\Data\Values;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;

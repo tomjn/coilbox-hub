@@ -2,9 +2,9 @@
 
 namespace Tests\Feature\Replays;
 
+use App\Data\Data;
 use App\Domain\Moderation\Orphans;
 use App\Domain\Replays\LobbyServers;
-use App\Supabase\Supabase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -37,8 +37,7 @@ class LobbyServerOwnershipTest extends ModerationTestCase
     {
         parent::setUp();
         config([
-            'hub.games_store' => 'mariadb', 'hub.maps_store' => 'mariadb', 'hub.pictures_store' => 'mariadb',
-            'hub.mirrors_store' => 'mariadb', 'hub.items_store' => 'mariadb', 'app.url' => 'https://hub.test',
+            'app.url' => 'https://hub.test',
         ]);
         Storage::fake('staged');
         $this->assertNull(LobbyServers::create('Beyond All Reason', 'server4.beyondallreason.info', 8200, self::MODERATOR));
@@ -248,7 +247,7 @@ class LobbyServerOwnershipTest extends ModerationTestCase
         $this->as(self::RUNNER)->post(self::PAGE.'/image', ['kind' => 'logo', 'image' => UploadedFile::fake()->createWithContent('a.png', $png)])
             ->assertRedirect(self::PAGE.'/edit');
         $this->assertSame(['lobby-servers/'.$this->id.'/icon.png', hash('sha256', $png)], [$this->row()->icon_path, $this->row()->icon_hash]);
-        $this->assertSame([], Orphans::unclaimed(Supabase::admin()));
+        $this->assertSame([], Orphans::unclaimed(Data::admin()));
 
         $this->as(self::RUNNER)->post(self::PAGE.'/image/remove', ['kind' => 'logo'])->assertRedirect(self::PAGE.'/edit');
         $this->assertNull($this->row()->icon_path);
@@ -272,14 +271,5 @@ class LobbyServerOwnershipTest extends ModerationTestCase
         $this->assertTrue(LobbyServers::delete($this->id));
 
         $this->assertSame(0, DB::table('lobby_server_ownership_request')->count());
-    }
-
-    public function test_nothing_is_sent_to_supabase_but_the_account_lookup(): void
-    {
-        $this->ask(self::RUNNER);
-        $this->decide(self::RUNNER, true);
-        $this->as(self::RUNNER)->post(self::PAGE.'/edit', self::BRANDING);
-
-        $this->assertSame([], $this->sentWrites());
     }
 }

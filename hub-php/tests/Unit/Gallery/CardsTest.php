@@ -2,10 +2,12 @@
 
 namespace Tests\Unit\Gallery;
 
+use App\Data\Data;
 use App\Domain\Gallery\Cards;
-use App\Supabase\Supabase;
-use Illuminate\Http\Client\Request;
-use Illuminate\Support\Facades\Http;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\Concerns\SeedsGalleryRows;
+use Tests\Concerns\SeedsGameUnitFacts;
 use Tests\TestCase;
 
 /**
@@ -16,16 +18,23 @@ use Tests\TestCase;
  */
 class CardsTest extends TestCase
 {
-    protected function setUp(): void
+    use RefreshDatabase;
+    use SeedsGalleryRows;
+    use SeedsGameUnitFacts;
+
+    /** A made up item id the test can name in a word. */
+    private function id(string $name): string
     {
-        parent::setUp();
-        config(['hub.supabase.url' => 'https://sb.test', 'hub.supabase.publishable_key' => 'pk']);
+        return sprintf('00000000-0000-4000-8000-%012s', bin2hex($name));
     }
 
-    private function urls(string $needle): array
+    /** The queries run since the test began reading, for one table. @return list<string> */
+    private function queriesOn(string $table): array
     {
-        return Http::recorded(fn (Request $request) => str_contains($request->url(), $needle))
-            ->map(fn ($pair) => urldecode($pair[0]->url()))->values()->all();
+        return array_values(array_filter(
+            array_column(DB::getQueryLog(), 'query'),
+            fn (string $sql) => preg_match('/\bfrom\s+[`"]?'.$table.'[`"]?(\s|$)/i', $sql) === 1,
+        ));
     }
 
     // cardTitles
@@ -202,8 +211,6 @@ class CardsTest extends TestCase
 
     // cardShapes: fetching
 
-    private const EMPTY_PARTS = ['settings' => null, 'name' => null, 'ordered' => null, 'buildings' => null, 'terrain' => null, 'footprints' => null];
-
     private const CONQUEST = ['seed' => 12345, 'game' => ['shortname' => 'ba'], 'nodeCount' => 24, 'factionCount' => 2, 'layout' => 'spiral'];
 
     private const WARPATH = ['seed' => 4242, 'game' => ['shortname' => 'ba'], 'factionId' => 'arm', 'side' => 'Arm', 'length' => 'long', 'difficulty' => 3, 'ascension' => 0];
@@ -221,333 +228,277 @@ class CardsTest extends TestCase
         ];
     }
 
-    private function unitRow(string $name, array $stats): array
-    {
-        return array_merge([
-            'unit_name' => $name, 'build_options' => [], 'builder' => null, 'weapon' => null,
-            'energyMake' => null, 'windGenerator' => null, 'tidalGenerator' => null, 'energyUpkeep' => null,
-        ], $stats);
-    }
-
-    /** Answers item reads from the rows and game_unit reads with the units on the first page only. */
-    private function fakeShapes(array $rows, array $units = []): void
-    {
-        Http::fake(function (Request $request) use ($rows, $units) {
-            if (str_contains($request->url(), '/rest/v1/game_unit')) {
-                return Http::response(str_contains($request->url(), 'offset=0') ? $units : [], 200);
-            }
-
-            return Http::response($rows, 200);
-        });
-    }
-
     public function test_a_whole_page_costs_one_query_naming_only_the_rows_worth_asking_about(): void
     {
-        $this->fakeShapes([
-            ['id' => 'a', ...self::EMPTY_PARTS, 'settings' => self::CONQUEST],
-            ['id' => 'b', ...self::EMPTY_PARTS, 'settings' => self::WARPATH],
-            ['id' => 'c', ...self::EMPTY_PARTS, ...$this->blueprintParts()],
+        $this->galleryItem(['id' => $this->id('a'), 'kind' => 'challenge', 'container' => ['payload' => ['settings' => self::CONQUEST]]]);
+        $this->galleryItem(['id' => $this->id('b'), 'kind' => 'challenge', 'container' => ['payload' => ['settings' => self::WARPATH]]]);
+        $this->galleryItem(['id' => $this->id('c'), 'kind' => 'blueprint', 'container' => ['payload' => $this->blueprintParts()]]);
+        $this->galleryItem(['id' => $this->id('d'), 'kind' => 'scenario']);
+        DB::enableQueryLog();
+
+        $shapes = Cards::shapes(Data::anon(), [
+            ['id' => $this->id('a'), 'kind' => 'challenge', 'mode' => 'conquest', 'game_key' => null],
+            ['id' => $this->id('b'), 'kind' => 'challenge', 'mode' => 'warpath', 'game_key' => null],
+            ['id' => $this->id('c'), 'kind' => 'blueprint', 'mode' => null, 'game_key' => null],
+            ['id' => $this->id('d'), 'kind' => 'scenario', 'mode' => null, 'game_key' => null],
+            ['id' => $this->id('e'), 'kind' => 'setup-pack', 'mode' => null, 'game_key' => null],
         ]);
 
-        $shapes = Cards::shapes(Supabase::anon(), [
-            ['id' => 'a', 'kind' => 'challenge', 'mode' => 'conquest', 'game_key' => null],
-            ['id' => 'b', 'kind' => 'challenge', 'mode' => 'warpath', 'game_key' => null],
-            ['id' => 'c', 'kind' => 'blueprint', 'mode' => null, 'game_key' => null],
-            ['id' => 'd', 'kind' => 'scenario', 'mode' => null, 'game_key' => null],
-            ['id' => 'e', 'kind' => 'setup-pack', 'mode' => null, 'game_key' => null],
-        ]);
-
-        $asked = $this->urls('/rest/v1/item');
-        $this->assertCount(1, $asked);
-        $this->assertStringContainsString('id=in.(a,b,c)', $asked[0]);
-        $this->assertSame(['a', 'b', 'c'], array_keys($shapes));
-        $this->assertSame('conquest', $shapes['a']['mode']);
-        $this->assertSame(self::CONQUEST, $shapes['a']['parts']['settings']);
-        $this->assertSame('warpath', $shapes['b']['mode']);
-        $this->assertSame('blueprint', $shapes['c']['kind']);
-        $this->assertArrayNotHasKey('d', $shapes);
+        $this->assertCount(1, $this->queriesOn('item'));
+        $this->assertSame([$this->id('a'), $this->id('b'), $this->id('c')], array_keys($shapes));
+        $this->assertSame('conquest', $shapes[$this->id('a')]['mode']);
+        $this->assertSame(self::CONQUEST, $shapes[$this->id('a')]['parts']['settings']);
+        $this->assertSame('warpath', $shapes[$this->id('b')]['mode']);
+        $this->assertSame('blueprint', $shapes[$this->id('c')]['kind']);
+        $this->assertArrayNotHasKey($this->id('d'), $shapes);
     }
 
     public function test_a_page_with_nothing_to_draw_makes_no_shape_query_at_all(): void
     {
-        $this->fakeShapes([]);
+        DB::enableQueryLog();
 
-        $shapes = Cards::shapes(Supabase::anon(), [
+        $shapes = Cards::shapes(Data::anon(), [
             ['id' => 'a', 'kind' => 'scenario', 'mode' => null, 'game_key' => null],
             ['id' => 'b', 'kind' => 'preset', 'mode' => null, 'game_key' => null],
         ]);
 
-        Http::assertNothingSent();
+        $this->assertSame([], DB::getQueryLog());
         $this->assertSame([], $shapes);
     }
 
     public function test_a_shape_row_the_query_answered_nothing_for_is_absent(): void
     {
-        $this->fakeShapes([]);
-
-        $shapes = Cards::shapes(Supabase::anon(), [['id' => 'a', 'kind' => 'challenge', 'mode' => 'conquest', 'game_key' => null]]);
+        $shapes = Cards::shapes(Data::anon(), [['id' => $this->id('a'), 'kind' => 'challenge', 'mode' => 'conquest', 'game_key' => null]]);
 
         $this->assertSame([], $shapes);
-        $this->assertArrayNotHasKey('a', $shapes);
     }
 
     public function test_a_blueprint_card_carries_the_roles_of_its_own_buildings_read_once_per_game(): void
     {
-        $this->fakeShapes(
-            [
-                ['id' => 'c', ...self::EMPTY_PARTS, ...$this->blueprintParts()],
-                ['id' => 'f', ...self::EMPTY_PARTS, ...$this->blueprintParts()],
-            ],
-            [
-                $this->unitRow('ArmSolar', ['energyMake' => null, 'energyUpkeep' => -20]),
-                $this->unitRow('armmex', []),
-                $this->unitRow('armllt', ['weapon' => ['range' => 430]]),
-            ],
-        );
+        $this->galleryItem(['id' => $this->id('c'), 'kind' => 'blueprint', 'container' => ['payload' => $this->blueprintParts()]]);
+        $this->galleryItem(['id' => $this->id('f'), 'kind' => 'blueprint', 'container' => ['payload' => $this->blueprintParts()]]);
+        $this->insertGame('ba');
+        $this->insertUnits('ba', [
+            ['unit_name' => 'ArmSolar', 'stats' => ['energyUpkeep' => -20]],
+            ['unit_name' => 'armmex'],
+            ['unit_name' => 'armllt', 'stats' => ['weapons' => [['range' => 430]]]],
+        ]);
+        DB::enableQueryLog();
 
-        $shapes = Cards::shapes(Supabase::anon(), [
-            ['id' => 'c', 'kind' => 'blueprint', 'mode' => null, 'game_key' => 'ba'],
-            ['id' => 'f', 'kind' => 'blueprint', 'mode' => null, 'game_key' => 'ba'],
+        $shapes = Cards::shapes(Data::anon(), [
+            ['id' => $this->id('c'), 'kind' => 'blueprint', 'mode' => null, 'game_key' => 'ba'],
+            ['id' => $this->id('f'), 'kind' => 'blueprint', 'mode' => null, 'game_key' => 'ba'],
         ]);
 
-        $firstPages = array_filter($this->urls('/rest/v1/game_unit'), fn ($url) => str_contains($url, 'offset=0'));
-        $this->assertCount(1, $firstPages);
-        $this->assertStringContainsString('game.shortname=eq.ba', array_values($firstPages)[0]);
+        // One read of the game's units, then the empty page that ends it. Two cards cost no more.
+        $this->assertCount(2, $this->queriesOn('game_unit'));
         // Only this layout's defs. The turret is in the game but not the layout.
-        $this->assertSame(['armsolar' => 'energy'], $shapes['c']['roles']);
+        $this->assertSame(['armsolar' => 'energy'], $shapes[$this->id('c')]['roles']);
+        $this->assertSame(['armsolar' => 'energy'], $shapes[$this->id('f')]['roles']);
     }
 
     public function test_a_blueprint_with_no_game_is_drawn_without_roles_and_asks_the_catalog_nothing(): void
     {
-        $this->fakeShapes([['id' => 'c', ...self::EMPTY_PARTS, ...$this->blueprintParts()]]);
+        $this->galleryItem(['id' => $this->id('c'), 'kind' => 'blueprint', 'container' => ['payload' => $this->blueprintParts()]]);
+        DB::enableQueryLog();
 
-        $shapes = Cards::shapes(Supabase::anon(), [['id' => 'c', 'kind' => 'blueprint', 'mode' => null, 'game_key' => null]]);
+        $shapes = Cards::shapes(Data::anon(), [['id' => $this->id('c'), 'kind' => 'blueprint', 'mode' => null, 'game_key' => null]]);
 
-        $this->assertSame([], $this->urls('/rest/v1/game_unit'));
-        $this->assertSame([], $shapes['c']['roles']);
+        $this->assertSame([], $this->queriesOn('game_unit'));
+        $this->assertSame([], $shapes[$this->id('c')]['roles']);
     }
 
     // cardCounts
 
     public function test_a_whole_counts_page_costs_one_query_naming_only_the_mod_project_rows(): void
     {
-        Http::fake(['https://sb.test/rest/v1/item*' => Http::response([[
-            'id' => 'a', 'overrides' => ['armsolar' => ['maxdamage' => 1]], 'menus' => null, 'text' => null,
-            'disabled' => ['armmex'], 'clone_count' => 3,
-        ]], 200)]);
+        $this->galleryItem(['id' => $this->id('a'), 'kind' => 'mod-project', 'container' => ['payload' => ['edits' => [
+            'overrides' => ['armsolar' => ['maxdamage' => 1]], 'disabled' => ['armmex'],
+            'clones' => ['armpw2' => new \stdClass, 'armham2' => new \stdClass, 'armck2' => new \stdClass],
+        ]]]]);
+        $this->galleryItem(['id' => $this->id('b'), 'kind' => 'blueprint']);
+        DB::enableQueryLog();
 
-        $counts = Cards::counts(Supabase::anon(), [
-            ['id' => 'a', 'kind' => 'mod-project'],
-            ['id' => 'b', 'kind' => 'blueprint'],
-            ['id' => 'c', 'kind' => 'preset'],
+        $counts = Cards::counts(Data::anon(), [
+            ['id' => $this->id('a'), 'kind' => 'mod-project'],
+            ['id' => $this->id('b'), 'kind' => 'blueprint'],
+            ['id' => $this->id('c'), 'kind' => 'preset'],
         ]);
 
-        $asked = $this->urls('/rest/v1/item');
-        $this->assertCount(1, $asked);
-        $this->assertStringContainsString('id=in.(a)', $asked[0]);
-        $this->assertSame(['unitsTouched' => 1, 'fields' => 1, 'clones' => 3, 'menuOps' => 0, 'disabled' => 1], $counts['a']);
-        $this->assertArrayNotHasKey('b', $counts);
+        $this->assertCount(1, $this->queriesOn('item'));
+        $this->assertSame(['unitsTouched' => 1, 'fields' => 1, 'clones' => 3, 'menuOps' => 0, 'disabled' => 1], $counts[$this->id('a')]);
+        $this->assertArrayNotHasKey($this->id('b'), $counts);
     }
 
     public function test_a_page_with_no_mod_project_on_it_makes_no_query_at_all(): void
     {
-        Http::fake();
+        DB::enableQueryLog();
 
-        $counts = Cards::counts(Supabase::anon(), [['id' => 'a', 'kind' => 'blueprint'], ['id' => 'b', 'kind' => 'preset']]);
+        $counts = Cards::counts(Data::anon(), [['id' => 'a', 'kind' => 'blueprint'], ['id' => 'b', 'kind' => 'preset']]);
 
-        Http::assertNothingSent();
+        $this->assertSame([], DB::getQueryLog());
         $this->assertSame([], $counts);
     }
 
     public function test_a_counts_row_the_query_answered_nothing_for_is_absent(): void
     {
-        Http::fake(['https://sb.test/rest/v1/item*' => Http::response([], 200)]);
-
-        $counts = Cards::counts(Supabase::anon(), [['id' => 'a', 'kind' => 'mod-project']]);
+        $counts = Cards::counts(Data::anon(), [['id' => $this->id('a'), 'kind' => 'mod-project']]);
 
         $this->assertSame([], $counts);
     }
 
-    public function test_the_clone_count_comes_from_the_database_and_no_clone_definition_is_requested(): void
+    public function test_the_clone_count_is_the_distinct_trimmed_lower_case_keys_that_name_an_object(): void
     {
-        Http::fake(['https://sb.test/rest/v1/item*' => Http::response([], 200)]);
+        $this->galleryItem(['id' => $this->id('a'), 'kind' => 'mod-project', 'container' => ['payload' => ['edits' => [
+            'clones' => ['ArmPW2' => new \stdClass, ' armpw2 ' => new \stdClass, 'armham2' => new \stdClass, 'armck2' => 5, '  ' => new \stdClass],
+        ]]]]);
 
-        Cards::counts(Supabase::anon(), [['id' => 'a', 'kind' => 'mod-project']]);
+        $counts = Cards::counts(Data::anon(), [['id' => $this->id('a'), 'kind' => 'mod-project']]);
 
-        $asked = $this->urls('/rest/v1/item');
-        $this->assertCount(1, $asked);
-        $this->assertStringContainsString('clone_count', $asked[0]);
-        $this->assertStringNotContainsString('edits->clones', $asked[0]);
+        $this->assertSame(2, $counts[$this->id('a')]['clones']);
     }
 
-    public function test_a_row_with_a_null_clone_count_reads_as_no_clones(): void
+    public function test_a_row_with_no_clones_reads_as_no_clones(): void
     {
-        Http::fake(['https://sb.test/rest/v1/item*' => Http::response([[
-            'id' => 'a', 'overrides' => null, 'menus' => null, 'text' => null, 'disabled' => null, 'clone_count' => null,
-        ]], 200)]);
+        $this->galleryItem(['id' => $this->id('a'), 'kind' => 'mod-project']);
 
-        $counts = Cards::counts(Supabase::anon(), [['id' => 'a', 'kind' => 'mod-project']]);
+        $counts = Cards::counts(Data::anon(), [['id' => $this->id('a'), 'kind' => 'mod-project']]);
 
-        $this->assertSame(0, $counts['a']['clones']);
+        $this->assertSame(0, $counts[$this->id('a')]['clones']);
     }
 
     // cardPictures
 
-    private function comet(): array
-    {
-        return [
-            'game' => null, 'unit_name' => null, 'map_name' => 'Comet Catcher', 'variant' => 'minimap',
-            'tier' => 'static', 'path' => 'maps/comet.webp', 'width' => 512, 'height' => 512, 'moderation' => 'approved',
-        ];
-    }
-
     public function test_only_a_scenario_or_a_preset_that_names_a_map_is_looked_up_at_all(): void
     {
-        Http::fake();
+        DB::enableQueryLog();
 
-        $pictures = Cards::mapPictures(Supabase::anon(), [
+        $pictures = Cards::mapPictures(Data::anon(), [
             ['kind' => 'setup-pack', 'map_name' => 'Comet Catcher'],
             ['kind' => 'blueprint', 'map_name' => null],
             ['kind' => 'scenario', 'map_name' => null],
         ]);
 
         $this->assertSame([], $pictures);
-        Http::assertNothingSent();
+        $this->assertSame([], DB::getQueryLog());
     }
 
     public function test_a_picture_the_hub_holds_resolves_for_the_scenarios_map(): void
     {
-        Http::fake(['https://sb.test/rest/v1/asset*' => Http::response([$this->comet()], 200)]);
+        $this->galleryMapPicture('Comet Catcher');
 
-        $pictures = Cards::mapPictures(Supabase::anon(), [['kind' => 'scenario', 'map_name' => 'Comet Catcher']]);
+        $pictures = Cards::mapPictures(Data::anon(), [['kind' => 'scenario', 'map_name' => 'Comet Catcher']]);
 
         $this->assertSame('static', $pictures['Comet Catcher']['from']);
     }
 
     public function test_a_map_the_hub_holds_nothing_for_still_gets_an_entry_the_placeholder(): void
     {
-        Http::fake(['https://sb.test/rest/v1/asset*' => Http::response([], 200)]);
-
-        $pictures = Cards::mapPictures(Supabase::anon(), [['kind' => 'preset', 'map_name' => 'Unknown Map']]);
+        $pictures = Cards::mapPictures(Data::anon(), [['kind' => 'preset', 'map_name' => 'Unknown Map']]);
 
         $this->assertSame('placeholder', $pictures['Unknown Map']['from']);
     }
 
     public function test_two_rows_naming_the_same_map_cost_one_lookup_not_two(): void
     {
-        Http::fake(['https://sb.test/rest/v1/asset*' => Http::response([$this->comet()], 200)]);
+        $this->galleryMapPicture('Comet Catcher');
+        DB::enableQueryLog();
 
-        $pictures = Cards::mapPictures(Supabase::anon(), [
+        $pictures = Cards::mapPictures(Data::anon(), [
             ['kind' => 'scenario', 'map_name' => 'Comet Catcher'],
             ['kind' => 'preset', 'map_name' => 'Comet Catcher'],
         ]);
 
         $this->assertCount(1, $pictures);
         // One for approved pictures and one for those in the queue.
-        $this->assertCount(2, $this->urls('/rest/v1/asset'));
+        $this->assertCount(2, $this->queriesOn('asset'));
     }
 
     // unit pictures on project and module cards (#769)
 
-    private function buildpic(string $unit): array
+    /** A mod project that changes the named units. @param list<string> $units */
+    private function project(string $id, array $units, string $kind = 'mod-project'): void
     {
-        return [
-            'game' => 'ba', 'unit_name' => $unit, 'map_name' => null, 'variant' => 'buildpic',
-            'tier' => 'static', 'path' => 'units/'.$unit.'.webp', 'width' => 256, 'height' => 256, 'moderation' => 'approved',
-        ];
-    }
-
-    /** Answers item reads with the rows, and asset reads with the buildpics of the named units the request asked for. */
-    private function fakeUnits(array $rows, array $pictured): void
-    {
-        Http::fake(function (Request $request) use ($rows, $pictured) {
-            if (str_contains($request->url(), '/rest/v1/asset')) {
-                $asked = urldecode($request->url());
-                $held = array_filter($pictured, fn (string $unit) => str_contains($asked, 'unit_name.eq."'.$unit.'"'));
-
-                return Http::response(array_map($this->buildpic(...), array_values($held)), 200);
-            }
-
-            return Http::response($rows, 200);
-        });
+        $this->galleryItem(['id' => $this->id($id), 'kind' => $kind, 'game_key' => 'ba', 'container' => ['payload' => ['edits' => [
+            'overrides' => array_fill_keys($units, ['x' => 1]),
+        ]]]]);
     }
 
     public function test_a_project_card_gets_pictures_of_up_to_four_units_it_changes_in_one_lookup_for_the_page(): void
     {
-        $this->fakeUnits([
-            ['id' => 'a', 'edits' => ['overrides' => ['armsolar' => ['x' => 1], 'armmex' => ['x' => 1], 'armllt' => ['x' => 1], 'armck' => ['x' => 1], 'armpw' => ['x' => 1], 'armham' => ['x' => 1]]]],
-            ['id' => 'b', 'edits' => ['disabled' => ['armmex']]],
-        ], ['armsolar', 'armmex', 'armllt', 'armck', 'armpw', 'armham']);
+        $this->project('a', ['armsolar', 'armmex', 'armllt', 'armck', 'armpw', 'armham']);
+        $this->galleryItem(['id' => $this->id('b'), 'kind' => 'mod-project', 'game_key' => 'ba', 'container' => ['payload' => ['edits' => ['disabled' => ['armmex']]]]]);
+        foreach (['armsolar', 'armmex', 'armllt', 'armck', 'armpw', 'armham'] as $unit) {
+            $this->galleryBuildpic('ba', $unit);
+        }
+        DB::enableQueryLog();
 
-        $units = Cards::unitPictures(Supabase::anon(), [
-            ['id' => 'a', 'kind' => 'mod-project', 'game_key' => 'ba'],
-            ['id' => 'b', 'kind' => 'mod-project', 'game_key' => 'ba'],
-            ['id' => 'c', 'kind' => 'preset', 'game_key' => 'ba'],
+        $units = Cards::unitPictures(Data::anon(), [
+            ['id' => $this->id('a'), 'kind' => 'mod-project', 'game_key' => 'ba'],
+            ['id' => $this->id('b'), 'kind' => 'mod-project', 'game_key' => 'ba'],
+            ['id' => $this->id('c'), 'kind' => 'preset', 'game_key' => 'ba'],
         ]);
 
-        $this->assertCount(4, $units['a']);
-        $this->assertSame('static', $units['a'][0]['from']);
-        $this->assertCount(1, $units['b']);
-        $this->assertArrayNotHasKey('c', $units);
-        $this->assertCount(1, $this->urls('/rest/v1/item'));
+        $this->assertCount(4, $units[$this->id('a')]);
+        $this->assertSame('static', $units[$this->id('a')][0]['from']);
+        $this->assertCount(1, $units[$this->id('b')]);
+        $this->assertStringContainsString('armmex', $units[$this->id('b')][0]['url']);
+        $this->assertArrayNotHasKey($this->id('c'), $units);
+        $this->assertCount(1, $this->queriesOn('item'));
         // One for approved pictures and one for those in the queue, however many cards.
-        $this->assertCount(2, $this->urls('/rest/v1/asset'));
-        // Every unit of both projects is in that one lookup.
-        $asked = $this->urls('/rest/v1/asset')[0];
-        foreach (['armsolar', 'armmex', 'armllt', 'armck', 'armpw', 'armham'] as $unit) {
-            $this->assertStringContainsString('unit_name.eq."'.$unit.'"', $asked);
-        }
+        $this->assertCount(2, $this->queriesOn('asset'));
     }
 
     public function test_a_project_whose_only_pictured_unit_comes_late_in_a_long_list_still_gets_it(): void
     {
-        $overrides = [];
+        $names = [];
         for ($i = 0; $i < 30; $i++) {
-            $overrides['unit'.str_pad((string) $i, 2, '0', STR_PAD_LEFT)] = ['x' => 1];
+            $names[] = 'unit'.str_pad((string) $i, 2, '0', STR_PAD_LEFT);
         }
-        $this->fakeUnits([['id' => 'a', 'edits' => ['overrides' => $overrides]]], ['unit29']);
+        $this->project('a', $names);
+        $this->galleryBuildpic('ba', 'unit29');
 
-        $units = Cards::unitPictures(Supabase::anon(), [['id' => 'a', 'kind' => 'mod-project', 'game_key' => 'ba']]);
+        $units = Cards::unitPictures(Data::anon(), [['id' => $this->id('a'), 'kind' => 'mod-project', 'game_key' => 'ba']]);
 
-        $this->assertCount(1, $units['a']);
-        $this->assertStringContainsString('unit_name.eq."unit29"', urldecode(implode('', $this->urls('/rest/v1/asset'))));
+        $this->assertCount(1, $units[$this->id('a')]);
+        $this->assertStringContainsString('unit29', $units[$this->id('a')][0]['url']);
     }
 
     public function test_a_module_card_gets_pictures_of_the_units_its_pieces_were_taken_from(): void
     {
-        $this->fakeUnits([[
-            'id' => 'm', 'pieces' => [
-                ['id' => 'root', 'name' => 'base'],
-                ['id' => 'p1', 'lifted' => ['unit' => 'armpw']],
-                ['id' => 'p2', 'lifted' => ['unit' => 'ARMPW']],
-                ['id' => 'p3', 'lifted' => ['unit' => 'armham']],
-            ],
-        ]], ['armpw', 'armham']);
+        $this->galleryItem(['id' => $this->id('m'), 'kind' => 'module', 'game_key' => 'ba', 'container' => ['payload' => ['pieces' => [
+            ['id' => 'root', 'name' => 'base'],
+            ['id' => 'p1', 'lifted' => ['unit' => 'armpw']],
+            ['id' => 'p2', 'lifted' => ['unit' => 'ARMPW']],
+            ['id' => 'p3', 'lifted' => ['unit' => 'armham']],
+        ]]]]);
+        $this->galleryBuildpic('ba', 'armpw');
+        $this->galleryBuildpic('ba', 'armham');
 
-        $units = Cards::unitPictures(Supabase::anon(), [['id' => 'm', 'kind' => 'module', 'game_key' => 'ba']]);
+        $units = Cards::unitPictures(Data::anon(), [['id' => $this->id('m'), 'kind' => 'module', 'game_key' => 'ba']]);
 
-        $this->assertCount(2, $units['m']);
-        $this->assertStringContainsString('armpw', $units['m'][0]['url']);
-        $this->assertStringContainsString('armham', $units['m'][1]['url']);
+        $this->assertCount(2, $units[$this->id('m')]);
+        $this->assertStringContainsString('armpw', $units[$this->id('m')][0]['url']);
+        $this->assertStringContainsString('armham', $units[$this->id('m')][1]['url']);
     }
 
     public function test_a_card_whose_units_have_no_pictures_has_no_entry_and_keeps_its_plate(): void
     {
-        $this->fakeUnits([['id' => 'a', 'edits' => ['disabled' => ['armmex']]]], []);
+        $this->galleryItem(['id' => $this->id('a'), 'kind' => 'mod-project', 'game_key' => 'ba', 'container' => ['payload' => ['edits' => ['disabled' => ['armmex']]]]]);
 
-        $units = Cards::unitPictures(Supabase::anon(), [['id' => 'a', 'kind' => 'mod-project', 'game_key' => 'ba']]);
+        $units = Cards::unitPictures(Data::anon(), [['id' => $this->id('a'), 'kind' => 'mod-project', 'game_key' => 'ba']]);
 
         $this->assertSame([], $units);
-        $this->assertSame('plate', Cards::artChoice(['kind' => 'mod-project', 'map_name' => null], null, null, $units['a'] ?? null));
+        $this->assertSame('plate', Cards::artChoice(['kind' => 'mod-project', 'map_name' => null], null, null, $units[$this->id('a')] ?? null));
     }
 
     public function test_a_card_with_no_game_looks_nothing_up(): void
     {
-        Http::fake();
+        DB::enableQueryLog();
 
-        $units = Cards::unitPictures(Supabase::anon(), [['id' => 'a', 'kind' => 'mod-project', 'game_key' => null]]);
+        $units = Cards::unitPictures(Data::anon(), [['id' => 'a', 'kind' => 'mod-project', 'game_key' => null]]);
 
-        Http::assertNothingSent();
+        $this->assertSame([], DB::getQueryLog());
         $this->assertSame([], $units);
     }
 
@@ -562,9 +513,9 @@ class CardsTest extends TestCase
 
     public function test_a_failed_read_leaves_the_plate(): void
     {
-        Http::fake(['https://sb.test/rest/v1/item*' => Http::response(['message' => 'down'], 500)]);
+        $units = $this->withBrokenDatabase(fn () => Cards::unitPictures(Data::anon(), [['id' => 'a', 'kind' => 'module', 'game_key' => 'ba']]));
 
-        $this->assertSame([], Cards::unitPictures(Supabase::anon(), [['id' => 'a', 'kind' => 'module', 'game_key' => 'ba']]));
+        $this->assertSame([], $units);
     }
 
     // projectCountLine (no Next test, covered here for the PHP helper)

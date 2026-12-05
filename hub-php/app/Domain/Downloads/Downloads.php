@@ -2,9 +2,9 @@
 
 namespace App\Domain\Downloads;
 
+use App\Data\Data;
+use App\Data\DataException;
 use App\Domain\Moderation\Queue;
-use App\Supabase\Supabase;
-use App\Supabase\SupabaseException;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -140,7 +140,7 @@ final class Downloads
 
     /**
      * The id of the map, visible game or live item a download names, or null
-     * when there is none or Supabase could not say. Read as admin, because a
+     * when there is none or the read failed. Read as admin, because a
      * map behind the licence gate still counts.
      */
     private static function targetId(string $kind, string $target): ?string
@@ -150,12 +150,12 @@ final class Downloads
         }
         try {
             $query = match ($kind) {
-                'map' => Supabase::admin()->from('map')->select('id')->eq('map_name', $target),
-                'game' => Supabase::admin()->from('game')->select('id')->eq('shortname', $target)->is('hidden_at', null),
-                'item' => Supabase::admin()->from('item')->select('id')->eq('id', $target)->is('deleted_at', null),
+                'map' => Data::admin()->from('map')->select('id')->eq('map_name', $target),
+                'game' => Data::admin()->from('game')->select('id')->eq('shortname', $target)->is('hidden_at', null),
+                'item' => Data::admin()->from('item')->select('id')->eq('id', $target)->is('deleted_at', null),
             };
             $rows = $query->limit(1)->get();
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return null;
         }
 

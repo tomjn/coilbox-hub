@@ -40,12 +40,9 @@ The hub lives at `/srv/www/hub.coilbox.org`. GitHub Actions builds each release,
    SESSION_DRIVER=database
    SESSION_LIFETIME=43200
    SESSION_SECURE_COOKIE=true
-   SUPABASE_URL=https://twptlkjgdvjhpywdoajf.supabase.co
-   SUPABASE_PUBLISHABLE_KEY=
-   SUPABASE_SERVICE_ROLE_KEY=
    ```
 
-   The two Supabase keys are in the Supabase dashboard under Project Settings, API keys. Keep the file readable only by the deploy user and PHP.
+   Keep the file readable only by the deploy user and PHP.
 
 5. Create the hub's MariaDB database and user. MariaDB 11.8 already runs on the droplet, listening on `127.0.0.1` only. This makes a random password and writes it straight into `shared/.env`, so it never appears on screen:
 
@@ -107,6 +104,8 @@ ln -sfn /srv/www/hub.coilbox.org/releases/<older commit> /srv/www/hub.coilbox.or
 sudo systemctl reload php8.4-fpm
 php /srv/www/hub.coilbox.org/current/artisan queue:restart
 ```
+
+Never roll back to a release older than #597. The game catalogue moved to MariaDB then, and Supabase's copies of it are gone.
 
 Rolling back past the release that kept decided mirror requests (#761) makes `/moderation/mirrors` list approved and rejected requests as waiting, and its Approve button would add a rejected mirror. The older release does not know the `state` column. Before rolling back, run `DELETE FROM mirror_request WHERE state <> 'waiting'` in MariaDB, which drops the kept history.
 
@@ -260,17 +259,11 @@ Each map page's team sizes and faction win rates come from `replay_map_share`. R
 1. `sudo -u www-data php artisan replays:map-totals --dry-run` lists the replays it would count.
 2. `sudo -u www-data php artisan replays:map-totals` counts them.
 
-## Game catalogue in MariaDB
-
-Games, releases, sides and units have lived in MariaDB since 19 November 2026 (#597). Supabase's copies were dropped in #613, so there is no going back, and a release older than #597 cannot run.
-
-No config cache or PHP-FPM reload is needed. The switch is a row in the `data_move` table.
-
 ## Staged pictures return 404
 
 Staged pictures live in `shared/storage/app/staged-pictures`. PHP-FPM runs as `www-data`, so that folder must be group `www-data` and mode `2775`. Check it with `ls -ld /srv/www/hub.coilbox.org/shared/storage/app/staged-pictures`.
 
-A folder showing `drwx--S---` is closed to `www-data`. It happens when the deploy user's artisan command creates the folder first, for example a copy run. Fix it with `sudo chgrp www-data` and `sudo chmod 2775` on the folder. New installs create it with mode `0775` already.
+A folder showing `drwx--S---` is closed to `www-data`. It happens when the deploy user's artisan command creates the folder first. Fix it with `sudo chgrp www-data` and `sudo chmod 2775` on the folder. New installs create it with mode `0775` already.
 
 ## Mirror signing key
 

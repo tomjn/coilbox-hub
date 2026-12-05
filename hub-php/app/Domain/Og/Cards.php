@@ -2,6 +2,7 @@
 
 namespace App\Domain\Og;
 
+use App\Data\Data;
 use App\Domain\Assets\Bucket;
 use App\Domain\Assets\StagedGameArt;
 use App\Domain\Gallery\ItemPage;
@@ -12,7 +13,6 @@ use App\Domain\Games\Labels as GameLabels;
 use App\Domain\Maps\Labels as MapLabels;
 use App\Domain\Maps\MapPage;
 use App\Domain\Widgets\Widgets;
-use App\Supabase\Supabase;
 use App\Support\HubCache;
 use App\Support\Site;
 use Illuminate\Support\Facades\Http;
@@ -105,7 +105,7 @@ final class Cards
         try {
             $staged = Bucket::tierUrl('');
             if ($picture['from'] === 'bucket' && str_starts_with($url, $staged)) {
-                $art = Bucket::fetchApprovedStagedPicture(Supabase::anon(), Supabase::admin(), substr($url, strlen($staged)));
+                $art = Bucket::fetchApprovedStagedPicture(Data::anon(), Data::admin(), substr($url, strlen($staged)));
                 if (isset($art['bytes'])) {
                     return $art['bytes'];
                 }
@@ -181,7 +181,7 @@ final class Cards
     {
         try {
             if (($page['logo_staged_tier'] ?? null) === 'bucket' && ($page['logo_hash'] ?? null)) {
-                $art = StagedGameArt::fetch(Supabase::anon(), Supabase::admin(), $page['shortname'], 'logo', $page['logo_hash']);
+                $art = StagedGameArt::fetch(Data::anon(), Data::admin(), $page['shortname'], 'logo', $page['logo_hash']);
 
                 return isset($art['bytes']) && in_array($art['mime'], self::LOGO_TYPES, true) ? $art['bytes'] : null;
             }

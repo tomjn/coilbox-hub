@@ -1,18 +1,14 @@
 #!/usr/bin/env bash
-# Starts and stops the hub's MariaDB, the PHP hub's dev server and the local Supabase stack.
-# `up` with no argument starts MariaDB and the dev server. A local hub keeps
-# everything in MariaDB (#723), so Supabase starts only with `up supabase`.
+# Starts and stops the hub's MariaDB and the PHP hub's dev server.
+# `up` with no argument starts both.
 # `down` only stops what `up` started, so it is safe to run when unsure.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 STATE="$ROOT/.local-services"
-PROJECT_ID="coilbox-hub" # project_id in supabase/config.toml
 # The PHP hub, started with `php artisan serve` in hub-php. A worktree sets
 # HUB_PORT so its own dev server can run beside the main checkout's.
 PORT="${HUB_PORT:-8100}"
-# The hub uses the database, auth, the REST API and storage. It uses none of these.
-EXCLUDE="realtime,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor"
 # The same MariaDB version as the droplet. Port 3307, because a MariaDB
 # installed on the Mac itself usually holds 3306. The data volume outlives the
 # container, so `down` keeps the data.
@@ -21,13 +17,9 @@ MARIADB_IMAGE="mariadb:11.8"
 MARIADB_PORT=3307
 
 usage() {
-  echo "Usage: scripts/local-services.sh up|down [supabase|mariadb|dev]" >&2
+  echo "Usage: scripts/local-services.sh up|down [mariadb|dev]" >&2
   echo "       scripts/local-services.sh status" >&2
   exit 2
-}
-
-supabase_containers() {
-  docker ps -q "$@" --filter "label=com.supabase.cli.project=$PROJECT_ID" 2>/dev/null || true
 }
 
 # True when the process runs in this checkout, at its root or in a folder under it.
@@ -52,19 +44,6 @@ descendants() {
     descendants "$child"
     echo "$child"
   done
-}
-
-up_supabase() {
-  if [ -n "$(supabase_containers)" ]; then
-    echo "Supabase is already running, leaving it as it is"
-    return
-  fi
-  # Containers stopped with `docker stop` still exist, and the CLI will not start over them.
-  if [ -n "$(supabase_containers -a)" ]; then
-    supabase stop --project-id "$PROJECT_ID"
-  fi
-  (cd "$ROOT" && supabase start -x "$EXCLUDE")
-  touch "$STATE/supabase.started"
 }
 
 up_dev() {
@@ -154,21 +133,8 @@ down_mariadb() {
   echo "MariaDB stopped"
 }
 
-down_supabase() {
-  [ -f "$STATE/supabase.started" ] || return 0
-  supabase stop --project-id "$PROJECT_ID"
-  rm "$STATE/supabase.started"
-}
-
 status() {
   local owner pids
-  if [ -n "$(supabase_containers)" ]; then
-    owner="started outside this script, so down will leave it"
-    [ -f "$STATE/supabase.started" ] && owner="started by this script"
-    echo "Supabase: running ($owner)"
-  else
-    echo "Supabase: stopped"
-  fi
   if mariadb_running; then
     owner="started outside this script, so down will leave it"
     [ -f "$STATE/mariadb.started" ] && owner="started by this script"
@@ -189,20 +155,18 @@ status() {
 [ $# -ge 1 ] || usage
 command="$1"
 target="${2:-all}"
-case "$target" in all | supabase | mariadb | dev) ;; *) usage ;; esac
+case "$target" in all | mariadb | dev) ;; *) usage ;; esac
 wants() { [ "$target" = all ] || [ "$target" = "$1" ]; }
 
 mkdir -p "$STATE"
 case "$command" in
   up)
-    if [ "$target" = supabase ]; then up_supabase; fi
     if wants mariadb; then up_mariadb; fi
     if wants dev; then up_dev; fi
     ;;
   down)
     if wants dev; then down_dev; fi
     if wants mariadb; then down_mariadb; fi
-    if wants supabase; then down_supabase; fi
     ;;
   status) status ;;
   *) usage ;;

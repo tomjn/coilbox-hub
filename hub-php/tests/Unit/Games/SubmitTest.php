@@ -2,17 +2,19 @@
 
 namespace Tests\Unit\Games;
 
+use App\Data\Data;
 use App\Domain\Games\Js;
 use App\Domain\Games\Submit;
-use App\Supabase\Supabase;
-use Illuminate\Http\Client\Request;
-use Illuminate\Support\Facades\Http;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use stdClass;
 use Tests\TestCase;
 
 /** `lib/games/submit.test.ts`, plus digests pinned to what the Next app computes. */
 class SubmitTest extends TestCase
 {
+    use RefreshDatabase;
+
     private const USER = '11111111-1111-1111-1111-111111111111';
 
     private function unit(string $name, array $overrides = []): array
@@ -93,53 +95,49 @@ class SubmitTest extends TestCase
         );
     }
 
-    public function test_one_request_carries_the_whole_batch_and_answers_in_request_order(): void
+    /** @param list<array<string, mixed>> $units */
+    private function submission(array $units, array $over = []): array
     {
-        config(['hub.supabase.url' => 'https://sb.test', 'hub.supabase.publishable_key' => 'pk']);
-        Http::fake(['https://sb.test/rest/v1/rpc/submit_game_facts' => Http::response([
-            ['kind' => 'unit', 'name' => 'armmex', 'outcome' => 'refused', 'said' => 'nope'],
-            ['kind' => 'unit', 'name' => 'armcom', 'outcome' => 'unchanged', 'said' => null],
-            ['kind' => 'faction', 'name' => 'armada', 'outcome' => 'accepted', 'said' => null],
-        ])]);
-
-        $built = Submit::buildGameSubmission([
+        return Submit::buildGameSubmission($over + [
             'shortname' => 'BA',
             'release' => '1.9.0',
             'complete' => true,
             'start_units' => ['armcom'],
             'factions' => [['key' => 'armada', 'name' => 'Armada']],
-            'units' => [$this->unit('armcom'), $this->unit('armmex')],
+            'units' => $units,
             'display_name' => 'Balanced Annihilation',
             'description' => null,
             'base_game' => 'BAR',
             'links' => null,
         ]);
-        $written = Submit::submitGameFacts(Supabase::anon(), $built, self::USER);
+    }
+
+    public function test_one_request_carries_the_whole_batch_and_answers_in_request_order(): void
+    {
+        $first = Submit::submitGameFacts(Data::admin(), $this->submission([$this->unit('armcom')]), self::USER);
+        $this->assertSame(['faction:accepted', 'unit:accepted'], array_map(fn ($r) => $r['kind'].':'.$r['outcome'], $first['results']));
+
+        // armcom is as held. armmex is refused for a name no column takes, and costs only itself.
+        $built = $this->submission([$this->unit('armcom'), $this->unit('armmex', ['full_name' => str_repeat('x', 300)])]);
+        $written = Submit::submitGameFacts(Data::admin(), $built, self::USER);
 
         $this->assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $built['units'][0]['facts_digest']);
         $this->assertTrue($written['ok']);
         $this->assertSame(['faction:accepted', 'unit:unchanged', 'unit:refused'], array_map(fn ($r) => $r['kind'].':'.$r['outcome'], $written['results']));
-        $this->assertSame('nope', $written['results'][2]['said']);
+        $this->assertNotSame('', $written['results'][2]['said']);
         $this->assertArrayNotHasKey('said', $written['results'][0]);
 
-        Http::assertSent(function (Request $request) {
-            $body = json_decode($request->body(), true);
-
-            return $body['p_submitted_by'] === self::USER
-                && $body['p_submission']['units'][0]['unit']['name'] === 'armcom'
-                && str_contains($request->body(), '"stats":{}');
-        });
+        $this->assertSame(['armcom'], DB::table('game_unit')->pluck('unit_name')->all());
+        $this->assertSame('{}', DB::table('game_unit')->where('unit_name', 'armcom')->value('stats'));
+        $this->assertSame(self::USER, DB::table('game')->where('shortname', 'BA')->value('submitted_by'));
+        $this->assertSame('BAR', DB::table('game')->where('shortname', 'BA')->value('base_game'));
     }
 
     public function test_a_database_failure_is_one_refusal_for_the_request(): void
     {
-        config(['hub.supabase.url' => 'https://sb.test', 'hub.supabase.publishable_key' => 'pk']);
-        Http::fake(['https://sb.test/*' => Http::response(['code' => 'XX000', 'message' => 'boom'], 500)]);
+        $submission = $this->submission([], ['complete' => false, 'start_units' => null, 'factions' => null, 'display_name' => null, 'base_game' => null]);
 
-        $written = Submit::submitGameFacts(Supabase::anon(), Submit::buildGameSubmission([
-            'shortname' => 'BA', 'release' => '1.9.0', 'complete' => false, 'start_units' => null, 'factions' => null,
-            'units' => [], 'display_name' => null, 'description' => null, 'base_game' => null, 'links' => null,
-        ]), self::USER);
+        $written = $this->withBrokenDatabase(fn () => Submit::submitGameFacts(Data::admin(), $submission, self::USER));
 
         $this->assertFalse($written['ok']);
     }

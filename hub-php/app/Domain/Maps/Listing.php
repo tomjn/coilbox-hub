@@ -2,14 +2,14 @@
 
 namespace App\Domain\Maps;
 
+use App\Data\Client;
+use App\Data\Data;
+use App\Data\DataException;
+use App\Data\Query;
 use App\Domain\Assets\AssetResolver;
 use App\Domain\Downloads\Downloads;
 use App\Domain\Gallery\GalleryQuery;
 use App\Domain\Replays\MapTotals;
-use App\Supabase\Client;
-use App\Supabase\Query;
-use App\Supabase\Supabase;
-use App\Supabase\SupabaseException;
 use App\Support\HubCache;
 use Illuminate\Database\QueryException;
 
@@ -69,7 +69,7 @@ final class Listing
     /** The sorts by matches in shared replays and the days each counts, as the popular sorts do. */
     private const PLAYED_DAYS = ['played-month' => 30, 'played-6-months' => 182];
 
-    /** The most rows PostgREST returns for one request, `max_rows` in `supabase/config.toml`. */
+    /** The most rows one request returns, the row cap PostgREST had on Supabase. */
     private const MAX_ROWS = 1000;
 
     public static function isSize(?string $value): bool
@@ -123,7 +123,7 @@ final class Listing
      * recorded. A credit that folds to nothing gives an empty key, which
      * matches no maps. An unreadable merge leaves the folded key.
      */
-    public static function resolveAuthorKey(Client $supabase, ?string $author): ?string
+    public static function resolveAuthorKey(Client $client, ?string $author): ?string
     {
         if ($author === null) {
             return null;
@@ -133,8 +133,8 @@ final class Listing
             return $key;
         }
         try {
-            $alias = $supabase->from('author_alias')->select('to_key')->eq('from_key', $key)->maybeSingle();
-        } catch (SupabaseException) {
+            $alias = $client->from('author_alias')->select('to_key')->eq('from_key', $key)->maybeSingle();
+        } catch (DataException) {
             $alias = null;
         }
 
@@ -327,27 +327,27 @@ final class Listing
             $lifetime = $counted ? HubCache::DOWNLOAD_COUNTS : HubCache::WEEKS;
 
             return HubCache::remember(self::cacheKey('page:'.json_encode($filters)), [HubCache::MAPS, HubCache::ASSETS], $lifetime, function () use ($filters, $counted) {
-                $supabase = Supabase::anon();
-                $authorKey = self::resolveAuthorKey($supabase, $filters['author']);
+                $client = Data::anon();
+                $authorKey = self::resolveAuthorKey($client, $filters['author']);
 
                 try {
-                    $rule = Lookup::listingRule(Supabase::admin());
-                } catch (SupabaseException) {
+                    $rule = Lookup::listingRule(Data::admin());
+                } catch (DataException) {
                     $rule = null;
                 }
                 if ($rule === null) {
-                    throw new SupabaseException('The licence gate could not be read.');
+                    throw new DataException('The licence gate could not be read.');
                 }
 
                 if ($counted) {
-                    $page = self::countedPage($supabase, $filters, $authorKey, $rule);
+                    $page = self::countedPage($client, $filters, $authorKey, $rule);
 
-                    return ['maps' => $page['maps'], 'count' => $page['count'], 'error' => null, 'pictures' => self::pictures($supabase, $page['maps'])];
+                    return ['maps' => $page['maps'], 'count' => $page['count'], 'error' => null, 'pictures' => self::pictures($client, $page['maps'])];
                 }
 
                 $listing = fn () => self::applyOrder(
                     Lookup::applyListingRule(
-                        self::applyFilters($supabase->from('map_browse')->select(self::SUMMARY_COLUMNS, 'exact'), $filters, $authorKey),
+                        self::applyFilters($client->from('map_browse')->select(self::SUMMARY_COLUMNS, 'exact'), $filters, $authorKey),
                         $rule,
                     ),
                     $filters['sort'],
@@ -358,12 +358,12 @@ final class Listing
                     fn () => $listing()->range(0, 0)->getWithCount(),
                 );
                 if ($page['error'] !== null) {
-                    throw new SupabaseException($page['error']);
+                    throw new DataException($page['error']);
                 }
 
-                return ['maps' => $page['data'], 'count' => $page['count'], 'error' => null, 'pictures' => self::pictures($supabase, $page['data'])];
+                return ['maps' => $page['data'], 'count' => $page['count'], 'error' => null, 'pictures' => self::pictures($client, $page['data'])];
             });
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             return ['maps' => [], 'count' => 0, 'error' => $e->getMessage(), 'pictures' => []];
         }
     }
@@ -379,14 +379,14 @@ final class Listing
      * @param  array<string, mixed>  $rule
      * @return array{maps: list<array<string, mixed>>, count: int}
      *
-     * @throws SupabaseException when either database cannot be read
+     * @throws DataException when either database cannot be read
      */
-    private static function countedPage(Client $supabase, array $filters, ?string $authorKey, array $rule): array
+    private static function countedPage(Client $client, array $filters, ?string $authorKey, array $rule): array
     {
         $sort = $filters['sort'];
         $found = [];
         do {
-            $query = Lookup::applyListingRule(self::applyFilters($supabase->from('map_browse')->select('id,map_name', 'exact'), $filters, $authorKey), $rule);
+            $query = Lookup::applyListingRule(self::applyFilters($client->from('map_browse')->select('id,map_name', 'exact'), $filters, $authorKey), $rule);
             $chunk = (isset(self::SORT_COLUMNS[$sort]) ? self::applyOrder($query, $sort) : $query->order('map_name', true))
                 ->range(count($found), count($found) + self::MAX_ROWS - 1)
                 ->getWithCount();
@@ -413,7 +413,7 @@ final class Listing
         $pageIds = array_column(array_slice($found, ($filters['page'] - 1) * self::PAGE_SIZE, self::PAGE_SIZE), 'id');
         $byId = [];
         if ($pageIds !== []) {
-            foreach ($supabase->from('map_browse')->select(self::SUMMARY_COLUMNS)->in('id', $pageIds)->get() as $map) {
+            foreach ($client->from('map_browse')->select(self::SUMMARY_COLUMNS)->in('id', $pageIds)->get() as $map) {
                 $byId[$map['id']] = $map;
             }
         }
@@ -433,7 +433,7 @@ final class Listing
      * @param  callable(): array<string, mixed>  $read
      * @return array<string, mixed>
      *
-     * @throws SupabaseException
+     * @throws DataException
      */
     private static function counts(string $what, callable $read): array
     {
@@ -442,7 +442,7 @@ final class Listing
         } catch (QueryException $e) {
             report($e);
 
-            throw new SupabaseException('The '.$what.' counts could not be read.');
+            throw new DataException('The '.$what.' counts could not be read.');
         }
     }
 
@@ -460,18 +460,18 @@ final class Listing
         try {
             // A failed read throws out of the loader, so the empty answer below is never cached.
             return HubCache::remember(self::cacheKey('section:'.$which), [HubCache::MAPS, HubCache::ASSETS], HubCache::WEEKS, function () use ($which) {
-                $supabase = Supabase::anon();
-                $rule = Lookup::listingRule(Supabase::admin());
+                $client = Data::anon();
+                $rule = Lookup::listingRule(Data::admin());
                 if ($rule === null) {
-                    throw new SupabaseException('The licence gate could not be read.');
+                    throw new DataException('The licence gate could not be read.');
                 }
                 $column = $which === 'featured' ? 'featured_at' : 'uploaded_at';
-                $query = $supabase->from('map_browse')->select(self::SUMMARY_COLUMNS)->not($column, 'is', 'null');
+                $query = $client->from('map_browse')->select(self::SUMMARY_COLUMNS)->not($column, 'is', 'null');
                 $maps = Lookup::applyListingRule($query, $rule)->order($column, false)->order('map_name', true)->limit(self::SECTION_SIZE)->get();
 
-                return ['maps' => $maps, 'pictures' => self::pictures($supabase, $maps)];
+                return ['maps' => $maps, 'pictures' => self::pictures($client, $maps)];
             });
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return ['maps' => [], 'pictures' => []];
         }
     }
@@ -483,10 +483,10 @@ final class Listing
      * @param  list<array<string, mixed>>  $maps
      * @return array<string, array<string, mixed>>
      */
-    public static function pictures(Client $supabase, array $maps): array
+    public static function pictures(Client $client, array $maps): array
     {
         $identities = array_map(fn (array $map) => AssetResolver::map($map['map_name']), $maps);
-        $held = AssetResolver::fetchHeldAssets($supabase, $identities);
+        $held = AssetResolver::fetchHeldAssets($client, $identities);
         $pictures = [];
         foreach ($maps as $index => $map) {
             $pictures[$map['map_name']] = AssetResolver::resolveAsset($identities[$index], $held, Labels::footprint($map['width_elmos'], $map['height_elmos']));

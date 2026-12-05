@@ -2,30 +2,34 @@
 
 namespace Tests\Unit\Assets;
 
+use App\Data\Data;
 use App\Domain\Assets\AssetResolver;
 use App\Domain\Assets\Cdn;
 use App\Domain\Assets\Have;
-use App\Supabase\Supabase;
 use App\Support\Site;
-use Illuminate\Http\Client\Request;
-use Illuminate\Support\Facades\Http;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /** Ported from `lib/assets/resolve.test.ts`. */
 class AssetResolverTest extends TestCase
 {
-    /** @var list<array<string, string>> the query parameters of each request made */
+    use RefreshDatabase;
+
+    /** @var list<string> every query run since the last reset */
     private array $queries = [];
 
     protected function setUp(): void
     {
         parent::setUp();
         config([
-            'hub.supabase.url' => 'https://sb.test',
-            'hub.supabase.publishable_key' => 'sb_publishable_test',
             'hub.asset_cdn_base' => null,
             'app.url' => 'https://hub.test',
         ]);
+        DB::listen(function ($query) {
+            $this->queries[] = $query->sql;
+        });
     }
 
     private function buildpic(): array
@@ -61,24 +65,20 @@ class AssetResolverTest extends TestCase
         ], ...$over];
     }
 
-    /**
-     * Fakes PostgREST, honouring `moderation=eq.` for real so a pending row
-     * tests the query. The identity filter is recorded, not applied.
-     */
-    private function fake(array $rows, bool $failing = false): void
+    /** Writes the rows to the `asset` table, then forgets the queries that took. @param list<array<string, mixed>> $rows */
+    private function seedRows(array $rows): void
     {
-        Http::fake(function (Request $request) use ($rows, $failing) {
-            parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
-            $this->queries[] = $query;
-            if ($failing) {
-                return Http::response(['message' => 'down'], 500);
-            }
-            $kept = array_values(array_filter($rows, function ($row) use ($query) {
-                return ! isset($query['moderation']) || 'eq.'.$row['moderation'] === $query['moderation'];
-            }));
-
-            return Http::response($kept);
-        });
+        foreach (array_chunk($rows, 50) as $chunk) {
+            DB::table('asset')->insert(array_map(fn (array $row) => [...[
+                'id' => (string) Str::uuid(), 'source_hash' => 'raw', 'hash' => 'h', 'encode_profile' => 'webp-lossless-256',
+                'origin' => 'extracted', 'mime' => 'image/webp', 'bytes' => 100, 'map_width' => null, 'map_height' => null,
+                'source_archive' => 'a.sdz', 'seen_at' => '2026-09-01 10:00:00.000000', 'promoted_at' => null, 'uploaded_by' => null,
+                'approval_source' => $row['moderation'] === 'approved' ? 'seed' : null,
+                'created_at' => '2026-09-01 10:00:00.000000', 'updated_at' => '2026-09-01 10:00:00.000000',
+                'rejection_kind' => null, 'blob_path' => null, 'blob_path_tier' => null, 'faction_key' => null,
+            ], ...$row], $chunk));
+        }
+        $this->queries = [];
     }
 
     private function held(array ...$pairs): array
@@ -230,19 +230,11 @@ class AssetResolverTest extends TestCase
 
     public function test_the_query_asks_for_approved_rows_and_keys_the_answer_by_identity(): void
     {
-        $this->fake([$this->unitRow(), $this->mapRow()]);
-        $held = AssetResolver::fetchHeldAssets(Supabase::anon(), [$this->buildpic(), $this->minimap()]);
+        $this->seedRows([$this->unitRow(), $this->mapRow(), $this->unitRow(['unit_name' => 'armwin', 'path' => 'units/bar/buildpic/other.webp'])]);
+        $held = AssetResolver::fetchHeldAssets(Data::anon(), [$this->buildpic(), $this->minimap()]);
 
-        // The second asks, with the secret key, which of them are in the queue.
-        $this->assertCount(2, $this->queries);
-        $this->assertSame('eq.approved', $this->queries[0]['moderation']);
-        $this->assertSame('eq.pending', $this->queries[1]['moderation']);
-        $this->assertSame('game,unit_name,map_name,variant', str_replace(' ', '', $this->queries[1]['select']));
-        $this->assertStringStartsWith('(and(game.eq."bar",unit_name.eq."armsolar",variant.eq."buildpic"),', $this->queries[0]['or']);
-        $this->assertEquals(
-            ['bytes_missing_at', 'game', 'height', 'map_name', 'moderation', 'path', 'tier', 'unit_name', 'variant', 'width', 'world_height_max', 'world_height_min'],
-            collect(explode(',', $this->queries[0]['select']))->sort()->values()->all(),
-        );
+        // Only the pictures asked for come back.
+        $this->assertCount(2, $held);
         $this->assertSame([
             'tier' => 'static', 'path' => 'units/bar/buildpic/abc.webp', 'width' => 256, 'height' => 256,
             'moderation' => 'approved', 'world_height_min' => null, 'world_height_max' => null,
@@ -250,15 +242,21 @@ class AssetResolverTest extends TestCase
         $this->assertSame('bucket', $held[Have::identityKey($this->minimap())]['tier']);
     }
 
+    public function test_a_queued_picture_of_another_identity_is_not_reported(): void
+    {
+        $this->seedRows([$this->unitRow(['unit_name' => 'armwin', 'moderation' => 'pending'])]);
+        $this->assertSame([], AssetResolver::fetchHeldAssets(Data::anon(), [$this->buildpic()]));
+    }
+
     public function test_a_row_whose_bytes_are_lost_is_never_served(): void
     {
-        $lost = '2026-09-14T12:00:00Z';
-        $this->fake([
+        $lost = '2026-09-14 12:00:00.000000';
+        $this->seedRows([
             $this->unitRow(['variant' => 'render:270', 'tier' => 'bucket', 'path' => 'units/bar/render/270/r.webp', 'bytes_missing_at' => $lost]),
             $this->unitRow(),
             $this->mapRow(['bytes_missing_at' => $lost]),
         ]);
-        $held = AssetResolver::fetchHeldAssets(Supabase::anon(), [$this->render(), $this->minimap()]);
+        $held = AssetResolver::fetchHeldAssets(Data::anon(), [$this->render(), $this->minimap()]);
 
         $render = AssetResolver::resolveAsset($this->render(), $held);
         $this->assertSame('static', $render['from']);
@@ -269,11 +267,11 @@ class AssetResolverTest extends TestCase
     public function test_a_height_overlay_carries_its_world_range_and_a_minimap_does_not(): void
     {
         $overlay = AssetResolver::map('Comet Catcher Remake 1.8', 'overlay:height');
-        $this->fake([
+        $this->seedRows([
             $this->mapRow(['variant' => 'overlay:height', 'path' => 'maps/overlay/height/def.webp', 'world_height_min' => -120.5, 'world_height_max' => 890]),
             $this->mapRow(),
         ]);
-        $held = AssetResolver::fetchHeldAssets(Supabase::anon(), [$overlay, $this->minimap()]);
+        $held = AssetResolver::fetchHeldAssets(Data::anon(), [$overlay, $this->minimap()]);
 
         $this->assertSame(-120.5, AssetResolver::servable($held, $overlay)['world_height_min']);
         $this->assertSame(890, AssetResolver::servable($held, $overlay)['world_height_max']);
@@ -282,8 +280,8 @@ class AssetResolverTest extends TestCase
 
     public function test_a_pending_row_comes_back_as_pending_and_nothing_else(): void
     {
-        $this->fake([$this->unitRow(['moderation' => 'pending'])]);
-        $held = AssetResolver::fetchHeldAssets(Supabase::anon(), [$this->buildpic()]);
+        $this->seedRows([$this->unitRow(['moderation' => 'pending'])]);
+        $held = AssetResolver::fetchHeldAssets(Data::anon(), [$this->buildpic()]);
         $this->assertSame([Have::identityKey($this->buildpic()) => ['moderation' => 'pending']], $held);
 
         $resolved = AssetResolver::resolveAsset($this->buildpic(), $held);
@@ -295,43 +293,33 @@ class AssetResolverTest extends TestCase
         $this->assertFalse(AssetResolver::resolveAsset($this->minimap(), $held)['pending']);
     }
 
-    public function test_without_the_secret_key_there_is_no_pending_query(): void
-    {
-        config(['hub.supabase.service_role_key' => null]);
-        $this->fake([$this->unitRow(['moderation' => 'pending'])]);
-        $this->assertSame([], AssetResolver::fetchHeldAssets(Supabase::anon(), [$this->buildpic()]));
-        $this->assertCount(1, $this->queries);
-    }
-
     public function test_a_games_pending_unit_pictures_are_marked(): void
     {
-        $this->fake([$this->unitRow(), $this->unitRow(['variant' => 'render:270', 'moderation' => 'pending'])]);
-        $held = AssetResolver::fetchGameUnitPictures(Supabase::anon(), 'bar');
+        $this->seedRows([$this->unitRow(), $this->unitRow(['variant' => 'render:angled', 'moderation' => 'pending'])]);
+        $held = AssetResolver::fetchGameUnitPictures(Data::anon(), 'bar');
 
         $this->assertSame('approved', $held[Have::identityKey($this->buildpic())]['moderation']);
-        $this->assertSame(['moderation' => 'pending'], $held[Have::identityKey($this->render())]);
+        $this->assertSame(['moderation' => 'pending'], $held[Have::identityKey($this->render('angled'))]);
     }
 
     public function test_asking_for_nothing_costs_no_query(): void
     {
-        $this->fake([]);
-        $this->assertSame([], AssetResolver::fetchHeldAssets(Supabase::anon(), []));
+        $this->assertSame([], AssetResolver::fetchHeldAssets(Data::anon(), []));
         $this->assertSame([], $this->queries);
     }
 
-    public function test_a_big_batch_is_split(): void
+    public function test_a_big_batch_is_all_found(): void
     {
-        $this->fake([]);
         $identities = array_map(fn ($i) => AssetResolver::map('Map '.$i), range(0, 119));
-        AssetResolver::fetchHeldAssets(Supabase::anon(), $identities);
-        // Three chunks, each asked once for approved rows and once for pending ones.
-        $this->assertCount(6, $this->queries);
+        $this->seedRows(array_map(fn ($i) => $this->mapRow(['map_name' => 'Map '.$i, 'path' => 'maps/'.$i.'.webp']), range(0, 119)));
+
+        $this->assertCount(120, AssetResolver::fetchHeldAssets(Data::anon(), $identities));
     }
 
     public function test_a_query_that_errors_draws_placeholders(): void
     {
-        $this->fake([$this->unitRow()], failing: true);
-        $held = AssetResolver::fetchHeldAssets(Supabase::anon(), [$this->buildpic()]);
+        $this->seedRows([$this->unitRow()]);
+        $held = $this->withBrokenDatabase(fn () => AssetResolver::fetchHeldAssets(Data::anon(), [$this->buildpic()]));
         $this->assertSame([], $held);
         $resolved = AssetResolver::resolveAsset($this->buildpic(), $held, ['width' => 4, 'height' => 4]);
         $this->assertSame('placeholder', $resolved['from']);

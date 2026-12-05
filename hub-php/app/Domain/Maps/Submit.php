@@ -2,8 +2,8 @@
 
 namespace App\Domain\Maps;
 
-use App\Supabase\Client;
-use App\Supabase\SupabaseException;
+use App\Data\Client;
+use App\Data\DataException;
 
 /**
  * The database half of a map submission, `lib/maps/submit.ts`. The decision and
@@ -34,14 +34,14 @@ final class Submit
      * @param  list<array{entry: array<string, mixed>, slug: string, slug_alternative: string, facts_digest: string}>  $submissions
      * @return array{ok: true, outcomes: array<string, array{outcome: string, said: string|null}>}|array{ok: false, rateLimited: bool}
      */
-    public static function write(Client $supabase, array $submissions, string $submittedBy): array
+    public static function write(Client $client, array $submissions, string $submittedBy): array
     {
         $ordered = $submissions;
         usort($ordered, fn (array $left, array $right) => Js::compare($left['entry']['map_name'], $right['entry']['map_name']) < 0 ? -1 : 1);
 
         try {
-            $data = $supabase->rpc('submit_map_facts', ['p_maps' => $ordered, 'p_submitted_by' => $submittedBy]);
-        } catch (SupabaseException $e) {
+            $data = $client->rpc('submit_map_facts', ['p_maps' => $ordered, 'p_submitted_by' => $submittedBy]);
+        } catch (DataException $e) {
             return ['ok' => false, 'rateLimited' => $e->errorCode === '53400'];
         }
         if (! is_array($data)) {

@@ -2,8 +2,8 @@
 
 namespace App\Domain\Games;
 
-use App\Supabase\Client;
-use App\Supabase\SupabaseException;
+use App\Data\Client;
+use App\Data\DataException;
 
 /**
  * Two different units of one game, side by side, as `lib/games/compareUnits.ts`
@@ -129,10 +129,10 @@ final class CompareUnits
      *
      * @return array{0: array<string, mixed>, 1: array<string, mixed>}|null
      */
-    public static function loadUnitPair(Client $supabase, string $shortname, string $nameA, string $nameB): ?array
+    public static function loadUnitPair(Client $client, string $shortname, string $nameA, string $nameB): ?array
     {
         try {
-            $rows = $supabase->from('game_unit')
+            $rows = $client->from('game_unit')
                 ->select(
                     'unit_name,full_name,game!inner(shortname),'
                     .'game_unit_revision(version,full_name,faction_key,stats)'
@@ -140,7 +140,7 @@ final class CompareUnits
                 ->eq('game.shortname', $shortname)
                 ->in('unit_name', [$nameA, $nameB])
                 ->get();
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return null;
         }
 

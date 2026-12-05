@@ -2,8 +2,8 @@
 
 namespace App\Domain\Maps;
 
-use App\Supabase\Client;
-use App\Supabase\SupabaseException;
+use App\Data\Client;
+use App\Data\DataException;
 
 /**
  * The database half of the map have check, `lib/maps/have.ts`: what facts the
@@ -36,12 +36,12 @@ final class Have
      * @param  list<string>  $mapNames
      * @return array<string, array{sourceHash: string, catalogVersion: int}>|null
      */
-    public static function fetch(Client $supabase, array $mapNames): ?array
+    public static function fetch(Client $client, array $mapNames): ?array
     {
         $held = [];
         try {
             foreach (array_chunk($mapNames, self::NAMES_PER_QUERY) as $chunk) {
-                $rows = $supabase->from('map')
+                $rows = $client->from('map')
                     ->select('map_name, source_hash, catalog_version')
                     ->or(implode(',', array_map(self::nameFilter(...), $chunk)))
                     ->get();
@@ -49,7 +49,7 @@ final class Have
                     $held[(string) $row['map_name']] = ['sourceHash' => $row['source_hash'], 'catalogVersion' => $row['catalog_version']];
                 }
             }
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return null;
         }
 

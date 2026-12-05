@@ -2,9 +2,9 @@
 
 namespace Tests\Unit\Maps;
 
+use App\Data\EnglishStemmer;
+use App\Data\TextSearch;
 use App\Domain\Maps\Authors;
-use App\Supabase\Local\EnglishStemmer;
-use App\Supabase\Local\TextSearch;
 use PHPUnit\Framework\TestCase;
 
 /**

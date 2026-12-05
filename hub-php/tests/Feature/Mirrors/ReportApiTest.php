@@ -4,46 +4,59 @@ namespace Tests\Feature\Mirrors;
 
 use App\Domain\Mirrors\B64;
 use App\Support\HubCache;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 use Tests\Unit\Mirrors\MirrorFixtures;
 
-/** `POST /api/v1/mirrors/report`, against a faked Supabase and a faked mirror. */
+/** `POST /api/v1/mirrors/report`, against the hub's database and a faked mirror. */
 class ReportApiTest extends TestCase
 {
     use MirrorFixtures;
+    use RefreshDatabase;
+
+    private const ARCHIVE = 'dddddddd-0000-4000-8000-000000000001';
+
+    /** The first hash both fixture reports hold. */
+    private const HELD = '58648994035e7d2b82ee74b1aa5a66e772655bddf03156fc4ee439a1b8872ef2';
 
     protected function setUp(): void
     {
         parent::setUp();
         config([
-            'hub.supabase.url' => 'https://sb.test',
-            'hub.supabase.publishable_key' => 'pk',
-            'hub.supabase.service_role_key' => 'sk',
             'hub.mirrors.secret_key' => self::fixtureKeys()['hub_secret_key'],
             'hub.mirrors.next_secret_key' => '',
         ]);
     }
 
-    /** @return array<string, mixed> */
-    private function mirrorRow(array $overrides = []): array
+    /** @param array<string, mixed> $overrides */
+    private function mirror(array $overrides = []): void
     {
-        return $overrides + [
+        DB::table('mirror')->insert($overrides + [
             'id' => 'jj-darkstars',
+            'name' => 'jj.darkstars.co.uk',
             'base_url' => 'https://mirror.test',
             'public_key' => self::fixtureKeys()['mirror_public_key'],
             'enabled' => true,
-        ];
+            'healthy' => true,
+            'created_at' => '2026-11-17 12:00:00.000000',
+        ]);
     }
 
-    /** A catalogue that is already current, so a report does not rebuild one. */
-    private function currentCatalogue(): array
+    /** @param array<string, mixed> $overrides */
+    private function archive(array $overrides = []): void
     {
-        return ['https://sb.test/rest/v1/catalogue_state*' => Http::response([
-            ['body' => self::fixture('catalogue.json'), 'sig' => self::fixture('catalogue.sig'), 'changes' => 4, 'built_changes' => 4, 'next_key_public' => null],
-        ])];
+        $filename = $overrides['filename'] ?? 'Test Map (v1.2) é.sd7';
+        DB::table('archive')->insert($overrides + [
+            'id' => self::ARCHIVE, 'sha256' => self::HELD, 'filename' => $filename, 'filename_lower' => mb_strtolower($filename),
+            'kind' => 'map', 'internal_name' => 'Test Map 1.2', 'version' => '', 'shortname' => null, 'author' => null,
+            'description' => null, 'size' => 43, 'uploader' => null, 'state' => 'uploading', 'game_id' => null,
+            'upload_mirror_id' => 'jj-darkstars', 'reserved_until' => '2099-01-01 00:00:00.000000', 'listed_at' => null,
+            'created_at' => '2026-11-18 09:00:00.000000', 'updated_at' => '2026-11-18 09:00:00.000000',
+        ]);
     }
 
     private function send(string $fixture = 'report-upload.json'): TestResponse
@@ -51,22 +64,13 @@ class ReportApiTest extends TestCase
         return $this->call('POST', '/api/v1/mirrors/report', [], [], [], ['CONTENT_TYPE' => 'application/json'], self::fixture($fixture));
     }
 
-    private function sentTo(string $path): bool
-    {
-        return Http::recorded(fn (Request $r) => str_contains($r->url(), $path))->isNotEmpty();
-    }
-
     public function test_fixture_report_is_recorded_checked_and_answered_200(): void
     {
-        Http::fake($this->currentCatalogue() + [
-            'https://sb.test/rest/v1/mirror*' => Http::response([$this->mirrorRow()]),
-            'https://sb.test/rest/v1/rpc/record_mirror_report' => Http::response([
-                'outcome' => 'recorded', 'listed' => 1,
-                'check' => ['filename' => 'Test Map (v1.2) é.sd7', 'kind' => 'map', 'size' => 43],
-            ]),
+        $this->mirror(['healthy' => false]);
+        $this->archive();
+        Http::fake([
             'https://mirror.test/engines/' => Http::response('', 200),
             'https://mirror.test/maps/*' => Http::response('', 200, ['Content-Length' => '43']),
-            'https://sb.test/rest/v1/rpc/set_mirror_health' => Http::response(null, 204),
         ]);
 
         $response = $this->send();
@@ -75,40 +79,43 @@ class ReportApiTest extends TestCase
         $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
         Http::assertSent(fn (Request $r) => $r->method() === 'HEAD'
             && $r->url() === 'https://mirror.test/maps/Test%20Map%20%28v1.2%29%20%C3%A9.sd7');
-        Http::assertSent(fn (Request $r) => str_contains($r->url(), 'rpc/record_mirror_report')
-            && $r['p_mirror'] === 'jj-darkstars'
-            && $r['p_payload']['event'] === 'upload'
-            && is_array($r['p_payload']['held']));
-        Http::assertSent(fn (Request $r) => str_contains($r->url(), 'rpc/set_mirror_health')
-            && $r['p_mirror'] === 'jj-darkstars' && $r['p_healthy'] === true);
+        $this->assertSame('listed', DB::table('archive')->where('id', self::ARCHIVE)->value('state'));
+        $this->assertSame(1, DB::table('archive_mirror')->where('archive_id', self::ARCHIVE)->where('mirror_id', 'jj-darkstars')->count());
+        $mirror = DB::table('mirror')->where('id', 'jj-darkstars')->first();
+        $this->assertSame(1794787260, (int) $mirror->last_report_sent_at);
+        $this->assertTrue((bool) $mirror->healthy);
     }
 
     public function test_a_report_with_engine_in_kinds_and_no_engines_folder_marks_the_mirror_unhealthy(): void
     {
         $this->assertContains('engine', json_decode(B64::decode(json_decode(self::fixture('report-sync.json'), true)['payload']), true)['kinds']);
-        Http::fake($this->currentCatalogue() + [
-            'https://sb.test/rest/v1/mirror*' => Http::response([$this->mirrorRow()]),
-            'https://sb.test/rest/v1/rpc/record_mirror_report' => Http::response(['outcome' => 'recorded', 'listed' => 0, 'check' => null]),
+        $this->mirror();
+        Http::fake([
             'https://mirror.test/engines/' => Http::response('', 404),
             'https://mirror.test/listing.json' => Http::response('{}', 200),
-            'https://sb.test/rest/v1/rpc/set_mirror_health' => Http::response(null, 204),
         ]);
 
         $this->send('report-sync.json')->assertOk();
 
-        Http::assertSent(fn (Request $r) => str_contains($r->url(), 'rpc/set_mirror_health')
-            && $r['p_mirror'] === 'jj-darkstars' && $r['p_healthy'] === false);
+        $this->assertFalse((bool) DB::table('mirror')->where('id', 'jj-darkstars')->value('healthy'));
     }
 
-    /** Whether a map page and a game page, cached under their loaders' tags before the report, are still served after it. */
-    private function cachedPagesSurvive(array $recorded, mixed $healthChanged): bool
+    /**
+     * Whether a map page and a game page, cached under their loaders' tags
+     * before the report, are still served after it. The mirror starts
+     * healthy unless `$healthy` says otherwise, and holds a listed archive the
+     * hub has not yet recorded a copy of when `$newCopy` is true.
+     */
+    private function cachedPagesSurvive(bool $newCopy, bool $healthy): bool
     {
-        Http::fake($this->currentCatalogue() + [
-            'https://sb.test/rest/v1/mirror*' => Http::response([$this->mirrorRow()]),
-            'https://sb.test/rest/v1/rpc/record_mirror_report' => Http::response(['outcome' => 'recorded', 'listed' => 0, 'check' => null] + $recorded),
+        $this->mirror(['healthy' => $healthy]);
+        if ($newCopy) {
+            $this->archive(['state' => 'listed', 'reserved_until' => null, 'listed_at' => '2026-11-18 10:00:00.000000']);
+        }
+        Http::fake([
             'https://mirror.test/engines/' => Http::response('', 200),
+            'https://mirror.test/maps/*' => Http::response('', 200, ['Content-Length' => '43']),
             'https://mirror.test/listing.json' => Http::response('{}', 200),
-            'https://sb.test/rest/v1/rpc/set_mirror_health' => Http::response(json_encode($healthChanged), 200),
         ]);
         HubCache::remember('maps:test', [HubCache::MAPS], 60, fn () => 'before');
         HubCache::remember('games:test', [HubCache::GAMES, HubCache::DOWNLOADS], 60, fn () => 'before');
@@ -127,54 +134,55 @@ class ReportApiTest extends TestCase
 
     public function test_a_report_that_changed_a_download_list_drops_cached_map_and_game_pages(): void
     {
-        $this->assertFalse($this->cachedPagesSurvive(['changed' => true], false));
+        $this->assertFalse($this->cachedPagesSurvive(newCopy: true, healthy: true));
     }
 
     public function test_a_health_change_drops_cached_map_and_game_pages(): void
     {
-        $this->assertFalse($this->cachedPagesSurvive(['changed' => false], true));
+        $this->assertFalse($this->cachedPagesSurvive(newCopy: false, healthy: false));
     }
 
     public function test_a_report_that_changed_nothing_keeps_cached_pages(): void
     {
-        $this->assertTrue($this->cachedPagesSurvive(['changed' => false], false));
+        $this->assertTrue($this->cachedPagesSurvive(newCopy: false, healthy: true));
     }
 
     public function test_a_failed_catalogue_refresh_does_not_fail_the_report(): void
     {
+        $this->mirror();
+        DB::table('catalogue_state')->delete();
         Http::fake([
-            'https://sb.test/rest/v1/catalogue_state*' => Http::response(['message' => 'down'], 500),
-            'https://sb.test/rest/v1/mirror*' => Http::response([$this->mirrorRow()]),
             'https://mirror.test/engines/' => Http::response('', 200),
-            'https://sb.test/rest/v1/rpc/record_mirror_report' => Http::response(['outcome' => 'recorded', 'listed' => 0, 'check' => null]),
             'https://mirror.test/listing.json' => Http::response('{}', 200),
-            'https://sb.test/rest/v1/rpc/set_mirror_health' => Http::response(null, 204),
         ]);
 
         $this->send('report-sync.json')->assertOk()->assertExactJson(['ok' => true]);
+
+        $this->assertNotNull(DB::table('mirror')->where('id', 'jj-darkstars')->value('last_report_at'));
     }
 
     public function test_disabled_or_unknown_mirror_is_403_and_nothing_recorded(): void
     {
-        Http::fake(['https://sb.test/rest/v1/mirror*' => Http::sequence()
-            ->push([$this->mirrorRow(['enabled' => false])])
-            ->push([])]);
+        $this->mirror(['enabled' => false]);
+        $this->archive();
 
         $this->send()->assertStatus(403)->assertExactJson(['error' => 'unknown_mirror']);
+        DB::table('archive')->delete();
+        DB::table('mirror')->delete();
         $this->send()->assertStatus(403)->assertExactJson(['error' => 'unknown_mirror']);
 
-        $this->assertFalse($this->sentTo('rpc/'));
+        $this->assertSame(0, DB::table('archive_mirror')->count());
     }
 
-    public function test_wrong_key_is_403_and_record_mirror_report_never_called(): void
+    public function test_wrong_key_is_403_and_nothing_recorded(): void
     {
-        Http::fake(['https://sb.test/rest/v1/mirror*' => Http::response([
-            $this->mirrorRow(['public_key' => self::fixtureKeys()['other_mirror_public_key']]),
-        ])]);
+        $this->mirror(['public_key' => self::fixtureKeys()['other_mirror_public_key']]);
+        $this->archive();
 
         $this->send()->assertStatus(403)->assertExactJson(['error' => 'bad_signature']);
 
-        $this->assertFalse($this->sentTo('rpc/'));
+        $this->assertNull(DB::table('mirror')->value('last_report_at'));
+        $this->assertSame('uploading', DB::table('archive')->where('id', self::ARCHIVE)->value('state'));
     }
 
     public function test_a_malformed_body_is_400_before_any_lookup(): void
@@ -189,20 +197,19 @@ class ReportApiTest extends TestCase
 
     public function test_stale_report_is_409(): void
     {
-        Http::fake([
-            'https://sb.test/rest/v1/mirror*' => Http::response([$this->mirrorRow()]),
-            'https://sb.test/rest/v1/rpc/record_mirror_report' => Http::response(['outcome' => 'stale']),
-        ]);
+        $this->mirror();
+        DB::table('mirror')->update(['last_report_sent_at' => 1794787261]);
+        Http::fake();
 
         $this->send()->assertStatus(409)->assertExactJson(['error' => 'stale']);
 
-        $this->assertFalse($this->sentTo('rpc/set_mirror_health'));
+        $this->assertNull(DB::table('mirror')->value('last_report_at'));
+        $this->assertNull(DB::table('mirror')->value('last_check_at'));
+        Http::assertNothingSent();
     }
 
     public function test_the_database_failing_is_503(): void
     {
-        Http::fake(['https://sb.test/rest/v1/mirror*' => Http::response(['message' => 'down'], 500)]);
-
-        $this->send()->assertStatus(503);
+        $this->withBrokenDatabase(fn () => $this->send()->assertStatus(503));
     }
 }

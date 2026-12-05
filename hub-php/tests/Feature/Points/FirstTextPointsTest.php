@@ -2,43 +2,39 @@
 
 namespace Tests\Feature\Points;
 
+use App\Data\Client;
+use App\Data\Data;
+use App\Data\DataException;
 use App\Domain\Games\GameEdits;
 use App\Domain\Points\CommunityPoints;
-use App\Supabase\Client;
-use App\Supabase\Supabase;
-use App\Supabase\SupabaseException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Tests\Concerns\StartsWithNoPoints;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\SeedsGameCatalogue;
+use Tests\Concerns\StartsWithNoPoints;
 use Tests\TestCase;
 
 /** The first text in a game or faction field earns 5 points, once per field across all accounts. */
 class FirstTextPointsTest extends TestCase
 {
     use RefreshDatabase;
-    use StartsWithNoPoints;
     use SeedsGameCatalogue;
+    use StartsWithNoPoints;
 
     protected function setUp(): void
     {
         parent::setUp();
-        $this->useLocalCatalogue();
         $this->seedCatalogue();
-        $this->fakeSupabaseRemainder(['https://sb.test/auth/v1/user' => Http::response(['id' => self::OWNER])]);
-        Http::fake(['https://sb.test/*' => Http::response([])]);
     }
 
     private function details(string $userId, string $description): array
     {
-        return GameEdits::editGameDetails(Supabase::forToken('token', $userId), $userId, 'BA', 'Balanced Annihilation', $description, [], []);
+        return GameEdits::editGameDetails(Data::forUser($userId, 'aal1'), $userId, 'BA', 'Balanced Annihilation', $description, [], []);
     }
 
     private function faction(string $userId, string $tagline, string $description, string $key = 'arm'): array
     {
-        return GameEdits::editFactionText(Supabase::forToken('token', $userId), $userId, 'BA', $key, $tagline, $description);
+        return GameEdits::editFactionText(Data::forUser($userId, 'aal1'), $userId, 'BA', $key, $tagline, $description);
     }
 
     public function test_filling_an_empty_description_gives_5(): void
@@ -133,29 +129,32 @@ class FirstTextPointsTest extends TestCase
     public function test_details_saved_with_the_description_unchanged_give_nothing(): void
     {
         DB::table('game')->where('id', self::GAME)->update(['description' => 'Held']);
-        GameEdits::editGameDetails(Supabase::forToken('token', self::OWNER), self::OWNER, 'BA', 'New name', 'Held', [], []);
+        GameEdits::editGameDetails(Data::forUser(self::OWNER, 'aal1'), self::OWNER, 'BA', 'New name', 'Held', [], []);
         $this->assertSame(0, DB::table('community_point')->count());
 
         DB::table('game')->where('id', self::GAME)->update(['description' => null]);
-        GameEdits::editGameDetails(Supabase::forToken('token', self::OWNER), self::OWNER, 'BA', 'Newer name', '', [], []);
+        GameEdits::editGameDetails(Data::forUser(self::OWNER, 'aal1'), self::OWNER, 'BA', 'Newer name', '', [], []);
         $this->assertSame(0, DB::table('community_point')->count());
     }
 
-    /** A client whose reads of the held text throw, or answer with no row. */
+    /** A client whose reads of the held text throw, or answer with no row, and which counts them in `intercepted`. */
     private function clientWithBrokenReads(bool $throws): Client
     {
         return new class($throws, self::OWNER) extends Client
         {
+            public int $intercepted = 0;
+
             public function __construct(private bool $throws, string $userId)
             {
-                parent::__construct('https://sb.test', 'pk', 'token', 5, $userId);
+                parent::__construct($userId, 'aal1');
             }
 
             public function rest(string $method, string $table, string $query, mixed $body, array $headers): array
             {
                 if ($method === 'GET' && (str_contains($query, 'select=description') || str_contains($query, 'select=tagline'))) {
+                    $this->intercepted++;
                     if ($this->throws) {
-                        throw new SupabaseException('read refused', 500);
+                        throw new DataException('read refused', 500);
                     }
 
                     return ['rows' => [], 'count' => null];
@@ -182,6 +181,7 @@ class FirstTextPointsTest extends TestCase
         $this->assertTrue(GameEdits::editGameDetails($client, self::OWNER, 'BA', 'Balanced Annihilation', 'Changed', [], [])['ok']);
         $this->assertTrue(GameEdits::editFactionText($client, self::OWNER, 'BA', 'arm', 'Tag', 'Words')['ok']);
 
+        $this->assertSame(2, $client->intercepted);
         $this->assertSame('Changed', DB::table('game')->where('id', self::GAME)->value('description'));
         $this->assertSame('Words', DB::table('game_faction')->where('id', 1)->value('description'));
         $this->assertSame(0, DB::table('community_point')->count());

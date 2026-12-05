@@ -2,8 +2,8 @@
 
 namespace App\Domain\Games;
 
-use App\Supabase\Client;
-use App\Supabase\SupabaseException;
+use App\Data\Client;
+use App\Data\DataException;
 
 /**
  * The database half of a game facts submission, `lib/games/submit.ts`: the
@@ -59,14 +59,14 @@ final class Submit
      *
      * @return array{ok: true, results: list<array>}|array{ok: false}
      */
-    public static function submitGameFacts(Client $supabase, array $submission, string $submittedBy): array
+    public static function submitGameFacts(Client $client, array $submission, string $submittedBy): array
     {
         try {
-            $data = $supabase->rpc('submit_game_facts', [
+            $data = $client->rpc('submit_game_facts', [
                 'p_submission' => $submission,
                 'p_submitted_by' => $submittedBy,
             ]);
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return ['ok' => false];
         }
         if (! is_array($data)) {
@@ -105,15 +105,15 @@ final class Submit
      * it covers. Answers how many offers are newly held, or null on failure,
      * which the caller shrugs at: the next sweep offers again.
      */
-    public static function offerGameDownloadSources(Client $supabase, string $shortname, array $downloads, string $offeredBy): ?int
+    public static function offerGameDownloadSources(Client $client, string $shortname, array $downloads, string $offeredBy): ?int
     {
         try {
-            $data = $supabase->rpc('offer_game_download_sources', [
+            $data = $client->rpc('offer_game_download_sources', [
                 'p_shortname' => $shortname,
                 'p_sources' => $downloads,
                 'p_offered_by' => $offeredBy,
             ]);
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return null;
         }
 

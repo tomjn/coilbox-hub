@@ -2,9 +2,9 @@
 
 namespace App\Domain\Replays;
 
+use App\Data\DataException;
 use App\Domain\Games\Factions;
 use App\Domain\Maps\MapPage;
-use App\Supabase\SupabaseException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -263,7 +263,7 @@ final class PlayerPage
     {
         try {
             return MapPage::cached($slug)['facts'] ?? null;
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return null;
         }
     }

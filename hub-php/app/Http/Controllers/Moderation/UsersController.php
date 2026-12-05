@@ -18,8 +18,8 @@ class UsersController extends ModerationController
 {
     public function index(Request $request): View|RedirectResponse
     {
-        $supabase = Access::moderatorClient();
-        if ($supabase === null) {
+        $client = Access::moderatorClient();
+        if ($client === null) {
             return Access::refuse('/moderation/users');
         }
         $q = $request->query('q');
@@ -28,7 +28,7 @@ class UsersController extends ModerationController
         $current = GalleryQuery::parsePage(is_string($page) ? $page : null, Accounts::PAGE_SIZE) ?? 1;
         // The database function takes the offset as a 32 bit integer.
         $current = min($current, intdiv(2147483647, Accounts::PAGE_SIZE));
-        $result = Accounts::fetch($supabase, $term === '' ? null : $term, ($current - 1) * Accounts::PAGE_SIZE);
+        $result = Accounts::fetch($client, $term === '' ? null : $term, ($current - 1) * Accounts::PAGE_SIZE);
 
         $href = function (int $target) use ($term): string {
             $params = [];

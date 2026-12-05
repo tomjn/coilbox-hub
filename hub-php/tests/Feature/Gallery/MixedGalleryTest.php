@@ -27,11 +27,6 @@ class MixedGalleryTest extends ModerationTestCase
     {
         parent::setUp();
         config([
-            'hub.games_store' => 'mariadb',
-            'hub.maps_store' => 'mariadb',
-            'hub.pictures_store' => 'mariadb',
-            'hub.mirrors_store' => 'mariadb',
-            'hub.items_store' => 'mariadb',
             'app.url' => 'https://hub.test',
         ]);
         foreach ([self::BAR => ['byar', 'Beyond All Reason'], self::ZK => ['zk', 'Zero-K']] as $id => [$shortname, $name]) {
@@ -41,7 +36,6 @@ class MixedGalleryTest extends ModerationTestCase
             ]);
         }
         DB::table('profile')->insert(['user_id' => self::AUTHOR, 'display_name' => 'Owner', 'created_at' => '2026-10-01 10:00:00.000000', 'updated_at' => '2026-10-01 10:00:00.000000']);
-        $this->supabase();
     }
 
     /** @param array<string, mixed> $over */

@@ -23,10 +23,6 @@ class EngineUploadTest extends ModerationTestCase
     {
         parent::setUp();
         config([
-            'hub.games_store' => 'mariadb',
-            'hub.maps_store' => 'mariadb',
-            'hub.pictures_store' => 'mariadb',
-            'hub.mirrors_store' => 'mariadb',
             'hub.mirrors.secret_key' => self::fixtureKeys()['hub_secret_key'],
             'hub.mirrors.next_secret_key' => '',
             'hub.mirrors.reservation' => 86400,
@@ -55,13 +51,6 @@ class EngineUploadTest extends ModerationTestCase
         ]));
     }
 
-    private function fakeUploader(bool $moderator = false): void
-    {
-        $this->supabase([
-            'POST /rpc/is_moderator' => self::reply($moderator),
-        ]);
-    }
-
     private function grant(string $user = self::USER): void
     {
         EngineUploaders::grant($user, self::OTHER);
@@ -70,8 +59,6 @@ class EngineUploadTest extends ModerationTestCase
     public function test_a_grant_holder_uploads_an_engine(): void
     {
         $this->grant();
-        $this->fakeUploader();
-
         $id = $this->upload()->assertCreated()->json('upload.id');
 
         $row = DB::table('archive')->where('id', $id)->first();
@@ -84,7 +71,7 @@ class EngineUploadTest extends ModerationTestCase
 
     public function test_a_moderator_uploads_an_engine_without_a_grant(): void
     {
-        $this->fakeUploader(moderator: true);
+        DB::table('user_capability')->insert(['user_id' => self::USER, 'capability' => 'can_moderate', 'granted_at' => '2026-01-01 00:00:00.000000']);
 
         $this->upload()->assertCreated();
 
@@ -94,8 +81,6 @@ class EngineUploadTest extends ModerationTestCase
     public function test_anyone_else_is_refused_with_403(): void
     {
         $this->grant(self::OTHER);
-        $this->fakeUploader();
-
         $this->upload()->assertStatus(403)
             ->assertJsonPath('reason', 'not_engine_uploader')
             ->assertJsonPath('error', "You can't upload engines. Ask a moderator for the engine uploader grant.");
@@ -105,8 +90,6 @@ class EngineUploadTest extends ModerationTestCase
 
     public function test_a_user_without_the_grant_gets_403_even_with_a_malformed_engine_filename(): void
     {
-        $this->fakeUploader();
-
         $this->upload(['filename' => 'not an engine.7z'])->assertStatus(403)
             ->assertJsonPath('reason', 'not_engine_uploader');
     }
@@ -119,8 +102,6 @@ class EngineUploadTest extends ModerationTestCase
             'takes_engines' => false, 'created_at' => '2026-11-17 12:00:00.000000',
         ]);
         $this->grant();
-        $this->fakeUploader();
-
         foreach (range(1, 10) as $i) {
             $this->upload([
                 'sha256' => str_repeat(dechex($i), 64),
@@ -134,8 +115,6 @@ class EngineUploadTest extends ModerationTestCase
     {
         DB::table('mirror')->update(['takes_engines' => false]);
         $this->grant();
-        $this->fakeUploader();
-
         $this->upload()->assertStatus(503)
             ->assertJsonPath('reason', 'no_engine_mirror')
             ->assertJsonPath('error', 'No mirror takes engines yet.');
@@ -144,8 +123,6 @@ class EngineUploadTest extends ModerationTestCase
     public function test_a_map_upload_still_uses_any_healthy_mirror(): void
     {
         DB::table('mirror')->update(['takes_engines' => false]);
-        $this->fakeUploader();
-
         $this->upload([
             'kind' => 'map', 'filename' => 'Comet Catcher 1.9.sd7', 'internal_name' => 'Comet Catcher 1.8',
             'version' => '1.9', 'platform' => null,
@@ -155,8 +132,6 @@ class EngineUploadTest extends ModerationTestCase
     public function test_the_same_version_on_another_platform_is_not_a_duplicate(): void
     {
         $this->grant();
-        $this->fakeUploader();
-
         $this->upload()->assertCreated();
         $this->upload([
             'sha256' => str_repeat('b', 64), 'filename' => 'recoil_2026.09.03_amd64-linux.7z', 'platform' => 'amd64-linux',
@@ -168,7 +143,6 @@ class EngineUploadTest extends ModerationTestCase
     public function test_the_same_version_and_platform_is_a_duplicate_linking_the_engine_page(): void
     {
         $this->grant();
-        $this->fakeUploader();
         DB::table('archive')->insert([
             'id' => 'dddddddd-0000-4000-8000-000000000001', 'sha256' => str_repeat('c', 64),
             'filename' => 'recoil_2026.09.03_arm64-macos_old.7z', 'filename_lower' => 'recoil_2026.09.03_arm64-macos_old.7z',
@@ -186,7 +160,6 @@ class EngineUploadTest extends ModerationTestCase
     public function test_a_revoked_grant_stops_uploads(): void
     {
         $this->grant();
-        $this->fakeUploader();
         $this->upload()->assertCreated();
 
         $this->assertTrue(EngineUploaders::revoke(self::USER));
@@ -198,7 +171,6 @@ class EngineUploadTest extends ModerationTestCase
     public function test_a_revoked_grant_stops_a_reissued_token(): void
     {
         $this->grant();
-        $this->fakeUploader();
         $this->upload()->assertCreated();
 
         EngineUploaders::revoke(self::USER);
@@ -209,7 +181,6 @@ class EngineUploadTest extends ModerationTestCase
     public function test_a_reissue_needs_a_mirror_that_takes_engines(): void
     {
         $this->grant();
-        $this->fakeUploader();
         $this->upload()->assertCreated();
 
         DB::table('mirror')->update(['takes_engines' => false]);

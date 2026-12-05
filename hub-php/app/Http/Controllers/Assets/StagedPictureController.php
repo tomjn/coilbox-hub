@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Assets;
 
+use App\Data\Data;
+use App\Data\DataException;
 use App\Domain\Assets\AssetPath;
 use App\Domain\Assets\Bucket;
 use App\Domain\Assets\StagedGameArt;
@@ -9,8 +11,6 @@ use App\Domain\Games\GameArt;
 use App\Domain\Replays\LobbyServerPages;
 use App\Domain\Widgets\Widgets;
 use App\Http\Controllers\Controller;
-use App\Supabase\Supabase;
-use App\Supabase\SupabaseException;
 use Illuminate\Http\Response;
 
 /**
@@ -33,8 +33,8 @@ class StagedPictureController extends Controller
     public function staged(string $path): Response
     {
         try {
-            $picture = Bucket::fetchApprovedStagedPicture(Supabase::anon(), Supabase::admin(), $path);
-        } catch (SupabaseException) {
+            $picture = Bucket::fetchApprovedStagedPicture(Data::anon(), Data::admin(), $path);
+        } catch (DataException) {
             return self::refused(502);
         }
         if ($picture === null) {
@@ -78,8 +78,8 @@ class StagedPictureController extends Controller
         }
 
         try {
-            $art = StagedGameArt::fetch(Supabase::anon(), Supabase::admin(), $shortname, $kind, $hash);
-        } catch (SupabaseException) {
+            $art = StagedGameArt::fetch(Data::anon(), Data::admin(), $shortname, $kind, $hash);
+        } catch (DataException) {
             return self::refused(502);
         }
         if ($art === null) {

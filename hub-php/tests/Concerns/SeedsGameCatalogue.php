@@ -2,16 +2,11 @@
 
 namespace Tests\Concerns;
 
-use App\Supabase\Local\Values;
+use App\Data\Values;
+use App\Domain\Assets\Asset;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
 
-/**
- * A small game catalogue in the local tables, with the hub reading games from
- * MariaDB, for tests of the catalogue after the move (#597). Supabase calls
- * that remain (pictures, items, mirrors, auth, keeping `game` in step) are
- * faked with empty answers unless a test fakes them first.
- */
+/** A small game catalogue in the hub's tables. */
 trait SeedsGameCatalogue
 {
     protected const GAME = '00000000-0000-4000-8000-0000000000aa';
@@ -21,30 +16,6 @@ trait SeedsGameCatalogue
     protected const OWNER = '11111111-1111-1111-1111-111111111111';
 
     protected const STRANGER = '22222222-2222-2222-2222-222222222222';
-
-    protected function useLocalCatalogue(): void
-    {
-        config([
-            'hub.games_store' => 'mariadb',
-            'hub.supabase.url' => 'https://sb.test',
-            'hub.supabase.publishable_key' => 'pk',
-            'hub.supabase.service_role_key' => 'sk',
-        ]);
-    }
-
-    /** Fakes for the Supabase reads and writes the local store still makes. */
-    protected function fakeSupabaseRemainder(array $first = []): void
-    {
-        Http::fake($first + [
-            'https://sb.test/rest/v1/rpc/is_moderator' => Http::response('false'),
-            'https://sb.test/rest/v1/rpc/game_mirror_sources' => Http::response([]),
-            'https://sb.test/rest/v1/rpc/current_author_name' => Http::response('"Requester"'),
-            'https://sb.test/rest/v1/asset*' => Http::response([]),
-            'https://sb.test/rest/v1/item*' => Http::response([]),
-            'https://sb.test/rest/v1/game?*' => Http::response('', 201),
-            'https://sb.test/rest/v1/game' => Http::response('', 201),
-        ]);
-    }
 
     protected function seedCatalogue(): void
     {
@@ -116,5 +87,48 @@ trait SeedsGameCatalogue
             'build_options' => '[]', 'stats' => '{}', 'facts_digest' => 'digest-'.$id,
             'recorded_at' => Values::stored('2026-08-21T10:00:00Z'), 'morph_targets' => '[]',
         ];
+    }
+
+    /** An approved static tier faction logo, as the game page draws it. */
+    protected function seedFactionLogo(string $shortname, string $factionKey, string $path): void
+    {
+        DB::table('asset')->insert([
+            'id' => '55555555-5555-4555-8555-'.substr(md5($shortname.$factionKey), 0, 12), 'game' => $shortname, 'unit_name' => null,
+            'map_name' => null, 'variant' => Asset::factionLogoVariant(), 'source_hash' => 'raw-'.$factionKey, 'hash' => str_repeat('b', 64),
+            'encode_profile' => 'webp-lossless-256', 'path' => $path, 'origin' => 'extracted', 'tier' => 'static', 'mime' => 'image/webp',
+            'bytes' => 40, 'width' => 128, 'height' => 128, 'map_width' => null, 'map_height' => null, 'source_archive' => 'ba.sdz',
+            'seen_at' => '2026-11-01 10:00:00.000000', 'promoted_at' => null, 'uploaded_by' => null, 'moderation' => 'approved',
+            'approval_source' => 'seed', 'created_at' => '2026-11-01 10:00:00.000000', 'updated_at' => '2026-11-01 10:00:00.000000',
+            'world_height_min' => null, 'world_height_max' => null, 'rejection_kind' => null, 'blob_path' => null, 'blob_path_tier' => null,
+            'bytes_missing_at' => null, 'faction_key' => $factionKey,
+        ]);
+    }
+
+    /** A published item for a game, counted in `game_browse.item_count`. */
+    protected function seedItem(string $id, string $gameKey): void
+    {
+        DB::table('item')->insert([
+            'id' => $id, 'kind' => 'preset', 'kind_version' => 1, 'title' => 'An item', 'description' => '', 'game_key' => $gameKey,
+            'tags' => '[]', 'container' => '{}', 'author_id' => self::OWNER, 'author_name' => 'Owner',
+            'created_at' => '2026-11-01 10:00:00.000000', 'updated_at' => '2026-11-01 10:00:00.000000', 'import_count' => 0,
+        ]);
+    }
+
+    /** A listed archive of a game held by a healthy mirror at https://m.test. */
+    protected function seedGameMirrorCopy(string $gameId, string $filename, string $sha256): void
+    {
+        DB::table('mirror')->insertOrIgnore([
+            'id' => 'm-test', 'name' => 'm.test', 'base_url' => 'https://m.test', 'public_key' => 'k', 'enabled' => true,
+            'healthy' => true, 'created_at' => '2026-11-17 12:00:00.000000',
+        ]);
+        $archive = '44444444-4444-4444-8444-'.substr(md5($sha256), 0, 12);
+        DB::table('archive')->insert([
+            'id' => $archive, 'sha256' => $sha256, 'filename' => $filename, 'filename_lower' => mb_strtolower($filename),
+            'kind' => 'game', 'internal_name' => '', 'version' => '1.0', 'shortname' => null, 'author' => null,
+            'description' => null, 'size' => 43, 'uploader' => self::OWNER, 'state' => 'listed', 'game_id' => $gameId,
+            'upload_mirror_id' => 'm-test', 'reserved_until' => null, 'listed_at' => '2026-11-18 10:00:00.000000',
+            'created_at' => '2026-11-18 09:00:00.000000', 'updated_at' => '2026-11-18 10:00:00.000000',
+        ]);
+        DB::table('archive_mirror')->insert(['archive_id' => $archive, 'mirror_id' => 'm-test', 'first_seen_at' => '2026-11-18 10:00:00.000000', 'last_seen_at' => '2026-11-18 10:00:00.000000']);
     }
 }

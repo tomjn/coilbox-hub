@@ -2,8 +2,8 @@
 
 namespace App\Domain\Games;
 
-use App\Supabase\Client;
-use App\Supabase\SupabaseException;
+use App\Data\Client;
+use App\Data\DataException;
 
 /**
  * The two reads that tie a mutator to its base game on the game page (#547).
@@ -33,15 +33,15 @@ final class Mutators
      *
      * @return array{shortname: string, title: string}|null
      */
-    public static function loadBaseGame(Client $supabase, string $baseGame): ?array
+    public static function loadBaseGame(Client $client, string $baseGame): ?array
     {
         try {
-            $data = $supabase
+            $data = $client
                 ->from('game_browse')
                 ->select('shortname,display_name')
                 ->eq('shortname', $baseGame)
                 ->maybeSingle();
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return null;
         }
 
@@ -55,15 +55,15 @@ final class Mutators
      *
      * @return list<array{shortname: string, title: string}>
      */
-    public static function loadMutators(Client $supabase, string $shortname): array
+    public static function loadMutators(Client $client, string $shortname): array
     {
         try {
-            $rows = $supabase
+            $rows = $client
                 ->from('game_browse')
                 ->select('shortname,display_name')
                 ->eq('base_game', $shortname)
                 ->get();
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return [];
         }
         $games = array_map(self::related(...), $rows);

@@ -23,10 +23,6 @@ class EngineApiTest extends ModerationTestCase
     {
         parent::setUp();
         config([
-            'hub.games_store' => 'mariadb',
-            'hub.maps_store' => 'mariadb',
-            'hub.pictures_store' => 'mariadb',
-            'hub.mirrors_store' => 'mariadb',
             'app.url' => 'https://hub.test',
         ]);
         DB::table('mirror')->insert([
@@ -118,18 +114,14 @@ class EngineApiTest extends ModerationTestCase
 
     public function test_profile_says_whether_the_caller_can_upload_engines(): void
     {
-        $profile = function (bool $moderator) {
-            $this->supabase([
-                'POST /rpc/is_moderator' => self::reply($moderator),
-            ]);
+        $profile = fn () => $this->call('GET', '/api/v1/profile', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$this->hubToken(self::USER)])->assertOk()->json('can_upload_engines');
 
-            return $this->call('GET', '/api/v1/profile', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$this->hubToken(self::USER)])->assertOk()->json('can_upload_engines');
-        };
-
-        $this->assertFalse($profile(false));
+        $this->assertFalse($profile());
         EngineUploaders::grant(self::USER, self::OTHER);
-        $this->assertTrue($profile(false));
+        $this->assertTrue($profile());
         EngineUploaders::revoke(self::USER);
-        $this->assertTrue($profile(true));
+        $this->assertFalse($profile());
+        DB::table('user_capability')->insert(['user_id' => self::USER, 'capability' => 'can_moderate', 'granted_at' => '2026-01-01 00:00:00.000000']);
+        $this->assertTrue($profile());
     }
 }

@@ -2,8 +2,8 @@
 
 namespace App\Domain\Games;
 
-use App\Supabase\Client;
-use App\Supabase\SupabaseException;
+use App\Data\Client;
+use App\Data\DataException;
 
 /**
  * Whether a signed in account may change a game, `lib/games/editor.ts`. The
@@ -15,21 +15,21 @@ use App\Supabase\SupabaseException;
 final class Editor
 {
     /** @return array{id: string}|null */
-    public static function editableGame(Client $supabase, string $userId, string $shortname): ?array
+    public static function editableGame(Client $client, string $userId, string $shortname): ?array
     {
         try {
             // An error asking is_moderator still leaves the owner check below.
             try {
-                $moderator = $supabase->rpc('is_moderator') === true;
-            } catch (SupabaseException) {
+                $moderator = $client->rpc('is_moderator') === true;
+            } catch (DataException) {
                 $moderator = false;
             }
-            $query = $supabase->from('game')->select('id')->eq('shortname', $shortname);
+            $query = $client->from('game')->select('id')->eq('shortname', $shortname);
             if (! $moderator) {
                 $query->eq('owner_user_id', $userId);
             }
             $row = $query->maybeSingle();
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return null;
         }
 

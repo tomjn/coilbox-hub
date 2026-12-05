@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Gallery;
 
+use App\Data\Data;
+use App\Data\DataException;
 use App\Domain\Container\Json;
 use App\Domain\Downloads\Downloads;
 use App\Domain\Gallery\ApiItems;
@@ -12,8 +14,6 @@ use App\Domain\Gallery\Publisher;
 use App\Domain\Gallery\SearchParams;
 use App\Domain\Points\CommunityPoints;
 use App\Http\Controllers\Controller;
-use App\Supabase\Supabase;
-use App\Supabase\SupabaseException;
 use App\Support\Api;
 use App\Support\Bearer;
 use App\Support\HubCache;
@@ -40,15 +40,15 @@ class ItemsApiController extends Controller
         }
         $filters = $parsed['filters'];
 
-        $supabase = Supabase::anon();
+        $client = Data::anon();
         $rows = fn (int $start, int $size) => GalleryQuery::fetchPage(
             fn () => GalleryQuery::applyFilters(
-                GalleryQuery::applyOrder($supabase->from('item')->select(GalleryQuery::ITEM_SUMMARY_COLUMNS, 'exact'), $filters->sort)
+                GalleryQuery::applyOrder($client->from('item')->select(GalleryQuery::ITEM_SUMMARY_COLUMNS, 'exact'), $filters->sort)
                     ->range($start, $start + $size - 1),
                 $filters,
             )->getWithCount(),
             fn () => GalleryQuery::applyFilters(
-                $supabase->from('item')->select(GalleryQuery::ITEM_SUMMARY_COLUMNS, 'exact')->range(0, 0),
+                $client->from('item')->select(GalleryQuery::ITEM_SUMMARY_COLUMNS, 'exact')->range(0, 0),
                 $filters,
             )->getWithCount(),
         );
@@ -83,8 +83,8 @@ class ItemsApiController extends Controller
     public function show(string $id): JsonResponse
     {
         try {
-            $item = Supabase::anon()->from('item')->select(GalleryQuery::ITEM_SUMMARY_COLUMNS)->eq('id', $id)->maybeSingle();
-        } catch (SupabaseException) {
+            $item = Data::anon()->from('item')->select(GalleryQuery::ITEM_SUMMARY_COLUMNS)->eq('id', $id)->maybeSingle();
+        } catch (DataException) {
             $item = null;
         }
         if ($item === null) {

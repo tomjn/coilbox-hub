@@ -5,35 +5,35 @@ namespace Tests\Feature\Moderation;
 use App\Domain\Mirrors\B64;
 use App\Domain\Mirrors\Identity;
 use App\Support\HubCache;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Tests\Concerns\SeedsModerationRows;
 use Tests\Feature\Mirrors\MirrorRequestsTest;
 
 /** `/moderation/mirrors`, listing the hub's mirrors, adding one and removing one. */
 class MirrorsTest extends ModerationTestCase
 {
-    use RefreshDatabase;
+    use SeedsModerationRows;
 
     private const KEY = 'B17CkPdtRVPSfwdwz9CenRCdM6QSUBFMarO-10NppNY';
 
-    private static function mirror(array $overrides = []): array
+    protected function setUp(): void
     {
-        return $overrides + [
-            'id' => 'jj-darkstars',
-            'name' => 'jj.darkstars.co.uk',
-            'base_url' => 'https://jj.darkstars.co.uk',
-            'public_key' => self::KEY,
-            'enabled' => true,
-            'healthy' => true,
-            'last_report_at' => '2026-11-18T10:00:00+00:00',
-            'last_check_at' => '2026-11-18T10:00:00+00:00',
-            'last_catalogue_seq' => 12,
-            'created_at' => '2026-11-17T12:00:00+00:00',
-            'copies' => 3,
-            'uploads' => 0,
-        ];
+        parent::setUp();
+        $this->grantCapability();
+    }
+
+    /** A mirror row, with `$copies` archives held and `$uploads` archives it took in. */
+    private function mirror(string $id, array $over = [], int $copies = 0, int $uploads = 0): void
+    {
+        $this->moderationMirror($id, $over + ['name' => $id, 'public_key' => self::KEY]);
+        for ($i = 0; $i < $copies; $i++) {
+            $this->moderationArchive("copy-{$id}-{$i}");
+            $this->moderationCopy("copy-{$id}-{$i}", $id);
+        }
+        for ($i = 0; $i < $uploads; $i++) {
+            $this->moderationArchive("upload-{$id}-{$i}", ['upload_mirror_id' => $id]);
+        }
     }
 
     /** Whether a value cached under the maps tag before $act is still served after it. */
@@ -45,9 +45,11 @@ class MirrorsTest extends ModerationTestCase
         return HubCache::remember('maps:test', [HubCache::MAPS], 60, fn () => 'after') === 'before';
     }
 
-    public function test_a_signed_out_visitor_and_a_stranger_get_404_and_write_nothing(): void
+    public function test_a_signed_out_visitor_and_a_stranger_get_404_and_change_nothing(): void
     {
-        $this->supabase(moderator: false);
+        DB::table('user_capability')->delete();
+        Http::fake();
+        $this->mirror('jj-darkstars', ['name' => 'jj.darkstars.co.uk']);
 
         $this->get('/moderation/mirrors')->assertNotFound();
         $this->signedIn()->get('/moderation/mirrors')->assertNotFound();
@@ -59,20 +61,20 @@ class MirrorsTest extends ModerationTestCase
         $this->signedIn()->post('/moderation/mirrors/requests/reject', ['public_key' => self::KEY]);
         $this->signedIn()->post('/moderation/mirrors/check', ['mirror_id' => 'jj-darkstars']);
 
-        $this->assertSame([], $this->sentWrites());
-        $this->assertSame(1, DB::table('mirror_request')->count());
-        $this->assertFalse(collect($this->sent)->contains(fn (Request $r) => str_contains($r->url(), 'identity.php')));
+        $this->assertSame(['jj-darkstars'], DB::table('mirror')->pluck('id')->all());
+        $this->assertSame(1, DB::table('mirror')->where('enabled', true)->count());
+        $this->assertSame(['waiting'], DB::table('mirror_request')->pluck('state')->all());
+        Http::assertNothingSent();
     }
 
     public function test_the_page_shows_each_mirror_with_its_health(): void
     {
-        $this->supabase(['POST /rpc/moderation_mirrors' => self::reply(['seq' => 14, 'mirrors' => [
-            self::mirror(),
-            self::mirror(['id' => 'new-one', 'name' => 'New One', 'healthy' => false, 'last_report_at' => null, 'last_check_at' => null, 'last_catalogue_seq' => null, 'copies' => 0]),
-            self::mirror(['id' => 'broken', 'name' => 'Broken', 'healthy' => false, 'last_catalogue_seq' => 14, 'copies' => 1]),
-            self::mirror(['id' => 'off', 'name' => 'Off', 'enabled' => false, 'uploads' => 2]),
-            self::mirror(['id' => 'took-uploads', 'name' => 'Took Uploads', 'uploads' => 4]),
-        ]])]);
+        DB::table('catalogue_state')->update(['seq' => 14]);
+        $this->mirror('jj-darkstars', ['name' => 'jj.darkstars.co.uk', 'base_url' => 'https://jj.darkstars.co.uk'], copies: 3);
+        $this->mirror('new-one', ['name' => 'New One', 'healthy' => false, 'last_report_at' => null, 'last_check_at' => null, 'last_catalogue_seq' => null]);
+        $this->mirror('broken', ['name' => 'Broken', 'healthy' => false, 'last_catalogue_seq' => 14], copies: 1);
+        $this->mirror('off', ['name' => 'Off', 'enabled' => false], uploads: 2);
+        $this->mirror('took-uploads', ['name' => 'Took Uploads'], uploads: 4);
 
         $response = $this->signedIn()->get('/moderation/mirrors');
 
@@ -93,7 +95,6 @@ class MirrorsTest extends ModerationTestCase
     {
         $current = sodium_crypto_sign_keypair();
         $next = sodium_crypto_sign_keypair();
-        $this->supabase(['POST /rpc/moderation_mirrors' => self::reply(['seq' => 1, 'mirrors' => []])]);
 
         config(['hub.mirrors.secret_key' => '', 'hub.mirrors.next_secret_key' => '']);
         $this->signedIn()->get('/moderation/mirrors')->assertSee('The hub has no valid signing key set');
@@ -109,17 +110,8 @@ class MirrorsTest extends ModerationTestCase
             ->assertSee('value="'.B64::encode(sodium_crypto_sign_publickey($next)).'"', false);
     }
 
-    public function test_an_unreadable_list_says_so(): void
-    {
-        $this->supabase(['POST /rpc/moderation_mirrors' => self::error()]);
-
-        $this->signedIn()->get('/moderation/mirrors')->assertOk()->assertSee('The mirrors could not be read.');
-    }
-
     public function test_adding_trims_the_fields_and_drops_cached_pages(): void
     {
-        $this->supabase(['POST /rpc/moderation_add_mirror' => self::reply('added')]);
-
         $this->assertFalse($this->cachedPagesSurvive(function () {
             $this->signedIn()->from('/moderation/mirrors')
                 ->post('/moderation/mirrors/add', ['id' => ' scary ', 'name' => ' Scary ', 'base_url' => ' https://scary.example.org/ ', 'public_key' => ' '.self::KEY.' '])
@@ -127,14 +119,14 @@ class MirrorsTest extends ModerationTestCase
                 ->assertSessionHas('mirrorsState.ok', true);
         }));
 
-        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/rpc/moderation_add_mirror')
-            && $r->data() === ['p_id' => 'scary', 'p_name' => 'Scary', 'p_base_url' => 'https://scary.example.org', 'p_public_key' => self::KEY]
-            && $r->hasHeader('apikey', 'sb_publishable_test'));
+        $row = DB::table('mirror')->where('id', 'scary')->first();
+        $this->assertSame(['Scary', 'https://scary.example.org', self::KEY], [$row->name, $row->base_url, $row->public_key]);
+        $this->assertSame([1, 0], [(int) $row->enabled, (int) $row->healthy], 'a new mirror gets no downloads until its first report passes');
     }
 
     public function test_a_refused_add_says_why_keeps_what_was_typed_and_keeps_cached_pages(): void
     {
-        $this->supabase(['POST /rpc/moderation_add_mirror' => self::reply('id_taken')]);
+        $this->mirror('jj-darkstars');
 
         $this->assertTrue($this->cachedPagesSurvive(function () {
             $this->signedIn()->from('/moderation/mirrors')
@@ -142,11 +134,12 @@ class MirrorsTest extends ModerationTestCase
                 ->assertSessionHas('mirrorsState', ['ok' => false, 'message' => 'Another mirror already has that ID.'])
                 ->assertSessionHasInput('name', 'X');
         }));
+        $this->assertSame(1, DB::table('mirror')->count());
     }
 
-    public function test_removing_and_switching_off_both_count_as_done(): void
+    public function test_removing_a_mirror_that_took_uploads_switches_it_off_and_counts_as_done(): void
     {
-        $this->supabase(['POST /rpc/moderation_remove_mirror' => self::reply('switched_off')]);
+        $this->mirror('jj-darkstars', uploads: 1);
 
         $this->signedIn()->from('/moderation/mirrors')
             ->post('/moderation/mirrors/remove', ['mirror_id' => 'jj-darkstars'])
@@ -154,27 +147,38 @@ class MirrorsTest extends ModerationTestCase
             ->assertSessionHas('mirrorsState.ok', true)
             ->assertSessionHas('mirrorsState.message', 'Uploads went through this mirror, so the hub keeps its record and switched it off instead. It gets no downloads or uploads.');
 
-        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/rpc/moderation_remove_mirror') && $r->data() === ['p_id' => 'jj-darkstars']);
+        $this->assertSame(0, (int) DB::table('mirror')->where('id', 'jj-darkstars')->value('enabled'));
     }
 
-    public function test_switching_on_sends_the_id(): void
+    public function test_removing_a_mirror_nothing_was_uploaded_through_deletes_it(): void
     {
-        $this->supabase(['POST /rpc/moderation_enable_mirror' => self::reply('switched_on')]);
+        $this->mirror('jj-darkstars', copies: 1);
+
+        $this->signedIn()->from('/moderation/mirrors')
+            ->post('/moderation/mirrors/remove', ['mirror_id' => 'jj-darkstars'])
+            ->assertSessionHas('mirrorsState.ok', true);
+
+        $this->assertSame(0, DB::table('mirror')->count());
+        $this->assertSame(0, DB::table('archive_mirror')->count());
+    }
+
+    public function test_switching_on_enables_the_mirror_until_its_next_report(): void
+    {
+        $this->mirror('off', ['enabled' => false, 'healthy' => true]);
 
         $this->signedIn()->from('/moderation/mirrors')
             ->post('/moderation/mirrors/enable', ['mirror_id' => 'off'])
             ->assertSessionHas('mirrorsState.ok', true);
 
-        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/rpc/moderation_enable_mirror') && $r->data() === ['p_id' => 'off']);
+        $row = DB::table('mirror')->where('id', 'off')->first();
+        $this->assertSame([1, 0], [(int) $row->enabled, (int) $row->healthy]);
     }
 
-    public function test_a_database_error_is_a_plain_failure(): void
+    public function test_removing_a_mirror_that_is_gone_says_so(): void
     {
-        $this->supabase(['POST /rpc/moderation_remove_mirror' => self::error()]);
-
         $this->signedIn()->from('/moderation/mirrors')
             ->post('/moderation/mirrors/remove', ['mirror_id' => 'jj-darkstars'])
-            ->assertSessionHas('mirrorsState', ['ok' => false, 'message' => 'It could not be removed just now. Try again.']);
+            ->assertSessionHas('mirrorsState', ['ok' => false, 'message' => 'That mirror no longer exists.']);
     }
 
     private function insertRequest(string $key = self::KEY): void
@@ -187,7 +191,7 @@ class MirrorsTest extends ModerationTestCase
 
     public function test_the_page_lists_requests_with_who_asked(): void
     {
-        $this->supabase(['POST /rpc/moderation_mirrors' => self::reply(['seq' => 1, 'mirrors' => [self::mirror()]])]);
+        $this->mirror('jj-darkstars', ['name' => 'jj.darkstars.co.uk']);
         $this->insertRequest();
         DB::table('profile')->insert(['user_id' => MirrorRequestsTest::USER, 'display_name' => 'Operator', 'created_at' => now(), 'updated_at' => now()]);
 
@@ -199,7 +203,6 @@ class MirrorsTest extends ModerationTestCase
 
     public function test_the_page_says_when_there_are_no_requests(): void
     {
-        $this->supabase(['POST /rpc/moderation_mirrors' => self::reply(['seq' => 1, 'mirrors' => []])]);
 
         $this->signedIn()->get('/moderation/mirrors')->assertSee('No mirrors are waiting to be added.');
     }
@@ -209,10 +212,7 @@ class MirrorsTest extends ModerationTestCase
         $secret = sodium_crypto_sign_secretkey(sodium_crypto_sign_keypair());
         $key = B64::encode(sodium_crypto_sign_publickey_from_secretkey($secret));
         $this->app->instance(Identity::class, MirrorRequestsTest::identity());
-        $this->supabase([
-            'identity.php' => MirrorRequestsTest::identityAnswer($secret, 'new-mirror'),
-            'POST /rpc/moderation_add_mirror' => self::reply('added'),
-        ]);
+        Http::fake(['*identity.php*' => MirrorRequestsTest::identityAnswer($secret, 'new-mirror')]);
         $this->insertRequest($key);
 
         $this->signedIn()->from('/moderation/mirrors')
@@ -220,14 +220,13 @@ class MirrorsTest extends ModerationTestCase
             ->assertRedirect('/moderation/mirrors')
             ->assertSessionHas('mirrorsState.ok', true);
 
-        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/rpc/moderation_add_mirror') && $r['p_public_key'] === $key);
+        $this->assertSame($key, DB::table('mirror')->where('id', 'new-mirror')->value('public_key'));
         $row = DB::table('mirror_request')->first();
         $this->assertSame(['approved', self::MODERATOR], [$row->state, $row->decided_by]);
     }
 
     public function test_rejecting_keeps_the_request_with_the_reason(): void
     {
-        $this->supabase();
         $this->insertRequest();
 
         $this->signedIn()->from('/moderation/mirrors')
@@ -240,7 +239,6 @@ class MirrorsTest extends ModerationTestCase
 
     public function test_rejecting_without_a_reason_changes_nothing(): void
     {
-        $this->supabase();
         $this->insertRequest();
 
         $this->signedIn()->from('/moderation/mirrors')
@@ -253,7 +251,6 @@ class MirrorsTest extends ModerationTestCase
 
     public function test_the_queue_lists_only_waiting_requests_and_the_form_asks_for_a_reason(): void
     {
-        $this->supabase(['POST /rpc/moderation_mirrors' => self::reply(['seq' => 1, 'mirrors' => []])]);
         $this->insertRequest();
         $this->insertRequest('C'.substr(self::KEY, 1));
         DB::table('mirror_request')->where('public_key', 'C'.substr(self::KEY, 1))->update(['name' => 'Decided Mirror', 'state' => 'rejected', 'rejection_reason' => 'x']);
@@ -268,11 +265,8 @@ class MirrorsTest extends ModerationTestCase
     {
         $secret = sodium_crypto_sign_secretkey(sodium_crypto_sign_keypair());
         $this->app->instance(Identity::class, MirrorRequestsTest::identity());
-        $mirror = self::mirror(['base_url' => MirrorRequestsTest::URL, 'public_key' => B64::encode(sodium_crypto_sign_publickey_from_secretkey($secret))]);
-        $this->supabase([
-            'POST /rpc/moderation_mirrors' => self::reply(['seq' => 1, 'mirrors' => [$mirror]]),
-            'identity.php' => MirrorRequestsTest::identityAnswer($secret, 'jj-darkstars'),
-        ]);
+        $this->mirror('jj-darkstars', ['base_url' => MirrorRequestsTest::URL, 'public_key' => B64::encode(sodium_crypto_sign_publickey_from_secretkey($secret))]);
+        Http::fake(['*identity.php*' => MirrorRequestsTest::identityAnswer($secret, 'jj-darkstars')]);
 
         $this->signedIn()->from('/moderation/mirrors')
             ->post('/moderation/mirrors/check', ['mirror_id' => 'jj-darkstars'])

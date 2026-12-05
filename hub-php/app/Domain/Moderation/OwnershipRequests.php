@@ -2,13 +2,13 @@
 
 namespace App\Domain\Moderation;
 
+use App\Data\Client;
+use App\Data\DataException;
 use App\Domain\Replays\LobbyServerOwnership;
 use App\Domain\Replays\PlayerClaims;
 use App\Domain\Replays\Players;
 use App\Domain\Widgets\WidgetOwnership;
 use App\Domain\Widgets\Widgets;
-use App\Supabase\Client;
-use App\Supabase\SupabaseException;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -78,7 +78,7 @@ final class OwnershipRequests
 
     /**
      * The requests in one state, newest first, for one kind or all of them.
-     * `$supabase` is the moderator's own client. `$admin` reads author owners,
+     * `$client` is the moderator's own client. `$admin` reads author owners,
      * which no signed in account may read. A kind whose read failed is named
      * in `failed` rather than showing as having no requests.
      *
@@ -88,7 +88,7 @@ final class OwnershipRequests
      *
      * @return array{rows: list<array{kind: string, id: string, what: string, href: ?string, state: string, requested_by: string, requested_by_name: string, created_at: string, note: ?string, decided_by: ?string, decided_by_name: ?string, decided_at: ?string, owner: ?string, replaces: bool}>, failed: list<string>}
      */
-    public static function list(Client $supabase, Client $admin, ?string $kind, string|array $state, ?int $latest = null): array
+    public static function list(Client $client, Client $admin, ?string $kind, string|array $state, ?int $latest = null): array
     {
         $rows = [];
         $failed = [];
@@ -98,20 +98,20 @@ final class OwnershipRequests
             }
             try {
                 array_push($rows, ...match ($each) {
-                    'game' => self::games($supabase, $state, $latest),
-                    'map' => self::maps($supabase, $state, $latest),
-                    'author' => self::authors($supabase, $admin, $state, $latest),
+                    'game' => self::games($client, $state, $latest),
+                    'map' => self::maps($client, $state, $latest),
+                    'author' => self::authors($client, $admin, $state, $latest),
                     'widget' => self::widgets($state, $latest),
                     'server' => self::servers($state, $latest),
                     'player' => self::players($state, $latest),
                 });
-            } catch (SupabaseException|QueryException) {
+            } catch (DataException|QueryException) {
                 $failed[] = $each;
             }
         }
         usort($rows, fn (array $a, array $b) => strtotime($b['created_at']) <=> strtotime($a['created_at']));
 
-        return ['rows' => self::named($supabase, $rows), 'failed' => $failed];
+        return ['rows' => self::named($client, $rows), 'failed' => $failed];
     }
 
     /**
@@ -121,10 +121,10 @@ final class OwnershipRequests
      *
      * @return array{rows: list<array<string, mixed>>, failed: list<string>}
      */
-    public static function decided(Client $supabase, Client $admin, int $limit): array
+    public static function decided(Client $client, Client $admin, int $limit): array
     {
         // Each kind's newest `$limit` are enough, because the newest `$limit` overall come from them.
-        $all = self::list($supabase, $admin, null, ['approved', 'declined'], $limit);
+        $all = self::list($client, $admin, null, ['approved', 'declined'], $limit);
         $rows = array_values(array_filter($all['rows'], fn (array $row) => $row['decided_at'] !== null));
         usort($rows, fn (array $a, array $b) => self::micros($b['decided_at']) <=> self::micros($a['decided_at']));
 
@@ -172,7 +172,7 @@ final class OwnershipRequests
                 'player' => DB::table('player_claim')->where('id', (int) $id)->value('state'),
                 default => 'missing',
             };
-        } catch (SupabaseException|QueryException) {
+        } catch (DataException|QueryException) {
             return null;
         }
 
@@ -205,9 +205,9 @@ final class OwnershipRequests
     }
 
     /** @return list<array<string, mixed>> */
-    private static function games(Client $supabase, string|array $state, ?int $latest): array
+    private static function games(Client $client, string|array $state, ?int $latest): array
     {
-        $found = self::inState($supabase->from('game_ownership_request')
+        $found = self::inState($client->from('game_ownership_request')
             ->select('id,note,state,created_at,decided_by,decided_at,requested_by,requested_by_name,game(shortname,owner_user_id)'), $state, $latest)->get();
 
         return array_map(fn (array $r) => self::row('game', $r, 'Game: '.($r['game']['shortname'] ?? 'unknown'),
@@ -215,9 +215,9 @@ final class OwnershipRequests
     }
 
     /** @return list<array<string, mixed>> */
-    private static function maps(Client $supabase, string|array $state, ?int $latest): array
+    private static function maps(Client $client, string|array $state, ?int $latest): array
     {
-        $found = self::inState($supabase->from('map_ownership_request')
+        $found = self::inState($client->from('map_ownership_request')
             ->select('id,note,state,created_at,decided_by,decided_at,requested_by,requested_by_name,map(slug,map_name,owner_user_id)'), $state, $latest)->not('map_id', 'is', 'null')->get();
 
         return array_map(fn (array $r) => self::row('map', $r, 'Map: '.($r['map']['map_name'] ?? 'unknown'),
@@ -225,9 +225,9 @@ final class OwnershipRequests
     }
 
     /** @return list<array<string, mixed>> */
-    private static function authors(Client $supabase, Client $admin, string|array $state, ?int $latest): array
+    private static function authors(Client $client, Client $admin, string|array $state, ?int $latest): array
     {
-        $found = self::inState($supabase->from('map_ownership_request')
+        $found = self::inState($client->from('map_ownership_request')
             ->select('id,note,state,created_at,decided_by,decided_at,requested_by,requested_by_name,author_key'), $state, $latest)->not('author_key', 'is', 'null')->get();
         $keys = array_values(array_unique(array_column($found, 'author_key')));
         $owners = $keys === [] ? [] : array_column($admin->from('author_owner')->select('key,user_id')->in('key', $keys)->get(), 'user_id', 'key');
@@ -301,12 +301,12 @@ final class OwnershipRequests
      *
      * @param  list<array<string, mixed>>  $rows
      */
-    private static function named(Client $supabase, array $rows): array
+    private static function named(Client $client, array $rows): array
     {
         $ids = array_values(array_unique(array_filter([...array_column($rows, 'owner_id'), ...array_column($rows, 'decided_by')])));
         try {
-            $names = $ids === [] ? [] : array_column($supabase->from('profile')->select('user_id,display_name')->in('user_id', $ids)->get(), 'display_name', 'user_id');
-        } catch (SupabaseException) {
+            $names = $ids === [] ? [] : array_column($client->from('profile')->select('user_id,display_name')->in('user_id', $ids)->get(), 'display_name', 'user_id');
+        } catch (DataException) {
             $names = [];
         }
 

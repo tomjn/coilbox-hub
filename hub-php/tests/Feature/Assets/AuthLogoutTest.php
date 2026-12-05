@@ -9,7 +9,7 @@ use Tests\TestCase;
 
 /**
  * Signing out from Coilbox and from the browser. A hub token's session
- * ending is in {@see HubTokensTest}. Since #636 nothing here reaches Supabase.
+ * ending is in {@see HubTokensTest}.
  */
 class AuthLogoutTest extends TestCase
 {
@@ -28,7 +28,7 @@ class AuthLogoutTest extends TestCase
         return $this->postJson('/api/v1/auth/logout', [], $token === null ? [] : ['Authorization' => 'Bearer '.$token]);
     }
 
-    public function test_a_supabase_token_or_no_token_is_a_401_without_asking_supabase(): void
+    public function test_a_supabase_token_or_no_token_is_a_401(): void
     {
         foreach ([null, 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1In0.c2lnbmF0dXJl', 'not-a-token', 'a.b.c d'] as $token) {
             $this->logout($token)->assertStatus(401)->assertExactJson(['error' => 'Send an access token as "Authorization: Bearer <token>".']);
@@ -57,7 +57,7 @@ class AuthLogoutTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_a_browser_still_holding_supabase_tokens_is_signed_out_without_asking_supabase(): void
+    public function test_a_browser_still_holding_supabase_tokens_is_signed_out(): void
     {
         $this->withoutMiddleware(ValidateCsrfToken::class);
         $this->withSession(['supabase' => ['access_token' => 'live', 'refresh_token' => 'r', 'expires_at' => time() + 3600, 'user_id' => self::USER, 'aal' => 'aal1']]);

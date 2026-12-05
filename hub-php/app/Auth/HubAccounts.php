@@ -2,8 +2,8 @@
 
 namespace App\Auth;
 
-use App\Supabase\Local\Profiles;
-use App\Supabase\Local\Values;
+use App\Data\Profiles;
+use App\Data\Values;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -23,7 +23,7 @@ use RuntimeException;
  */
 final class HubAccounts
 {
-    /** `copy_hash` on an account made on the hub rather than copied from Supabase. */
+    /** `copy_hash` on an account made on the hub rather than brought over from a Supabase account. */
     public const MADE_ON_HUB = 'made-on-hub';
 
     /**

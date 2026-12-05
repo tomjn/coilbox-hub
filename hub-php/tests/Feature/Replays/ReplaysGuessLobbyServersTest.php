@@ -25,8 +25,7 @@ class ReplaysGuessLobbyServersTest extends ModerationTestCase
     {
         parent::setUp();
         config([
-            'hub.games_store' => 'mariadb', 'hub.maps_store' => 'mariadb', 'hub.pictures_store' => 'mariadb',
-            'hub.mirrors_store' => 'mariadb', 'app.url' => 'https://hub.test',
+            'app.url' => 'https://hub.test',
             'hub.mirrors.secret_key' => self::fixtureKeys()['hub_secret_key'], 'hub.mirrors.next_secret_key' => '',
             'hub.mirrors.reservation' => 86400,
         ]);
@@ -174,7 +173,7 @@ class ReplaysGuessLobbyServersTest extends ModerationTestCase
         $this->listed();
         $this->artisan('replays:guess-lobby-servers')->assertSuccessful();
 
-        $this->supabase();
+        $this->grantCapability();
 
         $this->signedIn()->get('/moderation/lobby-servers')->assertOk()->assertSee('1 replay, 1 of them guessed from the game');
     }

@@ -23,7 +23,7 @@ final class AuthDiscovery
 
     public const VERSION = 1;
 
-    /** Must match `[auth.email] enable_signup` in supabase/config.toml. */
+    /** The hub has no email and password sign in, as Supabase did not here. */
     public const EMAIL_PASSWORD_ENABLED = false;
 
     /**

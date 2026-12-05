@@ -2,36 +2,26 @@
 
 namespace Tests\Feature\Moderation;
 
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\Client\Factory;
-use Illuminate\Http\Client\Request;
-use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 /**
- * A faked Supabase and a faked session for the moderation pages. Nothing here
- * reaches the network, and every write a test makes lands in `$sent`.
+ * A signed in session and moderator capability rows for the moderation pages.
+ * Tests seed the real tables and assert on the rows the pages leave behind.
  */
 abstract class ModerationTestCase extends TestCase
 {
     use RefreshDatabase;
 
-    protected const URL = 'https://sb.test';
-
     protected const MODERATOR = 'cccccccc-cccc-cccc-cccc-cccccccccccc';
-
-    /** @var list<Request> */
-    protected array $sent = [];
 
     protected function setUp(): void
     {
         parent::setUp();
-        config([
-            'hub.supabase.url' => self::URL,
-            'hub.supabase.publishable_key' => 'sb_publishable_test',
-            'hub.supabase.service_role_key' => 'service-key',
-        ]);
-        $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class);
+        $this->withoutMiddleware(ValidateCsrfToken::class);
     }
 
     /** A signed in session, the way HubSession stores one. */
@@ -40,51 +30,40 @@ abstract class ModerationTestCase extends TestCase
         return $this->signedInAs(self::MODERATOR, $aal, ['email' => 'mod@example.com']);
     }
 
-    /**
-     * Supabase. `$routes` maps `METHOD fragment` (or just a fragment) to a
-     * response, checked in order before the defaults. `is_moderator` answers
-     * `$moderator` and `capability_access` answers `$access` unless a route
-     * says otherwise. Anything unmatched is a 500, so a request nobody
-     * expected fails loudly.
-     *
-     * @param  array<string, mixed>  $routes
-     */
-    protected function supabase(array $routes = [], bool $moderator = true, string $access = 'none'): void
+    /** Gives an account a capability, by default the moderator one. */
+    protected function grantCapability(string $capability = 'can_moderate', string $userId = self::MODERATOR): void
     {
-        $routes += [
-            'POST /rpc/is_moderator' => self::reply($moderator),
-            'POST /rpc/capability_access' => self::reply($access),
-        ];
-        Http::swap(new Factory);
-        Http::fake(function (Request $request) use ($routes) {
-            $this->sent[] = $request;
-            $url = urldecode($request->url());
-            foreach ($routes as $fragment => $response) {
-                [$method, $needle] = str_contains($fragment, ' ') ? explode(' ', $fragment, 2) : [null, $fragment];
-                if (($method === null || $method === $request->method()) && str_contains($url, $needle)) {
-                    return is_callable($response) ? $response($request) : $response;
-                }
-            }
-
-            return Http::response(['message' => 'unexpected '.$request->method().' '.$url], 500);
-        });
+        $this->hubToken($userId);
+        DB::table('user_capability')->insertOrIgnore([
+            'user_id' => $userId,
+            'capability' => $capability,
+            'granted_at' => '2026-01-01 00:00:00.000000',
+        ]);
     }
 
-    protected static function reply(mixed $value, int $status = 200, array $headers = []): mixed
+    /** Makes the moderator an account who must enter a code in each session. */
+    protected function requireSecondFactor(string $userId = self::MODERATOR): void
     {
-        return Http::response(json_encode($value), $status, ['Content-Type' => 'application/json'] + $headers);
+        $this->hubToken($userId);
+        DB::table('auth_factor')->insert([
+            'id' => 'f0000000-0000-4000-8000-000000000001',
+            'user_id' => $userId,
+            'friendly_name' => 'Phone',
+            'secret' => 'x',
+            'status' => 'verified',
+            'created_at' => '2026-10-01 10:00:00.000000',
+            'updated_at' => '2026-10-01 10:00:00.000000',
+        ]);
     }
 
-    /** A PostgREST error with a code. */
-    protected static function error(string $code = 'XX000', int $status = 400): mixed
+    /** Row counts of every table, to show that a refused request wrote nothing. @return array<string, int> */
+    protected function rowCounts(): array
     {
-        return self::reply(['code' => $code, 'message' => 'boom'], $status);
-    }
+        $counts = [];
+        foreach (Schema::getTableListing() as $table) {
+            $counts[$table] = DB::table($table)->count();
+        }
 
-    /** @return list<Request> */
-    protected function sentWrites(): array
-    {
-        return array_values(array_filter($this->sent, fn (Request $r) => in_array($r->method(), ['PATCH', 'DELETE'], true)
-            || ($r->method() === 'POST' && ! str_contains($r->url(), '/rpc/is_moderator') && ! str_contains($r->url(), '/rpc/capability_access'))));
+        return $counts;
     }
 }

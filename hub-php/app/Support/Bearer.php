@@ -4,16 +4,15 @@ namespace App\Support;
 
 use App\Auth\HubAccounts;
 use App\Auth\HubTokens;
+use App\Data\Client;
+use App\Data\Data;
+use App\Data\Profiles;
 use App\Domain\Replays\AutohostKeys;
-use App\Supabase\Client;
-use App\Supabase\Local\Profiles;
-use App\Supabase\Supabase;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * The desktop app's sign in on `/api/v1`, `lib/supabase/bearer.ts` in the Next
- * app. Coilbox sends its access token as `Authorization: Bearer <token>`.
+ * The desktop app's sign in on `/api/v1`. Coilbox sends its access token as `Authorization: Bearer <token>`.
  * The token is a hub token (`id|secret`) or an autohost key, both checked on
  * the hub, and nothing else in the request is trusted about who is calling.
  * Supabase's tokens stopped working in #636.
@@ -65,7 +64,7 @@ final class Bearer
                 return Api::error('That autohost key is not valid. Ask a moderator for a new one.', 401);
             }
 
-            return new self($user, $key->user_id, Supabase::forUser($key->user_id, 'aal1'), $key);
+            return new self($user, $key->user_id, Data::forUser($key->user_id, 'aal1'), $key);
         }
         $userId = HubTokens::userIdFor($token);
         $user = $userId === null ? null : HubAccounts::user($userId);
@@ -75,6 +74,6 @@ final class Bearer
         Profiles::seed($user);
 
         // Coilbox does not ask for an authenticator code, so aal1.
-        return new self($user, $userId, Supabase::forUser($userId, 'aal1'));
+        return new self($user, $userId, Data::forUser($userId, 'aal1'));
     }
 }

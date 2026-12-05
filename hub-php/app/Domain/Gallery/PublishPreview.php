@@ -2,7 +2,7 @@
 
 namespace App\Domain\Gallery;
 
-use App\Supabase\Local\ItemRules;
+use App\Data\ItemRules;
 
 /**
  * What the publish form says about a pasted code before it is published.

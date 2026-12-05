@@ -6,9 +6,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Empties `community_point` inside the test's own transaction. On MariaDB the
- * schema is migrated once per run, and tests that fake Supabase without
- * RefreshDatabase still award points for real, so their rows are committed
- * and would otherwise be counted here. Use it after RefreshDatabase.
+ * schema is migrated once per run, and tests without RefreshDatabase that
+ * award points commit their rows, which would otherwise be counted here. Use it after RefreshDatabase.
  */
 trait StartsWithNoPoints
 {

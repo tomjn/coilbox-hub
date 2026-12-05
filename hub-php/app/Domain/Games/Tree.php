@@ -2,8 +2,8 @@
 
 namespace App\Domain\Games;
 
-use App\Supabase\Client;
-use App\Supabase\SupabaseException;
+use App\Data\Client;
+use App\Data\DataException;
 
 /**
  * The build tree (#228): a game's units grouped by faction, rooted at the start
@@ -239,16 +239,16 @@ final class Tree
      *
      * @return array{factions: list<array<string, mixed>>, ungrouped: list<array<string, mixed>>}|null
      */
-    public static function loadTree(Client $supabase, string $shortname, ?string $version = null, ?string $factionKey = null): ?array
+    public static function loadTree(Client $client, string $shortname, ?string $version = null, ?string $factionKey = null): ?array
     {
         $versioned = $version !== null && $version !== '';
 
         // Paged, because the walk is over a whole game and a truncated read
         // does not draw a smaller tree, it draws a wrong one: every build
         // option pointing at a unit past the cap is dropped as dangling.
-        $units = ReadAll::rows(function () use ($supabase, $shortname, $version, $versioned) {
+        $units = ReadAll::rows(function () use ($client, $shortname, $version, $versioned) {
             if ($versioned) {
-                return $supabase
+                return $client
                     ->from('game_unit')
                     ->select(
                         'unit_name,full_name,faction_key,stats,build_options,morph_targets,game!inner(shortname),'.
@@ -259,7 +259,7 @@ final class Tree
                     ->order('unit_name');
             }
 
-            return $supabase
+            return $client
                 ->from('game_unit')
                 ->select('unit_name,full_name,faction_key,build_options,morph_targets,stats,game!inner(shortname)')
                 ->eq('game.shortname', $shortname)
@@ -271,8 +271,8 @@ final class Tree
         });
 
         try {
-            $game = $supabase->from('game')->select('start_units')->eq('shortname', $shortname)->maybeSingle();
-        } catch (SupabaseException) {
+            $game = $client->from('game')->select('start_units')->eq('shortname', $shortname)->maybeSingle();
+        } catch (DataException) {
             return null;
         }
         if ($units === null || $game === null) {

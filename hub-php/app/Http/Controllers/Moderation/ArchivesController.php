@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers\Moderation;
 
+use App\Data\DataException;
 use App\Domain\Mirrors\Removal;
 use App\Domain\Moderation\Access;
-use App\Supabase\SupabaseException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -17,16 +17,16 @@ class ArchivesController extends ModerationController
 {
     public function index(Request $request): View|RedirectResponse
     {
-        $supabase = Access::moderatorClient();
-        if ($supabase === null) {
+        $client = Access::moderatorClient();
+        if ($client === null) {
             return Access::refuse('/moderation/archives');
         }
         $q = $request->query('q');
         $term = is_string($q) ? trim($q) : '';
 
         try {
-            $data = $supabase->rpc('moderation_archives', ['p_query' => $term]);
-        } catch (SupabaseException) {
+            $data = $client->rpc('moderation_archives', ['p_query' => $term]);
+        } catch (DataException) {
             $data = null;
         }
 
@@ -40,13 +40,13 @@ class ArchivesController extends ModerationController
 
     public function remove(Request $request): RedirectResponse
     {
-        $supabase = Access::moderatorClient();
-        if ($supabase === null) {
+        $client = Access::moderatorClient();
+        if ($client === null) {
             return $this->back('/moderation/archives');
         }
         $note = trim((string) $request->input('note', ''));
         $state = Removal::remove(
-            $supabase,
+            $client,
             (string) $request->input('archive_id', ''),
             (string) $request->input('reason', ''),
             $note === '' ? null : $note,
@@ -66,11 +66,11 @@ class ArchivesController extends ModerationController
 
     public function dismiss(Request $request): RedirectResponse
     {
-        $supabase = Access::moderatorClient();
-        if ($supabase === null) {
+        $client = Access::moderatorClient();
+        if ($client === null) {
             return $this->back('/moderation/archives');
         }
-        $state = Removal::dismiss($supabase, (string) $request->input('archive_id', ''));
+        $state = Removal::dismiss($client, (string) $request->input('archive_id', ''));
 
         return redirect()->back(fallback: '/moderation/archives')->with('archivesState', $state);
     }

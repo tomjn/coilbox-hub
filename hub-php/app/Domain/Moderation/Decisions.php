@@ -2,11 +2,10 @@
 
 namespace App\Domain\Moderation;
 
+use App\Data\Client;
+use App\Data\DataException;
 use App\Domain\Maps\Labels;
 use App\Domain\Replays\ReplayModeration;
-use App\Supabase\Client;
-use App\Supabase\Local\ItemStore;
-use App\Supabase\SupabaseException;
 use Illuminate\Database\QueryException;
 
 /**
@@ -23,16 +22,16 @@ final class Decisions
      *
      * @return array{rows: list<array{kind: string, what: string, href: ?string, verdict: string, at: string, by: ?string, by_name: ?string, count: int}>, failed: list<string>}
      */
-    public static function recent(Client $supabase, Client $admin, int $limit = Trail::PAGE_SIZE): array
+    public static function recent(Client $client, Client $admin, int $limit = Trail::PAGE_SIZE): array
     {
         $failed = [];
         try {
-            $reports = self::reports($supabase, $limit);
-        } catch (SupabaseException|QueryException) {
+            $reports = self::reports($client, $limit);
+        } catch (DataException|QueryException) {
             $reports = [];
             $failed[] = 'Reports';
         }
-        $requests = OwnershipRequests::decided($supabase, $admin, $limit);
+        $requests = OwnershipRequests::decided($client, $admin, $limit);
         foreach ($requests['failed'] as $kind) {
             $failed[] = OwnershipRequests::KINDS[$kind];
         }
@@ -49,7 +48,7 @@ final class Decisions
         usort($rows, fn (array $a, array $b) => OwnershipRequests::micros($b['at']) <=> OwnershipRequests::micros($a['at']));
         $rows = array_slice($rows, 0, $limit);
 
-        return ['rows' => self::named($supabase, $rows), 'failed' => $failed];
+        return ['rows' => self::named($client, $rows), 'failed' => $failed];
     }
 
     /**
@@ -58,15 +57,13 @@ final class Decisions
      *
      * @return list<array<string, mixed>>
      */
-    private static function reports(Client $supabase, int $limit): array
+    private static function reports(Client $client, int $limit): array
     {
-        // Supabase's copy of the table has neither column (#671, #784).
-        $extra = ItemStore::state() === 'mariadb' ? ',replay_id,outcome' : '';
         // The limit counts decisions, not reports, so read pages of reports until enough decisions have formed.
         $groups = [];
         for ($from = 0; ; $from += $limit) {
-            $page = $supabase->from('report')
-                ->select('id,item_id,map_id,handled_at,handled_by'.$extra.',item(id,title,deleted_at),map(slug,map_name,display_name,map_version)')
+            $page = $client->from('report')
+                ->select('id,item_id,map_id,handled_at,handled_by,replay_id,outcome,item(id,title,deleted_at),map(slug,map_name,display_name,map_version)')
                 ->not('handled_at', 'is', 'null')->order('handled_at', ascending: false)->order('id', ascending: false)
                 ->range($from, $from + $limit - 1)->get();
             foreach ($page as $report) {
@@ -150,12 +147,12 @@ final class Decisions
      * @param  list<array<string, mixed>>  $rows
      * @return list<array<string, mixed>>
      */
-    private static function named(Client $supabase, array $rows): array
+    private static function named(Client $client, array $rows): array
     {
         $ids = array_values(array_unique(array_filter(array_column(array_filter($rows, fn (array $r) => $r['by_name'] === null), 'by'))));
         try {
-            $names = $ids === [] ? [] : array_column($supabase->from('profile')->select('user_id,display_name')->in('user_id', $ids)->get(), 'display_name', 'user_id');
-        } catch (SupabaseException) {
+            $names = $ids === [] ? [] : array_column($client->from('profile')->select('user_id,display_name')->in('user_id', $ids)->get(), 'display_name', 'user_id');
+        } catch (DataException) {
             $names = [];
         }
 

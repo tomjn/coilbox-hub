@@ -2,11 +2,12 @@
 
 namespace App\Http\Controllers\Promotion;
 
+use App\Data\Data;
 use App\Domain\Moderation\Meters;
 use App\Domain\Moderation\Orphans;
 use App\Domain\Promotion\PromotionJob;
 use App\Http\Controllers\Controller;
-use App\Supabase\Supabase;
+use App\Http\Middleware\PromotionJobToken;
 use App\Support\Api;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -15,14 +16,14 @@ use Illuminate\Http\Response;
 
 /**
  * `/api/v1/promotion`, the daily promotion job's API (#616). Every route sits
- * behind {@see \App\Http\Middleware\PromotionJobToken}. Nothing here is for a
+ * behind {@see PromotionJobToken}. Nothing here is for a
  * browser, so there are no CORS headers, and nothing may be cached.
  */
 class PromotionApiController extends Controller
 {
     private function job(): PromotionJob
     {
-        return new PromotionJob(Supabase::admin());
+        return new PromotionJob(Data::admin());
     }
 
     private static function ok(mixed $body): JsonResponse
@@ -159,12 +160,12 @@ class PromotionApiController extends Controller
 
     public function unclaimed(Request $request): JsonResponse
     {
-        return self::ok(Orphans::unclaimed(Supabase::admin(), self::limit($request, Orphans::CLEANUP_BATCH)));
+        return self::ok(Orphans::unclaimed(Data::admin(), self::limit($request, Orphans::CLEANUP_BATCH)));
     }
 
     public function abandoned(): JsonResponse
     {
-        return self::ok(Orphans::abandonedDeletions(Supabase::admin(), CarbonImmutable::now('UTC')));
+        return self::ok(Orphans::abandonedDeletions(Data::admin(), CarbonImmutable::now('UTC')));
     }
 
     public function games(): JsonResponse
@@ -191,6 +192,6 @@ class PromotionApiController extends Controller
 
     public function meters(): JsonResponse
     {
-        return self::ok(Meters::fetch(Supabase::admin(), CarbonImmutable::now('UTC')));
+        return self::ok(Meters::fetch(Data::admin(), CarbonImmutable::now('UTC')));
     }
 }

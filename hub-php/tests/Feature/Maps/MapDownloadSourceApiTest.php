@@ -5,13 +5,12 @@ namespace Tests\Feature\Maps;
 use App\Domain\Games\Download;
 use App\Support\HubCache;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
-use Tests\Feature\Moderation\ModerationTestCase;
+use Tests\TestCase;
 
 /** `POST /api/v1/maps/download-sources`: a script adds one address to one map (#738). */
-class MapDownloadSourceApiTest extends ModerationTestCase
+class MapDownloadSourceApiTest extends TestCase
 {
     use RefreshDatabase;
 
@@ -33,17 +32,11 @@ class MapDownloadSourceApiTest extends ModerationTestCase
     /** @var array<string, string> */
     private array $tokens = [];
 
-    /** The hub's request to Supabase carries no token, so the fake follows who `add()` is sending as. */
-    private bool $sendingAsModerator = false;
-
     protected function setUp(): void
     {
         parent::setUp();
-        config(['hub.maps_store' => 'mariadb']);
         $this->tokens = ['owner' => $this->hubToken(self::OWNER), 'stranger' => $this->hubToken(self::STRANGER), 'moderator' => $this->hubToken(self::MOD)];
-        $this->supabase([
-            'POST /rpc/is_moderator' => fn (Request $r) => self::reply($this->sendingAsModerator),
-        ]);
+        DB::table('user_capability')->insert(['user_id' => self::MOD, 'capability' => 'can_moderate', 'granted_at' => '2026-10-01 10:00:00.000000']);
         DB::table('map')->insert([
             'id' => self::COMET, 'map_name' => 'Comet 1.0', 'slug' => 'comet', 'width_elmos' => 6144, 'height_elmos' => 6144,
             'world_height_min' => -10.0, 'world_height_max' => 300.0, 'appearance' => '{}', 'curated_tags' => '[]',
@@ -59,7 +52,6 @@ class MapDownloadSourceApiTest extends ModerationTestCase
     /** @param array<string, string> $body */
     private function add(array $body, ?string $token = 'moderator'): TestResponse
     {
-        $this->sendingAsModerator = $token === 'moderator';
         $headers = ['Content-Type' => 'application/json'] + ($token === null ? [] : ['Authorization' => 'Bearer '.($this->tokens[$token] ?? $token)]);
 
         return $this->call('POST', '/api/v1/maps/download-sources', [], [], [], $this->transformHeadersToServerVars($headers), json_encode($body));

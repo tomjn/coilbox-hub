@@ -12,10 +12,10 @@ use Illuminate\Support\Facades\Schema;
  *
  * Postgres has two partial unique indexes on `map_ownership_request`, one open
  * request per person per map and one per person per author. MariaDB has no
- * partial indexes, so `App\Supabase\Local` checks both before it writes.
+ * partial indexes, so `App\Data` checks both before it writes.
  *
  * The views (`map_browse`, `map_listing`, `map_pack_entry` and the author
- * views) are worked out in PHP by `App\Supabase\Local\MapViews`.
+ * views) are worked out in PHP by `App\Data\MapViews`.
  *
  * The hub reads Supabase until `php artisan maps:copy` has copied the rows and
  * set `data_move` to `mariadb` for `maps`.

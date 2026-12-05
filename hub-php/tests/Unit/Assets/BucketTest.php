@@ -2,29 +2,31 @@
 
 namespace Tests\Unit\Assets;
 
+use App\Data\Data;
+use App\Data\DataException;
+use App\Data\StagedObjects;
 use App\Domain\Assets\Bucket;
 use App\Domain\Assets\Cdn;
-use App\Supabase\Supabase;
-use App\Supabase\SupabaseException;
-use Illuminate\Http\Client\Request;
-use Illuminate\Support\Facades\Http;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /** Ported from `lib/assets/bucket.test.ts`. */
 class BucketTest extends TestCase
 {
+    use RefreshDatabase;
+
     private const PATH = 'units/bar/buildpic/abc.webp';
 
     protected function setUp(): void
     {
         parent::setUp();
         config([
-            'hub.supabase.url' => 'https://sb.test',
-            'hub.supabase.publishable_key' => 'sb_publishable_test',
-            'hub.supabase.service_role_key' => 'sb_secret_test',
             'hub.asset_cdn_base' => null,
             'app.url' => 'https://hub.example',
         ]);
+        Storage::fake('staged');
     }
 
     public function test_a_bucket_path_becomes_the_hubs_own_route(): void
@@ -33,90 +35,69 @@ class BucketTest extends TestCase
         $this->assertSame('https://hub.example/assets/staged/units/bar/buildpic/abc.webp', Bucket::tierUrl('/'.self::PATH));
     }
 
-    /** @param list<array<string, string>> $rows */
-    private function fake(array $rows, mixed $download = 'hello', int $rowStatus = 200): void
+    /** An asset row at the path, and the object on the disk when `$object` is true. */
+    private function stage(string $tier = 'bucket', string $moderation = 'approved', bool $object = true, string $path = self::PATH): void
     {
-        Http::fake([
-            'sb.test/rest/v1/asset*' => Http::response($rows, $rowStatus),
-            'sb.test/storage/v1/object/staged-pictures/*' => is_int($download)
-                ? Http::response(['message' => 'x'], $download)
-                : Http::response($download, 200, ['Content-Type' => 'image/webp']),
+        DB::table('asset')->insert([
+            'id' => '00000000-0000-4000-8000-000000000001', 'game' => 'bar', 'unit_name' => 'armsolar', 'map_name' => null, 'variant' => 'buildpic',
+            'source_hash' => 'raw', 'hash' => 'abc', 'encode_profile' => 'webp-lossless-256', 'path' => $path, 'origin' => 'extracted',
+            'tier' => $tier, 'mime' => 'image/webp', 'bytes' => 5, 'width' => 256, 'height' => 256, 'map_width' => null, 'map_height' => null,
+            'source_archive' => 'a.sdz', 'seen_at' => '2026-09-01 10:00:00.000000', 'promoted_at' => null, 'uploaded_by' => null,
+            'moderation' => $moderation, 'approval_source' => $moderation === 'approved' ? 'seed' : null,
+            'created_at' => '2026-09-01 10:00:00.000000', 'updated_at' => '2026-09-01 10:00:00.000000',
         ]);
+        if ($object) {
+            StagedObjects::upload($path, 'hello', 'image/webp', false);
+        }
     }
 
     private function fetch(): ?array
     {
-        return Bucket::fetchApprovedStagedPicture(Supabase::anon(), Supabase::admin(), self::PATH);
+        return Bucket::fetchApprovedStagedPicture(Data::anon(), Data::admin(), self::PATH);
     }
 
     public function test_an_approved_bucket_rows_bytes_are_read_from_the_bucket_at_its_path(): void
     {
-        $this->fake([['mime' => 'image/webp', 'tier' => 'bucket']]);
+        $this->stage();
 
         $this->assertSame(['bytes' => 'hello', 'mime' => 'image/webp'], $this->fetch());
-        Http::assertSent(fn (Request $r) => $r->url() === 'https://sb.test/storage/v1/object/staged-pictures/units/bar/buildpic/abc.webp');
     }
 
-    public function test_the_row_read_asks_for_this_path_approved_and_nothing_looser(): void
+    public function test_a_row_that_is_not_approved_or_is_at_another_path_is_null(): void
     {
-        $this->fake([['mime' => 'image/webp', 'tier' => 'bucket']]);
-        $this->fetch();
-
-        Http::assertSent(function (Request $r) {
-            if (! str_contains($r->url(), '/rest/v1/asset')) {
-                return false;
-            }
-            parse_str((string) parse_url($r->url(), PHP_URL_QUERY), $q);
-
-            return $q['path'] === 'eq.'.self::PATH
-                && $q['tier'] === 'in.(bucket,static)'
-                && $q['moderation'] === 'eq.approved'
-                && $q['order'] === 'tier.desc'
-                && $q['limit'] === '1'
-                && ! str_contains($r->header('apikey')[0], 'secret');
-        });
+        $this->stage(moderation: 'pending');
+        $this->assertNull($this->fetch());
+        $this->assertNull(Bucket::fetchApprovedStagedPicture(Data::anon(), Data::admin(), 'units/bar/buildpic/other.webp'));
     }
 
-    public function test_a_promoted_row_answers_with_its_durable_url_and_the_bucket_is_never_asked(): void
+    public function test_a_promoted_row_answers_with_its_durable_url_and_needs_no_object(): void
     {
-        $this->fake([['mime' => 'image/webp', 'tier' => 'static']]);
+        $this->stage('static', object: false);
 
         $this->assertSame(['promoted' => Cdn::staticTierUrl(self::PATH)], $this->fetch());
-        Http::assertNotSent(fn (Request $r) => str_contains($r->url(), '/storage/'));
     }
 
-    public function test_no_approved_row_is_null_and_the_bucket_is_never_asked(): void
+    public function test_no_approved_row_is_null_even_with_an_object_on_the_disk(): void
     {
-        $this->fake([]);
+        StagedObjects::upload(self::PATH, 'hello', 'image/webp', false);
 
         $this->assertNull($this->fetch());
-        Http::assertNotSent(fn (Request $r) => str_contains($r->url(), '/storage/'));
     }
 
-    /** Storage answers a missing object with 400 and a `NoSuchKey` body. */
     public function test_an_approved_row_with_no_object_is_null(): void
     {
-        $this->fake([['mime' => 'image/webp', 'tier' => 'bucket']], 400);
+        $this->stage(object: false);
         $this->assertNull($this->fetch());
-    }
 
-    public function test_an_approved_row_with_a_404_object_is_null(): void
-    {
-        $this->fake([['mime' => 'image/webp', 'tier' => 'bucket']], 404);
+        // The row says the object is there and the file is gone.
+        StagedObjects::upload(self::PATH, 'hello', 'image/webp', false);
+        unlink(StagedObjects::file(self::PATH));
         $this->assertNull($this->fetch());
-    }
-
-    public function test_any_other_bucket_failure_throws(): void
-    {
-        $this->fake([['mime' => 'image/webp', 'tier' => 'bucket']], 500);
-        $this->expectException(SupabaseException::class);
-        $this->fetch();
     }
 
     public function test_a_failed_row_read_throws(): void
     {
-        $this->fake(['message' => 'connection refused'], 'x', 500);
-        $this->expectException(SupabaseException::class);
-        $this->fetch();
+        $this->expectException(DataException::class);
+        $this->withBrokenDatabase(fn () => $this->fetch());
     }
 }

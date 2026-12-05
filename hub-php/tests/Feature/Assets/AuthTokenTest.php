@@ -8,8 +8,7 @@ use Tests\TestCase;
 
 /**
  * The token endpoint's checks and limits, and the auth document. The hub's
- * own sign in and tokens are in {@see HubTokensTest}. Since #636 nothing here
- * reaches Supabase.
+ * own sign in and tokens are in {@see HubTokensTest}.
  */
 class AuthTokenTest extends TestCase
 {
@@ -23,7 +22,7 @@ class AuthTokenTest extends TestCase
         Http::fake();
     }
 
-    public function test_a_code_the_hub_never_issued_is_refused_without_asking_supabase(): void
+    public function test_a_code_the_hub_never_issued_is_refused(): void
     {
         $this->postJson('/api/v1/auth/token?grant_type=pkce', ['auth_code' => 'supabase-code', 'code_verifier' => 'verifier'])
             ->assertNotFound()
@@ -84,12 +83,5 @@ class AuthTokenTest extends TestCase
             ->json();
         $this->assertArrayNotHasKey('supabase_url', $body);
         $this->assertArrayNotHasKey('publishable_key', $body);
-    }
-
-    public function test_the_auth_document_needs_no_supabase_settings(): void
-    {
-        config(['hub.supabase.url' => '', 'hub.supabase.publishable_key' => '']);
-
-        $this->getJson('/api/v1/auth')->assertOk()->assertJsonPath('format', 'coilbox-hub-auth');
     }
 }

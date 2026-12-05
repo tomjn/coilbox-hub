@@ -3,6 +3,9 @@
 namespace App\Http\Controllers\Gallery;
 
 use App\Auth\HubSession;
+use App\Data\Client;
+use App\Data\Data;
+use App\Data\DataException;
 use App\Domain\Downloads\Downloads;
 use App\Domain\Gallery\Art\ItemArt;
 use App\Domain\Gallery\ItemPage;
@@ -13,9 +16,6 @@ use App\Domain\Gallery\Workshop\PresetCommands;
 use App\Domain\Games\Cached as GamesCached;
 use App\Domain\Moderation\ItemRestore;
 use App\Http\Controllers\Controller;
-use App\Supabase\Client;
-use App\Supabase\Supabase;
-use App\Supabase\SupabaseException;
 use App\Support\HubCache;
 use App\Support\Nav;
 use App\Support\Site;
@@ -53,18 +53,18 @@ class ItemController extends Controller
      */
     public function withdrawn(string $id): Response|RedirectResponse
     {
-        $supabase = HubSession::client();
-        if ($supabase === null) {
+        $client = HubSession::client();
+        if ($client === null) {
             return $this->notFound($id);
         }
-        $item = ItemPage::forVisitor($supabase, $id);
+        $item = ItemPage::forVisitor($client, $id);
         if ($item === null) {
             return $this->notFound($id);
         }
         if (($item['deleted_at'] ?? null) === null) {
             return redirect('/item/'.$id);
         }
-        $pictures = ItemPage::pictures($supabase, $this->admin(), $item);
+        $pictures = ItemPage::pictures($client, Data::admin(), $item);
 
         $moderator = (Nav::current()['moderation'] ?? null) === 'granted';
 
@@ -72,7 +72,7 @@ class ItemController extends Controller
             'owner' => $item['author_id'] === HubSession::userId(),
             'moderator' => $moderator,
             'withdrawn' => true,
-            'restore' => $moderator ? ItemRestore::check($supabase, $id, (string) $item['deleted_at']) : null,
+            'restore' => $moderator ? ItemRestore::check($client, $id, (string) $item['deleted_at']) : null,
         ], ['title' => 'Withdrawn', 'robots' => 'noindex']);
     }
 
@@ -81,14 +81,14 @@ class ItemController extends Controller
     {
         $reason = trim((string) $request->input('reason', ''));
         if ($reason !== '') {
-            $supabase = HubSession::client() ?? Supabase::anon();
+            $client = HubSession::client() ?? Data::anon();
             try {
-                $supabase->from('report')->insert([
+                $client->from('report')->insert([
                     'item_id' => (string) $request->input('item_id', $id),
                     'reason' => mb_substr($reason, 0, 1000),
                     'reporter_id' => HubSession::userId(),
                 ])->execute();
-            } catch (SupabaseException $e) {
+            } catch (DataException $e) {
                 report($e);
             }
             HubCache::invalidate([HubCache::item($id)]);
@@ -109,13 +109,13 @@ class ItemController extends Controller
             return $back->with('featureState', ['ok' => false, 'message' => 'The form did not reach the hub. Reload the page and try again.']);
         }
         $featured = $request->input('featured') === 'true';
-        $supabase = HubSession::client();
-        if ($supabase === null) {
+        $client = HubSession::client();
+        if ($client === null) {
             return $back->with('featureState', ['ok' => false, 'message' => 'You are signed out. Sign in, then try again.']);
         }
         try {
-            $changed = $supabase->rpc('set_item_featured', ['item_id' => $target, 'featured' => $featured]);
-        } catch (SupabaseException $e) {
+            $changed = $client->rpc('set_item_featured', ['item_id' => $target, 'featured' => $featured]);
+        } catch (DataException $e) {
             if ($e->errorCode === '42501') {
                 return $back->with('featureState', ['ok' => false, 'message' => 'Only a moderator can feature a gallery item.']);
             }
@@ -139,7 +139,7 @@ class ItemController extends Controller
      */
     private function page(array $item, array $pictures, array $controls, array $meta = []): Response
     {
-        // Imports counted in Supabase before the move, plus those counted since.
+        // The item's stored count holds imports from before the hub counted downloads itself, plus those counted since.
         $item['import_count'] = (int) $item['import_count'] + Downloads::total('item', $item['id']);
         $kind = $item['kind'];
         $game = $item['game_key'];
@@ -212,14 +212,5 @@ class ItemController extends Controller
         }
 
         return response()->view('gallery.item-not-found', ['id' => $id], 404);
-    }
-
-    private function admin(): ?Client
-    {
-        try {
-            return Supabase::admin();
-        } catch (SupabaseException) {
-            return null;
-        }
     }
 }

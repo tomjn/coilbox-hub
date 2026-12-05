@@ -2,8 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Data\Values;
 use App\Domain\Assets\UnitArt;
-use App\Supabase\Local\Values;
 use App\Support\HubCache;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Blade;
@@ -20,9 +20,6 @@ class UnitArtTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->useLocalCatalogue();
-        config(['hub.pictures_store' => 'mariadb']);
-        $this->fakeSupabaseRemainder();
         $this->seedCatalogue();
     }
 

@@ -29,7 +29,7 @@ class RestoreItemTest extends ModerationTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['hub.items_store' => 'mariadb', 'hub.games_store' => 'mariadb', 'hub.maps_store' => 'mariadb', 'hub.pictures_store' => 'mariadb', 'hub.mirrors_store' => 'mariadb', 'app.url' => 'https://hub.test']);
+        config(['app.url' => 'https://hub.test']);
         foreach ([self::AUTHOR => 'Author', self::REPORTER => 'Reporter', self::OTHER_REPORTER => 'Other', self::MODERATOR => 'Moddy'] as $id => $name) {
             DB::table('profile')->insert(['user_id' => $id, 'display_name' => $name, 'created_at' => self::NOW, 'updated_at' => self::NOW]);
         }
@@ -39,7 +39,6 @@ class RestoreItemTest extends ModerationTestCase
             'description' => '', 'tags' => '[]', 'container' => json_encode((object) ['format' => 'coilbox']), 'author_id' => self::AUTHOR,
             'author_name' => 'Author', 'created_at' => '2026-11-01 10:00:00.000000', 'updated_at' => '2026-11-01 10:00:00.000000', 'import_count' => 0,
         ]);
-        $this->supabase(['/auth/v1/user' => self::reply(['id' => self::MODERATOR, 'factors' => [], 'email' => 'x@example.test', 'user_metadata' => []])]);
     }
 
     private function report(string $id, string $reporter): void

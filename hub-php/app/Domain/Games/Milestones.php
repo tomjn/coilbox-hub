@@ -2,7 +2,7 @@
 
 namespace App\Domain\Games;
 
-use App\Supabase\Client;
+use App\Data\Client;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;

@@ -2,13 +2,13 @@
 
 namespace App\Domain\Moderation;
 
+use App\Data\Client;
+use App\Data\Data;
+use App\Data\DataException;
 use App\Domain\Mirrors\MirrorRequests;
 use App\Domain\Replays\LobbyServerOwnership;
 use App\Domain\Replays\PlayerClaims;
 use App\Domain\Widgets\WidgetOwnership;
-use App\Supabase\Client;
-use App\Supabase\Supabase;
-use App\Supabase\SupabaseException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -66,7 +66,7 @@ final class Waiting
         $head = fn (Client $client, string $table, callable $filter): ?int => $filter($client->from($table)->select('id', 'exact', head: true))->getWithCount()['count'];
         $reads = [
             'reports' => fn () => $head($moderator, 'report', fn ($q) => $q->is('handled_at', null)),
-            'pictures' => fn () => $head(Supabase::admin(), 'asset', fn ($q) => $q->eq('moderation', 'pending')),
+            'pictures' => fn () => $head(Data::admin(), 'asset', fn ($q) => $q->eq('moderation', 'pending')),
             'ownership' => fn () => self::sum([
                 $head($moderator, 'game_ownership_request', fn ($q) => $q->eq('state', 'open')),
                 $head($moderator, 'map_ownership_request', fn ($q) => $q->eq('state', 'open')),
@@ -76,7 +76,7 @@ final class Waiting
             ]),
             // One card per map on the maps page, read as that page reads them.
             'maps' => fn () => count(array_unique(array_column(
-                Supabase::admin()->from('map_source_conflict')->select('map_id')
+                Data::admin()->from('map_source_conflict')->select('map_id')
                     ->order('at', ascending: false)->limit(MapModeration::CONFLICT_PAGE_SIZE)->get(), 'map_id'))),
             'mirrors' => fn () => count(MirrorRequests::pending()),
             // Replays whose senders named different lobby servers (#789).
@@ -87,7 +87,7 @@ final class Waiting
         foreach ($reads as $section => $read) {
             try {
                 $count = $read();
-            } catch (SupabaseException|QueryException) {
+            } catch (DataException|QueryException) {
                 $count = null;
             }
             // Left out when unknown, so the bar shows no number rather than a wrong one.

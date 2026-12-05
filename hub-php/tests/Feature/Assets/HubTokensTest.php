@@ -17,8 +17,6 @@ class HubTokensTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const URL = 'https://sb.test';
-
     private const ALICE = 'aaaaaaaa-0000-4000-8000-00000000000a';
 
     private const DUPLICATE = 'dddddddd-0000-4000-8000-00000000000d';
@@ -36,12 +34,6 @@ class HubTokensTest extends TestCase
     {
         parent::setUp();
         config([
-            'hub.supabase.url' => self::URL,
-            'hub.games_store' => 'mariadb',
-            'hub.pictures_store' => 'mariadb',
-            'hub.maps_store' => 'mariadb',
-            'hub.mirrors_store' => 'mariadb',
-            'hub.items_store' => 'mariadb',
             'services.discord' => ['client_id' => 'discord-id', 'client_secret' => 'discord-secret'],
             'services.github' => ['client_id' => 'github-id', 'client_secret' => 'github-secret'],
             'services.twitch' => ['client_id' => 'twitch-id', 'client_secret' => 'twitch-secret'],
@@ -137,7 +129,7 @@ class HubTokensTest extends TestCase
         $this->swapCode($code, 'the-wrong-verifier')->assertStatus(400)
             ->assertExactJson(['code' => 400, 'error_code' => 'bad_code_verifier', 'msg' => 'code challenge does not match previously saved code verifier']);
         $this->swapCode($code)->assertStatus(404)->assertJsonPath('error_code', 'flow_state_not_found');
-        // A made up hub code never reaches Supabase.
+        // A made up hub code makes no outside request.
         Http::fake();
         $this->swapCode('hubc_made-up')->assertStatus(404);
         Http::assertNothingSent();
@@ -191,7 +183,7 @@ class HubTokensTest extends TestCase
         $this->assertSame(0, DB::table('auth_refresh_token')->count());
     }
 
-    public function test_a_hub_refresh_token_the_hub_does_not_know_is_refused_without_asking_supabase(): void
+    public function test_a_hub_refresh_token_the_hub_does_not_know_is_refused(): void
     {
         Http::fake();
 

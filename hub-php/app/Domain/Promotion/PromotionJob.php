@@ -2,16 +2,16 @@
 
 namespace App\Domain\Promotion;
 
+use App\Data\Client;
+use App\Data\StagedObjects;
 use App\Domain\Moderation\Promotion;
-use App\Supabase\Client;
-use App\Supabase\Local\StagedObjects;
 use DateTimeInterface;
 
 /**
  * What the daily promotion job asks of the hub (#616), one method per
  * endpoint under `/api/v1/promotion`. The job in tomjn/coilbox-assets used to
  * ask Supabase these with the service role key. Each goes through the admin
- * client, so it reads whichever database holds pictures and games.
+ * client.
  *
  * The order of the run and why each step is safe are in
  * `lib/assets/promote.ts` and `lib/assets/orphan.ts`, which call these.

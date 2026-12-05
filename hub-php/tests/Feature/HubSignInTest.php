@@ -5,9 +5,9 @@ namespace Tests\Feature;
 use App\Auth\Factors;
 use App\Auth\QrCode;
 use App\Auth\Totp;
-use App\Supabase\Local\Caller;
-use App\Supabase\Local\ItemFunctions;
-use App\Supabase\Supabase;
+use App\Data\Caller;
+use App\Data\Data;
+use App\Data\ItemFunctions;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Middleware;
@@ -40,11 +40,6 @@ class HubSignInTest extends TestCase
     {
         parent::setUp();
         config([
-            'hub.games_store' => 'mariadb',
-            'hub.pictures_store' => 'mariadb',
-            'hub.maps_store' => 'mariadb',
-            'hub.mirrors_store' => 'mariadb',
-            'hub.items_store' => 'mariadb',
             'services.discord' => ['client_id' => 'discord-id', 'client_secret' => 'discord-secret'],
             'services.github' => ['client_id' => 'github-id', 'client_secret' => 'github-secret'],
             'services.twitch' => ['client_id' => 'twitch-id', 'client_secret' => 'twitch-secret'],
@@ -93,8 +88,6 @@ class HubSignInTest extends TestCase
     public function test_a_provider_without_its_app_set_up_is_not_offered(): void
     {
         config([
-            'hub.supabase.url' => 'https://sb.test',
-            'hub.supabase.publishable_key' => 'sb_publishable_test',
             'services.twitch' => ['client_id' => null, 'client_secret' => null],
         ]);
 
@@ -230,7 +223,7 @@ class HubSignInTest extends TestCase
         $this->assertNull(DB::table('auth_user')->where('id', session('hub.user_id'))->value('email_confirmed_at'));
     }
 
-    public function test_a_google_identity_keeps_the_names_and_picture_supabase_would_have(): void
+    public function test_a_google_identity_keeps_the_names_and_picture(): void
     {
         $this->signInWith('google', ['email' => 'new@example.test'])->assertRedirect('/');
 
@@ -293,7 +286,7 @@ class HubSignInTest extends TestCase
         $this->assertNull(session('hub'));
     }
 
-    public function test_the_account_page_lists_the_hubs_providers_without_asking_supabase(): void
+    public function test_the_account_page_lists_the_hubs_providers(): void
     {
         $this->account(self::ALICE, 'alice@example.test', [['github', '1'], ['discord', '2']]);
         DB::table('profile')->insert(['user_id' => self::ALICE, 'display_name' => 'Alice', 'created_at' => now(), 'updated_at' => now()]);
@@ -303,7 +296,7 @@ class HubSignInTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_sign_out_ends_a_hub_session_without_asking_supabase(): void
+    public function test_sign_out_ends_a_hub_session(): void
     {
         $this->account(self::ALICE, 'alice@example.test', [['github', '1']]);
         Http::fake();
@@ -478,7 +471,7 @@ class HubSignInTest extends TestCase
         $this->assertSame(0, DB::table('auth_factor')->count());
     }
 
-    public function test_deleting_an_account_removes_it_and_its_providers_without_asking_supabase(): void
+    public function test_deleting_an_account_removes_it_and_its_providers(): void
     {
         $this->account(self::ALICE, 'alice@example.test', [['github', '1']]);
         DB::table('profile')->insert(['user_id' => self::ALICE, 'display_name' => 'Alice', 'created_at' => now(), 'updated_at' => now()]);
@@ -534,13 +527,13 @@ class HubSignInTest extends TestCase
         $this->account(self::ALICE, 'alice@example.test', [['github', '1']]);
         DB::table('user_capability')->insert(['user_id' => self::ALICE, 'capability' => 'can_moderate', 'granted_at' => now()]);
         Http::fake();
-        $session = fn () => new Caller(Supabase::forUser(self::ALICE, 'aal1'));
+        $session = fn () => new Caller(Data::forUser(self::ALICE, 'aal1'));
 
         $this->assertSame('granted', ItemFunctions::capabilityAccess($session(), 'can_moderate'));
         Factors::start(self::ALICE, 'Alice');
         DB::table('auth_factor')->update(['status' => 'verified']);
         $this->assertSame('verify', ItemFunctions::capabilityAccess($session(), 'can_moderate'));
-        $this->assertSame('granted', ItemFunctions::capabilityAccess(new Caller(Supabase::forUser(self::ALICE, 'aal2')), 'can_moderate'));
+        $this->assertSame('granted', ItemFunctions::capabilityAccess(new Caller(Data::forUser(self::ALICE, 'aal2')), 'can_moderate'));
         Http::assertNothingSent();
     }
 

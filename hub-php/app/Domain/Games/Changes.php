@@ -2,8 +2,8 @@
 
 namespace App\Domain\Games;
 
-use App\Supabase\Client;
-use App\Supabase\SupabaseException;
+use App\Data\Client;
+use App\Data\DataException;
 
 /**
  * What changed between two releases of a game.
@@ -273,16 +273,16 @@ final class Changes
      *
      * @return list<array{version: string, last_seen_at: string}>|null
      */
-    public static function loadGameReleases(Client $supabase, string $shortname): ?array
+    public static function loadGameReleases(Client $client, string $shortname): ?array
     {
         try {
-            $rows = $supabase
+            $rows = $client
                 ->from('game_version')
                 ->select('version,last_seen_at,game!inner(shortname)')
                 ->eq('game.shortname', $shortname)
                 ->order('last_seen_at', ascending: false)
                 ->get();
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return null;
         }
 
@@ -302,10 +302,10 @@ final class Changes
      *
      * @return array<string, mixed>|null
      */
-    public static function loadReleaseChanges(Client $supabase, string $shortname, string $from, string $to): ?array
+    public static function loadReleaseChanges(Client $client, string $shortname, string $from, string $to): ?array
     {
         $versions = array_values(array_unique([$from, $to]));
-        $rows = ReadAll::rows(fn () => $supabase
+        $rows = ReadAll::rows(fn () => $client
             ->from('game_unit_revision')
             ->select('id,version,full_name,faction_key,build_options,stats,game_unit!inner(unit_name,game!inner(shortname))')
             ->eq('game_unit.game.shortname', $shortname)
@@ -334,13 +334,13 @@ final class Changes
         };
 
         try {
-            $held = $supabase
+            $held = $client
                 ->from('game_version')
                 ->select('version,reported_in_full,game!inner(shortname)')
                 ->eq('game.shortname', $shortname)
                 ->in('version', $versions)
                 ->get();
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return null;
         }
         $reported = function (string $version) use ($held): bool {

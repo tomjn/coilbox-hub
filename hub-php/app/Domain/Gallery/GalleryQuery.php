@@ -2,10 +2,10 @@
 
 namespace App\Domain\Gallery;
 
+use App\Data\DataException;
+use App\Data\Query;
 use App\Domain\Container\Container;
 use App\Domain\Widgets\Widgets;
-use App\Supabase\Query;
-use App\Supabase\SupabaseException;
 use Closure;
 
 /**
@@ -101,7 +101,7 @@ final class GalleryQuery
      * return everything. `max_rows` can cap a single request below what was
      * asked for, silently, so the loop runs until the reported count is met.
      *
-     * @param  Closure(int, int): array{rows: list<mixed>, count: int|null}  $fetchPage  Throws {@see SupabaseException} on failure.
+     * @param  Closure(int, int): array{rows: list<mixed>, count: int|null}  $fetchPage  Throws {@see DataException} on failure.
      * @return array{data: list<mixed>, error: string|null}
      */
     public static function fetchAllPages(Closure $fetchPage, int $pageSize): array
@@ -112,7 +112,7 @@ final class GalleryQuery
         while ($total === null || count($all) < $total) {
             try {
                 $page = $fetchPage(count($all), count($all) + $pageSize - 1);
-            } catch (SupabaseException $e) {
+            } catch (DataException $e) {
                 return ['data' => $all, 'error' => $e->getMessage()];
             }
             $rows = $page['rows'];
@@ -142,7 +142,7 @@ final class GalleryQuery
             $result = $runQuery();
 
             return ['data' => $result['rows'], 'count' => $result['count'] ?? 0, 'error' => null];
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             if ($e->errorCode !== self::OFFSET_PAST_END) {
                 return ['data' => [], 'count' => 0, 'error' => $e->getMessage()];
             }
@@ -150,7 +150,7 @@ final class GalleryQuery
 
         try {
             $total = $countQuery();
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             return ['data' => [], 'count' => 0, 'error' => $e->getMessage()];
         }
 

@@ -2,13 +2,13 @@
 
 namespace App\Domain\Maps;
 
+use App\Data\Client;
+use App\Data\Data;
+use App\Data\DataException;
 use App\Domain\Assets\AssetPicturesApi;
 use App\Domain\Assets\AssetResolver;
 use App\Domain\Gallery\GalleryQuery;
 use App\Domain\Gallery\SearchParams;
-use App\Supabase\Client;
-use App\Supabase\Supabase;
-use App\Supabase\SupabaseException;
 
 /**
  * `GET /api/v1/maps`, the public catalogue listing (#537), in the envelope
@@ -81,8 +81,8 @@ final class MapIndex
     public static function page(array $filters): ?array
     {
         try {
-            $anon = Supabase::anon();
-            $rule = Lookup::listingRule(Supabase::admin());
+            $anon = Data::anon();
+            $rule = Lookup::listingRule(Data::admin());
             if ($rule === null) {
                 return null;
             }
@@ -127,7 +127,7 @@ final class MapIndex
                 'total' => $read['count'],
                 'maps' => self::rows($anon, $read['data']),
             ];
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return null;
         }
     }
@@ -191,7 +191,7 @@ final class MapIndex
      * @param  list<string>  $authors
      * @return list<string>
      *
-     * @throws SupabaseException
+     * @throws DataException
      */
     private static function authorKeys(Client $anon, array $authors): array
     {

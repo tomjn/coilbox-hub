@@ -4,7 +4,6 @@
 @use('App\Domain\Games\GameEdits')
 @use('App\Domain\Games\ImageUpload')
 @use('App\Domain\Games\Milestones')
-@use('App\Supabase\Local\GameStore')
 @use('App\Support\Ui')
 
 {{-- app/games/[shortname]/edit/page.tsx. One form per kind of write, so a
@@ -34,7 +33,7 @@
         'card' => ['help' => '16:9. Shown above the name on the games list, and on the game\'s card in a lobby.', 'width' => 'w-full max-w-xs', 'shape' => 'aspect-video'],
     ];
     $offerCount = count($offers);
-    $showFactionText = GameStore::local() && $page['factions'] !== [];
+    $showFactionText = $page['factions'] !== [];
     $sections = array_filter([
         'details' => 'Details',
         'pictures' => 'Pictures',

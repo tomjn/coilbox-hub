@@ -2,12 +2,12 @@
 
 namespace App\Domain\Assets;
 
-use App\Supabase\Client;
-use App\Supabase\SupabaseException;
+use App\Data\Client;
+use App\Data\DataException;
 
 /**
- * The staging tier, the private `staged-pictures` Supabase Storage bucket,
- * `lib/assets/staging.ts` in the Next app. Only the admin client can read or
+ * The staging tier, the private `staged-pictures` bucket, kept on the hub's
+ * `staged` disk. Only the admin client can read or
  * write it. Every path here is the content addressed one {@see AssetPath}
  * builds, except a game's logo and banner.
  */
@@ -25,7 +25,7 @@ final class Staging
         $key = ltrim($path, '/');
         try {
             $admin->uploadObject(self::BUCKET, $key, $bytes, $contentType, false);
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             if ($e->status === 409) {
                 throw new StagedAssetExistsException($key);
             }

@@ -6,6 +6,7 @@ use App\Domain\Mirrors\B64;
 use App\Domain\Mirrors\Identity;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Tests\Feature\Moderation\ModerationTestCase;
 
 /** `/mirrors/new`, the page a mirror's setup links to. */
@@ -23,10 +24,7 @@ class MirrorRequestPageTest extends ModerationTestCase
         $this->secret = sodium_crypto_sign_secretkey(sodium_crypto_sign_keypair());
         $this->key = B64::encode(sodium_crypto_sign_publickey_from_secretkey($this->secret));
         $this->app->instance(Identity::class, MirrorRequestsTest::identity());
-        $this->supabase([
-            'GET /rest/v1/mirror' => self::reply([]),
-            'identity.php' => MirrorRequestsTest::identityAnswer($this->secret),
-        ]);
+        Http::fake([MirrorRequestsTest::IDENTITY => MirrorRequestsTest::identityAnswer($this->secret)]);
     }
 
     private function fields(array $overrides = []): array

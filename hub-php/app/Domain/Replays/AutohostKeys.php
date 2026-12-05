@@ -3,7 +3,7 @@
 namespace App\Domain\Replays;
 
 use App\Auth\HubAccounts;
-use App\Supabase\Local\Values;
+use App\Data\Values;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 

@@ -77,7 +77,7 @@
     <x-moderation.nav current="allowances" />
     <div class="relative z-10 {{ Ui::PAGE_WIDE }} flex flex-col gap-10 py-12">
         <x-ui.page-header title="Allowances">
-            What the hub holds and serves, against the limits of the droplet, GitHub Pages, Supabase and Vercel. The daily sweep fails on purpose once a counted meter passes {{ $alertPercent }}%.
+            What the hub holds and serves, against the limits of the droplet, GitHub Pages and Vercel. The daily sweep fails on purpose once a counted meter passes {{ $alertPercent }}%.
             <x-slot:actions>
                 <p class="text-sm text-neutral-400">Read {{ $stamp($report['at']) }} UTC</p>
             </x-slot:actions>

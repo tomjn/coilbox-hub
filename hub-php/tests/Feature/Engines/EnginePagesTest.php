@@ -22,10 +22,6 @@ class EnginePagesTest extends ModerationTestCase
     {
         parent::setUp();
         config([
-            'hub.games_store' => 'mariadb',
-            'hub.maps_store' => 'mariadb',
-            'hub.pictures_store' => 'mariadb',
-            'hub.mirrors_store' => 'mariadb',
             'app.url' => 'https://hub.test',
         ]);
         DB::table('mirror')->insert([
@@ -54,7 +50,6 @@ class EnginePagesTest extends ModerationTestCase
 
     public function test_the_list_shows_the_warning_and_engines_by_platform(): void
     {
-        $this->supabase(moderator: false);
         $this->engine('2026.09.03', 'amd64-linux');
         $this->engine('2026.09.04', 'arm64-macos', mirror: null);
 
@@ -67,7 +62,6 @@ class EnginePagesTest extends ModerationTestCase
 
     public function test_the_list_names_platforms_in_words_and_says_how_to_install(): void
     {
-        $this->supabase(moderator: false);
         $this->engine('2026.09.04', 'arm64-macos', mirror: null);
 
         $this->get('/engines')->assertOk()
@@ -78,8 +72,6 @@ class EnginePagesTest extends ModerationTestCase
 
     public function test_an_empty_list_says_so(): void
     {
-        $this->supabase(moderator: false);
-
         $this->get('/engines')->assertOk()->assertSee('No engine builds are listed right now.');
     }
 
@@ -94,7 +86,6 @@ class EnginePagesTest extends ModerationTestCase
 
     public function test_the_page_leads_with_a_download_button_and_a_breadcrumb(): void
     {
-        $this->supabase(moderator: false);
         $this->engine();
 
         $this->get('/engines/2026.09.03/amd64-linux')->assertOk()
@@ -106,7 +97,6 @@ class EnginePagesTest extends ModerationTestCase
 
     public function test_the_withdraw_button_says_it_is_permanent(): void
     {
-        $this->supabase(moderator: false);
         $this->engine();
 
         $this->signedIn()->get('/engines/2026.09.03/amd64-linux')->assertOk()
@@ -115,8 +105,6 @@ class EnginePagesTest extends ModerationTestCase
 
     public function test_the_list_and_page_are_noindex_and_not_in_the_sitemap(): void
     {
-        config(['hub.items_store' => 'mariadb']);
-        $this->supabase(moderator: false);
         $this->engine();
 
         $this->get('/engines')->assertSee('<meta name="robots" content="noindex">', false);
@@ -126,14 +114,11 @@ class EnginePagesTest extends ModerationTestCase
 
     public function test_the_nav_has_no_engines_link(): void
     {
-        $this->supabase(moderator: false);
-
         $this->get('/engines')->assertOk()->assertDontSee('href="/engines"', false);
     }
 
     public function test_a_version_with_dots_hyphens_and_plus_works(): void
     {
-        $this->supabase(moderator: false);
         $this->engine('2026.09.01-137-g15f18d5+mac', 'arm64-macos');
 
         $path = Engines::pagePath('2026.09.01-137-g15f18d5+mac', 'arm64-macos');
@@ -144,7 +129,6 @@ class EnginePagesTest extends ModerationTestCase
 
     public function test_the_page_shows_sha256_and_a_link_per_healthy_mirror(): void
     {
-        $this->supabase(moderator: false);
         $this->engine();
 
         $this->get('/engines/2026.09.03/amd64-linux')->assertOk()
@@ -156,7 +140,6 @@ class EnginePagesTest extends ModerationTestCase
 
     public function test_an_engine_with_no_healthy_mirror_says_none_hold_it(): void
     {
-        $this->supabase(moderator: false);
         $this->engine(mirror: null);
 
         $this->get('/engines/2026.09.03/amd64-linux')->assertOk()->assertSee('No mirror holds this build right now.');
@@ -164,7 +147,6 @@ class EnginePagesTest extends ModerationTestCase
 
     public function test_a_removed_or_unknown_engine_is_404(): void
     {
-        $this->supabase(moderator: false);
         $this->engine(state: 'removed');
 
         $this->get('/engines/2026.09.03/amd64-linux')->assertNotFound();
@@ -174,7 +156,6 @@ class EnginePagesTest extends ModerationTestCase
 
     public function test_a_note_with_html_and_line_breaks_shows_as_text(): void
     {
-        $this->supabase(moderator: false);
         $this->engine(note: "<b>x</b>\nsecond line");
 
         $this->get('/engines/2026.09.03/amd64-linux')->assertOk()
@@ -185,7 +166,6 @@ class EnginePagesTest extends ModerationTestCase
 
     public function test_the_uploader_edits_the_note_and_the_catalogue_changes(): void
     {
-        $this->supabase(moderator: false);
         $this->engine();
         $before = (int) DB::table('catalogue_state')->value('changes');
 
@@ -199,7 +179,6 @@ class EnginePagesTest extends ModerationTestCase
 
     public function test_a_bad_note_is_refused_and_changes_nothing(): void
     {
-        $this->supabase(moderator: false);
         $this->engine();
         $before = (int) DB::table('catalogue_state')->value('changes');
 
@@ -212,7 +191,6 @@ class EnginePagesTest extends ModerationTestCase
 
     public function test_a_stranger_cannot_edit_or_withdraw(): void
     {
-        $this->supabase(moderator: false);
         $this->engine(uploader: self::STRANGER);
 
         $this->signedIn()->post('/engines/2026.09.03/amd64-linux/note', ['note' => 'Hijacked.']);
@@ -226,7 +204,6 @@ class EnginePagesTest extends ModerationTestCase
 
     public function test_the_uploader_withdraws_and_the_engine_is_gone(): void
     {
-        $this->supabase(moderator: false);
         $this->engine();
 
         $this->signedIn()->post('/engines/2026.09.03/amd64-linux/withdraw')->assertRedirect('/engines');
@@ -241,18 +218,16 @@ class EnginePagesTest extends ModerationTestCase
     {
         $this->engine(uploader: self::STRANGER);
 
-        $this->supabase(moderator: false);
         $this->signedIn()->get('/engines/2026.09.03/amd64-linux')->assertOk()
             ->assertDontSee('/note"', false)->assertDontSee('/moderation/archives/remove', false);
 
-        $this->supabase(moderator: true);
+        $this->grantCapability();
         $this->signedIn()->get('/engines/2026.09.03/amd64-linux')->assertOk()
             ->assertSee('/moderation/archives/remove', false)->assertSee('/note"', false);
     }
 
     public function test_the_page_has_an_edit_note_heading_for_the_uploader(): void
     {
-        $this->supabase(moderator: false);
         $this->engine();
 
         $this->signedIn()->get('/engines/2026.09.03/amd64-linux')->assertSee('Edit note');
@@ -260,7 +235,7 @@ class EnginePagesTest extends ModerationTestCase
 
     public function test_a_moderator_removing_an_engine_from_its_page_lands_on_the_list_with_a_confirmation(): void
     {
-        $this->supabase();
+        $this->grantCapability();
         $this->engine(uploader: self::STRANGER);
 
         $this->signedIn()->from('/engines/2026.09.03/amd64-linux')
@@ -273,7 +248,7 @@ class EnginePagesTest extends ModerationTestCase
 
     public function test_a_return_that_is_not_a_local_path_falls_back_to_going_back(): void
     {
-        $this->supabase();
+        $this->grantCapability();
         $id = $this->engine(uploader: self::STRANGER);
 
         foreach (['//evil.test', 'https://evil.test', '/\\evil.test', 'evil'] as $return) {
@@ -294,7 +269,7 @@ class EnginePagesTest extends ModerationTestCase
 
     public function test_the_moderation_removal_without_a_return_still_goes_back(): void
     {
-        $this->supabase();
+        $this->grantCapability();
         $id = $this->engine(uploader: self::STRANGER);
 
         $this->signedIn()->from('/moderation/archives?q=recoil')
@@ -305,7 +280,8 @@ class EnginePagesTest extends ModerationTestCase
 
     public function test_moderation_archives_links_an_engine_to_its_page(): void
     {
-        $this->supabase(['/rest/v1/profile' => self::reply([['user_id' => self::MODERATOR, 'display_name' => 'Uploader']])]);
+        $this->grantCapability();
+        DB::table('profile')->insert(['user_id' => self::MODERATOR, 'display_name' => 'Uploader', 'created_at' => now(), 'updated_at' => now()]);
         $this->engine('2026.09.01-137-g15f18d5+mac', 'arm64-macos');
 
         $this->signedIn()->get('/moderation/archives')->assertOk()

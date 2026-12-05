@@ -3,11 +3,11 @@
 namespace App\Http\Controllers\Publish;
 
 use App\Auth\HubSession;
+use App\Data\Client;
+use App\Data\DataException;
 use App\Domain\Gallery\ItemPage;
 use App\Domain\Points\CommunityPoints;
 use App\Http\Controllers\Controller;
-use App\Supabase\Client;
-use App\Supabase\SupabaseException;
 use App\Support\HubCache;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -25,9 +25,9 @@ class EditController extends Controller
 {
     public function show(string $id): Response|RedirectResponse
     {
-        $supabase = HubSession::client();
+        $client = HubSession::client();
         $userId = HubSession::userId();
-        if ($supabase === null || $userId === null) {
+        if ($client === null || $userId === null) {
             // Back to this form once signed in.
             return redirect('/sign-in?next='.rawurlencode('/item/'.$id.'/edit'));
         }
@@ -35,8 +35,8 @@ class EditController extends Controller
         // The read policy lets an author see their own withdrawn items, which
         // is what makes withdrawing reversible.
         try {
-            $item = $supabase->from('item')->select('id,title,description,tags,author_id,deleted_at')->eq('id', $id)->maybeSingle();
-        } catch (SupabaseException) {
+            $item = $client->from('item')->select('id,title,description,tags,author_id,deleted_at')->eq('id', $id)->maybeSingle();
+        } catch (DataException) {
             $item = null;
         }
         // The update policy checks ownership regardless. This only avoids a
@@ -70,18 +70,18 @@ class EditController extends Controller
         if ($title === '') {
             return $fail(['title' => 'Give it a title so people know what it is.']);
         }
-        $supabase = HubSession::client();
-        if ($supabase === null) {
+        $client = HubSession::client();
+        if ($client === null) {
             return redirect('/sign-in?next='.rawurlencode('/item/'.$id.'/edit'));
         }
 
         try {
-            $saved = $supabase->from('item')->update([
+            $saved = $client->from('item')->update([
                 'title' => $title,
                 'description' => trim((string) $request->input('description', '')),
                 'tags' => self::tags((string) $request->input('tags', '')),
             ])->eq('id', $id)->select('deleted_at')->get();
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             report($e);
 
             return $fail(['form' => 'Your changes could not be saved. Try again.']);
@@ -109,13 +109,13 @@ class EditController extends Controller
     public function withdraw(Request $request, string $id): RedirectResponse
     {
         $withdrawn = $request->input('withdrawn') === 'true';
-        $supabase = HubSession::client();
-        if ($supabase !== null) {
+        $client = HubSession::client();
+        if ($client !== null) {
             try {
-                $changed = $supabase->from('item')
+                $changed = $client->from('item')
                     ->update(['deleted_at' => $withdrawn ? now()->utc()->format('Y-m-d\TH:i:s.v\Z') : null])
                     ->eq('id', $id)->select('id')->get();
-            } catch (SupabaseException $e) {
+            } catch (DataException $e) {
                 report($e);
                 // The write may have landed before the error.
                 HubCache::invalidate([HubCache::item($id), HubCache::ITEMS]);
@@ -128,8 +128,8 @@ class EditController extends Controller
             // The policy matches no row for somebody else's item and does not throw.
             if ($changed !== []) {
                 try {
-                    $this->settlePoints($supabase, $id, $withdrawn);
-                } catch (SupabaseException $e) {
+                    $this->settlePoints($client, $id, $withdrawn);
+                } catch (DataException $e) {
                     report($e);
                 }
             }
@@ -142,14 +142,14 @@ class EditController extends Controller
     }
 
     /** The item's points follow whether it is live. The author is read back because a restore is the author's, not a moderator's. */
-    private function settlePoints(Client $supabase, string $id, bool $withdrawn): void
+    private function settlePoints(Client $client, string $id, bool $withdrawn): void
     {
         if ($withdrawn) {
             CommunityPoints::revoke(CommunityPoints::ITEM, $id);
 
             return;
         }
-        $item = $supabase->from('item')->select('author_id')->eq('id', $id)->maybeSingle();
+        $item = $client->from('item')->select('author_id')->eq('id', $id)->maybeSingle();
         CommunityPoints::award($item['author_id'] ?? null, CommunityPoints::ITEM, $id);
     }
 

@@ -2,9 +2,9 @@
 
 namespace App\Domain\Moderation;
 
-use App\Supabase\Client;
-use App\Supabase\Query;
-use App\Supabase\SupabaseException;
+use App\Data\Client;
+use App\Data\DataException;
+use App\Data\Query;
 use DateTimeImmutable;
 use DateTimeInterface;
 
@@ -75,7 +75,7 @@ final class Promotion
     {
         try {
             return $query->getWithCount()['count'] ?? 0;
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return null;
         }
     }
@@ -85,7 +85,7 @@ final class Promotion
     {
         try {
             $rows = $query()->get();
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return null;
         }
 

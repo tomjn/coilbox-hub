@@ -2,9 +2,9 @@
 
 namespace App\Domain\Maps;
 
+use App\Data\Client;
+use App\Data\DataException;
 use App\Domain\Games\Download;
-use App\Supabase\Client;
-use App\Supabase\SupabaseException;
 use App\Support\HubCache;
 use Illuminate\Support\Facades\Log;
 
@@ -54,7 +54,7 @@ final class MapEdits
             }
 
             return self::canEdit($session, (string) $map['id']) ? $map : null;
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return null;
         }
     }
@@ -67,7 +67,7 @@ final class MapEdits
         }
         try {
             return $session->rpc('can_edit_map', ['p_map_id' => $mapId]) === true;
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return false;
         }
     }
@@ -82,7 +82,7 @@ final class MapEdits
         try {
             return Download::readDownloads($session->from('map_download_source')->select('kind, value, asset, filename')
                 ->eq('map_id', $mapId)->order('sort_order')->order('id')->get());
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return [];
         }
     }
@@ -98,7 +98,7 @@ final class MapEdits
     {
         try {
             $uploads = $session->rpc('map_mirror_status', ['p_map_id' => $mapId]);
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return null;
         }
 
@@ -132,7 +132,7 @@ final class MapEdits
 
         try {
             $held = $session->from('map_download_source')->select('id')->eq('map_id', $map['id'])->get();
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             Log::error("editMapDownloadSources: {$slug} could not be read", ['error' => $e->getMessage()]);
 
             return self::no($messages['notSaved']);
@@ -152,7 +152,7 @@ final class MapEdits
             }
             try {
                 $session->from('map_download_source')->insert($rows)->execute();
-            } catch (SupabaseException $e) {
+            } catch (DataException $e) {
                 Log::error("editMapDownloadSources: {$slug} was not saved", ['error' => $e->getMessage()]);
 
                 return self::no($messages['notSaved']);
@@ -163,7 +163,7 @@ final class MapEdits
         if ($replaced !== []) {
             try {
                 $session->from('map_download_source')->delete()->in('id', $replaced)->execute();
-            } catch (SupabaseException $e) {
+            } catch (DataException $e) {
                 Log::error("editMapDownloadSources: {$slug} kept its old sources", ['error' => $e->getMessage()]);
 
                 return self::no($messages['notSaved']);
@@ -199,7 +199,7 @@ final class MapEdits
 
         try {
             $map = $session->from('map')->select('id, slug')->eq('map_name', $mapName)->maybeSingle();
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             Log::error("addDownloadSource: {$mapName} could not be read", ['error' => $e->getMessage()]);
 
             return self::refused('The map catalog could not be read just now.', 503);
@@ -214,7 +214,7 @@ final class MapEdits
 
         try {
             $held = $session->from('map_download_source')->select('value, sort_order')->eq('map_id', $map['id'])->get();
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             Log::error("addDownloadSource: {$slug} sources could not be read", ['error' => $e->getMessage()]);
 
             return self::refused('The map catalog could not be read just now.', 503);
@@ -235,7 +235,7 @@ final class MapEdits
                 'filename' => $download['filename'],
                 'sort_order' => $last === [] ? 0 : max($last) + 1,
             ]])->execute();
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             Log::error("addDownloadSource: {$slug} was not saved", ['error' => $e->getMessage()]);
 
             return self::refused('The download could not be saved just now.', 503);
@@ -284,7 +284,7 @@ final class MapEdits
         $row += $target === 'map' ? ['map_id' => $page['mapId']] : ['author_key' => substr($target, strlen('author:'))];
         try {
             $session->from('map_ownership_request')->insert([$row])->execute();
-        } catch (SupabaseException $e) {
+        } catch (DataException $e) {
             // The open request index: this person is already asking for this.
             return $e->errorCode === '23505' ? 'already' : 'notSaved';
         }

@@ -2,15 +2,15 @@
 
 namespace Tests\Feature\Points;
 
+use App\Data\Data;
+use App\Data\Values;
 use App\Domain\Assets\AssetResolver;
 use App\Domain\Assets\Upload;
 use App\Domain\Points\CommunityPoints;
-use App\Supabase\Local\Values;
-use App\Supabase\Supabase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Tests\Concerns\StartsWithNoPoints;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Tests\Concerns\StartsWithNoPoints;
 use Tests\Feature\Moderation\ModerationTestCase;
 
 /** An approved picture earns 20 points, or 1 for a unit picture, and loses them when it stops being approved or changes hands. */
@@ -28,7 +28,7 @@ class PicturePointsTest extends ModerationTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['hub.pictures_store' => 'mariadb', 'hub.games_store' => 'mariadb', 'hub.asset_cdn_base' => null]);
+        config(['hub.asset_cdn_base' => null]);
         Storage::fake('staged');
     }
 
@@ -50,14 +50,13 @@ class PicturePointsTest extends ModerationTestCase
 
     public function test_an_upload_that_skips_the_queue_gives_20(): void
     {
-        $this->supabase();
         $declaration = [
             'sourceHash' => 'raw-abc', 'encodeProfile' => 'webp-lossless-256', 'origin' => 'extracted', 'mime' => 'image/webp',
             'bytes' => 40, 'mapWidth' => null, 'mapHeight' => null, 'worldHeightMin' => null, 'worldHeightMax' => null,
             'sourceArchive' => 'byar_1.2.sdz', 'identity' => AssetResolver::faction('BYAR', 'armada'),
         ];
 
-        $id = Upload::write(Supabase::admin(), self::UPLOADER, $declaration, str_repeat('b', 64), 'p.webp', ['width' => 64, 'height' => 64], null, true);
+        $id = Upload::write(Data::admin(), self::UPLOADER, $declaration, str_repeat('b', 64), 'p.webp', ['width' => 64, 'height' => 64], null, true);
 
         $this->assertNotNull($id);
         $this->assertSame('approved', DB::table('asset')->value('moderation'));
@@ -66,9 +65,9 @@ class PicturePointsTest extends ModerationTestCase
 
     public function test_a_pending_upload_gives_nothing_until_a_moderator_approves_it(): void
     {
-        $this->supabase();
+        $this->grantCapability();
         $this->asset();
-        Supabase::admin()->from('asset')->update(['bytes' => 41])->eq('id', self::ASSET)->execute();
+        Data::admin()->from('asset')->update(['bytes' => 41])->eq('id', self::ASSET)->execute();
         $this->assertSame(0, CommunityPoints::total(self::UPLOADER));
 
         $this->signedIn()->post('/moderation/assets/approve', ['asset' => [self::ASSET]]);
@@ -78,7 +77,7 @@ class PicturePointsTest extends ModerationTestCase
 
     public function test_an_approved_unit_picture_gives_1(): void
     {
-        $this->supabase();
+        $this->grantCapability();
         $this->asset(['unit_name' => 'armsolar', 'faction_key' => null, 'variant' => 'buildpic']);
 
         $this->signedIn()->post('/moderation/assets/approve', ['asset' => [self::ASSET]]);
@@ -88,7 +87,7 @@ class PicturePointsTest extends ModerationTestCase
 
     public function test_rejecting_an_approved_picture_takes_the_points_back(): void
     {
-        $this->supabase();
+        $this->grantCapability();
         $this->asset(['moderation' => 'approved', 'approval_source' => 'moderator']);
         CommunityPoints::award(self::UPLOADER, CommunityPoints::PICTURE, self::ASSET);
 
@@ -99,11 +98,13 @@ class PicturePointsTest extends ModerationTestCase
 
     public function test_a_replacement_moves_the_points_to_the_new_uploader_once_approved(): void
     {
-        $this->supabase(['GET /rest/v1/user_capability' => self::reply([['user_id' => self::REPLACER]])]);
+        $this->grantCapability();
+        // The database hands a picture to another account only if that account may replace any.
+        $this->grantCapability('can_replace_any_asset', self::REPLACER);
         $this->asset(['moderation' => 'approved', 'approval_source' => 'moderator']);
         CommunityPoints::award(self::UPLOADER, CommunityPoints::PICTURE, self::ASSET);
 
-        Supabase::admin()->from('asset')->update(['uploaded_by' => self::REPLACER, 'moderation' => 'pending', 'approval_source' => null])->eq('id', self::ASSET)->execute();
+        Data::admin()->from('asset')->update(['uploaded_by' => self::REPLACER, 'moderation' => 'pending', 'approval_source' => null])->eq('id', self::ASSET)->execute();
         $this->assertSame([0, 0], [CommunityPoints::total(self::UPLOADER), CommunityPoints::total(self::REPLACER)]);
 
         $this->signedIn()->post('/moderation/assets/approve', ['asset' => [self::ASSET]]);

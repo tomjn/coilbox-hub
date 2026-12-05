@@ -2,8 +2,8 @@
 
 namespace App\Domain\Replays;
 
-use App\Supabase\Local\MirrorFunctions;
-use App\Supabase\Local\Values;
+use App\Data\MirrorFunctions;
+use App\Data\Values;
 use Illuminate\Support\Facades\DB;
 
 /**

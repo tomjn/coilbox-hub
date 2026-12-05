@@ -2,8 +2,8 @@
 
 namespace App\Domain\Maps;
 
-use App\Supabase\Client;
-use App\Supabase\SupabaseException;
+use App\Data\Client;
+use App\Data\DataException;
 
 /**
  * Reporting a broken map, `lib/maps/report.ts` and `reportMap` in
@@ -34,7 +34,7 @@ final class Report
      *
      * @return array{ok: bool, message: string}
      */
-    public static function file(Client $supabase, ?string $reporterId, mixed $mapId, mixed $kind, mixed $reason): array
+    public static function file(Client $client, ?string $reporterId, mixed $mapId, mixed $kind, mixed $reason): array
     {
         if (! is_string($mapId) || $mapId === '') {
             return ['ok' => false, 'message' => self::MESSAGES['notSent']];
@@ -48,13 +48,13 @@ final class Report
         }
 
         try {
-            $supabase->from('report')->insert([
+            $client->from('report')->insert([
                 'map_id' => $mapId,
                 'kind' => $kind,
                 'reason' => Js::slice($reason, 1000),
                 'reporter_id' => $reporterId,
             ])->execute();
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return ['ok' => false, 'message' => self::MESSAGES['notSaved']];
         }
 

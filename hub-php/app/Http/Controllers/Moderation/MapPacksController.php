@@ -3,13 +3,13 @@
 namespace App\Http\Controllers\Moderation;
 
 use App\Auth\HubSession;
+use App\Data\Data;
+use App\Data\DataException;
 use App\Domain\Maps\Packs;
 use App\Domain\Moderation\Access;
 use App\Domain\Moderation\GameDecisions;
 use App\Domain\Moderation\MapPacks;
 use App\Domain\Moderation\Queue;
-use App\Supabase\Supabase;
-use App\Supabase\SupabaseException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -29,21 +29,21 @@ class MapPacksController extends ModerationController
 
     public function index(): View|RedirectResponse
     {
-        $supabase = Access::moderatorClient();
-        if ($supabase === null) {
+        $client = Access::moderatorClient();
+        if ($client === null) {
             return Access::refuse(self::LIST);
         }
 
-        return view('moderation.map-packs', Packs::fetch($supabase, Supabase::admin()));
+        return view('moderation.map-packs', Packs::fetch($client, Data::admin()));
     }
 
     public function show(string $id): View|RedirectResponse
     {
-        $supabase = Access::moderatorClient();
-        if ($supabase === null) {
+        $client = Access::moderatorClient();
+        if ($client === null) {
             return Access::refuse(self::LIST.'/'.rawurlencode($id));
         }
-        $pack = Queue::isUuid($id) ? MapPacks::one($supabase, Supabase::admin(), $id) : null;
+        $pack = Queue::isUuid($id) ? MapPacks::one($client, Data::admin(), $id) : null;
         if ($pack === null) {
             abort(404);
         }
@@ -62,8 +62,8 @@ class MapPacksController extends ModerationController
             return $refused;
         }
         try {
-            $rows = Supabase::admin()->from('map_pack')->insert($text)->select('id')->get();
-        } catch (SupabaseException $e) {
+            $rows = Data::admin()->from('map_pack')->insert($text)->select('id')->get();
+        } catch (DataException $e) {
             Log::error('createMapPack: the pack was not created', ['error' => $e->getMessage()]);
             $rows = [];
         }
@@ -122,7 +122,7 @@ class MapPacksController extends ModerationController
             return $refused;
         }
 
-        return $this->answer($request, MapPacks::addMaps(Supabase::admin(), $id, $names), self::LIST.'/'.$id);
+        return $this->answer($request, MapPacks::addMaps(Data::admin(), $id, $names), self::LIST.'/'.$id);
     }
 
     public function remove(Request $request): RedirectResponse
@@ -136,8 +136,8 @@ class MapPacksController extends ModerationController
             return $refused;
         }
         try {
-            Supabase::admin()->from('map_pack_map')->delete()->eq('pack_id', $id)->eq('map_name', $mapName)->execute();
-        } catch (SupabaseException $e) {
+            Data::admin()->from('map_pack_map')->delete()->eq('pack_id', $id)->eq('map_name', $mapName)->execute();
+        } catch (DataException $e) {
             Log::error("removeMapFromPack: {$mapName} was not removed from {$id}", ['error' => $e->getMessage()]);
 
             return $this->say($request, 'notSaved');
@@ -157,8 +157,8 @@ class MapPacksController extends ModerationController
             return $refused;
         }
         try {
-            Supabase::admin()->from('map_pack')->delete()->eq('id', $id)->execute();
-        } catch (SupabaseException $e) {
+            Data::admin()->from('map_pack')->delete()->eq('id', $id)->execute();
+        } catch (DataException $e) {
             Log::error("deleteMapPack: {$id} was not deleted", ['error' => $e->getMessage()]);
 
             return $this->say($request, 'notSaved');
@@ -171,8 +171,8 @@ class MapPacksController extends ModerationController
     private function update(Request $request, string $id, array $values, string $done): RedirectResponse
     {
         try {
-            $rows = Supabase::admin()->from('map_pack')->update($values)->eq('id', $id)->select('id')->get();
-        } catch (SupabaseException $e) {
+            $rows = Data::admin()->from('map_pack')->update($values)->eq('id', $id)->select('id')->get();
+        } catch (DataException $e) {
             Log::error("map pack {$id} was not updated", ['error' => $e->getMessage()]);
 
             return $this->say($request, 'notSaved');

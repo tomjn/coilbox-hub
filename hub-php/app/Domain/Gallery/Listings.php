@@ -2,10 +2,10 @@
 
 namespace App\Domain\Gallery;
 
+use App\Data\Data;
+use App\Data\DataException;
 use App\Domain\Profile\Author;
 use App\Domain\Widgets\Widgets;
-use App\Supabase\Supabase;
-use App\Supabase\SupabaseException;
 use App\Support\HubCache;
 use Carbon\CarbonImmutable;
 
@@ -49,18 +49,15 @@ final class Listings
     private static function newestItems(): array
     {
         return HubCache::remember('gallery:newest:v2', [HubCache::ITEMS, HubCache::ASSETS], HubCache::HOURS, function () {
-            if (! Supabase::readable()) {
-                return ['items' => [], ...self::NO_CARDS];
-            }
-            $supabase = Supabase::anon();
+            $client = Data::anon();
             try {
-                $items = $supabase->from('item')->select(GalleryQuery::ITEM_SUMMARY_COLUMNS)
+                $items = $client->from('item')->select(GalleryQuery::ITEM_SUMMARY_COLUMNS)
                     ->order('created_at', ascending: false)->limit(self::NEWEST)->get();
-            } catch (SupabaseException) {
+            } catch (DataException) {
                 $items = [];
             }
 
-            return ['items' => $items, ...Cards::forPage($supabase, $items)];
+            return ['items' => $items, ...Cards::forPage($client, $items)];
         });
     }
 
@@ -68,19 +65,16 @@ final class Listings
     public static function featured(): array
     {
         $items = HubCache::remember('gallery:featured:v2', [HubCache::ITEMS, HubCache::ASSETS], HubCache::HOURS, function () {
-            if (! Supabase::readable()) {
-                return ['items' => [], ...self::NO_CARDS];
-            }
-            $supabase = Supabase::anon();
+            $client = Data::anon();
             try {
-                $items = $supabase->from('item')->select(GalleryQuery::ITEM_SUMMARY_COLUMNS)
+                $items = $client->from('item')->select(GalleryQuery::ITEM_SUMMARY_COLUMNS)
                     ->not('featured_at', 'is', 'null')
                     ->order('featured_at', ascending: false)->limit(3)->get();
-            } catch (SupabaseException) {
+            } catch (DataException) {
                 $items = [];
             }
 
-            return ['items' => $items, ...Cards::forPage($supabase, $items)];
+            return ['items' => $items, ...Cards::forPage($client, $items)];
         });
 
         return [...$items, 'cards' => array_map(fn (array $item) => ['item' => $item], $items['items'])];
@@ -200,25 +194,22 @@ final class Listings
         $key = 'gallery:page:v2:'.json_encode($filters->toArray()).':'.$start.':'.$size;
 
         return HubCache::remember($key, [HubCache::ITEMS, HubCache::ASSETS], HubCache::HOURS, function () use ($filters, $start, $size) {
-            if (! Supabase::readable()) {
-                return ['items' => [], 'count' => 0, 'error' => null, ...self::NO_CARDS];
-            }
-            $supabase = Supabase::anon();
+            $client = Data::anon();
             $page = GalleryQuery::fetchPage(
                 fn () => GalleryQuery::applyFilters(
-                    GalleryQuery::applyOrder($supabase->from('item')->select(GalleryQuery::ITEM_SUMMARY_COLUMNS, 'exact'), $filters->sort)
+                    GalleryQuery::applyOrder($client->from('item')->select(GalleryQuery::ITEM_SUMMARY_COLUMNS, 'exact'), $filters->sort)
                         ->range($start, $start + $size - 1),
                     $filters,
                 )->getWithCount(),
                 fn () => GalleryQuery::applyFilters(
-                    $supabase->from('item')->select(GalleryQuery::ITEM_SUMMARY_COLUMNS, 'exact')->range(0, 0),
+                    $client->from('item')->select(GalleryQuery::ITEM_SUMMARY_COLUMNS, 'exact')->range(0, 0),
                     $filters,
                 )->getWithCount(),
             );
             $items = $page['data'];
 
             // Titles are worked out per page, because twins only matter side by side.
-            return ['items' => $items, 'count' => $page['count'], 'error' => $page['error'], ...Cards::forPage($supabase, $items)];
+            return ['items' => $items, 'count' => $page['count'], 'error' => $page['error'], ...Cards::forPage($client, $items)];
         });
     }
 
@@ -245,14 +236,11 @@ final class Listings
     {
         // The key carries a version so a cached value from before `kinds` existed is never served.
         return HubCache::remember('gallery:facets:v2', [HubCache::ITEMS], HubCache::HOURS, function () {
-            if (! Supabase::readable()) {
-                return ['games' => [], 'maps' => [], 'kinds' => []];
-            }
             try {
                 // One request holds at most 1000 rows. Ordering by facet first means a long list of maps, the facet
                 // that can grow without limit, is the part cut off, never the kinds or games.
-                $rows = Supabase::anon()->from('item_facet')->select('facet,value')->order('facet')->order('value')->get();
-            } catch (SupabaseException) {
+                $rows = Data::anon()->from('item_facet')->select('facet,value')->order('facet')->order('value')->get();
+            } catch (DataException) {
                 $rows = null;
             }
 
@@ -294,7 +282,7 @@ final class Listings
     public static function accountName(string $userId): ?string
     {
         return HubCache::remember('gallery:account:'.$userId, [HubCache::ITEMS], HubCache::HOURS, function () use ($userId) {
-            return Supabase::readable() ? Author::displayName(Supabase::anon(), $userId) : null;
+            return Author::displayName(Data::anon(), $userId);
         });
     }
 }

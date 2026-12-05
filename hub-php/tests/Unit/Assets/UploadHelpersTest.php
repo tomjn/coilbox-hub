@@ -7,10 +7,7 @@ use App\Domain\Assets\AssetResolver;
 use App\Domain\Assets\AuthDiscovery;
 use App\Domain\Assets\SourceConflict;
 use App\Domain\Assets\UploadIp;
-use App\Supabase\Supabase;
-use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 /**
@@ -86,27 +83,11 @@ class UploadHelpersTest extends TestCase
         $this->assertNull(SourceConflict::detect($this->held(['source_archive' => 'byar_1.2.sdz']), $this->declared(), 'u'));
     }
 
-    public function test_a_disagreement_is_written_once_per_set_of_reported_bytes(): void
-    {
-        config(['hub.supabase.url' => 'https://sb.test', 'hub.supabase.service_role_key' => 'sb_secret_test']);
-        Http::fake(['*' => Http::response('', 201)]);
-
-        $conflict = SourceConflict::detect($this->held(['source_archive' => 'byar_1.2.sdz']), $this->declared(), 'stranger');
-        $this->assertTrue(SourceConflict::record(Supabase::admin(), $conflict));
-
-        Http::assertSent(function (ClientRequest $r) {
-            return $r->method() === 'POST'
-                && str_contains($r->url(), '/rest/v1/asset_source_conflict?on_conflict=asset_id%2Creported_source_hash')
-                && str_contains($r->header('Prefer')[0], 'resolution=ignore-duplicates')
-                && $r->data() === ['asset_id' => 'held', 'source_archive' => 'byar_1.2.sdz', 'held_source_hash' => 'raw-old', 'reported_source_hash' => 'raw-new', 'reported_by' => 'stranger'];
-        });
-    }
-
-    /** The served digests must equal what the Next app recorded for the same vendored bytes. */
+    /** The served digests must equal what `scripts/sync-vendor.ts` recorded for the same vendored bytes. */
     public function test_the_digests_are_the_sha256_of_the_vendored_bytes(): void
     {
-        $assets = json_decode((string) file_get_contents(base_path('../lib/assets/vendor/source.json')), true);
-        $maps = json_decode((string) file_get_contents(base_path('../lib/maps/vendor/source.json')), true);
+        $assets = json_decode((string) file_get_contents(resource_path('vendor/asset-vocabulary.source.json')), true);
+        $maps = json_decode((string) file_get_contents(resource_path('vendor/map-catalog.source.json')), true);
 
         $this->assertSame('sha256:'.$assets['sha256']['asset-vocabulary.json'], AuthDiscovery::digest('asset-vocabulary.json'));
         $this->assertSame('sha256:'.$maps['sha256']['map-catalog.json'], AuthDiscovery::digest('map-catalog.json'));

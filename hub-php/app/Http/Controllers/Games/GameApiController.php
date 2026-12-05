@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Games;
 
+use App\Data\Data;
+use App\Data\DataException;
 use App\Domain\Assets\ImageHeader;
 use App\Domain\Assets\Staging;
 use App\Domain\Downloads\Downloads;
@@ -15,8 +17,6 @@ use App\Domain\Games\GameList;
 use App\Domain\Games\Query;
 use App\Domain\Games\Submit;
 use App\Http\Controllers\Controller;
-use App\Supabase\Supabase;
-use App\Supabase\SupabaseException;
 use App\Support\Api;
 use App\Support\Bearer;
 use App\Support\HubCache;
@@ -44,14 +44,14 @@ class GameApiController extends Controller
      */
     public function index(): JsonResponse
     {
-        $listing = Query::fetchGames(Supabase::anon());
+        $listing = Query::fetchGames(Data::anon());
         if ($listing['error'] !== null) {
             Log::error('GET /api/v1/games: the catalog could not be read', ['error' => $listing['error']]);
 
             return Api::error('The catalog could not be read just now.', 503);
         }
 
-        $releases = Query::fetchReleases(Supabase::anon());
+        $releases = Query::fetchReleases(Data::anon());
         if ($releases === null) {
             Log::warning('GET /api/v1/games: the releases could not be read');
         }
@@ -71,8 +71,8 @@ class GameApiController extends Controller
     public function factions(string $shortname): JsonResponse
     {
         try {
-            $loaded = FactionList::load(Supabase::anon(), $shortname);
-        } catch (SupabaseException $e) {
+            $loaded = FactionList::load(Data::anon(), $shortname);
+        } catch (DataException $e) {
             Log::error("GET /api/v1/games/{$shortname}/factions: the factions could not be read", ['error' => $e->getMessage()]);
 
             return Api::error('The factions could not be read just now.', 503);
@@ -138,11 +138,7 @@ class GameApiController extends Controller
 
         $submission = Submit::buildGameSubmission($facts);
 
-        try {
-            $admin = Supabase::admin();
-        } catch (SupabaseException) {
-            return Api::error('This deployment has not configured Supabase. Set SUPABASE_SERVICE_ROLE_KEY.', 503);
-        }
+        $admin = Data::admin();
 
         $written = Submit::submitGameFacts($admin, $submission, $auth->userId);
         if (! $written['ok']) {
@@ -213,11 +209,7 @@ class GameApiController extends Controller
         $kind = $parsed['kind'];
         $path = 'games/'.$shortname.'/'.$kind.'.'.($image['mime'] === 'image/png' ? 'png' : 'webp');
 
-        try {
-            $admin = Supabase::admin();
-        } catch (SupabaseException) {
-            return Api::error('This deployment has not configured Supabase. Set SUPABASE_SERVICE_ROLE_KEY.', 503);
-        }
+        $admin = Data::admin();
 
         // Asked through the visitor's own client, so row level security
         // answers. The secret key is spent only after this finds the game.
@@ -235,7 +227,7 @@ class GameApiController extends Controller
         $stagedColumn = $kind.'_staged_tier';
         try {
             $held = $admin->from('game')->select($pathColumn.','.$hashColumn.','.$stagedColumn)->eq('id', $owned['id'])->maybeSingle();
-        } catch (SupabaseException) {
+        } catch (DataException) {
             $held = null;
         }
         if ($held !== null && ($held[$hashColumn] ?? null) === $hash && ($held[$pathColumn] ?? null) !== null) {
@@ -244,7 +236,7 @@ class GameApiController extends Controller
 
         try {
             Staging::putGameImage($admin, $path, $bytes, $image['mime']);
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return Api::error('The asset store would not accept that upload just now.', 502);
         }
 
@@ -252,7 +244,7 @@ class GameApiController extends Controller
         // reads it from there.
         try {
             $admin->from('game')->update([$pathColumn => $path, $hashColumn => $hash, $stagedColumn => 'bucket'])->eq('id', $owned['id'])->execute();
-        } catch (SupabaseException) {
+        } catch (DataException) {
             return Api::error('The picture was uploaded but the game row could not be written.', 503);
         }
 

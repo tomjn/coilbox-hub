@@ -3,24 +3,30 @@
 namespace Tests\Feature\Moderation;
 
 use App\Domain\Moderation\OwnershipRequests;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\Concerns\SeedsGameCatalogue;
 
 /**
- * What a moderator is told after deciding a game ownership request, when a
- * write or the check after it goes wrong. `OwnershipTest` covers the happy
- * paths against the local database.
+ * What a moderator is told after deciding a game ownership request. `OwnershipTest`
+ * covers the happy paths against the local database.
  */
 class OwnershipDecisionsTest extends ModerationTestCase
 {
-    use RefreshDatabase;
-
-    private const GAME = '00000000-0000-4000-8000-000000000001';
+    use SeedsGameCatalogue;
 
     private const ASKER = 'dddddddd-0000-4000-8000-00000000000b';
 
-    private function open(): array
+    protected function setUp(): void
     {
-        return ['game_id' => self::GAME, 'state' => 'open', 'requested_by' => self::ASKER, 'game' => ['shortname' => 'byar']];
+        parent::setUp();
+        $this->grantCapability();
+        $this->seedCatalogue();
+    }
+
+    private function request(string $state): void
+    {
+        DB::table('game_ownership_request')->insert(['id' => 5, 'game_id' => self::GAME, 'requested_by' => self::ASKER, 'requested_by_name' => 'Asker',
+            'state' => $state, 'created_at' => '2026-10-01 00:00:00.000000']);
     }
 
     private function decide(bool $approve)
@@ -30,52 +36,26 @@ class OwnershipDecisionsTest extends ModerationTestCase
         ]);
     }
 
-    public function test_an_approval_whose_owner_change_failed_says_ownership_did_not_move(): void
+    public function test_declining_an_open_request_says_so_and_leaves_the_owner_alone(): void
     {
-        $this->supabase([
-            'GET /rest/v1/game_ownership_request' => self::reply([$this->open()]),
-            'PATCH /rest/v1/game_ownership_request' => self::reply([]),
-            'PATCH /rest/v1/game?' => self::error(),
-        ]);
-
-        $this->decide(true)
-            ->assertSessionHas('ownershipError', OwnershipRequests::NOT_MOVED)
-            ->assertSessionMissing('ownershipDone');
-    }
-
-    public function test_an_approval_that_matched_no_game_says_ownership_did_not_move(): void
-    {
-        $this->supabase([
-            'GET /rest/v1/game_ownership_request' => self::reply([$this->open()]),
-            'PATCH /rest/v1/game_ownership_request' => self::reply([]),
-            'PATCH /rest/v1/game?' => self::reply([]),
-        ]);
-
-        $this->decide(true)->assertSessionHas('ownershipError', OwnershipRequests::NOT_MOVED);
-    }
-
-    public function test_a_decision_the_hub_could_not_check_says_so_rather_than_calling_it_undecided(): void
-    {
-        $this->supabase([
-            // The check after the decision reads only the state, and fails.
-            'GET /rest/v1/game_ownership_request?select=state' => self::error(),
-            'GET /rest/v1/game_ownership_request' => self::reply([$this->open()]),
-            'PATCH /rest/v1/game_ownership_request' => self::reply([]),
-        ]);
+        $this->request('open');
 
         $this->decide(false)
-            ->assertSessionHas('ownershipError', OwnershipRequests::NOT_CHECKED)
-            ->assertSessionMissing('ownershipDone');
+            ->assertSessionHas('ownershipDone', "Declined Asker's request for Game: byar.")
+            ->assertSessionMissing('ownershipError');
+
+        $this->assertSame('declined', DB::table('game_ownership_request')->find(5)->state);
+        $this->assertSame(self::OWNER, DB::table('game')->where('id', self::GAME)->value('owner_user_id'));
     }
 
-    public function test_a_decision_that_read_back_as_still_open_says_it_was_not_decided(): void
+    public function test_a_decision_another_moderator_made_the_other_way_says_it_was_not_decided(): void
     {
-        $this->supabase([
-            'GET /rest/v1/game_ownership_request?select=state' => self::reply([['state' => 'open']]),
-            'GET /rest/v1/game_ownership_request' => self::reply([$this->open()]),
-            'PATCH /rest/v1/game_ownership_request' => self::reply([]),
-        ]);
+        $this->request('approved');
 
-        $this->decide(false)->assertSessionHas('ownershipError', OwnershipRequests::NOT_DECIDED);
+        $this->decide(false)
+            ->assertSessionHas('ownershipError', OwnershipRequests::NOT_DECIDED)
+            ->assertSessionMissing('ownershipDone');
+
+        $this->assertSame('approved', DB::table('game_ownership_request')->find(5)->state);
     }
 }

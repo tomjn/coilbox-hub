@@ -2,9 +2,8 @@
 
 namespace App\Domain\Games;
 
-use App\Supabase\Client;
-use App\Supabase\Local\GameStore;
-use App\Supabase\SupabaseException;
+use App\Data\Client;
+use App\Data\DataException;
 
 /**
  * The wire shape of `GET /api/v1/games/{shortname}/factions`: every side a
@@ -25,14 +24,12 @@ final class FactionList
      *
      * @return array{game: array, factions: list<array>}|null
      *
-     * @throws SupabaseException when the read fails
+     * @throws DataException when the read fails
      */
-    public static function load(Client $supabase, string $shortname): ?array
+    public static function load(Client $client, string $shortname): ?array
     {
-        // Supabase's copy of the catalogue has no faction text.
-        $columns = GameStore::local() ? 'key,name,tagline,description' : 'key,name';
-        $game = $supabase->from('game')
-            ->select('shortname,game_faction('.$columns.')')
+        $game = $client->from('game')
+            ->select('shortname,game_faction(key,name,tagline,description)')
             ->eq('shortname', $shortname)
             ->order('id', ascending: true, foreignTable: 'game_faction')
             ->maybeSingle();
