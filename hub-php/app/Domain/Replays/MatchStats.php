@@ -10,8 +10,9 @@ use Illuminate\Support\Facades\DB;
  * columns. This reader knows versions 1 to 5: the header, `unitTypes`,
  * `composition` and `value`, version 2's `kills` and `teamUnitTypes`,
  * version 3's `mobile` column on `unitTypes`, version 4's `battles` with
- * its `battleRules`, and version 5's `advantage` and `keyMoments` with their
- * `advantageRules`. An older file has none of the
+ * its `battleRules`, version 5's `advantage` and `keyMoments` with their
+ * `advantageRules`, and version 6's `economy` with its `economyRules`. An
+ * older file has none of the
  * parts a later version added. A newer file is read the same way, and the parts
  * this reader does not know are left out, never refused. Pages read a kept
  * file only through here.
@@ -19,7 +20,7 @@ use Illuminate\Support\Facades\DB;
 final class MatchStats
 {
     /** The newest `statsVersion` this reader knows the parts of. */
-    public const VERSION = 5;
+    public const VERSION = 6;
 
     /**
      * The most JSON the hub reads out of one file. Reading 32 MB of number
@@ -69,6 +70,26 @@ final class MatchStats
 
     /** From version 5. `battle` may hold null. */
     private const KEY_MOMENT_COLUMNS = ['frame', 'start', 'end', 'side', 'swing', 'battle'];
+
+    /** From version 6. Each team's totals, one entry per team of `economy.teams`. */
+    private const ECONOMY_TOTALS = ['factoryFrames', 'idleFactoryFrames', 'builderFrames', 'idleBuilderFrames'];
+
+    /** From version 6. Totals split by resource, absent together when the track has no team numbers. */
+    public const ECONOMY_RESOURCE_TOTALS = ['stallFrames', 'excess', 'excessFrames'];
+
+    /** From version 6. `unit` and `amount` may hold null. */
+    private const ECONOMY_STRETCH_COLUMNS = ['team', 'kind', 'start', 'end', 'unit', 'amount'];
+
+    /** `kind` in the economy stretches table. */
+    public const METAL_STALL = 0;
+
+    public const ENERGY_STALL = 1;
+
+    public const METAL_EXCESS = 2;
+
+    public const ENERGY_EXCESS = 3;
+
+    public const IDLE_FACTORY = 4;
 
     /** Whole number tables: their columns, the columns that may hold null, and the columns that are rows of unitTypes. */
     private const WHOLE_NUMBER_TABLES = [
@@ -306,6 +327,48 @@ final class MatchStats
     }
 
     /**
+     * Where each team's economy let it down, from version 6. Null when the
+     * file has none. Every time is in frames. `stallFrames`, `excess` and
+     * `excessFrames` are each `metal` and `energy` lists, and absent when the
+     * track has no team numbers. The other totals add frames up over a
+     * team's factories or builders. `idleBuilders` is team, then sample, in
+     * ten thousandths or null, a sample every `economyRules.builderStep`
+     * frames. `stretches` is a table whose `kind` is one of the stall, excess
+     * and idle factory constants, and whose `end` is the first frame after.
+     *
+     * @return array{teams: list<int>, stallFrames?: array{metal: list<int>, energy: list<int>}, excess?: array{metal: list<int>, energy: list<int>}, excessFrames?: array{metal: list<int>, energy: list<int>}, factoryFrames: list<int>, idleFactoryFrames: list<int>, builderFrames: list<int>, idleBuilderFrames: list<int>, idleBuilders: list<list<?int>>, stretches: array{team: list<int>, kind: list<int>, start: list<int>, end: list<int>, unit: list<?int>, amount: list<?int>}}|null
+     */
+    public function economy(): ?array
+    {
+        $economy = $this->part('economy', ['teams', ...self::ECONOMY_RESOURCE_TOTALS, ...self::ECONOMY_TOTALS, 'idleBuilders', 'stretches']);
+        if ($economy === null) {
+            return null;
+        }
+        foreach (self::ECONOMY_RESOURCE_TOTALS as $key) {
+            if (isset($economy[$key])) {
+                $economy[$key] = ['metal' => $economy[$key]['metal'], 'energy' => $economy[$key]['energy']];
+            }
+        }
+        $economy['stretches'] = array_intersect_key($economy['stretches'], array_flip(self::ECONOMY_STRETCH_COLUMNS));
+
+        return $economy;
+    }
+
+    /**
+     * The rules economy was worked out with, such as `builderStep`, the
+     * frames between two samples of `idleBuilders`. Null when the file has no
+     * economy.
+     *
+     * @return array<string, int|float>|null
+     */
+    public function economyRules(): ?array
+    {
+        $rules = $this->file['economyRules'] ?? null;
+
+        return is_array($rules) && $this->economy() !== null ? array_filter($rules, fn ($v) => is_int($v) || is_float($v)) : null;
+    }
+
+    /**
      * The value part, or null when the file has none.
      *
      * @return array{step: int, classes: list<string>, teams: list<int>, alive: array{metal: list<list<list<int>>>, energy: list<list<list<int>>>}, production: array{metal: list<list<int>>, energy: list<list<int>>}}|null
@@ -440,6 +503,12 @@ final class MatchStats
         if (array_key_exists('keyMoments', $this->file)) {
             $battles = array_key_exists('battles', $this->file) ? count($this->file['battles']['start']) : 0;
             $problem = self::keyMomentsProblem($this->file['keyMoments'], $this->file['advantage']['sides'] ?? null, $battles);
+            if ($problem !== null) {
+                return $problem;
+            }
+        }
+        if (array_key_exists('economy', $this->file)) {
+            $problem = self::economyProblem($this->file['economy'], $this->file['economyRules'] ?? null, $this->firstFrame(), $this->lastFrame());
             if ($problem !== null) {
                 return $problem;
             }
@@ -580,6 +649,87 @@ final class MatchStats
                 if ($column === 'side' && ! (is_array($sides) && in_array($cell, $sides, true))) {
                     return "keyMoments.side {$cell} is not one of advantage.sides.";
                 }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * What is wrong with the economy part, or null. Every total has one whole
+     * number per team, `idleBuilders` has a list for each team as many
+     * samples long as `economyRules.builderStep` gives, and each stretch
+     * names one of the teams and a kind from 0 to 4, and ends after it starts.
+     */
+    private static function economyProblem(mixed $economy, mixed $rules, int $firstFrame, int $lastFrame): ?string
+    {
+        if (! is_array($economy)) {
+            return 'economy is not an object.';
+        }
+        if (! is_array($rules) || ! is_int($rules['builderStep'] ?? null) || $rules['builderStep'] < 1) {
+            return 'economyRules.builderStep is not a whole number above 0.';
+        }
+        if ($lastFrame < $firstFrame) {
+            return 'lastFrame is before firstFrame.';
+        }
+        $teams = $economy['teams'] ?? null;
+        if (! is_array($teams) || ! array_is_list($teams) || count(array_filter($teams, 'is_int')) !== count($teams)) {
+            return 'economy.teams is not a list of whole numbers.';
+        }
+        $perTeam = fn (mixed $list) => is_array($list) && array_is_list($list) && count($list) === count($teams) && count(array_filter($list, fn ($n) => is_int($n) && $n >= 0)) === count($list);
+        foreach (self::ECONOMY_TOTALS as $key) {
+            if (! $perTeam($economy[$key] ?? null)) {
+                return "economy.{$key} is not a whole number from 0 up for each team.";
+            }
+        }
+        // Absent together when the track had no team numbers.
+        $resources = array_filter(self::ECONOMY_RESOURCE_TOTALS, fn ($key) => array_key_exists($key, $economy));
+        if ($resources !== [] && count($resources) !== count(self::ECONOMY_RESOURCE_TOTALS)) {
+            return 'economy has only some of stallFrames, excess and excessFrames.';
+        }
+        foreach ($resources as $key) {
+            foreach (['metal', 'energy'] as $resource) {
+                if (! $perTeam($economy[$key][$resource] ?? null)) {
+                    return "economy.{$key}.{$resource} is not a whole number from 0 up for each team.";
+                }
+            }
+        }
+        $samples = intdiv($lastFrame - $firstFrame, $rules['builderStep']) + 1;
+        $idle = $economy['idleBuilders'] ?? null;
+        if (! is_array($idle) || ! array_is_list($idle) || count($idle) !== count($teams)) {
+            return 'economy.idleBuilders does not have one entry per team.';
+        }
+        foreach ($idle as $list) {
+            if (! is_array($list) || ! array_is_list($list) || count(array_filter($list, fn ($n) => $n === null || (is_int($n) && $n >= 0 && $n <= self::WHOLE_SHARE))) !== count($list)) {
+                return 'economy.idleBuilders holds something other than lists of shares or null.';
+            }
+            if (count($list) !== $samples) {
+                return 'economy.idleBuilders has '.count($list)." samples where the frames give {$samples}.";
+            }
+        }
+        $stretches = $economy['stretches'] ?? null;
+        $problem = self::table($stretches, self::ECONOMY_STRETCH_COLUMNS, 'economy.stretches');
+        if ($problem !== null) {
+            return $problem;
+        }
+        foreach (self::ECONOMY_STRETCH_COLUMNS as $column) {
+            $orNull = in_array($column, ['unit', 'amount'], true);
+            foreach ($stretches[$column] as $cell) {
+                if (! is_int($cell) && ! ($orNull && $cell === null)) {
+                    return "economy.stretches.{$column} holds something other than a whole number".($orNull ? ' or null.' : '.');
+                }
+            }
+        }
+        foreach ($stretches['team'] as $i => $team) {
+            if (! in_array($team, $teams, true)) {
+                return "economy.stretches.team {$team} is not one of economy.teams.";
+            }
+            $kind = $stretches['kind'][$i];
+            if ($kind < self::METAL_STALL || $kind > self::IDLE_FACTORY) {
+                return "economy.stretches.kind {$kind} is not a kind from 0 to 4.";
+            }
+            if ($stretches['end'][$i] <= $stretches['start'][$i]) {
+                return "economy.stretches row {$i} does not end after it starts.";
             }
         }
 
