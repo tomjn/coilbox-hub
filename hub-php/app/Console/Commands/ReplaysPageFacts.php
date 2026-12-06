@@ -15,11 +15,14 @@ use RuntimeException;
  * replays checked before the page's facts were kept, and replays with no order
  * heat because the catalogue did not have their map then. `--server` reads
  * the replays that may be a server's, whose teams have no samples, for the
- * first game over report the analysis check needs (#960).
+ * first game over report the analysis check needs (#960), and the ones with
+ * that report whose length still runs past it (#962).
  */
 class ReplaysPageFacts extends Command
 {
-    protected $signature = 'replays:page-facts {game_id? : One replay, else every one that needs it} {--server : Replays whose teams have no samples, which may be a server\'s} {--dry-run : List the replays and write nothing}';
+    private const FRAMES_PER_SECOND = 30;
+
+    protected $signature = 'replays:page-facts {game_id? : One replay, else every one that needs it} {--server : Replays whose teams have no samples, which may be a server\'s, and server replays whose length runs past the game over} {--dry-run : List the replays and write nothing}';
 
     protected $description = 'Fill in the replay page facts of listed replays from their files';
 
@@ -31,9 +34,12 @@ class ReplaysPageFacts extends Command
         if ($this->argument('game_id') !== null) {
             $query->where('game_id', (string) $this->argument('game_id'));
         } elseif ($server) {
-            $query->whereNull('server_game_over')
-                ->whereExists(fn ($q) => $q->from('replay_team')->whereColumn('replay_team.game_id', 'replay.game_id'))
-                ->whereNotExists(fn ($q) => $q->from('replay_team')->whereColumn('replay_team.game_id', 'replay.game_id')->where('replay_team.samples', '>', 0));
+            $query->where(fn ($q) => $q
+                ->where(fn ($q) => $q->whereNull('server_game_over')
+                    ->whereExists(fn ($q) => $q->from('replay_team')->whereColumn('replay_team.game_id', 'replay.game_id'))
+                    ->whereNotExists(fn ($q) => $q->from('replay_team')->whereColumn('replay_team.game_id', 'replay.game_id')->where('replay_team.samples', '>', 0)))
+                // Listed with the header's length, which is more than a second past the report.
+                ->orWhereRaw('duration * ? > server_game_over', [self::FRAMES_PER_SECOND]));
         } else {
             $query->where(fn ($q) => $q->whereNull('page_facts_at')->orWhereNull('order_heat'));
         }
