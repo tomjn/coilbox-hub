@@ -241,6 +241,7 @@ A `201` body is:
 | `replay` | The replay to run. Only the claim answer has it. A renew answer does not repeat it. |
 | `replay.url` | Where to download the replay file. Check the file against `sha256` and `size`. |
 | `replay.engine`, `replay.game`, `replay.game_version`, `replay.map`, `replay.duration` | Can be `null` for a replay whose summary named none. The other `replay` fields are never `null`. |
+| `replay.duration` | How long the match lasted, in whole game seconds. For a replay a dedicated server recorded, it ends at the first game over report, so it can be shorter than the header's length. |
 | `track` | Only for `stats` and `newer_stats`. The listed track to make the stats file from. |
 | `track.url` | Where to download the track. Check the file against `track.sha256` and `track.size`. Never `null`. |
 | `log` | Only for `stats` and `newer_stats`. |
