@@ -178,7 +178,30 @@ class ReplayUnitStatsTest extends ModerationTestCase
 
         $page = $this->units();
         $this->assertStringContainsString('Whole match figures are hidden with the result.', $page);
-        $this->assertMatchesRegularExpression('#<div class="hidden flex-col gap-3 \[body:has\(\#replays-show-results:checked\)_&\]:flex">\s*<nav aria-label="Team">#', $page);
+        $this->assertStringContainsString('<nav aria-label="Team" class="hidden [body:has(#replays-show-results:checked)_&]:block">', $page);
+        $this->assertStringContainsString('<div id="replay-units" class="hidden scroll-mt-4 flex-col gap-3 [body:has(#replays-show-results:checked)_&]:flex">', $page);
+    }
+
+    public function test_the_team_choice_stays_beside_the_map_and_the_table_runs_the_page_width_below_it(): void
+    {
+        $this->keep(self::statsFile());
+
+        $page = $this->units();
+        // The team choice closes the Match section, then the grid holding the map ends, then the table starts (#943).
+        $this->assertMatchesRegularExpression('~aria-label="Match".*?<nav aria-label="Team".*?</nav>\s*</section>\s*</section>\s*</div>\s*<div id="replay-units"~s', $page);
+        $this->assertSame(1, substr_count($page, 'data-unit-stats'));
+        $this->assertSame(1, substr_count($page, 'id="replay-units"'));
+    }
+
+    public function test_the_tabs_wrap_instead_of_scrolling_sideways(): void
+    {
+        $this->keep(self::statsFile());
+
+        $page = $this->units();
+        $this->assertMatchesRegularExpression('~<nav aria-label="Replay sections" class="w-fit max-w-full rounded-lg bg-neutral-900 p-1">\s*<ul class="flex flex-wrap gap-1 text-sm">~', $page);
+        foreach (['Summary', 'Economy', 'Build orders', 'Armies', 'Battles', 'Units', 'Events and chat'] as $label) {
+            $this->assertMatchesRegularExpression('~aria-label="Replay sections".*?>'.$label.'</a>~s', $page);
+        }
     }
 
     public function test_without_matchup_damage_the_lists_have_no_damage_column(): void
