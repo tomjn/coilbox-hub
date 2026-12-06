@@ -322,7 +322,7 @@ final class ReplayPage
      * Each team's statistics over time for the Economy tab, or null when the
      * replay holds only final totals.
      *
-     * @return array{frames: int, teams: list<array{name: string, colour: ?string, series: array<string, list<array{0: int, 1: float}>>}>}|null
+     * @return array{frames: int, teams: list<array{team: int, name: string, colour: ?string, series: array<string, list<array{0: int, 1: float}>>}>}|null
      */
     private static function history($teams, callable $teamName): ?array
     {
@@ -338,7 +338,7 @@ final class ReplayPage
                 $series[$column] = array_map(null, $history['frame'], $history[$column]);
             }
             $last = max($last, (int) end($history['frame']));
-            $out[] = ['name' => $teamName((int) $team->team), 'colour' => $team->colour, 'series' => $series];
+            $out[] = ['team' => (int) $team->team, 'name' => $teamName((int) $team->team), 'colour' => $team->colour, 'series' => $series];
         }
 
         return $out === [] ? null : ['frames' => $last, 'teams' => $out];
