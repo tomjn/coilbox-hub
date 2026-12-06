@@ -7,7 +7,7 @@ export default defineConfig({
     plugins: [
         // The Laravel plugin refuses to start when CI is set, and the tests do not need it.
         !process.env.VITEST && laravel({
-            input: ['resources/css/app.css', 'resources/js/app.js', 'resources/js/gallery/index.ts', 'resources/js/maps/listing.js', 'resources/js/maps/page.js', 'resources/js/games/edit.ts', 'resources/js/games/compareSuggestions.ts', 'resources/js/replays/units.ts', 'resources/js/replays/stats-grid.ts', 'resources/js/replays/side-bars.ts', 'resources/js/widgets/gamePicker.ts'],
+            input: ['resources/css/app.css', 'resources/js/app.js', 'resources/js/gallery/index.ts', 'resources/js/maps/listing.js', 'resources/js/maps/page.js', 'resources/js/games/edit.ts', 'resources/js/games/compareSuggestions.ts', 'resources/js/replays/units.ts', 'resources/js/replays/stats-grid.ts', 'resources/js/replays/side-bars.ts', 'resources/js/replays/armies.ts', 'resources/js/widgets/gamePicker.ts'],
             refresh: true,
         }),
         tailwindcss(),

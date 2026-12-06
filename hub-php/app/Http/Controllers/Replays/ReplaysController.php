@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Replays;
 use App\Auth\HubSession;
 use App\Domain\Gallery\SearchParams;
 use App\Domain\Moderation\Access;
+use App\Domain\Replays\Armies;
 use App\Domain\Replays\HeatPicture;
 use App\Domain\Replays\MatchFigures;
 use App\Domain\Replays\PlayerClaims;
@@ -61,7 +62,9 @@ class ReplaysController extends Controller
         abort_if($replay === null, 404);
 
         $tab = (string) $request->query('tab', 'summary');
-        if (! isset(ReplayPage::TABS[$tab]) || ($tab === 'economy' && $replay['history'] === null)) {
+        // The Armies tab is offered only with a stats file the hub can read.
+        $hasStats = MatchFigures::kept($gameId);
+        if (! isset(ReplayPage::TABS[$tab]) || ($tab === 'economy' && $replay['history'] === null) || ($tab === 'armies' && ! $hasStats)) {
             $tab = 'summary';
         }
         $show = (string) $request->query('show', 'all');
@@ -71,6 +74,8 @@ class ReplaysController extends Controller
 
         // Read only for the tab that draws them.
         $ready = $tab === 'builds' ? ReplayPage::ready($replay) : null;
+        $figures = in_array($tab, ['summary', 'armies'], true) ? MatchFigures::of($gameId) : null;
+        $armies = $tab === 'armies' && $figures !== null ? new Armies($figures->stats()) : null;
 
         return view('replays.show', [
             'replay' => $replay,
@@ -83,11 +88,19 @@ class ReplaysController extends Controller
             // What the living value chart counts.
             'value' => $value === 'energy' ? 'energy' : 'metal',
             'ready' => $ready,
-            // The match stats file's figures, for the Summary tab's grid (#905).
-            'figures' => $tab === 'summary' ? MatchFigures::of($gameId) : null,
+            // The match stats file's figures, for the Summary tab's grid (#905) and the Armies tab (#906).
+            'figures' => $figures,
+            'hasStats' => $hasStats,
+            'armies' => $armies,
             // Which list the build orders' time axis shows when there are ready times (#780). First finished unless the address asks for orders.
             'list' => $request->query('list') === 'orders' ? 'orders' : 'ready',
-            'buildpics' => $tab === 'builds' ? ReplayPage::buildpics($replay, $ready) : [],
+            'buildpics' => match ($tab) {
+                'builds' => ReplayPage::buildpics($replay, $ready),
+                'armies' => $armies === null ? [] : ReplayPage::buildpics($replay, null, array_column($armies->types(), 'name')),
+                default => [],
+            },
+            // Each unit's name in the catalogue, by unit name, for the Armies tab's tiles.
+            'unitNames' => $armies === null ? [] : ReplayPage::unitNames($replay, array_column($armies->types(), 'name')),
             'signedIn' => HubSession::userId() !== null,
             // A moderator sees the forms that hide chat and take the replay down.
             'moderator' => Access::isModerator(HubSession::client()),

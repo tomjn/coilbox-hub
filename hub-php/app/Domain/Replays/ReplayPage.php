@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\DB;
 final class ReplayPage
 {
     /** The panel's tabs, by the `tab` query value Coilbox uses too. */
-    public const TABS = ['summary' => 'Summary', 'economy' => 'Economy', 'builds' => 'Build orders', 'events' => 'Events and chat'];
+    public const TABS = ['summary' => 'Summary', 'economy' => 'Economy', 'builds' => 'Build orders', 'armies' => 'Armies', 'events' => 'Events and chat'];
 
     /** What the event list can be narrowed to. */
     public const SHOW = ['all' => 'All', 'chat' => 'Chat', 'players' => 'Players'];
@@ -415,9 +415,10 @@ final class ReplayPage
      *
      * @param  array<string, mixed>  $replay  as {@see load()} gives it
      * @param  array<int, list<array{name: string}>>|null  $ready  as {@see ready()} gives it
+     * @param  list<string>  $more  other unit names to look up, such as the stats file's unit types
      * @return array<string, string>
      */
-    public static function buildpics(array $replay, ?array $ready = null): array
+    public static function buildpics(array $replay, ?array $ready = null, array $more = []): array
     {
         if ($replay['game_shortname'] === null) {
             return [];
@@ -432,6 +433,7 @@ final class ReplayPage
         foreach ($ready ?? [] as $team) {
             array_push($names, ...array_column($team, 'name'));
         }
+        array_push($names, ...$more);
         $names = array_values(array_unique(array_filter($names)));
         sort($names);
         if ($names === []) {
@@ -445,6 +447,23 @@ final class ReplayPage
         }
 
         return $urls;
+    }
+
+    /**
+     * The catalogue's full name of each named unit that has one, by unit
+     * name. Empty when the game has no page.
+     *
+     * @param  array<string, mixed>  $replay  as {@see load()} gives it
+     * @param  list<string>  $names
+     * @return array<string, string>
+     */
+    public static function unitNames(array $replay, array $names): array
+    {
+        if ($replay['game_shortname'] === null || $names === []) {
+            return [];
+        }
+
+        return ReplayList::unitNames([(object) ['game' => $replay['game']]], array_values(array_unique($names)))[$replay['game']] ?? [];
     }
 
     /**
