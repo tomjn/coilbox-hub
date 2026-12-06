@@ -39,29 +39,16 @@ final class RunnerRequest
     /** The request, or the sentence that says what is wrong with the body. */
     public static function parse(string $raw): self|string
     {
-        $json = json_decode($raw, true);
-        if (! is_array($json) || ($json !== [] && array_is_list($json))) {
-            return 'Send the request as a JSON object.';
+        $json = self::object($raw);
+        if (is_string($json)) {
+            return $json;
         }
-
-        $runner = $json['runner'] ?? null;
-        $runner = is_string($runner) ? trim($runner) : null;
-        if ($runner === null || mb_strlen($runner) < 1 || mb_strlen($runner) > 100 || preg_match('/\p{Cc}/u', $runner) !== 0) {
-            return 'runner must be text of 1 to 100 characters, with no control characters.';
+        $runner = self::runner($json);
+        if (is_string($runner)) {
+            return $runner;
         }
-        $platform = $json['platform'] ?? null;
-        if (! is_string($platform) || ! in_array($platform, self::PLATFORMS, true)) {
-            return 'platform must be one of '.implode(', ', self::PLATFORMS).'.';
-        }
-        foreach (['logger_version', 'recorder_version', 'track_format'] as $field) {
-            if (! is_int($json[$field] ?? null) || $json[$field] < 1) {
-                return $field.' must be a whole number, at least 1.';
-            }
-        }
-        foreach (['logger_version', 'recorder_version'] as $field) {
-            if ($json[$field] > self::MAX_VERSION) {
-                return $field.' must be at most '.self::MAX_VERSION.'.';
-            }
+        if (! is_int($json['track_format'] ?? null) || $json['track_format'] < 1) {
+            return 'track_format must be a whole number, at least 1.';
         }
         foreach (['max_duration', 'max_players'] as $field) {
             if (($json[$field] ?? null) !== null && (! is_int($json[$field]) || $json[$field] < 1)) {
@@ -79,10 +66,55 @@ final class RunnerRequest
         }
 
         return new self(
-            $runner, $platform, $json['logger_version'], $json['recorder_version'], $json['track_format'],
+            $runner['runner'], $runner['platform'], $runner['logger_version'], $runner['recorder_version'], $json['track_format'],
             $games['only'] ?? null, $games['except'] ?? null, $engines['only'] ?? null, $engines['except'] ?? null,
             $json['max_duration'] ?? null, $json['max_players'] ?? null,
         );
+    }
+
+    /**
+     * The body as a JSON object, or the sentence that says it is not one.
+     *
+     * @return array<string, mixed>|string
+     */
+    public static function object(string $raw): array|string
+    {
+        $json = json_decode($raw, true);
+        if (! is_array($json) || ($json !== [] && array_is_list($json))) {
+            return 'Send the request as a JSON object.';
+        }
+
+        return $json;
+    }
+
+    /**
+     * The runner's name, platform and versions, which a claim and a login both
+     * send, or the sentence that says what is wrong with them.
+     *
+     * @param  array<string, mixed>  $json
+     * @return array{runner: string, platform: string, logger_version: int, recorder_version: int}|string
+     */
+    public static function runner(array $json): array|string
+    {
+        $runner = $json['runner'] ?? null;
+        $runner = is_string($runner) ? trim($runner) : null;
+        if ($runner === null || mb_strlen($runner) < 1 || mb_strlen($runner) > 100 || preg_match('/\p{Cc}/u', $runner) !== 0) {
+            return 'runner must be text of 1 to 100 characters, with no control characters.';
+        }
+        $platform = $json['platform'] ?? null;
+        if (! is_string($platform) || ! in_array($platform, self::PLATFORMS, true)) {
+            return 'platform must be one of '.implode(', ', self::PLATFORMS).'.';
+        }
+        foreach (['logger_version', 'recorder_version'] as $field) {
+            if (! is_int($json[$field] ?? null) || $json[$field] < 1) {
+                return $field.' must be a whole number, at least 1.';
+            }
+            if ($json[$field] > self::MAX_VERSION) {
+                return $field.' must be at most '.self::MAX_VERSION.'.';
+            }
+        }
+
+        return ['runner' => $runner, 'platform' => $platform, 'logger_version' => $json['logger_version'], 'recorder_version' => $json['recorder_version']];
     }
 
     /**

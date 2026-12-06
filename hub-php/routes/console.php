@@ -6,6 +6,7 @@ use App\Data\DataException;
 use App\Domain\Mirrors\CatalogueStore;
 use App\Domain\Mirrors\HubKeys;
 use App\Domain\Promotion\JobToken;
+use App\Domain\Replays\RunnerLogins;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -171,3 +172,5 @@ Artisan::command('promotion:token', function () {
 Schedule::command('replays:data')->weeklyOn(1, '04:00')->withoutOverlapping();
 // Daily, so a widget that moved or went away shows within a day (#712).
 Schedule::command('widgets:fetch')->dailyAt('03:00')->withoutOverlapping();
+// Runner logins last minutes, so an hour keeps the table small (#892).
+Schedule::call(fn () => RunnerLogins::prune())->name('runner-logins-prune')->hourly();

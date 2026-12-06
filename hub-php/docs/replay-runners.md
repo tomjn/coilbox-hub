@@ -6,7 +6,9 @@ This is how a replay runner takes work from the hub. A runner is a program on a 
 
 A runner sends `Authorization: Bearer <key>` with one of these:
 
-- A runner key. Anybody signed in makes one on their account page, with a label, and can revoke it there. It starts `cbrn_`, is shown once, and the hub keeps only its hash. It stops working when its account is banned or deleted.
+- A runner key. It starts `cbrn_`, and the hub keeps only its hash. It stops working when its account is banned or deleted. The owner can revoke it on their account page. There are two ways to get one:
+  - `coilbox-runner login`, the preferred way. The runner signs in from its terminal and its owner approves it on the hub, as described in [Signing in from the terminal](#signing-in-from-the-terminal). Nobody copies the key.
+  - Anybody signed in can make one on their account page, with a label. It is shown once. This is for autohost owners and for anybody who cannot run `login`.
 - An autohost key, which starts `cbah_`. An autohost's owner can run a runner with the key they already have.
 
 A hub access token also works on these routes, but it lasts an hour and a runner has no way to get a new one.
@@ -23,7 +25,90 @@ The hub holds the current `logger_version` (9) and `recorder_version` (5) in `co
 - A runner above the hub's version is served as a current one.
 - Each number decides one need. `newer_analysis` depends on the logger version alone, and `newer_track` on the recorder version alone. A runner one version behind on the logger version is never offered `newer_analysis`. A runner one version behind on the recorder version is never offered `newer_track`. A runner on logger version 8 and recorder version 5, with the hub at 9 and 5, is offered `newer_track` but not `newer_analysis`. The needs `analysis` and `track` do not depend on the versions.
 
-These rules apply to the claim route only. The analysis and track routes take any version.
+These rules apply to the claim route and to starting a login. The analysis and track routes take any version.
+
+## Signing in from the terminal
+
+The owner runs `coilbox-runner login`. The runner starts a login on the hub and prints a web address and a short code. The owner opens the address on any device, signs in, types the code, and approves the runner. The runner asks the hub every few seconds and receives its key once the owner approves.
+
+1. The runner sends `POST /api/v1/runner/logins` with its name, platform and versions.
+2. The hub answers with a device code, a user code, the page's address, how long the codes last and how often to ask.
+3. The runner shows the address and the user code. It sends `POST /api/v1/runner/logins/token` with the device code every `interval` seconds.
+4. The owner opens `/add-runner`. A signed out visitor is sent to sign in and then back to the page. They type the user code and see the runner's name, platform and versions, with Approve and Refuse.
+5. On the runner's next request after approval, the hub makes a runner key labelled with the runner's name and returns it once.
+
+The key is the same as one made on the account page. The account page lists it, and the owner can revoke it there.
+
+### Starting a login
+
+`POST /api/v1/runner/logins` with no `Authorization` header and a JSON body:
+
+```json
+{ "runner": "attic-1", "platform": "arm64-linux", "logger_version": 9, "recorder_version": 5 }
+```
+
+The four fields follow the rules they have on `POST /api/v1/runner/claims`. Other fields are ignored.
+
+| Status | Body | What it means |
+|---|---|---|
+| `201` | `login` | The login is waiting for its owner. |
+| `409` | `reason` `outdated`, with `logger_version` and `recorder_version` | The runner is more than one version behind, by the rule in [Versions](#versions). The numbers are the hub's current ones. |
+| `400` | `reason` `bad_request` | `error` says what is wrong with the body. |
+| `429` | `reason` `too_many_requests` | Too many logins started from this address. `Retry-After` says how many seconds to wait. |
+
+```json
+{
+  "login": {
+    "device_code": "Zk3c0b7Jm1Qe9s2Lx8Vd4Tn6Ra5Wy0Hu7Gf3Pi1Bo",
+    "user_code": "WDJB-MJHT",
+    "verification_url": "https://hub.coilbox.org/add-runner",
+    "expires_in": 900,
+    "interval": 5
+  }
+}
+```
+
+| Field | What it is |
+|---|---|
+| `device_code` | A secret only the runner holds. It sends it to ask for the answer. The hub keeps only its hash. |
+| `user_code` | What the owner types on the page. 8 letters from `BCDFGHJKLMNPQRSTVWXZ`, shown as two groups of four. |
+| `verification_url` | The page the owner opens. It does not contain the code. |
+| `expires_in` | How many seconds the two codes last. |
+| `interval` | How many seconds the runner waits between asking. |
+
+### Asking for the answer
+
+`POST /api/v1/runner/logins/token` with no `Authorization` header and a JSON body:
+
+```json
+{ "device_code": "Zk3c0b7Jm1Qe9s2Lx8Vd4Tn6Ra5Wy0Hu7Gf3Pi1Bo" }
+```
+
+| Status | Body | What it means |
+|---|---|---|
+| `200` | `{"key": "cbrn_..."}` | The owner approved. The hub made the key for this answer, and the device code no longer works. |
+| `202` | `{"state": "pending"}` | The owner has not answered. Ask again after `interval` seconds. |
+| `403` | `reason` `denied` | The owner refused. Stop asking. |
+| `404` | `reason` `expired` | There is no such login. The codes ran out, the key was already handed over, or the device code was never issued. Stop asking and start again. |
+| `429` | `reason` `too_many_requests` | The runner asked sooner than `interval` after its last request. `Retry-After` says how many seconds to wait. |
+| `400` | `reason` `bad_request` | `device_code` is missing or is not text. |
+
+The hub never stores the key. It makes the key when it hands it over. Two requests with the same device code that arrive together get one key between them, and the other gets `404`.
+
+### The page
+
+`/add-runner` takes the code, ignoring case, spaces and the hyphen. A wrong code and a code that ran out get the same message. The page then shows "Add runner attic-1 to your account?" with the platform and versions, and tells the owner to approve only a runner they started themselves. A login is answered once. Only an active account can approve. One account can try 30 codes in five minutes.
+
+### Limits
+
+These are choices about how the sign in behaves, not measurements. They are set in `config/hub.php`, under `runners`.
+
+- The codes last 900 seconds (`login_seconds`).
+- The runner asks every 5 seconds (`login_interval`).
+- One address can start 30 logins in five minutes (`login_starts`). That is the limit for starting a Coilbox sign in.
+- One account can try 30 codes on the page in five minutes (`login_codes`). That is the limit for codes from an authenticator app.
+
+The hub deletes logins that have run out every hour.
 
 ## What a runner is given
 
@@ -214,4 +299,4 @@ A runner sends its results with the same key to `POST /api/v1/replays/{game_id}/
 
 ## Calling from a browser
 
-Every route answers `OPTIONS` with `204` and the API's CORS headers.
+Every route answers `OPTIONS` with `204` and the API's CORS headers. The login routes send `Cache-Control: no-store`, as the claim routes do.

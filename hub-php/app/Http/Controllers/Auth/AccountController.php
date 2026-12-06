@@ -14,6 +14,7 @@ use App\Data\Values;
 use App\Domain\Account\AccountRules;
 use App\Domain\Points\CommunityPoints;
 use App\Domain\Replays\RunnerKeys;
+use App\Domain\Replays\RunnerLogins;
 use App\Domain\Replays\RunnerWork;
 use App\Support\HubCache;
 use App\Support\Nav;
@@ -118,6 +119,7 @@ class AccountController
         HubAccounts::forget($userId);
         CommunityPoints::forget($userId);
         RunnerKeys::revokeAllFor($userId);
+        RunnerLogins::forgetAccount($userId);
         RunnerWork::forgetAccount($userId);
         ItemRules::forgetAccount($userId);
         // `asset.uploaded_by` was a foreign key to the account, on delete set

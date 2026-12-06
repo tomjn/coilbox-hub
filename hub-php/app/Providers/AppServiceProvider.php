@@ -53,6 +53,25 @@ class AppServiceProvider extends ServiceProvider
                 ->response(fn (Request $request, array $headers) => response('Too many codes tried. Wait a few minutes, then try the newest code.', 429, $headers));
         });
 
+        // A replay runner starting a sign in from its terminal (#892). It has
+        // no key yet, so it is limited by address, as `auth-authorize` is.
+        RateLimiter::for('runner-login', function (Request $request) {
+            return Limit::perMinutes(5, (int) config('hub.runners.login_starts'))->by('runner-login|'.$request->ip())
+                ->response(fn (Request $request, array $headers) => Api::json(
+                    ['error' => 'Too many runner logins started from this address. Wait for the time the hub gave, then try again.', 'reason' => 'too_many_requests'],
+                    429,
+                    'no-store',
+                )->withHeaders($headers));
+        });
+
+        // Codes typed on /add-runner, per account so nobody can keep guessing
+        // other people's codes. The same limit as `auth-code`.
+        RateLimiter::for('runner-code', function (Request $request) {
+            return Limit::perMinutes(5, (int) config('hub.runners.login_codes'))
+                ->by('runner-code|'.(HubSession::userId() ?? $request->ip()))
+                ->response(fn (Request $request, array $headers) => response('Too many runner codes tried. Wait a few minutes, then try again.', 429, $headers));
+        });
+
         // Link cards for Coilbox chat (#654). A cached card costs nothing, so
         // the limit is there to stop one address making the hub fetch pages
         // for it. A message can carry a few links, each with a picture, so

@@ -37,12 +37,9 @@ final class RunnerWork
             return self::refuse(400, $request, 'bad_request');
         }
 
-        $logger = (int) config('hub.runners.logger_version');
-        $recorder = (int) config('hub.runners.recorder_version');
-        if ($request->loggerVersion < $logger - 1 || $request->recorderVersion < $recorder - 1) {
-            return self::refuse(409, 'This runner is out of date. Update it to take work.', 'outdated', [
-                'logger_version' => $logger, 'recorder_version' => $recorder,
-            ]);
+        $outdated = self::outdated($request->loggerVersion, $request->recorderVersion);
+        if ($outdated !== null) {
+            return $outdated;
         }
 
         $open = DB::table('replay_work_claim')->where('user_id', $auth->userId)->where('expires_at', '>', Values::now())->count();
@@ -70,6 +67,25 @@ final class RunnerWork
         }
 
         return ['status' => 204, 'body' => null, 'headers' => ['Retry-After' => (string) (int) config('hub.runners.idle_seconds')]];
+    }
+
+    /**
+     * The `409` for a runner more than one version behind the hub on either
+     * number, or null when it may take work.
+     *
+     * @return array{status: int, body: array<string, mixed>, headers: array<string, string>}|null
+     */
+    public static function outdated(int $loggerVersion, int $recorderVersion): ?array
+    {
+        $logger = (int) config('hub.runners.logger_version');
+        $recorder = (int) config('hub.runners.recorder_version');
+        if ($loggerVersion >= $logger - 1 && $recorderVersion >= $recorder - 1) {
+            return null;
+        }
+
+        return self::refuse(409, 'This runner is out of date. Update it to take work.', 'outdated', [
+            'logger_version' => $logger, 'recorder_version' => $recorder,
+        ]);
     }
 
     /**
