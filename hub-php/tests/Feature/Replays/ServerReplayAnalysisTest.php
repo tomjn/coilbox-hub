@@ -54,9 +54,9 @@ class ServerReplayAnalysisTest extends ModerationTestCase
     }
 
     /** Runs the replay check on a fixture an autohost sent with no summary, answering the replay's state or null once refused. */
-    private function listed(string $gameId, string $fixture, string $sender): ?string
+    private function listed(string $gameId, string $fixture, string $sender, ?string $bytes = null): ?string
     {
-        $bytes = self::file($fixture);
+        $bytes ??= self::file($fixture);
         DB::table('replay')->insert([
             'game_id' => $gameId, 'state' => 'checking', 'uploader' => self::ALICE, 'sha256' => hash('sha256', $bytes),
             'size' => strlen($bytes), 'upload_mirror_id' => 'jj-darkstars', 'upload_id' => '33333333-3333-4333-8333-333333333333',
@@ -158,6 +158,35 @@ class ServerReplayAnalysisTest extends ModerationTestCase
         $this->assertNull(DB::table('replay')->where('game_id', self::ZK)->value('server_game_over'));
         $this->artisan('replays:page-facts --server')->expectsOutputToContain('Wrote 1 replay.')->assertSuccessful();
         $this->assertSame(self::FIRST_REPORT, (int) DB::table('replay')->where('game_id', self::ZK)->value('server_game_over'));
+        $this->artisan('replays:page-facts --server')->expectsOutputToContain('Wrote 0 replays.')->assertSuccessful();
+    }
+
+    /** The fixture with its header's length set to `$seconds`, as a server that ran on after the game over writes it. */
+    private static function ranOn(int $seconds): string
+    {
+        // The header's game time is the 4 byte number at offset 312.
+        return gzencode(substr_replace(gzdecode(self::file('zk-terra2')), pack('l', $seconds), 312, 4));
+    }
+
+    public function test_a_server_replay_lasts_until_its_first_game_over_report(): void
+    {
+        $this->listed(self::ZK, 'zk-terra2', 'TheCamerasEye', self::ranOn(640));
+
+        $this->assertSame(intdiv(self::FIRST_REPORT, 30), (int) DB::table('replay')->where('game_id', self::ZK)->value('duration'));
+        $this->assertSame(595, (int) DB::table('replay_map_share')->where('game_id', self::ZK)->value('duration'));
+        $this->get('/replays/'.self::ZK)->assertOk()->assertSee('9:55')->assertDontSee('10:40');
+    }
+
+    public function test_a_server_replay_listed_before_gets_its_length_from_its_first_game_over_report(): void
+    {
+        $this->listed(self::ZK, 'zk-terra2', 'TheCamerasEye', self::ranOn(640));
+        DB::table('replay')->update(['duration' => 640]);
+        DB::table('replay_map_share')->update(['duration' => 640]);
+
+        $this->artisan('replays:page-facts --server --dry-run')->expectsOutputToContain('Would write 1 replay.')->assertSuccessful();
+        $this->assertSame(640, (int) DB::table('replay')->value('duration'));
+        $this->artisan('replays:page-facts --server')->expectsOutputToContain('Wrote 1 replay.')->assertSuccessful();
+        $this->assertSame([595, 595], [(int) DB::table('replay')->value('duration'), (int) DB::table('replay_map_share')->value('duration')]);
         $this->artisan('replays:page-facts --server')->expectsOutputToContain('Wrote 0 replays.')->assertSuccessful();
     }
 
