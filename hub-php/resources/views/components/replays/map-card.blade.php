@@ -34,16 +34,18 @@
     <div class="flex flex-col gap-3 rounded-lg border border-neutral-800 bg-card p-3">
     <div class="flex flex-col gap-3 sm:flex-row sm:items-start">
         <figure class="relative mx-auto w-full max-w-[36rem] overflow-hidden rounded-md bg-black" style="aspect-ratio: {{ $ratio }}">
+            {{-- Everything under the units. units.ts zooms and pans it with the units, and keeps the marks their own size with `--map-zoom`. --}}
+            <div data-map-layers class="absolute inset-0 origin-top-left">
             @if ($picture['from'] === 'placeholder')
                 <x-assets.placeholder :of="$picture" :quiet="true" class="size-full !p-4" />
             @else
                 <img src="{{ $picture['url'] }}" alt="Minimap of {{ $title }}" decoding="async" class="absolute inset-0 size-full object-fill">
             @endif
-            <div data-heat-view class="absolute inset-0">
             @if ($layer !== null)
                 {{-- One pixel a grid cell, stretched and smoothed by the browser as Coilbox's canvas is. --}}
-                <img src="{{ $layer['url'] }}" alt="" class="absolute inset-0 size-full object-fill [filter:drop-shadow(0_0_1px_rgb(0_0_0/.8))_drop-shadow(0_0_3px_rgb(0_0_0/.5))]">
+                <img data-heat-view src="{{ $layer['url'] }}" alt="" class="absolute inset-0 size-full object-fill [filter:drop-shadow(0_0_1px_rgb(0_0_0/.8))_drop-shadow(0_0_3px_rgb(0_0_0/.5))]">
             @endif
+            {{-- Start boxes and starts show under the units too, as Coilbox draws them. --}}
             @if ($card['boxes'] !== [])
                 <svg viewBox="0 0 100 100" preserveAspectRatio="none" class="absolute inset-0 size-full" aria-hidden="true">
                     @foreach ($card['boxes'] as $box)
@@ -54,14 +56,14 @@
                     @endforeach
                 </svg>
                 @foreach ($card['boxes'] as $box)
-                    <span class="absolute rounded-br px-1 text-[10px] font-bold leading-4 text-neutral-950" style="left: {{ $box['left'] * 100 }}%; top: {{ $box['top'] * 100 }}%; background: {{ $box['colour'] }}" aria-hidden="true">{{ $box['label'] }}</span>
+                    <span class="absolute origin-top-left rounded-br px-1 [scale:calc(1/var(--map-zoom,1))] text-[10px] font-bold leading-4 text-neutral-950" style="left: {{ $box['left'] * 100 }}%; top: {{ $box['top'] * 100 }}%; background: {{ $box['colour'] }}" aria-hidden="true">{{ $box['label'] }}</span>
                 @endforeach
             @endif
             @foreach ($card['starts'] as $start)
                 @if (isset($start['number']))
-                    <span class="absolute flex h-4 min-w-4 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full px-1 text-[10px] font-bold leading-none text-neutral-950 shadow-[0_0_0_1.5px_rgba(9,13,22,.9)]" style="left: {{ $start['left'] }}%; top: {{ $start['top'] }}%; background: {{ $start['colour'] }}" title="{{ $start['name'] }}" aria-hidden="true">{{ $start['number'] }}</span>
+                    <span class="absolute flex h-4 min-w-4 -translate-x-1/2 [scale:calc(1/var(--map-zoom,1))] -translate-y-1/2 items-center justify-center rounded-full px-1 text-[10px] font-bold leading-none text-neutral-950 shadow-[0_0_0_1.5px_rgba(9,13,22,.9)]" style="left: {{ $start['left'] }}%; top: {{ $start['top'] }}%; background: {{ $start['colour'] }}" title="{{ $start['name'] }}" aria-hidden="true">{{ $start['number'] }}</span>
                 @else
-                    <span class="absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-[0_0_0_1.5px_rgba(9,13,22,.9)]" style="left: {{ $start['left'] }}%; top: {{ $start['top'] }}%; background: {{ $start['colour'] }}" title="{{ $start['name'] }}"></span>
+                    <span class="absolute size-3 -translate-x-1/2 [scale:calc(1/var(--map-zoom,1))] -translate-y-1/2 rounded-full border-2 border-white shadow-[0_0_0_1.5px_rgba(9,13,22,.9)]" style="left: {{ $start['left'] }}%; top: {{ $start['top'] }}%; background: {{ $start['colour'] }}" title="{{ $start['name'] }}"></span>
                 @endif
             @endforeach
             </div>
