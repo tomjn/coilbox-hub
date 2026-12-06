@@ -179,6 +179,27 @@
                 <input type="checkbox" data-effects @checked(request()->query('shots') !== 'off') class="size-4 accent-amber-400">
                 Shots and explosions
             </label>
+            {{-- Unit state (#912). units.ts keeps these as `bars=off`, `shields=off` and `cloak=on`. Cloak circles start off, as a cloaked army's circles cover the map. --}}
+            <label class="flex min-h-9 items-center gap-1.5 text-xs text-neutral-400">
+                <input type="checkbox" data-bars-switch @checked(request()->query('bars') !== 'off') class="size-4 accent-amber-400">
+                Bars and marks
+            </label>
+            <label class="flex min-h-9 items-center gap-1.5 text-xs text-neutral-400">
+                <input type="checkbox" data-shields-switch @checked(request()->query('shields') !== 'off') class="size-4 accent-amber-400">
+                Shields
+            </label>
+            <label class="flex min-h-9 items-center gap-1.5 text-xs text-neutral-400">
+                <input type="checkbox" data-cloak-switch @checked(request()->query('cloak') === 'on') class="size-4 accent-amber-400">
+                Cloak circles
+            </label>
+            {{-- A key to the state marks. Colours match units.ts. --}}
+            <ul class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-neutral-400">
+                <li class="flex items-center gap-1.5"><span class="h-0.5 w-4 bg-[rgb(74,222,128)]" aria-hidden="true"></span>Health</li>
+                <li class="flex items-center gap-1.5"><span class="h-0.5 w-4 bg-[rgb(96,165,250)]" aria-hidden="true"></span>Build progress</li>
+                <li class="flex items-center gap-1.5"><span class="size-2.5 rounded-full border border-dashed border-neutral-200" aria-hidden="true"></span>Cloaked</li>
+                <li class="flex items-center gap-1.5"><span class="size-2 rotate-45 bg-[rgb(196,181,253)]" aria-hidden="true"></span>Stunned</li>
+                <li class="flex items-center gap-1.5"><span class="size-2.5 rounded-full border border-[rgb(96,165,250)]" aria-hidden="true"></span>Shield, red when drained</li>
+            </ul>
         </div>
         <p data-units-status hidden role="status" class="text-sm text-neutral-400"></p>
     @endif
