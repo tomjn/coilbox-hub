@@ -327,6 +327,8 @@ When the mirror reports the file's hash, the hub queues the check. It fetches th
 | `not_newer` | The track would replace the listed one, but its header's recorder version is not newer. |
 | `check_failed` | The check did not finish in three tries. |
 
+The check reads only the team columns of the info chunk, and passes over columns it does not know. Recorder versions 6 to 8 (tomjn/coilbox#5634, tomjn/coilbox#5627, tomjn/coilbox#5633) added columns and kept track format 1, so their tracks pass the same check, and one from recorder 8 replaces a listed one from recorder 5. The hub takes a track from any recorder version. Runners are asked to replace a track only when their own recorder is newer than the listed one's, as `docs/replay-runners.md` says.
+
 A refused track is removed from the mirrors, and another can be sent. Moderators find the reason in `replay_track_refusal`. Removing a replay removes its tracks, including one waiting to replace another.
 
 ### Replacing a track on the mirrors
