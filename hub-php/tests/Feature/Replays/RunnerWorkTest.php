@@ -117,8 +117,8 @@ class RunnerWorkTest extends ModerationTestCase
 
     public function test_the_released_runner_claims_renews_finishes_and_fails_work_below_the_wanted_versions(): void
     {
-        // runner-v0.1.0 is on logger 9 and recorder 5 and sends no stats version. The hub wants 10 and 10.
-        $this->assertSame([10, 10, 9, 5], [
+        // runner-v0.1.0 is on logger 9 and recorder 5 and sends no stats version. The hub wants 11 and 10.
+        $this->assertSame([11, 10, 9, 5], [
             config('hub.runners.logger_version'), config('hub.runners.recorder_version'),
             config('hub.runners.min_logger_version'), config('hub.runners.min_recorder_version'),
         ]);
