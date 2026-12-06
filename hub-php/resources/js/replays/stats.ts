@@ -12,7 +12,20 @@ export type MatchStatsFile = {
   framesPerSecond: number;
   composition?: { frame: number[]; team: number[]; built: number[]; building: number[] };
   value?: { step: number; classes: string[]; teams: number[]; alive: { metal: number[][][] } };
-  kills?: { frame: number[]; team: number[]; killerTeam: (number | null)[]; metal: number[] };
+  kills?: Kills;
+  unitTypes?: { name: string[] };
+};
+
+/** The kills part: one row for each unit lost, in frame order. `unit` and `killer` are engine ids, and `type` and `killerType` rows of `unitTypes`. */
+export type Kills = {
+  frame: number[];
+  unit: number[];
+  type: number[];
+  team: number[];
+  killer: (number | null)[];
+  killerType: (number | null)[];
+  killerTeam: (number | null)[];
+  metal: number[];
 };
 
 export const COLUMNS = ["total", "army", "economy", "other", "units", "lost", "value_lost", "killed", "value_killed"] as const;

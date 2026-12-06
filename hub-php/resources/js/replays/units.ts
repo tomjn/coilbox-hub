@@ -8,12 +8,16 @@
  * over them (#897), which a switch turns off. Each unit is its game's icon,
  * or a shape for its class where the hub has no picture, with `icons.ts`
  * (#904). A switch draws footprints instead. Over everything it draws what
- * players drew on the map (#899), with `drawings.ts`.
+ * players drew on the map (#899), with `drawings.ts`. Clicking a unit selects
+ * it (#913): a ring marks it, rings show its weapon range, sight and radar,
+ * and a card beside the map says what it is, with `unit-card.ts`.
  */
 import { clockTime, tellClock } from "./clock";
+import { formatTotal, type Kills, loadStats } from "./stats";
+import { deathOf, type DrawnMark, killsAt, pickUnit } from "./unit-card";
 import { type Drawing, paintDrawings } from "./drawings";
 import { type GameIcons, growth, IconSprites, type Mark, marksOf, SHAPE_EDGE } from "./icons";
-import { browserInflate, buildAt, forEachAliveProjectile, forEachAliveUnit, forEachExplosion, httpFetcher, projectileAt, type ShotPlace, teamAt, Track, type TrackFeatures, type TrackWindow, transformAt, type UnitPlace, windowOfFrame } from "./track";
+import { browserInflate, buildAt, entryOf, healthAt, forEachAliveProjectile, forEachAliveUnit, forEachExplosion, httpFetcher, projectileAt, type ShotPlace, teamAt, Track, type TrackFeatures, type TrackWindow, transformAt, type UnitPlace, windowOfFrame } from "./track";
 import { panBy, type View, WHOLE, zoomAbout } from "./view";
 
 /** `LEAST_HALF_MARK`: half the smallest mark in CSS pixels, so a small unit still shows. */
@@ -29,6 +33,28 @@ const DIM = "rgba(0, 0, 0, 0.35)";
 /** How much one pixel of wheel turns the zoom, and one pixel of a trackpad pinch, which sends smaller steps. Chosen by eye. */
 const WHEEL_ZOOM = 0.002;
 const PINCH_ZOOM = 0.01;
+/** How far the pointer may move, in CSS pixels, and still be a click that selects rather than a drag. Chosen by eye. */
+const CLICK_MOVE = 4;
+/** How far past a unit's mark a click still picks it, in CSS pixels. Chosen by eye. */
+const PICK_SLOP = 4;
+/** The ring round the selected unit's mark: how far outside the mark, in CSS pixels. */
+const SELECTED_GAP = 3;
+const SELECTED = "rgb(251, 191, 36)";
+
+/** The selected unit's rings, each told apart by colour and dash, with their key in the card. Chosen by eye. */
+const RINGS = [
+  { key: "maxWeaponRange", label: "Weapon range", colour: "rgb(248, 113, 113)", dash: [] },
+  { key: "sightDistance", label: "Sight", colour: "rgb(226, 232, 240)", dash: [6, 4] },
+  { key: "radarDistance", label: "Radar", colour: "rgb(74, 222, 128)", dash: [1, 4] },
+] as const;
+
+/** One ring to draw round the selected unit: its radius in elmos, and how it looks. */
+interface Ring {
+  elmos: number;
+  colour: string;
+  dash: readonly number[];
+}
+
 /** A wheel that counts in lines or pages, as Firefox's can, turned into pixels. */
 const LINE_PIXELS = 16;
 
@@ -179,7 +205,7 @@ interface Marks {
  * once, then each one under construction on its own with its own opacity, then
  * the team's icons.
  */
-function paint(ctx: CanvasRenderingContext2D, track: Track, w: TrackWindow, frame: number, styles: Map<number, TeamStyle>, pixelRatio: number, view: View, effects: boolean, drawings: readonly Drawing[], { marks, sprites }: Marks): number {
+function paint(ctx: CanvasRenderingContext2D, track: Track, w: TrackWindow, frame: number, styles: Map<number, TeamStyle>, pixelRatio: number, view: View, effects: boolean, drawings: readonly Drawing[], { marks, sprites }: Marks, drawn: DrawnMark[], selected: number, rings: readonly Ring[]): number {
   const { width, height } = ctx.canvas;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
@@ -307,6 +333,38 @@ function paint(ctx: CanvasRenderingContext2D, track: Track, w: TrackWindow, fram
     paintExplosions(ctx, w, track.peek(w.index - 1), frame, track.header.framesPerSecond, screen);
   }
   paintDrawings(ctx, drawings, frame, { sx, sz, ox, oz, pixelRatio });
+
+  // Where each mark reaches, for the click that selects a unit.
+  drawn.length = 0;
+  for (const [unit, u] of at) {
+    let reach: number;
+    if (u.mark.kind === "shape") reach = (SHAPE_EDGE[u.mark.class] / 2) * grown * (u.mark.class === "builder" ? Math.SQRT2 : 1);
+    else if (u.mark.kind === "icon") reach = sprites.edge(u.mark.type, view.zoom, pixelRatio) / 2;
+    else reach = Math.max(u.along, u.across);
+    drawn.push({ unit, x: u.x, z: u.z, reach });
+  }
+  const chosen = at.get(selected);
+  if (chosen) {
+    const reach = drawn.find((d) => d.unit === selected)!.reach;
+    // Each ring over a dark one a little wider, so it shows on a light map too.
+    const ring = (radiusX: number, radiusZ: number, colour: string, dash: readonly number[]) => {
+      ctx.beginPath();
+      ctx.ellipse(chosen.x, chosen.z, radiusX, radiusZ, 0, 0, Math.PI * 2);
+      ctx.setLineDash(dash.map((d) => d * pixelRatio));
+      ctx.lineCap = dash.length > 0 && dash[0] <= 1 ? "round" : "butt";
+      ctx.lineWidth = 3 * pixelRatio;
+      ctx.strokeStyle = DARK_EDGE;
+      ctx.stroke();
+      ctx.lineWidth = 1.5 * pixelRatio;
+      ctx.strokeStyle = colour;
+      ctx.stroke();
+    };
+    for (const r of rings) if (r.elmos > 0) ring(r.elmos * sx, r.elmos * sz, r.colour, r.dash);
+    const around = reach + SELECTED_GAP * pixelRatio;
+    ring(around, around, SELECTED, []);
+    ctx.setLineDash([]);
+    ctx.lineCap = "butt";
+  }
   return at.size;
 }
 
@@ -316,6 +374,9 @@ function mount(root: HTMLElement): void {
   const colours = JSON.parse(root.dataset.colours ?? "{}") as Record<string, string>;
   const drawings = JSON.parse(root.dataset.drawings ?? "[]") as Drawing[];
   const icons = JSON.parse(root.dataset.icons ?? "null") as GameIcons | null;
+  const owners = JSON.parse(root.dataset.owners ?? "{}") as Record<string, string>;
+  const unitNames = JSON.parse(root.dataset.unitNames ?? "{}") as Record<string, { label: string; picture: string | null }>;
+  const statsUrl = root.dataset.stats;
   const pick = <T extends Element>(selector: string) => root.querySelector<T>(selector);
   const modes = pick<HTMLElement>("[data-units-modes]");
   const canvas = pick<HTMLCanvasElement>("[data-units-canvas]");
@@ -329,8 +390,9 @@ function mount(root: HTMLElement): void {
   const effects = pick<HTMLInputElement>("[data-effects]");
   const iconSwitch = pick<HTMLInputElement>("[data-icons-switch]");
   const layers = pick<HTMLElement>("[data-map-layers]");
+  const card = pick<HTMLElement>("[data-unit-card]");
   const ctx = canvas?.getContext("2d");
-  if (!modes || !canvas || !layers || !controls || !status || !failed || !play || !scrub || !time || !speed || !effects || !iconSwitch || !ctx) return;
+  if (!modes || !canvas || !layers || !controls || !status || !failed || !play || !scrub || !time || !speed || !effects || !iconSwitch || !card || !ctx) return;
   const heatViews = [...root.querySelectorAll<HTMLElement>("[data-heat-view]")];
   const unitViews = [...root.querySelectorAll<HTMLElement>("[data-units-view]")];
   modes.hidden = false;
@@ -414,6 +476,148 @@ function mount(root: HTMLElement): void {
     }
   };
 
+  /*
+   * The selected unit, by its serial number, which no other unit of the match
+   * has. Its first frame is looked up through the windows before, and its last
+   * once the match has passed it.
+   */
+  interface Selection {
+    serial: number;
+    id: number;
+    def: number;
+    born: number | null;
+    died: number | null;
+    /** True while the last frame is being looked up, so it is asked for once. */
+    seeking: boolean;
+  }
+  let selected: Selection | null = null;
+  const drawnMarks: DrawnMark[] = [];
+  let kills: Kills | null = null;
+  let killTypes: string[] = [];
+  let statsAsked = false;
+  const cardPart = <T extends HTMLElement>(selector: string) => card.querySelector<T>(selector)!;
+  const cardName = cardPart<HTMLElement>("[data-card-name]");
+  const cardPicture = cardPart<HTMLImageElement>("[data-card-picture]");
+  const cardColour = cardPart<HTMLElement>("[data-card-colour]");
+  const cardOwner = cardPart<HTMLElement>("[data-card-owner]");
+  const cardHealth = cardPart<HTMLElement>("[data-card-health]");
+  const cardAge = cardPart<HTMLElement>("[data-card-age]");
+  const cardKills = cardPart<HTMLElement>("[data-card-kills]");
+  const cardKillRows = [...card.querySelectorAll<HTMLElement>("[data-card-kills-row]")];
+  const cardDeath = cardPart<HTMLElement>("[data-card-death]");
+  const cardRings = cardPart<HTMLElement>("[data-card-rings]");
+  const unitLabel = (def: number) => {
+    const name = track?.info.unitDefs[def] ?? `Unit type ${def}`;
+    return unitNames[name]?.label ?? name;
+  };
+  const ownerOf = (team: number) => owners[team] ?? `Team ${team + 1}`;
+  const timeOf = (f: number) => clockTime((f - (track?.header.firstFrame ?? 0)) / (track?.header.framesPerSecond || 30));
+
+  const select = (next: Selection | null) => {
+    selected = next;
+    drawn = -1;
+    card.hidden = next === null || shown !== "units";
+    if (!next || !track) {
+      draw();
+      return;
+    }
+    const name = track.info.unitDefs[next.def] ?? "";
+    cardName.textContent = unitLabel(next.def);
+    const picture = unitNames[name]?.picture ?? null;
+    cardPicture.hidden = picture === null;
+    if (picture === null) cardPicture.removeAttribute("src");
+    else cardPicture.src = picture;
+    // The rings it has, and a key to each beside a copy of its line. A track before recorder 6 has none.
+    const type = track.info.unitTypes?.[next.def];
+    cardRings.replaceChildren(
+      ...RINGS.filter((r) => (type?.[r.key] ?? 0) > 0).map((r) => {
+        const item = document.createElement("li");
+        item.className = "flex items-center gap-2";
+        const line = document.createElement("span");
+        line.className = "w-5 shrink-0 border-t-2";
+        line.style.borderColor = r.colour;
+        line.style.borderStyle = r.dash.length === 0 ? "solid" : r.dash[0] <= 1 ? "dotted" : "dashed";
+        line.setAttribute("aria-hidden", "true");
+        item.append(line, `${r.label}, ${Math.round(type![r.key]).toLocaleString("en-GB")} elmos`);
+        return item;
+      }),
+    );
+    if (statsUrl && !statsAsked) {
+      statsAsked = true;
+      void loadStats(statsUrl).then(
+        (file) => {
+          kills = file.kills ?? null;
+          killTypes = file.unitTypes?.name ?? [];
+          drawn = -1;
+          draw();
+        },
+        () => undefined,
+      );
+    }
+    const serial = next.serial;
+    void track.firstFrameOf(serial, windowOfFrame(track.header, frame)).then(
+      (born) => {
+        if (selected?.serial !== serial) return;
+        selected.born = born;
+        drawn = -1;
+        draw();
+      },
+      () => undefined,
+    );
+    draw();
+  };
+
+  /** Fills the card for `frame`, and gives the selected unit's entry in the window, or -1 when it is not alive. */
+  const fillCard = (w: TrackWindow, at: number): number => {
+    if (!selected || !track) return -1;
+    const { header } = track;
+    const i = entryOf(w, selected.serial);
+    if (i >= 0 && (w.unitFlags[i] & 2) === 0 && w.unitLast[i] < header.lastFrame) selected.died ??= w.unitLast[i];
+    const born = selected.born;
+    // The stats file's own row for the death, from the unit's first frame, when there is one.
+    const deathRow = kills && born !== null ? deathOf(kills, selected.id, born) : null;
+    const died = deathRow !== null && kills ? kills.frame[deathRow] : selected.died;
+    const alive = i >= 0 && at >= w.unitFirst[i] && at <= w.unitLast[i];
+    if (i < 0 && died === null && born !== null && at > born && !selected.seeking) {
+      // Passed its death without playing through it, so look back for its last frame.
+      selected.seeking = true;
+      const serial = selected.serial;
+      void track.lastFrameBefore(serial, w.index).then((last) => {
+        if (selected?.serial !== serial) return;
+        selected.seeking = false;
+        if (last !== null && last < header.lastFrame) selected.died = last;
+        drawn = -1;
+        draw();
+      }, () => undefined);
+    }
+    const team = i >= 0 ? teamAt(w, i, Math.min(Math.max(at, w.unitFirst[i]), w.unitLast[i])) : null;
+    if (team !== null) {
+      cardOwner.textContent = ownerOf(team);
+      cardColour.style.background = styles.get(team)?.fill ?? "";
+    }
+    const notYet = born !== null && at < born;
+    const dead = !alive && !notYet && died !== null && at >= died;
+    const most = track.info.unitTypes?.[selected.def]?.health ?? 0;
+    const health = alive ? healthAt(w, i, at) : null;
+    cardHealth.textContent = notYet ? "Not made yet" : dead ? "Destroyed" : health === null ? "Not known" : most > 0 ? `${formatTotal(health * most)} of ${formatTotal(most)}` : `${Math.round(health * 100)}%`;
+    const end = dead ? died! : at;
+    cardAge.textContent = notYet ? `Made at ${timeOf(born!)}` : born === null ? "Working it out…" : clockTime(Math.max(end - born, 0) / header.framesPerSecond);
+    const counted = kills !== null && born !== null;
+    for (const el of cardKillRows) el.hidden = kills === null;
+    if (counted) {
+      const { count, metal } = killsAt(kills!, selected.id, born!, Math.min(at, died ?? at));
+      cardKills.textContent = count === 0 ? "None" : `${count}, worth ${formatTotal(metal)} metal`;
+    }
+    cardDeath.hidden = !dead;
+    if (dead) {
+      const killer = deathRow !== null ? kills!.killerType[deathRow] : null;
+      const killerTeam = deathRow !== null ? kills!.killerTeam[deathRow] : null;
+      const killerName = killer === null ? null : (unitNames[killTypes[killer]]?.label ?? killTypes[killer] ?? null);
+      cardDeath.textContent = `Died at ${timeOf(died!)}${killerName === null ? "." : `, killed by ${killerName}${killerTeam === null ? "" : ` of ${ownerOf(killerTeam)}`}.`}`;
+    }
+    return alive ? i : -1;
+  };
+
   /** Draws the frame if its window is decoded, and asks for it and the next one if not. */
   const draw = () => {
     if (!track) return;
@@ -430,7 +634,10 @@ function mount(root: HTMLElement): void {
     resize();
     if (Math.round(frame) === drawn) return;
     drawn = Math.round(frame);
-    paint(ctx, track, w, drawn, styles, window.devicePixelRatio || 1, view, effects.checked, drawings, { marks: iconSwitch.checked ? marks : null, sprites });
+    const chosen = fillCard(w, drawn);
+    const type = selected ? track.info.unitTypes?.[selected.def] : undefined;
+    const rings = type ? RINGS.map((r) => ({ elmos: type[r.key], colour: r.colour, dash: r.dash })) : [];
+    paint(ctx, track, w, drawn, styles, window.devicePixelRatio || 1, view, effects.checked, drawings, { marks: iconSwitch.checked ? marks : null, sprites }, drawnMarks, chosen, rings);
   };
 
   const setPlaying = (on: boolean) => {
@@ -464,6 +671,7 @@ function mount(root: HTMLElement): void {
     for (const el of heatViews) el.hidden = mode === "units";
     for (const el of unitViews) el.hidden = mode !== "units";
     failed.hidden = mode !== "units" || !broken;
+    card.hidden = mode !== "units" || selected === null;
     if (mode === "heat") {
       setPlaying(false);
       setView(WHOLE);
@@ -555,8 +763,12 @@ function mount(root: HTMLElement): void {
     const [a, b] = [...pointers.values()];
     return { mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, gap: Math.hypot(a.x - b.x, a.y - b.y) };
   };
+  // A press that lifts where it went down, with no other finger, is a click that selects.
+  let press: { id: number; x: number; y: number } | null = null;
+  let still = false;
   canvas.addEventListener("pointerdown", (event) => {
     armed = true;
+    press = pointers.size === 0 ? { id: event.pointerId, x: event.clientX, y: event.clientY } : null;
     if (!track || pointers.size >= 2) return;
     canvas.setPointerCapture(event.pointerId);
     pointers.set(event.pointerId, inBox(event.clientX, event.clientY));
@@ -579,8 +791,35 @@ function mount(root: HTMLElement): void {
   });
   const lift = (event: PointerEvent) => {
     pointers.delete(event.pointerId);
+    still = event.type === "pointerup" && press?.id === event.pointerId && Math.hypot(event.clientX - press.x, event.clientY - press.y) <= CLICK_MOVE;
+    press = null;
     if (pointers.size === 0) canvas.style.cursor = view.zoom > 1 ? "grab" : "";
   };
+  canvas.addEventListener("pointermove", (event) => {
+    if (press && (event.pointerId !== press.id || Math.hypot(event.clientX - press.x, event.clientY - press.y) > CLICK_MOVE)) press = null;
+  });
+  /** Selects the unit under a point of the page, or clears the selection over empty map. */
+  const pickAt = (clientX: number, clientY: number) => {
+    if (!track || shown !== "units") return;
+    const w = track.peek(windowOfFrame(track.header, frame));
+    if (!w) return;
+    const box = canvas.getBoundingClientRect();
+    const x = ((clientX - box.left) / (box.width || 1)) * canvas.width;
+    const z = ((clientY - box.top) / (box.height || 1)) * canvas.height;
+    const unit = pickUnit(drawnMarks, x, z, PICK_SLOP * (window.devicePixelRatio || 1));
+    if (unit === null) {
+      select(null);
+      return;
+    }
+    if (selected?.serial === w.unitSerial[unit]) return;
+    select({ serial: w.unitSerial[unit], id: w.unitId[unit], def: w.unitDef[unit], born: null, died: null, seeking: false });
+  };
+  // The second click of a double click leaves the selection as it is, since the double click resets the view.
+  canvas.addEventListener("click", (event) => {
+    if (still && event.detail <= 1) pickAt(event.clientX, event.clientY);
+    still = false;
+  });
+  pick<HTMLButtonElement>("[data-card-close]")?.addEventListener("click", () => select(null));
   canvas.addEventListener("pointerup", lift);
   canvas.addEventListener("pointercancel", lift);
   canvas.addEventListener("dblclick", () => setView(WHOLE));

@@ -29,7 +29,7 @@
     $control = 'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border border-neutral-700 px-3 text-sm text-neutral-200 transition-colors hover:border-neutral-500 active:border-neutral-400';
 @endphp
 <section class="flex min-w-0 flex-col gap-2" aria-labelledby="replay-map"
-    @if ($track !== null) data-replay-units data-track="{{ $track['url'] }}" data-colours="{{ json_encode((object) $track['colours']) }}" data-drawings="{{ json_encode($track['drawings'] ?? []) }}" data-icons="{{ json_encode($track['icons'] ?? null) }}" @endif>
+    @if ($track !== null) data-replay-units data-track="{{ $track['url'] }}" data-colours="{{ json_encode((object) $track['colours']) }}" data-drawings="{{ json_encode($track['drawings'] ?? []) }}" data-icons="{{ json_encode($track['icons'] ?? null) }}" data-owners="{{ json_encode((object) ($track['owners'] ?? [])) }}" data-unit-names="{{ json_encode((object) ($track['units'] ?? [])) }}" @isset($track['stats']) data-stats="{{ $track['stats'] }}" @endisset @endif>
     <{{ $tag }} id="replay-map" class="scroll-mt-4 text-sm font-medium">@if ($heading === null)Map &middot; @if ($href !== null)<a href="{{ $href }}" class="underline-offset-4 hover:underline active:underline">{{ $title }}</a>@else{{ $title }}@endif @else{{ $heading }}@endif</{{ $tag }}>
     <div class="flex flex-col gap-3 rounded-lg border border-neutral-800 bg-card p-3">
     <div class="flex flex-col gap-3 sm:flex-row sm:items-start">
@@ -86,6 +86,24 @@
                     <button type="button" data-mode="units" aria-pressed="false" class="rounded-md px-3 py-1.5 transition-colors aria-pressed:bg-neutral-700 aria-pressed:text-white text-neutral-400 hover:text-neutral-100">Units</button>
                 </div>
                 <p data-units-view hidden class="text-xs text-neutral-400">Each unit is its game's icon in its team's colour, and faint while it is being built. Where the hub has no icon, a building is a square, a builder a diamond and any other unit a circle. With game icons off, each unit is its footprint, pointing the way it faces. Grey squares are wrecks. Pale lines are shots in flight, and a yellow circle shows where a shot landed or a unit died.@if (($track['drawings'] ?? []) !== []) Lines and points players drew on the map show from when they drew them until they erased them.@endif</p>
+                {{-- The unit clicked on the map (#913). units.ts fills it, and clears it when empty map is clicked. --}}
+                <section data-unit-card hidden aria-live="polite" aria-labelledby="replay-unit-name" class="flex flex-col gap-2 rounded-md border border-neutral-700 bg-neutral-900 p-2 text-xs">
+                    <div class="flex items-start gap-2">
+                        <span class="size-12 shrink-0 overflow-hidden rounded bg-neutral-950"><img data-card-picture hidden alt="" width="48" height="48" decoding="async" class="size-12 object-cover"></span>
+                        <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+                            <h3 id="replay-unit-name" data-card-name class="break-words text-sm font-medium text-neutral-100"></h3>
+                            <p class="flex items-center gap-1.5 text-neutral-400"><span data-card-colour class="size-2.5 shrink-0 rounded-full" aria-hidden="true"></span><span data-card-owner class="min-w-0 break-words"></span></p>
+                        </div>
+                        <button type="button" data-card-close class="-m-1 flex size-8 shrink-0 items-center justify-center rounded-md text-base text-neutral-400 hover:text-neutral-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400" aria-label="Close the unit's card">&times;</button>
+                    </div>
+                    <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+                        <dt class="text-neutral-400">Health</dt><dd data-card-health class="tabular-nums text-neutral-200"></dd>
+                        <dt class="text-neutral-400">Alive for</dt><dd data-card-age class="tabular-nums text-neutral-200"></dd>
+                        <dt data-card-kills-row class="text-neutral-400">Kills</dt><dd data-card-kills-row data-card-kills class="tabular-nums text-neutral-200"></dd>
+                    </dl>
+                    <p data-card-death hidden class="text-red-300"></p>
+                    <ul data-card-rings class="flex flex-col gap-1 text-neutral-400"></ul>
+                </section>
             @endif
             <div data-heat-view class="flex flex-col gap-3">
             @if (count($card['layers']) > 1)

@@ -121,6 +121,42 @@ class ReplayAnalysisPageTest extends ModerationTestCase
         ], $this->mapIcons());
     }
 
+    /** A `data-` attribute of the units mode, decoded, or null when the page has none. */
+    private function mapData(string $name): mixed
+    {
+        $html = $this->get('/replays/'.self::SF)->assertOk()->getContent();
+        if (preg_match('/data-'.$name.'="([^"]*)"/', $html, $m) !== 1) {
+            return null;
+        }
+        $value = html_entity_decode($m[1], ENT_QUOTES);
+
+        return json_decode($value, true) ?? $value;
+    }
+
+    public function test_the_unit_card_gets_owners_unit_names_and_the_stats_file(): void
+    {
+        $this->tracked();
+
+        $this->assertSame(['Player', 'Enemy (AI)'], $this->mapData('owners'));
+        // Each unit the summary lists, by its name. The local catalogue has no build pictures.
+        $names = $this->mapData('unit-names');
+        $summary = array_column(self::summary('sf-tumult')['units'], 'name');
+        $this->assertSame([], array_diff($summary, array_keys($names)));
+        $this->assertSame([null], array_values(array_unique(array_column($names, 'picture'))));
+        // No stats file, so the card has no kills to count.
+        $this->assertNull($this->mapData('stats'));
+
+        $id = DB::table('replay_stats_submission')->insertGetId([
+            'game_id' => self::SF, 'user_id' => self::USER, 'stats_version' => 3, 'sha256' => str_repeat('a', 64),
+            'size' => 2, 'state' => 'kept', 'sent_at' => '2026-12-01 10:00:00', 'checked_at' => '2026-12-01 10:00:00',
+        ]);
+        DB::table('replay_stats')->insert([
+            'game_id' => self::SF, 'stats_version' => 3, 'submission_id' => $id, 'sha256' => str_repeat('a', 64),
+            'size' => 2, 'file' => gzencode('{}'), 'kept_at' => '2026-12-01 10:00:00',
+        ]);
+        $this->assertSame('/api/v1/replays/'.self::SF.'/stats/'.str_repeat('a', 64), $this->mapData('stats'));
+    }
+
     public function test_a_replay_with_neither_has_no_units_mode(): void
     {
         $this->get('/replays/'.self::SF)->assertOk()

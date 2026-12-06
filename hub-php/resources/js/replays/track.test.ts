@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { readFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
-import { buildAt, type ExplosionMark, type Fetcher, forEachAliveProjectile, forEachAliveUnit, forEachExplosion, httpFetcher, projectileAt, readHeader, readInfo, readWindow, type ShotPlace, TargetKind, type TargetMark, targetAt, teamAt, Track, TrackError, type TrackHeader, transformAt, type UnitPlace, windowOfFrame } from "./track";
+import { buildAt, entryOf, healthAt, type ExplosionMark, type Fetcher, forEachAliveProjectile, forEachAliveUnit, forEachExplosion, httpFetcher, projectileAt, readHeader, readInfo, readWindow, type ShotPlace, TargetKind, type TargetMark, targetAt, teamAt, Track, TrackError, type TrackHeader, transformAt, type UnitPlace, windowOfFrame } from "./track";
 
 // `sf-tumult.cbtrack` is the track Coilbox recorded of `sf-tumult.sdfz`, and
 // `sf-tumult.events.jsonl` the log its analysis wrote of the same match, so
@@ -180,6 +180,45 @@ test("only the last three windows asked for stay decoded", async () => {
   const track = await Track.open(served().fetcher, inflate);
   for (const k of [0, 1, 2, 3]) await track.window(k);
   expect([0, 1, 2, 3].map((k) => track.peek(k) !== undefined)).toEqual([false, true, true, true]);
+});
+
+test("every unit alive has a health from 0 to 1, and its engine id", async () => {
+  const track = await Track.open(served().fetcher, inflate);
+  const w = await track.window(8);
+  const frame = Math.floor((w.startFrame + w.endFrame) / 2);
+  let seen = 0;
+  forEachAliveUnit(w, frame, (unit) => {
+    const health = healthAt(w, unit, frame)!;
+    expect(health).toBeGreaterThanOrEqual(0);
+    expect(health).toBeLessThanOrEqual(1);
+    expect(w.unitId[unit]).toBeGreaterThan(0);
+    seen++;
+  });
+  expect(seen).toBeGreaterThan(0);
+});
+
+test("a unit's first and last frames are found through the windows it lived in", async () => {
+  const track = await Track.open(served().fetcher, inflate);
+  // The first unit of the match lives from the first window on.
+  const first = await track.window(0);
+  const serial = first.unitSerial[0];
+  let lastWindow = 0;
+  let lastFrame = first.unitLast[0];
+  for (let k = 1; k < track.header.windowCount; k++) {
+    const w = await track.window(k);
+    const i = entryOf(w, serial);
+    if (i < 0) break;
+    lastWindow = k;
+    lastFrame = w.unitLast[i];
+  }
+  expect(lastWindow).toBeGreaterThan(0);
+  // Found from a window that is no longer decoded, without decoding it again.
+  expect(track.peek(0)).toBeUndefined();
+  expect(await track.firstFrameOf(serial, lastWindow)).toBe(first.unitFirst[0]);
+  expect(track.peek(0)).toBeUndefined();
+  expect(await track.lastFrameBefore(serial, track.header.windowCount - 1)).toBe(lastFrame);
+  expect(await track.lastFrameBefore(0xffffffff, 3)).toBeNull();
+  await expect(track.firstFrameOf(0xffffffff, 3)).rejects.toThrow(TrackError);
 });
 
 type Written = Uint8Array | Uint16Array | Int16Array | Uint32Array | Int32Array | Float32Array;

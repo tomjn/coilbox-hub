@@ -72,7 +72,20 @@ final class MatchFigures
     /** Where the browser reads the same file. */
     public function url(string $gameId): string
     {
-        return '/api/v1/replays/'.$gameId.'/stats/'.$this->sha256;
+        return self::address($gameId, $this->sha256);
+    }
+
+    /** Where the browser reads the replay's kept file, without reading it here. Null when the hub keeps none. */
+    public static function keptUrl(string $gameId): ?string
+    {
+        $sha256 = DB::table('replay_stats')->where('game_id', $gameId)->value('sha256');
+
+        return $sha256 === null ? null : self::address($gameId, (string) $sha256);
+    }
+
+    private static function address(string $gameId, string $sha256): string
+    {
+        return '/api/v1/replays/'.$gameId.'/stats/'.$sha256;
     }
 
     public function firstFrame(): int

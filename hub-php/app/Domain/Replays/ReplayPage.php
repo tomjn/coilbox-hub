@@ -123,7 +123,7 @@ final class ReplayPage
         $recorded = self::awards(json_decode((string) $row->extra, true)['bar.awards'] ?? [], $teamName);
         $analysed = $recorded === [] && $facts !== null ? self::analysedAwards($facts['awards']['awards'], $teamName) : [];
 
-        return [
+        $page = [
             'game_id' => $gameId,
             'game' => $row->game,
             'game_version' => $row->game_version,
@@ -156,12 +156,43 @@ final class ReplayPage
                 'drawings' => MapDrawings::forMap($gameId, $teams->mapWithKeys(fn ($t) => [(int) $t->team => $t->colour])->filter()->all()),
                 // The game's unit icons, which the units mode draws each unit as (#904).
                 'icons' => $shortname === null ? null : self::icons($shortname),
+                // Who held each team, for the selected unit's card (#913).
+                'owners' => $teams->mapWithKeys(fn ($t) => [(int) $t->team => $teamName((int) $t->team)])->all(),
+                // The stats file, whose kills the card counts, or null when the hub keeps none.
+                'stats' => MatchFigures::keptUrl($gameId),
             ]],
             'downloads' => [
                 'replay' => self::replayUrl($row),
                 'tracks' => $tracks,
             ],
         ];
+        if ($page['map_card']['track'] !== null) {
+            $page['map_card']['track']['units'] = self::cardUnits($page);
+        }
+
+        return $page;
+    }
+
+    /**
+     * The name and build picture of each unit the match used, by unit name,
+     * for the card of a unit clicked on the map (#913). A unit not listed
+     * shows the name the track gives it.
+     *
+     * @param  array<string, mixed>  $replay  as {@see load()} gives it
+     * @return array<string, array{label: string, picture: ?string}>
+     */
+    private static function cardUnits(array $replay): array
+    {
+        $names = array_values(array_filter(array_column($replay['units'], 'name')));
+        $pictures = $names === [] ? [] : self::buildpics($replay, null, $names);
+        $out = [];
+        foreach ($replay['units'] as $unit) {
+            if ($unit['name'] !== null) {
+                $out[$unit['name']] = ['label' => $unit['label'], 'picture' => $pictures[$unit['name']] ?? null];
+            }
+        }
+
+        return $out;
     }
 
     /**
