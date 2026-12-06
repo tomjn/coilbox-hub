@@ -41,7 +41,7 @@ return [
         // The versions the hub wants every analysis and track to be from: Coilbox's LOGGER_VERSION and RECORDER_VERSION
         // on its main. Raise them by pull request when Coilbox's main raises its own.
         'logger_version' => 10,
-        'recorder_version' => 8,
+        'recorder_version' => 9,
         // The oldest versions the hub still takes work from. A runner below either is answered `outdated`.
         // These are the released runner-v0.1.0's. Raise them by pull request only after a newer runner is released.
         'min_logger_version' => 9,

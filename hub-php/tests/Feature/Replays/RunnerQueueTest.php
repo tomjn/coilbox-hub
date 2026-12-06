@@ -100,8 +100,8 @@ class RunnerQueueTest extends TestCase
 
     public function test_a_runner_below_the_wanted_versions_improves_only_replays_older_than_its_own(): void
     {
-        // The hub wants logger 10 and recorder 8. The released runner is on 9 and 5.
-        $this->assertSame([10, 8], [config('hub.runners.logger_version'), config('hub.runners.recorder_version')]);
+        // The hub wants logger 10 and recorder 9. The released runner is on 9 and 5.
+        $this->assertSame([10, 9], [config('hub.runners.logger_version'), config('hub.runners.recorder_version')]);
         $this->listed($this->a);
         $this->analysed($this->a, 8);
         $this->tracked($this->a, 4);
