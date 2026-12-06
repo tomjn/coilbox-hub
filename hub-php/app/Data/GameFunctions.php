@@ -120,6 +120,9 @@ final class GameFunctions
             if (is_array($submission->factions ?? null)) {
                 $results = self::factions($gameId, $submission->factions);
             }
+            if (is_array($submission->icon_types ?? null)) {
+                self::iconTypes($gameId, $submission->icon_types);
+            }
             [$units, $refused] = self::units($gameId, $submission->units ?? null, $release, $complete, $now);
             array_push($results, ...$units);
 
@@ -210,6 +213,40 @@ final class GameFunctions
     }
 
     /**
+     * The game's map icon types, replaced by the submission's list (#896).
+     * `GameFacts` refuses a list that names one twice, so each name here is
+     * new or held.
+     *
+     * @param  list<mixed>  $iconTypes
+     */
+    private static function iconTypes(string $gameId, array $iconTypes): void
+    {
+        $sizes = [];
+        foreach ($iconTypes as $entry) {
+            $name = self::text($entry, 'name');
+            $size = self::property($entry, 'size');
+            if ($name !== null && (is_int($size) || is_float($size))) {
+                $sizes[$name] = (float) $size;
+            }
+        }
+        $gone = DB::table('game_icon_type')->where('game_id', $gameId);
+        if ($sizes !== []) {
+            $gone->whereNotIn('name', array_map('strval', array_keys($sizes)));
+        }
+        $gone->delete();
+
+        $held = DB::table('game_icon_type')->where('game_id', $gameId)->pluck('size', 'name')->all();
+        foreach ($sizes as $name => $size) {
+            $name = (string) $name;
+            if (! array_key_exists($name, $held)) {
+                DB::table('game_icon_type')->insert(['game_id' => $gameId, 'name' => $name, 'size' => $size]);
+            } elseif ((float) $held[$name] !== $size) {
+                DB::table('game_icon_type')->where('game_id', $gameId)->where('name', $name)->update(['size' => $size]);
+            }
+        }
+    }
+
+    /**
      * Each unit and its revision for this release. A unit the tables refuse
      * costs itself and not the units around it.
      *
@@ -257,9 +294,13 @@ final class GameFunctions
                     'stats' => $stats,
                     'facts_digest' => $digest,
                 ];
+                // On the unit and not its revision. Absent keeps the held one,
+                // so a Coilbox that sends none never clears it.
+                $icon = self::text($unit, 'icon_type');
+                $iconColumn = $icon === null ? [] : ['icon_type' => $icon];
                 $current = $held[$name] ?? null;
                 if ($current === null) {
-                    $row = ['game_id' => $gameId, 'unit_name' => $name, ...$facts, 'source_version' => $release];
+                    $row = ['game_id' => $gameId, 'unit_name' => $name, ...$facts, ...$iconColumn, 'source_version' => $release];
                     self::refuse('game_unit', $row);
                     self::refuse('game_unit_revision', ['version' => $release, ...$facts]);
                     $id = DB::table('game_unit')->insertGetId([
@@ -271,7 +312,7 @@ final class GameFunctions
                     $outcome = 'accepted';
                 } elseif ($digest !== null && $current->facts_digest !== $digest) {
                     // Different facts under one identity: the newest reading wins.
-                    $changes = [...$facts, 'source_version' => $release];
+                    $changes = [...$facts, ...$iconColumn, 'source_version' => $release];
                     self::refuse('game_unit', $changes);
                     self::refuse('game_unit_revision', ['version' => $release, ...$facts]);
                     DB::table('game_unit')->where('id', $current->id)->update([

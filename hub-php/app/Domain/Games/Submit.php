@@ -17,7 +17,9 @@ final class Submit
     /**
      * The digest over one unit's facts. The name is inside the hash. Build
      * options and morph targets are sorted here by code unit, never by locale,
-     * so a developer's machine and the server compute one digest.
+     * so a developer's machine and the server compute one digest. The icon
+     * type is in only when sent, so a unit sent without one digests as it did
+     * before icons (#896).
      */
     public static function unitDigest(array $unit): string
     {
@@ -25,14 +27,18 @@ final class Submit
         $morphTargets = $unit['morph_targets'];
         usort($morphTargets, fn ($a, $b) => self::compareInto((string) self::into($a), (string) self::into($b)));
 
-        $canonical = Js::canonicalJson([
+        $facts = [
             'name' => $unit['name'],
             'fullName' => $unit['full_name'],
             'factionKey' => $unit['faction_key'],
             'buildOptions' => $buildOptions,
             'stats' => self::asObject($unit['stats']),
             'morphTargets' => $morphTargets,
-        ]);
+        ];
+        if (($unit['icon_type'] ?? null) !== null) {
+            $facts['iconType'] = $unit['icon_type'];
+        }
+        $canonical = Js::canonicalJson($facts);
 
         return hash('sha256', $canonical);
     }

@@ -29,14 +29,14 @@ final class Queue
     public const PAGE_SIZE = 240;
 
     /** Deliberately not `path`. */
-    private const TILE_COLUMNS = 'id, game, unit_name, map_name, faction_key, variant, width, height, bytes, origin, source_archive, seen_at';
+    private const TILE_COLUMNS = 'id, game, unit_name, map_name, faction_key, icon_type, variant, width, height, bytes, origin, source_archive, seen_at';
 
     private const UUID = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iD';
 
     /**
      * A map is not scoped to a game, so its caption names none. A unit is, and
      * unit names repeat across games, so its caption does. A faction logo is
-     * captioned by its faction key.
+     * captioned by its faction key, and an icon by its icon type.
      *
      * @param  array<string, mixed>  $row
      * @return array{name: string, detail: string}
@@ -48,7 +48,7 @@ final class Queue
         }
 
         return [
-            'name' => (string) ($row['faction_key'] ?? $row['unit_name'] ?? ''),
+            'name' => (string) ($row['faction_key'] ?? $row['icon_type'] ?? $row['unit_name'] ?? ''),
             'detail' => ($row['game'] ?? '').' '.$row['variant'],
         ];
     }

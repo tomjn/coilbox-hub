@@ -5,6 +5,7 @@ namespace App\Domain\Assets;
 use App\Data\Client;
 use App\Data\DataException;
 use App\Data\Query;
+use App\Domain\Games\IconTypes;
 use Closure;
 
 /**
@@ -30,12 +31,15 @@ final class Upload
 
     /**
      * Uploads per account per subject per hour, counted on `seen_at`. The
-     * subject is a game for a unit, a game's logos for a faction, and maps as a
+     * subject is a game for a unit, a game's logos for a faction, a game's
+     * icons for an icon, and maps as a
      * whole for a map. Insurance against a looping client.
      */
     public const SUBJECT_UPLOADS_PER_HOUR = 5000;
 
     private const EXISTING_COLUMNS = 'id, source_hash, source_archive, uploaded_by, moderation, tier, bytes, bytes_missing_at';
+
+    private const ICON_TYPES_UNAVAILABLE = ['ok' => false, 'error' => "The game's icon types could not be read just now. Try again shortly.", 'status' => 503];
 
     private const FACTIONS_UNAVAILABLE = ['ok' => false, 'error' => "The game's factions could not be read just now. Try again shortly.", 'status' => 503];
 
@@ -90,6 +94,17 @@ final class Upload
             }
             if ($reported === 0) {
                 return ['ok' => false, 'error' => 'The game "'.$identity['game'].'" has no faction with the key "'.$identity['factionKey'].'".', 'status' => 404];
+            }
+        }
+
+        // An icon is for an icon type the game's facts listed, so the facts go first.
+        if ($identity['keyedOn'] === 'icon') {
+            $listed = IconTypes::isListed($identity['game'], $identity['iconType']);
+            if ($listed === null) {
+                return self::ICON_TYPES_UNAVAILABLE;
+            }
+            if (! $listed) {
+                return ['ok' => false, 'error' => 'The game "'.$identity['game'].'" has no icon type named "'.$identity['iconType'].'". Send its facts first.', 'status' => 404];
             }
         }
 
@@ -170,7 +185,7 @@ final class Upload
     }
 
     /**
-     * Whether the uploader owns the game a unit or faction picture belongs to.
+     * Whether the uploader owns the game a unit, faction or icon picture belongs to.
      * The owner already publishes the game's logo and banner without review,
      * so its unit pictures skip the queue too. A map belongs to no game. False
      * when unanswerable.
@@ -248,6 +263,7 @@ final class Upload
                 'unit_name' => $identity['keyedOn'] === 'unit' ? $identity['unitName'] : null,
                 'map_name' => $identity['keyedOn'] === 'map' ? $identity['mapName'] : null,
                 'faction_key' => $identity['keyedOn'] === 'faction' ? $identity['factionKey'] : null,
+                'icon_type' => $identity['keyedOn'] === 'icon' ? $identity['iconType'] : null,
                 'variant' => $identity['variant'],
                 ...$columns,
                 ...$moderation,
@@ -284,6 +300,7 @@ final class Upload
         return match ($identity['keyedOn']) {
             'unit' => $mine->eq('game', $identity['game'])->gte('seen_at', $since),
             'faction' => $mine->eq('game', $identity['game'])->not('faction_key', 'is', null)->gte('seen_at', $since),
+            'icon' => $mine->eq('game', $identity['game'])->not('icon_type', 'is', null)->gte('seen_at', $since),
             'map' => $mine->not('map_name', 'is', null)->gte('seen_at', $since),
         };
     }

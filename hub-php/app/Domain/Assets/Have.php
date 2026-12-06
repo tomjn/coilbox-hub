@@ -17,7 +17,7 @@ final class Have
      * Not `hash`, which is over the encoded bytes and differs between encoder
      * builds. `moderation` and `bytes_missing_at` decide whether a row counts.
      */
-    private const HAVE_COLUMNS = 'game, unit_name, map_name, faction_key, variant, source_hash, moderation, bytes_missing_at';
+    private const HAVE_COLUMNS = 'game, unit_name, map_name, faction_key, icon_type, variant, source_hash, moderation, bytes_missing_at';
 
     /**
      * How many identities go into one PostgREST request. The filter travels in
@@ -49,6 +49,7 @@ final class Have
         return match ($identity['keyedOn']) {
             'unit' => implode("\0", ['unit', $identity['game'], $identity['unitName'], $identity['variant']]),
             'faction' => implode("\0", ['faction', $identity['game'], $identity['factionKey'], $identity['variant']]),
+            'icon' => implode("\0", ['icon', $identity['game'], $identity['iconType'], $identity['variant']]),
             'map' => implode("\0", ['map', $identity['mapName'], $identity['variant']]),
         };
     }
@@ -75,6 +76,7 @@ final class Have
         return match ($identity['keyedOn']) {
             'unit' => 'and(game.eq.'.self::operand($identity['game']).',unit_name.eq.'.self::operand($identity['unitName']).',variant.eq.'.self::operand($identity['variant']).')',
             'faction' => 'and(game.eq.'.self::operand($identity['game']).',faction_key.eq.'.self::operand($identity['factionKey']).',variant.eq.'.self::operand($identity['variant']).')',
+            'icon' => 'and(game.eq.'.self::operand($identity['game']).',icon_type.eq.'.self::operand($identity['iconType']).',variant.eq.'.self::operand($identity['variant']).')',
             'map' => 'and(map_name.eq.'.self::operand($identity['mapName']).',variant.eq.'.self::operand($identity['variant']).')',
         };
     }
@@ -92,7 +94,7 @@ final class Have
 
     /**
      * Which identity a row answers for, read back from its columns. A select
-     * list without `faction_key` can only return unit and map rows.
+     * list without `faction_key` and `icon_type` can only return unit and map rows.
      *
      * @param  array<string, mixed>  $row
      * @return array<string, string>
@@ -108,6 +110,15 @@ final class Have
                 'keyedOn' => 'faction',
                 'game' => (string) ($row['game'] ?? ''),
                 'factionKey' => (string) $row['faction_key'],
+                'variant' => (string) $row['variant'],
+            ];
+        }
+
+        if (($row['icon_type'] ?? null) !== null) {
+            return [
+                'keyedOn' => 'icon',
+                'game' => (string) ($row['game'] ?? ''),
+                'iconType' => (string) $row['icon_type'],
                 'variant' => (string) $row['variant'],
             ];
         }

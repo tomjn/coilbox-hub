@@ -19,9 +19,9 @@ final class Trail
     /** A day of moderation in one look, and bounded because the table only grows. */
     public const PAGE_SIZE = 200;
 
-    private const EVENT_COLUMNS = 'id, action, rejection_kind, actor, uploader, uploader_display_name, uploader_provider_name, at, asset(id, game, unit_name, map_name, faction_key, variant)';
+    private const EVENT_COLUMNS = 'id, action, rejection_kind, actor, uploader, uploader_display_name, uploader_provider_name, at, asset(id, game, unit_name, map_name, faction_key, icon_type, variant)';
 
-    private const ACCOUNT_ASSET_COLUMNS = 'id, game, unit_name, map_name, faction_key, variant, moderation, rejection_kind, approval_source, origin, created_at';
+    private const ACCOUNT_ASSET_COLUMNS = 'id, game, unit_name, map_name, faction_key, icon_type, variant, moderation, rejection_kind, approval_source, origin, created_at';
 
     /**
      * Everything lately, newest first.

@@ -34,6 +34,7 @@ final class Placeholder
         $name = match ($identity['keyedOn']) {
             'unit' => $identity['unitName'],
             'faction' => $identity['factionKey'],
+            'icon' => $identity['iconType'],
             'map' => $identity['mapName'],
         };
 

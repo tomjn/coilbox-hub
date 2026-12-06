@@ -50,4 +50,4 @@ The full shapes are documented at the top of `AssetResolver.php`.
 - `Have::identityKey($identity)` is the key `$held` is indexed by.
 - `Asset` has the vocabulary: `Asset::unitBuildpicVariant()`, `unitTopRenderVariant()`, `unitRenderAngles()`, `factionLogoVariant()`, `MAP_MINIMAP_VARIANT`, `MAP_HEIGHT_OVERLAY_VARIANT`.
 
-`fetchHeldAssets` does not read `faction_key`, so a faction logo identity always resolves to a placeholder through it.
+`fetchHeldAssets` does not read `faction_key` or `icon_type`, so a faction logo or icon identity (`AssetResolver::icon()`, #896) always resolves to a placeholder through it. A game's icons are read through `Domain/Games/IconTypes`.

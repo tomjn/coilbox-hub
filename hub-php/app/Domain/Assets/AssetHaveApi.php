@@ -22,6 +22,7 @@ final class AssetHaveApi
         'unit' => ['keyed_on', 'game', 'unit_name', 'variant', 'source_hash'],
         'map' => ['keyed_on', 'map_name', 'variant', 'source_hash'],
         'faction' => ['keyed_on', 'game', 'faction_key', 'variant', 'source_hash'],
+        'icon' => ['keyed_on', 'game', 'icon_type', 'variant', 'source_hash'],
     ];
 
     /**
@@ -54,6 +55,7 @@ final class AssetHaveApi
             $results[] = match ($identity['keyedOn']) {
                 'unit' => ['keyed_on' => 'unit', 'game' => $identity['game'], 'unit_name' => $identity['unitName'], 'variant' => $identity['variant'], 'status' => $status],
                 'faction' => ['keyed_on' => 'faction', 'game' => $identity['game'], 'faction_key' => $identity['factionKey'], 'variant' => $identity['variant'], 'status' => $status],
+                'icon' => ['keyed_on' => 'icon', 'game' => $identity['game'], 'icon_type' => $identity['iconType'], 'variant' => $identity['variant'], 'status' => $status],
                 'map' => ['keyed_on' => 'map', 'map_name' => $identity['mapName'], 'variant' => $identity['variant'], 'status' => $status],
             };
         }
@@ -69,8 +71,8 @@ final class AssetHaveApi
         }
 
         $keyedOn = Js::get($value, 'keyed_on');
-        if (! in_array($keyedOn, ['unit', 'map', 'faction'], true)) {
-            return ['ok' => false, 'error' => '`keyed_on` must be "unit", "map" or "faction".'];
+        if (! in_array($keyedOn, ['unit', 'map', 'faction', 'icon'], true)) {
+            return ['ok' => false, 'error' => '`keyed_on` must be "unit", "map", "faction" or "icon".'];
         }
 
         $extra = Js::unknownField($value, self::FIELDS[$keyedOn]);
@@ -115,6 +117,18 @@ final class AssetHaveApi
             }
 
             return ['ok' => true, 'value' => ['identity' => AssetResolver::faction($game['value'], $factionKey['value'], $variant['value']), 'sourceHash' => $sourceHash['value']]];
+        }
+
+        if ($keyedOn === 'icon') {
+            $iconType = Fields::text($value, 'icon_type');
+            if (! $iconType['ok']) {
+                return $iconType;
+            }
+            if ($variant['value'] !== Asset::ICON_VARIANT) {
+                return ['ok' => false, 'error' => Fields::iconVariantError()];
+            }
+
+            return ['ok' => true, 'value' => ['identity' => AssetResolver::icon($game['value'], $iconType['value']), 'sourceHash' => $sourceHash['value']]];
         }
 
         $unitName = Fields::text($value, 'unit_name');

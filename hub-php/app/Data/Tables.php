@@ -67,7 +67,7 @@ final class Tables
             'id' => 'int', 'game_id' => 'uuid', 'unit_name' => 'text', 'full_name' => 'text',
             'faction_key' => 'text', 'build_options' => 'json', 'stats' => 'json', 'facts_digest' => 'text',
             'source_version' => 'text', 'removed_at' => 'ts', 'last_seen_at' => 'ts', 'created_at' => 'ts',
-            'updated_at' => 'ts', 'snippet' => 'text', 'morph_targets' => 'json',
+            'updated_at' => 'ts', 'snippet' => 'text', 'morph_targets' => 'json', 'icon_type' => 'text',
         ],
         'game_unit_revision' => [
             'id' => 'int', 'unit_id' => 'int', 'version' => 'text', 'full_name' => 'text',
@@ -103,7 +103,7 @@ final class Tables
             'promoted_at' => 'ts', 'uploaded_by' => 'uuid', 'moderation' => 'text', 'approval_source' => 'text',
             'created_at' => 'ts', 'updated_at' => 'ts', 'world_height_min' => 'float', 'world_height_max' => 'float',
             'rejection_kind' => 'text', 'blob_path' => 'text', 'blob_path_tier' => 'text', 'bytes_missing_at' => 'ts',
-            'faction_key' => 'text',
+            'faction_key' => 'text', 'icon_type' => 'text',
         ],
         'asset_event' => [
             'id' => 'int', 'asset_id' => 'uuid', 'action' => 'text', 'rejection_kind' => 'text', 'actor' => 'uuid',
@@ -369,7 +369,7 @@ final class Tables
         ],
         'game_unit' => [
             'unit_name' => [1, 128], 'full_name' => [1, 256], 'faction_key' => [1, 128], 'facts_digest' => [1, 128],
-            'source_version' => [1, 64],
+            'source_version' => [1, 64], 'icon_type' => [1, 128],
         ],
         'game_unit_revision' => ['version' => [1, 64], 'full_name' => [1, 256], 'faction_key' => [1, 128], 'facts_digest' => [1, 128]],
         'game_download_source' => ['value' => [1, 512], 'asset' => [1, 256], 'filename' => [1, 256]],
@@ -378,7 +378,7 @@ final class Tables
         'asset' => [
             'blob_path' => [1, 512], 'encode_profile' => [1, 64], 'faction_key' => [1, 128], 'game' => [1, 64],
             'hash' => [1, 128], 'map_name' => [1, 256], 'mime' => [1, 128], 'path' => [1, 512], 'source_archive' => [1, 256],
-            'source_hash' => [1, 128], 'unit_name' => [1, 128], 'variant' => [1, 64],
+            'source_hash' => [1, 128], 'unit_name' => [1, 128], 'variant' => [1, 64], 'icon_type' => [1, 128],
         ],
         'asset_licence' => [
             'checked_by' => [1, 128], 'decision' => [1, 4096], 'game' => [1, 64], 'licence' => [1, 128],
@@ -455,6 +455,7 @@ final class Tables
         'asset' => [
             'asset_pkey' => ['id'], 'asset_unit_identity_idx' => ['game', 'unit_name', 'variant'],
             'asset_faction_identity_idx' => ['game', 'faction_key', 'variant'], 'asset_map_identity_idx' => ['map_name', 'variant'],
+            'asset_icon_identity_idx' => ['game', 'icon_type', 'variant'],
         ],
         'asset_source_conflict' => ['asset_source_conflict_report_idx' => ['asset_id', 'reported_source_hash']],
         'asset_withdrawal' => ['asset_withdrawal_asset_idx' => ['asset_id']],
@@ -644,6 +645,9 @@ final class Tables
         if ($v('faction_key') !== null && $v('variant') !== 'logo') {
             return 'asset_faction_variant_check';
         }
+        if ($v('icon_type') !== null && $v('variant') !== 'icon') {
+            return 'asset_icon_variant_check';
+        }
         if (($v('game') === null) !== ($v('map_name') !== null)) {
             return 'asset_game_scope_check';
         }
@@ -653,7 +657,7 @@ final class Tables
         if ($v('world_height_min') !== null && $v('world_height_max') !== null && (float) $v('world_height_max') < (float) $v('world_height_min')) {
             return 'asset_height_range_order_check';
         }
-        if ($set('unit_name', 'map_name', 'faction_key') !== 1) {
+        if ($set('unit_name', 'map_name', 'faction_key', 'icon_type') !== 1) {
             return 'asset_identity_check';
         }
         if ($set('map_width', 'map_height') !== ($v('map_name') === null ? 0 : 2)) {

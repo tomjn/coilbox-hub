@@ -127,7 +127,7 @@ class AssetApisTest extends TestCase
         $this->assertSame('`source_archive` is required and must be a string of 1 to 256 characters.', $this->uploadError([...self::UNIT, 'source_archive' => str_repeat('a', 257)]));
         $this->assertSame('The asset declaration must be a JSON object.', $this->uploadError([self::UNIT]));
         $this->assertSame('The asset declaration must be a JSON object.', $this->uploadError('unit'));
-        $this->assertSame('`keyed_on` must be "unit", "map" or "faction".', $this->uploadError([...self::UNIT, 'keyed_on' => 'blueprint']));
+        $this->assertSame('`keyed_on` must be "unit", "map", "faction" or "icon".', $this->uploadError([...self::UNIT, 'keyed_on' => 'blueprint']));
 
         $this->assertSame(['format' => 'coilbox-hub-asset-upload', 'version' => 1, 'moderation' => 'pending'], AssetUploadApi::body());
         $this->assertSame('approved', AssetUploadApi::body('approved')['moderation']);
@@ -179,7 +179,7 @@ class AssetApisTest extends TestCase
         $this->assertSame('400 The request body must be a JSON object.', $this->haveError([$this->haveKey()]));
         $this->assertSame('400 Unknown field: limit', $this->haveError(['keys' => [$this->haveKey()], 'limit' => 5]));
         $this->assertSame('400 keys[1] unknown field: sourceHash', $this->haveError(['keys' => [$this->haveKey(), $this->haveKey(['unit_name' => 'b', 'sourceHash' => 'x'])]]));
-        $this->assertSame('400 keys[0] `keyed_on` must be "unit", "map" or "faction".', $this->haveError(['keys' => [['game' => 'bar']]]));
+        $this->assertSame('400 keys[0] `keyed_on` must be "unit", "map", "faction" or "icon".', $this->haveError(['keys' => [['game' => 'bar']]]));
         $this->assertSame('400 keys[0] `source_hash` is required and must be a string of 1 to 128 characters.', $this->haveError(['keys' => [$this->haveKey(['source_hash' => '  '])]]));
         $this->assertSame('400 keys[0] `variant` on a map must be one of minimap, overlay:metal, overlay:type, overlay:height.', $this->haveError(['keys' => [['keyed_on' => 'map', 'map_name' => 'x', 'variant' => 'overlay:metel', 'source_hash' => 'a']]]));
         $this->assertSame('400 keys[0] `variant` on a faction must be "logo".', $this->haveError(['keys' => [['keyed_on' => 'faction', 'game' => 'g', 'faction_key' => 'k', 'variant' => 'buildpic', 'source_hash' => 'a']]]));

@@ -63,6 +63,9 @@ final class AssetPath
             return null;
         }
 
+        // An icon goes under `units`, because the promotion job in
+        // tomjn/coilbox-assets works the path out again from the row's unit,
+        // map and faction columns, and an icon row has none of them set.
         $root = $identity['keyedOn'] === 'faction' ? 'factions' : 'units';
 
         return implode('/', [$root, $game, ...$variant, $leaf]);
