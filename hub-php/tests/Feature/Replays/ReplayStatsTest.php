@@ -317,6 +317,103 @@ class ReplayStatsTest extends ModerationTestCase
         $this->assertStringContainsString('unitTypes.mobile holds something other than true or false.', $this->checked($notBool)->detail);
     }
 
+    /**
+     * A version 8 file whose awards differ from the ones the hub works out
+     * from the analysis, which give team 0 most metal produced and team 1
+     * most damage taken. Its last row is an award the hub does not know.
+     */
+    private static function version8(): array
+    {
+        return [...self::version2(), 'statsVersion' => 8,
+            'awards' => [
+                'award' => ['produced', 'damageTaken', 'noKill', 'futureAward'],
+                'place' => [1, 1, 1, 1], 'team' => [1, 0, 1, 0], 'score' => [1234.56, 4200.4, 61.5, 7],
+                'unpriced' => 3,
+            ],
+        ];
+    }
+
+    public function test_a_version_8_file_is_read_with_its_awards(): void
+    {
+        $this->analysed();
+        $this->tracked();
+
+        $this->assertSame('kept', $this->checked(self::version8())->state);
+
+        $awards = MatchStats::kept(self::SF)->awards();
+        $this->assertSame(['produced', 'damageTaken', 'noKill', 'futureAward'], $awards['award']);
+        $this->assertSame([1234.56, 4200.4, 61.5, 7], $awards['score']);
+        $this->assertSame(3, $awards['unpriced']);
+        $this->assertNull(MatchStats::read(self::gzip(self::version2()))->awards());
+    }
+
+    public function test_a_version_8_file_with_a_bad_awards_part_is_refused(): void
+    {
+        $this->analysed();
+        $this->tracked();
+        $short = self::version8();
+        $short['awards']['score'] = [1];
+        $place = self::version8();
+        $place['awards']['place'][0] = 0;
+        $score = self::version8();
+        $score['awards']['score'][0] = '12';
+        $unpriced = self::version8();
+        unset($unpriced['awards']['unpriced']);
+
+        $this->assertStringContainsString("awards's columns are not all the same length.", $this->checked($short)->detail);
+        $this->assertStringContainsString('awards.place holds something other than a whole number from 1 up.', $this->checked($place)->detail);
+        $this->assertStringContainsString('awards.score holds something other than a number or null.', $this->checked($score)->detail);
+        $this->assertStringContainsString('awards.unpriced is not a whole number from 0 up.', $this->checked($unpriced)->detail);
+    }
+
+    public function test_a_replay_with_a_version_8_file_shows_the_files_awards(): void
+    {
+        $this->analysed();
+        $this->tracked();
+        $this->assertSame('kept', $this->checked(self::version8())->state);
+
+        $this->get('/replays/'.self::SF)->assertOk()
+            ->assertSeeInOrder(['Awards', 'Most metal produced', 'Enemy (AI)', '1,235 metal', 'Most damage taken', 'Player', '4,200 damage', 'Longest time without a kill', 'Enemy (AI)', '1:02'])
+            ->assertDontSee('9,364 metal')
+            ->assertDontSee('futureAward')
+            ->assertSee('3 enemy units destroyed have no known cost and count nothing.');
+    }
+
+    public function test_a_replay_with_a_version_7_file_or_no_awards_part_shows_the_awards_worked_out_here(): void
+    {
+        $this->analysed();
+        $this->tracked();
+        $older = self::version8();
+        $older['statsVersion'] = 7;
+        unset($older['awards']);
+        $missing = self::version8();
+        $missing['missing'] = ['awards'];
+        unset($missing['awards']);
+
+        foreach ([$older, $missing] as $file) {
+            DB::table('replay_stats')->delete();
+            $this->assertSame('kept', $this->checked($file)->state);
+            $this->get('/replays/'.self::SF)->assertOk()
+                ->assertSeeInOrder(['Awards', 'Most metal produced', 'Player', '9,364 metal', 'Most damage taken', 'Enemy (AI)', '8,850 damage'])
+                ->assertSee('One enemy unit destroyed has no known cost and counts nothing.')
+                ->assertDontSee('1,235 metal');
+        }
+    }
+
+    public function test_recorded_awards_win_over_the_files(): void
+    {
+        DB::table('replay')->where('game_id', self::SF)->update(['extra' => json_encode(['bar.awards' => [['name' => 'sleep', 'team' => 1, 'value' => 30]]])]);
+        $this->analysed();
+        $this->tracked();
+        $this->assertSame('kept', $this->checked(self::version8())->state);
+
+        $this->get('/replays/'.self::SF)->assertOk()
+            ->assertSee('Longest time without a kill')
+            ->assertSee('As SplinterFaction recorded them in the replay.')
+            ->assertDontSee('Most metal produced')
+            ->assertDontSee('1,235 metal');
+    }
+
     public function test_a_newer_version_with_parts_this_reader_does_not_know_is_kept_whole(): void
     {
         $this->analysed();
