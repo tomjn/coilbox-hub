@@ -63,7 +63,7 @@ For each team on the kept analysis's `game_over` line, the number of `compositio
 
 Nothing else in the file can be checked without the track. A file that was edited but kept the counts right would pass.
 
-The hub reads the header keys, `unitTypes`, `composition` and `value`, which is what version 1 holds, `kills` and `teamUnitTypes`, which version 2 adds, and the `mobile` column on `unitTypes`, which version 3 adds. `mobile` is true for a unit type that moves and false for a building. When it is there, it must be a list of true or false as long as the table's other columns. A file before version 3 has no `mobile`, and the hub treats which types move as unknown. Version 4 adds `battles` and `battleRules` (#914). The hub reads `battles` with its `teams` and `types` tables. Every cell must be a whole number, except `wreckMetal`, which may be null. Each table's columns must be the same length, each `battle` must be a row of `battles`, and each `type` a row of `unitTypes`. `battleRules` is read only for `margin` and `presenceFrames`. A file with a newer `statsVersion` is checked the same way. Keys and parts the hub does not know are kept and served, and never refused.
+The hub reads the header keys, `unitTypes`, `composition` and `value`, which is what version 1 holds, `kills` and `teamUnitTypes`, which version 2 adds, and the `mobile` column on `unitTypes`, which version 3 adds. `mobile` is true for a unit type that moves and false for a building. When it is there, it must be a list of true or false as long as the table's other columns. A file before version 3 has no `mobile`, and the hub treats which types move as unknown. Version 4 adds `battles` and `battleRules` (#914). The hub reads `battles` with its `teams` and `types` tables. Every cell must be a whole number, except `wreckMetal`, which may be null. Each table's columns must be the same length, each `battle` must be a row of `battles`, and each `type` a row of `unitTypes`. `battleRules` is read only for `margin` and `presenceFrames`. Version 5 adds `advantage`, `keyMoments` and `advantageRules` (#915). The hub reads `advantageRules.step` and `stretch`. `advantage` must have a list of teams for each of its `sides`, and each of `army`, `economy` and, when there, `metalIncome` and `energyIncome` must have a list for each side, as many samples long as `advantageRules.step` gives, of whole numbers that add up to 10,000 at every sample. Every `keyMoments` cell must be a whole number, except `battle`, which may be null. Its columns must be the same length, each `side` must be one of `advantage.sides`, and each `battle` a row of `battles`. A file with a newer `statsVersion` is checked the same way. Keys and parts the hub does not know are kept and served, and never refused.
 
 ## What the hub keeps
 
@@ -85,7 +85,7 @@ In the hub, read a kept file through `App\Domain\Replays\MatchStats`.
 
 ## The stats grid
 
-The Summary tab of a replay's page has a grid of each team's figures at one time (#905). Coilbox's grid (tomjn/coilbox#5648) uses the same columns and rules, so the two agree. `App\Domain\Replays\MatchFigures` works them out on the server and `resources/js/replays/stats.ts` in the browser. A file with a `statsVersion` newer than `MatchStats::VERSION` still shows the grid, the side bars, the Armies tab and the Battles tab, drawn from the parts the hub knows (#929). Coilbox's format page says each version adds parts or columns and changes none of the older ones. A new part or column reaches a page only when a hub pull request reads it. Raise `hub.runners.stats_version` by pull request when the hub learns a new version, so runners still make files for the newer version.
+The Summary tab of a replay's page has a grid of each team's figures at one time (#905). Coilbox's grid (tomjn/coilbox#5648) uses the same columns and rules, so the two agree. `App\Domain\Replays\MatchFigures` works them out on the server and `resources/js/replays/stats.ts` in the browser. A file with a `statsVersion` newer than `MatchStats::VERSION` still shows the grid, the side bars, the Armies tab, the Battles tab and the advantage chart, drawn from the parts the hub knows (#929). Coilbox's format page says each version adds parts or columns and changes none of the older ones. A new part or column reaches a page only when a hub pull request reads it. Raise `hub.runners.stats_version` by pull request when the hub learns a new version, so runners still make files for the newer version.
 
 The figures at frame `f` are:
 
@@ -154,3 +154,22 @@ Each battle shows its time and how long it lasted, both counted from `firstFrame
 Opening a battle shows a tile for each unit type each side had or lost there, from the `types` table, with its build picture: how many were there and how many were lost. Tiles are by most there, then most lost, then by name.
 
 Each battle links to the tab with `minutes` at its start. With JavaScript, `resources/js/replays/battles.ts` asks the unit map to go to its first frame and zoom to its box, widened by `battleRules.margin` on every side. When the map plays, the same script draws a bar under the scrubber for each battle and outlines the box of each battle going on at the clock's frame. Battles that overlap in time take separate lanes of bars, by `resources/js/replays/battle-lanes.ts`. The box is in elmos, and the browser places it with the map size in the track's header.
+
+## The advantage chart
+
+The Economy tab of a replay's page has a chart of which side was ahead over the match (#915), from the file's `advantage` and `keyMoments` parts. `App\Domain\Replays\Advantage` works it out. The tab is offered when the replay keeps a stats file or a statistics history in `replay_team`. A replay with a file and no history shows only the chart, and one with history and no file only the history's charts. A file before version 5, or one with no `advantage`, shows a line saying the replay has not been analysed for advantage yet.
+
+Each side's share is a band stacked on the bands of the sides before it, in the order of `advantage.sides`, so the bands fill the chart's height at every sample. A side is named "Team" and its ally team counted from 1, as on the Battles tab, and drawn in its first team's colour. The `advantage` query parameter chooses the share:
+
+| `advantage` | Share of |
+|---|---|
+| `army`, or none | `army` |
+| `economy` | `economy` |
+| `metal` | `metalIncome` |
+| `energy` | `energyIncome` |
+
+A file made from a track with no team numbers has no income shares. Choosing one then shows a line saying so and draws no chart.
+
+Each key moment is numbered in time order, marked on the chart at its `frame`, and listed below it with its side and `swing`. A moment with a `battle` links to that battle on the Battles tab, at `#battle-` and the battle's number. Any other links to the Economy tab with `minutes` at its time, and with JavaScript `resources/js/replays/battles.ts` moves the unit map there. The same script ticks the map's scrubber at each moment's `frame`.
+
+A share chart shows who won at a glance, so the chart, its key moments and the scrubber's ticks hide for the whole match until the reader ticks "Show who won".

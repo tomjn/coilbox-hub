@@ -15,7 +15,7 @@
     $muted = 'text-neutral-400';
     $pill = 'rounded-full border border-neutral-800 px-2.5 py-0.5 text-xs text-neutral-400';
     $button = 'inline-flex min-h-9 items-center gap-2 rounded-md border border-neutral-700 px-3 py-1.5 text-sm text-neutral-200 transition-colors hover:border-neutral-500 hover:text-white active:border-neutral-400';
-    $tabs = array_filter(ReplayPage::TABS, fn ($label, $key) => ($key !== 'economy' || $replay['history'] !== null) && (! in_array($key, ['armies', 'battles'], true) || $hasStats), ARRAY_FILTER_USE_BOTH);
+    $tabs = array_filter(ReplayPage::TABS, fn ($label, $key) => ($key !== 'economy' || $replay['history'] !== null || $hasStats) && (! in_array($key, ['armies', 'battles'], true) || $hasStats), ARRAY_FILTER_USE_BOTH);
     $tabHref = fn (string $key) => $key === 'summary' ? $base : $base.'?tab='.$key;
     $wideBuilds = $tab === 'builds' && count($replay['builds']) > 2;
 @endphp
@@ -142,19 +142,29 @@
                         @endif
                     </div>
                 @elseif ($tab === 'economy')
-                    <section class="flex flex-col gap-3">
-                        <h2 class="{{ $h2 }}">Match statistics</h2>
-                        <ul class="flex flex-wrap gap-x-4 gap-y-1 text-xs {{ $muted }}" aria-label="Teams">
-                            @foreach ($replay['history']['teams'] as $team)
-                                <li class="flex items-center gap-1.5"><span class="size-3 rounded-sm border border-neutral-700" style="background: {{ $team['colour'] ?? '#94a3b8' }}"></span>{{ $team['name'] }}</li>
-                            @endforeach
-                        </ul>
-                        <div class="grid gap-3 sm:grid-cols-2">
-                            @foreach (ReplayPage::CHARTS as $column => $label)
-                                <x-replays.chart :label="$label" :column="$column" :history="$replay['history']" />
-                            @endforeach
-                        </div>
-                    </section>
+                    <div class="flex flex-col gap-5">
+                        {{-- From the stats file, so a replay with a file and no history still has this tab. --}}
+                        @if ($advantage !== null)
+                            <x-replays.advantage :advantage="$advantage" :choice="$advantageChoice" :base="$base" :duration="intdiv(max(0, $figures->lastFrame() - $figures->firstFrame()), max(1, $figures->framesPerSecond()))" />
+                        @elseif ($hasStats)
+                            <p class="text-sm {{ $muted }}">This replay's match stats file could not be read.</p>
+                        @endif
+                        @if ($replay['history'] !== null)
+                            <section class="flex flex-col gap-3">
+                                <h2 class="{{ $h2 }}">Match statistics</h2>
+                                <ul class="flex flex-wrap gap-x-4 gap-y-1 text-xs {{ $muted }}" aria-label="Teams">
+                                    @foreach ($replay['history']['teams'] as $team)
+                                        <li class="flex items-center gap-1.5"><span class="size-3 rounded-sm border border-neutral-700" style="background: {{ $team['colour'] ?? '#94a3b8' }}"></span>{{ $team['name'] }}</li>
+                                    @endforeach
+                                </ul>
+                                <div class="grid gap-3 sm:grid-cols-2">
+                                    @foreach (ReplayPage::CHARTS as $column => $label)
+                                        <x-replays.chart :label="$label" :column="$column" :history="$replay['history']" />
+                                    @endforeach
+                                </div>
+                            </section>
+                        @endif
+                    </div>
                 @elseif ($tab === 'builds')
                     <x-replays.build-orders :part="$wideBuilds ? 'top' : 'all'" :builds="$replay['builds']" :units="$replay['units']" :minutes="$minutes" :action="$base" :buildpics="$buildpics" :ready="$ready" :list="$list" :analysed="$replay['analysis'] !== null" />
                 @elseif ($tab === 'armies')

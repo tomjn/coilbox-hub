@@ -166,6 +166,8 @@
                 <input type="range" data-scrub min="0" max="0" step="1" value="0" class="h-9 w-full accent-amber-400">
                 {{-- A bar for each battle (#914), in lanes where battles overlap. Inset by half the slider's handle, so a bar starts where the handle's middle is at its time. --}}
                 <span data-battle-bars class="pointer-events-none absolute inset-x-2 bottom-0" aria-hidden="true"></span>
+                {{-- A tick for each key moment (#915), at the top. They show who won, so they hide until the reader ticks "Show who won". --}}
+                <span data-moment-marks class="pointer-events-none absolute inset-x-2 top-0 hidden h-2.5 [body:has(#replays-show-results:checked)_&]:block" aria-hidden="true"></span>
             </label>
             <output data-time class="text-xs tabular-nums text-neutral-300">0:00 / 0:00</output>
             <label class="flex items-center gap-1.5 text-xs text-neutral-400">
@@ -206,6 +208,7 @@
                 <li class="flex items-center gap-1.5"><span class="size-2 rotate-45 bg-[rgb(196,181,253)]" aria-hidden="true"></span>Stunned</li>
                 <li class="flex items-center gap-1.5"><span class="size-2.5 rounded-full border border-[rgb(96,165,250)]" aria-hidden="true"></span>Shield, red when drained</li>
                 <li data-battle-key hidden class="flex items-center gap-1.5"><span class="size-2.5 border border-dashed border-pink-400" aria-hidden="true"></span>Battle, its area and time</li>
+                <li data-moment-key hidden class="hidden items-center gap-1.5 [body:has(#replays-show-results:checked)_&]:flex"><span class="h-2.5 w-0.5 bg-sky-300" aria-hidden="true"></span>Key moment</li>
             </ul>
         </div>
         <p data-units-status hidden role="status" class="text-sm text-neutral-400"></p>

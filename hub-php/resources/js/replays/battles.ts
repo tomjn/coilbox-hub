@@ -3,21 +3,29 @@
  * reads the match stats file, draws a bar under the scrubber for each battle,
  * and outlines the area of each battle going on at the clock's frame. A
  * battle's link on the Battles tab asks the map to go to the battle's start
- * and zoom to its area.
+ * and zoom to its area. It also ticks the scrubber at each key moment (#915),
+ * and a key moment's link on the Economy tab moves the map to its time.
  */
 import { activeAt, type BattlesPart, lanesOf } from "./battle-lanes";
 import { askSeek, onClock } from "./clock";
 import { loadStats } from "./stats";
 
-type BattlesFile = { battles?: BattlesPart; battleRules?: { margin?: number } };
+type BattlesFile = { battles?: BattlesPart; battleRules?: { margin?: number }; keyMoments?: { frame: number[] } };
 
 const SVG = "http://www.w3.org/2000/svg";
+
+function scrollToMap(): void {
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  document.getElementById("replay-map")?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+}
 
 function mount(root: HTMLElement): void {
   const url = root.dataset.stats;
   const bars = root.querySelector<HTMLElement>("[data-battle-bars]");
   const outlines = root.querySelector<SVGSVGElement>("[data-battle-outlines]");
   const key = root.querySelector<HTMLElement>("[data-battle-key]");
+  const moments = root.querySelector<HTMLElement>("[data-moment-marks]");
+  const momentKey = root.querySelector<HTMLElement>("[data-moment-key]");
   const scrub = root.querySelector<HTMLInputElement>("[data-scrub]");
   if (!url || !bars || !outlines || !scrub) return;
 
@@ -38,6 +46,20 @@ function mount(root: HTMLElement): void {
       bar.style.top = `${lanes[i] * 4}px`;
       return bar;
     }));
+  };
+
+  // The page's CSS hides the ticks and their key until the reader ticks "Show who won".
+  const drawMoments = (frames: number[]) => {
+    if (!moments) return;
+    const min = Number(scrub.min);
+    const span = Math.max(1, Number(scrub.max) - min);
+    moments.replaceChildren(...frames.map((frame) => {
+      const tick = document.createElement("span");
+      tick.className = "absolute h-full w-0.5 -translate-x-1/2 bg-sky-300";
+      tick.style.left = `${((frame - min) / span) * 100}%`;
+      return tick;
+    }));
+    if (momentKey) momentKey.hidden = false;
   };
 
   const drawOutlines = (frame: number) => {
@@ -69,6 +91,8 @@ function mount(root: HTMLElement): void {
     if (!asked) {
       asked = true;
       void loadStats(url).then((file) => {
+        const frames = (file as BattlesFile).keyMoments?.frame ?? [];
+        if (frames.length > 0) drawMoments(frames);
         const part = (file as BattlesFile).battles;
         if (!part || part.start.length === 0) return;
         battles = part;
@@ -84,8 +108,17 @@ function mount(root: HTMLElement): void {
 
   // The Battles tab's links. Without this script they open the tab at the battle's minute.
   document.addEventListener("click", (event) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    // A key moment outside a battle. Without this script it opens the tab at the moment's minute.
+    const moment = (event.target as Element).closest<HTMLAnchorElement>("a[data-moment-seek]");
+    if (moment && Number.isFinite(Number(moment.dataset.frame))) {
+      event.preventDefault();
+      askSeek({ frame: Number(moment.dataset.frame), box: null });
+      scrollToMap();
+      return;
+    }
     const link = (event.target as Element).closest<HTMLAnchorElement>("a[data-battle-seek]");
-    if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (!link) return;
     const box = (link.dataset.box ?? "").split(",").map(Number);
     const frame = Number(link.dataset.frame);
     if (box.length !== 4 || box.some((n) => !Number.isFinite(n)) || !Number.isFinite(frame)) return;
@@ -93,8 +126,7 @@ function mount(root: HTMLElement): void {
     // Zoomed out by the battle's margin, the distance at which a unit still counted as there.
     const margin = Number(link.dataset.margin) || 0;
     askSeek({ frame, box: [box[0] - margin, box[1] - margin, box[2] + margin, box[3] + margin] });
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    document.getElementById("replay-map")?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+    scrollToMap();
   });
 }
 

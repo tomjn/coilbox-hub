@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Replays;
 use App\Auth\HubSession;
 use App\Domain\Gallery\SearchParams;
 use App\Domain\Moderation\Access;
+use App\Domain\Replays\Advantage;
 use App\Domain\Replays\Armies;
 use App\Domain\Replays\Battles;
 use App\Domain\Replays\HeatPicture;
@@ -63,9 +64,9 @@ class ReplaysController extends Controller
         abort_if($replay === null, 404);
 
         $tab = (string) $request->query('tab', 'summary');
-        // The Armies and Battles tabs are offered only with a stats file the hub can read.
+        // The Armies and Battles tabs are offered only with a stats file the hub can read. The Economy tab needs the history or a stats file for its advantage chart (#915).
         $hasStats = MatchFigures::kept($gameId);
-        if (! isset(ReplayPage::TABS[$tab]) || ($tab === 'economy' && $replay['history'] === null) || (in_array($tab, ['armies', 'battles'], true) && ! $hasStats)) {
+        if (! isset(ReplayPage::TABS[$tab]) || ($tab === 'economy' && $replay['history'] === null && ! $hasStats) || (in_array($tab, ['armies', 'battles'], true) && ! $hasStats)) {
             $tab = 'summary';
         }
         $show = (string) $request->query('show', 'all');
@@ -75,9 +76,10 @@ class ReplaysController extends Controller
 
         // Read only for the tab that draws them.
         $ready = $tab === 'builds' ? ReplayPage::ready($replay) : null;
-        $figures = in_array($tab, ['summary', 'armies', 'battles'], true) ? MatchFigures::of($gameId) : null;
+        $figures = in_array($tab, ['summary', 'armies', 'battles', 'economy'], true) && $hasStats ? MatchFigures::of($gameId) : null;
         $armies = $tab === 'armies' && $figures !== null ? new Armies($figures->stats()) : null;
         $battles = $tab === 'battles' && $figures !== null ? new Battles($figures->stats(), $replay['builds']) : null;
+        $advantage = $tab === 'economy' && $figures !== null ? new Advantage($figures->stats(), $replay['builds']) : null;
         // The unit types the tab draws tiles for.
         $tiled = match (true) {
             $armies !== null => array_column($armies->types(), 'name'),
@@ -101,6 +103,9 @@ class ReplaysController extends Controller
             'hasStats' => $hasStats,
             'armies' => $armies,
             'battles' => $battles,
+            // The Economy tab's advantage chart (#915), and which share it shows.
+            'advantage' => $advantage,
+            'advantageChoice' => Advantage::choice((string) $request->query('advantage', 'army')),
             // Which list the build orders' time axis shows when there are ready times (#780). First finished unless the address asks for orders.
             'list' => $request->query('list') === 'orders' ? 'orders' : 'ready',
             'buildpics' => match ($tab) {
