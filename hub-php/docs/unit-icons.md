@@ -53,7 +53,24 @@ An icon type's picture is a new kind of picture, keyed on `icon`. It goes throug
 | `icon_type` | string | The icon type's name, as sent in `iconTypes`. 1 to 128 characters. |
 | `variant` | string | Always `icon`. |
 
-The picture class is `icon` in `resources/vendor/asset-vocabulary.json`: a lossless WebP (`image/webp`, encode profile `webp-lossless-128`) at most 128 pixels on its longest edge. In Metal Factions, TA Recoil, Splinter Faction and TAP, 133 of 139 icon pictures are 128 pixels square and the rest are up to 143. Scale a larger one down to fit. Send the picture as the game draws it, white or grey, and the replay page tints it in each player's colour.
+The picture class is `icon`. Coilbox adds it to `classes` in `shared/asset-vocabulary.json`, with the values below, and the hub takes it from there once `scripts/sync-vendor.ts` copies the file. Until then the hub holds the same values in `Asset::ICON_CLASS`, so the vendored file stays a byte copy and its digest still matches Coilbox's.
+
+```json
+"icon": {
+  "keyedOn": "icon",
+  "mime": "image/webp",
+  "encodeProfile": "webp-lossless-128",
+  "lossless": true,
+  "quality": null,
+  "maxEdgePx": 128,
+  "maxBytes": 65536,
+  "square": false,
+  "minBitDepth": null,
+  "grayscale": false
+}
+```
+
+That is a lossless WebP (`image/webp`, encode profile `webp-lossless-128`) at most 128 pixels on its longest edge. In Metal Factions, TA Recoil, Splinter Faction and TAP, 133 of 139 icon pictures are 128 pixels square and the rest are up to 143. Scale a larger one down to fit. Send the picture as the game draws it, white or grey, and the replay page tints it in each player's colour.
 
 - Send the facts first. An upload for an icon type the game does not list is refused with a 404.
 - The game's owner skips the moderation queue, as for the game's unit pictures. Anybody else's upload waits for a moderator.
