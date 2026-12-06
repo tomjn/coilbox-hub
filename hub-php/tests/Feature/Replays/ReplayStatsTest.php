@@ -323,7 +323,7 @@ class ReplayStatsTest extends ModerationTestCase
         $this->tracked();
         $stats = self::version2();
         $stats['statsVersion'] = MatchStats::VERSION + 1;
-        $stats['matchups'] = ['frame' => [10], 'winner' => [0]];
+        $stats['futurePart'] = ['frame' => [10], 'winner' => [0]];
         $stats['missing'] = ['battles'];
         $stats['composition']['extra'] = [1];
 
@@ -336,7 +336,7 @@ class ReplayStatsTest extends ModerationTestCase
         $this->assertSame([9], $kept->kills()['killer']);
         $sha256 = DB::table('replay_stats')->value('sha256');
         $this->assertSame(['frame' => [10], 'winner' => [0]],
-            json_decode($this->get('/api/v1/replays/'.self::SF.'/stats/'.$sha256)->getContent(), true)['matchups']);
+            json_decode($this->get('/api/v1/replays/'.self::SF.'/stats/'.$sha256)->getContent(), true)['futurePart']);
     }
 
     public function test_a_file_that_does_not_read_or_names_another_game_is_refused(): void

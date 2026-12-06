@@ -360,7 +360,7 @@ class ReplayArmiesTest extends ModerationTestCase
 
         $newer = $file;
         $newer['statsVersion'] = MatchStats::VERSION + 1;
-        $newer['matchups'] = ['label' => ['an-unknown-part']];
+        $newer['futurePart'] = ['label' => ['an-unknown-part']];
         $newer['unitTypes']['extra'] = array_fill(0, count($newer['unitTypes']['name']), 'an-unknown-column');
         $this->keep($newer);
 

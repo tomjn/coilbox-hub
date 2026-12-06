@@ -11,8 +11,8 @@ use Illuminate\Support\Facades\DB;
  * `composition` and `value`, version 2's `kills` and `teamUnitTypes`,
  * version 3's `mobile` column on `unitTypes`, version 4's `battles` with
  * its `battleRules`, version 5's `advantage` and `keyMoments` with their
- * `advantageRules`, and version 6's `economy` with its `economyRules`. An
- * older file has none of the
+ * `advantageRules`, version 6's `economy` with its `economyRules`, and
+ * version 7's `matchups`. An older file has none of the
  * parts a later version added. A newer file is read the same way, and the parts
  * this reader does not know are left out, never refused. Pages read a kept
  * file only through here.
@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\DB;
 final class MatchStats
 {
     /** The newest `statsVersion` this reader knows the parts of. */
-    public const VERSION = 6;
+    public const VERSION = 7;
 
     /**
      * The most JSON the hub reads out of one file. Reading 32 MB of number
@@ -54,6 +54,11 @@ final class MatchStats
     private const KILL_COLUMNS = ['frame', 'unit', 'type', 'team', 'killer', 'killerType', 'killerTeam', 'metal', 'energy'];
 
     private const TEAM_UNIT_TYPE_COLUMNS = ['team', 'type', 'built', 'lost', 'kills', 'killedMetal', 'killedEnergy', 'damageDealt', 'damageTaken'];
+
+    /** From version 7. `damage` is absent when the log had no damage by unit type, before logger version 10. */
+    private const MATCHUP_COLUMNS = ['team', 'type', 'targetTeam', 'targetType', 'kills', 'killedMetal', 'killedEnergy'];
+
+    private const MATCHUP_DAMAGE = 'damage';
 
     /** From version 4. `wreckMetal` may hold null, and `teams` and `types` are tables of their own. */
     private const BATTLE_COLUMNS = ['start', 'end', 'minX', 'minZ', 'maxX', 'maxZ', 'wreckMetal'];
@@ -96,6 +101,7 @@ final class MatchStats
         'composition' => [self::COMPOSITION_COLUMNS, [], ['type']],
         'kills' => [self::KILL_COLUMNS, ['killer', 'killerType', 'killerTeam'], ['type', 'killerType']],
         'teamUnitTypes' => [self::TEAM_UNIT_TYPE_COLUMNS, [], ['type']],
+        'matchups' => [self::MATCHUP_COLUMNS, [], ['type', 'targetType']],
     ];
 
     /** @param array<string, mixed> $file */
@@ -250,6 +256,18 @@ final class MatchStats
     public function teamUnitTypes(): ?array
     {
         return $this->part('teamUnitTypes', self::TEAM_UNIT_TYPE_COLUMNS);
+    }
+
+    /**
+     * What each team's units of one type killed of each other team's units of
+     * one type, from version 7. Null when the file has none. `damage` is there
+     * only when the file has it.
+     *
+     * @return array{team: list<int>, type: list<int>, targetTeam: list<int>, targetType: list<int>, kills: list<int>, killedMetal: list<int>, killedEnergy: list<int>, damage?: list<int>}|null
+     */
+    public function matchups(): ?array
+    {
+        return $this->part('matchups', [...self::MATCHUP_COLUMNS, self::MATCHUP_DAMAGE]);
     }
 
     /**
@@ -486,6 +504,15 @@ final class MatchStats
                         return "{$key}.{$column} {$cell} is not a row of unitTypes.";
                     }
                 }
+            }
+        }
+        if (array_key_exists(self::MATCHUP_DAMAGE, $this->file['matchups'] ?? [])) {
+            $damage = $this->file['matchups'][self::MATCHUP_DAMAGE];
+            if (! is_array($damage) || ! array_is_list($damage) || count($damage) !== count($this->file['matchups']['team'])) {
+                return "matchups.damage is not a list as long as the table's other columns.";
+            }
+            if (count(array_filter($damage, 'is_int')) !== count($damage)) {
+                return 'matchups.damage holds something other than a whole number.';
             }
         }
         if (array_key_exists('battles', $this->file)) {

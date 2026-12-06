@@ -252,7 +252,7 @@ class ReplayStatsGridTest extends ModerationTestCase
 
         $newer = self::statsFile();
         $newer['statsVersion'] = MatchStats::VERSION + 1;
-        $newer['matchups'] = ['label' => ['an-unknown-part']];
+        $newer['futurePart'] = ['label' => ['an-unknown-part']];
         $newer['composition']['extra'] = array_fill(0, count($newer['composition']['frame']), 'an-unknown-column');
         $this->keep($newer);
         $page = $this->get('/replays/'.self::SF.'?minutes=1')->assertOk()->assertSee('data-stats-grid', false)->assertSee('data-side-bars', false)->getContent();
