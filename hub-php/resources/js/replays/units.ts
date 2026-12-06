@@ -5,12 +5,14 @@
  *
  * The track is read from its mirror a window at a time (`track.ts`). Like
  * Coilbox it draws wrecks under the units, and shots in flight and explosions
- * over them (#897), which a switch turns off. Coilbox also draws game icons.
- * The hub has no unit icons, so it draws footprints. Over everything it
- * draws what players drew on the map (#899), with `drawings.ts`.
+ * over them (#897), which a switch turns off. Each unit is its game's icon,
+ * or a shape for its class where the hub has no picture, with `icons.ts`
+ * (#904). A switch draws footprints instead. Over everything it draws what
+ * players drew on the map (#899), with `drawings.ts`.
  */
 import { clockTime, tellClock } from "./clock";
 import { type Drawing, paintDrawings } from "./drawings";
+import { type GameIcons, growth, IconSprites, type Mark, marksOf, SHAPE_EDGE } from "./icons";
 import { browserInflate, buildAt, forEachAliveProjectile, forEachAliveUnit, forEachExplosion, httpFetcher, projectileAt, type ShotPlace, teamAt, Track, type TrackFeatures, type TrackWindow, transformAt, type UnitPlace, windowOfFrame } from "./track";
 import { panBy, type View, WHOLE, zoomAbout } from "./view";
 
@@ -164,11 +166,20 @@ function paintExplosions(ctx: CanvasRenderingContext2D, w: TrackWindow, earlier:
   ctx.globalAlpha = 1;
 }
 
+const FOOTPRINT: Mark = { kind: "footprint" };
+
+/** How each unit is drawn: `marks` by unit definition, or null for footprints only, and the tinted icons. */
+interface Marks {
+  marks: readonly Mark[] | null;
+  sprites: IconSprites;
+}
+
 /**
- * `paintUnits` for footprints: one path a team for its finished units, filled
- * once, then each unit under construction on its own with its own opacity.
+ * `paintUnits`: one path a team for its finished footprints and shapes, filled
+ * once, then each one under construction on its own with its own opacity, then
+ * the team's icons.
  */
-function paint(ctx: CanvasRenderingContext2D, track: Track, w: TrackWindow, frame: number, styles: Map<number, TeamStyle>, pixelRatio: number, view: View, effects: boolean, drawings: readonly Drawing[]): number {
+function paint(ctx: CanvasRenderingContext2D, track: Track, w: TrackWindow, frame: number, styles: Map<number, TeamStyle>, pixelRatio: number, view: View, effects: boolean, drawings: readonly Drawing[], { marks, sprites }: Marks): number {
   const { width, height } = ctx.canvas;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
@@ -177,8 +188,7 @@ function paint(ctx: CanvasRenderingContext2D, track: Track, w: TrackWindow, fram
   ctx.fillRect(0, 0, width, height);
   const { info } = track;
   // Footprints are drawn at the map's scale, so they grow with the zoom. Icons
-  // (#904) are to grow more slowly and stop at a largest size, so they will
-  // need their own size from `view.zoom` rather than `sx` and `sz`.
+  // and shapes grow more slowly and stop at a largest size, by `growth`.
   const sx = (width * view.zoom) / (info.mapWidth || 1);
   const sz = (height * view.zoom) / (info.mapHeight || 1);
   const ox = view.x * view.zoom * width;
@@ -187,8 +197,9 @@ function paint(ctx: CanvasRenderingContext2D, track: Track, w: TrackWindow, fram
   const screen: Screen = { sx, sz, ox, oz, u: pixelRatio };
   paintWrecks(ctx, track.features, track.header.firstFrame, frame, screen);
 
-  const byTeam = new Map<number, { units: number[]; building: number[] }>();
-  const at = new Map<number, { x: number; z: number; fx: number; fz: number; along: number; across: number; build: number }>();
+  const grown = growth(view.zoom) * pixelRatio;
+  const byTeam = new Map<number, { units: number[]; building: number[]; icons: number[] }>();
+  const at = new Map<number, { x: number; z: number; fx: number; fz: number; along: number; across: number; build: number; mark: Mark }>();
   forEachAliveUnit(w, frame, (unit) => {
     if (!transformAt(w, unit, frame, place)) return;
     const def = w.unitDef[unit];
@@ -202,15 +213,33 @@ function paint(ctx: CanvasRenderingContext2D, track: Track, w: TrackWindow, fram
       across: Math.max(((info.footprintAcross?.[def] ?? 0) / 2) * sx, least),
       along: Math.max(((info.footprintAlong?.[def] ?? 0) / 2) * sz, least),
       build,
+      mark: marks?.[def] ?? FOOTPRINT,
     });
     const team = teamAt(w, unit, frame);
-    const group = byTeam.get(team) ?? { units: [], building: [] };
-    (build >= 1 ? group.units : group.building).push(unit);
+    const group = byTeam.get(team) ?? { units: [], building: [], icons: [] };
+    (at.get(unit)!.mark.kind === "icon" ? group.icons : build >= 1 ? group.units : group.building).push(unit);
     byTeam.set(team, group);
   });
 
   const outline = (unit: number) => {
     const u = at.get(unit)!;
+    if (u.mark.kind === "shape") {
+      // A building is a square, a builder a diamond and any other mobile unit a circle. None turns with its unit.
+      const h = (SHAPE_EDGE[u.mark.class] / 2) * grown;
+      if (u.mark.class === "building") ctx.rect(u.x - h, u.z - h, h * 2, h * 2);
+      else if (u.mark.class === "builder") {
+        const d = h * Math.SQRT2;
+        ctx.moveTo(u.x, u.z - d);
+        ctx.lineTo(u.x + d, u.z);
+        ctx.lineTo(u.x, u.z + d);
+        ctx.lineTo(u.x - d, u.z);
+        ctx.closePath();
+      } else {
+        ctx.moveTo(u.x + h, u.z);
+        ctx.arc(u.x, u.z, h, 0, Math.PI * 2);
+      }
+      return;
+    }
     const ax = u.fx * u.along;
     const az = u.fz * u.along;
     const bx = -u.fz * u.across;
@@ -223,6 +252,7 @@ function paint(ctx: CanvasRenderingContext2D, track: Track, w: TrackWindow, fram
   };
   const facing = (unit: number) => {
     const u = at.get(unit)!;
+    if (u.mark.kind !== "footprint") return;
     const reach = u.along + Math.max(FACING_REACH * pixelRatio, u.along * 0.6);
     ctx.moveTo(u.x, u.z);
     ctx.lineTo(u.x + u.fx * reach, u.z + u.fz * reach);
@@ -231,7 +261,7 @@ function paint(ctx: CanvasRenderingContext2D, track: Track, w: TrackWindow, fram
   // Teams in rising order, so the order of drawing does not change from frame to frame.
   for (const team of [...byTeam.keys()].sort((a, b) => a - b)) {
     const style = styles.get(team) ?? { fill: "rgb(148, 156, 170)", edge: DARK_EDGE };
-    const { units, building } = byTeam.get(team)!;
+    const { units, building, icons } = byTeam.get(team)!;
     ctx.lineWidth = pixelRatio;
     if (units.length > 0) {
       ctx.globalAlpha = 1;
@@ -255,6 +285,21 @@ function paint(ctx: CanvasRenderingContext2D, track: Track, w: TrackWindow, fram
       ctx.fillStyle = style.fill;
       ctx.fill();
     }
+    // Looked up once a type for the team, so a frame builds no cache keys for each unit.
+    const ofType = new Map<string, { sprite: CanvasImageSource | null; edge: number }>();
+    for (const unit of icons) {
+      const u = at.get(unit)!;
+      if (u.mark.kind !== "icon") continue;
+      let drawn = ofType.get(u.mark.type);
+      if (!drawn) {
+        drawn = { sprite: sprites.sprite(u.mark.type, style.fill, pixelRatio), edge: sprites.edge(u.mark.type, view.zoom, pixelRatio) };
+        ofType.set(u.mark.type, drawn);
+      }
+      const { sprite, edge } = drawn;
+      if (!sprite) continue;
+      ctx.globalAlpha = buildAlpha(u.build);
+      ctx.drawImage(sprite, u.x - edge / 2, u.z - edge / 2, edge, edge);
+    }
   }
   ctx.globalAlpha = 1;
   if (effects) {
@@ -270,6 +315,7 @@ function mount(root: HTMLElement): void {
   if (!url) return;
   const colours = JSON.parse(root.dataset.colours ?? "{}") as Record<string, string>;
   const drawings = JSON.parse(root.dataset.drawings ?? "[]") as Drawing[];
+  const icons = JSON.parse(root.dataset.icons ?? "null") as GameIcons | null;
   const pick = <T extends Element>(selector: string) => root.querySelector<T>(selector);
   const modes = pick<HTMLElement>("[data-units-modes]");
   const canvas = pick<HTMLCanvasElement>("[data-units-canvas]");
@@ -281,9 +327,10 @@ function mount(root: HTMLElement): void {
   const time = pick<HTMLOutputElement>("[data-time]");
   const speed = pick<HTMLSelectElement>("[data-speed]");
   const effects = pick<HTMLInputElement>("[data-effects]");
+  const iconSwitch = pick<HTMLInputElement>("[data-icons-switch]");
   const layers = pick<HTMLElement>("[data-map-layers]");
   const ctx = canvas?.getContext("2d");
-  if (!modes || !canvas || !layers || !controls || !status || !failed || !play || !scrub || !time || !speed || !effects || !ctx) return;
+  if (!modes || !canvas || !layers || !controls || !status || !failed || !play || !scrub || !time || !speed || !effects || !iconSwitch || !ctx) return;
   const heatViews = [...root.querySelectorAll<HTMLElement>("[data-heat-view]")];
   const unitViews = [...root.querySelectorAll<HTMLElement>("[data-units-view]")];
   modes.hidden = false;
@@ -298,6 +345,27 @@ function mount(root: HTMLElement): void {
   let broken = false;
   const styles = new Map<number, TeamStyle>();
   let view = WHOLE;
+  const pictures = new Map<string, HTMLImageElement>();
+  const sprites = new IconSprites(Object.fromEntries(Object.entries(icons?.types ?? {}).map(([name, t]) => [name, t.size])), pictures);
+  let marks: Mark[] = [];
+  const remark = () => {
+    if (!track) return;
+    marks = marksOf(track.info.unitDefs, track.info.unitTypes, icons, new Set(pictures.keys()));
+    drawn = -1;
+    draw();
+  };
+  /** Each icon type's picture. A unit shows its class's shape until its picture loads, and keeps it if the picture fails. */
+  const loadPictures = () => {
+    for (const [name, type] of Object.entries(icons?.types ?? {})) {
+      const image = new Image();
+      image.decoding = "async";
+      image.onload = () => {
+        pictures.set(name, image);
+        remark();
+      };
+      image.src = type.url;
+    }
+  };
 
   const say = (text: string) => {
     status.textContent = text;
@@ -318,7 +386,8 @@ function mount(root: HTMLElement): void {
         scrub.value = String(firstFrame);
         say("");
         controls.hidden = shown !== "units";
-        draw();
+        remark();
+        loadPictures();
         return opened;
       },
       () => {
@@ -361,7 +430,7 @@ function mount(root: HTMLElement): void {
     resize();
     if (Math.round(frame) === drawn) return;
     drawn = Math.round(frame);
-    paint(ctx, track, w, drawn, styles, window.devicePixelRatio || 1, view, effects.checked, drawings);
+    paint(ctx, track, w, drawn, styles, window.devicePixelRatio || 1, view, effects.checked, drawings, { marks: iconSwitch.checked ? marks : null, sprites });
   };
 
   const setPlaying = (on: boolean) => {
@@ -432,6 +501,15 @@ function mount(root: HTMLElement): void {
     const address = new URL(window.location.href);
     if (effects.checked) address.searchParams.delete("shots");
     else address.searchParams.set("shots", "off");
+    history.replaceState(history.state, "", address);
+    drawn = -1;
+    draw();
+  });
+  // Kept in the address as `marks=footprints`, so a link keeps it.
+  iconSwitch.addEventListener("change", () => {
+    const address = new URL(window.location.href);
+    if (iconSwitch.checked) address.searchParams.delete("marks");
+    else address.searchParams.set("marks", "footprints");
     history.replaceState(history.state, "", address);
     drawn = -1;
     draw();
