@@ -8,6 +8,7 @@
  * unit icons, so it draws footprints, and draws units only.
  */
 import { browserInflate, buildAt, forEachAliveUnit, httpFetcher, teamAt, Track, type TrackWindow, transformAt, type UnitPlace, windowOfFrame } from "./track";
+import { panBy, type View, WHOLE, zoomAbout } from "./view";
 
 /** `LEAST_HALF_MARK`: half the smallest mark in CSS pixels, so a small unit still shows. */
 const LEAST_HALF_MARK = 1.5;
@@ -19,6 +20,11 @@ const DARK_EDGE = "rgba(9, 13, 22, 0.9)";
 const PALE_EDGE = "rgba(226, 232, 240, 0.85)";
 /** How much the minimap is dimmed under the units, so they stand out. Chosen by eye. */
 const DIM = "rgba(0, 0, 0, 0.35)";
+/** How much one pixel of wheel turns the zoom, and one pixel of a trackpad pinch, which sends smaller steps. Chosen by eye. */
+const WHEEL_ZOOM = 0.002;
+const PINCH_ZOOM = 0.01;
+/** A wheel that counts in lines or pages, as Firefox's can, turned into pixels. */
+const LINE_PIXELS = 16;
 
 interface TeamStyle {
   fill: string;
@@ -52,7 +58,7 @@ const place: UnitPlace = { x: 0, z: 0, fx: 0, fz: 0 };
  * `paintUnits` for footprints: one path a team for its finished units, filled
  * once, then each unit under construction on its own with its own opacity.
  */
-function paint(ctx: CanvasRenderingContext2D, track: Track, w: TrackWindow, frame: number, styles: Map<number, TeamStyle>, pixelRatio: number): number {
+function paint(ctx: CanvasRenderingContext2D, track: Track, w: TrackWindow, frame: number, styles: Map<number, TeamStyle>, pixelRatio: number, view: View): number {
   const { width, height } = ctx.canvas;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
@@ -60,8 +66,13 @@ function paint(ctx: CanvasRenderingContext2D, track: Track, w: TrackWindow, fram
   ctx.fillStyle = DIM;
   ctx.fillRect(0, 0, width, height);
   const { info } = track;
-  const sx = width / (info.mapWidth || 1);
-  const sz = height / (info.mapHeight || 1);
+  // Footprints are drawn at the map's scale, so they grow with the zoom. Icons
+  // (#904) are to grow more slowly and stop at a largest size, so they will
+  // need their own size from `view.zoom` rather than `sx` and `sz`.
+  const sx = (width * view.zoom) / (info.mapWidth || 1);
+  const sz = (height * view.zoom) / (info.mapHeight || 1);
+  const ox = view.x * view.zoom * width;
+  const oz = view.y * view.zoom * height;
   const least = LEAST_HALF_MARK * pixelRatio;
 
   const byTeam = new Map<number, { units: number[]; building: number[] }>();
@@ -72,8 +83,8 @@ function paint(ctx: CanvasRenderingContext2D, track: Track, w: TrackWindow, fram
     const length = Math.hypot(place.fx, place.fz);
     const build = buildAt(w, unit, frame);
     at.set(unit, {
-      x: place.x * sx,
-      z: place.z * sz,
+      x: place.x * sx - ox,
+      z: place.z * sz - oz,
       fx: length < 1e-6 ? 0 : place.fx / length,
       fz: length < 1e-6 ? 1 : place.fz / length,
       across: Math.max(((info.footprintAcross?.[def] ?? 0) / 2) * sx, least),
@@ -151,8 +162,9 @@ function mount(root: HTMLElement): void {
   const scrub = pick<HTMLInputElement>("[data-scrub]");
   const time = pick<HTMLOutputElement>("[data-time]");
   const speed = pick<HTMLSelectElement>("[data-speed]");
+  const layers = pick<HTMLElement>("[data-map-layers]");
   const ctx = canvas?.getContext("2d");
-  if (!modes || !canvas || !controls || !status || !failed || !play || !scrub || !time || !speed || !ctx) return;
+  if (!modes || !canvas || !layers || !controls || !status || !failed || !play || !scrub || !time || !speed || !ctx) return;
   const heatViews = [...root.querySelectorAll<HTMLElement>("[data-heat-view]")];
   const unitViews = [...root.querySelectorAll<HTMLElement>("[data-units-view]")];
   modes.hidden = false;
@@ -166,6 +178,7 @@ function mount(root: HTMLElement): void {
   let shown: "heat" | "units" = "heat";
   let broken = false;
   const styles = new Map<number, TeamStyle>();
+  let view = WHOLE;
 
   const say = (text: string) => {
     status.textContent = text;
@@ -228,7 +241,7 @@ function mount(root: HTMLElement): void {
     resize();
     if (Math.round(frame) === drawn) return;
     drawn = Math.round(frame);
-    paint(ctx, track, w, drawn, styles, window.devicePixelRatio || 1);
+    paint(ctx, track, w, drawn, styles, window.devicePixelRatio || 1, view);
   };
 
   const setPlaying = (on: boolean) => {
@@ -264,6 +277,7 @@ function mount(root: HTMLElement): void {
     failed.hidden = mode !== "units" || !broken;
     if (mode === "heat") {
       setPlaying(false);
+      setView(WHOLE);
       canvas.hidden = true;
       controls.hidden = true;
       status.hidden = true;
@@ -293,6 +307,77 @@ function mount(root: HTMLElement): void {
     frame = Number(scrub.value);
     draw();
   });
+  /** Moves the units and everything under them to `next`. */
+  const setView = (next: View) => {
+    if (next.zoom === view.zoom && next.x === view.x && next.y === view.y) return;
+    view = next;
+    const zoomed = view.zoom > 1;
+    layers.style.transform = zoomed ? `scale(${view.zoom}) translate(${-view.x * 100}%, ${-view.y * 100}%)` : "";
+    layers.style.setProperty("--map-zoom", String(view.zoom));
+    // Whole, a finger on the map scrolls the page and two pinch it. Zoomed in, one finger pans it.
+    canvas.style.touchAction = zoomed ? "none" : "pan-x pan-y";
+    canvas.style.cursor = zoomed ? "grab" : "";
+    drawn = -1;
+    draw();
+  };
+  canvas.style.touchAction = "pan-x pan-y";
+
+  /** A point of the page as a fraction of the map's box. */
+  const inBox = (clientX: number, clientY: number) => {
+    const box = canvas.getBoundingClientRect();
+    return { x: (clientX - box.left) / (box.width || 1), y: (clientY - box.top) / (box.height || 1) };
+  };
+
+  // The wheel zooms only once the map has been clicked, so scrolling the page past it still scrolls the page.
+  // A trackpad pinch comes as a wheel with the control key, and always zooms.
+  let armed = false;
+  canvas.addEventListener("wheel", (event) => {
+    if (!track || (!armed && !event.ctrlKey)) return;
+    event.preventDefault();
+    const pixels = event.deltaY * (event.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? 1 : LINE_PIXELS);
+    const at = inBox(event.clientX, event.clientY);
+    setView(zoomAbout(view, at.x, at.y, Math.exp(-pixels * (event.ctrlKey ? PINCH_ZOOM : WHEEL_ZOOM))));
+  }, { passive: false });
+  canvas.addEventListener("pointerleave", () => {
+    armed = false;
+  });
+
+  // Drags pan, and two fingers pinch, by the pointers that are down.
+  const pointers = new Map<number, { x: number; y: number }>();
+  const spread = () => {
+    const [a, b] = [...pointers.values()];
+    return { mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, gap: Math.hypot(a.x - b.x, a.y - b.y) };
+  };
+  canvas.addEventListener("pointerdown", (event) => {
+    armed = true;
+    if (!track || pointers.size >= 2) return;
+    canvas.setPointerCapture(event.pointerId);
+    pointers.set(event.pointerId, inBox(event.clientX, event.clientY));
+    if (view.zoom > 1) canvas.style.cursor = "grabbing";
+  });
+  canvas.addEventListener("pointermove", (event) => {
+    const was = pointers.get(event.pointerId);
+    if (!was) return;
+    const now = inBox(event.clientX, event.clientY);
+    if (pointers.size === 1) {
+      pointers.set(event.pointerId, now);
+      setView(panBy(view, now.x - was.x, now.y - was.y));
+      return;
+    }
+    const before = spread();
+    pointers.set(event.pointerId, now);
+    const after = spread();
+    const panned = panBy(view, after.mid.x - before.mid.x, after.mid.y - before.mid.y);
+    setView(before.gap > 0 ? zoomAbout(panned, after.mid.x, after.mid.y, after.gap / before.gap) : panned);
+  });
+  const lift = (event: PointerEvent) => {
+    pointers.delete(event.pointerId);
+    if (pointers.size === 0) canvas.style.cursor = view.zoom > 1 ? "grab" : "";
+  };
+  canvas.addEventListener("pointerup", lift);
+  canvas.addEventListener("pointercancel", lift);
+  canvas.addEventListener("dblclick", () => setView(WHOLE));
+
   new ResizeObserver(() => {
     if (shown === "units") draw();
   }).observe(canvas);
