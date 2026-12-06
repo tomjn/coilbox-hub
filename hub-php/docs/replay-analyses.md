@@ -103,6 +103,16 @@ The hub keeps such an analysis as only partly checked, and the replay's page say
 
 Positions, kills and damage cannot be checked this way. A log that was edited but kept the totals right would pass.
 
+### A replay a Beyond All Reason autohost recorded
+
+Most Beyond All Reason matches are hosted by an autohost, and its replays hold one statistics sample per team (#964). No engine writes that. A server writes none, and a player's engine writes a sample every statistics period, the first at frame 0. The one sample is the team's final totals, labelled with the frame its next sample was due. For a game over at frame 26353, with samples 450 frames apart, the sample is labelled 26550, which is 59 periods, so a run has 60 samples. The header's length is the server's last frame, as for a server's replay.
+
+The hub tells such a replay apart when the file is listed: every team in its end of game block has exactly one sample, and the statistics period in the header is more than 0. It keeps the first game over report's frame, as for a server's replay. Each team's `samples` is the count the sample's frame implies, the frame divided by the period in frames, plus 1.
+
+An analysis of such a replay is checked as a player's replay is, with two changes. In place of the game seconds, the log's game over `frame` must be no later than the first game over report, and a run that ends after it is refused with `outcome_mismatch`. Each team's `samples` must be the count the sample's frame implies, so a run that ended in another statistics period is refused with `total_mismatch`. The team count, every total and the unit counts are checked against the sample as usual.
+
+The hub keeps such an analysis as fully checked. Coilbox applies the same rule, `RecordedOutcome::FinalTotals` in `analysis/divergence.rs` (tomjn/coilbox#5719).
+
 ## What the hub keeps
 
 A replay keeps one analysis: the first that passed from the newest logger version sent. Each one sent ends in one of these states:
