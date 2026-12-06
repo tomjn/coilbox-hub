@@ -287,12 +287,42 @@ class ReplayStatsTest extends ModerationTestCase
         $this->assertStringContainsString('teamUnitTypes.team holds something other than a whole number.', $this->checked($nullTeam)->detail);
     }
 
-    public function test_a_newer_version_with_parts_this_reader_does_not_know_is_kept_whole(): void
+    public function test_a_version_3_file_is_read_with_its_mobile_column(): void
     {
         $this->analysed();
         $this->tracked();
         $stats = self::version2();
         $stats['statsVersion'] = 3;
+        $stats['unitTypes']['mobile'] = [true];
+
+        $this->assertSame('kept', $this->checked($stats)->state);
+
+        $this->assertSame([true], MatchStats::kept(self::SF)->unitTypes()['mobile']);
+        // An older file has no column, so which types move is unknown.
+        $this->assertArrayNotHasKey('mobile', MatchStats::read(self::gzip(self::version2()))->unitTypes());
+    }
+
+    public function test_a_version_3_file_with_a_bad_mobile_column_is_refused(): void
+    {
+        $this->analysed();
+        $this->tracked();
+        $stats = self::version2();
+        $stats['statsVersion'] = 3;
+        $short = $stats;
+        $short['unitTypes']['mobile'] = [];
+        $notBool = $stats;
+        $notBool['unitTypes']['mobile'] = [1];
+
+        $this->assertStringContainsString("unitTypes.mobile is not a list as long as the table's other columns.", $this->checked($short)->detail);
+        $this->assertStringContainsString('unitTypes.mobile holds something other than true or false.', $this->checked($notBool)->detail);
+    }
+
+    public function test_a_newer_version_with_parts_this_reader_does_not_know_is_kept_whole(): void
+    {
+        $this->analysed();
+        $this->tracked();
+        $stats = self::version2();
+        $stats['statsVersion'] = MatchStats::VERSION + 1;
         $stats['matchups'] = ['frame' => [10], 'winner' => [0]];
         $stats['missing'] = ['battles'];
         $stats['composition']['extra'] = [1];
@@ -300,7 +330,7 @@ class ReplayStatsTest extends ModerationTestCase
         $this->assertSame('kept', $this->checked($stats)->state);
 
         $kept = MatchStats::kept(self::SF);
-        $this->assertSame(3, $kept->statsVersion());
+        $this->assertSame(MatchStats::VERSION + 1, $kept->statsVersion());
         $this->assertSame(['battles'], $kept->missing());
         $this->assertArrayNotHasKey('extra', $kept->composition());
         $this->assertSame([9], $kept->kills()['killer']);

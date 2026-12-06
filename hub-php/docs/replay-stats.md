@@ -63,7 +63,7 @@ For each team on the kept analysis's `game_over` line, the number of `compositio
 
 Nothing else in the file can be checked without the track. A file that was edited but kept the counts right would pass.
 
-The hub reads the header keys, `unitTypes`, `composition` and `value`, which is what version 1 holds, and `kills` and `teamUnitTypes`, which version 2 adds. A file with a newer `statsVersion` is checked the same way. Keys and parts the hub does not know are kept and served, and never refused.
+The hub reads the header keys, `unitTypes`, `composition` and `value`, which is what version 1 holds, `kills` and `teamUnitTypes`, which version 2 adds, and the `mobile` column on `unitTypes`, which version 3 adds. `mobile` is true for a unit type that moves and false for a building. When it is there, it must be a list of true or false as long as the table's other columns. A file before version 3 has no `mobile`, and the hub treats which types move as unknown. A file with a newer `statsVersion` is checked the same way. Keys and parts the hub does not know are kept and served, and never refused.
 
 ## What the hub keeps
 
@@ -132,6 +132,15 @@ Each unit type the player had at the chosen frame or before has a tile. Its coun
 | Being built | The sum of `building` |
 | Lost | The number of `lost` rows. A unit given away is not lost, and it leaves the giver's counts and joins the receiver's on the frame of the `given` and `received` rows |
 
-Tiles are in this order: the start unit, then the `factory`, `economy` and `defence` classes, then every other class. Within each of those, tiles are by metal cost, cheapest first, then by name. The start unit is the type of the player's first `started` row, and any type the player started on the frame of one of its `replaced` rows. The file does not say which unit types move, so buildings in other classes, such as radar and construction turrets, are sorted in with the units that move.
+Tiles are in this order:
+
+1. The start unit.
+2. The `factory` class.
+3. The `economy` class.
+4. The `defence` class.
+5. Other buildings: types of every other class whose `mobile` is false, such as radar and construction turrets.
+6. Units that move: types of every other class whose `mobile` is true.
+
+Within each of those, tiles are by metal cost, cheapest first, then by name. The start unit is the type of the player's first `started` row, and any type the player started on the frame of one of its `replaced` rows. A file before version 3 does not say which unit types move, so every type of another class goes with the units that move, and buildings such as radar are sorted in among them. The browser keeps the order the server drew.
 
 The page draws a tile for every unit type the player has at any time in the match, and hides those not yet had, so the clock only shows, hides and counts tiles and no build picture loads again.

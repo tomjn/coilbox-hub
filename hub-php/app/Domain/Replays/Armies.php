@@ -16,20 +16,23 @@ final class Armies
     public const SEGMENTS = ['army' => 'Army', 'economy' => 'Economy', 'other' => 'Other', 'production' => 'In production'];
 
     /**
-     * Where each class's tiles go, after the start unit. The file has no flag
-     * for a unit that moves, so factories, economy and defence count as
-     * buildings and every other class as mobile units.
+     * Where each class's tiles go, after the start unit. Then come the other
+     * buildings, then the units that move. A file before version 3 does not
+     * say which types move, so every other class goes with the units that move.
      */
     private const PLACE = ['factory' => 1, 'economy' => 2, 'defence' => 3];
 
-    private const MOBILE = 4;
+    private const OTHER_BUILDINGS = 4;
+
+    private const MOBILE = 5;
 
     public function __construct(private readonly MatchStats $stats) {}
 
     /**
      * Each team's unit types in tile order: what the team started with, then
-     * factories, economy, defence, then the rest by metal cost, cheapest
-     * first. A team lists every type it had at any time in the match.
+     * factories, economy, defence, other buildings, then the units that move.
+     * Within each, by metal cost, cheapest first. A team lists every type it
+     * had at any time in the match.
      *
      * @return array<int, list<int>> rows of unitTypes, by team
      */
@@ -65,7 +68,8 @@ final class Armies
         foreach ($had as $team => $set) {
             $list = array_keys($set);
             usort($list, function (int $a, int $b) use ($types, $first, $team) {
-                $place = fn (int $t) => isset($first[$team][$t]) ? 0 : (self::PLACE[$types['class'][$t]] ?? self::MOBILE);
+                $place = fn (int $t) => isset($first[$team][$t]) ? 0
+                    : (self::PLACE[$types['class'][$t]] ?? (($types['mobile'][$t] ?? true) ? self::MOBILE : self::OTHER_BUILDINGS));
 
                 return [$place($a), $types['metal'][$a] ?? 0, $types['name'][$a]] <=> [$place($b), $types['metal'][$b] ?? 0, $types['name'][$b]];
             });

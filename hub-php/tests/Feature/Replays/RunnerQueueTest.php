@@ -348,7 +348,7 @@ class RunnerQueueTest extends TestCase
     /** Hub and runner on recorder 6, so tracks from recorder 6 carry what a stats file is made from. */
     private function statsRunner(): array
     {
-        config(['hub.runners.recorder_version' => 6]);
+        config(['hub.runners.recorder_version' => 6, 'hub.runners.stats_version' => 2]);
 
         return ['recorderVersion' => 6, 'statsVersion' => 2];
     }
