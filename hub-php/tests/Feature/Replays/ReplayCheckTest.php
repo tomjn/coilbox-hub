@@ -78,7 +78,8 @@ class ReplayCheckTest extends ModerationTestCase
         $this->assertSame('listed', $replay->state);
         $this->assertSame(['Beyond All Reason', 'test-32071-e1cbffe', 'Tangerine_Remake 1.0', '2026.09.03'], [$replay->game, $replay->game_version, $replay->map, $replay->engine]);
         $this->assertSame('2026-11-26 20:10:37', substr((string) $replay->started_at, 0, 19));
-        $this->assertSame([935, 6, [0]], [(int) $replay->duration, (int) $replay->player_count, json_decode($replay->winners)]);
+        // An autohost recorded it, so the match ends at its first game over report, frame 27912, not the header's 935 seconds (#964).
+        $this->assertSame([930, 6, [0]], [(int) $replay->duration, (int) $replay->player_count, json_decode($replay->winners)]);
         $this->assertCount(13, json_decode($replay->extra, true)['bar.awards']);
         $this->assertContains('game_over', array_column(json_decode($replay->events, true), 'type'));
 

@@ -18,7 +18,7 @@ use Tests\Feature\Moderation\ModerationTestCase;
 /**
  * The replays page (#666) over two real replays put through the real check: a
  * Beyond All Reason three against three on Tangerine, played 26 November 2026
- * for 15:35, and a SplinterFaction player against an AI on Tumult, played in
+ * for 15:30, and a SplinterFaction player against an AI on Tumult, played in
  * October for 8:21.
  */
 class ReplayListTest extends ModerationTestCase
@@ -124,7 +124,7 @@ class ReplayListTest extends ModerationTestCase
             ->assertSee('alt="Minimap of Tangerine_Remake 1.0"', false)
             ->assertSee('Beyond All Reason test-32071-e1cbffe')
             ->assertSeeInOrder(['Team 1', 'Charlson', 'legcom', '[Error]NoHorny', 'Cortex', '[Error]MarketMaker', 'Team 2', 'Harith23', 'Armada', 'Manathan', 'ex0rc1st'])
-            ->assertSee('15:35')
+            ->assertSee('15:30')
             ->assertSee('3 v 3')
             ->assertSee('datetime="2026-11-26T20:10:37Z"', false)
             ->assertSee('href="/replays?player=Charlson"', false)

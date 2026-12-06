@@ -52,18 +52,20 @@ final class ReplayCheck
     }
 
     /**
-     * The frame of the first game over report in a replay a dedicated server
-     * recorded, or null for any other replay (#960). A server's trailer counts
-     * the teams and holds no statistics samples for any of them, and its
-     * header's length is the server's last frame. A player's game sends the
-     * report once it has simulated the game over, so the game over is no
-     * later. Coilbox tells them apart by the same rule, `recorded_outcome` in
-     * `analysis/divergence.rs`.
+     * The frame of the first game over report, for a replay whose header's
+     * length is the server's last frame rather than the game over, or null
+     * for any other replay. The hub keeps it as `replay.server_game_over`.
+     * Two kinds of replay have it. A dedicated server's trailer counts the
+     * teams and holds no statistics samples for any of them (#960). A Beyond
+     * All Reason autohost's holds one sample per team, the team's final
+     * totals (#964). A player's game sends the report once it has simulated
+     * the game over, so the game over is no later. Coilbox tells them apart by
+     * the same rule, `recorded_outcome` in `analysis/divergence.rs`.
      */
     public static function serverGameOver(Replay $replay): ?int
     {
         $teams = $replay->endOfGame?->teams ?? [];
-        if ($teams === [] || array_filter($teams) !== []) {
+        if ($teams === [] || (array_filter($teams) !== [] && ! self::finalTotalsOnly($replay))) {
             return null;
         }
         $frames = array_map(fn (Event $e) => $e->frame, $replay->stream->eventsOf(Event::GAME_OVER));
@@ -72,10 +74,42 @@ final class ReplayCheck
     }
 
     /**
+     * Whether the trailer holds exactly one statistics sample per team, as a
+     * Beyond All Reason autohost writes it (#964). No engine writes that. A
+     * player's engine writes a team's first sample at frame 0 and keeps its
+     * running totals as one more, so a match it recorded has at least two.
+     * The one sample is the team's running totals at the game over, labelled
+     * with the frame its next sample was due.
+     */
+    public static function finalTotalsOnly(Replay $replay): bool
+    {
+        $teams = $replay->endOfGame?->teams ?? [];
+
+        return $teams !== [] && $replay->header->teamStatPeriod > 0
+            && array_filter($teams, fn (array $samples) => count($samples) !== 1) === [];
+    }
+
+    /**
+     * How many statistics samples a run of the replay should have for the
+     * team, which the hub keeps as `replay_team.samples`. For a trailer with
+     * only final totals it is the count the sample's frame implies, as the
+     * first sample is at frame 0 (#964). Otherwise it is the trailer's count.
+     */
+    public static function samples(Replay $replay, int $team): int
+    {
+        $samples = $replay->endOfGame?->teams[$team] ?? [];
+        if ($samples !== [] && self::finalTotalsOnly($replay)) {
+            return intdiv($samples[0]->frame, $replay->header->teamStatPeriod * self::FRAMES_PER_SECOND) + 1;
+        }
+
+        return count($samples);
+    }
+
+    /**
      * How long the match lasted in whole game seconds, which the hub keeps as
-     * `replay.duration` (#962). A server's header runs on to its last frame,
-     * so its match ends at the first game over report. Any other replay's
-     * header length is the match's.
+     * `replay.duration` (#962). The header of a server's or an autohost's
+     * replay runs on to the server's last frame, so its match ends at the
+     * first game over report. Any other replay's header length is the match's.
      */
     public static function duration(Replay $replay): int
     {

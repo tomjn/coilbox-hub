@@ -102,13 +102,13 @@ class ReplayPageTest extends ModerationTestCase
 
         $page = $this->get('/replays/'.self::BAR)->assertOk()
             ->assertSee('<h1 class="break-words text-2xl font-semibold tracking-tight">Tangerine</h1>', false)
-            ->assertSeeInOrder(['Beyond All Reason test-32071-e1cbffe', '2026.09.03', 'datetime="2026-11-26T20:10:37Z"', '15:35', 'Team 1 won'], false)
+            ->assertSeeInOrder(['Beyond All Reason test-32071-e1cbffe', '2026.09.03', 'datetime="2026-11-26T20:10:37Z"', '15:30', 'Team 1 won'], false)
             ->assertSee('href="https://mirror.test/replays/'.self::BAR.'.sdfz"', false)
             ->assertSee('Download replay')
             ->assertDontSee('Download track')
             ->assertDontSee('Open in Coilbox')
             // The headline tiles, then the roster by side with the winner marked.
-            ->assertSeeInOrder(['Duration', '15:35', 'Result', 'Team 1 won', 'Players', '6', 'Damage dealt', 'across 6 teams', 'Units built'])
+            ->assertSeeInOrder(['Duration', '15:30', 'Result', 'Team 1 won', 'Players', '6', 'Damage dealt', 'across 6 teams', 'Units built'])
             ->assertSeeInOrder(['Players', 'Team 1', 'Winner', 'Charlson', 'legcom', 'Won', 'Team 2', 'Harith23', 'Armada', 'Lost'])
             ->assertSee('Spectators: ')
             ->assertSee('Slimelamp')
