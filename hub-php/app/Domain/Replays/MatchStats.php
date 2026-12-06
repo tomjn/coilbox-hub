@@ -7,10 +7,11 @@ use Illuminate\Support\Facades\DB;
 /**
  * A match stats file, as Coilbox's `docs/reference/match-stats-format.md`
  * describes it (#900). It is one gzip JSON object with tables written as
- * columns. This reader knows versions 1 to 4: the header, `unitTypes`,
+ * columns. This reader knows versions 1 to 5: the header, `unitTypes`,
  * `composition` and `value`, version 2's `kills` and `teamUnitTypes`,
- * version 3's `mobile` column on `unitTypes`, and version 4's `battles` with
- * its `battleRules`. An older file has none of the
+ * version 3's `mobile` column on `unitTypes`, version 4's `battles` with
+ * its `battleRules`, and version 5's `advantage` and `keyMoments` with their
+ * `advantageRules`. An older file has none of the
  * parts a later version added. A newer file is read the same way, and the parts
  * this reader does not know are left out, never refused. Pages read a kept
  * file only through here.
@@ -18,7 +19,7 @@ use Illuminate\Support\Facades\DB;
 final class MatchStats
 {
     /** The newest `statsVersion` this reader knows the parts of. */
-    public const VERSION = 4;
+    public const VERSION = 5;
 
     /**
      * The most JSON the hub reads out of one file. Reading 32 MB of number
@@ -59,6 +60,15 @@ final class MatchStats
     private const BATTLE_TEAM_COLUMNS = ['battle', 'team', 'lost', 'lostMetal', 'lostEnergy', 'damageDealt', 'damageTaken', 'present', 'presentMetal', 'presentEnergy'];
 
     private const BATTLE_TYPE_COLUMNS = ['battle', 'team', 'type', 'lost', 'present'];
+
+    /** From version 5. Each side's shares, in ten thousandths. `metalIncome` and `energyIncome` may be absent. */
+    public const ADVANTAGE_SHARES = ['army', 'economy', 'metalIncome', 'energyIncome'];
+
+    /** A share's whole, as ten thousandths. */
+    public const WHOLE_SHARE = 10000;
+
+    /** From version 5. `battle` may hold null. */
+    private const KEY_MOMENT_COLUMNS = ['frame', 'start', 'end', 'side', 'swing', 'battle'];
 
     /** Whole number tables: their columns, the columns that may hold null, and the columns that are rows of unitTypes. */
     private const WHOLE_NUMBER_TABLES = [
@@ -255,6 +265,47 @@ final class MatchStats
     }
 
     /**
+     * Which side was ahead over the match, from version 5. Null when the file
+     * has none. `sides` are ally teams and `teams` the teams of each. Each
+     * share list is side, then sample, in ten thousandths that add up to
+     * `WHOLE_SHARE` at every sample. Sample `i` is at `firstFrame + i *
+     * advantageRules.step`. `metalIncome` and `energyIncome` are absent from a
+     * file made with a track that has no team numbers.
+     *
+     * @return array{sides: list<int>, teams: list<list<int>>, army: list<list<int>>, economy: list<list<int>>, metalIncome?: list<list<int>>, energyIncome?: list<list<int>>}|null
+     */
+    public function advantage(): ?array
+    {
+        return $this->part('advantage', ['sides', 'teams', ...self::ADVANTAGE_SHARES]);
+    }
+
+    /**
+     * The rules advantage and key moments were worked out with, such as
+     * `step`, the frames between two samples. Null when the file has no
+     * advantage.
+     *
+     * @return array<string, int|float>|null
+     */
+    public function advantageRules(): ?array
+    {
+        $rules = $this->file['advantageRules'] ?? null;
+
+        return is_array($rules) && $this->advantage() !== null ? array_filter($rules, fn ($v) => is_int($v) || is_float($v)) : null;
+    }
+
+    /**
+     * The moments the lead in army value changed most, from version 5,
+     * largest swing first. `side` is an ally team and `battle` a row of
+     * `battles` or null. Null when the file has none.
+     *
+     * @return array{frame: list<int>, start: list<int>, end: list<int>, side: list<int>, swing: list<int>, battle: list<?int>}|null
+     */
+    public function keyMoments(): ?array
+    {
+        return $this->part('keyMoments', self::KEY_MOMENT_COLUMNS);
+    }
+
+    /**
      * The value part, or null when the file has none.
      *
      * @return array{step: int, classes: list<string>, teams: list<int>, alive: array{metal: list<list<list<int>>>, energy: list<list<list<int>>>}, production: array{metal: list<list<int>>, energy: list<list<int>>}}|null
@@ -380,6 +431,19 @@ final class MatchStats
                 return $problem;
             }
         }
+        if (array_key_exists('advantage', $this->file)) {
+            $problem = self::advantageProblem($this->file['advantage'], $this->file['advantageRules'] ?? null, $this->firstFrame(), $this->lastFrame());
+            if ($problem !== null) {
+                return $problem;
+            }
+        }
+        if (array_key_exists('keyMoments', $this->file)) {
+            $battles = array_key_exists('battles', $this->file) ? count($this->file['battles']['start']) : 0;
+            $problem = self::keyMomentsProblem($this->file['keyMoments'], $this->file['advantage']['sides'] ?? null, $battles);
+            if ($problem !== null) {
+                return $problem;
+            }
+        }
         if (array_key_exists('value', $this->file)) {
             return self::valueProblem($this->file['value'], $this->firstFrame(), $this->lastFrame());
         }
@@ -430,6 +494,91 @@ final class MatchStats
                     if ($column === 'type' && ($cell < 0 || ($types !== null && $cell >= $types))) {
                         return "{$key}.type {$cell} is not a row of unitTypes.";
                     }
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * What is wrong with the advantage part, or null. Each share list has a
+     * list for each side, as many samples as `advantageRules.step` gives, and
+     * the sides' shares add up to the whole at every sample.
+     */
+    private static function advantageProblem(mixed $advantage, mixed $rules, int $firstFrame, int $lastFrame): ?string
+    {
+        if (! is_array($advantage)) {
+            return 'advantage is not an object.';
+        }
+        if (! is_array($rules) || ! is_int($rules['step'] ?? null) || $rules['step'] < 1) {
+            return 'advantageRules.step is not a whole number above 0.';
+        }
+        if ($lastFrame < $firstFrame) {
+            return 'lastFrame is before firstFrame.';
+        }
+        $sides = $advantage['sides'] ?? null;
+        if (! is_array($sides) || ! array_is_list($sides) || $sides === [] || count(array_filter($sides, 'is_int')) !== count($sides)) {
+            return 'advantage.sides is not a list of whole numbers.';
+        }
+        $teams = $advantage['teams'] ?? null;
+        if (! is_array($teams) || ! array_is_list($teams) || count($teams) !== count($sides)) {
+            return 'advantage.teams does not have one entry per side.';
+        }
+        foreach ($teams as $list) {
+            if (! is_array($list) || ! array_is_list($list) || count(array_filter($list, 'is_int')) !== count($list)) {
+                return 'advantage.teams holds something other than lists of whole numbers.';
+            }
+        }
+        $samples = intdiv($lastFrame - $firstFrame, $rules['step']) + 1;
+        foreach (self::ADVANTAGE_SHARES as $key) {
+            // Income shares are absent when the track had no team numbers.
+            if (! array_key_exists($key, $advantage) && in_array($key, ['metalIncome', 'energyIncome'], true)) {
+                continue;
+            }
+            $perSide = $advantage[$key] ?? null;
+            if (! is_array($perSide) || ! array_is_list($perSide) || count($perSide) !== count($sides)) {
+                return "advantage.{$key} does not have one entry per side.";
+            }
+            foreach ($perSide as $list) {
+                if (! is_array($list) || ! array_is_list($list) || count(array_filter($list, 'is_int')) !== count($list)) {
+                    return "advantage.{$key} holds something other than lists of whole numbers.";
+                }
+                if (count($list) !== $samples) {
+                    return "advantage.{$key} has ".count($list)." samples where the frames give {$samples}.";
+                }
+            }
+            for ($i = 0; $i < $samples; $i++) {
+                if (array_sum(array_column($perSide, $i)) !== self::WHOLE_SHARE) {
+                    return "advantage.{$key}'s shares do not add up to ".self::WHOLE_SHARE." at sample {$i}.";
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * What is wrong with the key moments table, or null. Every cell is a
+     * whole number, but `battle` may be null. `side` is one of the advantage
+     * part's sides, and `battle` a row of `battles`.
+     */
+    private static function keyMomentsProblem(mixed $moments, mixed $sides, int $battles): ?string
+    {
+        $problem = self::table($moments, self::KEY_MOMENT_COLUMNS, 'keyMoments');
+        if ($problem !== null) {
+            return $problem;
+        }
+        foreach (self::KEY_MOMENT_COLUMNS as $column) {
+            foreach ($moments[$column] as $cell) {
+                if (! is_int($cell) && ! ($column === 'battle' && $cell === null)) {
+                    return "keyMoments.{$column} holds something other than a whole number".($column === 'battle' ? ' or null.' : '.');
+                }
+                if ($column === 'battle' && $cell !== null && ($cell < 0 || $cell >= $battles)) {
+                    return "keyMoments.battle {$cell} is not a row of battles.";
+                }
+                if ($column === 'side' && ! (is_array($sides) && in_array($cell, $sides, true))) {
+                    return "keyMoments.side {$cell} is not one of advantage.sides.";
                 }
             }
         }
