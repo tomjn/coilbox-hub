@@ -14,6 +14,7 @@ use App\Domain\Games\FactionList;
 use App\Domain\Games\GameBranding;
 use App\Domain\Games\GameFacts;
 use App\Domain\Games\GameList;
+use App\Domain\Games\IconTypes;
 use App\Domain\Games\Query;
 use App\Domain\Games\Submit;
 use App\Http\Controllers\Controller;
@@ -82,6 +83,26 @@ class GameApiController extends Controller
         }
 
         return Api::json(FactionList::body($loaded));
+    }
+
+    /**
+     * One game's map icons for a replay page (#896), as `docs/unit-icons.md`
+     * says. A failed read is a 503, as for the factions.
+     */
+    public function icons(string $shortname): JsonResponse
+    {
+        try {
+            $body = IconTypes::load(Data::anon(), $shortname);
+        } catch (DataException $e) {
+            Log::error("GET /api/v1/games/{$shortname}/icons: the icons could not be read", ['error' => $e->getMessage()]);
+
+            return Api::error('The icons could not be read just now.', 503);
+        }
+        if ($body === null) {
+            return Api::error('No such game.', 404);
+        }
+
+        return Api::json($body);
     }
 
     /**
