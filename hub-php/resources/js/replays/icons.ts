@@ -26,9 +26,47 @@ export const LEAST_ICON_EDGE = 8;
  */
 export const MOST_GROWTH = 3;
 /** A class shape's edge in CSS pixels before it grows. A building is the larger, as it is in the game. Chosen by eye. */
-export const SHAPE_EDGE = { building: 9, builder: 8, mobile: 6 } as const;
+export const SHAPE_EDGE = { building: 9, builder: 8, aircraft: 8, mobile: 6 } as const;
 
 export type UnitClass = keyof typeof SHAPE_EDGE;
+
+/** The parts of a canvas path a class shape is drawn with. */
+export type ShapePath = Pick<CanvasPath, "moveTo" | "lineTo" | "arc" | "rect" | "closePath">;
+
+/** How far a class shape reaches from its centre, in canvas pixels, at `grown` canvas pixels a CSS pixel. */
+export function shapeReach(cls: UnitClass, grown: number): number {
+  const h = (SHAPE_EDGE[cls] / 2) * grown;
+  return cls === "builder" || cls === "aircraft" ? h * Math.SQRT2 : h;
+}
+
+/**
+ * Adds a class shape at (x, z) to `path`. A building is a square, a builder a
+ * diamond, an aircraft a triangle pointing the way it faces, along (fx, fz) of
+ * length 1, and any other mobile unit a circle. Only the triangle turns.
+ */
+export function traceShape(path: ShapePath, cls: UnitClass, x: number, z: number, grown: number, fx: number, fz: number): void {
+  const h = (SHAPE_EDGE[cls] / 2) * grown;
+  const d = shapeReach(cls, grown);
+  if (cls === "building") path.rect(x - h, z - h, h * 2, h * 2);
+  else if (cls === "builder") {
+    path.moveTo(x, z - d);
+    path.lineTo(x + d, z);
+    path.lineTo(x, z + d);
+    path.lineTo(x - d, z);
+    path.closePath();
+  } else if (cls === "aircraft") {
+    // Long and narrow, so the way it points reads at the map's smallest sizes. Chosen by eye.
+    const back = d * 0.6;
+    const side = d * 0.5;
+    path.moveTo(x + fx * d, z + fz * d);
+    path.lineTo(x - fx * back - fz * side, z - fz * back + fx * side);
+    path.lineTo(x - fx * back + fz * side, z - fz * back - fx * side);
+    path.closePath();
+  } else {
+    path.moveTo(x + h, z);
+    path.arc(x, z, h, 0, Math.PI * 2);
+  }
+}
 
 /** What a unit is drawn as: its icon, the shape for its class, or its footprint when the track says nothing of it. */
 export type Mark = { kind: "icon"; type: string } | { kind: "shape"; class: UnitClass } | { kind: "footprint" };
@@ -44,12 +82,13 @@ export function iconEdge(size: number): number {
 }
 
 /**
- * A unit type's class. The facts say whether a type moves and whether it
- * builds, but not whether it flies, so aircraft are mobile units here. A
- * factory builds without moving, and is a building.
+ * A unit type's class. A factory builds without moving, and is a building. A
+ * flying builder is an aircraft, as it moves like one. A track from before
+ * recorder version 9 does not say what flies, so its aircraft are mobile units.
  */
 export function unitClass(type: UnitType): UnitClass {
   if (!type.mobile) return "building";
+  if (type.canFly) return "aircraft";
   return type.builder ? "builder" : "mobile";
 }
 

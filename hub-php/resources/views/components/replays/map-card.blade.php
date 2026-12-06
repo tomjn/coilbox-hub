@@ -202,6 +202,8 @@
             </label>
             {{-- A key to the state marks. Colours match units.ts. --}}
             <ul class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-neutral-400">
+                {{-- The aircraft shape (#950), as icons.ts draws it, facing right. --}}
+                <li class="flex items-center gap-1.5"><span class="h-2 w-3 bg-neutral-300 [clip-path:polygon(0_0,100%_50%,0_100%)]" aria-hidden="true"></span>Aircraft with no icon</li>
                 <li class="flex items-center gap-1.5"><span class="h-0.5 w-4 bg-[rgb(74,222,128)]" aria-hidden="true"></span>Health</li>
                 <li class="flex items-center gap-1.5"><span class="h-0.5 w-4 bg-[rgb(96,165,250)]" aria-hidden="true"></span>Build progress</li>
                 <li class="flex items-center gap-1.5"><span class="size-2.5 rounded-full border border-dashed border-neutral-200" aria-hidden="true"></span>Cloaked</li>

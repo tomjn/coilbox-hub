@@ -18,7 +18,7 @@ import { clockTime, onSeek, tellClock } from "./clock";
 import { formatTotal, type Kills, loadStats } from "./stats";
 import { deathOf, type DrawnMark, killsAt, pickUnit } from "./unit-card";
 import { type Drawing, paintDrawings } from "./drawings";
-import { type GameIcons, growth, IconSprites, type Mark, marksOf, SHAPE_EDGE } from "./icons";
+import { type GameIcons, growth, IconSprites, type Mark, marksOf, shapeReach, traceShape } from "./icons";
 import { browserInflate, buildAt, entryOf, flagsAt, healthAt, forEachAliveProjectile, forEachAliveUnit, forEachExplosion, httpFetcher, projectileAt, shieldAt, type ShotPlace, teamAt, Track, type TrackFeatures, type TrackWindow, transformAt, type UnitPlace, UnitState, type UnitType, windowOfFrame } from "./track";
 import { barOf, barPlace, decloakOf, healthBand, LEAST_REACH_FOR_BARS, shieldBand, shieldOf } from "./unit-states";
 import { panBy, type View, viewOfBox, WHOLE, zoomAbout } from "./view";
@@ -349,7 +349,7 @@ function paint(ctx: CanvasRenderingContext2D, track: Track, w: TrackWindow, fram
     const across = Math.max(((info.footprintAcross?.[def] ?? 0) / 2) * sx, least);
     const along = Math.max(((info.footprintAlong?.[def] ?? 0) / 2) * sz, least);
     let reach: number;
-    if (mark.kind === "shape") reach = (SHAPE_EDGE[mark.class] / 2) * grown * (mark.class === "builder" ? Math.SQRT2 : 1);
+    if (mark.kind === "shape") reach = shapeReach(mark.class, grown);
     else if (mark.kind === "icon") {
       let edge = iconEdges.get(mark.type);
       if (edge === undefined) {
@@ -423,20 +423,7 @@ function paint(ctx: CanvasRenderingContext2D, track: Track, w: TrackWindow, fram
   const outline = (unit: number) => {
     const u = at.get(unit)!;
     if (u.mark.kind === "shape") {
-      // A building is a square, a builder a diamond and any other mobile unit a circle. None turns with its unit.
-      const h = (SHAPE_EDGE[u.mark.class] / 2) * grown;
-      if (u.mark.class === "building") ctx.rect(u.x - h, u.z - h, h * 2, h * 2);
-      else if (u.mark.class === "builder") {
-        const d = h * Math.SQRT2;
-        ctx.moveTo(u.x, u.z - d);
-        ctx.lineTo(u.x + d, u.z);
-        ctx.lineTo(u.x, u.z + d);
-        ctx.lineTo(u.x - d, u.z);
-        ctx.closePath();
-      } else {
-        ctx.moveTo(u.x + h, u.z);
-        ctx.arc(u.x, u.z, h, 0, Math.PI * 2);
-      }
+      traceShape(ctx, u.mark.class, u.x, u.z, grown, u.fx, u.fz);
       return;
     }
     const ax = u.fx * u.along;
