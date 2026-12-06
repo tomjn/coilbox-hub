@@ -4,8 +4,11 @@
     chosen row are links, so the tab works without JavaScript. Whole match
     figures such as a lost commander give the result away, so the tab hides
     behind "Show who won".
+    `part` draws the heading and team choice (`top`) or the table and what the
+    chosen row killed (`table`), so the page can give the table more width
+    than the map leaves beside it (#943).
 --}}
-@props(['units', 'team', 'sort', 'rows', 'row', 'matchups', 'base', 'game', 'catalogued' => [], 'buildpics' => [], 'unitNames' => []])
+@props(['units', 'team', 'sort', 'rows', 'row', 'matchups', 'base', 'game', 'catalogued' => [], 'buildpics' => [], 'unitNames' => [], 'part' => 'top'])
 @use('App\Domain\Replays\ReplayPage')
 @use('App\Domain\Replays\UnitStats')
 @php
@@ -16,21 +19,26 @@
     $columns = array_filter(UnitStats::SORTS, fn ($_, $key) => $units->damageRecorded() || ! in_array($key, ['dealt', 'taken'], true), ARRAY_FILTER_USE_BOTH);
     $damage = $units->matchupDamage();
 @endphp
-<section id="replay-units" data-unit-stats class="flex scroll-mt-4 flex-col gap-3">
+@if ($part === 'top')
+<section data-unit-stats class="flex flex-col gap-3">
     <h2 class="text-sm font-medium">Units</h2>
     @if (! $units->analysed() || $team === null)
         <p class="text-sm {{ $muted }}">This replay's stats file has no figures by unit type.</p>
     @else
         <p class="text-sm {{ $muted }} [body:has(#replays-show-results:checked)_&]:hidden">Whole match figures are hidden with the result. <label for="replays-show-results" class="cursor-pointer text-neutral-300 underline underline-offset-4 hover:text-white">Show who won</label></p>
-        <div class="hidden flex-col gap-3 [body:has(#replays-show-results:checked)_&]:flex">
-            <nav aria-label="Team">
-                <ul class="flex flex-wrap gap-1.5 text-sm">
-                    @foreach ($units->teams() as $choice)
-                        <li><a href="{{ $href(['team' => $choice['team']]) }}" @if ($choice['team'] === $team) aria-current="true" @endif class="flex min-h-9 items-center gap-1.5 rounded-md border px-3 py-1.5 transition-colors {{ $choice['team'] === $team ? 'border-neutral-500 bg-neutral-800 text-white' : 'border-neutral-800 text-neutral-300 hover:border-neutral-600 hover:text-white' }}"><span class="size-2.5 shrink-0 rounded-sm" style="background: {{ $choice['colour'] ?? '#94a3b8' }}"></span>{{ $choice['name'] }}</a></li>
-                    @endforeach
-                </ul>
-            </nav>
-            <div class="overflow-x-auto rounded-lg border border-neutral-800 bg-card">
+        <nav aria-label="Team" class="hidden [body:has(#replays-show-results:checked)_&]:block">
+            <ul class="flex flex-wrap gap-1.5 text-sm">
+                @foreach ($units->teams() as $choice)
+                    <li><a href="{{ $href(['team' => $choice['team']]) }}" @if ($choice['team'] === $team) aria-current="true" @endif class="flex min-h-9 items-center gap-1.5 rounded-md border px-3 py-1.5 transition-colors {{ $choice['team'] === $team ? 'border-neutral-500 bg-neutral-800 text-white' : 'border-neutral-800 text-neutral-300 hover:border-neutral-600 hover:text-white' }}"><span class="size-2.5 shrink-0 rounded-sm" style="background: {{ $choice['colour'] ?? '#94a3b8' }}"></span>{{ $choice['name'] }}</a></li>
+                @endforeach
+            </ul>
+        </nav>
+    @endif
+</section>
+@elseif ($units->analysed() && $team !== null)
+        <div id="replay-units" class="hidden scroll-mt-4 flex-col gap-3 [body:has(#replays-show-results:checked)_&]:flex">
+            {{-- Relative, so the links' screen reader text scrolls with the table instead of widening the page. --}}
+            <div class="relative overflow-x-auto rounded-lg border border-neutral-800 bg-card">
                 <table class="w-full text-left text-sm">
                     <thead class="text-xs {{ $muted }}">
                         <tr>
@@ -136,5 +144,4 @@
                 </section>
             @endif
         </div>
-    @endif
-</section>
+@endif

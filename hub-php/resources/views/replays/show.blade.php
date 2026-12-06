@@ -64,9 +64,9 @@
             </div>
 
             <section aria-label="Match" class="flex min-w-0 flex-col gap-4">
-                {{-- Coilbox's tabs, as links so each works without JavaScript and keeps its place in the address. --}}
-                <nav aria-label="Replay sections" class="w-fit max-w-full overflow-x-auto rounded-lg bg-neutral-900 p-1">
-                    <ul class="flex gap-1 text-sm">
+                {{-- Coilbox's tabs, as links so each works without JavaScript and keeps its place in the address. They wrap onto a second line rather than scroll, so every tab stays in sight (#943). --}}
+                <nav aria-label="Replay sections" class="w-fit max-w-full rounded-lg bg-neutral-900 p-1">
+                    <ul class="flex flex-wrap gap-1 text-sm">
                         @foreach ($tabs as $key => $label)
                             <li><a href="{{ $tabHref($key) }}" @if ($tab === $key) aria-current="page" @endif class="block whitespace-nowrap rounded-md px-3 py-1.5 transition-colors {{ $tab === $key ? 'bg-neutral-700 text-white' : 'text-neutral-400 hover:text-neutral-100 active:text-neutral-100' }}">{{ $label }}</a></li>
                         @endforeach
@@ -184,7 +184,7 @@
                     @endif
                 @elseif ($tab === 'units')
                     @if ($units !== null)
-                        <x-replays.unit-stats :units="$units" :team="$unitTeam" :sort="$unitSort" :rows="$unitRows" :row="$unitRow" :matchups="$unitMatchups" :base="$base" :game="$replay['game_shortname']" :catalogued="$catalogued" :buildpics="$buildpics" :unit-names="$unitNames" />
+                        <x-replays.unit-stats part="top" :units="$units" :team="$unitTeam" :sort="$unitSort" :rows="$unitRows" :row="$unitRow" :matchups="$unitMatchups" :base="$base" :game="$replay['game_shortname']" :catalogued="$catalogued" :buildpics="$buildpics" :unit-names="$unitNames" />
                     @else
                         <p class="text-sm {{ $muted }}">This replay's match stats file could not be read.</p>
                     @endif
@@ -193,6 +193,11 @@
                 @endif
             </section>
         </div>
+
+        {{-- The table has more columns than fit beside the map, so it runs below it across the page (#943). Outside the grid, so the map stops before it. --}}
+        @if ($tab === 'units' && $units !== null)
+            <x-replays.unit-stats part="table" :units="$units" :team="$unitTeam" :sort="$unitSort" :rows="$unitRows" :row="$unitRow" :matchups="$unitMatchups" :base="$base" :game="$replay['game_shortname']" :catalogued="$catalogued" :buildpics="$buildpics" :unit-names="$unitNames" />
+        @endif
     </div>
 
     {{-- More than two teams do not fit beside the map, so their table runs below it across the whole window (#874). Outside the grid, so the map stops before it. --}}
