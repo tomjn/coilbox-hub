@@ -488,6 +488,52 @@ class RunnerQueueTest extends TestCase
         $this->assertNext($this->a, 'stats', $this->next(['statsVersion' => 3] + $runner));
     }
 
+    public function test_a_long_match_is_offered_for_stats_but_not_for_an_engine_run(): void
+    {
+        $runner = $this->statsRunner();
+        $this->listed($this->a, ['duration' => 5000]);
+        $this->analysed($this->a, 9);
+        $this->tracked($this->a, 6);
+        $this->listed($this->b, ['duration' => 5000]);
+        $short = ['maxDuration' => 600] + $runner;
+
+        $this->assertNext($this->b, 'analysis', $this->next($runner));
+        $this->assertNext($this->a, 'stats', $this->next($short));
+
+        $this->statted($this->a, 1);
+        $this->assertNext($this->a, 'newer_stats', $this->next($short));
+    }
+
+    public function test_a_crowded_match_is_offered_for_stats_but_not_for_an_engine_run(): void
+    {
+        $runner = $this->statsRunner();
+        $this->listed($this->a);
+        $this->seats($this->a, 2, 6, 0);
+        $this->analysed($this->a, 9);
+        $this->tracked($this->a, 6);
+        $this->listed($this->b);
+        $this->seats($this->b, 2, 6, 0);
+        $few = ['maxPlayers' => 4] + $runner;
+
+        $this->assertNext($this->b, 'analysis', $this->next($runner));
+        $this->assertNext($this->a, 'stats', $this->next($few));
+
+        $this->statted($this->a, 1);
+        $this->assertNext($this->a, 'newer_stats', $this->next($few));
+    }
+
+    public function test_game_and_engine_restrictions_still_apply_to_the_stats_needs(): void
+    {
+        $runner = $this->statsRunner();
+        $this->listed($this->a);
+        $this->analysed($this->a, 9);
+        $this->tracked($this->a, 6);
+
+        $this->assertNull($this->next(['gamesExcept' => ['SplinterFaction']] + $runner));
+        $this->assertNull($this->next(['enginesOnly' => ['2024.01.01']] + $runner));
+        $this->assertNext($this->a, 'stats', $this->next($runner));
+    }
+
     public function test_counts_include_the_stats_needs(): void
     {
         $this->statsRunner();

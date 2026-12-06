@@ -178,6 +178,8 @@ All of these are optional, and a field sent as `null` counts as left out. A requ
 
 Each list must hold at least one entry and at most 100. Each entry is text of 1 to 255 characters.
 
+`max_duration` and `max_players` apply only to the needs that run the engine. A `stats` or `newer_stats` claim is made from the kept log and the listed track in seconds, so the hub offers it whatever the match's length and seats. The `games` and `engines` lists apply to every need.
+
 ### Answers
 
 | Status | Body | What it means |
