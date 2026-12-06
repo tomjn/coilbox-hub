@@ -28,7 +28,7 @@ function served(): { fetcher: Fetcher; ranges: [number, number][] } {
 test("the header, teams and map are read from the real track", async () => {
   const track = await Track.open(served().fetcher, inflate);
 
-  expect(track.header).toMatchObject({ recorderVersion: 5, framesPerSecond: 30, firstFrame: 0, lastFrame: 15054, windowLength: 900, windowCount: 18, positionShift: 3, rotationBits: 13 });
+  expect(track.header).toMatchObject({ recorderVersion: 5, framesPerSecond: 30, firstFrame: 0, lastFrame: 15054, windowLength: 900, windowCount: 17, positionShift: 3, rotationBits: 13 });
   // Team 2 is Gaia, the log's `gaiaTeam`, on an ally team of its own.
   expect(track.info.teams.map((t) => [t.id, t.allyTeam])).toEqual([[0, 0], [1, 1], [2, 2]]);
   expect([track.info.mapWidth, track.info.mapHeight]).toEqual([7168, 7168]);
