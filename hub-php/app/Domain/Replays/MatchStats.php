@@ -7,9 +7,10 @@ use Illuminate\Support\Facades\DB;
 /**
  * A match stats file, as Coilbox's `docs/reference/match-stats-format.md`
  * describes it (#900). It is one gzip JSON object with tables written as
- * columns. This reader knows versions 1 to 3: the header, `unitTypes`,
- * `composition` and `value`, version 2's `kills` and `teamUnitTypes`, and
- * version 3's `mobile` column on `unitTypes`. An older file has none of the
+ * columns. This reader knows versions 1 to 4: the header, `unitTypes`,
+ * `composition` and `value`, version 2's `kills` and `teamUnitTypes`,
+ * version 3's `mobile` column on `unitTypes`, and version 4's `battles` with
+ * its `battleRules`. An older file has none of the
  * parts a later version added. A newer file is read the same way, and the parts
  * this reader does not know are left out, never refused. Pages read a kept
  * file only through here.
@@ -17,7 +18,7 @@ use Illuminate\Support\Facades\DB;
 final class MatchStats
 {
     /** The newest `statsVersion` this reader knows the parts of. */
-    public const VERSION = 3;
+    public const VERSION = 4;
 
     /**
      * The most JSON the hub reads out of one file. Reading 32 MB of number
@@ -51,6 +52,13 @@ final class MatchStats
     private const KILL_COLUMNS = ['frame', 'unit', 'type', 'team', 'killer', 'killerType', 'killerTeam', 'metal', 'energy'];
 
     private const TEAM_UNIT_TYPE_COLUMNS = ['team', 'type', 'built', 'lost', 'kills', 'killedMetal', 'killedEnergy', 'damageDealt', 'damageTaken'];
+
+    /** From version 4. `wreckMetal` may hold null, and `teams` and `types` are tables of their own. */
+    private const BATTLE_COLUMNS = ['start', 'end', 'minX', 'minZ', 'maxX', 'maxZ', 'wreckMetal'];
+
+    private const BATTLE_TEAM_COLUMNS = ['battle', 'team', 'lost', 'lostMetal', 'lostEnergy', 'damageDealt', 'damageTaken', 'present', 'presentMetal', 'presentEnergy'];
+
+    private const BATTLE_TYPE_COLUMNS = ['battle', 'team', 'type', 'lost', 'present'];
 
     /** Whole number tables: their columns, the columns that may hold null, and the columns that are rows of unitTypes. */
     private const WHOLE_NUMBER_TABLES = [
@@ -214,6 +222,39 @@ final class MatchStats
     }
 
     /**
+     * The fights of the match, from version 4. Null when the file has none.
+     * `teams` and `types` name a battle by its row, counting from 0.
+     *
+     * @return array{start: list<int>, end: list<int>, minX: list<int>, minZ: list<int>, maxX: list<int>, maxZ: list<int>, wreckMetal: list<?int>, teams: array<string, list<int>>, types: array{battle: list<int>, team: list<int>, type: list<int>, lost: list<int>, present: list<int>}}|null
+     */
+    public function battles(): ?array
+    {
+        $battles = $this->part('battles', self::BATTLE_COLUMNS);
+        if ($battles === null) {
+            return null;
+        }
+
+        return $battles + [
+            'teams' => array_intersect_key($this->file['battles']['teams'], array_flip(self::BATTLE_TEAM_COLUMNS)),
+            'types' => array_intersect_key($this->file['battles']['types'], array_flip(self::BATTLE_TYPE_COLUMNS)),
+        ];
+    }
+
+    /**
+     * The rules the battles were found with, such as `margin`, how far
+     * outside a battle's box a unit still counts as in it. Null when the file
+     * has no battles.
+     *
+     * @return array<string, int|float>|null
+     */
+    public function battleRules(): ?array
+    {
+        $rules = $this->file['battleRules'] ?? null;
+
+        return is_array($rules) && $this->battles() !== null ? array_filter($rules, fn ($v) => is_int($v) || is_float($v)) : null;
+    }
+
+    /**
      * The value part, or null when the file has none.
      *
      * @return array{step: int, classes: list<string>, teams: list<int>, alive: array{metal: list<list<list<int>>>, energy: list<list<list<int>>>}, production: array{metal: list<list<int>>, energy: list<list<int>>}}|null
@@ -333,6 +374,12 @@ final class MatchStats
                 }
             }
         }
+        if (array_key_exists('battles', $this->file)) {
+            $problem = self::battlesProblem($this->file['battles'], $types);
+            if ($problem !== null) {
+                return $problem;
+            }
+        }
         if (array_key_exists('value', $this->file)) {
             return self::valueProblem($this->file['value'], $this->firstFrame(), $this->lastFrame());
         }
@@ -355,6 +402,35 @@ final class MatchStats
             $rows ??= count($cells);
             if (count($cells) !== $rows) {
                 return "{$key}'s columns are not all the same length.";
+            }
+        }
+
+        return null;
+    }
+
+    /** What is wrong with the battles part, or null. Every cell is a whole number, but `wreckMetal` may be null. */
+    private static function battlesProblem(mixed $battles, ?int $types): ?string
+    {
+        $problem = self::table($battles, self::BATTLE_COLUMNS, 'battles')
+            ?? self::table($battles['teams'] ?? null, self::BATTLE_TEAM_COLUMNS, 'battles.teams')
+            ?? self::table($battles['types'] ?? null, self::BATTLE_TYPE_COLUMNS, 'battles.types');
+        if ($problem !== null) {
+            return $problem;
+        }
+        $count = count($battles['start']);
+        foreach (['battles' => [$battles, self::BATTLE_COLUMNS], 'battles.teams' => [$battles['teams'], self::BATTLE_TEAM_COLUMNS], 'battles.types' => [$battles['types'], self::BATTLE_TYPE_COLUMNS]] as $key => [$table, $columns]) {
+            foreach ($columns as $column) {
+                foreach ($table[$column] as $cell) {
+                    if (! is_int($cell) && ! ($column === 'wreckMetal' && $cell === null)) {
+                        return "{$key}.{$column} holds something other than a whole number".($column === 'wreckMetal' ? ' or null.' : '.');
+                    }
+                    if ($column === 'battle' && ($cell < 0 || $cell >= $count)) {
+                        return "{$key}.battle {$cell} is not a row of battles.";
+                    }
+                    if ($column === 'type' && ($cell < 0 || ($types !== null && $cell >= $types))) {
+                        return "{$key}.type {$cell} is not a row of unitTypes.";
+                    }
+                }
             }
         }
 

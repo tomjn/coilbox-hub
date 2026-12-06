@@ -390,6 +390,9 @@ class RunnerWorkTest extends ModerationTestCase
     /** @param array<string, mixed> $over */
     private function claimStats(array $over = [], string $user = self::ALICE): TestResponse
     {
+        // A runner on stats version 2 is one behind the hub's 3, so these tests keep working when the hub learns a newer version.
+        config(['hub.runners.stats_version' => 3]);
+
         return $this->claim(['recorder_version' => 6, 'stats_version' => 2, ...$over], $user);
     }
 
