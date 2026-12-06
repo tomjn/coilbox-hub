@@ -117,3 +117,21 @@ Below the grid, the Summary tab compares the sides at the same time (#910). Each
 | Metal produced a minute, energy produced a minute | From `replay_team.history`: the running total at the last sample at `f` or before, less the running total at the last sample a minute of match time before that, divided by the minutes between the two samples. 0 before the second sample |
 
 The bars need the stats file, because they take its time, its `minutes` box and its reveal frame from the grid. Production is left out when any team has no history. Value killed is left out for a version 1 file. The page holds the history's two production series in the block's `data-history`, so the bars can follow the unit map's clock without another request.
+
+## The Armies tab
+
+The Armies tab of a replay's page shows what each player owned at one time (#906). It is offered only when the replay keeps a stats file with a `statsVersion` the hub knows. `App\Domain\Replays\Armies` works it out on the server and `resources/js/replays/army-counts.ts` in the browser. It takes the `minutes` query parameter and follows the unit map's clock as the stats grid does, and it hides from the same reveal frame until the reader ticks "Show who won".
+
+There is one block for each player, grouped by side. The block's bar splits the player's value in metal into the stats grid's army, economy and other values, and the player's `value.production.metal` at the same sample as its own segment.
+
+Each unit type the player had at the chosen frame or before has a tile. Its counts at frame `f` are sums over the player's `composition` rows of that type at `f` or before:
+
+| Count | What it is |
+|---|---|
+| Alive | The sum of `built` |
+| Being built | The sum of `building` |
+| Lost | The number of `lost` rows. A unit given away is not lost, and it leaves the giver's counts and joins the receiver's on the frame of the `given` and `received` rows |
+
+Tiles are in this order: the start unit, then the `factory`, `economy` and `defence` classes, then every other class. Within each of those, tiles are by metal cost, cheapest first, then by name. The start unit is the type of the player's first `started` row, and any type the player started on the frame of one of its `replaced` rows. The file does not say which unit types move, so buildings in other classes, such as radar and construction turrets, are sorted in with the units that move.
+
+The page draws a tile for every unit type the player has at any time in the match, and hides those not yet had, so the clock only shows, hides and counts tiles and no build picture loads again.
