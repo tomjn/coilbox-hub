@@ -104,7 +104,9 @@ class ReplayAnalysisPageTest extends ModerationTestCase
             ->assertSee('The track could not be read from its mirror in this browser')
             ->assertSee('<a href="https://mirror.test/tracks/'.self::SF.'.cbtrack" download', false);
         // The heat mode is still what shows without JavaScript.
-        $this->assertSame(2, substr_count($page->getContent(), 'data-heat-view'));
+        // This replay has no heat layer, so only the side panel is heat only. Start boxes and starts show in both modes (#909).
+        $this->assertSame(1, substr_count($page->getContent(), 'data-heat-view'));
+        $page->assertSee('<div data-map-layers', false);
         $this->assertMatchesRegularExpression('#<script type="module" src="[^"]*units[^"]*\.js"#', $page->getContent());
 
         // With the mirror unhealthy the hub knows of no copy to read.
