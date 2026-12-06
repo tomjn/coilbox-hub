@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\DB;
 final class ReplayPage
 {
     /** The panel's tabs, by the `tab` query value Coilbox uses too. */
-    public const TABS = ['summary' => 'Summary', 'economy' => 'Economy', 'builds' => 'Build orders', 'armies' => 'Armies', 'events' => 'Events and chat'];
+    public const TABS = ['summary' => 'Summary', 'economy' => 'Economy', 'builds' => 'Build orders', 'armies' => 'Armies', 'battles' => 'Battles', 'events' => 'Events and chat'];
 
     /** What the event list can be narrowed to. */
     public const SHOW = ['all' => 'All', 'chat' => 'Chat', 'players' => 'Players'];

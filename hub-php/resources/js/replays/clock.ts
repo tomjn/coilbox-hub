@@ -23,3 +23,21 @@ export function clockTime(seconds: number): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return s >= 3600 ? `${Math.floor(s / 3600)}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}` : `${Math.floor(s / 60)}:${pad(s % 60)}`;
 }
+
+const SEEK = "replay-seek";
+
+/** Where a link asks the map to go: a frame, and a box of the map in elmos from its north west corner to zoom to, or none. */
+export interface Seek {
+  frame: number;
+  box: [minX: number, minZ: number, maxX: number, maxZ: number] | null;
+}
+
+/** Asks the unit map to show `seek`. The map plays from there and tells the clock as it does. */
+export function askSeek(seek: Seek): void {
+  document.dispatchEvent(new CustomEvent<Seek>(SEEK, { detail: seek }));
+}
+
+/** Calls `listen` with each place a link asks the map to go. */
+export function onSeek(listen: (seek: Seek) => void): void {
+  document.addEventListener(SEEK, (event) => listen((event as CustomEvent<Seek>).detail));
+}
