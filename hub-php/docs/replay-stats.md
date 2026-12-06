@@ -63,7 +63,7 @@ For each team on the kept analysis's `game_over` line, the number of `compositio
 
 Nothing else in the file can be checked without the track. A file that was edited but kept the counts right would pass.
 
-The hub reads the header keys, `unitTypes`, `composition` and `value`, which is what version 1 holds, `kills` and `teamUnitTypes`, which version 2 adds, and the `mobile` column on `unitTypes`, which version 3 adds. `mobile` is true for a unit type that moves and false for a building. When it is there, it must be a list of true or false as long as the table's other columns. A file before version 3 has no `mobile`, and the hub treats which types move as unknown. A file with a newer `statsVersion` is checked the same way. Keys and parts the hub does not know are kept and served, and never refused.
+The hub reads the header keys, `unitTypes`, `composition` and `value`, which is what version 1 holds, `kills` and `teamUnitTypes`, which version 2 adds, and the `mobile` column on `unitTypes`, which version 3 adds. `mobile` is true for a unit type that moves and false for a building. When it is there, it must be a list of true or false as long as the table's other columns. A file before version 3 has no `mobile`, and the hub treats which types move as unknown. Version 4 adds `battles` and `battleRules` (#914). The hub reads `battles` with its `teams` and `types` tables. Every cell must be a whole number, except `wreckMetal`, which may be null. Each table's columns must be the same length, each `battle` must be a row of `battles`, and each `type` a row of `unitTypes`. `battleRules` is read only for `margin` and `presenceFrames`. A file with a newer `statsVersion` is checked the same way. Keys and parts the hub does not know are kept and served, and never refused.
 
 ## What the hub keeps
 
@@ -85,7 +85,7 @@ In the hub, read a kept file through `App\Domain\Replays\MatchStats`.
 
 ## The stats grid
 
-The Summary tab of a replay's page has a grid of each team's figures at one time (#905). Coilbox's grid (tomjn/coilbox#5648) uses the same columns and rules, so the two agree. `App\Domain\Replays\MatchFigures` works them out on the server and `resources/js/replays/stats.ts` in the browser. A file with a `statsVersion` newer than `MatchStats::VERSION` still shows the grid, the side bars and the Armies tab, drawn from the parts the hub knows (#929). Coilbox's format page says each version adds parts or columns and changes none of the older ones. A new part or column reaches a page only when a hub pull request reads it. Raise `hub.runners.stats_version` by pull request when the hub learns a new version, so runners still make files for the newer version.
+The Summary tab of a replay's page has a grid of each team's figures at one time (#905). Coilbox's grid (tomjn/coilbox#5648) uses the same columns and rules, so the two agree. `App\Domain\Replays\MatchFigures` works them out on the server and `resources/js/replays/stats.ts` in the browser. A file with a `statsVersion` newer than `MatchStats::VERSION` still shows the grid, the side bars, the Armies tab and the Battles tab, drawn from the parts the hub knows (#929). Coilbox's format page says each version adds parts or columns and changes none of the older ones. A new part or column reaches a page only when a hub pull request reads it. Raise `hub.runners.stats_version` by pull request when the hub learns a new version, so runners still make files for the newer version.
 
 The figures at frame `f` are:
 
@@ -144,3 +144,13 @@ Tiles are in this order:
 Within each of those, tiles are by metal cost, cheapest first, then by name. The start unit is the type of the player's first `started` row, and any type the player started on the frame of one of its `replaced` rows. A file before version 3 does not say which unit types move, so every type of another class goes with the units that move, and buildings such as radar are sorted in among them. The browser keeps the order the server drew.
 
 The page draws a tile for every unit type the player has at any time in the match, and hides those not yet had, so the clock only shows, hides and counts tiles and no build picture loads again.
+
+## The Battles tab
+
+The Battles tab of a replay's page lists the fights Coilbox found in the match (#914), from the file's `battles` part. It is offered whenever the replay keeps a stats file. A file before version 4, or one that names `battles` in `missing`, shows a line saying the replay has not been analysed for battles yet. `App\Domain\Replays\Battles` works the list out.
+
+Each battle shows its time and how long it lasted, both counted from `firstFrame`. Its rows are the page's sides, each a sum over the teams of that side in the battle's `teams` table, so a side lists only the teams that were there. Teams on no side count together as "Unassigned". A row shows units lost, `lostMetal` as value lost, and `present` as units there. "Lost less" names the side with the least `lostMetal`. It is left out when only one side was there or two sides lost the same, and Unassigned is never in the running. For the last battle it hides until the reader ticks "Show who won". `wreckMetal` is shown only when it is not null.
+
+Opening a battle shows a tile for each unit type each side had or lost there, from the `types` table, with its build picture: how many were there and how many were lost. Tiles are by most there, then most lost, then by name.
+
+Each battle links to the tab with `minutes` at its start. With JavaScript, `resources/js/replays/battles.ts` asks the unit map to go to its first frame and zoom to its box, widened by `battleRules.margin` on every side. When the map plays, the same script draws a bar under the scrubber for each battle and outlines the box of each battle going on at the clock's frame. Battles that overlap in time take separate lanes of bars, by `resources/js/replays/battle-lanes.ts`. The box is in elmos, and the browser places it with the map size in the track's header.
