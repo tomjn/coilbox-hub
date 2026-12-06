@@ -830,6 +830,7 @@ final class ReplayPage
 
         return [
             'agreements' => ReplayAnalyses::agreements($gameId),
+            'partly_checked' => (bool) DB::table('replay_analysis')->where('game_id', $gameId)->value('partly_checked'),
             'living' => [
                 'period' => $living['period'], 'seconds' => $living['seconds'], 'finished' => $living['finished'], 'unpriced' => $living['unpriced'],
                 'teams' => array_map(fn ($t) => $named($t['team']) + ['samples' => $t['samples']], $living['teams']),

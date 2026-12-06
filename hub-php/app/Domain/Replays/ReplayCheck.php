@@ -49,6 +49,26 @@ final class ReplayCheck
         return array_values(array_unique($names));
     }
 
+    /**
+     * The frame of the first game over report in a replay a dedicated server
+     * recorded, or null for any other replay (#960). A server's trailer counts
+     * the teams and holds no statistics samples for any of them, and its
+     * header's length is the server's last frame. A player's game sends the
+     * report once it has simulated the game over, so the game over is no
+     * later. Coilbox tells them apart by the same rule, `recorded_outcome` in
+     * `analysis/divergence.rs`.
+     */
+    public static function serverGameOver(Replay $replay): ?int
+    {
+        $teams = $replay->endOfGame?->teams ?? [];
+        if ($teams === [] || array_filter($teams) !== []) {
+            return null;
+        }
+        $frames = array_map(fn (Event $e) => $e->frame, $replay->stream->eventsOf(Event::GAME_OVER));
+
+        return $frames === [] ? null : min($frames);
+    }
+
     /** The unit list the replay carries, read only from Beyond All Reason's. */
     public static function unitList(Replay $replay): ?UnitList
     {

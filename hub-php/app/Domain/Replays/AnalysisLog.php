@@ -8,7 +8,9 @@ namespace App\Domain\Replays;
  * `demo/analysis/divergence.rs`: the winners, the game's length, the teams,
  * each team's sample count and final totals, and the logger's unit lines
  * against the engine's unit counts. Coilbox also counts the engine's desync
- * warnings, which are in the engine's output and not the log.
+ * warnings, which are in the engine's output and not the log. A replay a
+ * dedicated server recorded is checked only on its winners and game over
+ * frame, as Coilbox checks it (#960).
  */
 final class AnalysisLog
 {
@@ -114,6 +116,15 @@ final class AnalysisLog
         if ($recorded !== $observed) {
             return ['outcome_mismatch', 'The run was won by ally teams ['.implode(', ', $observed).'], and the replay by ['.implode(', ', $recorded).'].'];
         }
+        // A server's replay holds no totals and no game over length, only the first game over report.
+        if (self::partlyChecked($replay)) {
+            $frame = $over['frame'] ?? null;
+            if (! is_int($frame) || $frame > (int) $replay->server_game_over) {
+                return ['outcome_mismatch', 'The run ended at frame '.json_encode($frame).", after the replay's first game over report at frame {$replay->server_game_over}."];
+            }
+
+            return null;
+        }
         $seconds = intdiv((int) ($over['frame'] ?? 0), self::FRAMES_PER_SECOND);
         if ($seconds !== (int) $replay->duration) {
             return ['outcome_mismatch', "The run lasted {$seconds} game seconds, and the replay {$replay->duration}."];
@@ -168,6 +179,17 @@ final class AnalysisLog
         }
 
         return null;
+    }
+
+    /**
+     * Whether a run of this replay is checked only on its winners and game
+     * over frame, because a dedicated server recorded it (#960).
+     *
+     * @param  object  $replay  a `replay` row
+     */
+    public static function partlyChecked(object $replay): bool
+    {
+        return ($replay->server_game_over ?? null) !== null;
     }
 
     /** @return array<string, mixed>|null */

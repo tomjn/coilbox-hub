@@ -13,20 +13,27 @@ use RuntimeException;
 /**
  * Reads listed replays' files again for what the replay page draws (#667):
  * replays checked before the page's facts were kept, and replays with no order
- * heat because the catalogue did not have their map then.
+ * heat because the catalogue did not have their map then. `--server` reads
+ * the replays that may be a server's, whose teams have no samples, for the
+ * first game over report the analysis check needs (#960).
  */
 class ReplaysPageFacts extends Command
 {
-    protected $signature = 'replays:page-facts {game_id? : One replay, else every one that needs it} {--dry-run : List the replays and write nothing}';
+    protected $signature = 'replays:page-facts {game_id? : One replay, else every one that needs it} {--server : Replays whose teams have no samples, which may be a server\'s} {--dry-run : List the replays and write nothing}';
 
     protected $description = 'Fill in the replay page facts of listed replays from their files';
 
     public function handle(ReplayReader $reader): int
     {
         $dry = (bool) $this->option('dry-run');
+        $server = (bool) $this->option('server');
         $query = DB::table('replay')->where('state', 'listed')->orderBy('game_id');
         if ($this->argument('game_id') !== null) {
             $query->where('game_id', (string) $this->argument('game_id'));
+        } elseif ($server) {
+            $query->whereNull('server_game_over')
+                ->whereExists(fn ($q) => $q->from('replay_team')->whereColumn('replay_team.game_id', 'replay.game_id'))
+                ->whereNotExists(fn ($q) => $q->from('replay_team')->whereColumn('replay_team.game_id', 'replay.game_id')->where('replay_team.samples', '>', 0));
         } else {
             $query->where(fn ($q) => $q->whereNull('page_facts_at')->orWhereNull('order_heat'));
         }
@@ -35,7 +42,7 @@ class ReplaysPageFacts extends Command
         foreach ($query->get() as $row) {
             $mapSize = ReplayPageFacts::mapSize((string) $row->map);
             // Read again only for something new: heat needs the map's size.
-            if ($row->page_facts_at !== null && $row->order_heat === null && $mapSize === null && $this->argument('game_id') === null) {
+            if ($row->page_facts_at !== null && $row->order_heat === null && $mapSize === null && $this->argument('game_id') === null && ! $server) {
                 continue;
             }
             if ($dry) {

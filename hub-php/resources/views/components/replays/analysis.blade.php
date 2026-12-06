@@ -33,7 +33,7 @@
 <section class="flex flex-col gap-4" aria-labelledby="replay-analysis">
     <div class="flex flex-col gap-1">
         <h2 id="replay-analysis" class="text-sm font-medium">Analysis</h2>
-        <p class="text-xs {{ $muted }}">From a playback of the match in Coilbox that reproduced the replay's own totals. {{ $agreed === 1 ? 'One person has sent an analysis that agreed.' : number_format($agreed).' people sent separate analyses that agreed.' }}</p>
+        <p class="text-xs {{ $muted }}">{{ $analysis['partly_checked'] ? 'From a playback of the match in Coilbox. A server recorded this replay without totals, so only the winners and when the game ended were checked.' : 'From a playback of the match in Coilbox that reproduced the replay\'s own totals.' }} {{ $agreed === 1 ? 'One person has sent an analysis that agreed.' : number_format($agreed).' people sent separate analyses that agreed.' }}</p>
     </div>
 
     <section class="flex flex-col gap-2" aria-labelledby="replay-living">
