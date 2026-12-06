@@ -12,7 +12,9 @@ use Illuminate\Support\Facades\DB;
  * start boxes, team colours, the statistics history and where orders were
  * aimed. It also keeps the first game over report of a server's replay, which
  * the analysis check reads (#960), and the match's length, which for a
- * server's replay ends at that report (#962). The check writes them, and
+ * server's replay ends at that report (#962). An autohost's replay with one
+ * sample per team keeps both too, and the sample count its sample's frame
+ * implies (#964). The check writes them, and
  * `replays:page-facts` writes them for replays checked before they were kept.
  */
 final class ReplayPageFacts
@@ -64,7 +66,7 @@ final class ReplayPageFacts
     /**
      * The `replay_team` columns for one team.
      *
-     * @return array{colour: ?string, history: ?string}
+     * @return array{colour: ?string, history: ?string, samples: int}
      */
     public static function team(Replay $replay, int $team): array
     {
@@ -82,6 +84,7 @@ final class ReplayPageFacts
         return [
             'colour' => $colour === null ? null : self::hex($colour),
             'history' => $history === null ? null : json_encode($history, JSON_PRESERVE_ZERO_FRACTION),
+            'samples' => ReplayCheck::samples($replay, $team),
         ];
     }
 

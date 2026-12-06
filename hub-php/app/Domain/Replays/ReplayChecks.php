@@ -201,7 +201,6 @@ final class ReplayChecks
                     'won' => in_array($team->allyTeam, $winners, true)] + $totals + [
                         'start_x' => $starts[$id]->x ?? null, 'start_z' => $starts[$id]->z ?? null,
                         'build_orders' => self::json($orders[$id] ?? []),
-                        'samples' => count($end->teams[$id] ?? []),
                         'leader_name' => self::text($script->players[$team->leader ?? -1]->name ?? ''),
                     ] + ReplayPageFacts::team($replay, $id);
             }

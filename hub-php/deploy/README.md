@@ -265,6 +265,15 @@ A replay whose teams have no samples but whose file holds no team at all is not 
 
 Since #962 a server's replay lasts until its first game over report, not the header's length. The same two steps fix replays listed before the #962 release, including ones the steps above already read. The dry run also lists each server replay whose length runs past its report. The second step sets the length and counts the replay again in its game and map totals. Run both steps again after the #962 release, even if you ran them for #960.
 
+### Autohost replays listed before #964
+
+Since #964 the hub checks analyses of Beyond All Reason replays an autohost recorded, which hold one statistics sample per team. Such a replay lasts until its first game over report, and the hub keeps that report's frame and the sample count a run should have. Replays listed before the #964 release need the same two steps, run again after that release, in `/srv/www/hub.coilbox.org/current`:
+
+1. `sudo -u www-data php artisan replays:page-facts --server --dry-run` also lists each listed replay whose teams have one sample each, and writes nothing.
+2. `sudo -u www-data php artisan replays:page-facts --server` reads each file again from its mirror. It keeps the report's frame and the sample counts, sets the length and counts the replay again in its game and map totals.
+
+These replays have no kept analysis, so runners are offered them again. A runner that already reported a failure on one is not offered it again until its logger or recorder version changes.
+
 ## Map figures from replays
 
 Each map page's team sizes and faction win rates come from `replay_map_share`. Replays counted before the release that added them (#800) hold neither, so the page says "No data" for both until they are counted again. After that release, run these once in `/srv/www/hub.coilbox.org/current`:

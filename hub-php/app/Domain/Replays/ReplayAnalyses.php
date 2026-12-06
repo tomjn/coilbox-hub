@@ -80,7 +80,7 @@ final class ReplayAnalyses
             return self::refuse($row, ...$difference);
         }
 
-        return self::keep($row, $log, AnalysisFacts::of($log, $replay, $teams), AnalysisLog::partlyChecked($replay));
+        return self::keep($row, $log, AnalysisFacts::of($log, $replay, $teams), AnalysisLog::partlyChecked($replay, $teams));
     }
 
     /** Refuses an analysis whose check failed on every try. */
