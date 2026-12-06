@@ -99,6 +99,20 @@ class ReplayMapDrawingsTest extends ModerationTestCase
         $this->get('/replays/'.self::BAR.'?tab=events&show=chat')->assertOk()->assertSee('ex0rc1st marked the map: Push here');
     }
 
+    /** The unit map's key replaced the paragraph beside the map (#952). Its drawing entry shows only for a replay with drawings. */
+    public function test_the_key_has_a_drawing_entry_only_for_a_replay_with_drawings(): void
+    {
+        $this->checked();
+
+        $html = $this->get('/replays/'.self::BAR)->assertOk()->assertSee('data-drawing-key', false)->getContent();
+        $this->assertStringNotContainsString('data-units-view', $html);
+        $this->assertStringNotContainsString('Grey squares are wrecks', $html);
+        $this->assertStringNotContainsString('Lines and points players drew on the map', $html);
+
+        DB::table('replay_drawing')->where('game_id', self::BAR)->delete();
+        $this->get('/replays/'.self::BAR)->assertOk()->assertSee('data-replay-units', false)->assertDontSee('data-drawing-key', false);
+    }
+
     public function test_a_moderator_hides_a_label_and_it_is_not_shown(): void
     {
         $this->checked();
