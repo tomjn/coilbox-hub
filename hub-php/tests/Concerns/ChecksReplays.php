@@ -61,6 +61,54 @@ trait ChecksReplays
         Http::fake(['https://mirror.test/replays/'.$gameId.'.sdfz' => $served instanceof PromiseInterface ? $served : Http::response($served ?? $bytes)]);
     }
 
+    /**
+     * The fixture's file with `NETMSG_MAPDRAW` packets added (#899), each just
+     * after the stream reaches its frame, and the header's stream size moved
+     * with them. Each drawing is `[frame, player, 'point', x, z, label]`,
+     * `[frame, player, 'line', x1, z1, x2, z2]` or `[frame, player, 'erase', x, z]`,
+     * in frame order.
+     *
+     * @param  list<list<int|string>>  $drawings
+     */
+    private static function withDrawings(string $fixture, array $drawings): string
+    {
+        $b = gzdecode(self::file($fixture));
+        $at = 352 + unpack('V', $b, 304)[1];
+        $end = $at + unpack('V', $b, 308)[1];
+        $frame = -1;
+        $out = substr($b, 0, $at);
+        $added = '';
+        $i = 0;
+        while (true) {
+            while ($i < count($drawings) && ($drawings[$i][0] <= $frame || $at >= $end)) {
+                [$f, $player, $type] = $drawings[$i];
+                $v = array_slice($drawings[$i++], 3);
+                $payload = match ($type) {
+                    'point' => chr(32).chr(14 + strlen($v[2])).chr($player).chr(0).pack('VV', $v[0], $v[1]).chr(0).$v[2]."\0",
+                    'line' => chr(32).chr(21).chr($player).chr(2).pack('VVVV', ...$v).chr(0),
+                    'erase' => chr(32).chr(12).chr($player).chr(1).pack('VV', ...$v),
+                };
+                $added .= pack('g', max(0, $f) / 30).pack('V', strlen($payload)).$payload;
+            }
+            if ($at >= $end) {
+                break;
+            }
+            $out .= $added;
+            $added = '';
+            $len = unpack('V', $b, $at + 4)[1];
+            $frame = match ($len > 0 ? ord($b[$at + 8]) : 0) {
+                1 => unpack('l', $b, $at + 9)[1],
+                2 => $frame + 1,
+                default => $frame,
+            };
+            $out .= substr($b, $at, 8 + $len);
+            $at += 8 + $len;
+        }
+        $out .= $added.substr($b, $end);
+
+        return gzencode(substr_replace($out, pack('V', unpack('V', $b, 308)[1] + strlen($out) - strlen($b)), 308, 4));
+    }
+
     private function check(string $gameId): void
     {
         (new CheckReplay($gameId))->handle();

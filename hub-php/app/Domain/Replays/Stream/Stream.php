@@ -25,6 +25,8 @@ final readonly class Stream
         public array $startPositionMessages,
         /** @var list<Event> */
         public array $events,
+        /** @var list<MapDrawing> */
+        public array $mapDrawings,
         /** @var list<LuaMessage> the Lua messages a decoder understood */
         public array $luaMessages,
         /** Every Lua message, decoded or not. */

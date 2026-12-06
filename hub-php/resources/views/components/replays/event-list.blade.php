@@ -1,11 +1,12 @@
 {{--
-    ReplayEventList: events and chat in match order, narrowed by links so it
-    works without JavaScript. Chat to one player was never kept.
+    ReplayEventList: events, chat and labelled map points in match order,
+    narrowed by links so it works without JavaScript. Chat to one player was
+    never kept. A label is text a player wrote, so it shows with chat.
 --}}
 @props(['timeline', 'show', 'base', 'moderator' => false, 'gameId' => null])
 @use('App\Domain\Replays\ReplayPage')
 @php
-    $rows = array_values(array_filter($timeline, fn ($r) => $show === 'all' || ($show === 'chat') === ($r['kind'] === 'Chat')));
+    $rows = array_values(array_filter($timeline, fn ($r) => $show === 'all' || ($show === 'chat') === in_array($r['kind'], ['Chat', 'Label'], true)));
 @endphp
 <section class="flex flex-col gap-3">
     <h2 class="text-sm font-medium">Events and chat</h2>
@@ -35,6 +36,13 @@
                                 <input type="hidden" name="game_id" value="{{ $gameId }}">
                                 <input type="hidden" name="seq" value="{{ $row['seq'] }}">
                                 <button type="submit" class="min-h-6 rounded px-2 text-xs text-neutral-400 underline-offset-4 hover:text-neutral-100 hover:underline active:text-neutral-100">Hide<span class="sr-only"> this message</span></button>
+                            </form>
+                        @elseif ($row['label'] !== null)
+                            <form method="post" action="/moderation/replays/label">
+                                @csrf
+                                <input type="hidden" name="game_id" value="{{ $gameId }}">
+                                <input type="hidden" name="seq" value="{{ $row['label'] }}">
+                                <button type="submit" class="min-h-6 rounded px-2 text-xs text-neutral-400 underline-offset-4 hover:text-neutral-100 hover:underline active:text-neutral-100">Hide<span class="sr-only"> this label</span></button>
                             </form>
                         @else
                             <span></span>

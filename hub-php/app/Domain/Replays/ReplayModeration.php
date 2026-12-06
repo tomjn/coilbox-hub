@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Reporting a shared replay, and what moderators do about it (#671): take the
- * replay down, or hide its chat and leave the rest up.
+ * replay down, or hide its chat and map labels and leave the rest up.
  */
 final class ReplayModeration
 {
@@ -68,7 +68,8 @@ final class ReplayModeration
      * tracks as removed and takes it out of the map and game totals. The row
      * stays in state `removed` with its senders, which blocks the game id and
      * the file's hash. Everything the check worked out from the file goes:
-     * players, teams, chat, analyses and what Coilbox sent about the match.
+     * players, teams, chat, map drawings, analyses and what Coilbox sent about
+     * the match.
      * False when there is no checked or listed replay with this id.
      */
     public static function remove(string $gameId, string $reason, string $moderatorId): bool
@@ -87,10 +88,11 @@ final class ReplayModeration
             DB::table('replay_analysis')->where('game_id', $gameId)->delete();
             DB::table('replay_analysis_submission')->where('game_id', $gameId)->delete();
             DB::table('replay_chat')->where('game_id', $gameId)->delete();
+            DB::table('replay_drawing')->where('game_id', $gameId)->delete();
             DB::table('replay_player')->where('game_id', $gameId)->delete();
             DB::table('replay_team')->where('game_id', $gameId)->delete();
             DB::table('replay')->where('game_id', $gameId)->update([
-                'summary' => '{}', 'events' => null, 'extra' => null, 'removed_by' => $moderatorId,
+                'summary' => '{}', 'events' => null, 'extra' => null, 'drawings_at' => null, 'removed_by' => $moderatorId,
             ]);
 
             return true;
@@ -128,5 +130,17 @@ final class ReplayModeration
         }
 
         return $query->update(['hidden_at' => Values::now(), 'hidden_by' => $moderatorId]);
+    }
+
+    /**
+     * Hides the label of one point a player put on the map. A label is text a
+     * player wrote, so it is hidden as chat is. The point stays on the map.
+     * Answers whether a label was newly hidden.
+     */
+    public static function hideLabel(string $gameId, int $seq, string $moderatorId): bool
+    {
+        return DB::table('replay_drawing')->where('game_id', $gameId)->where('seq', $seq)
+            ->where('kind', 'point')->where('label', '<>', '')->whereNull('hidden_at')
+            ->update(['hidden_at' => Values::now(), 'hidden_by' => $moderatorId]) > 0;
     }
 }

@@ -37,6 +37,8 @@ final class StreamReader
 
     private const GAMEOVER = 30;
 
+    private const MAPDRAW = 32;
+
     private const SYSTEMMSG = 35;
 
     private const STARTPOS = 36;
@@ -83,7 +85,7 @@ final class StreamReader
     {
         $this->b = $bytes;
         $this->frame = Stream::PREGAME;
-        $orderAt = $orderFrame = $selections = $chat = $system = $starts = $events = $lua = [];
+        $orderAt = $orderFrame = $selections = $chat = $system = $starts = $events = $lua = $drawings = [];
         $packets = $luaCount = 0;
 
         $at = $start;
@@ -151,6 +153,9 @@ final class StreamReader
                     };
                     $chat[] = new ChatMessage($this->frame, ord($bytes[$p + 2]), $audience, $audience === ChatMessage::PLAYER ? $dest : null, $this->cstr($p + 4, $p + $len));
                     break;
+                case self::MAPDRAW:
+                    $drawings[] = $this->mapDraw($p, $len);
+                    break;
                 case self::SYSTEMMSG:
                     $this->sized16($p, $len, 5);
                     $system[] = new SystemMessage($this->frame, ord($bytes[$p + 3]), $this->cstr($p + 4, $p + $len));
@@ -205,6 +210,7 @@ final class StreamReader
             systemMessages: $system,
             startPositionMessages: $starts,
             events: $events,
+            mapDrawings: $drawings,
             luaMessages: $lua,
             luaMessageCount: $luaCount,
         );
@@ -325,6 +331,38 @@ final class StreamReader
         $this->done($r, $end);
 
         return new Order($this->frame, $h['player'], Order::LUA, null, null, $units, $h['pairwise'] !== 0, $commands, $p);
+    }
+
+    /**
+     * `NETMSG_MAPDRAW`: `u8 size, u8 player, u8 type`, then by type. A point
+     * is `u32 x, u32 z, u8 fromLua` and its label, an erase `u32 x, u32 z`,
+     * and a line `u32 x1, u32 z1, u32 x2, u32 z2, u8 fromLua`. The engine's
+     * `CBaseNetProtocol::SendMapDraw*` writes them.
+     */
+    private function mapDraw(int $p, int $len): MapDrawing
+    {
+        $this->sized8($p, $len, 4);
+        $player = ord($this->b[$p + 2]);
+        switch (ord($this->b[$p + 3])) {
+            case 0:
+                if ($len < 14) {
+                    $this->bad($p);
+                }
+                ['x' => $x, 'z' => $z] = unpack('Vx/Vz', $this->b, $p + 4);
+
+                return new MapDrawing($this->frame, $player, MapDrawing::POINT, $x, $z, label: $this->cstr($p + 13, $p + $len), at: $p);
+            case 1:
+                $this->fixed($p, $len, 12);
+                ['x' => $x, 'z' => $z] = unpack('Vx/Vz', $this->b, $p + 4);
+
+                return new MapDrawing($this->frame, $player, MapDrawing::ERASE, $x, $z, at: $p);
+            case 2:
+                $this->fixed($p, $len, 21);
+                $l = unpack('Vx1/Vz1/Vx2/Vz2', $this->b, $p + 4);
+
+                return new MapDrawing($this->frame, $player, MapDrawing::LINE, $l['x1'], $l['z1'], $l['x2'], $l['z2'], at: $p);
+        }
+        $this->bad($p);
     }
 
     /** @param array{player: int, action: int, p1: int, p2: int} $t */

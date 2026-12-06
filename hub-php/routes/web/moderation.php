@@ -27,6 +27,7 @@ Route::post('/moderation/reports/reopen', [ReportsController::class, 'reopen']);
 Route::post('/moderation/items/restore', [ReportsController::class, 'restore']);
 Route::post('/moderation/replays/remove', [ReplaysController::class, 'remove']);
 Route::post('/moderation/replays/chat', [ReplaysController::class, 'hideChat']);
+Route::post('/moderation/replays/label', [ReplaysController::class, 'hideLabel']);
 
 Route::get('/moderation/assets', [PicturesController::class, 'index']);
 Route::post('/moderation/assets/approve', [PicturesController::class, 'approve']);

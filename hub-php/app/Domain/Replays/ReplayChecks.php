@@ -239,6 +239,7 @@ final class ReplayChecks
             foreach (array_chunk($chat, 500) as $chunk) {
                 DB::table('replay_chat')->insert($chunk);
             }
+            MapDrawings::write($gameId, $replay, $mapSize);
 
             return ReplayListing::publish($gameId);
         });
