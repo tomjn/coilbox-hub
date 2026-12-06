@@ -22,8 +22,8 @@ use Illuminate\Support\Facades\DB;
  *
  * Filters are an array with `game`, `map`, `player`, `min_players`,
  * `max_players`, `min_length` and `max_length` (minutes), `from` and `to`
- * (days in UTC, both included), `analysis`, `track` and `bots` (`yes` or
- * `no`), `format` (one of FORMATS) and `page`. `server` is a lobby server's
+ * (days in UTC, both included), `analysis`, `track`, `stats` and `bots` (`yes`
+ * or `no`), `format` (one of FORMATS) and `page`. `server` is a lobby server's
  * slug (#799). With `account`, a number on that server, it names one player
  * (#798). `faction` is what a player played, as `replay_player.faction` holds
  * it, and `version` is a game version, so a replay matches when any player
@@ -33,7 +33,7 @@ final class ReplayList
 {
     public const PAGE_SIZE = GalleryQuery::PAGE_SIZE;
 
-    /** What the `analysis`, `track` and `bots` filters may say. */
+    /** What the `analysis`, `track`, `stats` and `bots` filters may say. */
     public const HAS = ['yes', 'no'];
 
     /**
@@ -50,7 +50,7 @@ final class ReplayList
 
     private const COUNTS = ['min_players', 'max_players', 'min_length', 'max_length'];
 
-    private const KEYS = ['game', 'map', 'player', 'server', 'account', 'faction', 'version', 'min_players', 'max_players', 'min_length', 'max_length', 'from', 'to', 'analysis', 'track', 'format', 'bots', 'page'];
+    private const KEYS = ['game', 'map', 'player', 'server', 'account', 'faction', 'version', 'min_players', 'max_players', 'min_length', 'max_length', 'from', 'to', 'analysis', 'track', 'stats', 'format', 'bots', 'page'];
 
     /**
      * Reads filters out of the query string. A value this cannot make sense of
@@ -82,7 +82,7 @@ final class ReplayList
             $day = $value === null ? false : DateTimeImmutable::createFromFormat('!Y-m-d', $value);
             $filters[$key] = $day !== false && $day->format('Y-m-d') === $value ? $value : null;
         }
-        foreach (['analysis', 'track', 'bots'] as $key) {
+        foreach (['analysis', 'track', 'stats', 'bots'] as $key) {
             $value = $one($key);
             $filters[$key] = in_array($value, self::HAS, true) ? $value : null;
         }
@@ -194,8 +194,9 @@ final class ReplayList
         $logos = RecordedFactions::logos(collect($rows)->flatMap(fn ($row) => collect($seats[$row->game_id] ?? [])->pluck('faction')->filter()->map(fn ($f) => [(string) $row->game, (string) $f]))->unique()->values()->all());
         $analysed = DB::table('replay_analysis')->whereIn('game_id', $ids)->pluck('game_id')->flip();
         $tracked = DB::table('replay_track')->where('state', 'listed')->whereIn('game_id', $ids)->pluck('game_id')->flip();
+        $statted = DB::table('replay_stats')->whereIn('game_id', $ids)->pluck('game_id')->flip();
 
-        return array_map(function (object $row) use ($seats, $links, $units, $logos, $analysed, $tracked) {
+        return array_map(function (object $row) use ($seats, $links, $units, $logos, $analysed, $tracked, $statted) {
             $winners = json_decode((string) $row->winners, true) ?: [];
             $sides = [];
             foreach ($seats[$row->game_id] ?? [] as $seat) {
@@ -226,6 +227,7 @@ final class ReplayList
                 'decided' => $winners !== [],
                 'analysis' => isset($analysed[$row->game_id]),
                 'track' => isset($tracked[$row->game_id]),
+                'stats' => isset($statted[$row->game_id]),
                 'sides' => array_values($sides),
             ];
         }, $rows);
@@ -536,6 +538,14 @@ final class ReplayList
                 fn (Builder $q) => $q->from('replay_track as t')->whereColumn('t.game_id', 'r.game_id')->where('t.state', 'listed'),
                 'and',
                 $filters['track'] === 'no',
+            );
+        }
+        // A stats file still waiting for its check is not kept, so it does not count.
+        if ($filters['stats'] !== null) {
+            $query->whereExists(
+                fn (Builder $q) => $q->from('replay_stats as st')->whereColumn('st.game_id', 'r.game_id'),
+                'and',
+                $filters['stats'] === 'no',
             );
         }
 

@@ -13,7 +13,7 @@
     $chevron = '<svg aria-hidden="true" viewBox="0 0 16 16" class="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-neutral-400"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"></path></svg>';
     $length = ReplayList::lengthChoice($filters);
     // A length a quick link set is shown by that link, so it does not open "More filters".
-    $hidden = ['min_players', 'max_players', ...($length === null ? ['min_length', 'max_length'] : []), 'from', 'to', 'analysis', 'track'];
+    $hidden = ['min_players', 'max_players', ...($length === null ? ['min_length', 'max_length'] : []), 'from', 'to', 'analysis', 'track', 'stats'];
     $more = array_filter(array_intersect_key($filters, array_flip($hidden)), fn ($value) => $value !== null) !== [];
     $chip = 'inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors';
     $chipOff = 'border-neutral-800 text-neutral-300 hover:border-neutral-600 hover:text-neutral-100 active:border-neutral-500 active:text-neutral-100';
@@ -114,7 +114,7 @@
                     <input id="replays-{{ $name }}" type="date" class="{{ $control }} [color-scheme:dark]" name="{{ $name }}" value="{{ $filters[$name] ?? '' }}">
                 </div>
             @endforeach
-            @foreach (['analysis' => ['Analysis', 'an analysis'], 'track' => ['Track', 'a track']] as $name => [$title, $thing])
+            @foreach (['analysis' => ['Analysis', 'an analysis'], 'track' => ['Track', 'a track'], 'stats' => ['Match stats', 'match stats']] as $name => [$title, $thing])
                 <div class="flex min-w-0 flex-col gap-1.5">
                     <label for="replays-{{ $name }}" class="{{ $label }}">{{ $title }}</label>
                     <div class="relative">
