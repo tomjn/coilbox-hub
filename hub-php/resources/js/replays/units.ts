@@ -9,6 +9,7 @@
  * The hub has no unit icons, so it draws footprints. Over everything it
  * draws what players drew on the map (#899), with `drawings.ts`.
  */
+import { clockTime, tellClock } from "./clock";
 import { type Drawing, paintDrawings } from "./drawings";
 import { browserInflate, buildAt, forEachAliveProjectile, forEachAliveUnit, forEachExplosion, httpFetcher, projectileAt, type ShotPlace, teamAt, Track, type TrackFeatures, type TrackWindow, transformAt, type UnitPlace, windowOfFrame } from "./track";
 import { panBy, type View, WHOLE, zoomAbout } from "./view";
@@ -81,13 +82,6 @@ function styleOfColour(css: string): TeamStyle {
 /** `buildAlpha`: never as solid as a finished unit, so the two are told apart. */
 function buildAlpha(build: number): number {
   return build >= 1 ? 1 : FAINTEST + (0.85 - FAINTEST) * Math.max(build, 0);
-}
-
-/** m:ss, or h:mm:ss from an hour, as the rest of the page writes times. */
-export function clockTime(seconds: number): string {
-  const s = Math.max(0, Math.floor(seconds));
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return s >= 3600 ? `${Math.floor(s / 3600)}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}` : `${Math.floor(s / 60)}:${pad(s % 60)}`;
 }
 
 const place: UnitPlace = { x: 0, z: 0, fx: 0, fz: 0 };
@@ -359,6 +353,7 @@ function mount(root: HTMLElement): void {
     const w = track.peek(k);
     if (k + 1 < header.windowCount && frame > header.firstFrame + (k + 0.5) * header.windowLength) void track.window(k + 1);
     time.textContent = `${clockTime((frame - header.firstFrame) / header.framesPerSecond)} / ${clockTime((header.lastFrame - header.firstFrame) / header.framesPerSecond)}`;
+    tellClock(frame);
     if (!w) {
       void track.window(k).then(draw, () => say("A part of the track could not be read."));
       return;

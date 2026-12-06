@@ -82,3 +82,27 @@ The file is kept in MariaDB as sent, still in gzip. It is deleted when a moderat
 `GET /api/v1/replays/{game_id}/stats/{sha256}` answers the kept file as JSON, where `sha256` is the SHA-256 of the gzip bytes, in lower case hex. A client that sends `Accept-Encoding: gzip` gets the stored bytes with `Content-Encoding: gzip`. The answer is cached for a year, because the file under one hash never changes. A hash that is not the kept file's answers `404` with `reason: "not_found"`, so a page reads the kept hash when it is drawn.
 
 In the hub, read a kept file through `App\Domain\Replays\MatchStats`.
+
+## The stats grid
+
+The Summary tab of a replay's page has a grid of each team's figures at one time (#905). Coilbox's grid (tomjn/coilbox#5648) uses the same columns and rules, so the two agree. `App\Domain\Replays\MatchFigures` works them out on the server and `resources/js/replays/stats.ts` in the browser. A file with a `statsVersion` newer than `MatchStats::VERSION` counts as no file, and the page shows no grid.
+
+The figures at frame `f` are:
+
+| Column | What it is |
+|---|---|
+| Total value | The sum of `value.alive.metal` over every class, at the sample `floor((f - firstFrame) / step)` |
+| Army value | The same over `offence` and `defence`: units built to fight, both moving and fixed |
+| Economy value | The same over `economy` |
+| Other value | The same over `factory`, `builder`, `intelligence`, `transport` and `unclassified`, and any class added later |
+| Units | The sum of `built` over the team's `composition` rows at `f` or before. Units still being built are not counted |
+| Units lost, value lost | The team's rows in `kills` at `f` or before, and the sum of their `metal`. Cancelled builds and self destructs count |
+| Units killed, value killed | The rows in `kills` at `f` or before whose `killerTeam` is the team and whose `team` is another, and the sum of their `metal` |
+
+Values are in metal, because the file keeps metal and energy apart and no rate between them is agreed. A version 1 file has no `kills`, so its losses and kills are shown as unknown.
+
+The `minutes` query parameter chooses the time, counted from `firstFrame` as the unit map's clock counts. Without it the grid is at `lastFrame`. When the unit map plays, the grid follows its clock.
+
+Each column is shaded against the other teams: the best team's cell has the strongest green, the worst none. For units lost and value lost, fewer is better.
+
+The grid gives away who won once a side has no units left. Its reveal frame is the first frame at which every team on one side has no units, finished or being built, after having had some, or `lastFrame` when that never happens. At the reveal frame or later the grid stays hidden until the reader ticks "Show who won".

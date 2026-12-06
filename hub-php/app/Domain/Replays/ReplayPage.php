@@ -374,14 +374,14 @@ final class ReplayPage
      * lists them. A team that ordered nothing is here too, since an analysis
      * can still say what it finished.
      *
-     * @return list<array{team: int, name: string, colour: ?string, orders: list<array{frame: int, unit_def_id: int}>}>
+     * @return list<array{team: int, side: ?int, name: string, colour: ?string, orders: list<array{frame: int, unit_def_id: int}>}>
      */
     private static function builds($teams, callable $teamName): array
     {
         $out = [];
         foreach ($teams->sortBy([['ally_team', 'asc'], ['team', 'asc']]) as $team) {
             $orders = json_decode((string) $team->build_orders, true) ?: [];
-            $out[] = ['team' => (int) $team->team, 'name' => $teamName((int) $team->team), 'colour' => $team->colour, 'orders' => $orders];
+            $out[] = ['team' => (int) $team->team, 'side' => $team->ally_team === null ? null : (int) $team->ally_team, 'name' => $teamName((int) $team->team), 'colour' => $team->colour, 'orders' => $orders];
         }
 
         return $out;
