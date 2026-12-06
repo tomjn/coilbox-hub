@@ -160,7 +160,11 @@ export interface TrackWindow {
   rotationBits: number;
   unitCount: number;
   unitSerial: Uint32Array;
+  /** The engine's unit id, which the engine gives to a later unit once this one dies. */
+  unitId: Uint16Array;
   unitDef: Uint16Array;
+  /** Bit 0: the unit existed before this window. Bit 1: it exists after it. */
+  unitFlags: Uint8Array;
   /** The team at the unit's first frame in the window. */
   unitTeam: Uint8Array;
   unitFirst: Uint32Array;
@@ -179,6 +183,8 @@ export interface TrackWindow {
   rotationDropped: Uint8Array;
   statusFrame: Uint32Array;
   statusBuild: Uint16Array;
+  /** Health as a part of the unit's most, `FRACTION_FULL` for full. */
+  statusHealth: Uint16Array;
   teamKeyFrame: Uint32Array;
   teamKeyTeam: Uint8Array;
   /** `unitCount + 1` entries. A unit's target tracks are from its start to the next unit's. */
@@ -505,7 +511,9 @@ export function readWindow(chunk: ArrayBuffer, h: TrackHeader, k: number): Track
     rotationBits: h.rotationBits,
     unitCount: n,
     unitSerial: serial,
+    unitId: (c.get(1) as Uint16Array | undefined) ?? new Uint16Array(n),
     unitDef: (c.get(3) as Uint16Array | undefined) ?? new Uint16Array(n),
+    unitFlags: (c.get(5) as Uint8Array | undefined) ?? new Uint8Array(n),
     unitTeam: (c.get(4) as Uint8Array | undefined) ?? new Uint8Array(n),
     unitFirst,
     unitLast,
@@ -522,6 +530,7 @@ export function readWindow(chunk: ArrayBuffer, h: TrackHeader, k: number): Track
     rotationDropped: (c.get(23) as Uint8Array | undefined) ?? new Uint8Array(keys).fill(3),
     statusFrame: times(32, unitStatusStart),
     statusBuild: wrapping(34, unitStatusStart, new Uint16Array(unitStatusStart[n])),
+    statusHealth: wrapping(33, unitStatusStart, new Uint16Array(unitStatusStart[n])),
     teamKeyFrame: times(14, unitTeamKeyStart),
     teamKeyTeam: (c.get(15) as Uint8Array | undefined) ?? new Uint8Array(unitTeamKeyStart[n]),
     unitTargetStart,
@@ -625,6 +634,19 @@ export function buildAt(w: TrackWindow, unit: number, frame: number): number {
   const { a, b, s } = span;
   const at = b < 0 ? w.statusBuild[a] : w.statusBuild[a] + (w.statusBuild[b] - w.statusBuild[a]) * s;
   return at / FRACTION_FULL;
+}
+
+/** Health at `frame` as a part of the unit's most, 0 to 1, in a straight line between keys. Null when the unit has no status keys. */
+export function healthAt(w: TrackWindow, unit: number, frame: number): number | null {
+  if (!locate(w.statusFrame, w.unitStatusStart[unit], w.unitStatusStart[unit + 1], frame)) return null;
+  const { a, b, s } = span;
+  const at = b < 0 ? w.statusHealth[a] : w.statusHealth[a] + (w.statusHealth[b] - w.statusHealth[a]) * s;
+  return at / FRACTION_FULL;
+}
+
+/** The unit's entry in a window by its serial number, or -1 when it is not in the window. */
+export function entryOf(rows: UnitRows, serial: number): number {
+  return rows.unitSerial.indexOf(serial);
 }
 
 /** The unit's team at `frame`: its last team key at or before it, else its team at the window's start. */
@@ -798,6 +820,9 @@ function scanEnds(w: TrackWindow, frame: number, within: number, until: number, 
   }
 }
 
+/** A window's unit entries alone, enough to follow one unit's life across windows. */
+export type UnitRows = Pick<TrackWindow, "unitSerial" | "unitId" | "unitFlags" | "unitFirst" | "unitLast">;
+
 /** Windows kept decoded: the one shown and the ones either side of it. */
 const KEPT_WINDOWS = 3;
 
@@ -809,6 +834,8 @@ const KEPT_WINDOWS = 3;
 export class Track {
   private readonly windows = new Map<number, TrackWindow>();
   private readonly loading = new Map<number, Promise<TrackWindow>>();
+  /** Unit entries of windows read only for them, kept for the page's life since they are small. */
+  private readonly rows = new Map<number, Promise<UnitRows>>();
 
   private constructor(
     readonly header: TrackHeader,
@@ -851,11 +878,60 @@ export class Track {
     return pending;
   }
 
-  private async load(k: number): Promise<TrackWindow> {
+  /** Window `k`'s unit entries, from the decoded window when it is kept, else read on their own without taking a kept window's place. */
+  unitRows(k: number): Promise<UnitRows> {
+    const kept = this.windows.get(k);
+    if (kept) return Promise.resolve(kept);
+    let rows = this.rows.get(k);
+    if (!rows) {
+      rows = this.chunk(k).then((chunk) => {
+        const c = readColumns(chunk);
+        const n = c.get(2)?.length ?? 0;
+        const [startFrame] = windowFrames(this.header, k);
+        const offsets = (id: number) => Uint32Array.from(c.get(id) ?? new Uint16Array(n), (offset) => startFrame + offset);
+        return {
+          unitSerial: (c.get(2) as Uint32Array | undefined) ?? new Uint32Array(0),
+          unitId: (c.get(1) as Uint16Array | undefined) ?? new Uint16Array(n),
+          unitFlags: (c.get(5) as Uint8Array | undefined) ?? new Uint8Array(n),
+          unitFirst: offsets(6),
+          unitLast: offsets(7),
+        };
+      });
+      rows.catch(() => this.rows.delete(k));
+      this.rows.set(k, rows);
+    }
+    return rows;
+  }
+
+  /** The first frame of the unit with `serial`, which is in window `k`, going back through the windows before while it was there. */
+  async firstFrameOf(serial: number, k: number): Promise<number> {
+    for (;;) {
+      const rows = await this.unitRows(k);
+      const i = entryOf(rows, serial);
+      if (i < 0) throw new TrackError(`Unit ${serial} is not in window ${k}.`);
+      if (k === 0 || (rows.unitFlags[i] & 1) === 0) return rows.unitFirst[i];
+      k--;
+    }
+  }
+
+  /** The last frame of the unit with `serial` in window `k` or the nearest window before it that holds it. Null when none does. */
+  async lastFrameBefore(serial: number, k: number): Promise<number | null> {
+    for (; k >= 0; k--) {
+      const rows = await this.unitRows(k);
+      const i = entryOf(rows, serial);
+      if (i >= 0) return rows.unitLast[i];
+    }
+    return null;
+  }
+
+  private async chunk(k: number): Promise<ArrayBuffer> {
     const offset = this.index[k * 2];
     const length = this.index[k * 2 + 1];
-    const chunk = await this.inflate(new Uint8Array(await this.fetcher(offset, offset + length - 1)));
-    const w = readWindow(chunk, this.header, k);
+    return this.inflate(new Uint8Array(await this.fetcher(offset, offset + length - 1)));
+  }
+
+  private async load(k: number): Promise<TrackWindow> {
+    const w = readWindow(await this.chunk(k), this.header, k);
     this.windows.set(k, w);
     // Forget the window furthest from this one.
     while (this.windows.size > KEPT_WINDOWS) {
