@@ -229,6 +229,7 @@ A `201` body is:
 | `track.url` | Where to download the track. Check the file against `track.sha256` and `track.size`. Never `null`. |
 | `log` | Only for `stats` and `newer_stats`. |
 | `log.url` | The hub's address for the replay's kept log, as in [Fetching the kept log](#fetching-the-kept-log). |
+| `log.logger_version` | The version of Coilbox's logger that wrote the kept log. Write it into the stats file as `loggerVersion`. It can be older than the runner's own `logger_version`, and the log's text does not hold it. |
 
 A `stats` or `newer_stats` claim also has:
 
@@ -242,7 +243,8 @@ A `stats` or `newer_stats` claim also has:
       "size": 2310455
     },
     "log": {
-      "url": "https://hub.coilbox.org/api/v1/runner/claims/0b6f6c2e-6d0a-4c43-9d55-2f9a7c1e8b10/log"
+      "url": "https://hub.coilbox.org/api/v1/runner/claims/0b6f6c2e-6d0a-4c43-9d55-2f9a7c1e8b10/log",
+      "logger_version": 8
     }
   }
 }

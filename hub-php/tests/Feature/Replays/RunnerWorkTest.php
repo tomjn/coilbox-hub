@@ -409,7 +409,9 @@ class RunnerWorkTest extends ModerationTestCase
         $id = (string) $response->json('claim.id');
         $response->assertJsonPath('claim.track', [
             'url' => 'https://mirror.test/tracks/'.$this->a.'.cbtrack', 'sha256' => hash('sha256', 'track '.$this->a), 'size' => 4321,
-        ])->assertJsonPath('claim.log', ['url' => rtrim((string) config('app.url'), '/').'/api/v1/runner/claims/'.$id.'/log']);
+        ])->assertJsonPath('claim.log', [
+            'url' => rtrim((string) config('app.url'), '/').'/api/v1/runner/claims/'.$id.'/log', 'logger_version' => 9,
+        ]);
         $this->assertSame(
             [2, hash('sha256', 'track '.$this->a)],
             [(int) DB::table('replay_work_claim')->value('stats_version'), DB::table('replay_work_claim')->value('track_sha256')],
@@ -418,6 +420,17 @@ class RunnerWorkTest extends ModerationTestCase
         $log = $this->log($id)->assertStatus(200)->assertHeader('Cache-Control', 'no-store, private');
         $this->assertSame("{\"t\":\"start\"}\n{\"t\":\"end\"}\n", $log->getContent());
         $this->assertStringStartsWith('application/x-ndjson', (string) $log->headers->get('Content-Type'));
+    }
+
+    public function test_a_stats_claim_gives_the_logger_version_of_the_kept_log_not_the_runners(): void
+    {
+        // The hub is on 10 and the runner on 9, so the runner is not offered a newer analysis of the kept log from 8.
+        config(['hub.runners.logger_version' => 10]);
+        $this->readyForStats($this->a);
+        DB::table('replay_analysis')->where('game_id', $this->a)->update(['logger_version' => 8]);
+
+        $this->claimStats()->assertStatus(201)->assertJsonPath('claim.need', 'stats')
+            ->assertJsonPath('claim.log.logger_version', 8);
     }
 
     public function test_a_claim_for_another_need_has_no_track_or_log(): void
