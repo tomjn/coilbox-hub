@@ -102,19 +102,35 @@ class RunnerWorkTest extends ModerationTestCase
         $this->call('POST', '/api/v1/runner/claims', [], [], [], ['CONTENT_TYPE' => 'application/json'], '{}')->assertStatus(401);
     }
 
-    public function test_a_runner_two_versions_behind_is_told_to_update(): void
+    public function test_a_runner_below_a_minimum_version_is_told_to_update_to_the_minimums(): void
     {
         $this->listed($this->a);
 
-        foreach ([['logger_version' => 7], ['recorder_version' => 3]] as $over) {
+        foreach ([['logger_version' => 8], ['recorder_version' => 4]] as $over) {
             $this->claim($over)->assertStatus(409)->assertExactJson([
                 'error' => 'This runner is out of date. Update it to take work.', 'reason' => 'outdated',
                 'logger_version' => 9, 'recorder_version' => 5,
             ]);
         }
-        $this->claim(['logger_version' => 8, 'recorder_version' => 4])->assertStatus(201);
-        DB::table('replay_work_claim')->delete();
-        $this->assertContains($this->claim(['logger_version' => 11])->getStatusCode(), [201, 204]);
+        $this->claim(['logger_version' => 11, 'recorder_version' => 9])->assertStatus(201);
+    }
+
+    public function test_the_released_runner_claims_renews_finishes_and_fails_work_below_the_wanted_versions(): void
+    {
+        // runner-v0.1.0 is on logger 9 and recorder 5 and sends no stats version. The hub wants 10 and 8.
+        $this->assertSame([10, 8, 9, 5], [
+            config('hub.runners.logger_version'), config('hub.runners.recorder_version'),
+            config('hub.runners.min_logger_version'), config('hub.runners.min_recorder_version'),
+        ]);
+        $this->listed($this->a);
+        $this->listed($this->b);
+
+        $first = $this->claim()->assertStatus(201)->assertJsonPath('claim.need', 'analysis');
+        $this->act('renew', $this->claimId($first))->assertStatus(200);
+        $this->act('done', $this->claimId($first))->assertStatus(204);
+
+        $second = $this->claim()->assertStatus(201)->assertJsonPath('claim.need', 'analysis');
+        $this->act('fail', $this->claimId($second), self::ALICE, ['reason' => 'no_map'])->assertStatus(204);
     }
 
     public function test_an_account_holds_no_more_than_open_claims_replays(): void
@@ -424,13 +440,12 @@ class RunnerWorkTest extends ModerationTestCase
 
     public function test_a_stats_claim_gives_the_logger_version_of_the_kept_log_not_the_runners(): void
     {
-        // The hub is on 10 and the runner on 9, so the runner is not offered a newer analysis of the kept log from 8.
-        config(['hub.runners.logger_version' => 10]);
+        // The kept log is from 10 and the runner on 9, so the runner cannot improve the analysis and is offered the stats.
         $this->readyForStats($this->a);
-        DB::table('replay_analysis')->where('game_id', $this->a)->update(['logger_version' => 8]);
+        DB::table('replay_analysis')->where('game_id', $this->a)->update(['logger_version' => 10]);
 
         $this->claimStats()->assertStatus(201)->assertJsonPath('claim.need', 'stats')
-            ->assertJsonPath('claim.log.logger_version', 8);
+            ->assertJsonPath('claim.log.logger_version', 10);
     }
 
     public function test_a_claim_for_another_need_has_no_track_or_log(): void

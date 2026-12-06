@@ -100,16 +100,13 @@ final class RunnerQueue
                         ->where(fn ($q) => $q->whereIn('replay_track.state', ['listed', 'checking'])
                             ->orWhere(fn ($q) => $q->where('replay_track.state', 'uploading')->where('replay_track.reserved_until', '>', $now))));
             case 'newer_analysis':
-                if ($request->loggerVersion < (int) config('hub.runners.logger_version')) {
-                    return null;
-                }
-
+                // Both newer needs compare with the runner's own version, not the hub's wanted one, so a runner
+                // below the wanted version still improves older replays and is never offered one it cannot improve.
                 return $query->whereExists(fn ($q) => $q->from('replay_analysis')
                     ->whereColumn('replay_analysis.game_id', 'replay.game_id')
                     ->where('replay_analysis.logger_version', '<', $request->loggerVersion));
             case 'newer_track':
                 if ($request->trackFormat !== TrackFile::FORMAT
-                    || $request->recorderVersion < (int) config('hub.runners.recorder_version')
                     || ReplayUploads::mirror(null, 'replaces_tracks') === null) {
                     return null;
                 }

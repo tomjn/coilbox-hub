@@ -19,13 +19,27 @@ Everything a runner sends counts as sent by the key's account.
 
 ## Versions
 
-The hub holds the current `logger_version` (9), `recorder_version` (5) and `stats_version` (3) in `config/hub.php`, under `runners`. A runner sends its own with each claim. `stats_version` is Coilbox's `STATS_VERSION`, the version of the match stats files the runner makes. A runner that sends no `stats_version` is an older runner that makes no stats files. It is offered only the first four needs, and its answers are the same as before the hub had stats needs.
+The hub holds two kinds of version in `config/hub.php`, under `runners`:
 
-- A runner whose logger version, recorder version or stats version is more than one below the hub's gets `409` with `reason` `outdated`. It takes no work until it is updated.
-- A runner above the hub's version is served as a current one.
-- Each number decides one need. `newer_analysis` depends on the logger version alone, and `newer_track` on the recorder version alone. A runner one version behind on the logger version is never offered `newer_analysis`. A runner one version behind on the recorder version is never offered `newer_track`. A runner one version behind on the stats version is never offered `newer_stats`. A runner on logger version 8 and recorder version 5, with the hub at 9 and 5, is offered `newer_track` but not `newer_analysis`. The needs `analysis` and `track` do not depend on the versions, and `stats` only on the runner sending a stats version.
+| Setting | Now | What it is |
+|---|---|---|
+| `logger_version`, `recorder_version` | 10, 8 | The versions the hub wants every analysis and track to be from. They are Coilbox's `LOGGER_VERSION` and `RECORDER_VERSION` on its `main`. |
+| `min_logger_version`, `min_recorder_version` | 9, 5 | The oldest versions the hub still takes work from. They are the versions of the newest released runner, `runner-v0.1.0`. |
+| `stats_version` | 7 | Coilbox's `STATS_VERSION`, the version of the match stats files a runner makes. |
+
+A runner sends its own versions with each claim. A runner that sends no `stats_version` is an older runner that makes no stats files. It is offered only the first four needs, and its answers are the same as before the hub had stats needs.
+
+- A runner below `min_logger_version` or `min_recorder_version`, or more than one below `stats_version`, gets `409` with `reason` `outdated`. It takes no work until it is updated.
+- A runner between a minimum and the wanted version takes work as any other runner. It is offered `newer_analysis` only for a kept analysis older than its own logger version, and `newer_track` only for a listed track older than its own recorder version. It is never offered a replay it would send back at the same version. A runner on logger 9 and recorder 5 improves analyses from logger 8 and tracks from recorder 4. A runner on logger 10 and recorder 8 then improves those from 9 and 5.
+- A runner one version behind on the stats version is never offered `newer_stats`. The needs `analysis` and `track` do not depend on the versions, and `stats` only on the runner sending a stats version.
 
 These rules apply to the claim route and to starting a login. A login takes no `stats_version`. The analysis, track and stats routes take any version.
+
+### Raising a version
+
+1. When Coilbox's `main` raises `LOGGER_VERSION` or `RECORDER_VERSION`, raise `logger_version` or `recorder_version` by pull request. No runner is turned away by this.
+2. After a newer runner is released, raise `min_logger_version` and `min_recorder_version` to its versions by pull request, if older runners should stop. Every runner below them gets `outdated` from then on, so do this only when its owners have a release to move to.
+3. Raise `stats_version` when Coilbox's `main` raises `STATS_VERSION`. A runner more than one behind it gets `outdated`.
 
 ## Signing in from the terminal
 
@@ -52,7 +66,7 @@ The four fields follow the rules they have on `POST /api/v1/runner/claims`. Othe
 | Status | Body | What it means |
 |---|---|---|
 | `201` | `login` | The login is waiting for its owner. |
-| `409` | `reason` `outdated`, with `logger_version` and `recorder_version` | The runner is more than one version behind, by the rule in [Versions](#versions). The numbers are the hub's current ones. |
+| `409` | `reason` `outdated`, with `logger_version` and `recorder_version` | The runner is out of date, by the rule in [Versions](#versions). The numbers are the hub's minimums, the versions the runner must update to. |
 | `400` | `reason` `bad_request` | `error` says what is wrong with the body. |
 | `429` | `reason` `too_many_requests` | Too many logins started from this address. `Retry-After` says how many seconds to wait. |
 
@@ -118,8 +132,8 @@ The hub gives the runner the first replay that matches the first need below. Wit
 |---|---|---|
 | 1 | `analysis` | The replay has no kept analysis. |
 | 2 | `track` | The replay has an analysis and no track of the runner's `track_format` that is listed, being checked, or being uploaded under a reservation that has not run out. Offered only while a mirror takes tracks. |
-| 3 | `newer_analysis` | The kept analysis has a logger version below the runner's. Offered only when the runner's logger version is the hub's or above. |
-| 4 | `newer_track` | The listed track has a recorder version below the runner's, and a mirror reports that it replaces tracks. Offered only when the runner's recorder version is the hub's or above. A track with no recorder version is never replaced. A replay is not offered while a replacement track is being checked, or is being uploaded under a reservation that has not run out. |
+| 3 | `newer_analysis` | The kept analysis has a logger version below the runner's, whatever the hub's wanted version. |
+| 4 | `newer_track` | The listed track has a recorder version below the runner's, whatever the hub's wanted version, and a mirror reports that it replaces tracks. A track with no recorder version is never replaced. A replay is not offered while a replacement track is being checked, or is being uploaded under a reservation that has not run out. |
 | 5 | `stats` | The replay has a kept analysis, a usable track and no match stats file. Offered only to a runner that sends `stats_version`. |
 | 6 | `newer_stats` | The replay has a kept analysis and a usable track, and its stats file has a `stats_version` below the runner's. Offered only when the runner's stats version is the hub's or above. |
 
@@ -186,7 +200,7 @@ Each list must hold at least one entry and at most 100. Each entry is text of 1 
 |---|---|---|
 | `201` | `claim` | The replay is the runner's until `expires_at`. |
 | `204` | None | Nothing for this runner now. `Retry-After` says how many seconds to wait. |
-| `409` | `reason` `outdated`, with `logger_version` and `recorder_version`, and `stats_version` when the runner sent one | The runner is more than one version behind. The numbers are the hub's current ones. |
+| `409` | `reason` `outdated`, with `logger_version` and `recorder_version`, and `stats_version` when the runner sent one | The runner is out of date, by the rule in [Versions](#versions). `logger_version` and `recorder_version` are the hub's minimums, and `stats_version` its current stats version. They are what the runner must update to. |
 | `409` | `reason` `too_many_claims` | The account already holds the most replays it may, counting all its runner names. `Retry-After` says how many seconds to wait, as on a `204`. |
 | `400` | `reason` `bad_request` | `error` says what is wrong with the body. |
 | `401` | `error` | No key, or a key that does not work. |
