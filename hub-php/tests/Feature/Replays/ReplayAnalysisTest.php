@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Replays;
 
+use App\Domain\Replays\AnalysisLog;
 use App\Domain\Replays\ReplayAnalyses;
 use App\Domain\Replays\RunnerKeys;
 use App\Jobs\CheckReplay;
@@ -98,6 +99,26 @@ class ReplayAnalysisTest extends ModerationTestCase
         $this->assertSame([6, self::events()], [(int) $kept->logger_version, $kept->events]);
         $this->assertSame(['unit_created' => 72, 'unit_destroyed' => 7, 'game_over' => 1], array_intersect_key(json_decode($kept->counts, true), ['unit_created' => 0, 'unit_destroyed' => 0, 'game_over' => 0]));
         $this->assertSame(1, ReplayAnalyses::agreements(self::SF));
+    }
+
+    public function test_a_logger_10_log_with_unit_type_damage_is_kept_and_its_unit_counts_are_unchanged(): void
+    {
+        // Logger 10 writes one unit_type_damage line at game over, just before the game over line.
+        $lines = explode("\n", rtrim(self::events(), "\n"));
+        $over = array_pop($lines);
+        $frame = json_decode($over, true)['frame'];
+        $events = implode("\n", [...$lines, '{"kind":"unit_type_damage","frame":'.$frame.',"pairs":[0,13,1,8,130,0,0,13,1,9,735,1]}', $over])."\n";
+
+        $row = $this->checked(events: $events, version: 10);
+
+        $this->assertSame('kept', $row->state);
+        $kept = DB::table('replay_analysis')->where('game_id', self::SF)->first();
+        $this->assertSame([10, $events], [(int) $kept->logger_version, $kept->events]);
+        $this->assertSame(
+            ['unit_created' => 72, 'unit_destroyed' => 7, 'unit_type_damage' => 1, 'game_over' => 1],
+            array_intersect_key(json_decode($kept->counts, true), ['unit_created' => 0, 'unit_destroyed' => 0, 'unit_type_damage' => 0, 'game_over' => 0]),
+        );
+        $this->assertSame(AnalysisLog::parse(self::events())->unitCounts(), AnalysisLog::parse($events)->unitCounts());
     }
 
     public function test_a_runner_key_sends_an_analysis_as_its_account(): void

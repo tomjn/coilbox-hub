@@ -78,19 +78,20 @@ final class RunnerWork
     }
 
     /**
-     * The `409` for a runner more than one version behind the hub on any
-     * number it sent, or null when it may take work. The answer names the
-     * hub's stats version only to a runner that sent one, so an older runner
-     * gets the body it always has.
+     * The `409` for a runner below the hub's minimum logger or recorder
+     * version, or more than one stats version behind, or null when it may take
+     * work. The answer names the minimums, which are what the runner must
+     * update to. It names the hub's stats version only to a runner that sent
+     * one, so an older runner gets the body it always has.
      *
      * @return array{status: int, body: array<string, mixed>, headers: array<string, string>}|null
      */
     public static function outdated(int $loggerVersion, int $recorderVersion, ?int $statsVersion = null): ?array
     {
-        $logger = (int) config('hub.runners.logger_version');
-        $recorder = (int) config('hub.runners.recorder_version');
+        $logger = (int) config('hub.runners.min_logger_version');
+        $recorder = (int) config('hub.runners.min_recorder_version');
         $stats = (int) config('hub.runners.stats_version');
-        if ($loggerVersion >= $logger - 1 && $recorderVersion >= $recorder - 1 && ($statsVersion === null || $statsVersion >= $stats - 1)) {
+        if ($loggerVersion >= $logger && $recorderVersion >= $recorder && ($statsVersion === null || $statsVersion >= $stats - 1)) {
             return null;
         }
 

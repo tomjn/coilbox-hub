@@ -39,8 +39,10 @@ class RunnerQueueTest extends TestCase
         return RunnerQueue::next($this->request($over), $user);
     }
 
+    /** Four replays with one need each, for a runner and a hub both on logger 9 and recorder 5. */
     private function four(): void
     {
+        config(['hub.runners.logger_version' => 9, 'hub.runners.recorder_version' => 5]);
         $this->listed($this->a);
         $this->analysed($this->a, 9);
         $this->tracked($this->a, 4);
@@ -96,23 +98,39 @@ class RunnerQueueTest extends TestCase
         $this->assertNext($this->a, 'newer_analysis', $this->next(['loggerVersion' => 10]));
     }
 
-    public function test_a_runner_one_version_behind_gets_only_the_first_two_needs(): void
+    public function test_a_runner_below_the_wanted_versions_improves_only_replays_older_than_its_own(): void
+    {
+        // The hub wants logger 10 and recorder 8. The released runner is on 9 and 5.
+        $this->assertSame([10, 8], [config('hub.runners.logger_version'), config('hub.runners.recorder_version')]);
+        $this->listed($this->a);
+        $this->analysed($this->a, 8);
+        $this->tracked($this->a, 4);
+
+        $this->assertNext($this->a, 'newer_analysis', $this->next());
+        DB::table('replay_analysis')->where('game_id', $this->a)->update(['logger_version' => 9]);
+        $this->assertNext($this->a, 'newer_track', $this->next());
+        DB::table('replay_track')->where('game_id', $this->a)->update(['recorder_version' => 5]);
+        $this->assertNull($this->next());
+    }
+
+    public function test_newer_analysis_goes_only_to_a_logger_above_the_kept_one(): void
     {
         $this->listed($this->a);
-        $this->analysed($this->a, 7);
-        $this->tracked($this->a, 3);
-        $behind = ['loggerVersion' => 8, 'recorderVersion' => 4];
+        $this->analysed($this->a, 9);
+        $this->tracked($this->a, 8);
 
-        $this->assertNull($this->next($behind));
+        $this->assertNull($this->next(['loggerVersion' => 9, 'recorderVersion' => 8]));
+        $this->assertNext($this->a, 'newer_analysis', $this->next(['loggerVersion' => 10, 'recorderVersion' => 8]));
+    }
 
-        $this->listed($this->b);
-        $this->assertNext($this->b, 'analysis', $this->next($behind));
+    public function test_newer_track_goes_only_to_a_recorder_above_the_listed_one(): void
+    {
+        $this->listed($this->a);
+        $this->analysed($this->a, 9);
+        $this->tracked($this->a, 5);
 
-        $this->analysed($this->b, 8);
-        $this->assertNext($this->b, 'track', $this->next($behind));
-
-        $this->tracked($this->b, 4);
-        $this->assertNull($this->next($behind));
+        $this->assertNull($this->next(['recorderVersion' => 5]));
+        $this->assertNext($this->a, 'newer_track', $this->next(['recorderVersion' => 8]));
     }
 
     public function test_a_runner_on_a_track_format_the_hub_does_not_take_is_offered_no_tracks(): void
@@ -345,10 +363,10 @@ class RunnerQueueTest extends TestCase
         $this->assertSame(['analysis' => 1, 'track' => 0, 'newer_analysis' => 1, 'newer_track' => 1, 'stats' => 0, 'newer_stats' => 0], RunnerQueue::counts());
     }
 
-    /** Hub and runner on recorder 6, so tracks from recorder 6 carry what a stats file is made from. */
+    /** Hub and runner on logger 9 and recorder 6, so tracks from recorder 6 carry what a stats file is made from. */
     private function statsRunner(): array
     {
-        config(['hub.runners.recorder_version' => 6, 'hub.runners.stats_version' => 2]);
+        config(['hub.runners.logger_version' => 9, 'hub.runners.recorder_version' => 6, 'hub.runners.stats_version' => 2]);
 
         return ['recorderVersion' => 6, 'statsVersion' => 2];
     }

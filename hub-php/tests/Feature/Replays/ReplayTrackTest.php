@@ -434,6 +434,44 @@ class ReplayTrackTest extends ModerationTestCase
         $this->assertSame([self::BOB], DB::table('replay_track')->pluck('uploader')->all());
     }
 
+    /**
+     * A copy of a track whose info chunk lists one more column, with an id the
+     * hub does not read, as newer recorders add columns. The new chunk goes on
+     * the end of the file and the header points at it.
+     */
+    private static function withUnknownColumn(string $track): string
+    {
+        ['block' => $block, 'length' => $length] = unpack('Vblock/Vlength', $track, 36);
+        $chunk = zlib_decode(substr($track, $block * 64, $length));
+        $count = unpack('V', $chunk)[1];
+        $columns = '';
+        for ($i = 0; $i < $count; $i++) {
+            $column = unpack('vid/vtype/Voffset/Vcount', $chunk, 4 + 12 * $i);
+            $columns .= pack('vvVV', $column['id'], $column['type'], $column['offset'] + 12, $column['count']);
+        }
+        $data = substr($chunk, 4 + 12 * $count);
+        $added = pack('vvVV', 900, 1, 4 + 12 * ($count + 1) + strlen($data), 3);
+        $info = zlib_encode(pack('V', $count + 1).$columns.$added.$data."\x01\x02\x03", ZLIB_ENCODING_DEFLATE);
+
+        $padded = str_pad($track, (int) ceil(strlen($track) / 64) * 64, "\0");
+
+        return self::patched($padded, 36, pack('VV', strlen($padded) / 64, strlen($info))).$info;
+    }
+
+    public function test_a_recorder_8_track_with_a_column_the_hub_does_not_know_replaces_a_recorder_5_one(): void
+    {
+        $old = $this->listedThenRecordedBy(8);
+        $this->served = self::withUnknownColumn($this->served);
+        $new = hash('sha256', $this->served);
+
+        $this->sendServed('bob', ['recorder_version' => 8])->assertCreated();
+        $this->report([$new])->assertOk();
+        $this->assertSame('listed', TrackChecks::check(self::SF, 1));
+
+        $this->get('/api/v1/replays/'.self::SF.'/tracks')->assertJsonPath('tracks.0.sha256', $new)->assertJsonPath('tracks.0.recorder_version', 8);
+        $this->assertSame([$old], array_column($this->catalogue()['removed'], 'sha256'));
+    }
+
     /** @return array<string, array{?int}> */
     public static function notNewer(): array
     {

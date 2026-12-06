@@ -43,6 +43,16 @@ The engine's own sharing of overflow among allies has no line, because it is pas
 
 The hub marks a milestone time as helped when an ally gave the team a unit or resources at or before that time. For a log from version 9 or later it reads the first `unit_given` line and the first `resource_transfer` line from an ally team. A transfer line with an unknown resource, no amount above nothing, or a giver who is the receiver or on another ally team is ignored. A log from an earlier version has no transfer lines, so the hub reads the replay's statistics history instead, which can mark a time as helped up to 15 seconds early.
 
+### Damage by unit type
+
+A log from `logger_version` 10 or later has one `unit_type_damage` line, written at game over just before the last damage lines and the `game_over` line (tomjn/coilbox#5629):
+
+```json
+{"kind":"unit_type_damage","frame":17117,"pairs":[0,13,1,8,130,0,0,13,1,9,735,1]}
+```
+
+`pairs` is a flat list of six numbers for each pair of unit types that did any damage or made any kill: the attacker's team and unit def id, the victim's team and unit def id, the damage dealt and the number of kills. The hub keeps the line with the log. It is not a unit line, so the check does not count it, and the check accepts a log with or without it. On a 9.5 minute match it made the log 1,238 bytes longer, 159,683 bytes before and 160,921 after.
+
 Anybody signed in can send an analysis for any listed replay, not only the person who sent the replay. The hub has no limit of its own on the body. The web server refuses bodies over 5 MB (`deploy/nginx.conf`). The logs Coilbox has measured were 3 KB to 181 KB.
 
 ### Answers

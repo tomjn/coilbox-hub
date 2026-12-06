@@ -93,14 +93,15 @@ class RunnerLoginTest extends TestCase
 
     public function test_an_outdated_runner_is_turned_away_before_any_login(): void
     {
-        foreach ([['logger_version' => 7], ['recorder_version' => 3]] as $over) {
+        foreach ([['logger_version' => 8], ['recorder_version' => 4]] as $over) {
             $this->start($over)->assertStatus(409)->assertExactJson([
                 'error' => 'This runner is out of date. Update it to take work.', 'reason' => 'outdated',
                 'logger_version' => 9, 'recorder_version' => 5,
             ]);
         }
         $this->assertSame(0, DB::table('runner_login')->count());
-        $this->start(['logger_version' => 8, 'recorder_version' => 4])->assertStatus(201);
+        // The released runner-v0.1.0 is on the minimums.
+        $this->start(['logger_version' => 9, 'recorder_version' => 5])->assertStatus(201);
     }
 
     public function test_one_address_starts_at_most_30_logins_in_five_minutes(): void
@@ -257,7 +258,7 @@ class RunnerLoginTest extends TestCase
 
     public function test_the_page_asks_for_the_code_then_shows_the_runner(): void
     {
-        $login = $this->started(['runner' => '<b>attic</b>', 'platform' => 'amd64-windows', 'logger_version' => 8, 'recorder_version' => 4]);
+        $login = $this->started(['runner' => '<b>attic</b>', 'platform' => 'amd64-windows', 'logger_version' => 11, 'recorder_version' => 6]);
 
         $this->owner()->get('/add-runner')->assertOk()->assertSee('Enter the code your runner shows');
         $typed = ' '.strtolower(substr($login['user_code'], 0, 2)).' '.substr($login['user_code'], 2);
@@ -266,7 +267,7 @@ class RunnerLoginTest extends TestCase
         $this->owner()->get('/add-runner')->assertOk()
             ->assertSee('Add runner &lt;b&gt;attic&lt;/b&gt; to your account?', false)
             ->assertDontSee('<b>attic</b>', false)
-            ->assertSee('amd64-windows')->assertSee('Logger version 8')->assertSee('recorder version 4')
+            ->assertSee('amd64-windows')->assertSee('Logger version 11')->assertSee('recorder version 6')
             ->assertSee('Approve only a runner you started yourself')
             ->assertSee('Approve')->assertSee('Refuse');
     }
