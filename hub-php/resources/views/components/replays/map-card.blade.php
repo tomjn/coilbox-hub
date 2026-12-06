@@ -85,7 +85,7 @@
                     <button type="button" data-mode="heat" aria-pressed="true" class="rounded-md px-3 py-1.5 transition-colors aria-pressed:bg-neutral-700 aria-pressed:text-white text-neutral-400 hover:text-neutral-100">Heat</button>
                     <button type="button" data-mode="units" aria-pressed="false" class="rounded-md px-3 py-1.5 transition-colors aria-pressed:bg-neutral-700 aria-pressed:text-white text-neutral-400 hover:text-neutral-100">Units</button>
                 </div>
-                <p data-units-view hidden class="text-xs text-neutral-400">Each unit is its footprint in its team's colour, pointing the way it faces, and faint while it is being built.</p>
+                <p data-units-view hidden class="text-xs text-neutral-400">Each unit is its footprint in its team's colour, pointing the way it faces, and faint while it is being built.@if (($track['drawings'] ?? []) !== []) Lines and points players drew on the map show from when they drew them until they erased them.@endif</p>
             @endif
             <div data-heat-view class="flex flex-col gap-3">
             @if (count($card['layers']) > 1)
