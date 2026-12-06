@@ -101,8 +101,8 @@ class RunnerQueueTest extends TestCase
 
     public function test_a_runner_below_the_wanted_versions_improves_only_replays_older_than_its_own(): void
     {
-        // The hub wants logger 10 and recorder 10. The released runner is on 9 and 5.
-        $this->assertSame([10, 10], [config('hub.runners.logger_version'), config('hub.runners.recorder_version')]);
+        // The hub wants logger 11 and recorder 10. The released runner is on 9 and 5.
+        $this->assertSame([11, 10], [config('hub.runners.logger_version'), config('hub.runners.recorder_version')]);
         $this->listed($this->a);
         $this->analysed($this->a, 8);
         $this->tracked($this->a, 4);
@@ -132,6 +132,17 @@ class RunnerQueueTest extends TestCase
 
         $this->assertNull($this->next(['recorderVersion' => 5]));
         $this->assertNext($this->a, 'newer_track', $this->next(['recorderVersion' => 8]));
+    }
+
+    public function test_a_logger_11_runner_is_offered_a_newer_analysis_for_a_logger_10_one(): void
+    {
+        // Logger 11 credits damage to the right unit on games that reorder `UnitDamaged`'s arguments.
+        $this->listed($this->a);
+        $this->analysed($this->a, 10);
+        $this->tracked($this->a, 10);
+
+        $this->assertNull($this->next(['loggerVersion' => 10, 'recorderVersion' => 10]));
+        $this->assertNext($this->a, 'newer_analysis', $this->next(['loggerVersion' => 11, 'recorderVersion' => 10]));
     }
 
     public function test_a_recorder_10_runner_is_offered_a_newer_track_for_a_recorder_9_one(): void
