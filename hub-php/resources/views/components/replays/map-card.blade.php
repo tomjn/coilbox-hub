@@ -27,6 +27,10 @@
     ]));
     $track = $card['track'] ?? null;
     $control = 'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border border-neutral-700 px-3 text-sm text-neutral-200 transition-colors hover:border-neutral-500 active:border-neutral-400';
+    // The units key's entries that follow a switch (#952). See the key below.
+    $withShapes = 'flex items-center gap-1.5 [[data-replay-units]:has([data-icons-switch]:not(:checked))_&]:hidden [[data-footprints]_&]:hidden';
+    $withFootprints = 'hidden items-center gap-1.5 [[data-replay-units]:has([data-icons-switch]:not(:checked))_&]:flex [[data-footprints]_&]:flex';
+    $withShots = 'flex items-center gap-1.5 [[data-replay-units]:has([data-effects]:not(:checked))_&]:hidden';
 @endphp
 <section class="flex min-w-0 flex-col gap-2" aria-labelledby="replay-map"
     @if ($track !== null) data-replay-units data-track="{{ $track['url'] }}" data-colours="{{ json_encode((object) $track['colours']) }}" data-drawings="{{ json_encode($track['drawings'] ?? []) }}" data-icons="{{ json_encode($track['icons'] ?? null) }}" data-owners="{{ json_encode((object) ($track['owners'] ?? [])) }}" data-unit-names="{{ json_encode((object) ($track['units'] ?? [])) }}" @isset($track['stats']) data-stats="{{ $track['stats'] }}" @endisset @endif>
@@ -89,7 +93,6 @@
                     <button type="button" data-mode="heat" aria-pressed="true" class="rounded-md px-3 py-1.5 transition-colors aria-pressed:bg-neutral-700 aria-pressed:text-white text-neutral-400 hover:text-neutral-100">Heat</button>
                     <button type="button" data-mode="units" aria-pressed="false" class="rounded-md px-3 py-1.5 transition-colors aria-pressed:bg-neutral-700 aria-pressed:text-white text-neutral-400 hover:text-neutral-100">Units</button>
                 </div>
-                <p data-units-view hidden class="text-xs text-neutral-400">Each unit is its game's icon in its team's colour, and faint while it is being built. Where the hub has no icon, a building is a square, a builder a diamond and any other unit a circle. With game icons off, each unit is its footprint, pointing the way it faces. Grey squares are wrecks. Pale lines are shots in flight, and a yellow circle shows where a shot landed or a unit died.@if (($track['drawings'] ?? []) !== []) Lines and points players drew on the map show from when they drew them until they erased them.@endif</p>
                 {{-- The unit clicked on the map (#913). units.ts fills it, and clears it when empty map is clicked. --}}
                 <section data-unit-card hidden aria-live="polite" aria-labelledby="replay-unit-name" class="flex flex-col gap-2 rounded-md border border-neutral-700 bg-neutral-900 p-2 text-xs">
                     <div class="flex items-start gap-2">
@@ -200,10 +203,25 @@
                 <input type="checkbox" data-cloak-switch @checked(request()->query('cloak') === 'on') class="size-4 accent-amber-400">
                 Cloak circles
             </label>
-            {{-- A key to the state marks. Colours match units.ts. --}}
+            {{--
+                A key to the marks on the units map. Colours match units.ts. An entry shows only while its mark can be drawn, following the switches without a page load (#952).
+                The class shapes are drawn with game icons on, and footprints with them off. A track with no unit facts keeps footprints either way, and units.ts marks the section `data-footprints` for it.
+            --}}
             <ul class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-neutral-400">
-                {{-- The aircraft shape (#950), as icons.ts draws it, facing right. --}}
-                <li class="flex items-center gap-1.5"><span class="h-2 w-3 bg-neutral-300 [clip-path:polygon(0_0,100%_50%,0_100%)]" aria-hidden="true"></span>Aircraft with no icon</li>
+                {{-- The shapes for a unit with no icon, as icons.ts draws them. The aircraft (#950) faces right. --}}
+                <li class="{{ $withShapes }}"><span class="size-2 bg-neutral-300" aria-hidden="true"></span>Building with no icon</li>
+                <li class="{{ $withShapes }}"><span class="size-2 rotate-45 bg-neutral-300" aria-hidden="true"></span>Builder with no icon</li>
+                <li class="{{ $withShapes }}"><span class="h-2 w-3 bg-neutral-300 [clip-path:polygon(0_0,100%_50%,0_100%)]" aria-hidden="true"></span>Aircraft with no icon</li>
+                <li class="{{ $withShapes }}"><span class="size-2 rounded-full bg-neutral-300" aria-hidden="true"></span>Other unit with no icon</li>
+                {{-- A footprint and its facing line, pointing right. --}}
+                <li class="{{ $withFootprints }}"><span class="relative h-2 w-2.5 bg-neutral-300" aria-hidden="true"><span class="absolute left-full top-1/2 h-px w-1.5 -translate-y-1/2 bg-neutral-300"></span></span><span class="ml-1.5">Footprint, facing its way</span></li>
+                <li class="flex items-center gap-1.5"><span class="size-2 bg-neutral-300 opacity-40" aria-hidden="true"></span>Being built</li>
+                <li class="flex items-center gap-1.5"><span class="size-1.5 bg-[rgba(148,156,170,0.85)]" aria-hidden="true"></span>Wreck</li>
+                <li class="{{ $withShots }}"><span class="h-0.5 w-2.5 -rotate-45 bg-[rgba(255,236,170,0.95)]" aria-hidden="true"></span>Shot in flight</li>
+                <li class="{{ $withShots }}"><span class="size-2.5 rounded-full bg-[rgb(255,196,0)] opacity-90" aria-hidden="true"></span>Explosion or death</li>
+                @if (($track['drawings'] ?? []) !== [])
+                    <li data-drawing-key class="flex items-center gap-1.5"><span class="flex items-center" aria-hidden="true"><span class="h-0.5 w-2.5 bg-neutral-300"></span><span class="size-1.5 rounded-full bg-neutral-300"></span></span>Drawn by a player</li>
+                @endif
                 <li class="flex items-center gap-1.5"><span class="h-0.5 w-4 bg-[rgb(74,222,128)]" aria-hidden="true"></span>Health</li>
                 <li class="flex items-center gap-1.5"><span class="h-0.5 w-4 bg-[rgb(96,165,250)]" aria-hidden="true"></span>Build progress</li>
                 <li class="flex items-center gap-1.5"><span class="size-2.5 rounded-full border border-dashed border-neutral-200" aria-hidden="true"></span>Cloaked</li>
