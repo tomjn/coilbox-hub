@@ -32,7 +32,7 @@
                     $minutes = round($battle['time'] / 60, 2);
                     $href = $base.'?'.http_build_query(['tab' => 'battles', 'minutes' => $minutes]).'#replay-map';
                 @endphp
-                <li data-battle="{{ $i }}" class="flex flex-col gap-2 rounded-lg border border-neutral-800 bg-card p-3">
+                <li data-battle="{{ $i }}" id="battle-{{ $i + 1 }}" class="flex scroll-mt-4 flex-col gap-2 rounded-lg border border-neutral-800 bg-card p-3">
                     <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                         <h3 class="text-sm font-medium"><a href="{{ $href }}" data-battle-seek data-frame="{{ $battle['start'] }}" data-box="{{ implode(',', $battle['box']) }}" data-margin="{{ $margin }}" class="underline underline-offset-4 hover:text-white active:text-white">Battle {{ $i + 1 }} at <span class="tabular-nums">{{ ReplayPage::duration($battle['time']) }}</span></a></h3>
                         <span class="text-xs {{ $muted }}">Lasted <span class="tabular-nums">{{ ReplayPage::duration($battle['length']) }}</span></span>
