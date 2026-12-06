@@ -16,6 +16,8 @@ use Illuminate\Support\Facades\DB;
  */
 final class ReplayCheck
 {
+    private const FRAMES_PER_SECOND = 30;
+
     /** @param  array<string, mixed>  $summary  already checked by {@see ReplaySummary::parse()} */
     public static function difference(Replay $replay, array $summary): ?string
     {
@@ -67,6 +69,19 @@ final class ReplayCheck
         $frames = array_map(fn (Event $e) => $e->frame, $replay->stream->eventsOf(Event::GAME_OVER));
 
         return $frames === [] ? null : min($frames);
+    }
+
+    /**
+     * How long the match lasted in whole game seconds, which the hub keeps as
+     * `replay.duration` (#962). A server's header runs on to its last frame,
+     * so its match ends at the first game over report. Any other replay's
+     * header length is the match's.
+     */
+    public static function duration(Replay $replay): int
+    {
+        $over = self::serverGameOver($replay);
+
+        return $over === null ? $replay->header->gameTime : intdiv($over, self::FRAMES_PER_SECOND);
     }
 
     /** The unit list the replay carries, read only from Beyond All Reason's. */

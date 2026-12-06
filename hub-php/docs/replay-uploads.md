@@ -322,7 +322,7 @@ When the mirror reports the file's hash, the hub queues the check. It fetches th
 | `unreadable` | The file is not a track, or its header or info chunk cannot be read. |
 | `unknown_format` | The header's format version is not 1. |
 | `wrong_game_id` | The header's game id is not the replay's. |
-| `length_mismatch` | The track is not at 30 frames a second, or its frames from first to last do not come to the replay's `duration` in whole seconds. One frame more is allowed, for the block the recorder writes at game over. |
+| `length_mismatch` | The track is not at 30 frames a second, or its frames from first to last do not come to the replay's `duration` in whole seconds. For a replay a dedicated server recorded, `duration` ends at the first game over report, not at the header's length. One frame more is allowed, for the block the recorder writes at game over. |
 | `team_mismatch` | A team in the replay's start script is missing, is on another ally team, or has another leader name. Or the track has any other team, apart from one with no leader numbered after the last, which is the engine's Gaia team. |
 | `not_newer` | The track would replace the listed one, but its header's recorder version is not newer. |
 | `check_failed` | The check did not finish in three tries. |

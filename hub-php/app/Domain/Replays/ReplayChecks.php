@@ -176,7 +176,7 @@ final class ReplayChecks
             DB::table('replay')->where('game_id', $gameId)->update([
                 'game' => self::text($game), 'game_version' => $version === null ? null : self::text($version),
                 'map' => self::text($script->map), 'engine' => self::text($replay->header->engineVersion),
-                'started_at' => gmdate('Y-m-d H:i:s', $replay->header->startTime), 'duration' => $replay->header->gameTime,
+                'started_at' => gmdate('Y-m-d H:i:s', $replay->header->startTime),
                 'winners' => json_encode($winners),
                 'player_count' => count(array_filter($script->players, fn ($p) => ! $p->spectator)),
                 'events' => self::json(array_map(fn (Event $e) => ['frame' => $e->frame, 'type' => $e->type, 'player' => $e->player, 'data' => $e->data], $replay->stream->events)),
