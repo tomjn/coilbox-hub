@@ -51,8 +51,8 @@
                     @foreach ($card['boxes'] as $box)
                         @php($w = ($box['right'] - $box['left']) * 100)
                         @php($h = ($box['bottom'] - $box['top']) * 100)
-                        <rect x="{{ $box['left'] * 100 }}" y="{{ $box['top'] * 100 }}" width="{{ $w }}" height="{{ $h }}" fill="{{ $box['colour'] }}33" stroke="rgba(0,0,0,.6)" stroke-width="4" vector-effect="non-scaling-stroke" />
-                        <rect x="{{ $box['left'] * 100 }}" y="{{ $box['top'] * 100 }}" width="{{ $w }}" height="{{ $h }}" fill="none" stroke="{{ $box['colour'] }}" stroke-width="2" vector-effect="non-scaling-stroke" />
+                        <rect x="{{ $box['left'] * 100 }}" y="{{ $box['top'] * 100 }}" width="{{ $w }}" height="{{ $h }}" fill="{{ $box['colour'] }}33" stroke="rgba(0,0,0,.6)" stroke-width="4" vector-effect="non-scaling-stroke" class="[stroke-width:calc(4px/var(--map-zoom,1))]" />
+                        <rect x="{{ $box['left'] * 100 }}" y="{{ $box['top'] * 100 }}" width="{{ $w }}" height="{{ $h }}" fill="none" stroke="{{ $box['colour'] }}" stroke-width="2" vector-effect="non-scaling-stroke" class="[stroke-width:calc(2px/var(--map-zoom,1))]" />
                     @endforeach
                 </svg>
                 @foreach ($card['boxes'] as $box)
