@@ -452,7 +452,7 @@ export function readWindow(chunk: ArrayBuffer, h: TrackHeader, k: number): Track
   };
   const keys = unitTransformStart[n];
 
-  // Target tracks are few, hundreds of keys a window in Coilbox's benchmarks, so they are decoded with the rest.
+  // Target keys are few, 26,984 in the whole of Coilbox's BAR benchmark match, so they are decoded with the rest.
   const unitTargetStart = starts(counts(10));
   const targetTracks = unitTargetStart[n];
   const perTrack = (id: number) => {
