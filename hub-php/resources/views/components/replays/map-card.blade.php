@@ -85,7 +85,7 @@
                     <button type="button" data-mode="heat" aria-pressed="true" class="rounded-md px-3 py-1.5 transition-colors aria-pressed:bg-neutral-700 aria-pressed:text-white text-neutral-400 hover:text-neutral-100">Heat</button>
                     <button type="button" data-mode="units" aria-pressed="false" class="rounded-md px-3 py-1.5 transition-colors aria-pressed:bg-neutral-700 aria-pressed:text-white text-neutral-400 hover:text-neutral-100">Units</button>
                 </div>
-                <p data-units-view hidden class="text-xs text-neutral-400">Each unit is its footprint in its team's colour, pointing the way it faces, and faint while it is being built.</p>
+                <p data-units-view hidden class="text-xs text-neutral-400">Each unit is its footprint in its team's colour, pointing the way it faces, and faint while it is being built. Grey squares are wrecks. Pale lines are shots in flight, and a yellow circle shows where a shot landed or a unit died.</p>
             @endif
             <div data-heat-view class="flex flex-col gap-3">
             @if (count($card['layers']) > 1)
@@ -151,6 +151,11 @@
                         <option value="{{ $speed }}" @selected($speed === 1)>{{ $speed }}&times;</option>
                     @endforeach
                 </select>
+            </label>
+            {{-- units.ts keeps this in the address as `shots=off`. --}}
+            <label class="flex min-h-9 items-center gap-1.5 text-xs text-neutral-400">
+                <input type="checkbox" data-effects @checked(request()->query('shots') !== 'off') class="size-4 accent-amber-400">
+                Shots and explosions
             </label>
         </div>
         <p data-units-status hidden role="status" class="text-sm text-neutral-400"></p>

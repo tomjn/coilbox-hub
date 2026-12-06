@@ -3,11 +3,12 @@
  * `replayMapView/`: each unit as its footprint in its team's colour, moving
  * over the minimap, with a timeline to play, pause and scrub.
  *
- * The track is read from its mirror a window at a time (`track.ts`). Coilbox
- * also draws projectiles, wrecks, explosions and game icons. The hub has no
- * unit icons, so it draws footprints, and draws units only.
+ * The track is read from its mirror a window at a time (`track.ts`). Like
+ * Coilbox it draws wrecks under the units, and shots in flight and explosions
+ * over them (#897), which a switch turns off. Coilbox also draws game icons.
+ * The hub has no unit icons, so it draws footprints.
  */
-import { browserInflate, buildAt, forEachAliveUnit, httpFetcher, teamAt, Track, type TrackWindow, transformAt, type UnitPlace, windowOfFrame } from "./track";
+import { browserInflate, buildAt, forEachAliveProjectile, forEachAliveUnit, forEachExplosion, httpFetcher, projectileAt, type ShotPlace, teamAt, Track, type TrackFeatures, type TrackWindow, transformAt, type UnitPlace, windowOfFrame } from "./track";
 import { panBy, type View, WHOLE, zoomAbout } from "./view";
 
 /** `LEAST_HALF_MARK`: half the smallest mark in CSS pixels, so a small unit still shows. */
@@ -25,6 +26,41 @@ const WHEEL_ZOOM = 0.002;
 const PINCH_ZOOM = 0.01;
 /** A wheel that counts in lines or pages, as Firefox's can, turned into pixels. */
 const LINE_PIXELS = 16;
+
+/*
+ * Shots, wrecks and explosions are Coilbox's `replayMapView/paint.ts`, with its
+ * sizes in CSS pixels and elmos and its colours, so the two maps look alike.
+ */
+/** A shot's line, shortest and longest, and how many frames of its travel the line stands for between the two. */
+const SHOT_SHORTEST = 2;
+const SHOT_LONGEST = 9;
+const SHOT_FRAMES = 3;
+const SHOT = "rgba(255, 236, 170, 0.95)";
+/** Half a wreck's square. */
+const HALF_WRECK = 1;
+const WRECK = "rgba(148, 156, 170, 0.85)";
+/** An explosion's circle at its fullest, in elmos, and at the least in CSS pixels. A unit's death is the larger. */
+const SHOT_BLAST_ELMOS = 20;
+const SHOT_BLAST_LEAST = 5;
+const DEATH_BLAST_ELMOS = 44;
+const DEATH_BLAST_LEAST = 11;
+/** How big a circle is when it begins, as a part of its full size. */
+const BLAST_START = 0.3;
+/** Circles are drawn in this many bands of opacity, so a frame costs this many fills however many circles it holds. */
+const BLAST_BANDS = 4;
+const BLAST_OPACITY = 0.9;
+const BLAST_FILL = "rgb(255, 196, 0)";
+/** How long a circle takes to fade, in seconds of match time. */
+const EXPLOSION_SECONDS = 0.4;
+
+/** How the map's elmos land on the canvas: pixels an elmo across and down, the view's offset, and the screen's pixel ratio. */
+interface Screen {
+  sx: number;
+  sz: number;
+  ox: number;
+  oz: number;
+  u: number;
+}
 
 interface TeamStyle {
   fill: string;
@@ -53,12 +89,90 @@ export function clockTime(seconds: number): string {
 }
 
 const place: UnitPlace = { x: 0, z: 0, fx: 0, fz: 0 };
+const shot: ShotPlace = { x: 0, z: 0, vx: 0, vz: 0 };
+
+/**
+ * `paintWrecks`: a grey square for each feature that appeared after the track's
+ * first frame and is there at `frame`. A feature there from the start is the
+ * map's own rock or tree, which the minimap already shows.
+ */
+function paintWrecks(ctx: CanvasRenderingContext2D, features: TrackFeatures, firstFrame: number, frame: number, { sx, sz, ox, oz, u }: Screen): void {
+  const half = HALF_WRECK * u;
+  let any = false;
+  ctx.beginPath();
+  for (let i = 0; i < features.count; i++) {
+    if (features.first[i] <= firstFrame || features.first[i] > frame || features.last[i] < frame) continue;
+    ctx.rect(features.x[i] * sx - ox - half, features.z[i] * sz - oz - half, half * 2, half * 2);
+    any = true;
+  }
+  if (!any) return;
+  ctx.fillStyle = WRECK;
+  ctx.fill();
+}
+
+/** `paintProjectiles`: each shot in flight as a short line behind it, longer the faster it goes. */
+function paintShots(ctx: CanvasRenderingContext2D, w: TrackWindow, frame: number, { sx, sz, ox, oz, u }: Screen): void {
+  let any = false;
+  ctx.beginPath();
+  forEachAliveProjectile(w, frame, (i) => {
+    if (!projectileAt(w, i, frame, shot)) return;
+    const x = shot.x * sx - ox;
+    const z = shot.z * sz - oz;
+    const vx = shot.vx * sx;
+    const vz = shot.vz * sz;
+    const speed = Math.hypot(vx, vz);
+    const length = Math.min(Math.max(speed * SHOT_FRAMES, SHOT_SHORTEST * u), SHOT_LONGEST * u);
+    // One falling straight down has no direction on the map, and is drawn as the shortest line across.
+    const dx = speed < 1e-6 ? 1 : vx / speed;
+    const dz = speed < 1e-6 ? 0 : vz / speed;
+    ctx.moveTo(x - dx * length, z - dz * length);
+    ctx.lineTo(x, z);
+    any = true;
+  });
+  if (!any) return;
+  ctx.lineWidth = u;
+  ctx.strokeStyle = SHOT;
+  ctx.stroke();
+}
+
+/**
+ * `paintExplosions`: a yellow circle where a shot landed or a unit died, growing
+ * and fading over `EXPLOSION_SECONDS`. It depends on the frame alone, so a
+ * frame looks the same however it was reached. `earlier` is the window before,
+ * so a circle does not vanish where a window begins.
+ */
+function paintExplosions(ctx: CanvasRenderingContext2D, w: TrackWindow, earlier: TrackWindow | undefined, frame: number, framesPerSecond: number, { sx, sz, ox, oz, u }: Screen): void {
+  const within = Math.max(Math.round(EXPLOSION_SECONDS * framesPerSecond), 1);
+  const scale = (sx + sz) / 2;
+  const shotFull = Math.max(SHOT_BLAST_ELMOS * scale, SHOT_BLAST_LEAST * u);
+  const deathFull = Math.max(DEATH_BLAST_ELMOS * scale, DEATH_BLAST_LEAST * u);
+  const bands = Array.from({ length: BLAST_BANDS }, () => new Path2D());
+  const used = new Array<boolean>(BLAST_BANDS).fill(false);
+  forEachExplosion(w, earlier, frame, within, (e) => {
+    const progress = e.age / (within + 1);
+    const band = Math.min(Math.floor(progress * BLAST_BANDS), BLAST_BANDS - 1);
+    // Quick at first and slower after, as a burst spreads.
+    const radius = (e.death ? deathFull : shotFull) * (BLAST_START + (1 - BLAST_START) * Math.sqrt(progress));
+    const x = e.x * sx - ox;
+    const z = e.z * sz - oz;
+    bands[band].moveTo(x + radius, z);
+    bands[band].arc(x, z, radius, 0, Math.PI * 2);
+    used[band] = true;
+  });
+  ctx.fillStyle = BLAST_FILL;
+  for (let band = 0; band < BLAST_BANDS; band++) {
+    if (!used[band]) continue;
+    ctx.globalAlpha = BLAST_OPACITY * (1 - (band + 0.5) / BLAST_BANDS);
+    ctx.fill(bands[band]);
+  }
+  ctx.globalAlpha = 1;
+}
 
 /**
  * `paintUnits` for footprints: one path a team for its finished units, filled
  * once, then each unit under construction on its own with its own opacity.
  */
-function paint(ctx: CanvasRenderingContext2D, track: Track, w: TrackWindow, frame: number, styles: Map<number, TeamStyle>, pixelRatio: number, view: View): number {
+function paint(ctx: CanvasRenderingContext2D, track: Track, w: TrackWindow, frame: number, styles: Map<number, TeamStyle>, pixelRatio: number, view: View, effects: boolean): number {
   const { width, height } = ctx.canvas;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
@@ -74,6 +188,8 @@ function paint(ctx: CanvasRenderingContext2D, track: Track, w: TrackWindow, fram
   const ox = view.x * view.zoom * width;
   const oz = view.y * view.zoom * height;
   const least = LEAST_HALF_MARK * pixelRatio;
+  const screen: Screen = { sx, sz, ox, oz, u: pixelRatio };
+  paintWrecks(ctx, track.features, track.header.firstFrame, frame, screen);
 
   const byTeam = new Map<number, { units: number[]; building: number[] }>();
   const at = new Map<number, { x: number; z: number; fx: number; fz: number; along: number; across: number; build: number }>();
@@ -145,6 +261,10 @@ function paint(ctx: CanvasRenderingContext2D, track: Track, w: TrackWindow, fram
     }
   }
   ctx.globalAlpha = 1;
+  if (effects) {
+    paintShots(ctx, w, frame, screen);
+    paintExplosions(ctx, w, track.peek(w.index - 1), frame, track.header.framesPerSecond, screen);
+  }
   return at.size;
 }
 
@@ -162,9 +282,10 @@ function mount(root: HTMLElement): void {
   const scrub = pick<HTMLInputElement>("[data-scrub]");
   const time = pick<HTMLOutputElement>("[data-time]");
   const speed = pick<HTMLSelectElement>("[data-speed]");
+  const effects = pick<HTMLInputElement>("[data-effects]");
   const layers = pick<HTMLElement>("[data-map-layers]");
   const ctx = canvas?.getContext("2d");
-  if (!modes || !canvas || !layers || !controls || !status || !failed || !play || !scrub || !time || !speed || !ctx) return;
+  if (!modes || !canvas || !layers || !controls || !status || !failed || !play || !scrub || !time || !speed || !effects || !ctx) return;
   const heatViews = [...root.querySelectorAll<HTMLElement>("[data-heat-view]")];
   const unitViews = [...root.querySelectorAll<HTMLElement>("[data-units-view]")];
   modes.hidden = false;
@@ -241,7 +362,7 @@ function mount(root: HTMLElement): void {
     resize();
     if (Math.round(frame) === drawn) return;
     drawn = Math.round(frame);
-    paint(ctx, track, w, drawn, styles, window.devicePixelRatio || 1, view);
+    paint(ctx, track, w, drawn, styles, window.devicePixelRatio || 1, view, effects.checked);
   };
 
   const setPlaying = (on: boolean) => {
@@ -305,6 +426,15 @@ function mount(root: HTMLElement): void {
   });
   scrub.addEventListener("input", () => {
     frame = Number(scrub.value);
+    draw();
+  });
+  // The switch is kept in the address as `shots=off`, as the page's heat layer is, so a link keeps it.
+  effects.addEventListener("change", () => {
+    const address = new URL(window.location.href);
+    if (effects.checked) address.searchParams.delete("shots");
+    else address.searchParams.set("shots", "off");
+    history.replaceState(history.state, "", address);
+    drawn = -1;
     draw();
   });
   /** Moves the units and everything under them to `next`. */
