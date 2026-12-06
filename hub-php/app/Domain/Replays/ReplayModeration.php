@@ -87,6 +87,8 @@ final class ReplayModeration
             DB::table('replay_team_help')->where('game_id', $gameId)->delete();
             DB::table('replay_analysis')->where('game_id', $gameId)->delete();
             DB::table('replay_analysis_submission')->where('game_id', $gameId)->delete();
+            DB::table('replay_stats')->where('game_id', $gameId)->delete();
+            DB::table('replay_stats_submission')->where('game_id', $gameId)->delete();
             DB::table('replay_chat')->where('game_id', $gameId)->delete();
             DB::table('replay_drawing')->where('game_id', $gameId)->delete();
             DB::table('replay_player')->where('game_id', $gameId)->delete();
