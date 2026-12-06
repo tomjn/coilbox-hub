@@ -34,6 +34,8 @@ final class RunnerRequest
         public readonly ?array $enginesExcept = null,
         public readonly ?int $maxDuration = null,
         public readonly ?int $maxPlayers = null,
+        // Null for an older runner, which makes no stats files.
+        public readonly ?int $statsVersion = null,
     ) {}
 
     /** The request, or the sentence that says what is wrong with the body. */
@@ -56,6 +58,11 @@ final class RunnerRequest
             }
         }
 
+        $stats = $json['stats_version'] ?? null;
+        if ($stats !== null && (! is_int($stats) || $stats < 1 || $stats > self::MAX_VERSION)) {
+            return 'stats_version must be a whole number from 1 to '.self::MAX_VERSION.'.';
+        }
+
         $games = self::restriction($json, 'games');
         if (is_string($games)) {
             return $games;
@@ -68,7 +75,7 @@ final class RunnerRequest
         return new self(
             $runner['runner'], $runner['platform'], $runner['logger_version'], $runner['recorder_version'], $json['track_format'],
             $games['only'] ?? null, $games['except'] ?? null, $engines['only'] ?? null, $engines['except'] ?? null,
-            $json['max_duration'] ?? null, $json['max_players'] ?? null,
+            $json['max_duration'] ?? null, $json['max_players'] ?? null, $stats,
         );
     }
 

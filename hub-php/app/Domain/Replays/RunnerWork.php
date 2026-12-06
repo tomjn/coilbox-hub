@@ -4,6 +4,7 @@ namespace App\Domain\Replays;
 
 use App\Data\Values;
 use App\Support\Bearer;
+use App\Support\Site;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\ConcurrencyErrorDetector;
 use Illuminate\Database\QueryException;
@@ -20,7 +21,7 @@ use Illuminate\Support\Str;
  */
 final class RunnerWork
 {
-    public const REASONS = ['no_replay', 'no_engine', 'no_game', 'no_map', 'diverged', 'timeout', 'crashed', 'refused'];
+    public const REASONS = ['no_replay', 'no_engine', 'no_game', 'no_map', 'diverged', 'timeout', 'crashed', 'refused', RunnerQueue::TRACK_UNUSABLE];
 
     /** How many characters of a failure's detail are kept, as for a refused analysis or file. */
     private const DETAIL_CHARACTERS = 2000;
@@ -37,7 +38,7 @@ final class RunnerWork
             return self::refuse(400, $request, 'bad_request');
         }
 
-        $outdated = self::outdated($request->loggerVersion, $request->recorderVersion);
+        $outdated = self::outdated($request->loggerVersion, $request->recorderVersion, $request->statsVersion);
         if ($outdated !== null) {
             return $outdated;
         }
@@ -60,9 +61,16 @@ final class RunnerWork
             if ($replay === null || ReplayPage::replayUrl($replay) === null) {
                 continue;
             }
-            $claim = self::reserve($auth, $request, $next->need, $replay);
+            $track = null;
+            if (in_array($next->need, RunnerQueue::STATS_NEEDS, true)) {
+                $track = RunnerQueue::statsTrack(DB::table('replay_track')->where('replay_track.game_id', $replay->game_id))->first();
+                if ($track === null || Tracks::url($track) === null) {
+                    continue;
+                }
+            }
+            $claim = self::reserve($auth, $request, $next->need, $replay, $track);
             if ($claim !== null) {
-                return ['status' => 201, 'body' => self::body($claim, $replay), 'headers' => []];
+                return ['status' => 201, 'body' => self::body($claim, $replay, $track), 'headers' => []];
             }
         }
 
@@ -70,22 +78,25 @@ final class RunnerWork
     }
 
     /**
-     * The `409` for a runner more than one version behind the hub on either
-     * number, or null when it may take work.
+     * The `409` for a runner more than one version behind the hub on any
+     * number it sent, or null when it may take work. The answer names the
+     * hub's stats version only to a runner that sent one, so an older runner
+     * gets the body it always has.
      *
      * @return array{status: int, body: array<string, mixed>, headers: array<string, string>}|null
      */
-    public static function outdated(int $loggerVersion, int $recorderVersion): ?array
+    public static function outdated(int $loggerVersion, int $recorderVersion, ?int $statsVersion = null): ?array
     {
         $logger = (int) config('hub.runners.logger_version');
         $recorder = (int) config('hub.runners.recorder_version');
-        if ($loggerVersion >= $logger - 1 && $recorderVersion >= $recorder - 1) {
+        $stats = (int) config('hub.runners.stats_version');
+        if ($loggerVersion >= $logger - 1 && $recorderVersion >= $recorder - 1 && ($statsVersion === null || $statsVersion >= $stats - 1)) {
             return null;
         }
 
         return self::refuse(409, 'This runner is out of date. Update it to take work.', 'outdated', [
             'logger_version' => $logger, 'recorder_version' => $recorder,
-        ]);
+        ] + ($statsVersion === null ? [] : ['stats_version' => $stats]));
     }
 
     /**
@@ -130,6 +141,9 @@ final class RunnerWork
         if (! is_string($reason) || ! in_array($reason, self::REASONS, true)) {
             return self::refuse(400, 'reason must be one of '.implode(', ', self::REASONS).'.', 'bad_request');
         }
+        if ($reason === RunnerQueue::TRACK_UNUSABLE && ! in_array($claim->need, RunnerQueue::STATS_NEEDS, true)) {
+            return self::refuse(400, 'track_unusable is only for a stats or newer_stats claim.', 'bad_request');
+        }
         if ($detail !== null && ! is_string($detail)) {
             return self::refuse(400, 'detail must be text.', 'bad_request');
         }
@@ -142,6 +156,7 @@ final class RunnerWork
             DB::table('replay_work_failure')->insert([
                 'game_id' => $claim->game_id, 'user_id' => $claim->user_id, 'runner' => $claim->runner, 'platform' => $claim->platform,
                 'logger_version' => $claim->logger_version, 'recorder_version' => $claim->recorder_version,
+                'stats_version' => $claim->stats_version, 'track_sha256' => $claim->track_sha256,
                 'reason' => $reason, 'detail' => $detail, 'failed_at' => Values::now(),
             ]);
 
@@ -149,6 +164,26 @@ final class RunnerWork
         });
 
         return $kept ? self::ended() : self::lapsed();
+    }
+
+    /**
+     * The kept log of the replay the runner holds a claim on, as the stats
+     * file is made from it. The log as text, or a refusal.
+     *
+     * @return array{status: int, body: array<string, mixed>|string, headers: array<string, string>}
+     */
+    public static function log(Bearer $auth, string $id): array
+    {
+        $claim = self::find($auth, $id);
+        if ($claim === null) {
+            return self::lapsed();
+        }
+        $events = DB::table('replay_analysis')->where('game_id', $claim->game_id)->value('events');
+        if ($events === null) {
+            return self::refuse(404, 'The replay has no kept analysis.', 'no_log');
+        }
+
+        return ['status' => 200, 'body' => (string) $events, 'headers' => ['Content-Type' => 'application/x-ndjson; charset=utf-8']];
     }
 
     /** Ends the replay's claim and drops its failures, for a replay a moderator removed. */
@@ -171,13 +206,13 @@ final class RunnerWork
      * transaction, so there is no lock held between them to deadlock on.
      * Null when another runner got there first.
      */
-    private static function reserve(Bearer $auth, RunnerRequest $request, string $need, object $replay): ?object
+    private static function reserve(Bearer $auth, RunnerRequest $request, string $need, object $replay, ?object $track): ?object
     {
         $now = Values::now();
         $claim = (object) [
             'game_id' => $replay->game_id, 'id' => (string) Str::uuid(), 'user_id' => $auth->userId, 'runner' => $request->runner,
             'platform' => $request->platform, 'logger_version' => $request->loggerVersion, 'recorder_version' => $request->recorderVersion,
-            'need' => $need, 'claimed_at' => $now, 'expires_at' => self::expiry(),
+            'stats_version' => $request->statsVersion, 'track_sha256' => $track?->sha256, 'need' => $need, 'claimed_at' => $now, 'expires_at' => self::expiry(),
         ];
         $fields = (array) $claim;
         unset($fields['game_id']);
@@ -223,9 +258,14 @@ final class RunnerWork
     }
 
     /** @return array<string, mixed> */
-    private static function body(object $claim, object $replay): array
+    private static function body(object $claim, object $replay, ?object $track): array
     {
-        return ['claim' => self::claimFields($claim) + ['replay' => [
+        $stats = $track === null ? [] : [
+            'track' => ['url' => Tracks::url($track), 'sha256' => $track->sha256, 'size' => (int) $track->size],
+            'log' => ['url' => Site::absolute('/api/v1/runner/claims/'.$claim->id.'/log')],
+        ];
+
+        return ['claim' => self::claimFields($claim) + $stats + ['replay' => [
             'game_id' => $replay->game_id,
             'url' => ReplayPage::replayUrl($replay),
             'sha256' => $replay->sha256,

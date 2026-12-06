@@ -41,6 +41,11 @@ return [
         // Coilbox's LOGGER_VERSION and RECORDER_VERSION. Raise them by pull request when Coilbox raises its own.
         'logger_version' => 9,
         'recorder_version' => 5,
+        // Coilbox's STATS_VERSION, raised the same way.
+        'stats_version' => 2,
+        // The lowest recorder version whose track carries the unit type facts a runner needs to make a stats file without the engine.
+        // Recorder 6 adds them (tomjn/coilbox#5634). Older tracks are replaced as newer_track first.
+        'stats_recorder_version' => 6,
         // Choices about how the queue behaves, not measurements.
         'lease_seconds' => (int) env('HUB_RUNNER_LEASE_SECONDS', 900),
         'open_claims' => (int) env('HUB_RUNNER_OPEN_CLAIMS', 4),
