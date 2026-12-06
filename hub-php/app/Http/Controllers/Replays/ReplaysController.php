@@ -6,6 +6,7 @@ use App\Auth\HubSession;
 use App\Domain\Gallery\SearchParams;
 use App\Domain\Moderation\Access;
 use App\Domain\Replays\HeatPicture;
+use App\Domain\Replays\MatchFigures;
 use App\Domain\Replays\PlayerClaims;
 use App\Domain\Replays\Players;
 use App\Domain\Replays\RecordedFactions;
@@ -82,6 +83,8 @@ class ReplaysController extends Controller
             // What the living value chart counts.
             'value' => $value === 'energy' ? 'energy' : 'metal',
             'ready' => $ready,
+            // The match stats file's figures, for the Summary tab's grid (#905).
+            'figures' => $tab === 'summary' ? MatchFigures::of($gameId) : null,
             // Which list the build orders' time axis shows when there are ready times (#780). First finished unless the address asks for orders.
             'list' => $request->query('list') === 'orders' ? 'orders' : 'ready',
             'buildpics' => $tab === 'builds' ? ReplayPage::buildpics($replay, $ready) : [],

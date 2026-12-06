@@ -94,6 +94,10 @@
 
                         <x-replays.roster :sides="$replay['sides']" :spectators="$replay['spectators']" />
 
+                        @if ($figures !== null)
+                            <x-replays.stats-grid :figures="$figures" :teams="$replay['builds']" :minutes="$minutes" :game-id="$replay['game_id']" :base="$base" />
+                        @endif
+
                         @if ($replay['awards'] !== [])
                             {{-- Awards give the winner away, so they are hidden with the result. --}}
                             <p class="text-sm {{ $muted }} [body:has(#replays-show-results:checked)_&]:hidden">Awards are hidden with the result. <label for="replays-show-results" class="cursor-pointer text-neutral-300 underline underline-offset-4 hover:text-white">Show who won</label></p>
@@ -177,5 +181,8 @@
 @if ($replay['map_card']['track'] !== null)
     @push('scripts')
         @vite('resources/js/replays/units.ts')
+        @if ($figures !== null)
+            @vite('resources/js/replays/stats-grid.ts')
+        @endif
     @endpush
 @endif
