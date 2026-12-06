@@ -80,7 +80,7 @@ final class RunnerQueue
     /** The replays that have this need, or null when the request cannot take it. */
     private static function forNeed(string $need, RunnerRequest $request, ?string $userId): ?Builder
     {
-        $query = self::base($request, $userId);
+        $query = self::base($request, $userId, ! in_array($need, self::STATS_NEEDS, true));
         $now = Values::now();
 
         switch ($need) {
@@ -184,9 +184,11 @@ final class RunnerQueue
     /**
      * Listed replays on a mirror that can serve them, that nobody holds and the
      * runner has not failed at its versions, and that pass its restrictions.
-     * A null `$userId` leaves out the claim and failure checks.
+     * A null `$userId` leaves out the claim and failure checks. The match length
+     * and player limits are there to spare a runner long engine runs, so they
+     * apply only when `$engineRun` is true.
      */
-    private static function base(RunnerRequest $request, ?string $userId): Builder
+    private static function base(RunnerRequest $request, ?string $userId, bool $engineRun): Builder
     {
         $query = DB::table('replay')
             ->where('replay.state', 'listed')
@@ -220,10 +222,10 @@ final class RunnerQueue
         if ($request->enginesExcept !== null) {
             $query->whereNotIn('replay.engine', $request->enginesExcept);
         }
-        if ($request->maxDuration !== null) {
+        if ($engineRun && $request->maxDuration !== null) {
             $query->where('replay.duration', '<=', $request->maxDuration);
         }
-        if ($request->maxPlayers !== null) {
+        if ($engineRun && $request->maxPlayers !== null) {
             $query->where(DB::table('replay_player')
                 ->selectRaw('count(*)')
                 ->whereColumn('replay_player.game_id', 'replay.game_id')
