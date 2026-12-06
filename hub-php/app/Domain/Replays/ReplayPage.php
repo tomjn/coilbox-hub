@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\DB;
 final class ReplayPage
 {
     /** The panel's tabs, by the `tab` query value Coilbox uses too. */
-    public const TABS = ['summary' => 'Summary', 'economy' => 'Economy', 'builds' => 'Build orders', 'armies' => 'Armies', 'battles' => 'Battles', 'events' => 'Events and chat'];
+    public const TABS = ['summary' => 'Summary', 'economy' => 'Economy', 'builds' => 'Build orders', 'armies' => 'Armies', 'battles' => 'Battles', 'units' => 'Units', 'events' => 'Events and chat'];
 
     /** What the event list can be narrowed to. */
     public const SHOW = ['all' => 'All', 'chat' => 'Chat', 'players' => 'Players'];
@@ -528,6 +528,26 @@ final class ReplayPage
         }
 
         return ReplayList::unitNames([(object) ['game' => $replay['game']]], array_values(array_unique($names)))[$replay['game']] ?? [];
+    }
+
+    /**
+     * The named units the game's catalogue has a page for, as a set by unit
+     * name. Removed units keep their pages. Empty when the game has no page.
+     *
+     * @param  array<string, mixed>  $replay  as {@see load()} gives it
+     * @param  list<string>  $names
+     * @return array<string, true>
+     */
+    public static function catalogued(array $replay, array $names): array
+    {
+        if ($replay['game_shortname'] === null || $names === []) {
+            return [];
+        }
+        $found = DB::table('game as g')->join('game_unit as u', 'u.game_id', '=', 'g.id')
+            ->whereNull('g.hidden_at')->where('g.shortname', $replay['game_shortname'])
+            ->whereIn('u.unit_name', array_values(array_unique($names)))->pluck('u.unit_name');
+
+        return array_fill_keys($found->all(), true);
     }
 
     /**

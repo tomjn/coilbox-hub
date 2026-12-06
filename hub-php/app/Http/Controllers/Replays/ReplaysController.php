@@ -17,6 +17,7 @@ use App\Domain\Replays\RecordedFactions;
 use App\Domain\Replays\ReplayList;
 use App\Domain\Replays\ReplayModeration;
 use App\Domain\Replays\ReplayPage;
+use App\Domain\Replays\UnitStats;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -65,9 +66,9 @@ class ReplaysController extends Controller
         abort_if($replay === null, 404);
 
         $tab = (string) $request->query('tab', 'summary');
-        // The Armies and Battles tabs are offered only with a stats file the hub can read. The Economy tab needs the history or a stats file for its advantage chart (#915).
+        // The Armies, Battles and Units tabs are offered only with a stats file the hub can read. The Economy tab needs the history or a stats file for its advantage chart (#915).
         $hasStats = MatchFigures::kept($gameId);
-        if (! isset(ReplayPage::TABS[$tab]) || ($tab === 'economy' && $replay['history'] === null && ! $hasStats) || (in_array($tab, ['armies', 'battles'], true) && ! $hasStats)) {
+        if (! isset(ReplayPage::TABS[$tab]) || ($tab === 'economy' && $replay['history'] === null && ! $hasStats) || (in_array($tab, ['armies', 'battles', 'units'], true) && ! $hasStats)) {
             $tab = 'summary';
         }
         $show = (string) $request->query('show', 'all');
@@ -77,15 +78,27 @@ class ReplaysController extends Controller
 
         // Read only for the tab that draws them.
         $ready = $tab === 'builds' ? ReplayPage::ready($replay) : null;
-        $figures = in_array($tab, ['summary', 'armies', 'battles', 'economy'], true) && $hasStats ? MatchFigures::of($gameId) : null;
+        $figures = in_array($tab, ['summary', 'armies', 'battles', 'economy', 'units'], true) && $hasStats ? MatchFigures::of($gameId) : null;
         $armies = $tab === 'armies' && $figures !== null ? new Armies($figures->stats()) : null;
         $battles = $tab === 'battles' && $figures !== null ? new Battles($figures->stats(), $replay['builds']) : null;
         $advantage = $tab === 'economy' && $figures !== null ? new Advantage($figures->stats(), $replay['builds']) : null;
         $economy = $tab === 'economy' && $figures !== null ? new EconomyHealth($figures->stats(), $replay['builds']) : null;
-        // The unit types the tab draws tiles for.
+        $units = $tab === 'units' && $figures !== null ? new UnitStats($figures->stats(), $replay['builds']) : null;
+        // The Units tab's team, sort and chosen unit type, as names in the address so it works without JavaScript (#911).
+        $unitTeam = $units?->team($request->query('team'));
+        $unitSort = UnitStats::sort((string) $request->query('sort', ''));
+        $unitRows = $unitTeam === null ? [] : $units->rows($unitTeam, $unitSort);
+        $unitRow = null;
+        foreach ($unitRows as $row) {
+            if ($row['name'] === $request->query('unit')) {
+                $unitRow = $row;
+            }
+        }
+        // The unit types the tab draws tiles or rows for.
         $tiled = match (true) {
             $armies !== null => array_column($armies->types(), 'name'),
             $battles !== null => $battles->typeNames(),
+            $unitTeam !== null => $units->typeNames($unitTeam, $unitRow['type'] ?? null),
             default => [],
         };
 
@@ -110,14 +123,23 @@ class ReplaysController extends Controller
             'advantageChoice' => Advantage::choice((string) $request->query('advantage', 'army')),
             // Each player's stalls, losses to full storage and idle factories (#907).
             'economy' => $economy,
+            // How each unit type did over the match (#911).
+            'units' => $units,
+            'unitTeam' => $unitTeam,
+            'unitSort' => $unitSort,
+            'unitRows' => $unitRows,
+            'unitRow' => $unitRow,
+            'unitMatchups' => $unitRow === null ? null : $units->matchups($unitTeam, $unitRow['type']),
+            // The unit types the game's catalogue has a page for, which the Units tab links.
+            'catalogued' => $tab === 'units' ? ReplayPage::catalogued($replay, $tiled) : [],
             // Which list the build orders' time axis shows when there are ready times (#780). First finished unless the address asks for orders.
             'list' => $request->query('list') === 'orders' ? 'orders' : 'ready',
             'buildpics' => match ($tab) {
                 'builds' => ReplayPage::buildpics($replay, $ready),
-                'armies', 'battles' => $tiled === [] ? [] : ReplayPage::buildpics($replay, null, $tiled),
+                'armies', 'battles', 'units' => $tiled === [] ? [] : ReplayPage::buildpics($replay, null, $tiled),
                 default => [],
             },
-            // Each unit's name in the catalogue, by unit name, for the Armies and Battles tabs' tiles.
+            // Each unit's name in the catalogue, by unit name, for the Armies and Battles tabs' tiles and the Units tab's rows.
             'unitNames' => ReplayPage::unitNames($replay, $tiled),
             'signedIn' => HubSession::userId() !== null,
             // A moderator sees the forms that hide chat and take the replay down.

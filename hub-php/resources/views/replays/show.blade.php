@@ -15,7 +15,7 @@
     $muted = 'text-neutral-400';
     $pill = 'rounded-full border border-neutral-800 px-2.5 py-0.5 text-xs text-neutral-400';
     $button = 'inline-flex min-h-9 items-center gap-2 rounded-md border border-neutral-700 px-3 py-1.5 text-sm text-neutral-200 transition-colors hover:border-neutral-500 hover:text-white active:border-neutral-400';
-    $tabs = array_filter(ReplayPage::TABS, fn ($label, $key) => ($key !== 'economy' || $replay['history'] !== null || $hasStats) && (! in_array($key, ['armies', 'battles'], true) || $hasStats), ARRAY_FILTER_USE_BOTH);
+    $tabs = array_filter(ReplayPage::TABS, fn ($label, $key) => ($key !== 'economy' || $replay['history'] !== null || $hasStats) && (! in_array($key, ['armies', 'battles', 'units'], true) || $hasStats), ARRAY_FILTER_USE_BOTH);
     $tabHref = fn (string $key) => $key === 'summary' ? $base : $base.'?tab='.$key;
     $wideBuilds = $tab === 'builds' && count($replay['builds']) > 2;
 @endphp
@@ -179,6 +179,12 @@
                 @elseif ($tab === 'battles')
                     @if ($battles !== null)
                         <x-replays.battles :battles="$battles" :figures="$figures" :base="$base" :buildpics="$buildpics" :unit-names="$unitNames" />
+                    @else
+                        <p class="text-sm {{ $muted }}">This replay's match stats file could not be read.</p>
+                    @endif
+                @elseif ($tab === 'units')
+                    @if ($units !== null)
+                        <x-replays.unit-stats :units="$units" :team="$unitTeam" :sort="$unitSort" :rows="$unitRows" :row="$unitRow" :matchups="$unitMatchups" :base="$base" :game="$replay['game_shortname']" :catalogued="$catalogued" :buildpics="$buildpics" :unit-names="$unitNames" />
                     @else
                         <p class="text-sm {{ $muted }}">This replay's match stats file could not be read.</p>
                     @endif
