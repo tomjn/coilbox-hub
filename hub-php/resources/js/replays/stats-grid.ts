@@ -13,6 +13,7 @@ function mount(grid: HTMLElement): void {
   if (!url) return;
   const reveal = Number(grid.dataset.revealFrame);
   const time = grid.querySelector<HTMLElement>("[data-stats-time]");
+  const minutes = grid.querySelector<HTMLInputElement>("input[name=minutes]");
   const teams = [...grid.querySelectorAll<HTMLElement>("tr[data-team]")].map((row) => Number(row.dataset.team));
   const cells = new Map<string, HTMLElement>();
   for (const cell of grid.querySelectorAll<HTMLElement>("td[data-column]")) cells.set(`${cell.closest<HTMLElement>("tr")?.dataset.team}:${cell.dataset.column}`, cell);
@@ -37,6 +38,8 @@ function mount(grid: HTMLElement): void {
         });
       }
       if (time) time.textContent = clockTime(at);
+      // So Apply, and a link made from it, keep the time the grid shows.
+      if (minutes) minutes.value = String(Math.round((at / 60) * 100) / 100);
       grid.dataset.ending = String(frame >= reveal);
     }, () => {
       // The grid keeps the server's minute when the file cannot be read.

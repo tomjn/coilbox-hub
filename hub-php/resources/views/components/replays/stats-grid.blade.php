@@ -45,7 +45,7 @@
                     <tr class="border-b border-neutral-800">
                         <th scope="col" class="px-3 py-2 text-left font-medium">Player</th>
                         @foreach (MatchFigures::COLUMNS as $label)
-                            <th scope="col" class="px-2 py-2 text-right font-medium">{{ $label }}</th>
+                            <th scope="col" class="px-1.5 py-2 text-right font-medium">{{ $label }}</th>
                         @endforeach
                     </tr>
                 </thead>
@@ -54,13 +54,13 @@
                         <tr><th scope="colgroup" colspan="{{ count(MatchFigures::COLUMNS) + 1 }}" class="px-3 pb-1 pt-2 text-left font-medium text-neutral-400">{{ $side === -1 ? 'Unassigned' : 'Team '.($side + 1) }}</th></tr>
                         @foreach ($members as $i => $team)
                             <tr data-team="{{ $team['team'] }}">
-                                <th scope="row" class="px-3 py-1.5 text-left font-normal"><span class="flex items-center gap-1.5"><span class="size-2.5 shrink-0 rounded-sm" style="background: {{ $team['colour'] ?? '#94a3b8' }}"></span><span class="min-w-32 break-words">{{ $team['name'] }}</span></span></th>
+                                <th scope="row" class="px-3 py-1.5 text-left font-normal"><span class="flex items-center gap-1.5"><span class="size-2.5 shrink-0 rounded-sm" style="background: {{ $team['colour'] ?? '#94a3b8' }}"></span><span class="break-words">{{ $team['name'] }}</span></span></th>
                                 @foreach (array_keys(MatchFigures::COLUMNS) as $column)
                                     @php
                                         $v = $values[$team['team']][$column];
                                         $colour = MatchFigures::shadeColour($shades[$column][$team['team']]);
                                     @endphp
-                                    <td data-column="{{ $column }}" class="px-2 py-1.5 text-right tabular-nums"@if ($colour !== null) style="background-color: {{ $colour }}"@endif>{{ $v === null ? '-' : ReplayPage::total($v) }}</td>
+                                    <td data-column="{{ $column }}" class="px-1.5 py-1.5 text-right tabular-nums"@if ($colour !== null) style="background-color: {{ $colour }}"@endif>{{ $v === null ? '-' : ReplayPage::total($v) }}</td>
                                 @endforeach
                             </tr>
                         @endforeach
