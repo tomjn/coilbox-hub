@@ -417,6 +417,54 @@ test("a status column shorter than the status keys is refused by name", () => {
   expect(() => readWindow(unitStates({ 37: Uint16Array.of(0) }), { ...header(), recorderVersion: 7 }, 1)).toThrow("Column 37");
 });
 
+// `rules-params.cbtrack` is Coilbox's `lua/rewind-player/tests/fixtures/small.cbtrack`
+// from commit 993e5f7cb, a recorder 10 track its Rust crate wrote from a seed.
+// Its status keys carry unit rules parameters, columns 49 to 51, and its info
+// chunk names them, columns 219 and 220. The seed gives its header recorder
+// version 4, so the test sets it to 10, which reads the status keys.
+const paramBytes = readFileSync(new URL("../../../tests/Fixtures/replays/rules-params.cbtrack", import.meta.url));
+const paramFile = paramBytes.buffer.slice(paramBytes.byteOffset, paramBytes.byteOffset + paramBytes.byteLength) as ArrayBuffer;
+new DataView(paramFile).setUint16(8, 10, true);
+const PARAM_COLUMNS = [49, 50, 51, 219, 220];
+
+test("a recorder 10 track with unit rules parameters reads as it would without them", async () => {
+  const fetcher: Fetcher = async (start, end) => paramFile.slice(start, end + 1);
+  let carried = 0;
+  const full = await Track.open(fetcher, async (chunk) => {
+    const out = await inflate(chunk);
+    if (readColumns(out).has(49)) carried++;
+    return out;
+  });
+  // The same track as recorder 9 would write it: every chunk without the new columns.
+  const without = await Track.open(fetcher, async (chunk) => {
+    const kept: Record<number, Written> = {};
+    for (const [id, values] of readColumns(await inflate(chunk))) if (!PARAM_COLUMNS.includes(id)) kept[id] = values;
+    return chunkOf(kept);
+  });
+
+  expect(full.header.recorderVersion).toBe(10);
+  expect(full.info).toEqual(without.info);
+  let states = 0;
+  for (let k = 0; k < full.header.windowCount; k++) {
+    const [a, b] = [await full.window(k), await without.window(k)];
+    expect(a).toEqual(b);
+    for (let frame = a.startFrame; frame <= a.endFrame; frame += 30) {
+      forEachAliveUnit(a, frame, (unit) => {
+        const place: UnitPlace = { x: 0, z: 0, fx: 0, fz: 0 };
+        const other: UnitPlace = { x: 0, z: 0, fx: 0, fz: 0 };
+        expect(transformAt(a, unit, frame, place)).toBe(transformAt(b, unit, frame, other));
+        expect(place).toEqual(other);
+        const read = (w: typeof a) => [flagsAt(w, unit, frame), shieldAt(w, unit, frame), stockpileAt(w, unit, frame)];
+        expect(read(a)).toEqual(read(b));
+        if (flagsAt(a, unit, frame) !== null) states++;
+      });
+    }
+  }
+  // The test means something only if the track has parameters and status keys to read past.
+  expect(carried).toBeGreaterThan(0);
+  expect(states).toBeGreaterThan(0);
+});
+
 test("every target in the real track points inside its window and lies within its unit's frames", async () => {
   const track = await Track.open(served().fetcher, inflate);
   let keys = 0;
