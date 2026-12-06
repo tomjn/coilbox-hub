@@ -14,14 +14,14 @@
  * health, build progress, cloak, stun and shield are drawn with
  * `unit-states.ts` (#912), and a carried unit is left to its transport.
  */
-import { clockTime, tellClock } from "./clock";
+import { clockTime, onSeek, tellClock } from "./clock";
 import { formatTotal, type Kills, loadStats } from "./stats";
 import { deathOf, type DrawnMark, killsAt, pickUnit } from "./unit-card";
 import { type Drawing, paintDrawings } from "./drawings";
 import { type GameIcons, growth, IconSprites, type Mark, marksOf, SHAPE_EDGE } from "./icons";
 import { browserInflate, buildAt, entryOf, flagsAt, healthAt, forEachAliveProjectile, forEachAliveUnit, forEachExplosion, httpFetcher, projectileAt, shieldAt, type ShotPlace, teamAt, Track, type TrackFeatures, type TrackWindow, transformAt, type UnitPlace, UnitState, type UnitType, windowOfFrame } from "./track";
 import { barOf, barPlace, decloakOf, healthBand, LEAST_REACH_FOR_BARS, shieldBand, shieldOf } from "./unit-states";
-import { panBy, type View, WHOLE, zoomAbout } from "./view";
+import { panBy, type View, viewOfBox, WHOLE, zoomAbout } from "./view";
 
 /** `LEAST_HALF_MARK`: half the smallest mark in CSS pixels, so a small unit still shows. */
 const LEAST_HALF_MARK = 1.5;
@@ -617,6 +617,8 @@ function mount(root: HTMLElement): void {
         scrub.min = String(firstFrame);
         scrub.max = String(lastFrame);
         scrub.value = String(firstFrame);
+        // The map's size in elmos, for marks placed over the map in elmos, such as a battle's area (#914).
+        root.dataset.mapSize = `${opened.info.mapWidth} ${opened.info.mapHeight}`;
         say("");
         controls.hidden = shown !== "units";
         remark();
@@ -1006,6 +1008,25 @@ function mount(root: HTMLElement): void {
   canvas.addEventListener("pointerup", lift);
   canvas.addEventListener("pointercancel", lift);
   canvas.addEventListener("dblclick", () => setView(WHOLE));
+
+  // A link, such as a battle's on the Battles tab (#914), moves the clock and zooms to a box of the map.
+  onSeek((seek) => {
+    showMode("units");
+    void open().then((opened) => {
+      if (!opened) return;
+      const { firstFrame, lastFrame } = opened.header;
+      setPlaying(false);
+      frame = Math.min(Math.max(seek.frame, firstFrame), lastFrame);
+      scrub.value = String(Math.round(frame));
+      const { mapWidth, mapHeight } = opened.info;
+      if (seek.box && mapWidth > 0 && mapHeight > 0) {
+        const [minX, minZ, maxX, maxZ] = seek.box;
+        setView(viewOfBox(minX / mapWidth, minZ / mapHeight, maxX / mapWidth, maxZ / mapHeight));
+      }
+      drawn = -1;
+      draw();
+    });
+  });
 
   new ResizeObserver(() => {
     if (shown === "units") draw();

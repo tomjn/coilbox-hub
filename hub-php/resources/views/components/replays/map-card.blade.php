@@ -66,6 +66,10 @@
                     <span class="absolute size-3 -translate-x-1/2 [scale:calc(1/var(--map-zoom,1))] -translate-y-1/2 rounded-full border-2 border-white shadow-[0_0_0_1.5px_rgba(9,13,22,.9)]" style="left: {{ $start['left'] }}%; top: {{ $start['top'] }}%; background: {{ $start['colour'] }}" title="{{ $start['name'] }}"></span>
                 @endif
             @endforeach
+            @if ($track !== null)
+                {{-- The battles going on at the clock's time (#914). battles.ts draws them. --}}
+                <svg data-battle-outlines viewBox="0 0 100 100" preserveAspectRatio="none" class="absolute inset-0 size-full" aria-hidden="true"></svg>
+            @endif
             </div>
             @if ($track !== null)
                 <canvas data-units-canvas hidden class="absolute inset-0 size-full" role="img" aria-label="Units of the match over the minimap of {{ $title }}"></canvas>
@@ -157,9 +161,11 @@
         {{-- ReplayTimelineDock's controls for the units mode. --}}
         <div data-units-controls hidden class="flex flex-wrap items-center gap-x-3 gap-y-2">
             <button type="button" data-play class="{{ $control }} w-20">Play</button>
-            <label class="flex min-w-48 flex-1 items-center gap-2 text-xs text-neutral-400">
+            <label class="relative flex min-w-48 flex-1 items-center gap-2 text-xs text-neutral-400">
                 <span class="sr-only">Match time</span>
                 <input type="range" data-scrub min="0" max="0" step="1" value="0" class="h-9 w-full accent-amber-400">
+                {{-- A bar for each battle (#914), in lanes where battles overlap. Inset by half the slider's handle, so a bar starts where the handle's middle is at its time. --}}
+                <span data-battle-bars class="pointer-events-none absolute inset-x-2 bottom-0" aria-hidden="true"></span>
             </label>
             <output data-time class="text-xs tabular-nums text-neutral-300">0:00 / 0:00</output>
             <label class="flex items-center gap-1.5 text-xs text-neutral-400">
@@ -199,6 +205,7 @@
                 <li class="flex items-center gap-1.5"><span class="size-2.5 rounded-full border border-dashed border-neutral-200" aria-hidden="true"></span>Cloaked</li>
                 <li class="flex items-center gap-1.5"><span class="size-2 rotate-45 bg-[rgb(196,181,253)]" aria-hidden="true"></span>Stunned</li>
                 <li class="flex items-center gap-1.5"><span class="size-2.5 rounded-full border border-[rgb(96,165,250)]" aria-hidden="true"></span>Shield, red when drained</li>
+                <li data-battle-key hidden class="flex items-center gap-1.5"><span class="size-2.5 border border-dashed border-pink-400" aria-hidden="true"></span>Battle, its area and time</li>
             </ul>
         </div>
         <p data-units-status hidden role="status" class="text-sm text-neutral-400"></p>

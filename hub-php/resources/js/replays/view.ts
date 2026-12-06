@@ -40,3 +40,14 @@ export function panBy(view: View, dx: number, dy: number): View {
 export function toBox(view: View, px: number, py: number): { x: number; y: number } {
   return { x: (px - view.x) * view.zoom, y: (py - view.y) * view.zoom };
 }
+
+/**
+ * The view that fits a box of the map, given as fractions of the map like
+ * every other place here. The box fills the shorter way of the view, centred,
+ * up to `MAX_ZOOM`, and the view stays inside the map's edge.
+ */
+export function viewOfBox(left: number, top: number, right: number, bottom: number): View {
+  const span = Math.max(right - left, bottom - top);
+  const zoom = Math.min(Math.max(span > 0 ? 1 / span : MAX_ZOOM, 1), MAX_ZOOM);
+  return clampView({ zoom, x: (left + right) / 2 - 0.5 / zoom, y: (top + bottom) / 2 - 0.5 / zoom });
+}
