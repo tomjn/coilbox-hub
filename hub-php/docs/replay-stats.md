@@ -85,7 +85,7 @@ In the hub, read a kept file through `App\Domain\Replays\MatchStats`.
 
 ## The stats grid
 
-The Summary tab of a replay's page has a grid of each team's figures at one time (#905). Coilbox's grid (tomjn/coilbox#5648) uses the same columns and rules, so the two agree. `App\Domain\Replays\MatchFigures` works them out on the server and `resources/js/replays/stats.ts` in the browser. A file with a `statsVersion` newer than `MatchStats::VERSION` still shows the grid, the side bars, the Armies tab, the Battles tab, the advantage chart and the economy block, drawn from the parts the hub knows (#929). Coilbox's format page says each version adds parts or columns and changes none of the older ones. A new part or column reaches a page only when a hub pull request reads it. Raise `hub.runners.stats_version` by pull request when the hub learns a new version, so runners still make files for the newer version.
+The Summary tab of a replay's page has a grid of each team's figures at one time (#905). Coilbox's grid (tomjn/coilbox#5648) uses the same columns and rules, so the two agree. `App\Domain\Replays\MatchFigures` works them out on the server and `resources/js/replays/stats.ts` in the browser. A file with a `statsVersion` newer than `MatchStats::VERSION` still shows the grid, the side bars, the Armies tab, the Battles tab, the Units tab, the advantage chart and the economy block, drawn from the parts the hub knows (#929). Coilbox's format page says each version adds parts or columns and changes none of the older ones. A new part or column reaches a page only when a hub pull request reads it. Raise `hub.runners.stats_version` by pull request when the hub learns a new version, so runners still make files for the newer version.
 
 The figures at frame `f` are:
 
@@ -190,3 +190,28 @@ When the file names `stallFrames`, `excess` and `excessFrames` in `missing`, tho
 Under the figures is a strip the length of the match, with a lane each for metal stalls, energy stalls and idle factories, and a bar for each stretch of those kinds. The stall lanes are left out when the stall figures are not recorded. Losses to full storage are not drawn, as they run for much of most matches. Each bar links to the Economy tab with `minutes` at its start, and with JavaScript `resources/js/replays/battles.ts` moves the unit map to its first frame, as it does for key moments.
 
 The page shows the file's totals, not the stretches added up. Coilbox's format page says a team's stretches of each kind add up to its total. The frames do, but in Coilbox's two measured files a team's `excess` differs from its stretches' `amount` added up by up to 1, from rounding each stretch.
+
+## The Units tab
+
+The Units tab of a replay's page has a table of how each unit type of one team did over the whole match (#911). `App\Domain\Replays\UnitStats` works it out. It is offered whenever the replay keeps a stats file. A file with no `teamUnitTypes`, which is every version 1 file, shows a line saying so.
+
+There is a row for each of the team's rows in `teamUnitTypes`, so a type the team built and did nothing with shows zeros. Each row has the type's build picture, its catalogue name linked to its page in the game's catalogue when the catalogue has it, and these columns:
+
+| Column | What it is |
+|---|---|
+| Built, lost, kills, value killed | `built`, `lost`, `kills` and `killedMetal` |
+| Value lost | The sum of `metal` over the team's rows of the type in `kills` |
+| Damage dealt, damage taken | `damageDealt` and `damageTaken`. Left out when `loggerVersion` is before 5, because the logger wrote no `unit_damage` lines before then and the file has 0 |
+| Killed for each metal | Value killed divided by `built` times the type's `metal` cost. A dash when none were built or the type has no metal cost |
+
+Query parameters choose what the table shows, so it works without JavaScript:
+
+| Parameter | What it does |
+|---|---|
+| `team` | The team. Without it, or for a team with no rows, the first of the page's teams that has rows |
+| `sort` | The column: `name`, `built`, `lost`, `kills`, `killed`, `lostValue`, `dealt`, `taken` or `return`. Without it, `killed`. Names sort A to Z, the rest most first, with a type that has no figure last and ties by name |
+| `unit` | A unit type's name. Its row opens what it killed and what killed it |
+
+What it killed comes from the `matchups` rows with the team and type as attacker, added up by `targetType` over every other team. What killed it comes from the rows with them as the target, added up by the attacker's `type`. Both are by most value killed, then most kills. Damage is shown only when the file has `matchups.damage`. A file before version 7 has no matchups, so its rows cannot be opened. A row's kills and value killed equal its matchups added up, as Coilbox's format page says.
+
+Lost units, such as a lost commander, give the result away, so the whole tab hides until the reader ticks "Show who won".
