@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Http\Middleware\NoRobots;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Tests\Concerns\SeedsGalleryRows;
 use Tests\Concerns\SeedsGameUnitFacts;
 use Tests\Concerns\SeedsMapRows;
@@ -31,6 +33,42 @@ class SeoTest extends TestCase
             ->assertOk()
             ->assertHeader('Content-Type', 'text/plain; charset=utf-8')
             ->assertSee('Sitemap: https://hub.test/sitemap.xml', false);
+    }
+
+    /** Whether a crawler that reads `robots.txt` as Google does may fetch the path. */
+    private function disallowed(string $robots, string $path): bool
+    {
+        // Only the rules for every crawler, before the blocked crawlers' group.
+        $everyone = explode("\n\n", $robots)[0];
+        preg_match_all('/^Disallow: (.+)$/m', $everyone, $rules);
+        foreach ($rules[1] as $rule) {
+            $pattern = '#^'.str_replace('\*', '.*', preg_quote($rule, '#')).'#';
+            if (preg_match($pattern, $path) === 1) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function test_robots_disallows_every_download_route_and_no_page(): void
+    {
+        $robots = $this->get('/robots.txt')->assertOk()->getContent();
+        $downloads = collect(Route::getRoutes()->getRoutes())
+            ->filter(fn ($route) => in_array(NoRobots::class, $route->gatherMiddleware(), true))
+            ->map(fn ($route) => preg_replace('/\{[^}]+\}/', 'x', '/'.$route->uri()))
+            ->values()->all();
+        $this->assertContains('/map/x/download/x', $downloads);
+        $this->assertContains('/map/x/mirror', $downloads);
+        $this->assertContains('/games/x/download/x', $downloads);
+        $this->assertContains('/replays/data/x/x', $downloads);
+
+        foreach ($downloads as $path) {
+            $this->assertTrue($this->disallowed($robots, $path), "robots.txt lets crawlers fetch {$path}");
+        }
+        foreach (['/map/comet', '/games/BA', '/engines', '/replays/data', '/replays/abc'] as $page) {
+            $this->assertFalse($this->disallowed($robots, $page), "robots.txt keeps crawlers off {$page}");
+        }
     }
 
     public function test_the_sitemap_lists_items_maps_and_games(): void

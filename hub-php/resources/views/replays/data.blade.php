@@ -32,7 +32,7 @@
                 @foreach (ReplayData::FILES as $file => $what)
                     @isset($latest['files'][$file])
                         <li>
-                            <a class="{{ $link }}" href="/replays/data/{{ $latest['week'] }}/{{ $file }}.csv">{{ $file }}.csv</a>
+                            <a class="{{ $link }}" rel="nofollow" href="/replays/data/{{ $latest['week'] }}/{{ $file }}.csv">{{ $file }}.csv</a>
                             <span class="text-sm text-neutral-400">{{ $rows($latest['files'][$file]['rows']) }}, {{ $size($latest['files'][$file]['bytes']) }}</span>
                         </li>
                     @endisset
@@ -50,7 +50,7 @@
                     <li>
                         {{ $date($week['week']) }}:
                         @foreach (array_keys(ReplayData::FILES) as $file)
-                            <a class="{{ $link }}" href="/replays/data/{{ $week['week'] }}/{{ $file }}.csv">{{ $file }}.csv</a>@if (! $loop->last), @endif
+                            <a class="{{ $link }}" rel="nofollow" href="/replays/data/{{ $week['week'] }}/{{ $file }}.csv">{{ $file }}.csv</a>@if (! $loop->last), @endif
                         @endforeach
                     </li>
                 @endforeach

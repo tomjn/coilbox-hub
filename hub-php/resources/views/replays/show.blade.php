@@ -47,10 +47,10 @@
             </div>
             <div class="flex flex-wrap items-center gap-2">
                 @foreach ($replay['downloads']['tracks'] as $track)
-                    <a href="{{ $track['url'] }}" class="{{ $button }}" download><x-icon name="download" class="size-4" />Download track</a>
+                    <a href="{{ $track['url'] }}" class="{{ $button }}" rel="nofollow" download><x-icon name="download" class="size-4" />Download track</a>
                 @endforeach
                 @if ($replay['downloads']['replay'] !== null)
-                    <a href="{{ $replay['downloads']['replay'] }}" class="{{ $button }} border-amber-500/60 bg-amber-400 font-medium text-neutral-950 hover:border-amber-300 hover:bg-amber-300 hover:text-neutral-950 active:bg-amber-500" download><x-icon name="download" class="size-4" />Download replay</a>
+                    <a href="{{ $replay['downloads']['replay'] }}" class="{{ $button }} border-amber-500/60 bg-amber-400 font-medium text-neutral-950 hover:border-amber-300 hover:bg-amber-300 hover:text-neutral-950 active:bg-amber-500" rel="nofollow" download><x-icon name="download" class="size-4" />Download replay</a>
                 @else
                     <p class="text-sm {{ $muted }}">The replay file is not available to download just now.</p>
                 @endif

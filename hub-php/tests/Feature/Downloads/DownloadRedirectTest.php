@@ -109,6 +109,39 @@ class DownloadRedirectTest extends TestCase
         $this->get('/games/nothing/download/0')->assertNotFound();
     }
 
+    public function test_every_download_route_asks_crawlers_not_to_index_or_follow(): void
+    {
+        foreach (['/map/comet/download/0', '/map/comet/mirror', '/games/BA/download/1'] as $path) {
+            $this->get($path)->assertStatus(302)->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+        }
+        // A missing download says the same.
+        $this->get('/map/comet/download/4')->assertNotFound()->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+    }
+
+    public function test_the_pages_stay_open_to_crawlers(): void
+    {
+        $this->get('/map/comet')->assertOk()->assertHeaderMissing('X-Robots-Tag');
+        $this->get('/games/BA')->assertOk()->assertHeaderMissing('X-Robots-Tag');
+    }
+
+    public function test_a_crawlers_download_is_sent_on_but_not_counted(): void
+    {
+        $googlebot = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)';
+        $this->withHeader('User-Agent', $googlebot)->get('/map/comet/download/0')->assertRedirect('https://owner.test/comet.sd7');
+        $this->withHeader('User-Agent', $googlebot)->get('/games/BA/download/1')->assertRedirect('https://ba.test/ba.sdz');
+        $this->assertSame([], $this->counted());
+
+        $firefox = 'Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0';
+        $this->withHeader('User-Agent', $firefox)->get('/map/comet/download/0');
+        $this->assertSame([['map', self::MAP_ID, 1]], $this->counted());
+    }
+
+    public function test_a_crawler_telling_coilbox_of_a_download_is_answered_but_not_counted(): void
+    {
+        $this->withHeader('User-Agent', 'GPTBot/1.2')->postJson('/api/v1/maps/downloaded', ['name' => self::COMET])->assertNoContent();
+        $this->assertSame([], $this->counted());
+    }
+
     public function test_the_game_page_links_through_the_counter(): void
     {
         $this->get('/games/BA')->assertOk()

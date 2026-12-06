@@ -41,7 +41,7 @@
                 @if ($sources !== [])
                     <ul class="flex flex-col gap-2">
                         @foreach ($sources as $url)
-                            <li><a href="{{ $url }}" class="{{ Ui::button($loop->first ? 'primary' : 'ghost', 'base', 'flex w-full justify-center text-center') }}">Download from {{ parse_url($url, PHP_URL_HOST) }}</a></li>
+                            <li><a href="{{ $url }}" rel="nofollow" class="{{ Ui::button($loop->first ? 'primary' : 'ghost', 'base', 'flex w-full justify-center text-center') }}">Download from {{ parse_url($url, PHP_URL_HOST) }}</a></li>
                         @endforeach
                     </ul>
                     <p class="text-sm text-neutral-400">{{ Engines::size($engine['size']) }}, a 7z archive.</p>
