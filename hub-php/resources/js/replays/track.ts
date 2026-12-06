@@ -5,9 +5,10 @@
  * Coilbox's own map view reads windows its Rust side has decoded. The hub has
  * no Rust side, so this reads the file itself: the header and index first,
  * then the info chunk, then each window's main chunk as the view asks for it,
- * each by a byte range. Only the columns a top down view of units draws are
- * decoded: a unit's place, facing, build progress and team. The curves are
- * Coilbox's `replayTrack/curves.ts`, in the same order.
+ * each by a byte range. Only the columns a top down view draws are decoded:
+ * a unit's place, facing, build progress and team, each shot's path (#897),
+ * and where each feature stood and when. The curves are Coilbox's
+ * `replayTrack/curves.ts`, in the same order.
  *
  * Typed arrays read in the machine's byte order and the file is little
  * endian, as every machine a browser runs on is.
@@ -36,10 +37,13 @@ export interface TrackHeader {
   windowLength: number;
   windowCount: number;
   positionShift: number;
+  velocityShift: number;
   rotationBits: number;
   headerSize: number;
   infoBlock: number;
   infoLength: number;
+  featuresBlock: number;
+  featuresLength: number;
 }
 
 export interface TrackTeam {
@@ -57,6 +61,15 @@ export interface TrackInfo {
   /** Elmos, or 0 when the track does not say. */
   mapWidth: number;
   mapHeight: number;
+}
+
+/** Every feature of the match, wrecks and the map's own rocks and trees alike. Frames are absolute, places in elmos. */
+export interface TrackFeatures {
+  count: number;
+  first: Uint32Array;
+  last: Uint32Array;
+  x: Float32Array;
+  z: Float32Array;
 }
 
 /** One window's units, as flat arrays. Frames are absolute. */
@@ -88,6 +101,20 @@ export interface TrackWindow {
   statusBuild: Uint16Array;
   teamKeyFrame: Uint32Array;
   teamKeyTeam: Uint8Array;
+  projectileCount: number;
+  /** 65,535 for debris, which has no weapon. */
+  projectileWeapon: Uint16Array;
+  projectileFirst: Uint32Array;
+  projectileLast: Uint32Array;
+  /** `projectileCount + 1` entries. A projectile's keys are from its start to the next one's. */
+  projectileKeyStart: Uint32Array;
+  shotFrame: Uint32Array;
+  /** Elmos. */
+  shotX: Float32Array;
+  shotZ: Float32Array;
+  /** Elmos a frame. */
+  shotVx: Float32Array;
+  shotVz: Float32Array;
 }
 
 type Column = Uint8Array | Uint16Array | Int16Array | Uint32Array | Int32Array | Float32Array;
@@ -109,9 +136,12 @@ export function readHeader(bytes: ArrayBuffer): TrackHeader {
     windowLength: v.getUint32(20, true),
     windowCount: v.getUint32(24, true),
     positionShift: v.getUint8(32),
+    velocityShift: v.getUint8(33),
     rotationBits: v.getUint8(34),
     infoBlock: v.getUint32(36, true),
     infoLength: v.getUint32(40, true),
+    featuresBlock: v.getUint32(44, true),
+    featuresLength: v.getUint32(48, true),
   };
   if (header.headerSize < HEADER_BYTES || header.windowLength < 1 || header.windowCount < 1 || header.framesPerSecond < 1) {
     throw new TrackError("The track's header does not describe any windows.");
@@ -188,6 +218,25 @@ export function readInfo(chunk: ArrayBuffer): TrackInfo {
   };
 }
 
+/** The features chunk. Positions are whole position steps, plain. */
+export function readFeatures(chunk: ArrayBuffer, h: TrackHeader): TrackFeatures {
+  const c = readColumns(chunk);
+  const step = 1 / 2 ** h.positionShift;
+  const first = (c.get(132) as Uint32Array | undefined) ?? new Uint32Array(0);
+  const count = first.length;
+  const place = (id: number) => {
+    const column = c.get(id) ?? new Int32Array(count);
+    if (column.length < count) throw new TrackError(`Column ${id} has fewer values than the features.`);
+    return Float32Array.from(column.subarray(0, count) as Int32Array, (value) => value * step);
+  };
+  const last = (c.get(133) as Uint32Array | undefined) ?? new Uint32Array(count);
+  if (last.length < count) throw new TrackError("Column 133 has fewer values than the features.");
+  return { count, first, last, x: place(134), z: place(136) };
+}
+
+/** No features, for a track whose features chunk is empty. */
+const NO_FEATURES: TrackFeatures = { count: 0, first: new Uint32Array(0), last: new Uint32Array(0), x: new Float32Array(0), z: new Float32Array(0) };
+
 /** The first frame of window `k`, and its last. */
 export function windowFrames(h: TrackHeader, k: number): [number, number] {
   const start = h.firstFrame + k * h.windowLength;
@@ -208,8 +257,8 @@ export function readWindow(chunk: ArrayBuffer, h: TrackHeader, k: number): Track
   const n = serial.length;
   const counts = (id: number) => c.get(id) ?? new Uint8Array(n);
   const starts = (per: Column) => {
-    const out = new Uint32Array(n + 1);
-    for (let i = 0; i < n; i++) out[i + 1] = out[i] + per[i];
+    const out = new Uint32Array(per.length + 1);
+    for (let i = 0; i < per.length; i++) out[i + 1] = out[i] + per[i];
     return out;
   };
   const first = counts(6);
@@ -225,11 +274,11 @@ export function readWindow(chunk: ArrayBuffer, h: TrackHeader, k: number): Track
   const unitTeamKeyStart = starts(counts(13));
 
   // Times are frames since the curve's key before, the first from the window's start.
-  const times = (id: number, unitStart: Uint32Array) => {
+  const times = (id: number, unitStart: Uint32Array, entries = n) => {
     const column = c.get(id) ?? new Uint16Array(0);
-    const out = new Uint32Array(unitStart[n]);
+    const out = new Uint32Array(unitStart[entries]);
     if (column.length < out.length) throw new TrackError(`Column ${id} has fewer keys than the units count.`);
-    for (let i = 0; i < n; i++) {
+    for (let i = 0; i < entries; i++) {
       let frame = startFrame;
       for (let j = unitStart[i]; j < unitStart[i + 1]; j++) out[j] = frame += column[j];
     }
@@ -237,14 +286,15 @@ export function readWindow(chunk: ArrayBuffer, h: TrackHeader, k: number): Track
   };
   // A difference with an escape: the narrow column, or the next wide value when it says -32768.
   const step = 1 / 2 ** h.positionShift;
-  const positions = (narrowId: number, wideId: number) => {
+  const escaped = (narrowId: number, wideId: number, keyStart: Uint32Array, entries: number, scale: number) => {
     const narrow = c.get(narrowId) ?? new Int16Array(0);
     const wide = c.get(wideId) ?? new Int32Array(0);
-    const out = new Float32Array(unitTransformStart[n]);
+    const out = new Float32Array(keyStart[entries]);
+    if (narrow.length < out.length) throw new TrackError(`Column ${narrowId} has fewer keys than the counts.`);
     let next = 0;
-    for (let i = 0; i < n; i++) {
+    for (let i = 0; i < entries; i++) {
       let value = 0;
-      for (let j = unitTransformStart[i]; j < unitTransformStart[i + 1]; j++) {
+      for (let j = keyStart[i]; j < keyStart[i + 1]; j++) {
         const d = narrow[j];
         if (d === ESCAPE) {
           if (next >= wide.length) throw new TrackError(`Column ${wideId} ran out of wide values.`);
@@ -252,11 +302,12 @@ export function readWindow(chunk: ArrayBuffer, h: TrackHeader, k: number): Track
         } else {
           value += d;
         }
-        out[j] = value * step;
+        out[j] = value * scale;
       }
     }
     return out;
   };
+  const positions = (narrowId: number, wideId: number) => escaped(narrowId, wideId, unitTransformStart, n, step);
   // A wrapping difference, starting from 0 for each unit.
   const wrapping = <T extends Int16Array | Uint16Array>(id: number, unitStart: Uint32Array, out: T): T => {
     const column = c.get(id) ?? new Uint16Array(out.length);
@@ -267,6 +318,24 @@ export function readWindow(chunk: ArrayBuffer, h: TrackHeader, k: number): Track
     return out;
   };
   const keys = unitTransformStart[n];
+
+  const shots = c.get(80) ?? new Uint32Array(0);
+  const p = shots.length;
+  const shotCounts = (id: number) => {
+    const column = c.get(id) ?? new Uint16Array(p);
+    if (column.length < p) throw new TrackError(`Column ${id} has fewer values than the projectiles.`);
+    return column;
+  };
+  const shotFirst = shotCounts(85);
+  const shotLast = shotCounts(86);
+  const projectileFirst = new Uint32Array(p);
+  const projectileLast = new Uint32Array(p);
+  for (let i = 0; i < p; i++) {
+    projectileFirst[i] = startFrame + shotFirst[i];
+    projectileLast[i] = startFrame + shotLast[i];
+  }
+  const projectileKeyStart = starts(shotCounts(87));
+  const velocityStep = 1 / 2 ** h.velocityShift;
 
   return {
     index: k,
@@ -294,6 +363,16 @@ export function readWindow(chunk: ArrayBuffer, h: TrackHeader, k: number): Track
     statusBuild: wrapping(34, unitStatusStart, new Uint16Array(unitStatusStart[n])),
     teamKeyFrame: times(14, unitTeamKeyStart),
     teamKeyTeam: (c.get(15) as Uint8Array | undefined) ?? new Uint8Array(unitTeamKeyStart[n]),
+    projectileCount: p,
+    projectileWeapon: (c.get(81) as Uint16Array | undefined) ?? new Uint16Array(p),
+    projectileFirst,
+    projectileLast,
+    projectileKeyStart,
+    shotFrame: times(88, projectileKeyStart, p),
+    shotX: escaped(89, 92, projectileKeyStart, p, step),
+    shotZ: escaped(91, 94, projectileKeyStart, p, step),
+    shotVx: escaped(95, 98, projectileKeyStart, p, velocityStep),
+    shotVz: escaped(97, 100, projectileKeyStart, p, velocityStep),
   };
 }
 
@@ -392,11 +471,116 @@ export function forEachAliveUnit(w: TrackWindow, frame: number, visit: (unit: nu
   }
 }
 
+export interface ShotPlace {
+  x: number;
+  z: number;
+  /** Elmos a frame. */
+  vx: number;
+  vz: number;
+}
+
+/**
+ * `projectileAt`: a shot's place and velocity at `frame`. Between two keys `n`
+ * frames apart the place is the cubic through both places that matches both
+ * velocities, and the velocity is its slope divided by `n`. False when the
+ * shot has no keys.
+ */
+export function projectileAt(w: TrackWindow, shot: number, frame: number, out: ShotPlace): boolean {
+  if (!locate(w.shotFrame, w.projectileKeyStart[shot], w.projectileKeyStart[shot + 1], frame)) return false;
+  const { a, b, s } = span;
+  if (b < 0) {
+    out.x = w.shotX[a];
+    out.z = w.shotZ[a];
+    out.vx = w.shotVx[a];
+    out.vz = w.shotVz[a];
+    return true;
+  }
+  const n = w.shotFrame[b] - w.shotFrame[a];
+  const s2 = s * s;
+  const s3 = s2 * s;
+  const h00 = 2 * s3 - 3 * s2 + 1;
+  const h10 = s3 - 2 * s2 + s;
+  const h01 = -2 * s3 + 3 * s2;
+  const h11 = s3 - s2;
+  const d00 = 6 * s2 - 6 * s;
+  const d10 = 3 * s2 - 4 * s + 1;
+  const d01 = -6 * s2 + 6 * s;
+  const d11 = 3 * s2 - 2 * s;
+  out.x = h00 * w.shotX[a] + h10 * n * w.shotVx[a] + h01 * w.shotX[b] + h11 * n * w.shotVx[b];
+  out.z = h00 * w.shotZ[a] + h10 * n * w.shotVz[a] + h01 * w.shotZ[b] + h11 * n * w.shotVz[b];
+  out.vx = (d00 * w.shotX[a] + d10 * n * w.shotVx[a] + d01 * w.shotX[b] + d11 * n * w.shotVx[b]) / n;
+  out.vz = (d00 * w.shotZ[a] + d10 * n * w.shotVz[a] + d01 * w.shotZ[b] + d11 * n * w.shotVz[b]) / n;
+  return true;
+}
+
+/** Calls `visit` with each shot in flight at `frame`. */
+export function forEachAliveProjectile(w: TrackWindow, frame: number, visit: (shot: number) => void): void {
+  for (let i = 0; i < w.projectileCount; i++) {
+    if (w.projectileFirst[i] <= frame && w.projectileLast[i] >= frame) visit(i);
+  }
+}
+
+/** The weapon a piece of debris has, which is none. */
+const DEBRIS = 65_535;
+
+/** Where a shot landed or a unit died. The same object is passed to every visit. */
+export interface ExplosionMark {
+  /** Elmos. */
+  x: number;
+  z: number;
+  /** Frames since it ended, at least 1. */
+  age: number;
+  /** A unit's death, not a shot landing. */
+  death: boolean;
+}
+
+const mark: ExplosionMark = { x: 0, z: 0, age: 0, death: false };
+const lastPlace: UnitPlace = { x: 0, z: 0, fx: 0, fz: 0 };
+
+/**
+ * Coilbox's `forEachExplosion`: calls `visit` for every shot that landed and
+ * every unit that died in the `within` frames before `frame`, in `w` and, for
+ * what ended before `w` began, in `earlier`. The track records no explosions,
+ * so each is worked out from the end of something. Debris is no explosion. A
+ * shot or unit that carries on into the next window has its last frame here on
+ * the window's own last frame, which is never before a frame of this window,
+ * so it is not taken for an end. Anything still there when the recording
+ * stops has no frame after its last, so it never counts.
+ */
+export function forEachExplosion(w: TrackWindow, earlier: TrackWindow | undefined, frame: number, within: number, visit: (explosion: ExplosionMark) => void): void {
+  scanEnds(w, frame, within, Number.POSITIVE_INFINITY, visit);
+  if (earlier) scanEnds(earlier, frame, within, w.startFrame, visit);
+}
+
+function scanEnds(w: TrackWindow, frame: number, within: number, until: number, visit: (explosion: ExplosionMark) => void): void {
+  const ended = (last: number) => last < frame && last < until && frame - last <= within;
+  mark.death = false;
+  for (let i = 0; i < w.projectileCount; i++) {
+    const last = w.projectileLast[i];
+    if (!ended(last) || w.projectileWeapon[i] === DEBRIS) continue;
+    // A projectile always has a key at its last frame.
+    const key = w.projectileKeyStart[i + 1] - 1;
+    mark.x = w.shotX[key];
+    mark.z = w.shotZ[key];
+    mark.age = frame - last;
+    visit(mark);
+  }
+  mark.death = true;
+  for (let i = 0; i < w.unitCount; i++) {
+    const last = w.unitLast[i];
+    if (!ended(last) || !transformAt(w, i, last, lastPlace)) continue;
+    mark.x = lastPlace.x;
+    mark.z = lastPlace.z;
+    mark.age = frame - last;
+    visit(mark);
+  }
+}
+
 /** Windows kept decoded: the one shown and the ones either side of it. */
 const KEPT_WINDOWS = 3;
 
 /**
- * An open track. It holds the header, the index and the info, and keeps the
+ * An open track. It holds the header, the index, the info and the features, and keeps the
  * last few windows it decoded. A window is fetched and decoded once however
  * often it is asked for while it loads.
  */
@@ -407,6 +591,7 @@ export class Track {
   private constructor(
     readonly header: TrackHeader,
     readonly info: TrackInfo,
+    readonly features: TrackFeatures,
     private readonly index: Uint32Array,
     private readonly fetcher: Fetcher,
     private readonly inflate: Inflate,
@@ -417,8 +602,15 @@ export class Track {
     const indexBytes = header.windowCount * INDEX_ENTRY;
     const index = readIndex(await fetcher(header.headerSize, header.headerSize + indexBytes - 1), header.windowCount);
     const infoStart = header.infoBlock * BLOCK;
-    const info = readInfo(await inflate(new Uint8Array(await fetcher(infoStart, infoStart + header.infoLength - 1))));
-    return new Track(header, info, index, fetcher, inflate);
+    const featuresStart = header.featuresBlock * BLOCK;
+    const hasFeatures = header.featuresLength > 0;
+    // The features chunk follows the info chunk, so both come in one range.
+    const end = hasFeatures ? Math.max(infoStart + header.infoLength, featuresStart + header.featuresLength) : infoStart + header.infoLength;
+    const from = hasFeatures ? Math.min(infoStart, featuresStart) : infoStart;
+    const both = await fetcher(from, end - 1);
+    const info = readInfo(await inflate(new Uint8Array(both, infoStart - from, header.infoLength)));
+    const features = hasFeatures ? readFeatures(await inflate(new Uint8Array(both, featuresStart - from, header.featuresLength)), header) : NO_FEATURES;
+    return new Track(header, info, features, index, fetcher, inflate);
   }
 
   /** The window if it is decoded, else undefined. */
