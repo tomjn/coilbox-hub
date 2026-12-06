@@ -54,6 +54,20 @@ final class MatchFigures
         return $stats->statsVersion() > MatchStats::VERSION ? null : new self($stats, $sha256);
     }
 
+    /**
+     * Whether the replay keeps a file of a version the reader knows, without
+     * reading it. A tab that needs the file is offered only then.
+     */
+    public static function kept(string $gameId): bool
+    {
+        return DB::table('replay_stats')->where('game_id', $gameId)->where('stats_version', '<=', MatchStats::VERSION)->exists();
+    }
+
+    public function stats(): MatchStats
+    {
+        return $this->stats;
+    }
+
     /** Where the browser reads the same file. */
     public function url(string $gameId): string
     {

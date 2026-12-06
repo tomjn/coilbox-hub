@@ -15,7 +15,7 @@
     $muted = 'text-neutral-400';
     $pill = 'rounded-full border border-neutral-800 px-2.5 py-0.5 text-xs text-neutral-400';
     $button = 'inline-flex min-h-9 items-center gap-2 rounded-md border border-neutral-700 px-3 py-1.5 text-sm text-neutral-200 transition-colors hover:border-neutral-500 hover:text-white active:border-neutral-400';
-    $tabs = array_filter(ReplayPage::TABS, fn ($label, $key) => $key !== 'economy' || $replay['history'] !== null, ARRAY_FILTER_USE_BOTH);
+    $tabs = array_filter(ReplayPage::TABS, fn ($label, $key) => ($key !== 'economy' || $replay['history'] !== null) && ($key !== 'armies' || $hasStats), ARRAY_FILTER_USE_BOTH);
     $tabHref = fn (string $key) => $key === 'summary' ? $base : $base.'?tab='.$key;
     $wideBuilds = $tab === 'builds' && count($replay['builds']) > 2;
 @endphp
@@ -157,6 +157,12 @@
                     </section>
                 @elseif ($tab === 'builds')
                     <x-replays.build-orders :part="$wideBuilds ? 'top' : 'all'" :builds="$replay['builds']" :units="$replay['units']" :minutes="$minutes" :action="$base" :buildpics="$buildpics" :ready="$ready" :list="$list" :analysed="$replay['analysis'] !== null" />
+                @elseif ($tab === 'armies')
+                    @if ($armies !== null)
+                        <x-replays.armies :figures="$figures" :armies="$armies" :teams="$replay['builds']" :minutes="$minutes" :game-id="$replay['game_id']" :base="$base" :buildpics="$buildpics" :unit-names="$unitNames" />
+                    @else
+                        <p class="text-sm {{ $muted }}">This replay's match stats file could not be read.</p>
+                    @endif
                 @else
                     <x-replays.event-list :timeline="$replay['timeline']" :show="$show" :base="$base" :moderator="$moderator" :game-id="$replay['game_id']" />
                 @endif
@@ -182,9 +188,12 @@
 @if ($replay['map_card']['track'] !== null)
     @push('scripts')
         @vite('resources/js/replays/units.ts')
-        @if ($figures !== null)
+        @if ($figures !== null && $tab === 'summary')
             @vite('resources/js/replays/stats-grid.ts')
             @vite('resources/js/replays/side-bars.ts')
+        @endif
+        @if ($armies !== null)
+            @vite('resources/js/replays/armies.ts')
         @endif
     @endpush
 @endif
