@@ -143,6 +143,8 @@ final class ReplayPage
             // Awards the game recorded win over ones worked out from an analysis, and the two are never mixed (`pickAwards`).
             'awards' => $recorded !== [] ? $recorded : $analysed,
             'awards_source' => $recorded !== [] ? 'recorded' : 'analysis',
+            // Enemy units destroyed that count nothing towards the kill awards worked out here.
+            'awards_unpriced' => $recorded === [] && $facts !== null ? $facts['awards']['unpriced'] : 0,
             'analysis' => $facts === null ? null : self::analysis($gameId, $facts, $teams, $teamName),
             'history' => self::history($teams, $teamName),
             'builds' => self::builds($teams, $teamName),
@@ -833,14 +835,45 @@ final class ReplayPage
                 'teams' => array_map(fn ($t) => $named($t['team']) + ['samples' => $t['samples']], $living['teams']),
             ],
             'teams' => array_map(fn ($t) => $named($t['team']) + $t, $facts['teams']),
-            'unpriced_kills' => $facts['awards']['unpriced'],
         ];
+    }
+
+    /**
+     * The page with the awards from its match stats file (#956), which are
+     * Coilbox's own, in place of the ones worked out here. Awards the game
+     * recorded still win. A file with no `awards` part, which is an older
+     * file or one that names it in `missing`, leaves the page as it is. An
+     * award this page has no title for is left out.
+     *
+     * @param  array<string, mixed>  $replay  as {@see load()} gives it
+     * @return array<string, mixed>
+     */
+    public static function withFileAwards(array $replay, MatchStats $stats): array
+    {
+        $file = $stats->awards();
+        if ($replay['awards_source'] === 'recorded' || $file === null) {
+            return $replay;
+        }
+        $awards = [];
+        foreach ($file['award'] as $i => $id) {
+            if (isset(self::ANALYSED_AWARDS[$id])) {
+                $awards[$id] ??= ['id' => $id, 'places' => []];
+                $awards[$id]['places'][] = ['place' => $file['place'][$i], 'team' => $file['team'][$i], 'score' => $file['score'][$i]];
+            }
+        }
+        $names = array_column($replay['builds'], 'name', 'team');
+
+        return [
+            'awards' => self::analysedAwards(array_values($awards), fn (int $team) => $names[$team] ?? 'Team '.($team + 1)),
+            'awards_source' => 'stats',
+            'awards_unpriced' => $file['unpriced'],
+        ] + $replay;
     }
 
     /**
      * Awards worked out from an analysis, in the recorded awards' shape.
      *
-     * @param  list<array{id: string, places: list<array{place: int, team: int, score: float|null}>}>  $awards
+     * @param  list<array{id: string, places: list<array{place: int, team: int, score: int|float|null}>}>  $awards
      * @return list<array{title: string, places: list<array{place: int, team: string, value: ?string}>}>
      */
     private static function analysedAwards(array $awards, callable $teamName): array

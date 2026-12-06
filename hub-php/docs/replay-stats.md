@@ -215,3 +215,9 @@ Query parameters choose what the table shows, so it works without JavaScript:
 What it killed comes from the `matchups` rows with the team and type as attacker, added up by `targetType` over every other team. What killed it comes from the rows with them as the target, added up by the attacker's `type`. Both are by most value killed, then most kills. Damage is shown only when the file has `matchups.damage`. A file before version 7 has no matchups, so its rows cannot be opened. A row's kills and value killed equal its matchups added up, as Coilbox's format page says.
 
 Lost units, such as a lost commander, give the result away, so the whole tab hides until the reader ticks "Show who won".
+
+## Awards
+
+From version 8 a file has an `awards` part (#956). It holds Coilbox's awards: the teams that destroyed, produced, took and waited the most. Each row is one place in one award, with columns `award`, `place`, `team` and `score`, and the part also has `unpriced`, the enemy units destroyed that have no metal cost. Coilbox's format page has the rules. `MatchStats::awards()` reads the part, and the hub keeps an award it does not know but does not show it.
+
+The Summary tab shows the file's awards in place of the ones `AnalysisFacts` works out from the analysis, so the hub and Coilbox name the same winners. Awards the game recorded itself, as Beyond All Reason does, still win over both. A replay with no file, a file before version 8, or a file that names `awards` in `missing` shows the awards worked out from the analysis, as before. The page rounds each score, and the awards stay hidden until the reader ticks "Show who won".

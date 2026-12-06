@@ -79,6 +79,10 @@ class ReplaysController extends Controller
         // Read only for the tab that draws them.
         $ready = $tab === 'builds' ? ReplayPage::ready($replay) : null;
         $figures = in_array($tab, ['summary', 'armies', 'battles', 'economy', 'units'], true) && $hasStats ? MatchFigures::of($gameId) : null;
+        // Awards show only on the Summary tab, so they come from the file read for its grid.
+        if ($tab === 'summary' && $figures !== null) {
+            $replay = ReplayPage::withFileAwards($replay, $figures->stats());
+        }
         $armies = $tab === 'armies' && $figures !== null ? new Armies($figures->stats()) : null;
         $battles = $tab === 'battles' && $figures !== null ? new Battles($figures->stats(), $replay['builds']) : null;
         $advantage = $tab === 'economy' && $figures !== null ? new Advantage($figures->stats(), $replay['builds']) : null;

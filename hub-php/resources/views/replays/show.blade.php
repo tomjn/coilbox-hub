@@ -122,7 +122,7 @@
                                 @if ($replay['awards_source'] === 'recorded')
                                     <p class="text-xs {{ $muted }}">As {{ $replay['game'] }} recorded them in the replay.</p>
                                 @else
-                                    <p class="text-xs {{ $muted }}">Worked out from the analysis below, as Coilbox works them out. Amounts are in metal.@if ($replay['analysis']['unpriced_kills'] > 0) {{ $replay['analysis']['unpriced_kills'] === 1 ? 'One enemy unit destroyed has no known cost and counts nothing.' : number_format($replay['analysis']['unpriced_kills']).' enemy units destroyed have no known cost and count nothing.' }}@endif</p>
+                                    <p class="text-xs {{ $muted }}">Worked out from the analysis below, as Coilbox works them out. Amounts are in metal.@if ($replay['awards_unpriced'] > 0) {{ $replay['awards_unpriced'] === 1 ? 'One enemy unit destroyed has no known cost and counts nothing.' : number_format($replay['awards_unpriced']).' enemy units destroyed have no known cost and count nothing.' }}@endif</p>
                                 @endif
                             </section>
                         @endif

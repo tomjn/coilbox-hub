@@ -3,6 +3,7 @@
 namespace Tests\Feature\Replays;
 
 use App\Data\Values;
+use App\Domain\Replays\MatchStats;
 use App\Domain\Replays\RunnerQueue;
 use App\Domain\Replays\RunnerRequest;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -413,6 +414,20 @@ class RunnerQueueTest extends TestCase
 
         $this->listed($this->d);
         $this->assertNext($this->d, 'analysis', $this->next($runner));
+    }
+
+    public function test_a_runner_on_stats_version_8_is_offered_newer_stats_for_a_version_7_file(): void
+    {
+        // The hub's own wanted version, not one this test sets (#956).
+        config(['hub.runners.logger_version' => 9, 'hub.runners.recorder_version' => 6]);
+        $this->assertSame(8, config('hub.runners.stats_version'));
+        $this->assertSame(8, MatchStats::VERSION);
+        $this->listed($this->a);
+        $this->analysed($this->a, 9);
+        $this->tracked($this->a, 6);
+        $this->statted($this->a, 7);
+
+        $this->assertNext($this->a, 'newer_stats', $this->next(['recorderVersion' => 6, 'statsVersion' => 8]));
     }
 
     public function test_a_runner_that_sends_no_stats_version_is_offered_no_stats_needs(): void
