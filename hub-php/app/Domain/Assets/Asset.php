@@ -43,24 +43,6 @@ final class Asset
     /** The one variant of an icon type's picture (#896). */
     public const ICON_VARIANT = 'icon';
 
-    /**
-     * The icon picture class, until Coilbox adds the same entry to its
-     * vocabulary and `scripts/sync-vendor.ts` brings it here. The vendored file
-     * stays a byte copy, so its digest still matches Coilbox's.
-     */
-    public const ICON_CLASS = [
-        'keyedOn' => 'icon',
-        'mime' => 'image/webp',
-        'encodeProfile' => 'webp-lossless-128',
-        'lossless' => true,
-        'quality' => null,
-        'maxEdgePx' => 128,
-        'maxBytes' => 65536,
-        'square' => false,
-        'minBitDepth' => null,
-        'grayscale' => false,
-    ];
-
     /** @var array<string, mixed>|null */
     private static ?array $vocabulary = null;
 
