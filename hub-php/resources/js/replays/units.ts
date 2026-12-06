@@ -6,8 +6,10 @@
  * The track is read from its mirror a window at a time (`track.ts`). Like
  * Coilbox it draws wrecks under the units, and shots in flight and explosions
  * over them (#897), which a switch turns off. Coilbox also draws game icons.
- * The hub has no unit icons, so it draws footprints.
+ * The hub has no unit icons, so it draws footprints. Over everything it
+ * draws what players drew on the map (#899), with `drawings.ts`.
  */
+import { type Drawing, paintDrawings } from "./drawings";
 import { browserInflate, buildAt, forEachAliveProjectile, forEachAliveUnit, forEachExplosion, httpFetcher, projectileAt, type ShotPlace, teamAt, Track, type TrackFeatures, type TrackWindow, transformAt, type UnitPlace, windowOfFrame } from "./track";
 import { panBy, type View, WHOLE, zoomAbout } from "./view";
 
@@ -172,7 +174,7 @@ function paintExplosions(ctx: CanvasRenderingContext2D, w: TrackWindow, earlier:
  * `paintUnits` for footprints: one path a team for its finished units, filled
  * once, then each unit under construction on its own with its own opacity.
  */
-function paint(ctx: CanvasRenderingContext2D, track: Track, w: TrackWindow, frame: number, styles: Map<number, TeamStyle>, pixelRatio: number, view: View, effects: boolean): number {
+function paint(ctx: CanvasRenderingContext2D, track: Track, w: TrackWindow, frame: number, styles: Map<number, TeamStyle>, pixelRatio: number, view: View, effects: boolean, drawings: readonly Drawing[]): number {
   const { width, height } = ctx.canvas;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
@@ -265,6 +267,7 @@ function paint(ctx: CanvasRenderingContext2D, track: Track, w: TrackWindow, fram
     paintShots(ctx, w, frame, screen);
     paintExplosions(ctx, w, track.peek(w.index - 1), frame, track.header.framesPerSecond, screen);
   }
+  paintDrawings(ctx, drawings, frame, { sx, sz, ox, oz, pixelRatio });
   return at.size;
 }
 
@@ -272,6 +275,7 @@ function mount(root: HTMLElement): void {
   const url = root.dataset.track;
   if (!url) return;
   const colours = JSON.parse(root.dataset.colours ?? "{}") as Record<string, string>;
+  const drawings = JSON.parse(root.dataset.drawings ?? "[]") as Drawing[];
   const pick = <T extends Element>(selector: string) => root.querySelector<T>(selector);
   const modes = pick<HTMLElement>("[data-units-modes]");
   const canvas = pick<HTMLCanvasElement>("[data-units-canvas]");
@@ -362,7 +366,7 @@ function mount(root: HTMLElement): void {
     resize();
     if (Math.round(frame) === drawn) return;
     drawn = Math.round(frame);
-    paint(ctx, track, w, drawn, styles, window.devicePixelRatio || 1, view, effects.checked);
+    paint(ctx, track, w, drawn, styles, window.devicePixelRatio || 1, view, effects.checked, drawings);
   };
 
   const setPlaying = (on: boolean) => {
