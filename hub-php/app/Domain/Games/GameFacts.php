@@ -16,6 +16,9 @@ use stdClass;
  * that misspelled one and had it dropped would resubmit forever. A client
  * never sends `facts_digest`: the hub computes it.
  *
+ * `iconTypes` and each unit's `iconType` are the map icons (#896), described
+ * in `docs/unit-icons.md`.
+ *
  * `downloads` is the one field that is not a fact. It is an instruction to
  * fetch and run code, so it goes through the edit form's own check and is
  * offered for a person to accept rather than written.
@@ -34,7 +37,7 @@ final class GameFacts
 
     public const MAX_LINKS = 12;
 
-    private const BODY_FIELDS = ['format', 'version', 'shortname', 'release', 'complete', 'startUnits', 'factions', 'units', 'name', 'description', 'baseGame', 'links', 'downloads'];
+    private const BODY_FIELDS = ['format', 'version', 'shortname', 'release', 'complete', 'startUnits', 'factions', 'units', 'name', 'description', 'baseGame', 'links', 'downloads', 'iconTypes'];
 
     private const LINK_FIELDS = ['label', 'url'];
 
@@ -42,7 +45,9 @@ final class GameFacts
 
     private const FACTION_FIELDS = ['key', 'name'];
 
-    private const UNIT_FIELDS = ['name', 'fullName', 'factionKey', 'buildOptions', 'stats', 'morphTargets'];
+    private const ICON_TYPE_FIELDS = ['name', 'size'];
+
+    private const UNIT_FIELDS = ['name', 'fullName', 'factionKey', 'buildOptions', 'stats', 'morphTargets', 'iconType'];
 
     private const MAX_SHORTNAME = 64;
 
@@ -51,6 +56,8 @@ final class GameFacts
     private const MAX_FACTION_KEY = 128;
 
     private const MAX_FACTION_NAME = 256;
+
+    private const MAX_ICON_TYPE = 128;
 
     private const MAX_UNIT_NAME = 128;
 
@@ -147,6 +154,11 @@ final class GameFacts
             }
         }
 
+        $iconTypes = self::readIconTypes($record);
+        if (! $iconTypes['ok']) {
+            return self::fail($iconTypes['error']);
+        }
+
         if (! self::isList($record['units'] ?? null)) {
             return self::fail('`units` is required and must be an array.');
         }
@@ -199,6 +211,7 @@ final class GameFacts
             'base_game' => $baseGame['value'],
             'links' => $links['value'],
             'downloads' => $downloads['value'],
+            'icon_types' => $iconTypes['value'],
         ]];
     }
 
@@ -376,6 +389,10 @@ final class GameFacts
         if (! $morphTargets['ok']) {
             return $morphTargets;
         }
+        $iconType = self::optionalText($record, 'iconType', self::MAX_ICON_TYPE);
+        if (! $iconType['ok']) {
+            return $iconType;
+        }
 
         return ['ok' => true, 'value' => [
             'name' => $name['value'],
@@ -384,7 +401,52 @@ final class GameFacts
             'build_options' => $buildOptions['value'],
             'stats' => $stats['value'],
             'morph_targets' => $morphTargets['value'],
+            'icon_type' => $iconType['value'],
         ]];
+    }
+
+    /**
+     * Every icon type the game defines. Absent means say nothing, the rule
+     * `factions` follows, and a list replaces what the hub holds. The size is
+     * stored as sent, since only the game knows what it means.
+     */
+    private static function readIconTypes(array $record): array
+    {
+        $value = $record['iconTypes'] ?? null;
+        if ($value === null) {
+            return ['ok' => true, 'value' => null];
+        }
+        if (! self::isList($value)) {
+            return ['ok' => false, 'error' => '`iconTypes` must be an array of {name, size} objects.'];
+        }
+        if (count($value) > self::MAX_UNITS) {
+            return ['ok' => false, 'error' => '`iconTypes` may hold at most '.self::MAX_UNITS.' entries.'];
+        }
+        $iconTypes = [];
+        foreach ($value as $entry) {
+            if (! $entry instanceof stdClass) {
+                return ['ok' => false, 'error' => 'An icon type must be a JSON object.'];
+            }
+            $fields = get_object_vars($entry);
+            $extra = self::unknownField($fields, self::ICON_TYPE_FIELDS);
+            if ($extra !== null) {
+                return ['ok' => false, 'error' => 'An icon type has an unknown field: '.$extra];
+            }
+            $name = self::readText($fields, 'name', self::MAX_ICON_TYPE);
+            if (! $name['ok']) {
+                return ['ok' => false, 'error' => 'An icon type '.$name['error']];
+            }
+            $size = $fields['size'] ?? null;
+            if (! (is_int($size) || is_float($size)) || ! is_finite((float) $size)) {
+                return ['ok' => false, 'error' => 'The icon type "'.$name['value'].'" needs a `size` that is a number.'];
+            }
+            if (isset($iconTypes[$name['value']])) {
+                return ['ok' => false, 'error' => 'The icon type "'.$name['value'].'" is sent twice.'];
+            }
+            $iconTypes[$name['value']] = ['name' => $name['value'], 'size' => $size];
+        }
+
+        return ['ok' => true, 'value' => array_values($iconTypes)];
     }
 
     private static function readFaction(mixed $value): array
