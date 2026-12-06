@@ -38,8 +38,9 @@ final class MatchFigures
     private function __construct(private readonly MatchStats $stats, public readonly string $sha256) {}
 
     /**
-     * The replay's kept file, or null when it keeps none, the file does not
-     * read, or its version is newer than the reader knows.
+     * The replay's kept file, or null when it keeps none or the file does not
+     * read. A file newer than `MatchStats::VERSION` is drawn from the parts the
+     * reader knows (#929).
      */
     public static function of(string $gameId): ?self
     {
@@ -49,18 +50,18 @@ final class MatchFigures
         return $stats === null ? null : self::from($stats, (string) $sha256);
     }
 
-    public static function from(MatchStats $stats, string $sha256 = ''): ?self
+    public static function from(MatchStats $stats, string $sha256 = ''): self
     {
-        return $stats->statsVersion() > MatchStats::VERSION ? null : new self($stats, $sha256);
+        return new self($stats, $sha256);
     }
 
     /**
-     * Whether the replay keeps a file of a version the reader knows, without
-     * reading it. A tab that needs the file is offered only then.
+     * Whether the replay keeps a file, of any version, without reading it. A
+     * tab that needs the file is offered only then.
      */
     public static function kept(string $gameId): bool
     {
-        return DB::table('replay_stats')->where('game_id', $gameId)->where('stats_version', '<=', MatchStats::VERSION)->exists();
+        return DB::table('replay_stats')->where('game_id', $gameId)->exists();
     }
 
     public function stats(): MatchStats
