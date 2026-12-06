@@ -21,6 +21,7 @@ use App\Support\HubCache;
  *     ['keyedOn' => 'unit', 'game' => 'BYAR', 'unitName' => 'armsolar', 'variant' => 'buildpic']
  *     ['keyedOn' => 'map', 'mapName' => 'Comet Catcher Remake 1.8', 'variant' => 'minimap']
  *     ['keyedOn' => 'faction', 'game' => 'BYAR', 'factionKey' => 'armada', 'variant' => 'logo']
+ *     ['keyedOn' => 'icon', 'game' => 'BYAR', 'iconType' => 'armcom', 'variant' => 'icon']
  *
  * Held assets, from {@see fetchHeldAssets()}, are an array keyed by
  * {@see Have::identityKey()}. Each value is a held row:
@@ -95,6 +96,12 @@ final class AssetResolver
     public static function faction(string $game, string $factionKey, ?string $variant = null): array
     {
         return ['keyedOn' => 'faction', 'game' => $game, 'factionKey' => $factionKey, 'variant' => $variant ?? Asset::factionLogoVariant()];
+    }
+
+    /** @return array{keyedOn: 'icon', game: string, iconType: string, variant: string} */
+    public static function icon(string $game, string $iconType): array
+    {
+        return ['keyedOn' => 'icon', 'game' => $game, 'iconType' => $iconType, 'variant' => Asset::ICON_VARIANT];
     }
 
     /**

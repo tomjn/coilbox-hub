@@ -20,6 +20,7 @@ final class Fields
         'game' => 64,
         'unit_name' => 128,
         'faction_key' => 128,
+        'icon_type' => 128,
         'map_name' => 256,
         'variant' => 64,
         'source_hash' => 128,
@@ -82,5 +83,10 @@ final class Fields
     public static function factionVariantError(): string
     {
         return '`variant` on a faction must be "'.Asset::factionLogoVariant().'".';
+    }
+
+    public static function iconVariantError(): string
+    {
+        return '`variant` on an icon must be "'.Asset::ICON_VARIANT.'".';
     }
 }

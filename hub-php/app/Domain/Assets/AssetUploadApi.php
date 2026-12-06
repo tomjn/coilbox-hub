@@ -31,6 +31,7 @@ final class AssetUploadApi
         return match ($keyedOn) {
             'unit' => [...self::COMMON, 'game', 'unit_name'],
             'faction' => [...self::COMMON, 'game', 'faction_key'],
+            'icon' => [...self::COMMON, 'game', 'icon_type'],
             'map' => [...self::COMMON, 'map_name', 'map_width', 'map_height', 'world_height_min', 'world_height_max'],
         };
     }
@@ -43,8 +44,8 @@ final class AssetUploadApi
         }
 
         $keyedOn = Js::get($value, 'keyed_on');
-        if (! in_array($keyedOn, ['unit', 'map', 'faction'], true)) {
-            return ['ok' => false, 'error' => '`keyed_on` must be "unit", "map" or "faction".'];
+        if (! in_array($keyedOn, ['unit', 'map', 'faction', 'icon'], true)) {
+            return ['ok' => false, 'error' => '`keyed_on` must be "unit", "map", "faction" or "icon".'];
         }
 
         $extra = Js::unknownField($value, self::fields($keyedOn));
@@ -129,6 +130,22 @@ final class AssetUploadApi
 
             return ['ok' => true, 'declaration' => [
                 'identity' => AssetResolver::faction($game['value'], $factionKey['value'], $variant),
+                ...$common,
+                ...$noMap,
+            ]];
+        }
+
+        if ($keyedOn === 'icon') {
+            $iconType = Fields::text($value, 'icon_type');
+            if (! $iconType['ok']) {
+                return $iconType;
+            }
+            if ($variant !== Asset::ICON_VARIANT) {
+                return ['ok' => false, 'error' => Fields::iconVariantError()];
+            }
+
+            return ['ok' => true, 'declaration' => [
+                'identity' => AssetResolver::icon($game['value'], $iconType['value']),
                 ...$common,
                 ...$noMap,
             ]];

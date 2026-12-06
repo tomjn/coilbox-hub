@@ -25,7 +25,7 @@ final class Caps
             return self::$caps;
         }
         $caps = [];
-        foreach (Asset::vocabulary()['classes'] as $variant => $agreed) {
+        foreach (Asset::vocabulary()['classes'] + [Asset::ICON_VARIANT => Asset::ICON_CLASS] as $variant => $agreed) {
             // A type the hub cannot name a file after is one it cannot store.
             if (! AssetPath::isAssetMime($agreed['mime'])) {
                 throw new RuntimeException('The asset vocabulary encodes "'.$variant.'" as '.$agreed['mime'].', which the hub has no extension for.');
