@@ -552,7 +552,6 @@ function mount(root: HTMLElement): void {
   const ctx = canvas?.getContext("2d");
   if (!modes || !canvas || !layers || !controls || !status || !failed || !play || !scrub || !time || !speed || !effects || !iconSwitch || !barsSwitch || !shieldsSwitch || !cloakSwitch || !card || !ctx) return;
   const heatViews = [...root.querySelectorAll<HTMLElement>("[data-heat-view]")];
-  const unitViews = [...root.querySelectorAll<HTMLElement>("[data-units-view]")];
   modes.hidden = false;
 
   let track: Track | null = null;
@@ -571,6 +570,8 @@ function mount(root: HTMLElement): void {
   const remark = () => {
     if (!track) return;
     marks = marksOf(track.info.unitDefs, track.info.unitTypes, icons, new Set(pictures.keys()));
+    // A track with no unit facts draws footprints with game icons on too, so the key shows the footprint entry (#952).
+    root.toggleAttribute("data-footprints", !track.info.unitTypes);
     drawn = -1;
     draw();
   };
@@ -829,7 +830,6 @@ function mount(root: HTMLElement): void {
     shown = mode;
     for (const button of modes.querySelectorAll<HTMLButtonElement>("[data-mode]")) button.setAttribute("aria-pressed", String(button.dataset.mode === mode));
     for (const el of heatViews) el.hidden = mode === "units";
-    for (const el of unitViews) el.hidden = mode !== "units";
     failed.hidden = mode !== "units" || !broken;
     card.hidden = mode !== "units" || selected === null;
     if (mode === "heat") {
