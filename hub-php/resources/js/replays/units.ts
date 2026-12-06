@@ -10,14 +10,17 @@
  * (#904). A switch draws footprints instead. Over everything it draws what
  * players drew on the map (#899), with `drawings.ts`. Clicking a unit selects
  * it (#913): a ring marks it, rings show its weapon range, sight and radar,
- * and a card beside the map says what it is, with `unit-card.ts`.
+ * and a card beside the map says what it is, with `unit-card.ts`. Each unit's
+ * health, build progress, cloak, stun and shield are drawn with
+ * `unit-states.ts` (#912), and a carried unit is left to its transport.
  */
 import { clockTime, tellClock } from "./clock";
 import { formatTotal, type Kills, loadStats } from "./stats";
 import { deathOf, type DrawnMark, killsAt, pickUnit } from "./unit-card";
 import { type Drawing, paintDrawings } from "./drawings";
 import { type GameIcons, growth, IconSprites, type Mark, marksOf, SHAPE_EDGE } from "./icons";
-import { browserInflate, buildAt, entryOf, healthAt, forEachAliveProjectile, forEachAliveUnit, forEachExplosion, httpFetcher, projectileAt, type ShotPlace, teamAt, Track, type TrackFeatures, type TrackWindow, transformAt, type UnitPlace, windowOfFrame } from "./track";
+import { browserInflate, buildAt, entryOf, flagsAt, healthAt, forEachAliveProjectile, forEachAliveUnit, forEachExplosion, httpFetcher, projectileAt, shieldAt, type ShotPlace, teamAt, Track, type TrackFeatures, type TrackWindow, transformAt, type UnitPlace, UnitState, type UnitType, windowOfFrame } from "./track";
+import { barOf, barPlace, decloakOf, healthBand, LEAST_REACH_FOR_BARS, shieldBand, shieldOf } from "./unit-states";
 import { panBy, type View, WHOLE, zoomAbout } from "./view";
 
 /** `LEAST_HALF_MARK`: half the smallest mark in CSS pixels, so a small unit still shows. */
@@ -53,6 +56,33 @@ interface Ring {
   elmos: number;
   colour: string;
   dash: readonly number[];
+}
+
+/*
+ * Each unit's state (#912), with `unit-states.ts`. Colours chosen by eye, to
+ * read on the dimmed minimap and stay apart from the team colours' usual hues.
+ */
+/** How much of a cloaked unit shows. */
+const CLOAKED_ALPHA = 0.45;
+const CLOAK_EDGE = "rgba(226, 232, 240, 0.9)";
+const CLOAK_DASH = [2, 2];
+/** A bar's track, the build bar, and the health bar from low to high. */
+const BAR_BACK = "rgba(9, 13, 22, 0.85)";
+const BUILD_BAR = "rgb(96, 165, 250)";
+const HEALTH_BARS = ["rgb(248, 113, 113)", "rgb(251, 191, 36)", "rgb(74, 222, 128)"] as const;
+/** The stun mark, a small diamond at the mark's top right, and its half size in CSS pixels. */
+const STUN = "rgb(196, 181, 253)";
+const HALF_STUN = 3.5;
+/** Shield circles from nearly empty to full, red through to blue, one stroke a band. */
+const SHIELD_BANDS = ["rgba(248, 113, 113, 0.8)", "rgba(251, 191, 36, 0.8)", "rgba(125, 211, 252, 0.8)", "rgba(96, 165, 250, 0.9)"] as const;
+const DECLOAK = "rgba(226, 232, 240, 0.5)";
+const DECLOAK_DASH = [4, 4];
+
+/** Which of the state marks the map's switches have on. */
+interface StateSwitches {
+  bars: boolean;
+  shields: boolean;
+  cloak: boolean;
 }
 
 /** A wheel that counts in lines or pages, as Firefox's can, turned into pixels. */
@@ -192,6 +222,85 @@ function paintExplosions(ctx: CanvasRenderingContext2D, w: TrackWindow, earlier:
   ctx.globalAlpha = 1;
 }
 
+/** What `paintStates` reads of each drawn unit. */
+interface StatedUnit {
+  x: number;
+  z: number;
+  reach: number;
+  build: number;
+  health: number | null;
+  flags: number | null;
+}
+
+/**
+ * `paintStates`: a dashed outline round each cloaked unit, then, with `bars`
+ * on, a bar under each unit being built or damaged and a mark beside each
+ * stunned one, for units drawn large enough to read them. Each colour is one
+ * path, so a frame costs the same few fills however many units it has.
+ */
+function paintStates(ctx: CanvasRenderingContext2D, units: Map<number, StatedUnit>, bars: boolean, pixelRatio: number): void {
+  const cloaks = new Path2D();
+  const backs = new Path2D();
+  const build = new Path2D();
+  const health = HEALTH_BARS.map(() => new Path2D());
+  const stuns = new Path2D();
+  let anyCloak = false;
+  let anyBar = false;
+  let anyStun = false;
+  const least = LEAST_REACH_FOR_BARS * pixelRatio;
+  const halfStun = HALF_STUN * pixelRatio;
+  for (const u of units.values()) {
+    if (u.flags !== null && (u.flags & UnitState.Cloaked) !== 0) {
+      const r = u.reach + pixelRatio;
+      cloaks.moveTo(u.x + r, u.z);
+      cloaks.arc(u.x, u.z, r, 0, Math.PI * 2);
+      anyCloak = true;
+    }
+    if (!bars || u.reach < least) continue;
+    const bar = barOf(u.health, u.build);
+    if (bar) {
+      const p = barPlace(u.x, u.z, u.reach, bar.part, pixelRatio);
+      backs.rect(p.x - pixelRatio / 2, p.z - pixelRatio / 2, p.width + pixelRatio, p.height + pixelRatio);
+      (bar.kind === "build" ? build : health[healthBand(bar.part)]).rect(p.x, p.z, p.filled, p.height);
+      anyBar = true;
+    }
+    if (u.flags !== null && (u.flags & UnitState.Stunned) !== 0) {
+      const cx = u.x + u.reach + halfStun;
+      const cz = u.z - u.reach;
+      stuns.moveTo(cx, cz - halfStun);
+      stuns.lineTo(cx + halfStun, cz);
+      stuns.lineTo(cx, cz + halfStun);
+      stuns.lineTo(cx - halfStun, cz);
+      stuns.closePath();
+      anyStun = true;
+    }
+  }
+  if (anyCloak) {
+    ctx.lineWidth = pixelRatio;
+    ctx.setLineDash(CLOAK_DASH.map((d) => d * pixelRatio));
+    ctx.strokeStyle = CLOAK_EDGE;
+    ctx.stroke(cloaks);
+    ctx.setLineDash([]);
+  }
+  if (anyBar) {
+    ctx.fillStyle = BAR_BACK;
+    ctx.fill(backs);
+    ctx.fillStyle = BUILD_BAR;
+    ctx.fill(build);
+    HEALTH_BARS.forEach((colour, band) => {
+      ctx.fillStyle = colour;
+      ctx.fill(health[band]);
+    });
+  }
+  if (anyStun) {
+    ctx.lineWidth = pixelRatio;
+    ctx.strokeStyle = DARK_EDGE;
+    ctx.stroke(stuns);
+    ctx.fillStyle = STUN;
+    ctx.fill(stuns);
+  }
+}
+
 const FOOTPRINT: Mark = { kind: "footprint" };
 
 /** How each unit is drawn: `marks` by unit definition, or null for footprints only, and the tinted icons. */
@@ -205,7 +314,7 @@ interface Marks {
  * once, then each one under construction on its own with its own opacity, then
  * the team's icons.
  */
-function paint(ctx: CanvasRenderingContext2D, track: Track, w: TrackWindow, frame: number, styles: Map<number, TeamStyle>, pixelRatio: number, view: View, effects: boolean, drawings: readonly Drawing[], { marks, sprites }: Marks, drawn: DrawnMark[], selected: number, rings: readonly Ring[]): number {
+function paint(ctx: CanvasRenderingContext2D, track: Track, w: TrackWindow, frame: number, styles: Map<number, TeamStyle>, pixelRatio: number, view: View, effects: boolean, states: StateSwitches, drawings: readonly Drawing[], { marks, sprites }: Marks, drawn: DrawnMark[], selected: number, rings: readonly Ring[]): number {
   const { width, height } = ctx.canvas;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
@@ -224,28 +333,92 @@ function paint(ctx: CanvasRenderingContext2D, track: Track, w: TrackWindow, fram
   paintWrecks(ctx, track.features, track.header.firstFrame, frame, screen);
 
   const grown = growth(view.zoom) * pixelRatio;
-  const byTeam = new Map<number, { units: number[]; building: number[]; icons: number[] }>();
-  const at = new Map<number, { x: number; z: number; fx: number; fz: number; along: number; across: number; build: number; mark: Mark }>();
+  // `faint` holds the footprints and shapes drawn with less than full opacity, each on its own: those under construction and those cloaked.
+  const byTeam = new Map<number, { units: number[]; faint: number[]; icons: number[] }>();
+  const at = new Map<number, { x: number; z: number; fx: number; fz: number; along: number; across: number; build: number; mark: Mark; alpha: number; reach: number; health: number | null; flags: number | null; type: UnitType | undefined }>();
+  const iconEdges = new Map<string, number>();
   forEachAliveUnit(w, frame, (unit) => {
+    // A carried unit is drawn as its transport, so it is not drawn or picked on its own.
+    const flags = flagsAt(w, unit, frame);
+    if (flags !== null && (flags & UnitState.Carried) !== 0) return;
     if (!transformAt(w, unit, frame, place)) return;
     const def = w.unitDef[unit];
     const length = Math.hypot(place.fx, place.fz);
     const build = buildAt(w, unit, frame);
+    const mark = marks?.[def] ?? FOOTPRINT;
+    const across = Math.max(((info.footprintAcross?.[def] ?? 0) / 2) * sx, least);
+    const along = Math.max(((info.footprintAlong?.[def] ?? 0) / 2) * sz, least);
+    let reach: number;
+    if (mark.kind === "shape") reach = (SHAPE_EDGE[mark.class] / 2) * grown * (mark.class === "builder" ? Math.SQRT2 : 1);
+    else if (mark.kind === "icon") {
+      let edge = iconEdges.get(mark.type);
+      if (edge === undefined) {
+        edge = sprites.edge(mark.type, view.zoom, pixelRatio);
+        iconEdges.set(mark.type, edge);
+      }
+      reach = edge / 2;
+    } else reach = Math.max(along, across);
+    const cloaked = flags !== null && (flags & UnitState.Cloaked) !== 0;
+    const alpha = buildAlpha(build) * (cloaked ? CLOAKED_ALPHA : 1);
     at.set(unit, {
       x: place.x * sx - ox,
       z: place.z * sz - oz,
       fx: length < 1e-6 ? 0 : place.fx / length,
       fz: length < 1e-6 ? 1 : place.fz / length,
-      across: Math.max(((info.footprintAcross?.[def] ?? 0) / 2) * sx, least),
-      along: Math.max(((info.footprintAlong?.[def] ?? 0) / 2) * sz, least),
+      across,
+      along,
       build,
-      mark: marks?.[def] ?? FOOTPRINT,
+      mark,
+      alpha,
+      reach,
+      health: states.bars ? healthAt(w, unit, frame) : null,
+      flags,
+      type: info.unitTypes?.[def],
     });
     const team = teamAt(w, unit, frame);
-    const group = byTeam.get(team) ?? { units: [], building: [], icons: [] };
-    (at.get(unit)!.mark.kind === "icon" ? group.icons : build >= 1 ? group.units : group.building).push(unit);
+    const group = byTeam.get(team) ?? { units: [], faint: [], icons: [] };
+    (mark.kind === "icon" ? group.icons : alpha >= 1 ? group.units : group.faint).push(unit);
     byTeam.set(team, group);
   });
+
+  // Shield and decloak circles go under the units, so a unit inside one still shows.
+  if (states.shields || states.cloak) {
+    const shields = SHIELD_BANDS.map(() => new Path2D());
+    const used = SHIELD_BANDS.map(() => false);
+    const decloaks = new Path2D();
+    let anyDecloak = false;
+    for (const [unit, u] of at) {
+      if (u.type === undefined) continue;
+      if (states.shields) {
+        const shield = shieldOf(u.type, u.build, shieldAt(w, unit, frame));
+        if (shield) {
+          const band = shieldBand(shield.charge, SHIELD_BANDS.length);
+          shields[band].moveTo(u.x + shield.elmos * sx, u.z);
+          shields[band].ellipse(u.x, u.z, shield.elmos * sx, shield.elmos * sz, 0, 0, Math.PI * 2);
+          used[band] = true;
+        }
+      }
+      const decloak = states.cloak ? decloakOf(u.type, u.flags) : null;
+      if (decloak !== null) {
+        decloaks.moveTo(u.x + decloak * sx, u.z);
+        decloaks.ellipse(u.x, u.z, decloak * sx, decloak * sz, 0, 0, Math.PI * 2);
+        anyDecloak = true;
+      }
+    }
+    ctx.lineWidth = 1.5 * pixelRatio;
+    SHIELD_BANDS.forEach((colour, band) => {
+      if (!used[band]) return;
+      ctx.strokeStyle = colour;
+      ctx.stroke(shields[band]);
+    });
+    if (anyDecloak) {
+      ctx.lineWidth = pixelRatio;
+      ctx.setLineDash(DECLOAK_DASH.map((d) => d * pixelRatio));
+      ctx.strokeStyle = DECLOAK;
+      ctx.stroke(decloaks);
+      ctx.setLineDash([]);
+    }
+  }
 
   const outline = (unit: number) => {
     const u = at.get(unit)!;
@@ -287,7 +460,7 @@ function paint(ctx: CanvasRenderingContext2D, track: Track, w: TrackWindow, fram
   // Teams in rising order, so the order of drawing does not change from frame to frame.
   for (const team of [...byTeam.keys()].sort((a, b) => a - b)) {
     const style = styles.get(team) ?? { fill: "rgb(148, 156, 170)", edge: DARK_EDGE };
-    const { units, building, icons } = byTeam.get(team)!;
+    const { units, faint, icons } = byTeam.get(team)!;
     ctx.lineWidth = pixelRatio;
     if (units.length > 0) {
       ctx.globalAlpha = 1;
@@ -302,8 +475,8 @@ function paint(ctx: CanvasRenderingContext2D, track: Track, w: TrackWindow, fram
       ctx.strokeStyle = style.fill;
       ctx.stroke();
     }
-    for (const unit of building) {
-      ctx.globalAlpha = buildAlpha(at.get(unit)!.build);
+    for (const unit of faint) {
+      ctx.globalAlpha = at.get(unit)!.alpha;
       ctx.beginPath();
       outline(unit);
       ctx.strokeStyle = style.edge;
@@ -323,11 +496,12 @@ function paint(ctx: CanvasRenderingContext2D, track: Track, w: TrackWindow, fram
       }
       const { sprite, edge } = drawn;
       if (!sprite) continue;
-      ctx.globalAlpha = buildAlpha(u.build);
+      ctx.globalAlpha = u.alpha;
       ctx.drawImage(sprite, u.x - edge / 2, u.z - edge / 2, edge, edge);
     }
   }
   ctx.globalAlpha = 1;
+  paintStates(ctx, at, states.bars, pixelRatio);
   if (effects) {
     paintShots(ctx, w, frame, screen);
     paintExplosions(ctx, w, track.peek(w.index - 1), frame, track.header.framesPerSecond, screen);
@@ -336,13 +510,7 @@ function paint(ctx: CanvasRenderingContext2D, track: Track, w: TrackWindow, fram
 
   // Where each mark reaches, for the click that selects a unit.
   drawn.length = 0;
-  for (const [unit, u] of at) {
-    let reach: number;
-    if (u.mark.kind === "shape") reach = (SHAPE_EDGE[u.mark.class] / 2) * grown * (u.mark.class === "builder" ? Math.SQRT2 : 1);
-    else if (u.mark.kind === "icon") reach = sprites.edge(u.mark.type, view.zoom, pixelRatio) / 2;
-    else reach = Math.max(u.along, u.across);
-    drawn.push({ unit, x: u.x, z: u.z, reach });
-  }
+  for (const [unit, u] of at) drawn.push({ unit, x: u.x, z: u.z, reach: u.reach });
   const chosen = at.get(selected);
   if (chosen) {
     const reach = drawn.find((d) => d.unit === selected)!.reach;
@@ -389,10 +557,13 @@ function mount(root: HTMLElement): void {
   const speed = pick<HTMLSelectElement>("[data-speed]");
   const effects = pick<HTMLInputElement>("[data-effects]");
   const iconSwitch = pick<HTMLInputElement>("[data-icons-switch]");
+  const barsSwitch = pick<HTMLInputElement>("[data-bars-switch]");
+  const shieldsSwitch = pick<HTMLInputElement>("[data-shields-switch]");
+  const cloakSwitch = pick<HTMLInputElement>("[data-cloak-switch]");
   const layers = pick<HTMLElement>("[data-map-layers]");
   const card = pick<HTMLElement>("[data-unit-card]");
   const ctx = canvas?.getContext("2d");
-  if (!modes || !canvas || !layers || !controls || !status || !failed || !play || !scrub || !time || !speed || !effects || !iconSwitch || !card || !ctx) return;
+  if (!modes || !canvas || !layers || !controls || !status || !failed || !play || !scrub || !time || !speed || !effects || !iconSwitch || !barsSwitch || !shieldsSwitch || !cloakSwitch || !card || !ctx) return;
   const heatViews = [...root.querySelectorAll<HTMLElement>("[data-heat-view]")];
   const unitViews = [...root.querySelectorAll<HTMLElement>("[data-units-view]")];
   modes.hidden = false;
@@ -637,7 +808,7 @@ function mount(root: HTMLElement): void {
     const chosen = fillCard(w, drawn);
     const type = selected ? track.info.unitTypes?.[selected.def] : undefined;
     const rings = type ? RINGS.map((r) => ({ elmos: type[r.key], colour: r.colour, dash: r.dash })) : [];
-    paint(ctx, track, w, drawn, styles, window.devicePixelRatio || 1, view, effects.checked, drawings, { marks: iconSwitch.checked ? marks : null, sprites }, drawnMarks, chosen, rings);
+    paint(ctx, track, w, drawn, styles, window.devicePixelRatio || 1, view, effects.checked, { bars: barsSwitch.checked, shields: shieldsSwitch.checked, cloak: cloakSwitch.checked }, drawings, { marks: iconSwitch.checked ? marks : null, sprites }, drawnMarks, chosen, rings);
   };
 
   const setPlaying = (on: boolean) => {
@@ -722,6 +893,18 @@ function mount(root: HTMLElement): void {
     drawn = -1;
     draw();
   });
+  // The state switches (#912) are kept in the address too: `bars=off`, `shields=off`, and `cloak=on`, since cloak circles start off.
+  for (const [input, key, off, on] of [[barsSwitch, "bars", "off", null], [shieldsSwitch, "shields", "off", null], [cloakSwitch, "cloak", null, "on"]] as const) {
+    input.addEventListener("change", () => {
+      const address = new URL(window.location.href);
+      const value = input.checked ? on : off;
+      if (value === null) address.searchParams.delete(key);
+      else address.searchParams.set(key, value);
+      history.replaceState(history.state, "", address);
+      drawn = -1;
+      draw();
+    });
+  }
   /** Moves the units and everything under them to `next`. */
   const setView = (next: View) => {
     if (next.zoom === view.zoom && next.x === view.x && next.y === view.y) return;
