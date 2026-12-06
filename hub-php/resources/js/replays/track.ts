@@ -6,8 +6,9 @@
  * no Rust side, so this reads the file itself: the header and index first,
  * then the info chunk, then each window's main chunk as the view asks for it,
  * each by a byte range. Only the columns a top down view draws are decoded:
- * a unit's place, facing, build progress and team, each shot's path (#897),
- * and where each feature stood and when. The curves are Coilbox's
+ * a unit's place, facing, build progress and team, each weapon's and
+ * builder's target, each shot's path (#897), where each feature stood and
+ * when, and each unit type's facts (#902). The curves are Coilbox's
  * `replayTrack/curves.ts`, in the same order.
  *
  * Typed arrays read in the machine's byte order and the file is little
@@ -61,7 +62,86 @@ export interface TrackInfo {
   /** Elmos, or 0 when the track does not say. */
   mapWidth: number;
   mapHeight: number;
+  /** What the engine said about each unit definition, in the order of `unitDefs`. Null in a track from before recorder version 6. */
+  unitTypes: UnitType[] | null;
 }
+
+/** One unit definition's facts from the info chunk (columns 187 to 218). Distances are elmos. */
+export interface UnitType {
+  /** The engine's id for the definition in the recorded run, the `def` on the event log's lines. */
+  engineId: number;
+  mobile: boolean;
+  builder: boolean;
+  buildMenu: boolean;
+  /** It has a weapon, a shield included. */
+  armed: boolean;
+  /** The map icon's name. The engine gives `default` to a definition that names none. */
+  iconType: string;
+  metalCost: number;
+  energyCost: number;
+  buildTime: number;
+  health: number;
+  shieldRadius: number;
+  shieldPower: number;
+  decloakDistance: number;
+  maxWeaponRange: number;
+  sightDistance: number;
+  radarDistance: number;
+  sonarDistance: number;
+  radarJamDistance: number;
+  sonarJamDistance: number;
+  seismicDistance: number;
+  transportCapacity: number;
+  metalMake: number;
+  energyMake: number;
+  makesMetal: number;
+  extractsMetal: number;
+  windGenerator: number;
+  tidalGenerator: number;
+  /** Per second. Below 0 is income. */
+  metalUpkeep: number;
+  energyUpkeep: number;
+  metalStorage: number;
+  energyStorage: number;
+  incomeEnergy: number;
+  incomeMetal: number;
+  metalExtractorMult: number;
+}
+
+/** The `f32` unit type columns, from 191 on, in the format's order. */
+const UNIT_TYPE_NUMBERS = [
+  "metalCost",
+  "energyCost",
+  "buildTime",
+  "health",
+  "shieldRadius",
+  "shieldPower",
+  "decloakDistance",
+  "maxWeaponRange",
+  "sightDistance",
+  "radarDistance",
+  "sonarDistance",
+  "radarJamDistance",
+  "sonarJamDistance",
+  "seismicDistance",
+  "transportCapacity",
+  "metalMake",
+  "energyMake",
+  "makesMetal",
+  "extractsMetal",
+  "windGenerator",
+  "tidalGenerator",
+  "metalUpkeep",
+  "energyUpkeep",
+  "metalStorage",
+  "energyStorage",
+  "incomeEnergy",
+  "incomeMetal",
+  "metalExtractorMult",
+] as const satisfies readonly (keyof UnitType)[];
+const FIRST_UNIT_TYPE_COLUMN = 187;
+const FIRST_UNIT_TYPE_NUMBER = 191;
+const LAST_UNIT_TYPE_COLUMN = FIRST_UNIT_TYPE_NUMBER + UNIT_TYPE_NUMBERS.length - 1;
 
 /** Every feature of the match, wrecks and the map's own rocks and trees alike. Frames are absolute, places in elmos. */
 export interface TrackFeatures {
@@ -101,6 +181,22 @@ export interface TrackWindow {
   statusBuild: Uint16Array;
   teamKeyFrame: Uint32Array;
   teamKeyTeam: Uint8Array;
+  /** `unitCount + 1` entries. A unit's target tracks are from its start to the next unit's. */
+  unitTargetStart: Uint32Array;
+  /** For each target track, the weapon number from 1, or 0 for builder work. */
+  targetWeapon: Uint8Array;
+  /** Target tracks + 1 entries. A track's keys are from its start to the next track's. */
+  targetKeyStart: Uint32Array;
+  targetFrame: Uint32Array;
+  /** One of `TargetKind`, or a kind this reader does not know. */
+  targetKind: Uint8Array;
+  /** An index in this window's units or projectiles or in the features, by kind. */
+  targetRef: Uint32Array;
+  /** Builder work's build power, 255 for full. */
+  targetPower: Uint8Array;
+  /** Elmos, for a key whose kind is 128 or more, else NaN. */
+  targetX: Float32Array;
+  targetZ: Float32Array;
   projectileCount: number;
   /** 65,535 for debris, which has no weapon. */
   projectileWeapon: Uint16Array;
@@ -208,14 +304,51 @@ export function readInfo(chunk: ArrayBuffer): TrackInfo {
     });
   }
   const map = c.get(180);
+  const unitDefs = strings(c, 162, 163);
   return {
-    unitDefs: strings(c, 162, 163),
+    unitDefs,
     footprintAcross: (c.get(181) as Uint16Array | undefined) ?? null,
     footprintAlong: (c.get(182) as Uint16Array | undefined) ?? null,
     teams,
     mapWidth: map?.[0] ?? 0,
     mapHeight: map?.[1] ?? 0,
+    unitTypes: readUnitTypes(c, unitDefs.length),
   };
+}
+
+/**
+ * Columns 187 to 218, or null when the track has none of them. A writer may
+ * leave out a column whose values are all 0, so a missing one reads 0.
+ */
+function readUnitTypes(c: Map<number, Column>, defs: number): UnitType[] | null {
+  let any = false;
+  for (let id = FIRST_UNIT_TYPE_COLUMN; id <= LAST_UNIT_TYPE_COLUMN; id++) any ||= c.has(id);
+  if (!any) return null;
+  const column = (id: number) => {
+    const values = c.get(id);
+    if (values && values.length < defs) throw new TrackError(`Column ${id} has fewer values than the unit definitions.`);
+    return values;
+  };
+  const engineIds = column(187);
+  const flags = column(188);
+  const icons = strings(c, 189, 190);
+  if (c.has(189) && icons.length < defs) throw new TrackError("Column 189 has fewer values than the unit definitions.");
+  const numbers = UNIT_TYPE_NUMBERS.map((_, i) => column(FIRST_UNIT_TYPE_NUMBER + i));
+  const out: UnitType[] = [];
+  for (let d = 0; d < defs; d++) {
+    const f = flags?.[d] ?? 0;
+    const type = {
+      engineId: engineIds?.[d] ?? 0,
+      mobile: (f & 1) !== 0,
+      builder: (f & 2) !== 0,
+      buildMenu: (f & 4) !== 0,
+      armed: (f & 8) !== 0,
+      iconType: icons[d] ?? "default",
+    } as UnitType;
+    UNIT_TYPE_NUMBERS.forEach((key, i) => (type[key] = numbers[i]?.[d] ?? 0));
+    out.push(type);
+  }
+  return out;
 }
 
 /** The features chunk. Positions are whole position steps, plain. */
@@ -319,6 +452,34 @@ export function readWindow(chunk: ArrayBuffer, h: TrackHeader, k: number): Track
   };
   const keys = unitTransformStart[n];
 
+  // Target keys are few, 26,984 in the whole of Coilbox's BAR benchmark match, so they are decoded with the rest.
+  const unitTargetStart = starts(counts(10));
+  const targetTracks = unitTargetStart[n];
+  const perTrack = (id: number) => {
+    const column = c.get(id) ?? new Uint8Array(targetTracks);
+    if (column.length < targetTracks) throw new TrackError(`Column ${id} has fewer values than the target tracks.`);
+    return column;
+  };
+  const targetWeapon = perTrack(40) as Uint8Array;
+  const targetKeyStart = starts(perTrack(41));
+  const targetKeys = targetKeyStart[targetTracks];
+  const perKey = (id: number, empty: typeof Uint8Array | typeof Uint32Array = Uint8Array) => {
+    const column = c.get(id) ?? new empty(targetKeys);
+    if (column.length < targetKeys) throw new TrackError(`Column ${id} has fewer keys than the target tracks count.`);
+    return column;
+  };
+  const targetKind = perKey(43) as Uint8Array;
+  const targetX = new Float32Array(targetKeys).fill(NaN);
+  const targetZ = new Float32Array(targetKeys).fill(NaN);
+  const placeX = c.get(46) ?? new Int32Array(0);
+  const placeZ = c.get(48) ?? new Int32Array(0);
+  for (let j = 0, next = 0; j < targetKeys; j++) {
+    if (targetKind[j] < 128) continue;
+    if (next >= placeX.length || next >= placeZ.length) throw new TrackError("Columns 46 to 48 ran out of target positions.");
+    targetX[j] = placeX[next] * step;
+    targetZ[j] = placeZ[next++] * step;
+  }
+
   const shots = c.get(80) ?? new Uint32Array(0);
   const p = shots.length;
   const shotCounts = (id: number) => {
@@ -363,6 +524,15 @@ export function readWindow(chunk: ArrayBuffer, h: TrackHeader, k: number): Track
     statusBuild: wrapping(34, unitStatusStart, new Uint16Array(unitStatusStart[n])),
     teamKeyFrame: times(14, unitTeamKeyStart),
     teamKeyTeam: (c.get(15) as Uint8Array | undefined) ?? new Uint8Array(unitTeamKeyStart[n]),
+    unitTargetStart,
+    targetWeapon,
+    targetKeyStart,
+    targetFrame: times(42, targetKeyStart, targetTracks),
+    targetKind,
+    targetRef: perKey(44, Uint32Array) as Uint32Array,
+    targetPower: perKey(45) as Uint8Array,
+    targetX,
+    targetZ,
     projectileCount: p,
     projectileWeapon: (c.get(81) as Uint16Array | undefined) ?? new Uint16Array(p),
     projectileFirst,
@@ -462,6 +632,58 @@ export function teamAt(w: TrackWindow, unit: number, frame: number): number {
   const lo = w.unitTeamKeyStart[unit];
   const after = countAtOrBefore(w.teamKeyFrame, lo, w.unitTeamKeyStart[unit + 1], frame);
   return after === 0 ? w.unitTeam[unit] : w.teamKeyTeam[lo + after - 1];
+}
+
+/** What a target key points at. A kind not listed here is read as nothing. */
+export const TargetKind = {
+  Nothing: 0,
+  Unit: 1,
+  Feature: 2,
+  Projectile: 4,
+  Building: 16,
+  ReclaimingUnit: 17,
+  ReclaimingFeature: 18,
+  Resurrecting: 19,
+  Capturing: 20,
+  Position: 128,
+  Terraforming: 129,
+} as const;
+
+const KNOWN_TARGET_KINDS: ReadonlySet<number> = new Set(Object.values(TargetKind));
+
+export interface TargetMark {
+  kind: number;
+  /** An index in the window's units or projectiles or in the features, by kind. 0 for a position. */
+  ref: number;
+  /** Elmos, for a position or terraforming, else NaN. */
+  x: number;
+  z: number;
+  /** Builder work's build power, 0 to 1. 0 for a weapon. */
+  power: number;
+}
+
+/**
+ * The target of weapon `weapon` (from 1, or 0 for builder work) of unit `unit`
+ * at `frame`: its last key at or before it. False when it has none then, or
+ * the key is nothing or a kind this reader does not know.
+ */
+export function targetAt(w: TrackWindow, unit: number, weapon: number, frame: number, out: TargetMark): boolean {
+  for (let t = w.unitTargetStart[unit]; t < w.unitTargetStart[unit + 1]; t++) {
+    if (w.targetWeapon[t] !== weapon) continue;
+    const lo = w.targetKeyStart[t];
+    const after = countAtOrBefore(w.targetFrame, lo, w.targetKeyStart[t + 1], frame);
+    if (after === 0) return false;
+    const key = lo + after - 1;
+    const kind = w.targetKind[key];
+    if (kind === TargetKind.Nothing || !KNOWN_TARGET_KINDS.has(kind)) return false;
+    out.kind = kind;
+    out.ref = w.targetRef[key];
+    out.x = w.targetX[key];
+    out.z = w.targetZ[key];
+    out.power = w.targetPower[key] / 255;
+    return true;
+  }
+  return false;
 }
 
 /** Calls `visit` with each unit alive at `frame`. */

@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { readFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
-import { buildAt, type ExplosionMark, type Fetcher, forEachAliveProjectile, forEachAliveUnit, forEachExplosion, httpFetcher, projectileAt, readHeader, type ShotPlace, teamAt, Track, TrackError, transformAt, type UnitPlace, windowOfFrame } from "./track";
+import { buildAt, type ExplosionMark, type Fetcher, forEachAliveProjectile, forEachAliveUnit, forEachExplosion, httpFetcher, projectileAt, readHeader, readInfo, readWindow, type ShotPlace, TargetKind, type TargetMark, targetAt, teamAt, Track, TrackError, type TrackHeader, transformAt, type UnitPlace, windowOfFrame } from "./track";
 
 // `sf-tumult.cbtrack` is the track Coilbox recorded of `sf-tumult.sdfz`, and
 // `sf-tumult.events.jsonl` the log its analysis wrote of the same match, so
@@ -180,6 +180,158 @@ test("only the last three windows asked for stay decoded", async () => {
   const track = await Track.open(served().fetcher, inflate);
   for (const k of [0, 1, 2, 3]) await track.window(k);
   expect([0, 1, 2, 3].map((k) => track.peek(k) !== undefined)).toEqual([false, true, true, true]);
+});
+
+type Written = Uint8Array | Uint16Array | Int16Array | Uint32Array | Int32Array | Float32Array;
+const TYPE_CODES = new Map<Function, number>([
+  [Uint8Array, 1],
+  [Uint16Array, 2],
+  [Int16Array, 3],
+  [Uint32Array, 4],
+  [Int32Array, 5],
+  [Float32Array, 6],
+]);
+
+/** A decompressed chunk as the format page lays one out: a count, a table of columns, then each column's values. */
+function chunkOf(columns: Record<number, Written>): ArrayBuffer {
+  const ids = Object.keys(columns).map(Number);
+  let at = 4 + ids.length * 12;
+  const placed = ids.map((id) => {
+    at = Math.ceil(at / 4) * 4;
+    const offset = at;
+    at += columns[id].byteLength;
+    return offset;
+  });
+  const out = new ArrayBuffer(at);
+  const v = new DataView(out);
+  v.setUint32(0, ids.length, true);
+  ids.forEach((id, i) => {
+    const values = columns[id];
+    v.setUint16(4 + i * 12, id, true);
+    v.setUint16(6 + i * 12, TYPE_CODES.get(values.constructor)!, true);
+    v.setUint32(8 + i * 12, placed[i], true);
+    v.setUint32(12 + i * 12, values.length, true);
+    new Uint8Array(out, placed[i], values.byteLength).set(new Uint8Array(values.buffer, values.byteOffset, values.byteLength));
+  });
+  return out;
+}
+
+const text = (...values: string[]): [Uint16Array, Uint8Array] => {
+  const encoded = values.map((s) => new TextEncoder().encode(s));
+  return [Uint16Array.from(encoded, (e) => e.length), Uint8Array.from(encoded.flatMap((e) => [...e]))];
+};
+
+test("a recorder 6 info chunk gives each unit type's facts, and a column left out reads 0", () => {
+  const [defLengths, defBytes] = text("armcom", "armsolar");
+  const [iconLengths, iconBytes] = text("commander", "energy1");
+  const columns: Record<number, Written> = {
+    162: defLengths,
+    163: defBytes,
+    187: Uint16Array.of(31, 204),
+    188: Uint8Array.of(0b1111, 0),
+    189: iconLengths,
+    190: iconBytes,
+  };
+  // Each number column holds its own id, and id + 0.5 for the second definition.
+  for (let id = 191; id <= 218; id++) columns[id] = Float32Array.of(id, id + 0.5);
+  // A writer leaves out a column whose values are all 0.
+  delete columns[216];
+
+  const { unitTypes } = readInfo(chunkOf(columns));
+  expect(unitTypes).toHaveLength(2);
+  const [commander, solar] = unitTypes!;
+  expect(commander).toMatchObject({ engineId: 31, mobile: true, builder: true, buildMenu: true, armed: true, iconType: "commander" });
+  expect(solar).toMatchObject({ engineId: 204, mobile: false, builder: false, buildMenu: false, armed: false, iconType: "energy1" });
+  expect([commander.metalCost, commander.energyCost, commander.buildTime, commander.health]).toEqual([191, 192, 193, 194]);
+  expect([solar.shieldRadius, solar.decloakDistance, solar.maxWeaponRange, solar.sightDistance, solar.radarDistance]).toEqual([195.5, 197.5, 198.5, 199.5, 200.5]);
+  expect([commander.energyStorage, commander.incomeEnergy, commander.incomeMetal, commander.metalExtractorMult]).toEqual([215, 0, 217, 218]);
+});
+
+test("a recorder 5 track has no unit types and still opens", async () => {
+  const track = await Track.open(served().fetcher, inflate);
+  expect(track.header.recorderVersion).toBe(5);
+  expect(track.info.unitTypes).toBeNull();
+});
+
+const header = (): TrackHeader => ({ recorderVersion: 6, framesPerSecond: 30, firstFrame: 0, lastFrame: 1800, windowLength: 900, windowCount: 2, positionShift: 3, velocityShift: 6, rotationBits: 13, headerSize: 96, infoBlock: 0, infoLength: 0, featuresBlock: 0, featuresLength: 0 });
+
+/**
+ * Window 1, frames 900 to 1800, with two units. Unit 0 starts on team 0 and is
+ * given to team 1 on frame 910. Its weapon 1 aims at unit 1 from frame 905, at
+ * a place from 913, then at nothing from 917. Unit 1 builds unit 0 from 903
+ * at full power, then a key of a kind the reader does not know, with a place.
+ */
+function twoUnits(): ArrayBuffer {
+  return chunkOf({
+    2: Uint32Array.of(7, 8),
+    4: Uint8Array.of(0, 1),
+    6: Uint16Array.of(0, 0),
+    7: Uint16Array.of(900, 900),
+    10: Uint8Array.of(1, 1),
+    13: Uint16Array.of(1, 0),
+    14: Uint16Array.of(10),
+    15: Uint8Array.of(1),
+    40: Uint8Array.of(1, 0),
+    41: Uint16Array.of(3, 2),
+    42: Uint16Array.of(5, 8, 4, 3, 7),
+    43: Uint8Array.of(1, 128, 0, 16, 200),
+    44: Uint32Array.of(1, 0, 0, 0, 0),
+    45: Uint8Array.of(0, 0, 0, 255, 0),
+    // Position steps, with 3 bits below the elmo.
+    46: Int32Array.of(800, 16),
+    47: Int32Array.of(0, 0),
+    48: Int32Array.of(1600, 24),
+  });
+}
+
+test("a unit is on the team it was given to from the frame of the change", () => {
+  const w = readWindow(twoUnits(), header(), 1);
+  expect([teamAt(w, 0, 900), teamAt(w, 0, 909), teamAt(w, 0, 910), teamAt(w, 0, 1800)]).toEqual([0, 0, 1, 1]);
+  expect(teamAt(w, 1, 1500)).toBe(1);
+});
+
+test("weapon and builder targets are read by key, and a kind not known is nothing", () => {
+  const w = readWindow(twoUnits(), header(), 1);
+  const mark: TargetMark = { kind: 0, ref: 0, x: 0, z: 0, power: 0 };
+  expect(targetAt(w, 0, 1, 904, mark)).toBe(false);
+  expect(targetAt(w, 0, 1, 905, mark)).toBe(true);
+  expect(mark).toMatchObject({ kind: TargetKind.Unit, ref: 1, power: 0 });
+  expect(mark.x).toBeNaN();
+  expect(targetAt(w, 0, 1, 916, mark)).toBe(true);
+  expect(mark).toMatchObject({ kind: TargetKind.Position, x: 100, z: 200 });
+  expect(targetAt(w, 0, 1, 917, mark)).toBe(false);
+  // Unit 0 has no target track for a second weapon or for builder work.
+  expect(targetAt(w, 0, 2, 905, mark)).toBe(false);
+  expect(targetAt(w, 0, 0, 905, mark)).toBe(false);
+
+  expect(targetAt(w, 1, 0, 909, mark)).toBe(true);
+  expect(mark).toMatchObject({ kind: TargetKind.Building, ref: 0, power: 1 });
+  expect(targetAt(w, 1, 0, 910, mark)).toBe(false);
+  // The unknown kind still took its place from columns 46 to 48.
+  expect([w.targetX[4], w.targetZ[4]]).toEqual([2, 3]);
+});
+
+test("every target in the real track points inside its window and lies within its unit's frames", async () => {
+  const track = await Track.open(served().fetcher, inflate);
+  let keys = 0;
+  for (let k = 0; k < track.header.windowCount; k++) {
+    const w = await track.window(k);
+    for (let unit = 0; unit < w.unitCount; unit++) {
+      for (let t = w.unitTargetStart[unit]; t < w.unitTargetStart[unit + 1]; t++) {
+        for (let j = w.targetKeyStart[t]; j < w.targetKeyStart[t + 1]; j++) {
+          expect(w.targetFrame[j]).toBeGreaterThanOrEqual(w.unitFirst[unit]);
+          // A target that stops existing gets a key of nothing on the frame after its last.
+          expect(w.targetFrame[j]).toBeLessThanOrEqual(w.unitLast[unit] + 1);
+          const kind = w.targetKind[j];
+          if (kind === TargetKind.Unit || (kind >= 16 && kind <= 20 && kind !== 18 && kind !== 19)) expect(w.targetRef[j]).toBeLessThan(w.unitCount);
+          if (kind === TargetKind.Projectile) expect(w.targetRef[j]).toBeLessThan(w.projectileCount);
+          if (kind >= 128) expect(Number.isNaN(w.targetX[j])).toBe(false);
+          keys++;
+        }
+      }
+    }
+  }
+  expect(keys).toBeGreaterThan(0);
 });
 
 test("a file that is not a track is refused by name", () => {
