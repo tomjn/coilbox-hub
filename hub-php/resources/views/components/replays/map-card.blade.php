@@ -29,7 +29,7 @@
     $control = 'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border border-neutral-700 px-3 text-sm text-neutral-200 transition-colors hover:border-neutral-500 active:border-neutral-400';
 @endphp
 <section class="flex min-w-0 flex-col gap-2" aria-labelledby="replay-map"
-    @if ($track !== null) data-replay-units data-track="{{ $track['url'] }}" data-colours="{{ json_encode((object) $track['colours']) }}" @endif>
+    @if ($track !== null) data-replay-units data-track="{{ $track['url'] }}" data-colours="{{ json_encode((object) $track['colours']) }}" data-drawings="{{ json_encode($track['drawings'] ?? []) }}" @endif>
     <{{ $tag }} id="replay-map" class="scroll-mt-4 text-sm font-medium">@if ($heading === null)Map &middot; @if ($href !== null)<a href="{{ $href }}" class="underline-offset-4 hover:underline active:underline">{{ $title }}</a>@else{{ $title }}@endif @else{{ $heading }}@endif</{{ $tag }}>
     <div class="flex flex-col gap-3 rounded-lg border border-neutral-800 bg-card p-3">
     <div class="flex flex-col gap-3 sm:flex-row sm:items-start">
