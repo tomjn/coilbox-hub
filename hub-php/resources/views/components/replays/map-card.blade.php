@@ -29,7 +29,7 @@
     $control = 'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border border-neutral-700 px-3 text-sm text-neutral-200 transition-colors hover:border-neutral-500 active:border-neutral-400';
 @endphp
 <section class="flex min-w-0 flex-col gap-2" aria-labelledby="replay-map"
-    @if ($track !== null) data-replay-units data-track="{{ $track['url'] }}" data-colours="{{ json_encode((object) $track['colours']) }}" data-drawings="{{ json_encode($track['drawings'] ?? []) }}" @endif>
+    @if ($track !== null) data-replay-units data-track="{{ $track['url'] }}" data-colours="{{ json_encode((object) $track['colours']) }}" data-drawings="{{ json_encode($track['drawings'] ?? []) }}" data-icons="{{ json_encode($track['icons'] ?? null) }}" @endif>
     <{{ $tag }} id="replay-map" class="scroll-mt-4 text-sm font-medium">@if ($heading === null)Map &middot; @if ($href !== null)<a href="{{ $href }}" class="underline-offset-4 hover:underline active:underline">{{ $title }}</a>@else{{ $title }}@endif @else{{ $heading }}@endif</{{ $tag }}>
     <div class="flex flex-col gap-3 rounded-lg border border-neutral-800 bg-card p-3">
     <div class="flex flex-col gap-3 sm:flex-row sm:items-start">
@@ -85,7 +85,7 @@
                     <button type="button" data-mode="heat" aria-pressed="true" class="rounded-md px-3 py-1.5 transition-colors aria-pressed:bg-neutral-700 aria-pressed:text-white text-neutral-400 hover:text-neutral-100">Heat</button>
                     <button type="button" data-mode="units" aria-pressed="false" class="rounded-md px-3 py-1.5 transition-colors aria-pressed:bg-neutral-700 aria-pressed:text-white text-neutral-400 hover:text-neutral-100">Units</button>
                 </div>
-                <p data-units-view hidden class="text-xs text-neutral-400">Each unit is its footprint in its team's colour, pointing the way it faces, and faint while it is being built. Grey squares are wrecks. Pale lines are shots in flight, and a yellow circle shows where a shot landed or a unit died.@if (($track['drawings'] ?? []) !== []) Lines and points players drew on the map show from when they drew them until they erased them.@endif</p>
+                <p data-units-view hidden class="text-xs text-neutral-400">Each unit is its game's icon in its team's colour, and faint while it is being built. Where the hub has no icon, a building is a square, a builder a diamond and any other unit a circle. With game icons off, each unit is its footprint, pointing the way it faces. Grey squares are wrecks. Pale lines are shots in flight, and a yellow circle shows where a shot landed or a unit died.@if (($track['drawings'] ?? []) !== []) Lines and points players drew on the map show from when they drew them until they erased them.@endif</p>
             @endif
             <div data-heat-view class="flex flex-col gap-3">
             @if (count($card['layers']) > 1)
@@ -152,7 +152,11 @@
                     @endforeach
                 </select>
             </label>
-            {{-- units.ts keeps this in the address as `shots=off`. --}}
+            {{-- units.ts keeps these in the address as `marks=footprints` and `shots=off`. --}}
+            <label class="flex min-h-9 items-center gap-1.5 text-xs text-neutral-400">
+                <input type="checkbox" data-icons-switch @checked(request()->query('marks') !== 'footprints') class="size-4 accent-amber-400">
+                Game icons
+            </label>
             <label class="flex min-h-9 items-center gap-1.5 text-xs text-neutral-400">
                 <input type="checkbox" data-effects @checked(request()->query('shots') !== 'off') class="size-4 accent-amber-400">
                 Shots and explosions

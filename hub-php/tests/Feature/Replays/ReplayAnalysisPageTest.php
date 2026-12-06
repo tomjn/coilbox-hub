@@ -79,6 +79,48 @@ class ReplayAnalysisPageTest extends ModerationTestCase
         ]);
     }
 
+    /** The `data-icons` the units mode reads, decoded. */
+    private function mapIcons(): mixed
+    {
+        $html = $this->get('/replays/'.self::SF)->assertOk()->getContent();
+        $this->assertSame(1, preg_match('/data-icons="([^"]*)"/', $html, $m));
+
+        return json_decode(html_entity_decode($m[1], ENT_QUOTES), true);
+    }
+
+    public function test_the_units_mode_gets_the_games_icon_types_that_have_pictures(): void
+    {
+        config(['hub.asset_cdn_base' => null]);
+        $this->tracked();
+        // No game on the hub, so no icons, and the map draws shapes.
+        $this->assertNull($this->mapIcons());
+
+        DB::table('game')->insert($this->gameRow(self::GAME, 'SF', ['display_name' => DB::table('replay')->value('game')]));
+        DB::table('game_icon_type')->insert([
+            ['game_id' => self::GAME, 'name' => 'tank', 'size' => 1.5],
+            ['game_id' => self::GAME, 'name' => 'plane', 'size' => 1],
+        ]);
+        DB::table('game_unit')->insert([
+            $this->unitRow(1, self::GAME, 'sftank', ['icon_type' => 'tank']),
+            $this->unitRow(2, self::GAME, 'sfplane', ['icon_type' => 'plane']),
+        ]);
+        // Icon types with no picture yet give nothing to draw.
+        $this->assertNull($this->mapIcons());
+
+        DB::table('asset')->insert([
+            'id' => '55555555-5555-4555-8555-555555555555', 'game' => 'SF', 'unit_name' => null, 'map_name' => null, 'faction_key' => null,
+            'icon_type' => 'tank', 'variant' => 'icon', 'source_hash' => 'raw', 'hash' => 'htank', 'encode_profile' => 'webp-lossless-128',
+            'path' => 'units/SF/icon/htank.webp', 'origin' => 'extracted', 'tier' => 'static', 'mime' => 'image/webp', 'bytes' => 40,
+            'width' => 128, 'height' => 128, 'map_width' => null, 'map_height' => null, 'source_archive' => 'sf.sdz',
+            'seen_at' => '2026-09-01 10:00:00.000000', 'promoted_at' => null, 'uploaded_by' => self::USER, 'moderation' => 'approved',
+            'approval_source' => 'bypass', 'created_at' => '2026-09-01 10:00:00.000000', 'updated_at' => '2026-09-01 10:00:00.000000',
+        ]);
+        $this->assertSame([
+            'types' => ['tank' => ['size' => 1.5, 'url' => 'https://tomjn.github.io/coilbox-assets/units/SF/icon/htank.webp']],
+            'units' => ['sftank' => 'tank'],
+        ], $this->mapIcons());
+    }
+
     public function test_a_replay_with_neither_has_no_units_mode(): void
     {
         $this->get('/replays/'.self::SF)->assertOk()

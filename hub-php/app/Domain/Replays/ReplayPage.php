@@ -2,7 +2,10 @@
 
 namespace App\Domain\Replays;
 
+use App\Data\Data;
+use App\Data\DataException;
 use App\Domain\Games\Cached;
+use App\Domain\Games\IconTypes;
 use App\Domain\Replays\Stream\ChatMessage;
 use App\Domain\Replays\Stream\Event;
 use App\Domain\Replays\Stream\Stream;
@@ -115,6 +118,7 @@ final class ReplayPage
         $teamName = fn (?int $team) => $team !== null && isset($byTeam[$team]) ? self::andList($byTeam[$team]) : 'Team '.(($team ?? -1) + 1);
         $map = ReplayList::maps([(string) $row->map])[$row->map] ?? null;
         $facts = self::facts($gameId);
+        $shortname = DB::table('game')->whereNull('hidden_at')->where('display_name', $row->game)->value('shortname');
         $tracks = array_values(array_filter(Tracks::listed($gameId), fn ($t) => $t['url'] !== null));
         $recorded = self::awards(json_decode((string) $row->extra, true)['bar.awards'] ?? [], $teamName);
         $analysed = $recorded === [] && $facts !== null ? self::analysedAwards($facts['awards']['awards'], $teamName) : [];
@@ -124,7 +128,7 @@ final class ReplayPage
             'game' => $row->game,
             'game_version' => $row->game_version,
             // A replay names its game as the catalogue does. A hidden game has no page to link to.
-            'game_shortname' => DB::table('game')->whereNull('hidden_at')->where('display_name', $row->game)->value('shortname'),
+            'game_shortname' => $shortname,
             'map' => $row->map,
             'map_title' => $map['title'] ?? $row->map,
             'map_slug' => $map['slug'] ?? null,
@@ -150,12 +154,41 @@ final class ReplayPage
                 'colours' => $teams->mapWithKeys(fn ($t) => [(int) $t->team => $t->colour])->filter()->all(),
                 // What players drew on the map, which the units mode draws from its frame (#899).
                 'drawings' => MapDrawings::forMap($gameId, $teams->mapWithKeys(fn ($t) => [(int) $t->team => $t->colour])->filter()->all()),
+                // The game's unit icons, which the units mode draws each unit as (#904).
+                'icons' => $shortname === null ? null : self::icons($shortname),
             ]],
             'downloads' => [
                 'replay' => self::replayUrl($row),
                 'tracks' => $tracks,
             ],
         ];
+    }
+
+    /**
+     * The game's icon types that have a picture, with their size and address,
+     * and each unit's icon type, or null when no icon type has a picture or
+     * the read fails. The map then draws shapes or footprints.
+     *
+     * @return array{types: array<string, array{size: float, url: string}>, units: object}|null
+     */
+    private static function icons(string $shortname): ?array
+    {
+        try {
+            $icons = IconTypes::load(Data::anon(), $shortname);
+        } catch (DataException) {
+            return null;
+        }
+        $types = [];
+        foreach ($icons['icon_types'] ?? [] as $type) {
+            if ($type['picture'] !== null) {
+                $types[$type['name']] = ['size' => $type['size'], 'url' => $type['picture']['url']];
+            }
+        }
+
+        // Only units whose icon has a picture, to keep the page small.
+        $units = array_filter((array) ($icons['units'] ?? []), fn ($type) => isset($types[$type]));
+
+        return $types === [] ? null : ['types' => $types, 'units' => (object) $units];
     }
 
     /** `formatDuration`: m:ss, or h:mm:ss from an hour. */
