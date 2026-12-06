@@ -31,6 +31,7 @@ The `/api/v1` responses are a contract with the Coilbox desktop app. A field ren
 
 - The lead session starts and stops local services with `scripts/local-services.sh up` and `down`. `up dev` runs this app at `http://localhost:8100`, and `up mariadb` starts MariaDB on port 3307. Other sessions do not start, stop or restart them, and do not run `php artisan serve` themselves.
 - `php artisan test` runs the tests. Tests seed the tables they read and never call the network. Any HTTP request a test did not fake with `Http::fake()` fails.
+- `bun run test` runs the TypeScript tests, the `*.test.ts` files under `resources/js`, with Vitest. Import `test`, `expect` and `vi` from `vitest`, not `bun:test`, and do not run them with `bun test`. CI runs them in the `php` job.
 - `bun run build` rebuilds the CSS after adding Tailwind classes in new files.
 - Run `vendor/bin/pint` only on your own files, with their paths or `--dirty`. Over the whole folder it reformats dozens of unrelated files. On `app/Data/MirrorFunctions.php` it also rewrites unrelated imports, so revert those hunks.
 - Migration names are dated ahead of today. Check the latest name in `database/migrations` and date a new one after it.
