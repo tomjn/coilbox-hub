@@ -58,6 +58,21 @@ class RunnerController extends Controller
         return $auth instanceof JsonResponse ? $auth : self::answer(RunnerWork::fail($auth, $id, $request->getContent()));
     }
 
+    /** The kept log for a replay the runner holds a claim on (#903). */
+    public function log(Request $request, string $id): JsonResponse|Response
+    {
+        $auth = Bearer::authenticate($request, runner: true);
+        if ($auth instanceof JsonResponse) {
+            return $auth;
+        }
+        $result = RunnerWork::log($auth, $id);
+        if (is_string($result['body'])) {
+            return new Response($result['body'], $result['status'], $result['headers'] + Api::CORS_HEADERS + ['Cache-Control' => 'no-store']);
+        }
+
+        return self::answer($result);
+    }
+
     public function preflight(): Response
     {
         return Api::preflight();
