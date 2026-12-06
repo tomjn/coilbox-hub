@@ -345,13 +345,30 @@ class ReplayArmiesTest extends ModerationTestCase
         // Asking for it without a file shows the summary.
         $this->get('/replays/'.self::SF.'?tab=armies')->assertOk()->assertDontSee('data-armies', false)->assertSee('Headline figures');
 
-        $this->keep(['statsVersion' => MatchStats::VERSION + 1] + self::statsFile());
-        $this->get('/replays/'.self::SF)->assertOk()->assertDontSee('?tab=armies', false);
-
-        DB::table('replay_stats')->delete();
         $this->keep(self::statsFile());
         $this->get('/replays/'.self::SF)->assertOk()->assertSee('?tab=armies', false);
         // Other tabs do not read the file.
         $this->get('/replays/'.self::SF.'?tab=events')->assertOk()->assertDontSee('data-armies', false);
+    }
+
+    public function test_a_newer_file_shows_the_tab_from_the_parts_the_hub_knows(): void
+    {
+        $file = self::statsFile(3, radar: true);
+        $this->keep($file);
+        $known = $this->get('/replays/'.self::SF.'?tab=armies&minutes=1')->getContent();
+        DB::table('replay_stats')->delete();
+
+        $newer = $file;
+        $newer['statsVersion'] = MatchStats::VERSION + 1;
+        $newer['matchups'] = ['label' => ['an-unknown-part']];
+        $newer['unitTypes']['extra'] = array_fill(0, count($newer['unitTypes']['name']), 'an-unknown-column');
+        $this->keep($newer);
+
+        $this->get('/replays/'.self::SF)->assertOk()->assertSee('?tab=armies', false);
+        $page = $this->get('/replays/'.self::SF.'?tab=armies&minutes=1')->assertOk()->assertSee('data-armies', false)->getContent();
+        $this->assertSame(self::order($known, 0), self::order($page, 0));
+        $this->assertSame(self::shown($known, 0), self::shown($page, 0));
+        $this->assertStringNotContainsString('an-unknown-part', $page);
+        $this->assertStringNotContainsString('an-unknown-column', $page);
     }
 }

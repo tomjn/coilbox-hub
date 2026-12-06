@@ -239,12 +239,30 @@ class ReplayStatsGridTest extends ModerationTestCase
         $this->assertStringContainsString('too old to hold losses and kills', $page);
     }
 
-    public function test_no_file_or_a_version_the_reader_does_not_know_shows_no_grid(): void
+    public function test_no_file_shows_no_grid(): void
     {
         $this->get('/replays/'.self::SF)->assertOk()->assertDontSee('data-stats-grid', false)->assertDontSee('stats-grid.ts', false);
+    }
 
-        $this->keep(['statsVersion' => MatchStats::VERSION + 1] + self::statsFile());
-        $this->get('/replays/'.self::SF)->assertOk()->assertDontSee('data-stats-grid', false);
+    public function test_a_newer_file_draws_the_grid_and_bars_from_the_parts_the_hub_knows(): void
+    {
+        $this->keep(self::statsFile());
+        $known = $this->get('/replays/'.self::SF.'?minutes=1')->getContent();
+        DB::table('replay_stats')->delete();
+
+        $newer = self::statsFile();
+        $newer['statsVersion'] = MatchStats::VERSION + 1;
+        $newer['matchups'] = ['label' => ['an-unknown-part']];
+        $newer['composition']['extra'] = array_fill(0, count($newer['composition']['frame']), 'an-unknown-column');
+        $this->keep($newer);
+        $page = $this->get('/replays/'.self::SF.'?minutes=1')->assertOk()->assertSee('data-stats-grid', false)->assertSee('data-side-bars', false)->getContent();
+
+        foreach ([0, 1] as $team) {
+            $this->assertSame(self::row($known, $team), self::row($page, $team));
+        }
+        $this->assertStringNotContainsString('an-unknown-part', $page);
+        $this->assertStringNotContainsString('an-unknown-column', $page);
+        $this->assertArrayNotHasKey('extra', MatchFigures::of(self::SF)->stats()->composition());
     }
 
     public function test_only_the_summary_tab_reads_the_file(): void

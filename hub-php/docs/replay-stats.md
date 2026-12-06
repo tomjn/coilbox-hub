@@ -85,7 +85,7 @@ In the hub, read a kept file through `App\Domain\Replays\MatchStats`.
 
 ## The stats grid
 
-The Summary tab of a replay's page has a grid of each team's figures at one time (#905). Coilbox's grid (tomjn/coilbox#5648) uses the same columns and rules, so the two agree. `App\Domain\Replays\MatchFigures` works them out on the server and `resources/js/replays/stats.ts` in the browser. A file with a `statsVersion` newer than `MatchStats::VERSION` counts as no file, and the page shows no grid.
+The Summary tab of a replay's page has a grid of each team's figures at one time (#905). Coilbox's grid (tomjn/coilbox#5648) uses the same columns and rules, so the two agree. `App\Domain\Replays\MatchFigures` works them out on the server and `resources/js/replays/stats.ts` in the browser. A file with a `statsVersion` newer than `MatchStats::VERSION` still shows the grid, the side bars and the Armies tab, drawn from the parts the hub knows (#929). Coilbox's format page says each version adds parts or columns and changes none of the older ones. A new part or column reaches a page only when a hub pull request reads it. Raise `hub.runners.stats_version` by pull request when the hub learns a new version, so runners still make files for the newer version.
 
 The figures at frame `f` are:
 
@@ -120,7 +120,7 @@ The bars need the stats file, because they take its time, its `minutes` box and 
 
 ## The Armies tab
 
-The Armies tab of a replay's page shows what each player owned at one time (#906). It is offered only when the replay keeps a stats file with a `statsVersion` the hub knows. `App\Domain\Replays\Armies` works it out on the server and `resources/js/replays/army-counts.ts` in the browser. It takes the `minutes` query parameter and follows the unit map's clock as the stats grid does, and it hides from the same reveal frame until the reader ticks "Show who won".
+The Armies tab of a replay's page shows what each player owned at one time (#906). It is offered whenever the replay keeps a stats file, of any `statsVersion`. `App\Domain\Replays\Armies` works it out on the server and `resources/js/replays/army-counts.ts` in the browser. It takes the `minutes` query parameter and follows the unit map's clock as the stats grid does, and it hides from the same reveal frame until the reader ticks "Show who won".
 
 There is one block for each player, grouped by side. The block's bar splits the player's value in metal into the stats grid's army, economy and other values, and the player's `value.production.metal` at the same sample as its own segment.
 
