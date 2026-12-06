@@ -8,6 +8,7 @@ use App\Domain\Moderation\Access;
 use App\Domain\Replays\Advantage;
 use App\Domain\Replays\Armies;
 use App\Domain\Replays\Battles;
+use App\Domain\Replays\EconomyHealth;
 use App\Domain\Replays\HeatPicture;
 use App\Domain\Replays\MatchFigures;
 use App\Domain\Replays\PlayerClaims;
@@ -80,6 +81,7 @@ class ReplaysController extends Controller
         $armies = $tab === 'armies' && $figures !== null ? new Armies($figures->stats()) : null;
         $battles = $tab === 'battles' && $figures !== null ? new Battles($figures->stats(), $replay['builds']) : null;
         $advantage = $tab === 'economy' && $figures !== null ? new Advantage($figures->stats(), $replay['builds']) : null;
+        $economy = $tab === 'economy' && $figures !== null ? new EconomyHealth($figures->stats(), $replay['builds']) : null;
         // The unit types the tab draws tiles for.
         $tiled = match (true) {
             $armies !== null => array_column($armies->types(), 'name'),
@@ -106,6 +108,8 @@ class ReplaysController extends Controller
             // The Economy tab's advantage chart (#915), and which share it shows.
             'advantage' => $advantage,
             'advantageChoice' => Advantage::choice((string) $request->query('advantage', 'army')),
+            // Each player's stalls, losses to full storage and idle factories (#907).
+            'economy' => $economy,
             // Which list the build orders' time axis shows when there are ready times (#780). First finished unless the address asks for orders.
             'list' => $request->query('list') === 'orders' ? 'orders' : 'ready',
             'buildpics' => match ($tab) {

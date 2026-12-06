@@ -149,6 +149,9 @@
                         @elseif ($hasStats)
                             <p class="text-sm {{ $muted }}">This replay's match stats file could not be read.</p>
                         @endif
+                        @if ($economy !== null && $economy->analysed())
+                            <x-replays.economy-health :economy="$economy" :base="$base" :duration="intdiv(max(0, $figures->lastFrame() - $figures->firstFrame()), max(1, $figures->framesPerSecond()))" />
+                        @endif
                         @if ($replay['history'] !== null)
                             <section class="flex flex-col gap-3">
                                 <h2 class="{{ $h2 }}">Match statistics</h2>
