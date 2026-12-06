@@ -86,6 +86,21 @@ class ReportApiTest extends TestCase
         $this->assertTrue((bool) $mirror->healthy);
     }
 
+    public function test_a_fixture_report_with_replace_track_marks_the_mirror_able_to_replace_tracks(): void
+    {
+        $this->mirror();
+        Http::fake([
+            'https://mirror.test/engines/' => Http::response('', 200),
+            'https://mirror.test/listing.json' => Http::response('{}', 200),
+        ]);
+
+        $this->send('report-sync.json')->assertOk();
+
+        $mirror = DB::table('mirror')->where('id', 'jj-darkstars')->first();
+        $this->assertTrue((bool) $mirror->takes_tracks);
+        $this->assertTrue((bool) $mirror->replaces_tracks);
+    }
+
     public function test_a_report_with_engine_in_kinds_and_no_engines_folder_marks_the_mirror_unhealthy(): void
     {
         $this->assertContains('engine', json_decode(B64::decode(json_decode(self::fixture('report-sync.json'), true)['payload']), true)['kinds']);

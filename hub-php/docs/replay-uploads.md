@@ -275,7 +275,7 @@ A track is Coilbox's recording of where everything was during a replay, as `docs
 
 Any signed in user can send a track. They need not have been in the match.
 
-When the hub has a listed track from an older recorder version, it answers `upload` for one from a newer version. The listed track stays until the new one passes its check. Then the new one takes its place and the old file is removed from the mirrors. For the same or an older recorder version the hub answers `track`. It also answers `track` while no mirror can replace a file it holds, which needs tomjn/coilbox-mirror to support the `replace_track` feature below.
+When the hub has a listed track from an older recorder version, it answers `upload` for one from a newer version. The listed track stays until the new one passes its check. Then the new one takes its place and the old file is removed from the mirrors. For the same or an older recorder version the hub answers `track`. It also answers `track` while no mirror can replace a file it holds, using the `replace_track` feature below.
 
 | Status | Body | What Coilbox does |
 |---|---|---|
@@ -331,6 +331,6 @@ A refused track is removed from the mirrors, and another can be sent. Moderators
 
 ### Replacing a track on the mirrors
 
-A mirror names a track by the game id alone, so the old and new files have the same name. A mirror refuses an upload whose name it already holds, and never fetches a file whose name it holds with other bytes. So the hub sends a replacement only to a mirror whose last report has `replace_track` in a `features` list. Its token has a ninth key, `replaces`, the SHA-256 of the listed file. The mirror moves the new file over a file of that name only when the file it holds has that hash. The mirror side of this is tomjn/coilbox-mirror#10.
+A mirror names a track by the game id alone, so the old and new files have the same name. A mirror refuses an upload whose name it already holds, and never fetches a file whose name it holds with other bytes. So the hub sends a replacement only to a mirror whose last report has `replace_track` in a `features` list. Its token has a ninth key, `replaces`, the SHA-256 of the listed file. The mirror moves the new file over a file of that name only when the file it holds has that hash. Mirrors support this from tomjn/coilbox-mirror#12 on. A mirror on an older release reports no `features`, so the hub leaves it out.
 
 Once the new track passes, the catalogue's `tracks` gives the new hash, and `removed` gives the old hash with the reason `replaced`. Removals match by hash here, so every other mirror deletes the old file and fetches the new one in the same sync. If the new track is refused, its mirror deletes it and fetches the old file back from another mirror at its next sync. Until then the listed track's link on that mirror gives a 404.
