@@ -160,6 +160,7 @@ class DownloadsTest extends TestCase
         foreach (['', 'garbage', null] as $ip) {
             $request = Mockery::mock(Request::class)->makePartial();
             $request->shouldReceive('ip')->andReturn($ip);
+            $request->shouldReceive('userAgent')->andReturn(null);
 
             $this->assertTrue(Downloads::record('map', 'Red', $request), var_export($ip, true));
         }

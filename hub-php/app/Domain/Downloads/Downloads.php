@@ -5,6 +5,7 @@ namespace App\Domain\Downloads;
 use App\Data\Data;
 use App\Data\DataException;
 use App\Domain\Moderation\Queue;
+use App\Domain\Seo\Crawlers;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -47,12 +48,16 @@ final class Downloads
     /**
      * True when the target exists. A repeat the same day is also true, because
      * the caller cannot tell it from a first download and should not retry.
+     * So is a crawler's download, which is not counted (#965).
      */
     public static function record(string $kind, string $target, Request $request): bool
     {
         $targetId = self::targetId($kind, $target);
         if ($targetId === null) {
             return false;
+        }
+        if (Crawlers::is($request->userAgent())) {
+            return true;
         }
         $today = now()->toDateString();
         $key = self::seenKey($kind, $target, self::network((string) $request->ip()), $today);

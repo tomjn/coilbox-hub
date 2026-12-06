@@ -180,7 +180,7 @@ class ReplayAnalysisPageTest extends ModerationTestCase
             ->assertSeeInOrder(['data-play', 'data-scrub', 'data-time', 'data-speed'], false)
             // What shows in place of the player when a browser cannot read the track.
             ->assertSee('The track could not be read from its mirror in this browser')
-            ->assertSee('<a href="https://mirror.test/tracks/'.self::SF.'.cbtrack" download', false);
+            ->assertSee('<a href="https://mirror.test/tracks/'.self::SF.'.cbtrack" rel="nofollow" download', false);
         // The heat mode is still what shows without JavaScript.
         // This replay has no heat layer, so only the side panel is heat only. Start boxes and starts show in both modes (#909).
         $this->assertSame(1, substr_count($page->getContent(), 'data-heat-view'));

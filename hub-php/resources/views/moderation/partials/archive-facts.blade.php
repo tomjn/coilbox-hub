@@ -10,7 +10,7 @@
 @if ($a['copies'] !== [])
     <ul class="flex flex-wrap gap-x-4 gap-y-1 text-sm">
         @foreach ($a['copies'] as $url)
-            <li><a href="{{ $url }}" class="text-neutral-300 underline-offset-4 hover:underline active:underline">Download from {{ parse_url($url, PHP_URL_HOST) }}</a></li>
+            <li><a href="{{ $url }}" rel="nofollow" class="text-neutral-300 underline-offset-4 hover:underline active:underline">Download from {{ parse_url($url, PHP_URL_HOST) }}</a></li>
         @endforeach
     </ul>
 @else

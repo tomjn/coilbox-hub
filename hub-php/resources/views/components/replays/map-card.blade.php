@@ -78,7 +78,7 @@
             @if ($track !== null)
                 <canvas data-units-canvas hidden class="absolute inset-0 size-full" role="img" aria-label="Units of the match over the minimap of {{ $title }}"></canvas>
                 <div data-units-failed hidden class="absolute inset-0 flex items-center justify-center bg-neutral-950/75 p-6">
-                    <p class="max-w-xs text-center text-sm text-neutral-200">The track could not be read from its mirror in this browser, so the units cannot play here. <a href="{{ $track['url'] }}" download class="font-medium text-white underline underline-offset-4">Download the track</a> to watch it in Coilbox.</p>
+                    <p class="max-w-xs text-center text-sm text-neutral-200">The track could not be read from its mirror in this browser, so the units cannot play here. <a href="{{ $track['url'] }}" rel="nofollow" download class="font-medium text-white underline underline-offset-4">Download the track</a> to watch it in Coilbox.</p>
                 </div>
             @endif
             <figcaption class="sr-only">

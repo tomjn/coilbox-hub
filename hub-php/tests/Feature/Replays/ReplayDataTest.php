@@ -194,7 +194,10 @@ class ReplayDataTest extends TestCase
         $this->assertStringContainsString("coilbox-replays-{$week}-players.csv", $dated->headers->get('Content-Disposition'));
         $this->assertStringStartsWith('game_id,kind,number,name,', file_get_contents($dated->getFile()->getPathname()));
 
-        $latest = $this->get('/replays/data/latest/matches.csv')->assertOk();
+        $dated->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+        $this->get('/replays/data')->assertOk()->assertHeaderMissing('X-Robots-Tag');
+
+        $latest = $this->get('/replays/data/latest/matches.csv')->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow');
         $this->assertStringContainsString("coilbox-replays-{$week}-matches.csv", $latest->headers->get('Content-Disposition'));
 
         $this->get('/replays/data/latest/chat.csv')->assertNotFound();

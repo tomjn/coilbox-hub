@@ -7,6 +7,7 @@ use App\Http\Controllers\Games\GamesController;
 use App\Http\Controllers\Games\TreeController;
 use App\Http\Controllers\Games\UnitController;
 use App\Http\Controllers\Games\UnitsController;
+use App\Http\Middleware\NoRobots;
 use Illuminate\Support\Facades\Route;
 
 // The Next app split each listing into a page that reads no query (served
@@ -15,7 +16,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/games', [GamesController::class, 'index']);
 Route::get('/games/{shortname}', [GamesController::class, 'show']);
-Route::get('/games/{shortname}/download/{n}', [DownloadRedirectController::class, 'game'])->whereNumber('n');
+Route::get('/games/{shortname}/download/{n}', [DownloadRedirectController::class, 'game'])->whereNumber('n')->middleware(NoRobots::class);
 Route::get('/games/{shortname}/units', [UnitsController::class, 'index']);
 Route::get('/games/{shortname}/units/{unit}', [UnitController::class, 'show']);
 Route::get('/games/{shortname}/units/{unit}/compare', [UnitController::class, 'compare']);

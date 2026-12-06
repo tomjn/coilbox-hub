@@ -12,7 +12,7 @@
         <p class="text-sm text-neutral-400">These sites host map archives and may have this one. The hub has not checked.</p>
         <ul class="flex flex-wrap gap-3">
             @foreach ($links as $link)
-                <li><a href="{{ $link['url'] }}" target="_blank" rel="noreferrer" class="{{ Ui::button('ghost', 'base', 'inline-block') }}">Look for it on {{ $link['name'] }}<span class="sr-only"> (opens in a new tab)</span></a></li>
+                <li><a href="{{ $link['url'] }}" target="_blank" rel="nofollow noreferrer" class="{{ Ui::button('ghost', 'base', 'inline-block') }}">Look for it on {{ $link['name'] }}<span class="sr-only"> (opens in a new tab)</span></a></li>
             @endforeach
         </ul>
     </section>
