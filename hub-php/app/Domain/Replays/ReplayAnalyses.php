@@ -80,7 +80,7 @@ final class ReplayAnalyses
             return self::refuse($row, ...$difference);
         }
 
-        return self::keep($row, $log, AnalysisFacts::of($log, $replay, $teams));
+        return self::keep($row, $log, AnalysisFacts::of($log, $replay, $teams), AnalysisLog::partlyChecked($replay));
     }
 
     /** Refuses an analysis whose check failed on every try. */
@@ -131,9 +131,9 @@ final class ReplayAnalyses
     }
 
     /** @param array<string, mixed> $facts */
-    private static function keep(object $row, AnalysisLog $log, array $facts): string
+    private static function keep(object $row, AnalysisLog $log, array $facts, bool $partly): string
     {
-        return DB::transaction(function () use ($row, $log, $facts) {
+        return DB::transaction(function () use ($row, $log, $facts, $partly) {
             if (DB::table('replay_analysis_submission')->where('id', $row->id)->where('state', 'checking')->lockForUpdate()->doesntExist()) {
                 return 'checked';
             }
@@ -152,7 +152,8 @@ final class ReplayAnalyses
                 DB::table('replay_analysis')->upsert([[
                     'game_id' => $row->game_id, 'logger_version' => $version, 'submission_id' => $row->id, 'sha256' => $row->sha256,
                     'events' => $row->events, 'counts' => json_encode($log->counts()), 'facts' => json_encode($facts, JSON_PRESERVE_ZERO_FRACTION), 'kept_at' => $now,
-                ]], ['game_id'], ['logger_version', 'submission_id', 'sha256', 'events', 'counts', 'facts', 'kept_at']);
+                    'partly_checked' => $partly,
+                ]], ['game_id'], ['logger_version', 'submission_id', 'sha256', 'events', 'counts', 'facts', 'kept_at', 'partly_checked']);
                 // Swaps the replay's shares, so what the analysis adds is counted once.
                 MapTotals::refresh($row->game_id);
                 GameTotals::refresh($row->game_id);

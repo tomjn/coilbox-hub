@@ -91,6 +91,16 @@ A queued job checks the analysis. It refuses one when:
 
 These are the rules Coilbox applies in `demo/analysis/divergence.rs`, except the count of desync warnings, which is in the engine's output and not the log.
 
+### A replay a dedicated server recorded
+
+Zero-K's replays, and any other game's that a dedicated server records, hold no team totals (#960). The hub tells such a replay apart when the file is listed: its end of game block counts the teams and holds no statistics samples for any of them. The header's length is then the server's last frame, not the game over, and its team count can leave out a team.
+
+An analysis of such a replay is checked on the header, the map, the game over line and the winners as above. In place of the game seconds, the team count, the totals and the unit counts, the log's game over `frame` must be no later than the first game over report in the replay's packet stream. A player's game sends that report once it has simulated the game over, so the real one cannot be later. A run that ends after it is refused with `outcome_mismatch`.
+
+A server writes its end of game block even for a match quit part way. A replay with no game over report is not listed, so it never gets an analysis.
+
+The hub keeps such an analysis as only partly checked, and the replay's page says so. Tracks and match stats files are taken for it as for any other kept analysis. Coilbox sends it the same way, with nothing added. Coilbox applies the same rule, `RecordedOutcome::NoTotals` in `analysis/divergence.rs`.
+
 Positions, kills and damage cannot be checked this way. A log that was edited but kept the totals right would pass.
 
 ## What the hub keeps

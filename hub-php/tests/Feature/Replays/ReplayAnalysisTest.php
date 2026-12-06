@@ -101,6 +101,24 @@ class ReplayAnalysisTest extends ModerationTestCase
         $this->assertSame(1, ReplayAnalyses::agreements(self::SF));
     }
 
+    public function test_a_players_replay_is_still_checked_in_full(): void
+    {
+        $this->assertNull(DB::table('replay')->where('game_id', self::SF)->value('server_game_over'));
+
+        // A run that ended earlier with the right winners passes for a server's replay, and not for a player's.
+        $early = $this->checked(events: self::gameOver(function (array &$over) {
+            $over['frame'] -= 60;
+        }));
+        $total = $this->checked(events: self::gameOver(function (array &$over) {
+            $over['teams'][0]['metalProduced'] += 1;
+        }));
+        $this->assertSame([['refused', 'outcome_mismatch'], ['refused', 'total_mismatch']], [[$early->state, $early->reason], [$total->state, $total->reason]]);
+
+        $this->assertSame('kept', $this->checked()->state);
+        $this->assertFalse((bool) DB::table('replay_analysis')->where('game_id', self::SF)->value('partly_checked'));
+        $this->get('/replays/'.self::SF)->assertOk()->assertSee('reproduced the replay&#039;s own totals', false)->assertDontSee('A server recorded this replay');
+    }
+
     public function test_a_logger_10_log_with_unit_type_damage_is_kept_and_its_unit_counts_are_unchanged(): void
     {
         // Logger 10 writes one unit_type_damage line at game over, just before the game over line.

@@ -254,6 +254,15 @@ A replay whose kept log no longer reads is printed as an error, and the command 
 
 A map page's fastest players say when an ally gave the player's team units or resources first. Analyses kept before #807 do not hold the units allies gave, so their records show no help until the same two steps above run again after the #807 release. The command works out again only the analyses that lack it.
 
+### Server replays listed before #960
+
+The hub takes an analysis of a replay a dedicated server recorded, such as every Zero-K replay, only when it has kept the frame of the replay's first game over report. It keeps that when it lists a replay. Replays listed before need one run of `replays:page-facts --server`, in `/srv/www/hub.coilbox.org/current`, once the release with it is live:
+
+1. `sudo -u www-data php artisan replays:page-facts --server --dry-run` lists the listed replays whose teams have no samples and writes nothing.
+2. `sudo -u www-data php artisan replays:page-facts --server` reads each file again from its mirror and keeps the frame.
+
+A replay whose teams have no samples but whose file holds no team at all is not a server's. It is read again on each run and changes nothing.
+
 ## Map figures from replays
 
 Each map page's team sizes and faction win rates come from `replay_map_share`. Replays counted before the release that added them (#800) hold neither, so the page says "No data" for both until they are counted again. After that release, run these once in `/srv/www/hub.coilbox.org/current`:

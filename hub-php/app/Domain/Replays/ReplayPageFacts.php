@@ -10,8 +10,9 @@ use Illuminate\Support\Facades\DB;
 /**
  * What the replay page (#667) draws from the file beyond the check's facts:
  * start boxes, team colours, the statistics history and where orders were
- * aimed. The check writes them, and `replays:page-facts` writes them for
- * replays checked before they were kept.
+ * aimed. It also keeps the first game over report of a server's replay, which
+ * the analysis check reads (#960). The check writes them, and
+ * `replays:page-facts` writes them for replays checked before they were kept.
  */
 final class ReplayPageFacts
 {
@@ -38,7 +39,7 @@ final class ReplayPageFacts
      * The `replay` columns.
      *
      * @param  array{0: int, 1: int}|null  $mapSize
-     * @return array{start_boxes: string, order_heat: ?string, page_facts_at: string}
+     * @return array{start_boxes: string, order_heat: ?string, server_game_over: ?int, page_facts_at: string}
      */
     public static function replay(Replay $replay, ?array $mapSize): array
     {
@@ -53,6 +54,7 @@ final class ReplayPageFacts
         return [
             'start_boxes' => json_encode($boxes, JSON_PRESERVE_ZERO_FRACTION),
             'order_heat' => $grid === null ? null : json_encode(OrderHeat::of($replay, $grid)),
+            'server_game_over' => ReplayCheck::serverGameOver($replay),
             'page_facts_at' => Values::now(),
         ];
     }
