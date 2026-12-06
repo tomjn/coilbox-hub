@@ -51,6 +51,39 @@ final class AnalysisLog
     }
 
     /**
+     * Each team on the game over line, with its `unit_created` and every one
+     * of its `unit_destroyed` lines counted. A unit still dying at game over
+     * is counted, unlike in {@see difference()}, because a match stats file
+     * has a row for it too.
+     *
+     * @return array<int, array{created: int, destroyed: int}>
+     */
+    public function unitCounts(): array
+    {
+        $over = $this->first('game_over');
+        $counts = [];
+        foreach (is_array($over['teams'] ?? null) ? $over['teams'] : [] as $team) {
+            if (is_array($team) && is_int($team['team'] ?? null)) {
+                $counts[$team['team']] = ['created' => 0, 'destroyed' => 0];
+            }
+        }
+        foreach ($this->lines as $line) {
+            $team = $line['team'] ?? null;
+            $kind = match ($line['kind']) {
+                'unit_created' => 'created',
+                'unit_destroyed' => 'destroyed',
+                default => null,
+            };
+            if ($kind !== null && is_int($team) && isset($counts[$team])) {
+                $counts[$team][$kind]++;
+            }
+        }
+        ksort($counts);
+
+        return $counts;
+    }
+
+    /**
      * The first way the run and the replay differ, or null when it matches.
      *
      * @param  object  $replay  a `replay` row
