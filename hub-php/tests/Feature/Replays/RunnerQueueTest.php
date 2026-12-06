@@ -316,7 +316,7 @@ class RunnerQueueTest extends TestCase
     {
         $this->four();
 
-        $this->assertSame(['analysis' => 1, 'track' => 1, 'newer_analysis' => 1, 'newer_track' => 1], RunnerQueue::counts());
+        $this->assertSame(['analysis' => 1, 'track' => 1, 'newer_analysis' => 1, 'newer_track' => 1, 'stats' => 0, 'newer_stats' => 0], RunnerQueue::counts());
     }
 
     public function test_counts_ignore_claims_and_failures_and_count_each_replay_once(): void
@@ -334,7 +334,7 @@ class RunnerQueueTest extends TestCase
         // Replay b is behind on both versions, but counts only under its first need.
         DB::table('replay_track')->where('game_id', $this->b)->update(['recorder_version' => 4]);
 
-        $this->assertSame(['analysis' => 1, 'track' => 1, 'newer_analysis' => 1, 'newer_track' => 1], RunnerQueue::counts());
+        $this->assertSame(['analysis' => 1, 'track' => 1, 'newer_analysis' => 1, 'newer_track' => 1, 'stats' => 0, 'newer_stats' => 0], RunnerQueue::counts());
     }
 
     public function test_counts_give_no_tracks_while_no_mirror_takes_them(): void
@@ -342,6 +342,163 @@ class RunnerQueueTest extends TestCase
         $this->four();
         DB::table('mirror')->update(['takes_tracks' => false]);
 
-        $this->assertSame(['analysis' => 1, 'track' => 0, 'newer_analysis' => 1, 'newer_track' => 1], RunnerQueue::counts());
+        $this->assertSame(['analysis' => 1, 'track' => 0, 'newer_analysis' => 1, 'newer_track' => 1, 'stats' => 0, 'newer_stats' => 0], RunnerQueue::counts());
+    }
+
+    /** Hub and runner on recorder 6, so tracks from recorder 6 carry what a stats file is made from. */
+    private function statsRunner(): array
+    {
+        config(['hub.runners.recorder_version' => 6]);
+
+        return ['recorderVersion' => 6, 'statsVersion' => 2];
+    }
+
+    public function test_the_stats_needs_come_after_the_other_four(): void
+    {
+        $runner = $this->statsRunner();
+        $this->listed($this->a);
+        $this->analysed($this->a, 9);
+        $this->tracked($this->a, 6);
+        $this->listed($this->b);
+        $this->analysed($this->b, 9);
+        $this->tracked($this->b, 6);
+        $this->statted($this->b, 1);
+        $this->listed($this->c);
+        $this->analysed($this->c, 9);
+        $this->tracked($this->c, 5);
+
+        // Replay c's track is from before recorder 6, so it is replaced before a stats file is made from it.
+        $this->assertNext($this->c, 'newer_track', $this->next($runner));
+
+        DB::table('replay_track')->where('game_id', $this->c)->update(['recorder_version' => 6]);
+        $this->assertNext($this->a, 'stats', $this->next($runner));
+
+        $this->statted($this->a, 2);
+        $this->assertNext($this->c, 'stats', $this->next($runner));
+
+        $this->statted($this->c, 2);
+        $this->assertNext($this->b, 'newer_stats', $this->next($runner));
+
+        DB::table('replay_stats')->where('game_id', $this->b)->update(['stats_version' => 2]);
+        $this->assertNull($this->next($runner));
+
+        $this->listed($this->d);
+        $this->assertNext($this->d, 'analysis', $this->next($runner));
+    }
+
+    public function test_a_runner_that_sends_no_stats_version_is_offered_no_stats_needs(): void
+    {
+        $runner = $this->statsRunner();
+        $this->listed($this->a);
+        $this->analysed($this->a, 9);
+        $this->tracked($this->a, 6);
+        $this->listed($this->b);
+        $this->analysed($this->b, 9);
+        $this->tracked($this->b, 6);
+        $this->statted($this->b, 1);
+
+        $this->assertNull($this->next(['statsVersion' => null] + $runner));
+        $this->assertNext($this->a, 'stats', $this->next($runner));
+    }
+
+    public function test_a_runner_one_stats_version_behind_makes_missing_files_but_replaces_none(): void
+    {
+        $runner = $this->statsRunner();
+        $this->listed($this->a);
+        $this->analysed($this->a, 9);
+        $this->tracked($this->a, 6);
+        $this->statted($this->a, 1);
+        $behind = ['statsVersion' => 1] + $runner;
+
+        $this->assertNull($this->next($behind));
+        $this->assertNext($this->a, 'newer_stats', $this->next(['statsVersion' => 3] + $runner));
+
+        $this->listed($this->b);
+        $this->analysed($this->b, 9);
+        $this->tracked($this->b, 6);
+        $this->assertNext($this->b, 'stats', $this->next($behind));
+    }
+
+    public function test_no_stats_file_is_asked_for_from_a_track_before_the_stats_recorder_version(): void
+    {
+        $this->listed($this->a);
+        $this->analysed($this->a, 9);
+        $this->tracked($this->a, 5);
+
+        // Hub and runner on recorder 5: no newer track to be had, and the listed one lacks the unit type facts.
+        $this->assertNull($this->next(['statsVersion' => 2]));
+    }
+
+    public function test_no_stats_file_is_asked_for_without_a_kept_analysis_or_a_listed_track(): void
+    {
+        $runner = $this->statsRunner();
+        $this->listed($this->a);
+        $this->analysed($this->a, 9);
+        $this->tracked($this->a, 6, 'checking');
+
+        $this->assertNull($this->next($runner));
+    }
+
+    public function test_a_stats_file_waiting_for_its_check_hides_the_replay(): void
+    {
+        $runner = $this->statsRunner();
+        $this->listed($this->a);
+        $this->analysed($this->a, 9);
+        $this->tracked($this->a, 6);
+        $this->statted($this->a, 2, 'checking');
+
+        $this->assertNull($this->next($runner));
+
+        DB::table('replay_stats_submission')->update(['state' => 'refused']);
+        $this->assertNext($this->a, 'stats', $this->next($runner));
+    }
+
+    public function test_a_track_a_runner_could_not_use_is_not_offered_for_stats_again(): void
+    {
+        $runner = $this->statsRunner();
+        $this->listed($this->a);
+        $this->analysed($this->a, 9);
+        $this->tracked($this->a, 6, 'listed', ['sha256' => hash('sha256', 'old track')]);
+        DB::table('replay_work_failure')->insert([
+            'game_id' => $this->a, 'user_id' => self::BOB, 'runner' => 'attic-2', 'platform' => 'amd64-linux',
+            'logger_version' => 9, 'recorder_version' => 6, 'stats_version' => 2, 'track_sha256' => hash('sha256', 'old track'),
+            'reason' => 'track_unusable', 'failed_at' => self::PAST,
+        ]);
+
+        $this->assertNull($this->next($runner));
+        // A runner on a newer recorder replaces the track first.
+        $this->assertNext($this->a, 'newer_track', $this->next(['recorderVersion' => 7] + $runner));
+
+        DB::table('replay_track')->where('game_id', $this->a)->update(['sha256' => hash('sha256', 'new track'), 'recorder_version' => 7]);
+        $this->assertNext($this->a, 'stats', $this->next($runner));
+    }
+
+    public function test_a_runner_that_updates_its_stats_version_is_offered_a_replay_it_failed_again(): void
+    {
+        $runner = $this->statsRunner();
+        $this->listed($this->a);
+        $this->analysed($this->a, 9);
+        $this->tracked($this->a, 6);
+        DB::table('replay_work_failure')->insert([
+            'game_id' => $this->a, 'user_id' => self::ALICE, 'runner' => 'attic-1', 'platform' => 'amd64-linux',
+            'logger_version' => 9, 'recorder_version' => 6, 'stats_version' => 2, 'reason' => 'refused', 'failed_at' => self::PAST,
+        ]);
+
+        $this->assertNull($this->next($runner));
+        $this->assertNext($this->a, 'stats', $this->next(['statsVersion' => 3] + $runner));
+    }
+
+    public function test_counts_include_the_stats_needs(): void
+    {
+        $this->statsRunner();
+        $this->listed($this->a);
+        $this->analysed($this->a, 9);
+        $this->tracked($this->a, 6);
+        $this->listed($this->b);
+        $this->analysed($this->b, 9);
+        $this->tracked($this->b, 6);
+        $this->statted($this->b, 1);
+
+        $this->assertSame(['analysis' => 0, 'track' => 0, 'newer_analysis' => 0, 'newer_track' => 0, 'stats' => 1, 'newer_stats' => 1], RunnerQueue::counts());
     }
 }

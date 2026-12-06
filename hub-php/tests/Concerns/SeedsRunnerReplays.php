@@ -71,6 +71,21 @@ trait SeedsRunnerReplays
         ]);
     }
 
+    /** A kept match stats file, or with `$state` `checking` one waiting for its check. */
+    private function statted(string $gameId, int $statsVersion, string $state = 'kept'): void
+    {
+        $id = DB::table('replay_stats_submission')->insertGetId([
+            'game_id' => $gameId, 'user_id' => self::ALICE, 'stats_version' => $statsVersion, 'sha256' => hash('sha256', 'stats'),
+            'size' => 10, 'state' => $state, 'sent_at' => '2026-11-26 11:00:00.000000',
+        ]);
+        if ($state === 'kept') {
+            DB::table('replay_stats')->insert([
+                'game_id' => $gameId, 'stats_version' => $statsVersion, 'submission_id' => $id, 'sha256' => hash('sha256', 'stats'),
+                'size' => 10, 'file' => 'x', 'kept_at' => '2026-11-26 11:00:00.000000',
+            ]);
+        }
+    }
+
     /** @param array<string, mixed> $over */
     private function tracked(string $gameId, ?int $recorderVersion, string $state = 'listed', array $over = []): void
     {

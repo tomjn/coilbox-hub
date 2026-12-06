@@ -374,5 +374,129 @@ class RunnerWorkTest extends ModerationTestCase
         $this->call('OPTIONS', '/api/v1/runner/claims/x/renew')->assertStatus(204);
         $this->call('OPTIONS', '/api/v1/runner/claims/x/done')->assertStatus(204);
         $this->call('OPTIONS', '/api/v1/runner/claims/x/fail')->assertStatus(204);
+        $this->call('OPTIONS', '/api/v1/runner/claims/x/log')->assertStatus(204);
+    }
+
+    /** A replay with a kept analysis and a recorder 6 track, with the hub on recorder 6. */
+    private function readyForStats(string $gameId): void
+    {
+        config(['hub.runners.recorder_version' => 6]);
+        $this->listed($gameId);
+        $this->analysed($gameId, 9);
+        DB::table('replay_analysis')->where('game_id', $gameId)->update(['events' => "{\"t\":\"start\"}\n{\"t\":\"end\"}\n"]);
+        $this->tracked($gameId, 6, 'listed', ['sha256' => hash('sha256', 'track '.$gameId), 'size' => 4321]);
+    }
+
+    /** @param array<string, mixed> $over */
+    private function claimStats(array $over = [], string $user = self::ALICE): TestResponse
+    {
+        return $this->claim(['recorder_version' => 6, 'stats_version' => 2, ...$over], $user);
+    }
+
+    private function log(string $id, string $user = self::ALICE): TestResponse
+    {
+        return $this->call('GET', '/api/v1/runner/claims/'.$id.'/log', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$this->hubToken($user)]);
+    }
+
+    public function test_a_stats_claim_gives_the_track_and_the_kept_log(): void
+    {
+        $this->readyForStats($this->a);
+
+        $response = $this->claimStats()->assertStatus(201)->assertJsonPath('claim.need', 'stats');
+        $id = (string) $response->json('claim.id');
+        $response->assertJsonPath('claim.track', [
+            'url' => 'https://mirror.test/tracks/'.$this->a.'.cbtrack', 'sha256' => hash('sha256', 'track '.$this->a), 'size' => 4321,
+        ])->assertJsonPath('claim.log', ['url' => rtrim((string) config('app.url'), '/').'/api/v1/runner/claims/'.$id.'/log']);
+        $this->assertSame(
+            [2, hash('sha256', 'track '.$this->a)],
+            [(int) DB::table('replay_work_claim')->value('stats_version'), DB::table('replay_work_claim')->value('track_sha256')],
+        );
+
+        $log = $this->log($id)->assertStatus(200)->assertHeader('Cache-Control', 'no-store, private');
+        $this->assertSame("{\"t\":\"start\"}\n{\"t\":\"end\"}\n", $log->getContent());
+        $this->assertStringStartsWith('application/x-ndjson', (string) $log->headers->get('Content-Type'));
+    }
+
+    public function test_a_claim_for_another_need_has_no_track_or_log(): void
+    {
+        $this->listed($this->a);
+
+        $this->claimStats()->assertStatus(201)->assertJsonPath('claim.need', 'analysis')
+            ->assertJsonMissingPath('claim.track')->assertJsonMissingPath('claim.log');
+        $this->assertSame(['analysis' => 1], DB::table('replay_work_claim')->pluck('need')->countBy()->all());
+        $this->assertNull(DB::table('replay_work_claim')->value('track_sha256'));
+    }
+
+    public function test_a_runner_that_sends_no_stats_version_is_handed_no_stats_work(): void
+    {
+        $this->readyForStats($this->a);
+
+        $this->claim(['recorder_version' => 6])->assertStatus(204);
+        $this->assertNull(DB::table('replay_work_claim')->first());
+    }
+
+    public function test_the_log_route_refuses_a_runner_with_no_claim(): void
+    {
+        $this->readyForStats($this->a);
+        $id = $this->claimId($this->claimStats());
+
+        $this->log($id, self::BOB)->assertStatus(404)->assertJsonPath('reason', 'lapsed');
+        $this->log('55555555-5555-4555-8555-555555555555')->assertStatus(404)->assertJsonPath('reason', 'lapsed');
+        $this->log('not-a-uuid')->assertStatus(404)->assertJsonPath('reason', 'lapsed');
+        $this->call('GET', '/api/v1/runner/claims/'.$id.'/log')->assertStatus(401);
+
+        $this->act('done', $id)->assertStatus(204);
+        $this->log($id)->assertStatus(404)->assertJsonPath('reason', 'lapsed');
+    }
+
+    public function test_the_log_route_says_when_the_replay_has_no_kept_log(): void
+    {
+        $this->listed($this->a);
+        $id = $this->claimId($this->claim());
+
+        $this->log($id)->assertStatus(404)->assertJsonPath('reason', 'no_log');
+    }
+
+    public function test_a_track_the_runner_cannot_use_is_not_handed_out_for_stats_again(): void
+    {
+        $this->readyForStats($this->a);
+        $id = $this->claimId($this->claimStats());
+
+        $this->act('fail', $id, self::ALICE, ['reason' => 'track_unusable', 'detail' => 'No unit types in the info chunk.'])->assertStatus(204);
+
+        $failure = DB::table('replay_work_failure')->first();
+        $this->assertSame(['track_unusable', 2, hash('sha256', 'track '.$this->a)], [$failure->reason, (int) $failure->stats_version, $failure->track_sha256]);
+        // Another runner on the same versions is not handed it for stats either.
+        $this->claimStats([], self::BOB)->assertStatus(204);
+        // A runner on a newer recorder is asked for a track that replaces it.
+        $this->claimStats(['recorder_version' => 7], self::BOB)->assertStatus(201)->assertJsonPath('claim.need', 'newer_track');
+    }
+
+    public function test_track_unusable_is_refused_for_a_claim_that_is_not_for_stats(): void
+    {
+        $this->listed($this->a);
+        $id = $this->claimId($this->claim());
+
+        $this->act('fail', $id, self::ALICE, ['reason' => 'track_unusable'])->assertStatus(400)->assertJsonPath('reason', 'bad_request');
+        $this->assertSame(1, DB::table('replay_work_claim')->count());
+    }
+
+    public function test_a_runner_two_stats_versions_behind_is_told_to_update(): void
+    {
+        config(['hub.runners.stats_version' => 3]);
+        $this->listed($this->a);
+
+        $this->claim(['stats_version' => 1])->assertStatus(409)->assertExactJson([
+            'error' => 'This runner is out of date. Update it to take work.', 'reason' => 'outdated',
+            'logger_version' => 9, 'recorder_version' => 5, 'stats_version' => 3,
+        ]);
+        $this->claim(['stats_version' => 2])->assertStatus(201);
+    }
+
+    public function test_a_bad_stats_version_is_refused(): void
+    {
+        foreach ([0, '2', 1.5] as $bad) {
+            $this->claim(['stats_version' => $bad])->assertStatus(400)->assertJsonPath('reason', 'bad_request');
+        }
     }
 }
