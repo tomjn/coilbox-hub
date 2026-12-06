@@ -279,11 +279,21 @@ test("a recorder 6 info chunk gives each unit type's facts, and a column left ou
   const { unitTypes } = readInfo(chunkOf(columns));
   expect(unitTypes).toHaveLength(2);
   const [commander, solar] = unitTypes!;
-  expect(commander).toMatchObject({ engineId: 31, mobile: true, builder: true, buildMenu: true, armed: true, iconType: "commander" });
-  expect(solar).toMatchObject({ engineId: 204, mobile: false, builder: false, buildMenu: false, armed: false, iconType: "energy1" });
+  expect(commander).toMatchObject({ engineId: 31, mobile: true, builder: true, buildMenu: true, armed: true, canFly: false, iconType: "commander" });
+  expect(solar).toMatchObject({ engineId: 204, mobile: false, builder: false, buildMenu: false, armed: false, canFly: false, iconType: "energy1" });
   expect([commander.metalCost, commander.energyCost, commander.buildTime, commander.health]).toEqual([191, 192, 193, 194]);
   expect([solar.shieldRadius, solar.decloakDistance, solar.maxWeaponRange, solar.sightDistance, solar.radarDistance]).toEqual([195.5, 197.5, 198.5, 199.5, 200.5]);
   expect([commander.energyStorage, commander.incomeEnergy, commander.incomeMetal, commander.metalExtractorMult]).toEqual([215, 0, 217, 218]);
+});
+
+test("a unit type with bit 4 of its flags set can fly, and an aircraft from recorder 8, with the bit clear, cannot", () => {
+  const [defLengths, defBytes] = text("armpeep", "armpeep");
+  // Recorder 9 sets bit 4 for an aircraft. Recorder 8 writes the same aircraft as mobile and armed only.
+  const { unitTypes } = readInfo(chunkOf({ 162: defLengths, 163: defBytes, 188: Uint8Array.of(0b11001, 0b01001) }));
+  expect(unitTypes!.map((t) => [t.mobile, t.armed, t.canFly])).toEqual([
+    [true, true, true],
+    [true, true, false],
+  ]);
 });
 
 test("a recorder 5 track has no unit types and still opens", async () => {

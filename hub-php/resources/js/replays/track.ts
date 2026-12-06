@@ -78,6 +78,8 @@ export interface UnitType {
   buildMenu: boolean;
   /** It has a weapon, a shield included. */
   armed: boolean;
+  /** It can fly, the engine's `canFly`. Always false in a track from before recorder version 9. */
+  canFly: boolean;
   /** The map icon's name. The engine gives `default` to a definition that names none. */
   iconType: string;
   metalCost: number;
@@ -358,6 +360,7 @@ function readUnitTypes(c: Map<number, Column>, defs: number): UnitType[] | null 
       builder: (f & 2) !== 0,
       buildMenu: (f & 4) !== 0,
       armed: (f & 8) !== 0,
+      canFly: (f & 16) !== 0,
       iconType: icons[d] ?? "default",
     } as UnitType;
     UNIT_TYPE_NUMBERS.forEach((key, i) => (type[key] = numbers[i]?.[d] ?? 0));
