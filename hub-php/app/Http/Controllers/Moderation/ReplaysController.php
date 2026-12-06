@@ -13,9 +13,9 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 /**
- * Taking a shared replay down and hiding its chat (#671). Both forms are on
- * the replay's page for a moderator, and removing is also on each replay
- * report in the queue.
+ * Taking a shared replay down and hiding its chat (#671) and map labels
+ * (#899). The forms are on the replay's page for a moderator, and removing is
+ * also on each replay report in the queue.
  */
 class ReplaysController extends ModerationController
 {
@@ -71,6 +71,23 @@ class ReplaysController extends ModerationController
             return $this->back('/moderation');
         }
         ReplayModeration::hideChat($gameId, $seq === '' ? null : (int) $seq, $userId);
+
+        return redirect('/replays/'.rawurlencode($gameId).'?tab=events&show=chat');
+    }
+
+    /** Hides the label of one point on the map, named by `seq`. */
+    public function hideLabel(Request $request): RedirectResponse
+    {
+        $userId = HubSession::userId();
+        if (Access::moderatorClient() === null || $userId === null) {
+            return $this->back('/moderation');
+        }
+        $gameId = (string) $request->input('game_id', '');
+        $seq = (string) $request->input('seq', '');
+        if (! ctype_digit($seq)) {
+            return $this->back('/moderation');
+        }
+        ReplayModeration::hideLabel($gameId, (int) $seq, $userId);
 
         return redirect('/replays/'.rawurlencode($gameId).'?tab=events&show=chat');
     }

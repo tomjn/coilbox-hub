@@ -148,6 +148,8 @@ final class ReplayPage
                 'url' => $tracks[0]['url'],
                 // The page's team colours, so a unit is the colour its team is everywhere else on the page.
                 'colours' => $teams->mapWithKeys(fn ($t) => [(int) $t->team => $t->colour])->filter()->all(),
+                // What players drew on the map, which the units mode draws from its frame (#899).
+                'drawings' => MapDrawings::forMap($gameId, $teams->mapWithKeys(fn ($t) => [(int) $t->team => $t->colour])->filter()->all()),
             ]],
             'downloads' => [
                 'replay' => self::replayUrl($row),
@@ -539,12 +541,13 @@ final class ReplayPage
     }
 
     /**
-     * Events and chat in match order, as `ReplayEventList` lists them. Chat a
-     * moderator hid is left out, and private messages were never kept. The
+     * Events, chat and labelled map points in match order, as
+     * `ReplayEventList` lists them. Chat and labels a moderator hid are left
+     * out, and private messages were never kept. The
      * game over's winner is in `result`, apart from its text, so the page can
      * hide it until the visitor asks.
      *
-     * @return list<array{frame: int, time: string, kind: string, text: string, result: ?string, seq: ?int}>
+     * @return list<array{frame: int, time: string, kind: string, text: string, result: ?string, seq: ?int, label: ?int}>
      */
     private static function timeline(string $gameId, array $events, $seats, callable $teamName): array
     {
@@ -587,9 +590,15 @@ final class ReplayPage
             };
             $rows[] = ['frame' => (int) $m->frame, 'order' => [1, (int) $m->seq], 'kind' => 'Chat', 'text' => ($m->name !== '' ? $m->name : 'Player '.$m->player).$to.': '.$m->text, 'result' => null, 'seq' => (int) $m->seq];
         }
+        // A labelled point is text a player wrote, so it is listed with chat and hidden as chat is (#899).
+        $labels = DB::table('replay_drawing')->where('game_id', $gameId)->where('kind', 'point')->where('label', '<>', '')
+            ->whereNull('hidden_at')->orderBy('seq')->get(['seq', 'frame', 'player', 'label']);
+        foreach ($labels as $d) {
+            $rows[] = ['frame' => (int) $d->frame, 'order' => [2, (int) $d->seq], 'kind' => 'Label', 'text' => $who((int) $d->player).' marked the map: '.$d->label, 'result' => null, 'label' => (int) $d->seq];
+        }
         usort($rows, fn ($a, $b) => [$a['frame'], $a['order']] <=> [$b['frame'], $b['order']]);
 
-        return array_map(fn ($r) => ['frame' => $r['frame'], 'time' => self::time($r['frame']), 'kind' => $r['kind'], 'text' => $r['text'], 'result' => $r['result'], 'seq' => $r['seq']], $rows);
+        return array_map(fn ($r) => ['frame' => $r['frame'], 'time' => self::time($r['frame']), 'kind' => $r['kind'], 'text' => $r['text'], 'result' => $r['result'], 'seq' => $r['seq'] ?? null, 'label' => $r['label'] ?? null], $rows);
     }
 
     /**

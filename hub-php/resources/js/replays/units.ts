@@ -5,8 +5,10 @@
  *
  * The track is read from its mirror a window at a time (`track.ts`). Coilbox
  * also draws projectiles, wrecks, explosions and game icons. The hub has no
- * unit icons, so it draws footprints, and draws units only.
+ * unit icons, so it draws footprints, and draws units only. Over them it
+ * draws what players drew on the map (#899), with `drawings.ts`.
  */
+import { type Drawing, paintDrawings } from "./drawings";
 import { browserInflate, buildAt, forEachAliveUnit, httpFetcher, teamAt, Track, type TrackWindow, transformAt, type UnitPlace, windowOfFrame } from "./track";
 import { panBy, type View, WHOLE, zoomAbout } from "./view";
 
@@ -58,7 +60,7 @@ const place: UnitPlace = { x: 0, z: 0, fx: 0, fz: 0 };
  * `paintUnits` for footprints: one path a team for its finished units, filled
  * once, then each unit under construction on its own with its own opacity.
  */
-function paint(ctx: CanvasRenderingContext2D, track: Track, w: TrackWindow, frame: number, styles: Map<number, TeamStyle>, pixelRatio: number, view: View): number {
+function paint(ctx: CanvasRenderingContext2D, track: Track, w: TrackWindow, frame: number, styles: Map<number, TeamStyle>, pixelRatio: number, view: View, drawings: readonly Drawing[]): number {
   const { width, height } = ctx.canvas;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
@@ -145,6 +147,7 @@ function paint(ctx: CanvasRenderingContext2D, track: Track, w: TrackWindow, fram
     }
   }
   ctx.globalAlpha = 1;
+  paintDrawings(ctx, drawings, frame, { sx, sz, ox, oz, pixelRatio });
   return at.size;
 }
 
@@ -152,6 +155,7 @@ function mount(root: HTMLElement): void {
   const url = root.dataset.track;
   if (!url) return;
   const colours = JSON.parse(root.dataset.colours ?? "{}") as Record<string, string>;
+  const drawings = JSON.parse(root.dataset.drawings ?? "[]") as Drawing[];
   const pick = <T extends Element>(selector: string) => root.querySelector<T>(selector);
   const modes = pick<HTMLElement>("[data-units-modes]");
   const canvas = pick<HTMLCanvasElement>("[data-units-canvas]");
@@ -241,7 +245,7 @@ function mount(root: HTMLElement): void {
     resize();
     if (Math.round(frame) === drawn) return;
     drawn = Math.round(frame);
-    paint(ctx, track, w, drawn, styles, window.devicePixelRatio || 1, view);
+    paint(ctx, track, w, drawn, styles, window.devicePixelRatio || 1, view, drawings);
   };
 
   const setPlaying = (on: boolean) => {
