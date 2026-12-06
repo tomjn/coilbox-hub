@@ -23,7 +23,7 @@ The hub holds two kinds of version in `config/hub.php`, under `runners`:
 
 | Setting | Now | What it is |
 |---|---|---|
-| `logger_version`, `recorder_version` | 10, 9 | The versions the hub wants every analysis and track to be from. They are Coilbox's `LOGGER_VERSION` and `RECORDER_VERSION` on its `main`. |
+| `logger_version`, `recorder_version` | 10, 10 | The versions the hub wants every analysis and track to be from. They are Coilbox's `LOGGER_VERSION` and `RECORDER_VERSION` on its `main`. |
 | `min_logger_version`, `min_recorder_version` | 9, 5 | The oldest versions the hub still takes work from. They are the versions of the newest released runner, `runner-v0.1.0`. |
 | `stats_version` | 7 | Coilbox's `STATS_VERSION`, the version of the match stats files a runner makes. |
 
