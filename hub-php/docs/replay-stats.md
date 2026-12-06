@@ -1,0 +1,84 @@
+# Sending a match stats file to the hub
+
+This is how Coilbox and the replay runners send a replay's match stats file to the hub (#900). The file holds figures Coilbox works out once from an analysis and a track, such as what each team owned at every moment of the match. Its format is Coilbox's `docs/reference/match-stats-format.md`. The hub keeps the file whole and replay pages read from it.
+
+Send a file only after the hub keeps the replay's analysis and lists its track, made from that analysis and a track of the same run.
+
+## Sending one
+
+`POST /api/v1/replays/{game_id}/stats` with the signed in user's bearer token and a JSON body. A runner key or an autohost key works in place of the token, as [replay-runners.md](replay-runners.md) says. The file then counts as sent by the key's account:
+
+```json
+{
+  "stats_version": 1,
+  "file": "H4sIAAAAAAAA..."
+}
+```
+
+| Field | What it is |
+|---|---|
+| `game_id`, in the path | The game id of a replay the hub lists, as 32 lower case hex characters. |
+| `stats_version` | The file's `statsVersion`. A whole number, at least 1. The check refuses a file whose `statsVersion` differs. |
+| `file` | The file exactly as Coilbox wrote it, gzip and all, in standard base64 with padding (RFC 4648 section 4). Do not unpack it first. |
+
+The hub has no limit of its own on the body. The web server refuses bodies over 5 MB (`deploy/nginx.conf`), and base64 makes the file a third larger, so a file over 3.75 MB is refused with `413` and that replay has no stats. The largest file Coilbox has measured is 54,310 bytes. The check also refuses a file that unpacks to more than 32 MB of JSON.
+
+### Answers
+
+| Status | Body | What it means |
+|---|---|---|
+| `202` | `stats` | The hub will check it. |
+| `200` | `stats` | The same person sent this file for this `stats_version` before. The answer is that first one, in whatever state its check left it. Nothing is checked again. |
+| `409` | `reason: "no_analysis"` | The hub keeps no analysis for the replay. Send the analysis first. |
+| `409` | `reason: "no_track"` | The hub lists no track for the replay. Send the track first. |
+| `404` | `reason: "not_listed"` | The hub lists no replay with this game id. Send the replay first. |
+| `400` | `reason: "bad_request"` | `error` says what is wrong, such as a `file` that is not base64. |
+| `401` | | Not signed in. |
+
+`stats` is:
+
+```json
+{ "id": 12, "game_id": "9cf5d76a4468b019403831ac99faf0f7", "stats_version": 1, "state": "checking", "reason": null }
+```
+
+To learn the result, send the same body again until `stats.state` is no longer `checking`, as a runner does for an analysis.
+
+## The check
+
+A queued job checks the file. It refuses one when:
+
+| `reason` | What is wrong |
+|---|---|
+| `not_listed` | The replay stopped being listed before the check. |
+| `no_analysis` | The replay no longer keeps an analysis. |
+| `no_track` | The replay no longer lists a track. |
+| `unreadable` | The file is not gzip, does not unpack, unpacks to more than 32 MB, is not one JSON object, or a header key or a part the hub knows has the wrong shape. `detail` says which. |
+| `version_mismatch` | The file's `statsVersion` is not the `stats_version` sent. |
+| `wrong_game` | The file's `gameId` is not the game id in the path. |
+| `no_composition` | The file has no `composition`, so its counts cannot be checked. |
+| `count_mismatch` | A team's counts differ from the kept analysis's, as below. |
+| `check_failed` | The check did not finish after three tries. |
+
+For each team on the kept analysis's `game_over` line, the number of `composition` rows with `why` 0 (started) must equal the log's `unit_created` lines for the team. The number of rows with `why` 2 (lost) or 5 (replaced) must equal all its `unit_destroyed` lines, including those for units listed in `game_over.dying`, because the file has a row for each of those too. Rows for other teams, such as Gaia, are not checked.
+
+Nothing else in the file can be checked without the track. A file that was edited but kept the counts right would pass.
+
+The hub reads the header keys, `unitTypes`, `composition` and `value`, which is what version 1 holds. A file with a newer `statsVersion` is checked the same way. Keys and parts the hub does not know are kept and served, and never refused.
+
+## What the hub keeps
+
+A replay keeps one file: the last that passed whose `stats_version` is at least the kept one's. Each file sent ends in one of these states:
+
+| `state` | What happened |
+|---|---|
+| `kept` | It passed and is the replay's file. |
+| `older` | It passed, but the replay keeps a file with a higher `stats_version`, or a file that passed later replaced it. |
+| `refused` | It failed. `reason` says why. |
+
+The file is kept in MariaDB as sent, still in gzip. It is deleted when a moderator removes the replay.
+
+## Reading the kept file
+
+`GET /api/v1/replays/{game_id}/stats/{sha256}` answers the kept file as JSON, where `sha256` is the SHA-256 of the gzip bytes, in lower case hex. A client that sends `Accept-Encoding: gzip` gets the stored bytes with `Content-Encoding: gzip`. The answer is cached for a year, because the file under one hash never changes. A hash that is not the kept file's answers `404` with `reason: "not_found"`, so a page reads the kept hash when it is drawn.
+
+In the hub, read a kept file through `App\Domain\Replays\MatchStats`.

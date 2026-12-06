@@ -13,7 +13,7 @@ A runner sends `Authorization: Bearer <key>` with one of these:
 
 A hub access token also works on these routes, but it lasts an hour and a runner has no way to get a new one.
 
-Both keys work on the four runner routes below, on `POST /api/v1/replays/{game_id}/analyses` and on `POST /api/v1/replays/{game_id}/tracks/uploads`. A runner key is refused on every other route. An autohost key keeps the routes it has today.
+Both keys work on the four runner routes below, on `POST /api/v1/replays/{game_id}/analyses`, on `POST /api/v1/replays/{game_id}/tracks/uploads` and on `POST /api/v1/replays/{game_id}/stats`. A runner key is refused on every other route. An autohost key keeps the routes it has today.
 
 Everything a runner sends counts as sent by the key's account.
 
@@ -295,7 +295,7 @@ The hub then does not offer that replay to the same account and runner name at t
 
 ## Sending the results
 
-A runner sends its results with the same key to `POST /api/v1/replays/{game_id}/analyses` and `POST /api/v1/replays/{game_id}/tracks/uploads`. They are described in `replay-analyses.md` and `replay-uploads.md`. The hub's checks are the same as for a player's results.
+A runner sends its results with the same key to `POST /api/v1/replays/{game_id}/analyses` and `POST /api/v1/replays/{game_id}/tracks/uploads`. They are described in `replay-analyses.md` and `replay-uploads.md`. Once the hub keeps the analysis and lists the track, the runner sends the match stats file to `POST /api/v1/replays/{game_id}/stats`, described in [replay-stats.md](replay-stats.md). The hub's checks are the same as for a player's results.
 
 ## Calling from a browser
 
