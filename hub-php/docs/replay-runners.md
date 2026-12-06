@@ -19,7 +19,7 @@ Everything a runner sends counts as sent by the key's account.
 
 ## Versions
 
-The hub holds the current `logger_version` (9), `recorder_version` (5) and `stats_version` (2) in `config/hub.php`, under `runners`. A runner sends its own with each claim. `stats_version` is Coilbox's `STATS_VERSION`, the version of the match stats files the runner makes. A runner that sends no `stats_version` is an older runner that makes no stats files. It is offered only the first four needs, and its answers are the same as before the hub had stats needs.
+The hub holds the current `logger_version` (9), `recorder_version` (5) and `stats_version` (3) in `config/hub.php`, under `runners`. A runner sends its own with each claim. `stats_version` is Coilbox's `STATS_VERSION`, the version of the match stats files the runner makes. A runner that sends no `stats_version` is an older runner that makes no stats files. It is offered only the first four needs, and its answers are the same as before the hub had stats needs.
 
 - A runner whose logger version, recorder version or stats version is more than one below the hub's gets `409` with `reason` `outdated`. It takes no work until it is updated.
 - A runner above the hub's version is served as a current one.

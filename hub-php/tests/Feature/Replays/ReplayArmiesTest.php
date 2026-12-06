@@ -24,12 +24,15 @@ class ReplayArmiesTest extends ModerationTestCase
     use SeedsGameCatalogue;
 
     private const TYPES = [
-        'name' => ['sfcom', 'tank', 'mex', 'lab', 'tower', 'scout', 'gunship', 'sfcom2'],
-        'class' => ['builder', 'offence', 'economy', 'factory', 'defence', 'intelligence', 'offence', 'builder'],
-        'metal' => [1000, 100, 50, 300, 200, 30, 400, 1100],
-        'energy' => [null, null, null, null, null, null, null, null],
-        'icon' => [null, null, null, null, null, null, null, null],
+        'name' => ['sfcom', 'tank', 'mex', 'lab', 'tower', 'scout', 'gunship', 'sfcom2', 'radar'],
+        'class' => ['builder', 'offence', 'economy', 'factory', 'defence', 'intelligence', 'offence', 'builder', 'intelligence'],
+        'metal' => [1000, 100, 50, 300, 200, 30, 400, 1100, 60],
+        'energy' => [null, null, null, null, null, null, null, null, null],
+        'icon' => [null, null, null, null, null, null, null, null, null],
     ];
+
+    /** Version 3's column: the radar and the buildings stay put, the rest move. */
+    private const MOBILE = [true, true, false, false, false, true, true, true, false];
 
     private const CLASSES = ['economy', 'defence', 'offence', 'factory', 'builder', 'intelligence', 'transport', 'unclassified'];
 
@@ -50,11 +53,12 @@ class ReplayArmiesTest extends ModerationTestCase
      * tank, a tower, a gunship and a scout, and gives the tank to team 1 at
      * frame 1500. Team 1's commander is swapped by the game's script for
      * another at frame 10, it builds a metal extractor, the tank it was given
-     * dies at 1800, and all it has left dies at 2100.
+     * dies at 1800, and all it has left dies at 2100. With `$radar`, team 0
+     * also builds a radar at frame 1200.
      *
      * @return array<string, mixed>
      */
-    private static function statsFile(): array
+    private static function statsFile(int $version = 2, bool $radar = false): array
     {
         $rows = ['frame' => [], 'team' => [], 'type' => [], 'why' => [], 'built' => [], 'building' => []];
         $row = function (int $frame, int $team, int $type, int $why, int $built, int $building) use (&$rows) {
@@ -78,6 +82,9 @@ class ReplayArmiesTest extends ModerationTestCase
         $make(900, 1200, 1, 2);
         $row(1000, 0, 6, MatchStats::FINISHED, 1, -1);
         $make(1100, 1100, 0, 5);
+        if ($radar) {
+            $make(1200, 1200, 0, 8);
+        }
         $row(1500, 0, 1, MatchStats::GIVEN, -1, 0);
         $row(1500, 1, 1, MatchStats::RECEIVED, 1, 0);
         $row(1800, 1, 1, MatchStats::LOST, -1, 0);
@@ -110,9 +117,9 @@ class ReplayArmiesTest extends ModerationTestCase
         }
 
         return [
-            'statsVersion' => 2, 'gameId' => self::SF, 'loggerVersion' => 6, 'recorderVersion' => 5, 'framesPerSecond' => 30,
+            'statsVersion' => $version, 'gameId' => self::SF, 'loggerVersion' => 6, 'recorderVersion' => 5, 'framesPerSecond' => 30,
             'firstFrame' => 0, 'lastFrame' => self::LAST_FRAME, 'missing' => [],
-            'unitTypes' => self::TYPES, 'composition' => $rows,
+            'unitTypes' => self::TYPES + ($version >= 3 ? ['mobile' => self::MOBILE] : []), 'composition' => $rows,
             'value' => ['step' => 30, 'classes' => self::CLASSES, 'teams' => [0, 1],
                 'alive' => ['metal' => $alive, 'energy' => $alive], 'production' => ['metal' => $production, 'energy' => $production]],
             'kills' => ['frame' => [], 'unit' => [], 'type' => [], 'team' => [], 'killer' => [], 'killerType' => [], 'killerTeam' => [], 'metal' => [], 'energy' => []],
@@ -252,6 +259,38 @@ class ReplayArmiesTest extends ModerationTestCase
         $this->assertSame([0, 3, 2, 4, 5, 1, 6], self::order($page, 0));
         // Both commanders count as the start, the one the script put in after the first.
         $this->assertSame([0, 7, 2, 1], self::order($page, 1));
+    }
+
+    public function test_a_version_2_file_keeps_buildings_of_other_classes_among_the_units_that_move(): void
+    {
+        $this->keep(self::statsFile(2, radar: true));
+        $page = $this->get('/replays/'.self::SF.'?tab=armies&minutes=0')->getContent();
+
+        // The file does not say the radar is a building, so it sorts by cost after the cheaper scout.
+        $this->assertSame([0, 3, 2, 4, 5, 8, 1, 6], self::order($page, 0));
+    }
+
+    public function test_a_version_3_file_shows_its_panels_and_puts_other_buildings_before_the_units_that_move(): void
+    {
+        $file = self::statsFile(3, radar: true);
+        $this->keep($file);
+
+        $summary = $this->get('/replays/'.self::SF)->assertOk()->getContent();
+        $this->assertStringContainsString('?tab=armies', $summary);
+        $this->assertStringContainsString('data-stats-time', $summary);
+        $this->assertStringContainsString('data-side-bars-time', $summary);
+
+        $page = $this->get('/replays/'.self::SF.'?tab=armies&minutes=0')->assertOk()->getContent();
+        // sfcom, lab, mex, tower, the radar as another building, then scout, tank and gunship by cost.
+        $this->assertSame([0, 3, 2, 4, 8, 5, 1, 6], self::order($page, 0));
+        $this->assertSame([0, 7, 2, 1], self::order($page, 1));
+        $this->assertSame(self::MOBILE, MatchFigures::of(self::SF)->stats()->unitTypes()['mobile']);
+
+        // The counts are the same running sum as for an older file.
+        $later = $this->get('/replays/'.self::SF.'?tab=armies&minutes=1')->getContent();
+        $shown = self::shown($later, 0);
+        ksort($shown);
+        $this->assertSame(self::runningSum($file, 1800)[0], $shown);
     }
 
     public function test_the_bar_splits_value_by_class_with_production_on_its_own(): void

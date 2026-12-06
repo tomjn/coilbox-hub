@@ -7,16 +7,17 @@ use Illuminate\Support\Facades\DB;
 /**
  * A match stats file, as Coilbox's `docs/reference/match-stats-format.md`
  * describes it (#900). It is one gzip JSON object with tables written as
- * columns. This reader knows versions 1 and 2: the header, `unitTypes`,
- * `composition` and `value`, and version 2's `kills` and `teamUnitTypes`.
- * A version 1 file has no version 2 parts. A newer file is read the same way, and the parts
+ * columns. This reader knows versions 1 to 3: the header, `unitTypes`,
+ * `composition` and `value`, version 2's `kills` and `teamUnitTypes`, and
+ * version 3's `mobile` column on `unitTypes`. An older file has none of the
+ * parts a later version added. A newer file is read the same way, and the parts
  * this reader does not know are left out, never refused. Pages read a kept
  * file only through here.
  */
 final class MatchStats
 {
     /** The newest `statsVersion` this reader knows the parts of. */
-    public const VERSION = 2;
+    public const VERSION = 3;
 
     /**
      * The most JSON the hub reads out of one file. Reading 32 MB of number
@@ -41,6 +42,9 @@ final class MatchStats
     private const HEADER = ['statsVersion', 'loggerVersion', 'recorderVersion', 'framesPerSecond', 'firstFrame', 'lastFrame'];
 
     private const UNIT_TYPE_COLUMNS = ['name', 'class', 'metal', 'energy', 'icon'];
+
+    /** From version 3. Absent in an older file. */
+    private const MOBILE = 'mobile';
 
     private const COMPOSITION_COLUMNS = ['frame', 'team', 'type', 'why', 'built', 'building'];
 
@@ -168,13 +172,14 @@ final class MatchStats
     }
 
     /**
-     * The unit types table, or null when the file has none.
+     * The unit types table, or null when the file has none. `mobile` is there
+     * only in a file that has it, from version 3.
      *
-     * @return array{name: list<string>, class: list<string>, metal: list<int|float|null>, energy: list<int|float|null>, icon: list<?string>}|null
+     * @return array{name: list<string>, class: list<string>, metal: list<int|float|null>, energy: list<int|float|null>, icon: list<?string>, mobile?: list<bool>}|null
      */
     public function unitTypes(): ?array
     {
-        return $this->part('unitTypes', self::UNIT_TYPE_COLUMNS);
+        return $this->part('unitTypes', [...self::UNIT_TYPE_COLUMNS, self::MOBILE]);
     }
 
     /**
@@ -296,6 +301,15 @@ final class MatchStats
             foreach ($this->file['unitTypes']['icon'] as $cell) {
                 if ($cell !== null && ! is_string($cell)) {
                     return 'unitTypes.icon holds something other than text or null.';
+                }
+            }
+            if (array_key_exists(self::MOBILE, $this->file['unitTypes'])) {
+                $mobile = $this->file['unitTypes'][self::MOBILE];
+                if (! is_array($mobile) || ! array_is_list($mobile) || count($mobile) !== $types) {
+                    return "unitTypes.mobile is not a list as long as the table's other columns.";
+                }
+                if (count(array_filter($mobile, 'is_bool')) !== $types) {
+                    return 'unitTypes.mobile holds something other than true or false.';
                 }
             }
         }
