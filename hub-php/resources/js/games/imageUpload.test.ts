@@ -1,4 +1,4 @@
-import { expect, mock, test } from "bun:test";
+import { expect, test, vi } from "vitest";
 import { GAME_BRANDING_MAX_BYTES, type GameImageKind } from "./branding";
 import type { ConvertResult } from "./imageResize";
 import { sendGameImage, UPLOAD_MESSAGES } from "./imageUpload";
@@ -43,7 +43,7 @@ function unusedConvert(): Promise<ConvertResult> {
 // tests/Unit/Games/ImageUploadTest.php.
 
 test("an empty file asks for a file without sending", async () => {
-  const send = mock(async () => ({ ok: true, message: "sent" }));
+  const send = vi.fn(async () => ({ ok: true, message: "sent" }));
 
   expect(await sendGameImage(send, null, form(bytes(0)), unusedConvert)).toEqual({ ok: false, message: UPLOAD_MESSAGES.noFile });
   expect(send).not.toHaveBeenCalled();
@@ -51,9 +51,9 @@ test("an empty file asks for a file without sending", async () => {
 
 test("a converted picture's sentence also rides in the note field, for the server to show after the reload", async () => {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const send = mock(async (_previous: unknown, _sentForm: FormData) => ({ ok: true, message: "Banner uploaded." }));
+  const send = vi.fn(async (_previous: unknown, _sentForm: FormData) => ({ ok: true, message: "Banner uploaded." }));
   const big = new File([PNG, new Uint8Array(GAME_BRANDING_MAX_BYTES)], "banner.png", { type: "image/png" });
-  const convert = mock(async (): Promise<ConvertResult> => ({ ok: true, file: pngFile(), message: "Shrunk from 513 KB to 1 KB." }));
+  const convert = vi.fn(async (): Promise<ConvertResult> => ({ ok: true, file: pngFile(), message: "Shrunk from 513 KB to 1 KB." }));
 
   await sendGameImage(send, null, form(big), convert);
 
@@ -62,7 +62,7 @@ test("a converted picture's sentence also rides in the note field, for the serve
 
 test("a picture sent unchanged carries no note", async () => {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const send = mock(async (_previous: unknown, _sentForm: FormData) => ({ ok: true, message: "Banner uploaded." }));
+  const send = vi.fn(async (_previous: unknown, _sentForm: FormData) => ({ ok: true, message: "Banner uploaded." }));
 
   await sendGameImage(send, null, form(pngFile()), unusedConvert);
 
@@ -89,7 +89,7 @@ test("a card upload is not sent as a banner", async () => {
 });
 
 test("sendGameImage asks for a file without reading anything when none was chosen", async () => {
-  const send = mock(async () => ({ ok: true, message: "sent" }));
+  const send = vi.fn(async () => ({ ok: true, message: "sent" }));
 
   const state = await sendGameImage(send, null, form(), unusedConvert);
 
@@ -98,7 +98,7 @@ test("sendGameImage asks for a file without reading anything when none was chose
 });
 
 test("a PNG already inside its box and under the byte limit is sent unchanged, without converting", async () => {
-  const send = mock(async () => ({ ok: true, message: "Banner uploaded." }));
+  const send = vi.fn(async () => ({ ok: true, message: "Banner uploaded." }));
 
   const state = await sendGameImage(send, null, form(pngFile()), unusedConvert);
 
@@ -107,7 +107,7 @@ test("a PNG already inside its box and under the byte limit is sent unchanged, w
 });
 
 test("a WebP banner already inside its box and under the byte limit is sent unchanged, without converting", async () => {
-  const send = mock(async () => ({ ok: true, message: "Banner uploaded." }));
+  const send = vi.fn(async () => ({ ok: true, message: "Banner uploaded." }));
   const webpFile = new File([WEBP], "banner.webp", { type: "image/webp" });
 
   const state = await sendGameImage(send, null, form(webpFile), unusedConvert);
@@ -117,12 +117,12 @@ test("a WebP banner already inside its box and under the byte limit is sent unch
 });
 
 test("a WebP logo is always handed to convert, even inside its box and under the byte limit (#366)", async () => {
-  const send = mock(async () => ({ ok: true, message: "Logo uploaded." }));
+  const send = vi.fn(async () => ({ ok: true, message: "Logo uploaded." }));
   const converted = pngFile("logo.png");
   // Both parameters are unused in the body: they are here so bun records
   // `convert`'s call arguments with the real two-argument shape, which the
   // assertion on `convert.mock.calls[0]` below reads.
-  const convert = mock(
+  const convert = vi.fn(
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     async (_file: File, _kind: GameImageKind): Promise<ConvertResult> => ({
       ok: true,
@@ -140,13 +140,13 @@ test("a WebP logo is always handed to convert, even inside its box and under the
 });
 
 test("bytes that are not a readable PNG or WebP header are handed to convert", async () => {
-  const send = mock(async () => ({ ok: true, message: "Banner uploaded." }));
+  const send = vi.fn(async () => ({ ok: true, message: "Banner uploaded." }));
   const jpeg = new Uint8Array(64);
   jpeg.set([0xff, 0xd8, 0xff, 0xe0]);
   // Both parameters are unused in the body: they are here so bun records
   // `convert`'s call arguments with the real two-argument shape, which the
   // assertion on `convert.mock.calls[0]` below reads.
-  const convert = mock(
+  const convert = vi.fn(
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     async (_file: File, _kind: GameImageKind): Promise<ConvertResult> => ({
       ok: true,
@@ -167,9 +167,9 @@ test("a real PNG over the byte limit is handed to convert, and its file replaces
   // `send`'s call arguments with the real two-argument shape, which the
   // assertion on `send.mock.calls[0]` below reads to find the sent FormData.
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const send = mock(async (_previous: unknown, _sentForm: FormData) => ({ ok: true, message: "Logo uploaded." }));
+  const send = vi.fn(async (_previous: unknown, _sentForm: FormData) => ({ ok: true, message: "Logo uploaded." }));
   const converted = pngFile("logo.webp");
-  const convert = mock(async (): Promise<ConvertResult> => ({ ok: true, file: converted, message: "Shrunk from 704 KB to 12 KB." }));
+  const convert = vi.fn(async (): Promise<ConvertResult> => ({ ok: true, file: converted, message: "Shrunk from 704 KB to 12 KB." }));
 
   // A real PNG header (so `planImageUpload` reads real dimensions, not a null
   // header), padded well past `GAME_BRANDING_MAX_BYTES` - the header parser
@@ -186,10 +186,10 @@ test("a real PNG over the byte limit is handed to convert, and its file replaces
 });
 
 test("convert giving up is shown as a refusal, and the server is never called", async () => {
-  const send = mock(async () => ({ ok: true, message: "sent" }));
+  const send = vi.fn(async () => ({ ok: true, message: "sent" }));
   const jpeg = new Uint8Array(64);
   jpeg.set([0xff, 0xd8, 0xff, 0xe0]);
-  const convert = mock(
+  const convert = vi.fn(
     async (): Promise<ConvertResult> => ({
       ok: false,
       message: "This picture is still 900 KB after shrinking it as far as the hub allows. Try a smaller or simpler picture.",
@@ -206,7 +206,7 @@ test("convert giving up is shown as a refusal, and the server is never called", 
 });
 
 test("an upload that fails on the way to the server says so instead of throwing", async () => {
-  const send = mock(async () => {
+  const send = vi.fn(async () => {
     throw new Error("Failed to fetch");
   });
 

@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, test } from "vitest";
 import { readFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
 import { buildAt, type Fetcher, forEachAliveUnit, httpFetcher, readHeader, teamAt, Track, TrackError, transformAt, type UnitPlace, windowOfFrame } from "./track";
@@ -118,5 +118,5 @@ test("ranges are asked for by header, and a server that ignores them is read onc
   expect(calls).toBe(1);
 
   const refused = httpFetcher("https://mirror.test/t.cbtrack", async () => answer(404, new ArrayBuffer(0)));
-  expect(refused(0, 95)).rejects.toThrow("The mirror answered 404 for the track.");
+  await expect(refused(0, 95)).rejects.toThrow("The mirror answered 404 for the track.");
 });

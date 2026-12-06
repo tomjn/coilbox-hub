@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, test } from "vitest";
 import { describeConversion, fitWithinBox, IMAGE_TARGETS, planImageUpload, QUALITY_STEPS, targetFormat } from "./imageResize";
 
 // Copied from the Next app's `lib/games/imageResize.test.ts`, with the kind checks
