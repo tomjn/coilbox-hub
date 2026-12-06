@@ -45,7 +45,7 @@ class DevelopersController extends Controller
     private const SECOND_ID = '0f8fad5b-0449-4000-8000-0000000000a2';
 
     /** The two digests in `AUTH_EXAMPLE` of the page. The real ones, as the page says. */
-    private const ASSET_VOCABULARY_DIGEST = 'sha256:4879f85b17a5cee05e71b04fbe44607ba2cfb957bef0b2ac7c3dd658519d8b4e';
+    private const ASSET_VOCABULARY_DIGEST = 'sha256:b138c4bbc97f9eb477d178e101d455ba43c8c85ceb52a4d411a7b2e056ab0f00';
 
     private const MAP_CATALOG_DIGEST = 'sha256:f013ff255fef10683673599df2d513e53eab69dddc87c79622ae1d207f611b20';
 

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Gallery;
 
+use App\Domain\Assets\AuthDiscovery;
 use App\Domain\Container\Container;
 use App\Domain\Gallery\ApiItems;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -43,6 +44,14 @@ class PagesTest extends TestCase
             ->assertSee('id="map-by-slug"', false)
             ->assertSee('GET /api/v1/maps/by-slug/[slug]')
             ->assertSee('coilbox-hub-map-by-slug');
+    }
+
+    /** The page's `GET /api/v1/auth` example says its digests are the real ones (#948). */
+    public function test_the_developers_page_shows_the_digests_the_hub_serves(): void
+    {
+        $this->get('/developers')->assertOk()
+            ->assertSee(AuthDiscovery::digest('asset-vocabulary.json'))
+            ->assertSee(AuthDiscovery::digest('map-catalog.json'));
     }
 
     public function test_the_gallery_with_an_unknown_kind_still_renders(): void

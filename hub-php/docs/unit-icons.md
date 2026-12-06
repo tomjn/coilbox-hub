@@ -53,7 +53,7 @@ An icon type's picture is a new kind of picture, keyed on `icon`. It goes throug
 | `icon_type` | string | The icon type's name, as sent in `iconTypes`. 1 to 128 characters. |
 | `variant` | string | Always `icon`. |
 
-The picture class is `icon`. Coilbox adds it to `classes` in `shared/asset-vocabulary.json`, with the values below, and the hub takes it from there once `scripts/sync-vendor.ts` copies the file. Until then the hub holds the same values in `Asset::ICON_CLASS`, so the vendored file stays a byte copy and its digest still matches Coilbox's.
+The picture class is `icon`. Its entry in `classes` in Coilbox's `shared/asset-vocabulary.json` is below. The hub reads it from its copy of that file, which `scripts/sync-vendor.ts` keeps up to date.
 
 ```json
 "icon": {
