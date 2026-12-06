@@ -75,6 +75,9 @@
             @if ($replay['track'])
                 <li class="rounded border border-neutral-700 px-1.5 text-neutral-200">Track</li>
             @endif
+            @if ($replay['stats'])
+                <li class="rounded border border-neutral-700 px-1.5 text-neutral-200">Stats</li>
+            @endif
         </ul>
     </div>
 </article>

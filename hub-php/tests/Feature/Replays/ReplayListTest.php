@@ -456,6 +456,29 @@ class ReplayListTest extends ModerationTestCase
         $this->get('/replays?track=maybe')->assertDontSee('Clear');
     }
 
+    public function test_the_stats_filter_and_mark_count_only_a_kept_stats_file(): void
+    {
+        $this->listBoth();
+        $stats = fn (string $gameId, string $state) => DB::table('replay_stats_submission')->insertGetId([
+            'game_id' => $gameId, 'user_id' => self::USER, 'stats_version' => 1, 'sha256' => hash('sha256', $gameId),
+            'size' => 10, 'state' => $state, 'sent_at' => '2026-11-26 11:00:00.000000',
+        ]);
+        $stats(self::BAR, 'checking');
+        $this->assertSame([], $this->listed('?stats=yes'));
+        $this->get('/replays')->assertDontSee('>Stats</li>', false);
+
+        DB::table('replay_stats')->insert([
+            'game_id' => self::SF, 'stats_version' => 1, 'submission_id' => $stats(self::SF, 'kept'), 'sha256' => hash('sha256', 'stats'),
+            'size' => 10, 'file' => 'x', 'kept_at' => '2026-11-26 11:00:00.000000',
+        ]);
+
+        $this->assertSame([self::SF], $this->listed('?stats=yes'));
+        $this->assertSame([self::BAR], $this->listed('?stats=no'));
+        $this->assertSame(1, substr_count($this->get('/replays')->getContent(), '>Stats</li>'));
+        $this->get('/replays?stats=no')->assertDontSee('>Stats</li>', false)->assertSee('<option value="no" selected>Without match stats</option>', false);
+        $this->get('/replays?stats=maybe')->assertDontSee('Clear');
+    }
+
     public function test_a_value_that_makes_no_sense_is_not_applied(): void
     {
         $this->listBoth();
