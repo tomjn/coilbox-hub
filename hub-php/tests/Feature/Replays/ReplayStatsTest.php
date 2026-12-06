@@ -242,25 +242,71 @@ class ReplayStatsTest extends ModerationTestCase
         $this->assertSame('older', DB::table('replay_stats_submission')->where('id', $first->id)->value('state'));
     }
 
-    public function test_a_newer_version_with_parts_this_reader_does_not_know_is_kept_whole(): void
+    /** A version 2 file: the version 1 parts and one kill, by team 1's unit of team 0's. */
+    private static function version2(): array
+    {
+        return [...self::stats(), 'statsVersion' => 2,
+            'kills' => ['frame' => [1000], 'unit' => [5], 'type' => [0], 'team' => [0], 'killer' => [9], 'killerType' => [0], 'killerTeam' => [1], 'metal' => [1000], 'energy' => [0]],
+            'teamUnitTypes' => ['team' => [0, 1], 'type' => [0, 0], 'built' => [71, 1], 'lost' => [6, 1], 'kills' => [0, 1],
+                'killedMetal' => [0, 1000], 'killedEnergy' => [0, 0], 'damageDealt' => [0, 3000], 'damageTaken' => [3000, 0]],
+        ];
+    }
+
+    public function test_a_version_2_file_is_read_with_its_kills_and_team_unit_types(): void
     {
         $this->analysed();
         $this->tracked();
-        $stats = self::stats();
-        $stats['statsVersion'] = 2;
-        $stats['kills'] = ['frame' => [10], 'killer' => [0]];
-        $stats['missing'] = ['matchups'];
-        $stats['composition']['extra'] = [1];
+        $stats = self::version2();
+        $stats['kills']['killer'][] = null;
+        $stats['kills']['killerType'][] = null;
+        $stats['kills']['killerTeam'][] = null;
+        foreach (['frame' => 1001, 'unit' => 6, 'type' => 0, 'team' => 0, 'metal' => 0, 'energy' => 0] as $column => $cell) {
+            $stats['kills'][$column][] = $cell;
+        }
 
         $this->assertSame('kept', $this->checked($stats)->state);
 
         $kept = MatchStats::kept(self::SF);
         $this->assertSame(2, $kept->statsVersion());
-        $this->assertSame(['matchups'], $kept->missing());
+        $this->assertSame([9, null], $kept->kills()['killer']);
+        $this->assertSame([1, null], $kept->kills()['killerTeam']);
+        $this->assertSame([0, 1000], $kept->teamUnitTypes()['killedMetal']);
+        $this->assertNull(MatchStats::read(self::gzip(self::stats()))->kills());
+    }
+
+    public function test_a_version_2_file_with_a_bad_kills_table_is_refused(): void
+    {
+        $this->analysed();
+        $this->tracked();
+        $badType = self::version2();
+        $badType['kills']['killerType'] = [3];
+        $nullTeam = self::version2();
+        $nullTeam['teamUnitTypes']['team'] = [0, null];
+
+        $this->assertStringContainsString('kills.killerType 3 is not a row of unitTypes', $this->checked($badType)->detail);
+        $this->assertStringContainsString('teamUnitTypes.team holds something other than a whole number.', $this->checked($nullTeam)->detail);
+    }
+
+    public function test_a_newer_version_with_parts_this_reader_does_not_know_is_kept_whole(): void
+    {
+        $this->analysed();
+        $this->tracked();
+        $stats = self::version2();
+        $stats['statsVersion'] = 3;
+        $stats['matchups'] = ['frame' => [10], 'winner' => [0]];
+        $stats['missing'] = ['battles'];
+        $stats['composition']['extra'] = [1];
+
+        $this->assertSame('kept', $this->checked($stats)->state);
+
+        $kept = MatchStats::kept(self::SF);
+        $this->assertSame(3, $kept->statsVersion());
+        $this->assertSame(['battles'], $kept->missing());
         $this->assertArrayNotHasKey('extra', $kept->composition());
+        $this->assertSame([9], $kept->kills()['killer']);
         $sha256 = DB::table('replay_stats')->value('sha256');
-        $this->assertSame(['frame' => [10], 'killer' => [0]],
-            json_decode($this->get('/api/v1/replays/'.self::SF.'/stats/'.$sha256)->getContent(), true)['kills']);
+        $this->assertSame(['frame' => [10], 'winner' => [0]],
+            json_decode($this->get('/api/v1/replays/'.self::SF.'/stats/'.$sha256)->getContent(), true)['matchups']);
     }
 
     public function test_a_file_that_does_not_read_or_names_another_game_is_refused(): void
@@ -285,7 +331,7 @@ class ReplayStatsTest extends ModerationTestCase
             'unreadable     ' => [substr(self::gzip(self::stats()), 0, -20), 'does not unpack'],
             'wrong_game' => [$wrongGame, 'bbbb'],
             'unreadable  ' => [$uneven, 'not all the same length'],
-            'unreadable   ' => [$badType, 'not a row of unitTypes'],
+            'unreadable   ' => [$badType, 'composition.type 1 is not a row of unitTypes'],
             'unreadable    ' => [$shortValue, '502'],
             'no_composition' => [$noComposition, 'no composition'],
         ];

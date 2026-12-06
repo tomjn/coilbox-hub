@@ -7,15 +7,16 @@ use Illuminate\Support\Facades\DB;
 /**
  * A match stats file, as Coilbox's `docs/reference/match-stats-format.md`
  * describes it (#900). It is one gzip JSON object with tables written as
- * columns. This reader knows version 1: the header, `unitTypes`,
- * `composition` and `value`. A newer file is read the same way, and the parts
+ * columns. This reader knows versions 1 and 2: the header, `unitTypes`,
+ * `composition` and `value`, and version 2's `kills` and `teamUnitTypes`.
+ * A version 1 file has no version 2 parts. A newer file is read the same way, and the parts
  * this reader does not know are left out, never refused. Pages read a kept
  * file only through here.
  */
 final class MatchStats
 {
     /** The newest `statsVersion` this reader knows the parts of. */
-    public const VERSION = 1;
+    public const VERSION = 2;
 
     /**
      * The most JSON the hub reads out of one file. Reading 32 MB of number
@@ -42,6 +43,17 @@ final class MatchStats
     private const UNIT_TYPE_COLUMNS = ['name', 'class', 'metal', 'energy', 'icon'];
 
     private const COMPOSITION_COLUMNS = ['frame', 'team', 'type', 'why', 'built', 'building'];
+
+    private const KILL_COLUMNS = ['frame', 'unit', 'type', 'team', 'killer', 'killerType', 'killerTeam', 'metal', 'energy'];
+
+    private const TEAM_UNIT_TYPE_COLUMNS = ['team', 'type', 'built', 'lost', 'kills', 'killedMetal', 'killedEnergy', 'damageDealt', 'damageTaken'];
+
+    /** Whole number tables: their columns, the columns that may hold null, and the columns that are rows of unitTypes. */
+    private const WHOLE_NUMBER_TABLES = [
+        'composition' => [self::COMPOSITION_COLUMNS, [], ['type']],
+        'kills' => [self::KILL_COLUMNS, ['killer', 'killerType', 'killerTeam'], ['type', 'killerType']],
+        'teamUnitTypes' => [self::TEAM_UNIT_TYPE_COLUMNS, [], ['type']],
+    ];
 
     /** @param array<string, mixed> $file */
     private function __construct(private readonly array $file) {}
@@ -176,6 +188,27 @@ final class MatchStats
     }
 
     /**
+     * Every unit lost, from version 2. Null when the file has none.
+     *
+     * @return array{frame: list<int>, unit: list<int>, type: list<int>, team: list<int>, killer: list<?int>, killerType: list<?int>, killerTeam: list<?int>, metal: list<int>, energy: list<int>}|null
+     */
+    public function kills(): ?array
+    {
+        return $this->part('kills', self::KILL_COLUMNS);
+    }
+
+    /**
+     * What each team did with each unit type, from version 2. Null when the
+     * file has none.
+     *
+     * @return array{team: list<int>, type: list<int>, built: list<int>, lost: list<int>, kills: list<int>, killedMetal: list<int>, killedEnergy: list<int>, damageDealt: list<int>, damageTaken: list<int>}|null
+     */
+    public function teamUnitTypes(): ?array
+    {
+        return $this->part('teamUnitTypes', self::TEAM_UNIT_TYPE_COLUMNS);
+    }
+
+    /**
      * The value part, or null when the file has none.
      *
      * @return array{step: int, classes: list<string>, teams: list<int>, alive: array{metal: list<list<list<int>>>, energy: list<list<list<int>>>}, production: array{metal: list<list<int>>, energy: list<list<int>>}}|null
@@ -266,21 +299,23 @@ final class MatchStats
                 }
             }
         }
-        if (array_key_exists('composition', $this->file)) {
-            $problem = self::table($this->file['composition'], self::COMPOSITION_COLUMNS, 'composition');
+        foreach (self::WHOLE_NUMBER_TABLES as $key => [$columns, $nullable, $typeColumns]) {
+            if (! array_key_exists($key, $this->file)) {
+                continue;
+            }
+            $problem = self::table($this->file[$key], $columns, $key);
             if ($problem !== null) {
                 return $problem;
             }
-            foreach (self::COMPOSITION_COLUMNS as $column) {
-                foreach ($this->file['composition'][$column] as $cell) {
-                    if (! is_int($cell)) {
-                        return "composition.{$column} holds something other than a whole number.";
+            foreach ($columns as $column) {
+                $orNull = in_array($column, $nullable, true);
+                foreach ($this->file[$key][$column] as $cell) {
+                    if (! is_int($cell) && ! ($orNull && $cell === null)) {
+                        return "{$key}.{$column} holds something other than a whole number".($orNull ? ' or null.' : '.');
                     }
-                }
-            }
-            foreach ($this->file['composition']['type'] as $type) {
-                if ($type < 0 || ($types !== null && $type >= $types)) {
-                    return "composition.type {$type} is not a row of unitTypes.";
+                    if ($cell !== null && in_array($column, $typeColumns, true) && ($cell < 0 || ($types !== null && $cell >= $types))) {
+                        return "{$key}.{$column} {$cell} is not a row of unitTypes.";
+                    }
                 }
             }
         }

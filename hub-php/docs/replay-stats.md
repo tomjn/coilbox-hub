@@ -21,7 +21,7 @@ Send a file only after the hub keeps the replay's analysis and lists its track, 
 | `stats_version` | The file's `statsVersion`. A whole number, at least 1. The check refuses a file whose `statsVersion` differs. |
 | `file` | The file exactly as Coilbox wrote it, gzip and all, in standard base64 with padding (RFC 4648 section 4). Do not unpack it first. |
 
-The hub has no limit of its own on the body. The web server refuses bodies over 5 MB (`deploy/nginx.conf`), and base64 makes the file a third larger, so a file over 3.75 MB is refused with `413` and that replay has no stats. The largest file Coilbox has measured is 54,310 bytes. The check also refuses a file that unpacks to more than 32 MB of JSON.
+The hub has no limit of its own on the body. The web server refuses bodies over 5 MB (`deploy/nginx.conf`), and base64 makes the file a third larger, so a file over 3.75 MB is refused with `413` and that replay has no stats. The largest file Coilbox has measured is 65,440 bytes, at version 2. The check also refuses a file that unpacks to more than 32 MB of JSON.
 
 ### Answers
 
@@ -63,7 +63,7 @@ For each team on the kept analysis's `game_over` line, the number of `compositio
 
 Nothing else in the file can be checked without the track. A file that was edited but kept the counts right would pass.
 
-The hub reads the header keys, `unitTypes`, `composition` and `value`, which is what version 1 holds. A file with a newer `statsVersion` is checked the same way. Keys and parts the hub does not know are kept and served, and never refused.
+The hub reads the header keys, `unitTypes`, `composition` and `value`, which is what version 1 holds, and `kills` and `teamUnitTypes`, which version 2 adds. A file with a newer `statsVersion` is checked the same way. Keys and parts the hub does not know are kept and served, and never refused.
 
 ## What the hub keeps
 
