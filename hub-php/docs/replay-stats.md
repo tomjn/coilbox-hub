@@ -106,3 +106,14 @@ The `minutes` query parameter chooses the time, counted from `firstFrame` as the
 Each column is shaded against the other teams: the best team's cell has the strongest green, the worst none. For units lost and value lost, fewer is better.
 
 The grid gives away who won once a side has no units left. Its reveal frame is the first frame at which every team on one side has no units, finished or being built, after having had some, or `lastFrame` when that never happens. At the reveal frame or later the grid stays hidden until the reader ticks "Show who won".
+
+## The side bars
+
+Below the grid, the Summary tab compares the sides at the same time (#910). Each row is one figure: each side's amount and a bar shared out between the sides by their part of the whole. A side's amount is the sum of its teams'. Teams with no side count together as "Unassigned". A row whose whole is 0 draws an empty bar. `App\Domain\Replays\SideBars` works the rows out on the server and `resources/js/replays/side-shares.ts` in the browser.
+
+| Row | What it is |
+|---|---|
+| Total value, army value, value killed | The grid's figures |
+| Metal produced a minute, energy produced a minute | From `replay_team.history`: the running total at the last sample at `f` or before, less the running total at the last sample a minute of match time before that, divided by the minutes between the two samples. 0 before the second sample |
+
+The bars need the stats file, because they take its time, its `minutes` box and its reveal frame from the grid. Production is left out when any team has no history. Value killed is left out for a version 1 file. The page holds the history's two production series in the block's `data-history`, so the bars can follow the unit map's clock without another request.

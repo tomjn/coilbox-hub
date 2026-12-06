@@ -96,6 +96,7 @@
 
                         @if ($figures !== null)
                             <x-replays.stats-grid :figures="$figures" :teams="$replay['builds']" :minutes="$minutes" :game-id="$replay['game_id']" :base="$base" />
+                            <x-replays.side-bars :figures="$figures" :teams="$replay['builds']" :history="$replay['history']" :minutes="$minutes" :game-id="$replay['game_id']" />
                         @endif
 
                         @if ($replay['awards'] !== [])
@@ -183,6 +184,7 @@
         @vite('resources/js/replays/units.ts')
         @if ($figures !== null)
             @vite('resources/js/replays/stats-grid.ts')
+            @vite('resources/js/replays/side-bars.ts')
         @endif
     @endpush
 @endif
