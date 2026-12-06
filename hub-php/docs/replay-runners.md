@@ -1,6 +1,6 @@
 # Running a replay runner against the hub
 
-This is how a replay runner takes work from the hub. A runner is a program on a spare computer. It asks the hub for a replay that needs an analysis or a track, plays the replay back in the engine, and sends the results to the hub. The hub has no queue table. It works out the next replay from the replay, analysis, track, claim and failure tables each time a runner asks.
+This is how a replay runner takes work from the hub. A runner is a program on a spare computer. It asks the hub for a replay that needs an analysis or a track, plays the replay back in the engine, and sends the results to the hub. It also makes match stats files from the hub's kept log and listed track, with no engine run. The hub has no queue table. It works out the next replay from the replay, analysis, track, claim and failure tables each time a runner asks.
 
 ## Who can run a runner
 
@@ -13,19 +13,19 @@ A runner sends `Authorization: Bearer <key>` with one of these:
 
 A hub access token also works on these routes, but it lasts an hour and a runner has no way to get a new one.
 
-Both keys work on the four runner routes below, on `POST /api/v1/replays/{game_id}/analyses`, on `POST /api/v1/replays/{game_id}/tracks/uploads` and on `POST /api/v1/replays/{game_id}/stats`. A runner key is refused on every other route. An autohost key keeps the routes it has today.
+Both keys work on the five claim routes below, on `POST /api/v1/replays/{game_id}/analyses`, on `POST /api/v1/replays/{game_id}/tracks/uploads` and on `POST /api/v1/replays/{game_id}/stats`. A runner key is refused on every other route. An autohost key keeps the routes it has today.
 
 Everything a runner sends counts as sent by the key's account.
 
 ## Versions
 
-The hub holds the current `logger_version` (9) and `recorder_version` (5) in `config/hub.php`, under `runners`. A runner sends its own with each claim.
+The hub holds the current `logger_version` (9), `recorder_version` (5) and `stats_version` (2) in `config/hub.php`, under `runners`. A runner sends its own with each claim. `stats_version` is Coilbox's `STATS_VERSION`, the version of the match stats files the runner makes. A runner that sends no `stats_version` is an older runner that makes no stats files. It is offered only the first four needs, and its answers are the same as before the hub had stats needs.
 
-- A runner whose logger version or recorder version is more than one below the hub's gets `409` with `reason` `outdated`. It takes no work until it is updated.
+- A runner whose logger version, recorder version or stats version is more than one below the hub's gets `409` with `reason` `outdated`. It takes no work until it is updated.
 - A runner above the hub's version is served as a current one.
-- Each number decides one need. `newer_analysis` depends on the logger version alone, and `newer_track` on the recorder version alone. A runner one version behind on the logger version is never offered `newer_analysis`. A runner one version behind on the recorder version is never offered `newer_track`. A runner on logger version 8 and recorder version 5, with the hub at 9 and 5, is offered `newer_track` but not `newer_analysis`. The needs `analysis` and `track` do not depend on the versions.
+- Each number decides one need. `newer_analysis` depends on the logger version alone, and `newer_track` on the recorder version alone. A runner one version behind on the logger version is never offered `newer_analysis`. A runner one version behind on the recorder version is never offered `newer_track`. A runner one version behind on the stats version is never offered `newer_stats`. A runner on logger version 8 and recorder version 5, with the hub at 9 and 5, is offered `newer_track` but not `newer_analysis`. The needs `analysis` and `track` do not depend on the versions, and `stats` only on the runner sending a stats version.
 
-These rules apply to the claim route and to starting a login. The analysis and track routes take any version.
+These rules apply to the claim route and to starting a login. A login takes no `stats_version`. The analysis, track and stats routes take any version.
 
 ## Signing in from the terminal
 
@@ -120,8 +120,12 @@ The hub gives the runner the first replay that matches the first need below. Wit
 | 2 | `track` | The replay has an analysis and no track of the runner's `track_format` that is listed, being checked, or being uploaded under a reservation that has not run out. Offered only while a mirror takes tracks. |
 | 3 | `newer_analysis` | The kept analysis has a logger version below the runner's. Offered only when the runner's logger version is the hub's or above. |
 | 4 | `newer_track` | The listed track has a recorder version below the runner's, and a mirror reports that it replaces tracks. Offered only when the runner's recorder version is the hub's or above. A track with no recorder version is never replaced. A replay is not offered while a replacement track is being checked, or is being uploaded under a reservation that has not run out. |
+| 5 | `stats` | The replay has a kept analysis, a usable track and no match stats file. Offered only to a runner that sends `stats_version`. |
+| 6 | `newer_stats` | The replay has a kept analysis and a usable track, and its stats file has a `stats_version` below the runner's. Offered only when the runner's stats version is the hub's or above. |
 
-The runner does the same thing for every need. It sends the log, waits for the hub's check, then sends the track. The analysis and track routes answer that the hub already has whichever one the replay did not need.
+A usable track is the listed track of format 1 with a recorder version of at least `stats_recorder_version` (6) in `config/hub.php`, that no runner has reported as `track_unusable`. A runner makes a stats file from the kept log and the track, with no engine run. The kept log has no `unit_def` lines, so the runner reads each unit type's facts from the track's info chunk instead, and recorder 6 is the first to write them there (tomjn/coilbox#5634). A replay whose track is older is offered as `newer_track` first, which comes before the stats needs, so once a runner on recorder 6 replaces the track it can be offered as `stats`. Until a runner on recorder 6 replaces a replay's track, the replay is not offered as `stats`. A replay is also not offered for stats while a stats file sent for it is being checked.
+
+For `analysis`, `track`, `newer_analysis` and `newer_track`, the runner does the same thing. It sends the log, waits for the hub's check, then sends the track. The analysis and track routes answer that the hub already has whichever one the replay did not need. Once both are kept, a runner that makes stats files sends the stats file too. For `stats` and `newer_stats`, it does what [Making a stats file](#making-a-stats-file) says.
 
 The hub checks an analysis after it answers, so the runner waits. It sends the same log to `POST /api/v1/replays/{game_id}/analyses` again, and the hub answers `200` with the first send's `analysis`, in whatever state its check has reached. The runner repeats that until `analysis.state` is no longer `checking`. `kept`, `agreed` and `older` mean the hub accepted the analysis. `refused` means it did not, and `analysis.reason` says why. `replay-analyses.md` defines the states.
 
@@ -130,7 +134,7 @@ A replay is never offered when any of these is true:
 - It is not listed.
 - Another runner holds a claim on it that has not run out.
 - The mirror that holds its file is off or unhealthy, so the hub has no link to give.
-- The same account and runner name reported a failure for it at the same logger and recorder versions.
+- The same account and runner name reported a failure for it at the same logger, recorder and stats versions. A failure reported by a runner that sent no stats version counts at every stats version.
 - It does not pass the runner's restrictions.
 
 ## Claiming a replay
@@ -147,7 +151,8 @@ A replay is never offered when any of these is true:
   "games": { "only": ["Beyond All Reason"] },
   "engines": { "except": ["105.1.1-2511-g747f18b BAR105"] },
   "max_duration": 3600,
-  "max_players": 8
+  "max_players": 8,
+  "stats_version": 2
 }
 ```
 
@@ -157,6 +162,7 @@ A replay is never offered when any of these is true:
 | `platform` | One of `amd64-linux`, `amd64-windows`, `arm64-macos` or `arm64-linux`. The hub keeps it with a claim and a failure and does not filter by it. |
 | `logger_version` | The runner's logger version. A whole number from 1 to 4294967295. |
 | `recorder_version` | The runner's recorder version. A whole number from 1 to 4294967295. |
+| `stats_version` | Optional. The version of the match stats files the runner makes, Coilbox's `STATS_VERSION`. A whole number from 1 to 4294967295. Leave it out, or send `null`, if the runner makes none. |
 | `track_format` | The track format the runner makes. A whole number, at least 1. The hub takes track format 1 only, so a runner that sends another number is never offered `track` or `newer_track`. It is still offered analyses, by the version rule above. |
 
 ### Restrictions
@@ -178,7 +184,7 @@ Each list must hold at least one entry and at most 100. Each entry is text of 1 
 |---|---|---|
 | `201` | `claim` | The replay is the runner's until `expires_at`. |
 | `204` | None | Nothing for this runner now. `Retry-After` says how many seconds to wait. |
-| `409` | `reason` `outdated`, with `logger_version` and `recorder_version` | The runner is more than one version behind. The numbers are the hub's current ones. |
+| `409` | `reason` `outdated`, with `logger_version` and `recorder_version`, and `stats_version` when the runner sent one | The runner is more than one version behind. The numbers are the hub's current ones. |
 | `409` | `reason` `too_many_claims` | The account already holds the most replays it may, counting all its runner names. `Retry-After` says how many seconds to wait, as on a `204`. |
 | `400` | `reason` `bad_request` | `error` says what is wrong with the body. |
 | `401` | `error` | No key, or a key that does not work. |
@@ -215,10 +221,32 @@ A `201` body is:
 | `id` | The claim's id, a UUID. It is the `{id}` in the routes below. |
 | `expires_at` | When the claim runs out, in whole Unix seconds. |
 | `lease_seconds` | How long a claim lasts from when it is made or renewed. A whole number. |
-| `need` | `analysis`, `track`, `newer_analysis` or `newer_track`. |
+| `need` | `analysis`, `track`, `newer_analysis`, `newer_track`, `stats` or `newer_stats`. |
 | `replay` | The replay to run. Only the claim answer has it. A renew answer does not repeat it. |
 | `replay.url` | Where to download the replay file. Check the file against `sha256` and `size`. |
 | `replay.engine`, `replay.game`, `replay.game_version`, `replay.map`, `replay.duration` | Can be `null` for a replay whose summary named none. The other `replay` fields are never `null`. |
+| `track` | Only for `stats` and `newer_stats`. The listed track to make the stats file from. |
+| `track.url` | Where to download the track. Check the file against `track.sha256` and `track.size`. Never `null`. |
+| `log` | Only for `stats` and `newer_stats`. |
+| `log.url` | The hub's address for the replay's kept log, as in [Fetching the kept log](#fetching-the-kept-log). |
+
+A `stats` or `newer_stats` claim also has:
+
+```json
+{
+  "claim": {
+    "need": "stats",
+    "track": {
+      "url": "https://mirror.example/tracks/9f2c4b1ad07e5386c1f4a92b6e8d0375.cbtrack",
+      "sha256": "5d41c09a...",
+      "size": 2310455
+    },
+    "log": {
+      "url": "https://hub.coilbox.org/api/v1/runner/claims/0b6f6c2e-6d0a-4c43-9d55-2f9a7c1e8b10/log"
+    }
+  }
+}
+```
 
 All answers carry `Cache-Control: no-store` and the API's CORS headers. A `204` has no body.
 
@@ -247,6 +275,31 @@ The claim route allows 120 claim requests in a five minute window for each accou
 A renew answer has no `replay`. Keep the replay's details from the claim answer. The hub decides a renew from the claim alone, so work in progress carries on if the replay's mirror goes off or unhealthy.
 
 A claim whose time has passed can still be renewed, as long as no other runner has taken the replay. Once another runner takes it, the old claim's `id` matches nothing.
+
+## Fetching the kept log
+
+`GET /api/v1/runner/claims/{id}/log` with the runner's key. The runner calls the `log.url` its claim gave.
+
+| Status | Body | What it means |
+|---|---|---|
+| `200` | The log | The replay's kept `events.jsonl`, exactly as the hub keeps it, with `Content-Type: application/x-ndjson; charset=utf-8`. |
+| `404` | `reason` `lapsed` | There is no such claim for this account. The runner holds no claim on the replay, the claim ended with `done` or `fail`, or another runner took it after it ran out. |
+| `404` | `reason` `no_log` | The replay keeps no analysis. |
+| `401` | `error` | No key, or a key that does not work. |
+
+Any claim the account holds works, as for renew, but only a `stats` or `newer_stats` claim needs the log.
+
+## Making a stats file
+
+For a `stats` or `newer_stats` claim:
+
+1. Fetch the log from `log.url`.
+2. Download the track from `track.url` and check it against `track.sha256` and `track.size`. If it does not match, or the mirror does not answer, report `no_replay`.
+3. Make the stats file from the two. If the track lacks what the file needs, such as the unit type facts in its info chunk, report `track_unusable`.
+4. Send it to `POST /api/v1/replays/{game_id}/stats`, as [replay-stats.md](replay-stats.md) says, and send it again until `stats.state` is no longer `checking`.
+5. Call `done` if the state is `kept` or `older`. Report `refused` with the hub's `reason` in `detail` if it is `refused`.
+
+The runner downloads no replay file and runs no engine for these needs. Renew the claim as for any other need.
 
 ## Finishing a claim
 
@@ -282,16 +335,17 @@ A replay whose results passed has no need left at the runner's versions, so the 
 | `diverged` | The run finished but did not reproduce the match, by Coilbox's own rules. |
 | `timeout` | The engine did not finish in the time the runner allows. |
 | `crashed` | The engine stopped before the end of the match. |
-| `refused` | The hub's check refused the analysis or the track. `detail` holds the hub's reason. The runner calls `fail` with this reason and does not call `done`. If it called `done`, the hub would offer it the same replay again. |
+| `track_unusable` | Only for a `stats` or `newer_stats` claim. The claim's track lacks what the runner needs to make a stats file. The hub then hands that track out for stats to no runner, and offers the replay as `newer_track` to a runner on a newer recorder version. Once a new track is listed, it can be offered for stats again. |
+| `refused` | The hub's check refused the analysis, the track or the stats file. `detail` holds the hub's reason. The runner calls `fail` with this reason and does not call `done`. If it called `done`, the hub would offer it the same replay again. |
 
 | Status | Body | What it means |
 |---|---|---|
 | `204` | None | The hub kept the failure and deleted the claim. |
 | `404` | `reason` `lapsed` | There is no such claim for this account. |
-| `400` | `reason` `bad_request` | `reason` is not one of the codes above, or `detail` is not text. The claim is still held. |
+| `400` | `reason` `bad_request` | `reason` is not one of the codes above, `reason` is `track_unusable` on a claim that is not for stats, or `detail` is not text. The claim is still held. |
 | `401` | `error` | No key, or a key that does not work. |
 
-The hub then does not offer that replay to the same account and runner name at the same logger and recorder versions. Another runner can still take it, and a runner that updates is offered it again.
+The hub then does not offer that replay to the same account and runner name at the same logger, recorder and stats versions. Another runner can still take it, and a runner that updates is offered it again.
 
 ## Sending the results
 
