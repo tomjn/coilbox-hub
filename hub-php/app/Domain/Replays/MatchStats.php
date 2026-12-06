@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
  * version 3's `mobile` column on `unitTypes`, version 4's `battles` with
  * its `battleRules`, version 5's `advantage` and `keyMoments` with their
  * `advantageRules`, version 6's `economy` with its `economyRules`, and
- * version 7's `matchups`. An older file has none of the
+ * version 7's `matchups`, and version 8's `awards`. An older file has none of the
  * parts a later version added. A newer file is read the same way, and the parts
  * this reader does not know are left out, never refused. Pages read a kept
  * file only through here.
@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\DB;
 final class MatchStats
 {
     /** The newest `statsVersion` this reader knows the parts of. */
-    public const VERSION = 7;
+    public const VERSION = 8;
 
     /**
      * The most JSON the hub reads out of one file. Reading 32 MB of number
@@ -59,6 +59,9 @@ final class MatchStats
     private const MATCHUP_COLUMNS = ['team', 'type', 'targetTeam', 'targetType', 'kills', 'killedMetal', 'killedEnergy'];
 
     private const MATCHUP_DAMAGE = 'damage';
+
+    /** From version 8. `score` may hold null, and the part also has `unpriced`. */
+    private const AWARD_COLUMNS = ['award', 'place', 'team', 'score'];
 
     /** From version 4. `wreckMetal` may hold null, and `teams` and `types` are tables of their own. */
     private const BATTLE_COLUMNS = ['start', 'end', 'minX', 'minZ', 'maxX', 'maxZ', 'wreckMetal'];
@@ -268,6 +271,20 @@ final class MatchStats
     public function matchups(): ?array
     {
         return $this->part('matchups', [...self::MATCHUP_COLUMNS, self::MATCHUP_DAMAGE]);
+    }
+
+    /**
+     * Coilbox's awards, from version 8, one row for each place in each award,
+     * in award order and then best first. `unpriced` counts the enemy units
+     * destroyed that have no metal cost. Null when the file has none.
+     *
+     * @return array{award: list<string>, place: list<int>, team: list<int>, score: list<int|float|null>, unpriced: int}|null
+     */
+    public function awards(): ?array
+    {
+        $awards = $this->part('awards', self::AWARD_COLUMNS);
+
+        return $awards === null ? null : $awards + ['unpriced' => $this->file['awards']['unpriced']];
     }
 
     /**
@@ -515,6 +532,12 @@ final class MatchStats
                 return 'matchups.damage holds something other than a whole number.';
             }
         }
+        if (array_key_exists('awards', $this->file)) {
+            $problem = self::awardsProblem($this->file['awards']);
+            if ($problem !== null) {
+                return $problem;
+            }
+        }
         if (array_key_exists('battles', $this->file)) {
             $problem = self::battlesProblem($this->file['battles'], $types);
             if ($problem !== null) {
@@ -562,6 +585,35 @@ final class MatchStats
             $rows ??= count($cells);
             if (count($cells) !== $rows) {
                 return "{$key}'s columns are not all the same length.";
+            }
+        }
+
+        return null;
+    }
+
+    /** What is wrong with the awards part, or null. An award the hub does not know is kept, and pages leave it out. */
+    private static function awardsProblem(mixed $awards): ?string
+    {
+        $problem = self::table($awards, self::AWARD_COLUMNS, 'awards');
+        if ($problem !== null) {
+            return $problem;
+        }
+        if (! is_int($awards['unpriced'] ?? null) || $awards['unpriced'] < 0) {
+            return 'awards.unpriced is not a whole number from 0 up.';
+        }
+        foreach ($awards['award'] as $i => $award) {
+            if (! is_string($award)) {
+                return 'awards.award holds something other than text.';
+            }
+            if (! is_int($awards['place'][$i]) || $awards['place'][$i] < 1) {
+                return 'awards.place holds something other than a whole number from 1 up.';
+            }
+            if (! is_int($awards['team'][$i])) {
+                return 'awards.team holds something other than a whole number.';
+            }
+            $score = $awards['score'][$i];
+            if ($score !== null && ! is_int($score) && ! is_float($score)) {
+                return 'awards.score holds something other than a number or null.';
             }
         }
 
