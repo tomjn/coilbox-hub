@@ -262,7 +262,10 @@ final class RunnerWork
     {
         $stats = $track === null ? [] : [
             'track' => ['url' => Tracks::url($track), 'sha256' => $track->sha256, 'size' => (int) $track->size],
-            'log' => ['url' => Site::absolute('/api/v1/runner/claims/'.$claim->id.'/log')],
+            'log' => [
+                'url' => Site::absolute('/api/v1/runner/claims/'.$claim->id.'/log'),
+                'logger_version' => (int) DB::table('replay_analysis')->where('game_id', $replay->game_id)->value('logger_version'),
+            ],
         ];
 
         return ['claim' => self::claimFields($claim) + $stats + ['replay' => [
