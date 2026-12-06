@@ -8,7 +8,8 @@
  * each by a byte range. Only the columns a top down view draws are decoded:
  * a unit's place, facing, build progress and team, each weapon's and
  * builder's target, each shot's path (#897), where each feature stood and
- * when, and each unit type's facts (#902). The curves are Coilbox's
+ * when, each unit type's facts (#902), and each unit's health, state, shield
+ * charge and stockpile (#913, #931). The curves are Coilbox's
  * `replayTrack/curves.ts`, in the same order.
  *
  * Typed arrays read in the machine's byte order and the file is little
@@ -22,6 +23,8 @@ const INDEX_ENTRY = 16;
 const BLOCK = 64;
 const ESCAPE = -32768;
 const FRACTION_FULL = 65_535;
+/** The first recorder version whose status keys have the state bits, shield charge and stockpile. */
+const STATE_RECORDER_VERSION = 7;
 
 /** Fetches bytes `start` to `end`, both included. */
 export type Fetcher = (start: number, end: number) => Promise<ArrayBuffer>;
@@ -185,6 +188,12 @@ export interface TrackWindow {
   statusBuild: Uint16Array;
   /** Health as a part of the unit's most, `FRACTION_FULL` for full. */
   statusHealth: Uint16Array;
+  /** One of `UnitState`'s bits each, or null in a track from before recorder version 7. */
+  statusFlags: Uint8Array | null;
+  /** Shield charge as a part of the unit type's `shieldPower`, `FRACTION_FULL` for full. Null before recorder version 7. */
+  statusShield: Uint16Array | null;
+  /** Shots the unit's stockpile holds. Null before recorder version 7. */
+  statusStockpile: Uint16Array | null;
   teamKeyFrame: Uint32Array;
   teamKeyTeam: Uint8Array;
   /** `unitCount + 1` entries. A unit's target tracks are from its start to the next unit's. */
@@ -457,6 +466,15 @@ export function readWindow(chunk: ArrayBuffer, h: TrackHeader, k: number): Track
     return out;
   };
   const keys = unitTransformStart[n];
+  const statusKeys = unitStatusStart[n];
+  // A writer leaves out a status column whose keys are all 0, so a missing one reads 0.
+  const perStatusKey = <T extends Uint8Array | Uint16Array>(id: number, empty: T): T => {
+    const column = c.get(id);
+    if (!column) return empty;
+    if (column.length < statusKeys) throw new TrackError(`Column ${id} has fewer keys than the units count.`);
+    return column as T;
+  };
+  const states = h.recorderVersion >= STATE_RECORDER_VERSION;
 
   // Target keys are few, 26,984 in the whole of Coilbox's BAR benchmark match, so they are decoded with the rest.
   const unitTargetStart = starts(counts(10));
@@ -531,6 +549,9 @@ export function readWindow(chunk: ArrayBuffer, h: TrackHeader, k: number): Track
     statusFrame: times(32, unitStatusStart),
     statusBuild: wrapping(34, unitStatusStart, new Uint16Array(unitStatusStart[n])),
     statusHealth: wrapping(33, unitStatusStart, new Uint16Array(unitStatusStart[n])),
+    statusFlags: states ? perStatusKey(35, new Uint8Array(statusKeys)) : null,
+    statusShield: states ? wrapping(36, unitStatusStart, new Uint16Array(statusKeys)) : null,
+    statusStockpile: states ? perStatusKey(37, new Uint16Array(statusKeys)) : null,
     teamKeyFrame: times(14, unitTeamKeyStart),
     teamKeyTeam: (c.get(15) as Uint8Array | undefined) ?? new Uint8Array(unitTeamKeyStart[n]),
     unitTargetStart,
@@ -642,6 +663,48 @@ export function healthAt(w: TrackWindow, unit: number, frame: number): number | 
   const { a, b, s } = span;
   const at = b < 0 ? w.statusHealth[a] : w.statusHealth[a] + (w.statusHealth[b] - w.statusHealth[a]) * s;
   return at / FRACTION_FULL;
+}
+
+/** The bits of a unit's state. A bit this reader does not know is not set. */
+export const UnitState = {
+  On: 1,
+  Cloaked: 2,
+  /** Stunned by paralysis. Being carried does not count. */
+  Stunned: 4,
+  /** A transport is carrying it. */
+  Carried: 8,
+} as const;
+
+const KNOWN_STATE_BITS = UnitState.On | UnitState.Cloaked | UnitState.Stunned | UnitState.Carried;
+
+/** The unit's last status key at or before `frame`, else its first, or -1 when it has none. */
+function heldKey(w: TrackWindow, unit: number, frame: number): number {
+  const lo = w.unitStatusStart[unit];
+  const hi = w.unitStatusStart[unit + 1];
+  if (lo >= hi) return -1;
+  return lo + Math.max(countAtOrBefore(w.statusFrame, lo, hi, frame) - 1, 0);
+}
+
+/** The unit's `UnitState` bits at `frame`, held until the next key. Null when the track is from before recorder version 7 or the unit has no status keys. */
+export function flagsAt(w: TrackWindow, unit: number, frame: number): number | null {
+  if (!w.statusFlags) return null;
+  const key = heldKey(w, unit, frame);
+  return key < 0 ? null : w.statusFlags[key] & KNOWN_STATE_BITS;
+}
+
+/** Shield charge at `frame` as a part of the unit type's `shieldPower`, 0 to 1, in a straight line between keys. 0 for a unit with no shield. Null when the track is from before recorder version 7 or the unit has no status keys. */
+export function shieldAt(w: TrackWindow, unit: number, frame: number): number | null {
+  if (!w.statusShield || !locate(w.statusFrame, w.unitStatusStart[unit], w.unitStatusStart[unit + 1], frame)) return null;
+  const { a, b, s } = span;
+  const at = b < 0 ? w.statusShield[a] : w.statusShield[a] + (w.statusShield[b] - w.statusShield[a]) * s;
+  return at / FRACTION_FULL;
+}
+
+/** Shots the unit's stockpile holds at `frame`, held until the next key. Null when the track is from before recorder version 7 or the unit has no status keys. */
+export function stockpileAt(w: TrackWindow, unit: number, frame: number): number | null {
+  if (!w.statusStockpile) return null;
+  const key = heldKey(w, unit, frame);
+  return key < 0 ? null : w.statusStockpile[key];
 }
 
 /** The unit's entry in a window by its serial number, or -1 when it is not in the window. */
