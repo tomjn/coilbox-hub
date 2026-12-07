@@ -107,7 +107,7 @@ class LocalMapsTest extends ModerationTestCase
             ->assertStatus(429);
     }
 
-    public function test_a_lookup_answers_with_the_owners_downloads_then_the_mirror_copies(): void
+    public function test_a_lookup_answers_with_the_mirror_copies_then_the_owners_downloads(): void
     {
         $sha = str_repeat('ab', 32);
         $this->seedMapLicence();
@@ -130,8 +130,8 @@ class LocalMapsTest extends ModerationTestCase
         $this->assertSame(['geo' => [], 'metal' => [['x' => 1.5, 'y' => null, 'z' => 2, 'meta' => ['amount' => 2]]], 'start' => []], $facts['points']);
         $this->assertSame(['sky' => 'blue'], $facts['appearance']);
         $this->assertSame([
-            ['kind' => 'url', 'value' => 'https://owner.test/comet.sd7', 'filename' => 'comet.sd7'],
             ['kind' => 'url', 'value' => 'https://m.test/maps/comet.sd7', 'sha256' => $sha, 'filename' => 'comet.sd7'],
+            ['kind' => 'url', 'value' => 'https://owner.test/comet.sd7', 'filename' => 'comet.sd7'],
         ], $facts['downloads']);
         $this->assertNull($response->json('results.1.map'));
     }

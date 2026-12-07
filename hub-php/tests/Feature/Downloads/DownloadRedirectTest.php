@@ -32,7 +32,7 @@ class DownloadRedirectTest extends TestCase
             ['map_id' => self::MAP_ID, 'kind' => 'url', 'value' => 'https://owner.test/comet.sd7', 'filename' => 'comet.sd7', 'sort_order' => 0],
             ['map_id' => self::MAP_ID, 'kind' => 'github', 'value' => 'owner/comet', 'filename' => null, 'sort_order' => 1],
         ]);
-        // The hub mirrors' copies, which the map's facts put after the owner's downloads.
+        // The hub mirrors' copies, which the map's facts put before the owner's downloads.
         $this->seedMapArchive(self::COMET, ['https://one.test', 'https://two.test']);
 
         DB::table('game')->insert($this->gameRow(self::GAME_ID, 'BA', ['display_name' => 'Balanced Annihilation']));
@@ -50,9 +50,15 @@ class DownloadRedirectTest extends TestCase
 
     public function test_a_map_download_redirects_to_its_href_and_counts_once(): void
     {
-        $this->get('/map/comet/download/0')->assertRedirect('https://owner.test/comet.sd7')->assertStatus(302);
+        $this->get('/map/comet/download/2')->assertRedirect('https://owner.test/comet.sd7')->assertStatus(302);
         $this->assertSame([['map', self::MAP_ID, 1]], $this->counted());
-        $this->get('/map/comet/download/1')->assertRedirect('https://github.com/owner/comet/releases');
+        $this->get('/map/comet/download/3')->assertRedirect('https://github.com/owner/comet/releases');
+    }
+
+    public function test_a_maps_mirror_copies_come_before_the_downloads_added_by_hand(): void
+    {
+        $this->get('/map/comet/download/0')->assertRedirect('https://one.test/maps/comet.sd7');
+        $this->get('/map/comet/download/1')->assertRedirect('https://two.test/maps/comet.sd7');
     }
 
     public function test_a_map_mirror_download_goes_to_one_of_its_mirrors_and_counts(): void
@@ -89,7 +95,7 @@ class DownloadRedirectTest extends TestCase
     public function test_the_redirect_happens_when_counting_fails(): void
     {
         $this->failQueriesOn('download_seen');
-        $this->get('/map/comet/download/0')->assertRedirect('https://owner.test/comet.sd7');
+        $this->get('/map/comet/download/2')->assertRedirect('https://owner.test/comet.sd7');
         $this->assertSame([], $this->counted());
     }
 
@@ -127,7 +133,7 @@ class DownloadRedirectTest extends TestCase
     public function test_a_crawlers_download_is_sent_on_but_not_counted(): void
     {
         $googlebot = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)';
-        $this->withHeader('User-Agent', $googlebot)->get('/map/comet/download/0')->assertRedirect('https://owner.test/comet.sd7');
+        $this->withHeader('User-Agent', $googlebot)->get('/map/comet/download/2')->assertRedirect('https://owner.test/comet.sd7');
         $this->withHeader('User-Agent', $googlebot)->get('/games/BA/download/1')->assertRedirect('https://ba.test/ba.sdz');
         $this->assertSame([], $this->counted());
 

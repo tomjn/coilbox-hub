@@ -172,7 +172,9 @@ final class MapFunctions
                     'tags' => MapViews::tags($map),
                     'points' => array_merge(['start' => [], 'metal' => [], 'geo' => []], $points[$map['id']] ?? []),
                     'appearance' => json_decode((string) $map['appearance'], false),
-                    'downloads' => [...($sources[$map['id']] ?? []), ...($mirrors[$map['map_name']] ?? [])],
+                    // The hub's own mirror copies first, since the hub checked their hashes. Sources
+                    // added by hand, such as the Zero-K CDN and zero-k.info, are fallbacks in their own order.
+                    'downloads' => [...($mirrors[$map['map_name']] ?? []), ...($sources[$map['id']] ?? [])],
                 ],
             ];
         }
