@@ -17,6 +17,7 @@ use App\Domain\Replays\RecordedFactions;
 use App\Domain\Replays\ReplayList;
 use App\Domain\Replays\ReplayModeration;
 use App\Domain\Replays\ReplayPage;
+use App\Domain\Replays\Scouting;
 use App\Domain\Replays\UnitStats;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
@@ -83,6 +84,8 @@ class ReplaysController extends Controller
         if ($tab === 'summary' && $figures !== null) {
             $replay = ReplayPage::withFileAwards($replay, $figures->stats());
         }
+        // When each side first saw its enemies (#968), on the Summary tab.
+        $scouting = $tab === 'summary' && $figures !== null ? (new Scouting($figures->stats(), $replay['builds']))->sides() : [];
         $armies = $tab === 'armies' && $figures !== null ? new Armies($figures->stats()) : null;
         $battles = $tab === 'battles' && $figures !== null ? new Battles($figures->stats(), $replay['builds']) : null;
         $advantage = $tab === 'economy' && $figures !== null ? new Advantage($figures->stats(), $replay['builds']) : null;
@@ -103,6 +106,7 @@ class ReplaysController extends Controller
             $armies !== null => array_column($armies->types(), 'name'),
             $battles !== null => $battles->typeNames(),
             $unitTeam !== null => $units->typeNames($unitTeam, $unitRow['type'] ?? null),
+            $scouting !== [] => array_values(array_unique(array_merge(...array_map(fn ($side) => array_column($side['types'], 'name'), $scouting)))),
             default => [],
         };
 
@@ -121,6 +125,7 @@ class ReplaysController extends Controller
             'figures' => $figures,
             'hasStats' => $hasStats,
             'armies' => $armies,
+            'scouting' => $scouting,
             'battles' => $battles,
             // The Economy tab's advantage chart (#915), and which share it shows.
             'advantage' => $advantage,
@@ -140,7 +145,7 @@ class ReplaysController extends Controller
             'list' => $request->query('list') === 'orders' ? 'orders' : 'ready',
             'buildpics' => match ($tab) {
                 'builds' => ReplayPage::buildpics($replay, $ready),
-                'armies', 'battles', 'units' => $tiled === [] ? [] : ReplayPage::buildpics($replay, null, $tiled),
+                'summary', 'armies', 'battles', 'units' => $tiled === [] ? [] : ReplayPage::buildpics($replay, null, $tiled),
                 default => [],
             },
             // Each unit's name in the catalogue, by unit name, for the Armies and Battles tabs' tiles and the Units tab's rows.

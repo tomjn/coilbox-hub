@@ -400,6 +400,81 @@ class ReplayStatsTest extends ModerationTestCase
         }
     }
 
+    /**
+     * A version 9 file. Side 0 saw team 1's solar at frame 900 and its start
+     * unit at 1800. Side 1 never saw anything of team 0's.
+     */
+    private static function version9(): array
+    {
+        $file = [...self::version8(), 'statsVersion' => 9];
+        $file['unitTypes'] = ['name' => ['sfcom', 'sfsolar'], 'class' => ['builder', 'economy'], 'metal' => [1000, 150], 'energy' => [null, 0], 'icon' => ['commander', 'energy']];
+        $file['scouting'] = [
+            'types' => ['side' => [0, 0, 1], 'type' => [0, 1, 0], 'seen' => [1800, 900, null], 'radar' => [1800, 900, null]],
+            'teams' => ['side' => [0, 1], 'team' => [1, 0], 'startUnit' => [1800, null], 'building' => [900, null]],
+        ];
+
+        return $file;
+    }
+
+    public function test_a_version_9_file_is_read_with_its_scouting(): void
+    {
+        $this->analysed();
+        $this->tracked();
+
+        $this->assertSame('kept', $this->checked(self::version9())->state);
+
+        $scouting = MatchStats::kept(self::SF)->scouting();
+        $this->assertSame([1800, 900, null], $scouting['types']['seen']);
+        $this->assertSame([1800, null], $scouting['teams']['startUnit']);
+        $this->assertNull(MatchStats::read(self::gzip(self::version8()))->scouting());
+    }
+
+    public function test_a_version_9_file_with_a_bad_scouting_part_is_refused(): void
+    {
+        $this->analysed();
+        $this->tracked();
+        $short = self::version9();
+        $short['scouting']['types']['radar'] = [1];
+        $type = self::version9();
+        $type['scouting']['types']['type'][0] = 2;
+        $frame = self::version9();
+        $frame['scouting']['teams']['building'][0] = '900';
+        $side = self::version9();
+        $side['scouting']['teams']['side'][0] = null;
+
+        $this->assertStringContainsString("scouting.types's columns are not all the same length.", $this->checked($short)->detail);
+        $this->assertStringContainsString('scouting.types.type 2 is not a row of unitTypes.', $this->checked($type)->detail);
+        $this->assertStringContainsString('scouting.teams.building holds something other than a whole number or null.', $this->checked($frame)->detail);
+        $this->assertStringContainsString('scouting.teams.side holds something other than a whole number.', $this->checked($side)->detail);
+    }
+
+    public function test_the_summary_lists_when_each_side_first_saw_each_enemy_unit_type_earliest_first(): void
+    {
+        $this->analysed();
+        $this->tracked();
+        $this->assertSame('kept', $this->checked(self::version9())->state);
+
+        $page = $this->get('/replays/'.self::SF)->assertOk();
+        $page->assertSeeInOrder(['Scouting', 'Team 1', 'Player', 'Enemy (AI)', '1:00', '0:30', 'sfsolar', '0:30', 'sfcom', '1:00', 'Team 2', 'Enemy (AI)', 'Player', 'Never', 'Never', 'Saw no enemy units.']);
+        // Each time opens the page at its minute, viewed as the side that saw it.
+        $page->assertSee('href="/replays/'.self::SF.'?minutes=0.5&amp;as=1#replay-map" data-moment-seek data-frame="900" data-side="0"', false);
+    }
+
+    public function test_a_file_with_no_scouting_part_shows_no_scouting_block(): void
+    {
+        $this->analysed();
+        $this->tracked();
+        $missing = self::version9();
+        $missing['missing'] = ['scouting'];
+        unset($missing['scouting']);
+
+        foreach ([self::version8(), $missing] as $file) {
+            DB::table('replay_stats')->delete();
+            $this->assertSame('kept', $this->checked($file)->state);
+            $this->get('/replays/'.self::SF)->assertOk()->assertSee('Awards')->assertDontSee('Scouting');
+        }
+    }
+
     public function test_recorded_awards_win_over_the_files(): void
     {
         DB::table('replay')->where('game_id', self::SF)->update(['extra' => json_encode(['bar.awards' => [['name' => 'sleep', 'team' => 1, 'value' => 30]]])]);

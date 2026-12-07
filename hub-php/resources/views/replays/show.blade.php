@@ -98,6 +98,9 @@
                             <x-replays.stats-grid :figures="$figures" :teams="$replay['builds']" :minutes="$minutes" :game-id="$replay['game_id']" :base="$base" />
                             <x-replays.side-bars :figures="$figures" :teams="$replay['builds']" :history="$replay['history']" :minutes="$minutes" :game-id="$replay['game_id']" />
                         @endif
+                        @if ($scouting !== [])
+                            <x-replays.scouting :sides="$scouting" :base="$base" :buildpics="$buildpics" :unit-names="$unitNames" />
+                        @endif
 
                         @if ($replay['awards'] !== [])
                             {{-- Awards give the winner away, so they are hidden with the result. --}}
