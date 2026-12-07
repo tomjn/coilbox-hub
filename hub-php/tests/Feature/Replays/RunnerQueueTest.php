@@ -101,8 +101,8 @@ class RunnerQueueTest extends TestCase
 
     public function test_a_runner_below_the_wanted_versions_improves_only_replays_older_than_its_own(): void
     {
-        // The hub wants logger 11 and recorder 10. The released runner is on 9 and 5.
-        $this->assertSame([11, 10], [config('hub.runners.logger_version'), config('hub.runners.recorder_version')]);
+        // The hub wants logger 11 and recorder 11. The released runner is on 9 and 5.
+        $this->assertSame([11, 11], [config('hub.runners.logger_version'), config('hub.runners.recorder_version')]);
         $this->listed($this->a);
         $this->analysed($this->a, 8);
         $this->tracked($this->a, 4);
@@ -427,18 +427,20 @@ class RunnerQueueTest extends TestCase
         $this->assertNext($this->d, 'analysis', $this->next($runner));
     }
 
-    public function test_a_runner_on_stats_version_8_is_offered_newer_stats_for_a_version_7_file(): void
+    public function test_a_runner_on_recorder_11_and_stats_version_9_is_offered_newer_track_then_newer_stats(): void
     {
-        // The hub's own wanted version, not one this test sets (#956).
-        config(['hub.runners.logger_version' => 9, 'hub.runners.recorder_version' => 6]);
-        $this->assertSame(8, config('hub.runners.stats_version'));
-        $this->assertSame(8, MatchStats::VERSION);
+        // The hub's own wanted versions, not ones this test sets (#968).
+        $this->assertSame([11, 9, 9], [config('hub.runners.recorder_version'), config('hub.runners.stats_version'), MatchStats::VERSION]);
         $this->listed($this->a);
-        $this->analysed($this->a, 9);
-        $this->tracked($this->a, 6);
-        $this->statted($this->a, 7);
+        $this->analysed($this->a, 11);
+        $this->tracked($this->a, 10);
+        $this->statted($this->a, 8);
+        $runner = ['loggerVersion' => 11, 'recorderVersion' => 11, 'statsVersion' => 9];
 
-        $this->assertNext($this->a, 'newer_stats', $this->next(['recorderVersion' => 6, 'statsVersion' => 8]));
+        // A recorder 10 track has no sight, so it is replaced first.
+        $this->assertNext($this->a, 'newer_track', $this->next($runner));
+        DB::table('replay_track')->where('game_id', $this->a)->update(['recorder_version' => 11]);
+        $this->assertNext($this->a, 'newer_stats', $this->next($runner));
     }
 
     public function test_a_runner_that_sends_no_stats_version_is_offered_no_stats_needs(): void
