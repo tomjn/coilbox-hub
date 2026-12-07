@@ -421,16 +421,18 @@ test("a track from before recorder 11 has no sight, and a recorder 11 window wit
 });
 
 // `sight.cbtrack` is Coilbox's `lua/rewind-recorder/tests/headless/fixture_match.cbtrack`
-// from commit 30e4d5149, a recorder 11 track of a short scripted match on Tumult.
+// from commit 342954168, a recorder 11 track of a short scripted match on Tumult,
+// with an enemy unit that ally team 0 has on radar and never in sight.
 const sightBytes = readFileSync(new URL("../../../tests/Fixtures/replays/sight.cbtrack", import.meta.url));
 const sightFile = sightBytes.buffer.slice(sightBytes.byteOffset, sightBytes.byteOffset + sightBytes.byteLength) as ArrayBuffer;
 
-test("in the real recorder 11 track every unit is seen by its own ally team, and some by nobody else", async () => {
+test("in the real recorder 11 track every unit is seen by its own ally team, some by nobody else, and one on radar only", async () => {
   const track = await Track.open(async (start, end) => sightFile.slice(start, end + 1), inflate);
   expect(track.header.recorderVersion).toBe(11);
   const allyOf = new Map(track.info.teams.map((t) => [t.id, t.allyTeam]));
   const sides = [...new Set(allyOf.values())];
   let unseen = 0;
+  let radarOnly = 0;
   let checked = 0;
   for (let k = 0; k < track.header.windowCount; k++) {
     const w = await track.window(k);
@@ -439,12 +441,18 @@ test("in the real recorder 11 track every unit is seen by its own ally team, and
         const own = allyOf.get(teamAt(w, unit, frame))!;
         expect(sightAt(w, unit, frame, own)).toBe(Sight.Los | Sight.Radar);
         checked++;
-        for (const side of sides) if (side !== own && sightAt(w, unit, frame, side) === 0) unseen++;
+        for (const side of sides) {
+          if (side === own) continue;
+          const bits = sightAt(w, unit, frame, side);
+          if (bits === 0) unseen++;
+          if (bits === Sight.Radar) radarOnly++;
+        }
       });
     }
   }
   expect(checked).toBeGreaterThan(0);
   expect(unseen).toBeGreaterThan(0);
+  expect(radarOnly).toBeGreaterThan(0);
 });
 
 // `rules-params.cbtrack` is Coilbox's `lua/rewind-player/tests/fixtures/small.cbtrack`

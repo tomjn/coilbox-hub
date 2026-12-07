@@ -80,8 +80,8 @@ const HALF_STUN = 3.5;
 const SHIELD_BANDS = ["rgba(248, 113, 113, 0.8)", "rgba(251, 191, 36, 0.8)", "rgba(125, 211, 252, 0.8)", "rgba(96, 165, 250, 0.9)"] as const;
 const DECLOAK = "rgba(226, 232, 240, 0.5)";
 const DECLOAK_DASH = [4, 4];
-/** A unit the chosen side had on radar only (#968): a plain dot in its team's colour, this many CSS pixels across. */
-const RADAR_DOT = 2.5;
+/** A unit the chosen side had on radar only (#968): a plain dot in its team's colour, this many CSS pixels across. Chosen by eye. */
+const RADAR_DOT = 5;
 
 /** Whose eyes the map shows: one side, by its ally team, or everyone. */
 interface Viewer {
