@@ -44,7 +44,7 @@
                 @if ($entry['types'] === [])
                     <p class="text-sm {{ $muted }}">Saw no enemy units.</p>
                 @else
-                    <ol class="flex flex-wrap gap-1.5" aria-label="Enemy units Team {{ $entry['side'] + 1 }} saw, earliest first">
+                    <ol class="flex flex-wrap gap-1.5" aria-label="Enemy units Team {{ $entry['side'] + 1 }} detected or saw, earliest first">
                         @foreach ($entry['types'] as $type)
                             @php($label = $unitNames[$type['name']] ?? $type['name'])
                             <li title="{{ $label }}" class="flex w-[4.5rem] flex-col items-center gap-0.5 rounded-md border border-neutral-800 bg-neutral-900/60 p-1 text-center">
@@ -54,7 +54,12 @@
                                     @endisset
                                 </span>
                                 <span class="line-clamp-2 w-full break-words text-[11px] leading-tight text-neutral-300">{{ $label }}</span>
-                                {!! $link($entry['side'], $type, 'text-xs') !!}
+                                @if ($type['detected'] !== null)
+                                    <span class="text-[11px] leading-tight {{ $muted }}">Detected {!! $link($entry['side'], $type['detected']) !!}</span>
+                                @endif
+                                @if ($type['seen'] !== null)
+                                    <span class="text-[11px] leading-tight {{ $muted }}">Seen {!! $link($entry['side'], $type['seen'], 'text-neutral-100') !!}</span>
+                                @endif
                             </li>
                         @endforeach
                     </ol>

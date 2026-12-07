@@ -16,12 +16,15 @@ final class Scouting
 
     /**
      * Each side in order, with its own teams, when it first saw each enemy
-     * team's start unit and buildings, and each enemy unit type it saw,
-     * earliest first. Times are seconds from the match's first frame, as the
-     * unit map's clock counts. Something a side never saw is null, or left
-     * out of `types`. Empty when the file has no scouting part.
+     * team's start unit and buildings, and each enemy unit type it saw or
+     * detected, earliest first. A type is `detected` when the side had one on
+     * radar before it had one in sight, which only a radar unit does, since
+     * the engine sets the radar bit with every sight. Times are seconds from
+     * the match's first frame, as the unit map's clock counts. Something a
+     * side never saw is null, or left out of `types`. Empty when the file has
+     * no scouting part.
      *
-     * @return list<array{side: int, teams: list<array{name: string, colour: ?string}>, enemies: list<array{name: string, colour: ?string, startUnit: ?array{frame: int, time: int}, building: ?array{frame: int, time: int}}>, types: list<array{name: string, frame: int, time: int}>}>
+     * @return list<array{side: int, teams: list<array{name: string, colour: ?string}>, enemies: list<array{name: string, colour: ?string, startUnit: ?array{frame: int, time: int}, building: ?array{frame: int, time: int}}>, types: list<array{name: string, seen: ?array{frame: int, time: int}, detected: ?array{frame: int, time: int}, first: int}>}>
      */
     public function sides(): array
     {
@@ -45,13 +48,19 @@ final class Scouting
             ];
         }
         foreach ($scouting['types']['side'] as $r => $side) {
-            $seen = $at($scouting['types']['seen'][$r]);
-            if ($seen === null) {
+            $seen = $scouting['types']['seen'][$r];
+            $radar = $scouting['types']['radar'][$r];
+            if ($seen === null && $radar === null) {
                 continue;
             }
             $sides[$side] ??= self::side($side);
             $type = $scouting['types']['type'][$r];
-            $sides[$side]['types'][] = ['name' => $names[$type] ?? (string) $type] + $seen;
+            $sides[$side]['types'][] = [
+                'name' => $names[$type] ?? (string) $type,
+                'seen' => $at($seen),
+                'detected' => $radar !== null && ($seen === null || $radar < $seen) ? $at($radar) : null,
+                'first' => min(array_filter([$seen, $radar], fn ($f) => $f !== null)),
+            ];
         }
         foreach ($this->teams as $team) {
             if (isset($sides[$team['side']])) {
@@ -60,7 +69,7 @@ final class Scouting
         }
         ksort($sides);
         foreach ($sides as &$entry) {
-            usort($entry['types'], fn ($a, $b) => [$a['frame'], $a['name']] <=> [$b['frame'], $b['name']]);
+            usort($entry['types'], fn ($a, $b) => [$a['first'], $a['name']] <=> [$b['first'], $b['name']]);
         }
 
         return array_values($sides);
