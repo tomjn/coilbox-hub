@@ -41,13 +41,13 @@ return [
         // The versions the hub wants every analysis and track to be from: Coilbox's LOGGER_VERSION and RECORDER_VERSION
         // on its main. Raise them by pull request when Coilbox's main raises its own.
         'logger_version' => 11,
-        'recorder_version' => 10,
+        'recorder_version' => 11,
         // The oldest versions the hub still takes work from. A runner below either is answered `outdated`.
         // These are the released runner-v0.1.0's. Raise them by pull request only after a newer runner is released.
         'min_logger_version' => 9,
         'min_recorder_version' => 5,
         // Coilbox's STATS_VERSION, raised when Coilbox's main raises it. A runner more than one behind it is `outdated`.
-        'stats_version' => 8,
+        'stats_version' => 9,
         // The lowest recorder version whose track carries the unit type facts a runner needs to make a stats file without the engine.
         // Recorder 6 adds them (tomjn/coilbox#5634). Older tracks are replaced as newer_track first.
         'stats_recorder_version' => 6,

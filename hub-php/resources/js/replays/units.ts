@@ -13,15 +13,18 @@
  * and a card beside the map says what it is, with `unit-card.ts`. Each unit's
  * health, build progress, cloak, stun and shield are drawn with
  * `unit-states.ts` (#912), and a carried unit is left to its transport.
+ * With a track that holds sight, "View as" shows the match as one side saw
+ * it (#968), with `view-as.ts`.
  */
 import { clockTime, onSeek, tellClock } from "./clock";
 import { formatTotal, type Kills, loadStats } from "./stats";
 import { deathOf, type DrawnMark, killsAt, pickUnit } from "./unit-card";
 import { type Drawing, paintDrawings } from "./drawings";
 import { type GameIcons, growth, IconSprites, type Mark, marksOf, shapeReach, traceShape } from "./icons";
-import { browserInflate, buildAt, entryOf, flagsAt, healthAt, forEachAliveProjectile, forEachAliveUnit, forEachExplosion, httpFetcher, projectileAt, shieldAt, type ShotPlace, teamAt, Track, type TrackFeatures, type TrackWindow, transformAt, type UnitPlace, UnitState, type UnitType, windowOfFrame } from "./track";
+import { browserInflate, buildAt, SIGHT_RECORDER_VERSION, entryOf, flagsAt, healthAt, forEachAliveProjectile, forEachAliveUnit, forEachExplosion, httpFetcher, projectileAt, shieldAt, type ShotPlace, teamAt, Track, type TrackFeatures, type TrackWindow, transformAt, type UnitPlace, UnitState, type UnitType, windowOfFrame } from "./track";
 import { barOf, barPlace, decloakOf, healthBand, LEAST_REACH_FOR_BARS, shieldBand, shieldOf } from "./unit-states";
 import { panBy, type View, viewOfBox, WHOLE, zoomAbout } from "./view";
+import { seenAs, sidesOf } from "./view-as";
 
 /** `LEAST_HALF_MARK`: half the smallest mark in CSS pixels, so a small unit still shows. */
 const LEAST_HALF_MARK = 1.5;
@@ -77,6 +80,14 @@ const HALF_STUN = 3.5;
 const SHIELD_BANDS = ["rgba(248, 113, 113, 0.8)", "rgba(251, 191, 36, 0.8)", "rgba(125, 211, 252, 0.8)", "rgba(96, 165, 250, 0.9)"] as const;
 const DECLOAK = "rgba(226, 232, 240, 0.5)";
 const DECLOAK_DASH = [4, 4];
+/** A unit the chosen side had on radar only (#968): a plain dot in its team's colour, this many CSS pixels across. Chosen by eye. */
+const RADAR_DOT = 5;
+
+/** Whose eyes the map shows: one side, by its ally team, or everyone. */
+interface Viewer {
+  side: number | null;
+  allyOf: ReadonlyMap<number, number>;
+}
 
 /** Which of the state marks the map's switches have on. */
 interface StateSwitches {
@@ -314,7 +325,7 @@ interface Marks {
  * once, then each one under construction on its own with its own opacity, then
  * the team's icons.
  */
-function paint(ctx: CanvasRenderingContext2D, track: Track, w: TrackWindow, frame: number, styles: Map<number, TeamStyle>, pixelRatio: number, view: View, effects: boolean, states: StateSwitches, drawings: readonly Drawing[], { marks, sprites }: Marks, drawn: DrawnMark[], selected: number, rings: readonly Ring[]): number {
+function paint(ctx: CanvasRenderingContext2D, track: Track, w: TrackWindow, frame: number, styles: Map<number, TeamStyle>, pixelRatio: number, view: View, effects: boolean, states: StateSwitches, drawings: readonly Drawing[], { marks, sprites }: Marks, drawn: DrawnMark[], selected: number, rings: readonly Ring[], viewer: Viewer): number {
   const { width, height } = ctx.canvas;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
@@ -337,11 +348,25 @@ function paint(ctx: CanvasRenderingContext2D, track: Track, w: TrackWindow, fram
   const byTeam = new Map<number, { units: number[]; faint: number[]; icons: number[] }>();
   const at = new Map<number, { x: number; z: number; fx: number; fz: number; along: number; across: number; build: number; mark: Mark; alpha: number; reach: number; health: number | null; flags: number | null; type: UnitType | undefined }>();
   const iconEdges = new Map<string, number>();
+  // Units the chosen side had on radar only, by team, as dots that cannot be picked.
+  const blips = new Map<number, Path2D>();
+  const halfDot = (RADAR_DOT / 2) * pixelRatio;
   forEachAliveUnit(w, frame, (unit) => {
     // A carried unit is drawn as its transport, so it is not drawn or picked on its own.
     const flags = flagsAt(w, unit, frame);
     if (flags !== null && (flags & UnitState.Carried) !== 0) return;
-    if (!transformAt(w, unit, frame, place)) return;
+    const seen = seenAs(w, unit, frame, viewer.side, viewer.allyOf);
+    if (seen === "hidden" || !transformAt(w, unit, frame, place)) return;
+    if (seen === "radar") {
+      const team = teamAt(w, unit, frame);
+      const dots = blips.get(team) ?? new Path2D();
+      const x = place.x * sx - ox;
+      const z = place.z * sz - oz;
+      dots.moveTo(x + halfDot, z);
+      dots.arc(x, z, halfDot, 0, Math.PI * 2);
+      blips.set(team, dots);
+      return;
+    }
     const def = w.unitDef[unit];
     const length = Math.hypot(place.fx, place.fz);
     const build = buildAt(w, unit, frame);
@@ -488,6 +513,14 @@ function paint(ctx: CanvasRenderingContext2D, track: Track, w: TrackWindow, fram
     }
   }
   ctx.globalAlpha = 1;
+  ctx.lineWidth = pixelRatio;
+  for (const team of [...blips.keys()].sort((a, b) => a - b)) {
+    const style = styles.get(team) ?? { fill: "rgb(148, 156, 170)", edge: DARK_EDGE };
+    ctx.strokeStyle = style.edge;
+    ctx.stroke(blips.get(team)!);
+    ctx.fillStyle = style.fill;
+    ctx.fill(blips.get(team)!);
+  }
   paintStates(ctx, at, states.bars, pixelRatio);
   if (effects) {
     paintShots(ctx, w, frame, screen);
@@ -547,10 +580,11 @@ function mount(root: HTMLElement): void {
   const barsSwitch = pick<HTMLInputElement>("[data-bars-switch]");
   const shieldsSwitch = pick<HTMLInputElement>("[data-shields-switch]");
   const cloakSwitch = pick<HTMLInputElement>("[data-cloak-switch]");
+  const viewAs = pick<HTMLSelectElement>("[data-view-as]");
   const layers = pick<HTMLElement>("[data-map-layers]");
   const card = pick<HTMLElement>("[data-unit-card]");
   const ctx = canvas?.getContext("2d");
-  if (!modes || !canvas || !layers || !controls || !status || !failed || !play || !scrub || !time || !speed || !effects || !iconSwitch || !barsSwitch || !shieldsSwitch || !cloakSwitch || !card || !ctx) return;
+  if (!modes || !canvas || !layers || !controls || !status || !failed || !play || !scrub || !time || !speed || !effects || !iconSwitch || !barsSwitch || !shieldsSwitch || !cloakSwitch || !viewAs || !card || !ctx) return;
   const heatViews = [...root.querySelectorAll<HTMLElement>("[data-heat-view]")];
   modes.hidden = false;
 
@@ -563,6 +597,7 @@ function mount(root: HTMLElement): void {
   let shown: "heat" | "units" = "heat";
   let broken = false;
   const styles = new Map<number, TeamStyle>();
+  const viewer: { side: number | null; allyOf: Map<number, number> } = { side: null, allyOf: new Map() };
   let view = WHOLE;
   const pictures = new Map<string, HTMLImageElement>();
   const sprites = new IconSprites(Object.fromEntries(Object.entries(icons?.types ?? {}).map(([name, t]) => [name, t.size])), pictures);
@@ -607,6 +642,15 @@ function mount(root: HTMLElement): void {
         scrub.value = String(firstFrame);
         // The map's size in elmos, for marks placed over the map in elmos, such as a battle's area (#914).
         root.dataset.mapSize = `${opened.info.mapWidth} ${opened.info.mapHeight}`;
+        // "View as" needs the sight a recorder 11 track holds. Kept in the address as `as=1` for the first side.
+        for (const team of opened.info.teams) viewer.allyOf.set(team.id, team.allyTeam);
+        const sides = opened.header.recorderVersion >= SIGHT_RECORDER_VERSION ? sidesOf(opened.info.teams, owners) : [];
+        if (sides.length > 0) {
+          for (const { side, label } of sides) viewAs.add(new Option(label, String(side)));
+          viewAs.closest<HTMLElement>("[data-view-as-label]")!.hidden = false;
+          const asked = Number(new URL(window.location.href).searchParams.get("as")) - 1;
+          if (sides.some(({ side }) => side === asked)) viewSide(asked);
+        }
         say("");
         controls.hidden = shown !== "units";
         remark();
@@ -624,6 +668,18 @@ function mount(root: HTMLElement): void {
       },
     );
     return opening;
+  };
+
+  /** Shows the map as side `side` saw it, or as everyone did. The key's radar entry follows it. */
+  const viewSide = (side: number | null) => {
+    viewer.side = side;
+    viewAs.value = side === null ? "" : String(side);
+    const address = new URL(window.location.href);
+    if (side === null) address.searchParams.delete("as");
+    else address.searchParams.set("as", String(side + 1));
+    history.replaceState(history.state, "", address);
+    root.toggleAttribute("data-viewing-side", side !== null);
+    drawn = -1;
   };
 
   const resize = () => {
@@ -798,7 +854,7 @@ function mount(root: HTMLElement): void {
     const chosen = fillCard(w, drawn);
     const type = selected ? track.info.unitTypes?.[selected.def] : undefined;
     const rings = type ? RINGS.map((r) => ({ elmos: type[r.key], colour: r.colour, dash: r.dash })) : [];
-    paint(ctx, track, w, drawn, styles, window.devicePixelRatio || 1, view, effects.checked, { bars: barsSwitch.checked, shields: shieldsSwitch.checked, cloak: cloakSwitch.checked }, drawings, { marks: iconSwitch.checked ? marks : null, sprites }, drawnMarks, chosen, rings);
+    paint(ctx, track, w, drawn, styles, window.devicePixelRatio || 1, view, effects.checked, { bars: barsSwitch.checked, shields: shieldsSwitch.checked, cloak: cloakSwitch.checked }, drawings, { marks: iconSwitch.checked ? marks : null, sprites }, drawnMarks, chosen, rings, viewer);
   };
 
   const setPlaying = (on: boolean) => {
@@ -894,6 +950,10 @@ function mount(root: HTMLElement): void {
       draw();
     });
   }
+  viewAs.addEventListener("change", () => {
+    viewSide(viewAs.value === "" ? null : Number(viewAs.value));
+    draw();
+  });
   /** Moves the units and everything under them to `next`. */
   const setView = (next: View) => {
     if (next.zoom === view.zoom && next.x === view.x && next.y === view.y) return;
@@ -1004,6 +1064,8 @@ function mount(root: HTMLElement): void {
       const { firstFrame, lastFrame } = opened.header;
       setPlaying(false);
       frame = Math.min(Math.max(seek.frame, firstFrame), lastFrame);
+      // A scouting time shows the map as the side that scouted saw it.
+      if (seek.side !== undefined && [...viewAs.options].some((o) => o.value === String(seek.side))) viewSide(seek.side);
       scrub.value = String(Math.round(frame));
       const { mapWidth, mapHeight } = opened.info;
       if (seek.box && mapWidth > 0 && mapHeight > 0) {

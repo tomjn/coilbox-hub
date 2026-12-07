@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
  * version 3's `mobile` column on `unitTypes`, version 4's `battles` with
  * its `battleRules`, version 5's `advantage` and `keyMoments` with their
  * `advantageRules`, version 6's `economy` with its `economyRules`, and
- * version 7's `matchups`, and version 8's `awards`. An older file has none of the
+ * version 7's `matchups`, version 8's `awards`, and version 9's `scouting`. An older file has none of the
  * parts a later version added. A newer file is read the same way, and the parts
  * this reader does not know are left out, never refused. Pages read a kept
  * file only through here.
@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\DB;
 final class MatchStats
 {
     /** The newest `statsVersion` this reader knows the parts of. */
-    public const VERSION = 8;
+    public const VERSION = 9;
 
     /**
      * The most JSON the hub reads out of one file. Reading 32 MB of number
@@ -62,6 +62,11 @@ final class MatchStats
 
     /** From version 8. `score` may hold null, and the part also has `unpriced`. */
     private const AWARD_COLUMNS = ['award', 'place', 'team', 'score'];
+
+    /** From version 9, the `scouting` part's two tables. Every frame may hold null. */
+    private const SCOUTING_TYPE_COLUMNS = ['side', 'type', 'seen', 'radar'];
+
+    private const SCOUTING_TEAM_COLUMNS = ['side', 'team', 'startUnit', 'building'];
 
     /** From version 4. `wreckMetal` may hold null, and `teams` and `types` are tables of their own. */
     private const BATTLE_COLUMNS = ['start', 'end', 'minX', 'minZ', 'maxX', 'maxZ', 'wreckMetal'];
@@ -285,6 +290,27 @@ final class MatchStats
         $awards = $this->part('awards', self::AWARD_COLUMNS);
 
         return $awards === null ? null : $awards + ['unpriced' => $this->file['awards']['unpriced']];
+    }
+
+    /**
+     * When each side first saw what its enemies had, from version 9. `types`
+     * has a row for each side and each unit type an enemy had, and `teams` a
+     * row for each side and each enemy team. A frame is null where the side
+     * never saw it. Null when the file has none.
+     *
+     * @return array{types: array{side: list<int>, type: list<int>, seen: list<?int>, radar: list<?int>}, teams: array{side: list<int>, team: list<int>, startUnit: list<?int>, building: list<?int>}}|null
+     */
+    public function scouting(): ?array
+    {
+        $scouting = $this->file['scouting'] ?? null;
+        if (! is_array($scouting)) {
+            return null;
+        }
+
+        return [
+            'types' => array_intersect_key($scouting['types'], array_flip(self::SCOUTING_TYPE_COLUMNS)),
+            'teams' => array_intersect_key($scouting['teams'], array_flip(self::SCOUTING_TEAM_COLUMNS)),
+        ];
     }
 
     /**
@@ -538,6 +564,12 @@ final class MatchStats
                 return $problem;
             }
         }
+        if (array_key_exists('scouting', $this->file)) {
+            $problem = self::scoutingProblem($this->file['scouting'], $types);
+            if ($problem !== null) {
+                return $problem;
+            }
+        }
         if (array_key_exists('battles', $this->file)) {
             $problem = self::battlesProblem($this->file['battles'], $types);
             if ($problem !== null) {
@@ -614,6 +646,36 @@ final class MatchStats
             $score = $awards['score'][$i];
             if ($score !== null && ! is_int($score) && ! is_float($score)) {
                 return 'awards.score holds something other than a number or null.';
+            }
+        }
+
+        return null;
+    }
+
+    /** What is wrong with the scouting part, or null. Sides and teams are whole numbers, types are rows of unitTypes, and frames are whole numbers or null. */
+    private static function scoutingProblem(mixed $scouting, ?int $types): ?string
+    {
+        if (! is_array($scouting)) {
+            return 'scouting is not an object.';
+        }
+        foreach (['types' => self::SCOUTING_TYPE_COLUMNS, 'teams' => self::SCOUTING_TEAM_COLUMNS] as $key => $columns) {
+            $problem = self::table($scouting[$key] ?? null, $columns, "scouting.{$key}");
+            if ($problem !== null) {
+                return $problem;
+            }
+            foreach ($columns as $i => $column) {
+                // The first two columns name who saw what, and the rest are frames.
+                $orNull = $i >= 2;
+                foreach ($scouting[$key][$column] as $cell) {
+                    if (! is_int($cell) && ! ($orNull && $cell === null)) {
+                        return "scouting.{$key}.{$column} holds something other than a whole number".($orNull ? ' or null.' : '.');
+                    }
+                }
+            }
+        }
+        foreach ($scouting['types']['type'] as $type) {
+            if ($type < 0 || ($types !== null && $type >= $types)) {
+                return "scouting.types.type {$type} is not a row of unitTypes.";
             }
         }
 

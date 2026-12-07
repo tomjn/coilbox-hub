@@ -26,10 +26,11 @@ export function clockTime(seconds: number): string {
 
 const SEEK = "replay-seek";
 
-/** Where a link asks the map to go: a frame, and a box of the map in elmos from its north west corner to zoom to, or none. */
+/** Where a link asks the map to go: a frame, and a box of the map in elmos from its north west corner to zoom to, or none. `side` shows the map as that ally team saw it (#968). */
 export interface Seek {
   frame: number;
   box: [minX: number, minZ: number, maxX: number, maxZ: number] | null;
+  side?: number;
 }
 
 /** Asks the unit map to show `seek`. The map plays from there and tells the clock as it does. */

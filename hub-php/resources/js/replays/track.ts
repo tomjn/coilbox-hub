@@ -9,7 +9,7 @@
  * a unit's place, facing, build progress and team, each weapon's and
  * builder's target, each shot's path (#897), where each feature stood and
  * when, each unit type's facts (#902), and each unit's health, state, shield
- * charge and stockpile (#913, #931). The curves are Coilbox's
+ * charge and stockpile (#913, #931), and which ally teams saw it (#968). The curves are Coilbox's
  * `replayTrack/curves.ts`, in the same order.
  *
  * Typed arrays read in the machine's byte order and the file is little
@@ -25,6 +25,8 @@ const ESCAPE = -32768;
 const FRACTION_FULL = 65_535;
 /** The first recorder version whose status keys have the state bits, shield charge and stockpile. */
 const STATE_RECORDER_VERSION = 7;
+/** The first recorder version whose status keys always say which ally teams saw each unit. */
+export const SIGHT_RECORDER_VERSION = 11;
 
 /** Fetches bytes `start` to `end`, both included. */
 export type Fetcher = (start: number, end: number) => Promise<ArrayBuffer>;
@@ -196,6 +198,10 @@ export interface TrackWindow {
   statusShield: Uint16Array | null;
   /** Shots the unit's stockpile holds. Null before recorder version 7. */
   statusStockpile: Uint16Array | null;
+  /** `sightStride` entries a status key: each ally team's `Sight` bits as they stand at that key. Null before recorder version 11. */
+  statusSight: Uint8Array | null;
+  /** One more than the highest ally team that saw anything in the window. */
+  sightStride: number;
   teamKeyFrame: Uint32Array;
   teamKeyTeam: Uint8Array;
   /** `unitCount + 1` entries. A unit's target tracks are from its start to the next unit's. */
@@ -478,6 +484,7 @@ export function readWindow(chunk: ArrayBuffer, h: TrackHeader, k: number): Track
     return column as T;
   };
   const states = h.recorderVersion >= STATE_RECORDER_VERSION;
+  const sight = h.recorderVersion >= SIGHT_RECORDER_VERSION ? readSight(c, unitStatusStart, n) : null;
 
   // Target keys are few, 26,984 in the whole of Coilbox's BAR benchmark match, so they are decoded with the rest.
   const unitTargetStart = starts(counts(10));
@@ -555,6 +562,8 @@ export function readWindow(chunk: ArrayBuffer, h: TrackHeader, k: number): Track
     statusFlags: states ? perStatusKey(35, new Uint8Array(statusKeys)) : null,
     statusShield: states ? wrapping(36, unitStatusStart, new Uint16Array(statusKeys)) : null,
     statusStockpile: states ? perStatusKey(37, new Uint16Array(statusKeys)) : null,
+    statusSight: sight?.bits ?? null,
+    sightStride: sight?.stride ?? 0,
     teamKeyFrame: times(14, unitTeamKeyStart),
     teamKeyTeam: (c.get(15) as Uint8Array | undefined) ?? new Uint8Array(unitTeamKeyStart[n]),
     unitTargetStart,
@@ -577,6 +586,36 @@ export function readWindow(chunk: ArrayBuffer, h: TrackHeader, k: number): Track
     shotVx: escaped(95, 98, projectileKeyStart, p, velocityStep),
     shotVz: escaped(97, 100, projectileKeyStart, p, velocityStep),
   };
+}
+
+/**
+ * Columns 52 to 54, which carry only the ally teams whose bits changed since
+ * the unit's key before. They are run forward here, so each status key holds
+ * every ally team's bits and a frame needs one lookup. A window in which
+ * nobody saw anything leaves the columns out, and reads 0 for everyone.
+ */
+function readSight(c: Map<number, Column>, unitStatusStart: Uint32Array, n: number): { bits: Uint8Array; stride: number } {
+  const statusKeys = unitStatusStart[n];
+  const counts = c.get(52);
+  const allies = c.get(53) ?? new Uint8Array(0);
+  const values = c.get(54) ?? new Uint8Array(0);
+  if (!counts) return { bits: new Uint8Array(0), stride: 0 };
+  if (counts.length < statusKeys) throw new TrackError("Column 52 has fewer keys than the units count.");
+  let stride = 0;
+  for (const ally of allies) stride = Math.max(stride, ally + 1);
+  const bits = new Uint8Array(statusKeys * stride);
+  let next = 0;
+  for (let i = 0; i < n; i++) {
+    for (let j = unitStatusStart[i]; j < unitStatusStart[i + 1]; j++) {
+      // A unit's first key in the window starts from nobody, and each later one from the key before.
+      if (j > unitStatusStart[i]) bits.copyWithin(j * stride, (j - 1) * stride, j * stride);
+      for (let t = 0; t < counts[j]; t++, next++) {
+        if (next >= allies.length || next >= values.length) throw new TrackError("Columns 53 and 54 ran out of ally teams.");
+        bits[j * stride + allies[next]] = values[next] & (Sight.Los | Sight.Radar);
+      }
+    }
+  }
+  return { bits, stride };
 }
 
 /** How many of `frames[lo..hi]` are at or before `frame`. */
@@ -708,6 +747,22 @@ export function stockpileAt(w: TrackWindow, unit: number, frame: number): number
   if (!w.statusStockpile) return null;
   const key = heldKey(w, unit, frame);
   return key < 0 ? null : w.statusStockpile[key];
+}
+
+/** The bits of what an ally team knows of a unit. */
+export const Sight = {
+  /** In line of sight. */
+  Los: 1,
+  /** On radar. */
+  Radar: 2,
+} as const;
+
+/** Ally team `allyTeam`'s `Sight` bits for the unit at `frame`, held until the next key. Null when the track is from before recorder version 11. 0 for a unit with no status keys. */
+export function sightAt(w: TrackWindow, unit: number, frame: number, allyTeam: number): number | null {
+  if (!w.statusSight) return null;
+  if (allyTeam < 0 || allyTeam >= w.sightStride) return 0;
+  const key = heldKey(w, unit, frame);
+  return key < 0 ? 0 : w.statusSight[key * w.sightStride + allyTeam];
 }
 
 /** The unit's entry in a window by its serial number, or -1 when it is not in the window. */

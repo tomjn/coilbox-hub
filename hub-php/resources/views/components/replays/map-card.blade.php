@@ -203,6 +203,13 @@
                 <input type="checkbox" data-cloak-switch @checked(request()->query('cloak') === 'on') class="size-4 accent-amber-400">
                 Cloak circles
             </label>
+            {{-- The match as one side saw it (#968). units.ts fills the sides and shows it for a track with sight, and keeps the choice as `as=1` for the first side. --}}
+            <label data-view-as-label hidden class="flex min-h-9 items-center gap-1.5 text-xs text-neutral-400">
+                View as
+                <select data-view-as class="min-h-9 max-w-56 rounded-md border border-neutral-700 bg-neutral-950 px-2 text-sm text-neutral-100">
+                    <option value="">Everyone</option>
+                </select>
+            </label>
             {{--
                 A key to the marks on the units map. Colours match units.ts. An entry shows only while its mark can be drawn, following the switches without a page load (#952).
                 The class shapes are drawn with game icons on, and footprints with them off. A track with no unit facts keeps footprints either way, and units.ts marks the section `data-footprints` for it.
@@ -227,6 +234,8 @@
                 <li class="flex items-center gap-1.5"><span class="size-2.5 rounded-full border border-dashed border-neutral-200" aria-hidden="true"></span>Cloaked</li>
                 <li class="flex items-center gap-1.5"><span class="size-2 rotate-45 bg-[rgb(196,181,253)]" aria-hidden="true"></span>Stunned</li>
                 <li class="flex items-center gap-1.5"><span class="size-2.5 rounded-full border border-[rgb(96,165,250)]" aria-hidden="true"></span>Shield, red when drained</li>
+                {{-- Shown while the map is viewed as one side, which units.ts marks `data-viewing-side`. --}}
+                <li class="hidden items-center gap-1.5 [[data-viewing-side]_&]:flex"><span class="size-1.5 rounded-full bg-neutral-300 shadow-[0_0_0_1px_rgba(9,13,22,.9)]" aria-hidden="true"></span>On radar only</li>
                 <li data-battle-key hidden class="flex items-center gap-1.5"><span class="size-2.5 border border-dashed border-pink-400" aria-hidden="true"></span>Battle, its area and time</li>
                 <li data-moment-key hidden class="hidden items-center gap-1.5 [body:has(#replays-show-results:checked)_&]:flex"><span class="h-2.5 w-0.5 bg-sky-300" aria-hidden="true"></span>Key moment</li>
             </ul>

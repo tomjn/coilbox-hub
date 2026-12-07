@@ -113,7 +113,8 @@ function mount(root: HTMLElement): void {
     const moment = (event.target as Element).closest<HTMLAnchorElement>("a[data-moment-seek]");
     if (moment && Number.isFinite(Number(moment.dataset.frame))) {
       event.preventDefault();
-      askSeek({ frame: Number(moment.dataset.frame), box: null });
+      const side = moment.dataset.side === undefined ? undefined : Number(moment.dataset.side);
+      askSeek({ frame: Number(moment.dataset.frame), box: null, ...(Number.isInteger(side) ? { side } : {}) });
       scrollToMap();
       return;
     }

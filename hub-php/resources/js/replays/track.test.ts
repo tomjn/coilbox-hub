@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
 import { readFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
-import { buildAt, entryOf, flagsAt, healthAt, shieldAt, stockpileAt, UnitState, type ExplosionMark, type Fetcher, forEachAliveProjectile, forEachAliveUnit, forEachExplosion, httpFetcher, projectileAt, readColumns, readHeader, readInfo, readWindow, type ShotPlace, TargetKind, type TargetMark, targetAt, teamAt, Track, TrackError, type TrackHeader, transformAt, type UnitPlace, windowOfFrame } from "./track";
+import { chunkOf, type Written } from "./test-chunks";
+import { buildAt, entryOf, flagsAt, healthAt, shieldAt, Sight, sightAt, stockpileAt, UnitState, type ExplosionMark, type Fetcher, forEachAliveProjectile, forEachAliveUnit, forEachExplosion, httpFetcher, projectileAt, readColumns, readHeader, readInfo, readWindow, type ShotPlace, TargetKind, type TargetMark, targetAt, teamAt, Track, TrackError, type TrackHeader, transformAt, type UnitPlace, windowOfFrame } from "./track";
 
 // `sf-tumult.cbtrack` is the track Coilbox recorded of `sf-tumult.sdfz`, and
 // `sf-tumult.events.jsonl` the log its analysis wrote of the same match, so
@@ -221,40 +222,6 @@ test("a unit's first and last frames are found through the windows it lived in",
   await expect(track.firstFrameOf(0xffffffff, 3)).rejects.toThrow(TrackError);
 });
 
-type Written = Uint8Array | Uint16Array | Int16Array | Uint32Array | Int32Array | Float32Array;
-const TYPE_CODES = new Map<Function, number>([
-  [Uint8Array, 1],
-  [Uint16Array, 2],
-  [Int16Array, 3],
-  [Uint32Array, 4],
-  [Int32Array, 5],
-  [Float32Array, 6],
-]);
-
-/** A decompressed chunk as the format page lays one out: a count, a table of columns, then each column's values. */
-function chunkOf(columns: Record<number, Written>): ArrayBuffer {
-  const ids = Object.keys(columns).map(Number);
-  let at = 4 + ids.length * 12;
-  const placed = ids.map((id) => {
-    at = Math.ceil(at / 4) * 4;
-    const offset = at;
-    at += columns[id].byteLength;
-    return offset;
-  });
-  const out = new ArrayBuffer(at);
-  const v = new DataView(out);
-  v.setUint32(0, ids.length, true);
-  ids.forEach((id, i) => {
-    const values = columns[id];
-    v.setUint16(4 + i * 12, id, true);
-    v.setUint16(6 + i * 12, TYPE_CODES.get(values.constructor)!, true);
-    v.setUint32(8 + i * 12, placed[i], true);
-    v.setUint32(12 + i * 12, values.length, true);
-    new Uint8Array(out, placed[i], values.byteLength).set(new Uint8Array(values.buffer, values.byteOffset, values.byteLength));
-  });
-  return out;
-}
-
 const text = (...values: string[]): [Uint16Array, Uint8Array] => {
   const encoded = values.map((s) => new TextEncoder().encode(s));
   return [Uint16Array.from(encoded, (e) => e.length), Uint8Array.from(encoded.flatMap((e) => [...e]))];
@@ -415,6 +382,77 @@ test("a track from before recorder 7 gives no state, shield charge or stockpile,
 
 test("a status column shorter than the status keys is refused by name", () => {
   expect(() => readWindow(unitStates({ 37: Uint16Array.of(0) }), { ...header(), recorderVersion: 7 }, 1)).toThrow("Column 37");
+});
+
+/**
+ * Window 1 of a recorder 11 track with two units. Unit 0, on team 0, has one
+ * status key, seen by ally team 0. Unit 1, on team 1, has keys on frames 900,
+ * 910, 920 and 930: its own ally team 1 sees it from the first, ally team 0
+ * has it on radar from 910, in sight from 920, and loses it on 930.
+ */
+function sightWindow(): ArrayBuffer {
+  return chunkOf({
+    2: Uint32Array.of(7, 8),
+    4: Uint8Array.of(0, 1),
+    6: Uint16Array.of(0, 0),
+    7: Uint16Array.of(900, 900),
+    9: Uint16Array.of(1, 4),
+    32: Uint16Array.of(0, 0, 10, 10, 10),
+    52: Uint8Array.of(1, 1, 1, 1, 1),
+    53: Uint8Array.of(0, 1, 0, 0, 0),
+    54: Uint8Array.of(3, 3, 2, 3, 0),
+  });
+}
+
+test("which ally teams see a unit is read at a frame from a recorder 11 track, and held until the next key", () => {
+  const w = readWindow(sightWindow(), { ...header(), recorderVersion: 11 }, 1);
+  expect([900, 909, 910, 919, 920, 929, 930, 1800].map((frame) => sightAt(w, 1, frame, 0))).toEqual([0, 0, Sight.Radar, Sight.Radar, 3, 3, 0, 0]);
+  expect([900, 930].map((frame) => sightAt(w, 1, frame, 1))).toEqual([3, 3]);
+  expect([sightAt(w, 0, 1000, 0), sightAt(w, 0, 1000, 1)]).toEqual([3, 0]);
+  // An ally team that saw nothing in the window.
+  expect(sightAt(w, 1, 920, 5)).toBe(0);
+});
+
+test("a track from before recorder 11 has no sight, and a recorder 11 window without the columns is seen by nobody", () => {
+  expect(sightAt(readWindow(sightWindow(), { ...header(), recorderVersion: 10 }, 1), 1, 920, 0)).toBeNull();
+  expect(sightAt(readWindow(unitStates(), { ...header(), recorderVersion: 11 }, 1), 0, 920, 0)).toBe(0);
+  expect(() => readWindow(sightWindow(), { ...header(), recorderVersion: 11 }, 1)).not.toThrow();
+  expect(() => readWindow(chunkOf({ ...Object.fromEntries(readColumns(sightWindow())), 53: Uint8Array.of(0, 1) }), { ...header(), recorderVersion: 11 }, 1)).toThrow("Columns 53 and 54");
+});
+
+// `sight.cbtrack` is Coilbox's `lua/rewind-recorder/tests/headless/fixture_match.cbtrack`
+// from commit 342954168, a recorder 11 track of a short scripted match on Tumult,
+// with an enemy unit that ally team 0 has on radar and never in sight.
+const sightBytes = readFileSync(new URL("../../../tests/Fixtures/replays/sight.cbtrack", import.meta.url));
+const sightFile = sightBytes.buffer.slice(sightBytes.byteOffset, sightBytes.byteOffset + sightBytes.byteLength) as ArrayBuffer;
+
+test("in the real recorder 11 track every unit is seen by its own ally team, some by nobody else, and one on radar only", async () => {
+  const track = await Track.open(async (start, end) => sightFile.slice(start, end + 1), inflate);
+  expect(track.header.recorderVersion).toBe(11);
+  const allyOf = new Map(track.info.teams.map((t) => [t.id, t.allyTeam]));
+  const sides = [...new Set(allyOf.values())];
+  let unseen = 0;
+  let radarOnly = 0;
+  let checked = 0;
+  for (let k = 0; k < track.header.windowCount; k++) {
+    const w = await track.window(k);
+    for (let frame = w.startFrame; frame <= w.endFrame; frame += 15) {
+      forEachAliveUnit(w, frame, (unit) => {
+        const own = allyOf.get(teamAt(w, unit, frame))!;
+        expect(sightAt(w, unit, frame, own)).toBe(Sight.Los | Sight.Radar);
+        checked++;
+        for (const side of sides) {
+          if (side === own) continue;
+          const bits = sightAt(w, unit, frame, side);
+          if (bits === 0) unseen++;
+          if (bits === Sight.Radar) radarOnly++;
+        }
+      });
+    }
+  }
+  expect(checked).toBeGreaterThan(0);
+  expect(unseen).toBeGreaterThan(0);
+  expect(radarOnly).toBeGreaterThan(0);
 });
 
 // `rules-params.cbtrack` is Coilbox's `lua/rewind-player/tests/fixtures/small.cbtrack`
