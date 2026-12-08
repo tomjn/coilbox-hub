@@ -179,7 +179,7 @@ To measure on the droplet, in `/srv/www/hub.coilbox.org/current`:
 
 ## Scheduled commands
 
-Laravel's scheduler, in `routes/console.php`, runs commands at set times. `deploy/hub-schedule.cron` runs `php artisan schedule:run` once a minute as `www-data`, and the scheduler starts whatever is due. Today that is `widgets:fetch` every day at 03:00 UTC and `replays:data` every Monday at 04:00 UTC. Neither runs until the cron entry below is installed.
+Laravel's scheduler, in `routes/console.php`, runs commands at set times. `deploy/hub-schedule.cron` runs `php artisan schedule:run` once a minute as `www-data`, and the scheduler starts whatever is due. Today that is `widgets:fetch` and `skins:fetch` every day at 03:00 UTC and `replays:data` every Monday at 04:00 UTC. None of them runs until the cron entry below is installed.
 
 ### Install the cron entry
 
@@ -187,7 +187,7 @@ Do this once, after the release that contains `deploy/hub-schedule.cron` has dep
 
 1. Copy it: `sudo cp /srv/www/hub.coilbox.org/current/deploy/hub-schedule.cron /etc/cron.d/hub-schedule`
 2. Make it owned by root and not group writable, or cron ignores it: `sudo chown root:root /etc/cron.d/hub-schedule && sudo chmod 644 /etc/cron.d/hub-schedule`
-3. In `/srv/www/hub.coilbox.org/current`, `php artisan schedule:list` shows `widgets:fetch` and `replays:data` and when each next runs.
+3. In `/srv/www/hub.coilbox.org/current`, `php artisan schedule:list` shows `widgets:fetch`, `skins:fetch` and `replays:data` and when each next runs.
 
 A deploy does not copy the file. After a change to `deploy/hub-schedule.cron`, repeat steps 1 and 2. A change to the schedule in `routes/console.php` needs nothing, because each run reads `current`.
 
@@ -197,6 +197,13 @@ A deploy does not copy the file. After a change to `deploy/hub-schedule.cron`, r
 
 1. `sudo -u www-data php artisan widgets:fetch --dry-run` says how many widgets it would fetch.
 2. `sudo -u www-data php artisan widgets:fetch` fetches them. It prints each one it could not read, and why.
+
+### Skin listings
+
+`skins:fetch` reads the `skin.json` of every listed skin's latest release again, so a listing shows a new release's name and description and records when the file cannot be read. To fetch them now, without waiting for 03:00:
+
+1. `sudo -u www-data php artisan skins:fetch --dry-run` says how many skins it would fetch.
+2. `sudo -u www-data php artisan skins:fetch` fetches them. It prints each one it could not read, and why.
 
 ### Replay data files
 

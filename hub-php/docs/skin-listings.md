@@ -84,6 +84,14 @@ Adding a listing does not make the signed in user its owner.
 
 A listing that does not exist, or was taken down, is a `404` with `{ "error": "Skin not found." }`.
 
+## Keeping a listing current
+
+The hub reads each listed skin's `skin.json` again once a day, at 03:00 UTC (#976). `php artisan skins:fetch` does the same by hand, and `--dry-run` fetches and writes nothing. The listing's owner and moderators can also press "Fetch now" on its page, at most once a minute for each listing.
+
+The hub sends the ETag of the last file it kept as `If-None-Match`. A `304`, or the same file again, leaves the text as it was. A changed file replaces all of `title`, `description`, `author` and `licence`, so a key the new file leaves out becomes null.
+
+When the file cannot be read, or the hub refuses it for a reason it would refuse a new listing, the listing stays listed with the last good text. The listing's page tells its owner and moderators why, and since when. The next good fetch clears that. No API answer says a fetch failed.
+
 ## On the web
 
 A person adds a listing from `/skins/new` (#975), which takes `owner/name` or the repo's GitHub address. `/skins` redirects to the gallery filtered to skins. Skins are also in the unfiltered gallery and the home page's newest row.

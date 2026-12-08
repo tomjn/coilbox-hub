@@ -3,6 +3,7 @@
 namespace App\Domain\Skins;
 
 use App\Domain\Gallery\Filters;
+use App\Domain\Widgets\Widgets;
 use App\Support\Site;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
@@ -33,6 +34,18 @@ final class Skins
         $row = self::listed()->where('id', $id)->first();
 
         return $row === null ? null : self::shape($row);
+    }
+
+    /**
+     * Whether the account may have the listing fetched again and see why a fetch
+     * failed (#976): its owner or a moderator, as for a widget.
+     *
+     * @param  array<string, mixed>  $skin  From {@see find()}.
+     * @param  callable(): bool  $moderator
+     */
+    public static function mayManage(array $skin, ?string $userId, callable $moderator): bool
+    {
+        return $userId !== null && ($skin['owner_user_id'] === $userId || $moderator());
     }
 
     /**
@@ -118,7 +131,15 @@ final class Skins
             'description' => $row->description,
             'author' => $row->author,
             'licence' => $row->licence,
-            'created_at' => CarbonImmutable::parse((string) $row->created_at, 'UTC')->utc()->format('Y-m-d\TH:i:s\Z'),
+            'created_at' => self::iso((string) $row->created_at),
+            'owner_user_id' => $row->owner_user_id,
+            'fetch_error' => $row->fetch_error,
+            'failing_since' => ($since = Widgets::failingSince($row)) === null ? null : self::iso($since),
         ];
+    }
+
+    private static function iso(string $time): string
+    {
+        return CarbonImmutable::parse($time, 'UTC')->utc()->format('Y-m-d\TH:i:s\Z');
     }
 }
