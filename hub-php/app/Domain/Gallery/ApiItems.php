@@ -3,6 +3,7 @@
 namespace App\Domain\Gallery;
 
 use App\Domain\Container\Container;
+use App\Domain\Skins\Skins;
 use App\Domain\Widgets\Widgets;
 
 /**
@@ -78,6 +79,34 @@ final class ApiItems
     }
 
     /**
+     * A skin as a row of the list, in the item summary's shape. `skin_url` is
+     * where Coilbox reads the listing, as `docs/skin-listings.md` says.
+     *
+     * @param  array<string, mixed>  $skin  From {@see Skins::forGallery()}.
+     * @return array<string, mixed>
+     */
+    public static function skinRow(array $skin, string $site): array
+    {
+        return [
+            'id' => $skin['id'],
+            'kind' => Skins::KIND,
+            'mode' => null,
+            'title' => $skin['title'],
+            'description' => (string) ($skin['description'] ?? ''),
+            'game_name' => null,
+            'game_key' => null,
+            'map_name' => null,
+            'tags' => [],
+            'author_name' => (string) ($skin['author'] ?? ''),
+            'author_id' => null,
+            'created_at' => $skin['created_at'],
+            'featured_at' => null,
+            'image_url' => null,
+            'skin_url' => $site.'/api/v1/skins/'.rawurlencode($skin['id']),
+        ];
+    }
+
+    /**
      * The summary plus a pointer at the container, `/i/<id>`, rather than the
      * container itself, which is the largest column and has its own cache rules.
      *
@@ -102,9 +131,10 @@ final class ApiItems
      *
      * Widgets are listed only when the client asks for them, with `widgets=1`
      * or a `kind=widget`, because copies of Coilbox from before them open every
-     * row as an item.
+     * row as an item. Skins are listed only with a `kind=skin`, for the same
+     * reason.
      *
-     * @return array{ok: true, filters: Filters, widgets: bool}|array{ok: false, error: string}
+     * @return array{ok: true, filters: Filters, widgets: bool, skins: bool}|array{ok: false, error: string}
      */
     public static function parseFilters(SearchParams $params): array
     {
@@ -121,7 +151,7 @@ final class ApiItems
         }
 
         foreach ($params->getAll('kind') as $kind) {
-            if (! in_array($kind, [...Container::GALLERY_KINDS, Widgets::KIND], true)) {
+            if (! in_array($kind, [...Container::GALLERY_KINDS, Widgets::KIND, Skins::KIND], true)) {
                 $hint = str_contains($kind, ',') ? '. Repeat kind for more than one, e.g. kind=preset&kind=blueprint.' : '';
 
                 return ['ok' => false, 'error' => 'Unknown kind: '.$kind.$hint];
@@ -150,8 +180,11 @@ final class ApiItems
 
         return [
             'ok' => true,
-            'filters' => GalleryQuery::parseFilters($params->toRecord()),
+            // The web gallery's parser drops `skin`, which it has no card for yet (#975).
+            // Every kind here passed the check above, so the list is taken as sent.
+            'filters' => GalleryQuery::parseFilters($params->toRecord())->with(['kind' => array_values(array_unique($params->getAll('kind')))]),
             'widgets' => $widgets === '1' || in_array(Widgets::KIND, $params->getAll('kind'), true),
+            'skins' => in_array(Skins::KIND, $params->getAll('kind'), true),
         ];
     }
 }

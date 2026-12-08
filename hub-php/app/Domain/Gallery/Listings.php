@@ -5,6 +5,7 @@ namespace App\Domain\Gallery;
 use App\Data\Data;
 use App\Data\DataException;
 use App\Domain\Profile\Author;
+use App\Domain\Skins\Skins;
 use App\Domain\Widgets\Widgets;
 use App\Support\HubCache;
 use Carbon\CarbonImmutable;
@@ -97,30 +98,57 @@ final class Listings
     /**
      * {@see page()} with the item rows read by `$itemRows($start, $size)`, which
      * returns at least `items` and `count`. The desktop app's list reads them
-     * without the cards' pictures and titles.
+     * without the cards' pictures and titles, and is the only one that asks
+     * for skins, which are placed as widgets are.
      *
      * @param  callable(int, int): array{items: list<array<string, mixed>>, count: int}  $itemRows
      * @return array<string, mixed> What `$itemRows` returned, with `cards` and a `count` that takes in the widgets.
      */
     public static function mixed(Filters $filters, callable $itemRows): array
     {
-        $widgets = Widgets::forGallery($filters);
+        $listings = self::inOrder(Widgets::forGallery($filters), Skins::forGallery($filters), $filters->sort);
         $offset = ($filters->page - 1) * GalleryQuery::PAGE_SIZE;
-        $start = $offset - min(count($widgets), $offset);
+        $start = $offset - min(count($listings), $offset);
         $size = GalleryQuery::PAGE_SIZE + $offset - $start;
         $items = $itemRows($start, $size);
 
         return [
             ...$items,
-            'cards' => self::mix($items['items'], $widgets, $start, $size, $offset, $filters->sort),
-            'count' => $items['count'] + count($widgets),
+            'cards' => self::mix($items['items'], $listings, $start, $size, $offset, $filters->sort),
+            'count' => $items['count'] + count($listings),
         ];
     }
 
     /**
+     * Widgets and skins as one list in the gallery's order.
+     *
+     * @param  list<array<string, mixed>>  $widgets
+     * @param  list<array<string, mixed>>  $skins
+     * @return list<array<string, mixed>>
+     */
+    private static function inOrder(array $widgets, array $skins, string $sort): array
+    {
+        if ($skins === []) {
+            return $widgets;
+        }
+        $listings = [...$widgets, ...$skins];
+        usort($listings, fn (array $a, array $b) => $sort === 'title'
+            ? strcmp(mb_strtolower($a['title']), mb_strtolower($b['title']))
+            : $b['created_at'] <=> $a['created_at']);
+
+        return $listings;
+    }
+
+    /** @param array<string, mixed> $listing A widget or a skin. Only a skin has a repo. */
+    private static function card(array $listing): array
+    {
+        return [isset($listing['repo']) ? Skins::KIND : Widgets::KIND => $listing];
+    }
+
+    /**
      * Cards from `$offset` on, for one page. `$items` are the item rows from
-     * row `$start` on, `$size` of them asked for, and `$widgets` every widget
-     * the filters keep, both in the gallery's order.
+     * row `$start` on, `$size` of them asked for, and `$widgets` every widget and
+     * skin the filters keep, both in the gallery's order.
      *
      * @param  list<array<string, mixed>>  $items
      * @param  list<array<string, mixed>>  $widgets
@@ -140,7 +168,7 @@ final class Listings
         }
         foreach ($items as $item) {
             while ($next < count($widgets) && self::widgetFirst($widgets[$next], $item, $sort)) {
-                $cards[] = ['widget' => $widgets[$next++]];
+                $cards[] = self::card($widgets[$next++]);
             }
             $cards[] = ['item' => $item];
         }
@@ -148,7 +176,7 @@ final class Listings
         // Otherwise there are already enough cards ahead of them to fill the page.
         if (count($items) < $size) {
             while ($next < count($widgets)) {
-                $cards[] = ['widget' => $widgets[$next++]];
+                $cards[] = self::card($widgets[$next++]);
             }
         }
 

@@ -53,7 +53,7 @@ class ItemsApiController extends Controller
             )->getWithCount(),
         );
 
-        if (! $parsed['widgets']) {
+        if (! $parsed['widgets'] && ! $parsed['skins']) {
             $page = $rows(($filters->page - 1) * GalleryQuery::PAGE_SIZE, GalleryQuery::PAGE_SIZE);
             if ($page['error'] !== null) {
                 return Api::error('The gallery could not be read just now.', 503);
@@ -71,7 +71,11 @@ class ItemsApiController extends Controller
             return Api::error('The gallery could not be read just now.', 503);
         }
         $site = Site::url();
-        $items = array_map(fn (array $card) => isset($card['widget']) ? ApiItems::widgetRow($card['widget'], $site) : $card['item'], $page['cards']);
+        $items = array_map(fn (array $card) => match (true) {
+            isset($card['widget']) => ApiItems::widgetRow($card['widget'], $site),
+            isset($card['skin']) => ApiItems::skinRow($card['skin'], $site),
+            default => $card['item'],
+        }, $page['cards']);
 
         return Api::json(ApiItems::listBody($items, $filters->page, $page['count']));
     }

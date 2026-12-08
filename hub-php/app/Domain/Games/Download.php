@@ -23,7 +23,7 @@ final class Download
 
     private const RAPID = '/^[^\s:]+:[^\s:]+$/u';
 
-    private const REPO = '/^[\w.-]+\/[\w.-]+$/';
+    public const REPO = '/^[\w.-]+\/[\w.-]+$/';
 
     private const FILENAME = '/^[^\s\/\\\\]+$/u';
 
