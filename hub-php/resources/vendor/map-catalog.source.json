@@ -3,9 +3,9 @@
   "ref": "main",
   "dir": "shared",
   "files": {
-    "map-catalog.json": "ecc8936b49763886a8c15299d1b8fffbdc0efc78"
+    "map-catalog.json": "dfa0bfdb64db7798236f5c8bb3ed23854b31e154"
   },
   "sha256": {
-    "map-catalog.json": "f013ff255fef10683673599df2d513e53eab69dddc87c79622ae1d207f611b20"
+    "map-catalog.json": "26fb4a5a0b1515652f0932b1620ce0ad59cb5d3f9319e41bfa99514bcff7845b"
   }
 }

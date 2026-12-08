@@ -47,7 +47,7 @@ class DevelopersController extends Controller
     /** The two digests in `AUTH_EXAMPLE` of the page. The real ones, as the page says. */
     private const ASSET_VOCABULARY_DIGEST = 'sha256:b138c4bbc97f9eb477d178e101d455ba43c8c85ceb52a4d411a7b2e056ab0f00';
 
-    private const MAP_CATALOG_DIGEST = 'sha256:f013ff255fef10683673599df2d513e53eab69dddc87c79622ae1d207f611b20';
+    private const MAP_CATALOG_DIGEST = 'sha256:26fb4a5a0b1515652f0932b1620ce0ad59cb5d3f9319e41bfa99514bcff7845b';
 
     public function show(): Response
     {
