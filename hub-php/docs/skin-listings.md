@@ -1,0 +1,96 @@
+# Adding a skin listing
+
+This is how Coilbox adds and reads a skin listing on the hub (#974), and what the hub checks. A listing names a skin by the GitHub repo its author publishes it from. The hub reads the `skin.json` file in the repo's latest release, and keeps the file's text fields, size, SHA-256 and ETag. It stores none of the skin's files.
+
+## The release
+
+The hub fetches `https://github.com/{repo}/releases/latest/download/skin.json`. It does not use the GitHub API. GitHub's "latest" release leaves out drafts and pre-releases.
+
+The hub follows up to 3 redirects, and every one must be `https` and lead to a public address. It reads at most 512 KiB.
+
+## skin.json
+
+The file must be a JSON object, in UTF-8 with no byte order mark.
+
+| Key | What the hub does with it |
+|---|---|
+| `version` | Required. The number `1`. |
+| `name` | Required. A string with something in it, at most 120 characters. It is the listing's `title`. |
+| `description` | Taken when it is a string, at most 2000 characters. |
+| `author` | Taken when it is a string, at most 256 characters. |
+| `licence` | Taken when it is a string, at most 256 characters. |
+
+Text is trimmed. A `description`, `author` or `licence` that is missing, empty or not a string is null in the answers. The hub ignores every other key.
+
+## Adding a listing
+
+`POST /api/v1/skins` with the signed in user's bearer token, the same one Coilbox sends to `POST /api/v1/maps`, and a JSON body:
+
+```json
+{ "repo": "someone/core-prime" }
+```
+
+`repo` is `owner/name`, not an address. Each part is letters, digits, `_`, `.` and `-`, and neither part is `.` or `..`. At most 512 characters. Spaces around it are trimmed.
+
+The hub checks the body, the repo's name and whether the repo is taken before it fetches anything.
+
+### The answer
+
+A new listing is `201` with the same body as `GET /api/v1/skins/{id}`.
+
+A refusal has `error`, a sentence to show the player, and `reason`, a code to act on. The wording of `error` can change, so match on `reason`:
+
+```json
+{ "error": "skin.json needs a \"name\".", "reason": "not_a_skin" }
+```
+
+| Status | `reason` | When |
+|---|---|---|
+| 401 | none | No bearer token, or one that is not valid. The body has only `error`, as on other routes. |
+| 400 | `invalid` | The body is not a JSON object, `repo` is missing or not `owner/name`, or a text field in `skin.json` is too long. |
+| 422 | `unreachable` | The repo has no release, or the release has no `skin.json`. Also when GitHub could not be reached, answered with an error, or redirected somewhere the hub will not follow. |
+| 422 | `too_large` | `skin.json` is larger than 512 KiB. |
+| 422 | `not_a_skin` | `skin.json` is not a JSON object, its `version` is not `1`, or it has no `name`. |
+| 409 | `duplicate` | A listing already has this repo. Repo names are compared without regard to case. The answer carries the listing as `skin`, in the shape below. |
+| 409 | `taken_down` | A listing with this repo was taken down. It cannot be added again. |
+
+Adding a listing does not make the signed in user its owner.
+
+## Reading a listing
+
+`GET /api/v1/skins/{id}` needs no token:
+
+```json
+{
+  "id": "6f1c2d3e-4b5a-4c6d-8e7f-901a2b3c4d5e",
+  "repo": "someone/core-prime",
+  "title": "Core Prime",
+  "description": "A dark red command console with an animated title screen.",
+  "author": "someone",
+  "licence": "MIT",
+  "image_url": null,
+  "page_url": "https://hub.coilbox.org/skin/6f1c2d3e-4b5a-4c6d-8e7f-901a2b3c4d5e"
+}
+```
+
+| Field | What it is |
+|---|---|
+| `id` | The listing's id, a UUID. |
+| `repo` | `owner/name`, in the case it was added with. |
+| `title` | The `name` from `skin.json`. |
+| `description`, `author`, `licence` | From `skin.json`, or null. |
+| `image_url` | The full address of the listing's picture, or null. Always null until listings can have a picture (#977). |
+| `page_url` | The listing's page on the hub. The page is added by #975, and answers 404 until then. |
+
+A listing that does not exist, or was taken down, is a `404` with `{ "error": "Skin not found." }`.
+
+## Skins in the item list
+
+`GET /api/v1/items` lists skins only when the request has a `kind=skin`, because copies of Coilbox from before skins open every row as an item. `widgets=1` does not add skins. Repeat `kind` to list other kinds with them, such as `kind=widget&kind=skin`. They come in one order.
+
+A skin row has the item summary's fields. `kind` is `skin`, and `mode`, `game_name`, `game_key`, `map_name`, `author_id` and `featured_at` are null. `tags` is empty. `description` and `author_name` are empty strings when the listing has none. `created_at` is when the listing was added. Two more fields follow:
+
+- `image_url` is the full address of the listing's picture, or null when it has none. Always null until #977.
+- `skin_url` is the listing's `GET /api/v1/skins/{id}` address.
+
+`total` counts the skins too. `q` matches the title and description, and `author` the listing's author. A skin is for no particular game, so a `game` filter keeps it. A `map`, `tag` or `account` filter leaves skins out.
