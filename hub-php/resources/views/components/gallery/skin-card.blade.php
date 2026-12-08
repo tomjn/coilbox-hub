@@ -2,8 +2,12 @@
 @use('App\Domain\Gallery\GalleryQuery')
 @use('App\Domain\Skins\Skins')
 <article class="relative flex h-full flex-col overflow-hidden rounded-md border border-neutral-800 bg-card">
-    {{-- A listing has no picture yet (#977). The kind plate fills the 3:2 box the other cards give their art, so a row lines up. --}}
-    <div aria-hidden="true" class="flex aspect-[3/2] w-full shrink-0 items-center justify-center border-b border-neutral-800 bg-neutral-900"><x-gallery.kind-icon :kind="Skins::KIND" class="w-10 text-neutral-700" /></div>
+    {{-- The same 3:2 box as the other cards' art, with the kind plate when there is no picture, so a row of cards lines up. --}}
+    @if ($skin['image_url'] !== null)
+        <a href="{{ Skins::pagePath($skin['id']) }}" class="block" tabindex="-1" aria-hidden="true"><div class="aspect-[3/2] w-full shrink-0 overflow-hidden border-b border-neutral-800 bg-black"><img src="{{ $skin['image_url'] }}" alt="" loading="lazy" decoding="async" class="size-full object-cover"></div></a>
+    @else
+        <div aria-hidden="true" class="flex aspect-[3/2] w-full shrink-0 items-center justify-center border-b border-neutral-800 bg-neutral-900"><x-gallery.kind-icon :kind="Skins::KIND" class="w-10 text-neutral-700" /></div>
+    @endif
     <div class="flex flex-1 flex-col gap-3 p-5">
         <h2 class="min-w-0 break-words text-base font-medium leading-snug">
             <a href="{{ Skins::pagePath($skin['id']) }}" class="hover:underline active:underline">{{ $skin['title'] }}</a>

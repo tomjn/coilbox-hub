@@ -325,8 +325,8 @@ final class PictureFunctions
     /**
      * Staged objects nothing claims: no picture still holding its bytes, no
      * promoted picture still waiting for its staged copy to go, no game's
-     * logo, banner or card in the bucket, no widget listing's image, and no
-     * lobby server's icon or banner.
+     * logo, banner or card in the bucket, no widget or skin listing's image,
+     * and no lobby server's icon or banner.
      *
      * @return list<array{object_path: string, bytes: int, created_at: string}>
      */
@@ -341,6 +341,7 @@ final class PictureFunctions
                     ->orWhere('a.updated_at', '>=', $releasedBefore)))
             ->whereNotExists(fn (Builder $queued) => $queued->from('asset as b')->whereColumn('b.blob_path', 'o.path'))
             ->whereNotExists(fn (Builder $widget) => $widget->from('widget as w')->whereColumn('w.image_path', 'o.path'))
+            ->whereNotExists(fn (Builder $skin) => $skin->from('skin as s')->whereColumn('s.image_path', 'o.path'))
             ->whereNotExists(fn (Builder $server) => $server->from('lobby_server as ls')
                 ->where(fn (Builder $either) => $either->whereColumn('ls.icon_path', 'o.path')->orWhereColumn('ls.banner_path', 'o.path')));
         if ($gameArt !== []) {

@@ -141,7 +141,7 @@ final class Cards
             }
             $games = implode('  ·  ', array_column($widget['games'], 'name'));
 
-            return Card::standard('Widget', $widget['title'], $games, 'by '.$widget['author'], null, self::widgetImage($widget));
+            return Card::standard('Widget', $widget['title'], $games, 'by '.$widget['author'], null, self::listingImage($widget, Widgets::image(...)));
         });
     }
 
@@ -149,12 +149,13 @@ final class Cards
      * The listing's image at its own proportions, so the card shows all of it,
      * or null to draw the card without one.
      *
-     * @param  array<string, mixed>  $widget  From {@see Widgets::find()}.
+     * @param  array<string, mixed>  $listing  A widget or a skin, from its `find()`.
+     * @param  callable(string, string): ?array{bytes: string, mime: string}  $read  Its `image()`.
      * @return array{bytes: string, ratio: float}|null
      */
-    private static function widgetImage(array $widget): ?array
+    private static function listingImage(array $listing, callable $read): ?array
     {
-        $image = $widget['image_url'] === null ? null : Widgets::image($widget['id'], basename($widget['image_url']));
+        $image = $listing['image_url'] === null ? null : $read($listing['id'], basename($listing['image_url']));
         $size = $image === null ? false : @getimagesizefromstring($image['bytes']);
 
         return $size === false || $size[1] === 0 ? null : ['bytes' => $image['bytes'], 'ratio' => $size[0] / $size[1]];
@@ -173,7 +174,7 @@ final class Cards
                 return null;
             }
 
-            return Card::standard('Skin', $skin['title'], '', $skin['author'] !== null ? 'by '.$skin['author'] : 'Coilbox Hub');
+            return Card::standard('Skin', $skin['title'], '', $skin['author'] !== null ? 'by '.$skin['author'] : 'Coilbox Hub', null, self::listingImage($skin, Skins::image(...)));
         });
     }
 
