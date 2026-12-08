@@ -14,6 +14,7 @@ use App\Http\Controllers\Moderation\PicturesController;
 use App\Http\Controllers\Moderation\ReplaysController;
 use App\Http\Controllers\Moderation\ReplaySeedersController;
 use App\Http\Controllers\Moderation\ReportsController;
+use App\Http\Controllers\Moderation\SkinsController;
 use App\Http\Controllers\Moderation\TrailController;
 use App\Http\Controllers\Moderation\UsersController;
 use Illuminate\Support\Facades\Route;
@@ -28,6 +29,8 @@ Route::post('/moderation/items/restore', [ReportsController::class, 'restore']);
 Route::post('/moderation/replays/remove', [ReplaysController::class, 'remove']);
 Route::post('/moderation/replays/chat', [ReplaysController::class, 'hideChat']);
 Route::post('/moderation/replays/label', [ReplaysController::class, 'hideLabel']);
+Route::post('/moderation/skins/remove', [SkinsController::class, 'remove']);
+Route::post('/moderation/skins/restore', [SkinsController::class, 'restore']);
 
 Route::get('/moderation/assets', [PicturesController::class, 'index']);
 Route::post('/moderation/assets/approve', [PicturesController::class, 'approve']);

@@ -213,7 +213,7 @@ class TrailDecisionsTest extends ModerationTestCase
     public function test_an_accounts_trail_stays_about_pictures(): void
     {
         $this->as(self::MODERATOR)->get('/moderation/trail?account='.self::MODERATOR)->assertOk()
-            ->assertDontSee('Report and ownership decisions');
+            ->assertDontSee('Report, ownership and skin decisions');
     }
 
     public function test_a_non_moderator_is_refused_the_trail(): void

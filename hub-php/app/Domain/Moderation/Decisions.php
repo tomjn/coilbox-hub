@@ -6,13 +6,16 @@ use App\Data\Client;
 use App\Data\DataException;
 use App\Domain\Maps\Labels;
 use App\Domain\Replays\ReplayModeration;
+use App\Domain\Skins\SkinModeration;
+use App\Domain\Skins\Skins;
 use Illuminate\Database\QueryException;
 
 /**
  * Past decisions on reports and ownership requests, for `/moderation/trail`
  * (#783). Everything is read from columns the queues already write: a
  * report's `handled_at`, `handled_by` and `outcome`, and an ownership
- * request's `state`, `decided_by` and `decided_at`.
+ * request's `state`, `decided_by` and `decided_at`. Removed and restored skin
+ * listings come from `skin_decision` (#978).
  */
 final class Decisions
 {
@@ -35,7 +38,22 @@ final class Decisions
         foreach ($requests['failed'] as $kind) {
             $failed[] = OwnershipRequests::KINDS[$kind];
         }
-        $rows = [...$reports, ...array_map(fn (array $r) => [
+        try {
+            $skins = array_map(fn (array $d) => [
+                'kind' => 'Skin listing',
+                'what' => $d['title'],
+                'href' => Skins::pagePath($d['skin_id']),
+                'verdict' => ucfirst($d['action']),
+                'at' => $d['at'],
+                'by' => $d['actor'],
+                'by_name' => null,
+                'count' => 1,
+            ], SkinModeration::decisions($limit));
+        } catch (QueryException) {
+            $skins = [];
+            $failed[] = 'Skin listings';
+        }
+        $rows = [...$reports, ...$skins, ...array_map(fn (array $r) => [
             'kind' => $r['kind'] === 'author' ? 'Ownership of an author' : 'Ownership of '.strtolower(rtrim(OwnershipRequests::KINDS[$r['kind']], 's')),
             'what' => $r['what'],
             'href' => $r['href'],
@@ -63,7 +81,7 @@ final class Decisions
         $groups = [];
         for ($from = 0; ; $from += $limit) {
             $page = $client->from('report')
-                ->select('id,item_id,map_id,handled_at,handled_by,replay_id,outcome,item(id,title,deleted_at),map(slug,map_name,display_name,map_version)')
+                ->select('id,item_id,map_id,handled_at,handled_by,replay_id,skin_id,outcome,item(id,title,deleted_at),map(slug,map_name,display_name,map_version)')
                 ->not('handled_at', 'is', 'null')->order('handled_at', ascending: false)->order('id', ascending: false)
                 ->range($from, $from + $limit - 1)->get();
             foreach ($page as $report) {
@@ -80,9 +98,11 @@ final class Decisions
         $groups = array_slice(array_values($groups), 0, $limit);
         $replays = ReplayModeration::reported(array_values(array_filter(array_map(fn (array $g) => $g['report']['replay_id'] ?? null, $groups))));
 
-        return array_map(function (array $group) use ($replays) {
+        $skins = SkinModeration::reported(array_values(array_filter(array_map(fn (array $g) => $g['report']['skin_id'] ?? null, $groups))));
+
+        return array_map(function (array $group) use ($replays, $skins) {
             $report = $group['report'];
-            [$kind, $what, $href] = self::about($report, $replays);
+            [$kind, $what, $href] = self::about($report, $replays, $skins);
 
             return [
                 'kind' => $kind,
@@ -105,6 +125,7 @@ final class Decisions
     private static function target(array $report): string
     {
         return match (true) {
+            ($report['skin_id'] ?? null) !== null => 'skin:'.$report['skin_id'],
             ($report['replay_id'] ?? null) !== null => 'replay:'.$report['replay_id'],
             $report['map_id'] !== null => 'map:'.$report['map_id'],
             default => 'item:'.($report['item_id'] ?? $report['id']),
@@ -117,10 +138,17 @@ final class Decisions
      *
      * @param  array<string, mixed>  $report
      * @param  array<string, array<string, mixed>>  $replays
+     * @param  array<string, array<string, mixed>>  $skins
      * @return array{string, string, ?string}
      */
-    private static function about(array $report, array $replays): array
+    private static function about(array $report, array $replays, array $skins): array
     {
+        if (($report['skin_id'] ?? null) !== null) {
+            $skin = $skins[$report['skin_id']] ?? null;
+
+            // A moderator opens a removed listing too, so the link stays.
+            return ['Report on a skin', $skin['title'] ?? 'A deleted skin', $skin ? Skins::pagePath($report['skin_id']) : null];
+        }
         if (($report['replay_id'] ?? null) !== null) {
             $replay = $replays[$report['replay_id']] ?? null;
             $listed = $replay && $replay['state'] === 'listed';

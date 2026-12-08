@@ -211,7 +211,7 @@ final class Tables
         'report' => [
             'id' => 'uuid', 'item_id' => 'uuid', 'reporter_id' => 'uuid', 'reason' => 'text', 'created_at' => 'ts',
             'handled_at' => 'ts', 'handled_by' => 'uuid', 'map_id' => 'uuid', 'kind' => 'text',
-            'outcome' => 'text', 'replay_id' => 'text',
+            'outcome' => 'text', 'replay_id' => 'text', 'skin_id' => 'uuid',
         ],
         'profile' => ['user_id' => 'uuid', 'display_name' => 'text', 'created_at' => 'ts', 'updated_at' => 'ts'],
         'user_capability' => ['user_id' => 'uuid', 'capability' => 'text', 'granted_at' => 'ts', 'granted_by' => 'uuid'],
@@ -439,7 +439,7 @@ final class Tables
         'map_download_source' => ['kind' => ['url', 'github']],
         'map_ownership_request' => ['state' => ['open', 'approved', 'declined']],
         'item' => ['kind' => ['preset', 'challenge', 'setup-pack', 'scenario', 'blueprint', 'mod-project', 'module']],
-        'report' => ['kind' => ['crashes_engine', 'files_missing', 'download_wrong', 'wrong_map', 'other']],
+        'report' => ['kind' => ['crashes_engine', 'files_missing', 'download_wrong', 'wrong_map', 'other', 'skin']],
         'user_capability' => ['capability' => ['can_seed_unit_assets', 'can_publish_unreviewed', 'can_moderate', 'can_replace_any_asset']],
     ];
 

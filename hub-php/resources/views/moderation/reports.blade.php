@@ -4,6 +4,7 @@
 @use('App\Domain\Maps\Report')
 @use('App\Domain\Moderation\ReportQueue')
 @use('App\Domain\Replays\ReplayModeration')
+@use('App\Domain\Skins\Skins')
 @use('App\Support\Ui')
 @php
     $card = Ui::CARD.' flex flex-col gap-3';
@@ -44,6 +45,14 @@
                     <button type="submit" class="{{ Ui::button('ghost', 'sm') }}">Undo</button>
                 </form>
             @endif
+            @if ($state['restoreSkin'] ?? false)
+                <form method="post" action="/moderation/skins/restore">
+                    @csrf
+                    <input type="hidden" name="skin_id" value="{{ $state['restoreSkin'] }}">
+                    <input type="hidden" name="from" value="queue">
+                    <button type="submit" class="{{ Ui::button('ghost', 'sm') }}">Restore it</button>
+                </form>
+            @endif
         </x-moderation.notice>
 
         @if ($groups === [])
@@ -62,6 +71,7 @@
                         $replay = $group['target'] === 'replay' ? ($replays[$first['replay_id']] ?? null) : null;
                         $listed = $replay && $replay['state'] === 'listed';
                         $withdrawn = $item && $item['deleted_at'];
+                        $skin = $group['target'] === 'skin' ? ($skins[$first['skin_id']] ?? null) : null;
                         [$title, $href, $meta] = match ($group['target']) {
                             'replay' => [
                                 $listed ? 'Replay on '.($replay['map'] ?? 'an unknown map') : 'A replay that is no longer on the hub',
@@ -72,6 +82,11 @@
                                 $map ? Labels::title($map['display_name'], $map['map_name'], $map['map_version'] ?? null) : 'A deleted map',
                                 $map ? '/map/'.$map['slug'] : null,
                                 'Map',
+                            ],
+                            'skin' => [
+                                $skin['title'] ?? 'A deleted skin',
+                                $skin ? Skins::pagePath($first['skin_id']) : null,
+                                'Skin'.(($skin['author'] ?? null) !== null ? ' by '.$skin['author'] : '').($skin && ! $skin['listed'] ? ', already removed' : ''),
                             ],
                             default => [
                                 $item['title'] ?? 'A deleted item',
@@ -125,6 +140,16 @@
                                         <div>
                                             <button type="submit" class="{{ Ui::button('destructive') }}">Yes, remove it</button>
                                         </div>
+                                    </form>
+                                </x-moderation.confirm>
+                            @elseif ($group['target'] === 'skin' && ($skin['listed'] ?? false))
+                                <x-moderation.confirm label="Remove the listing" :name="$title">
+                                    <p>It leaves the gallery, its page stops answering for everyone but moderators, and its repo cannot be added again. Every open report on it is upheld. Copies players have installed stay. You can restore it.</p>
+                                    <form method="post" action="/moderation/skins/remove">
+                                        @csrf
+                                        <input type="hidden" name="skin_id" value="{{ $first['skin_id'] }}">
+                                        <input type="hidden" name="from" value="queue">
+                                        <button type="submit" class="{{ Ui::button('destructive') }}">Yes, remove it</button>
                                     </form>
                                 </x-moderation.confirm>
                             @elseif ($group['target'] === 'map')

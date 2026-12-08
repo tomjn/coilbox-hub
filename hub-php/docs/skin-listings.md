@@ -52,7 +52,7 @@ A refusal has `error`, a sentence to show the player, and `reason`, a code to ac
 | 422 | `too_large` | `skin.json` is larger than 512 KiB. |
 | 422 | `not_a_skin` | `skin.json` is not a JSON object, its `version` is not `1`, or it has no `name`. |
 | 409 | `duplicate` | A listing already has this repo. Repo names are compared without regard to case. The answer carries the listing as `skin`, in the shape below. |
-| 409 | `taken_down` | A listing with this repo was taken down. It cannot be added again. |
+| 409 | `taken_down` | A moderator removed the listing with this repo. It cannot be added again. Repo names are compared without regard to case. The answer carries no `skin`. |
 
 Adding a listing does not make the signed in user its owner.
 
@@ -82,7 +82,7 @@ Adding a listing does not make the signed in user its owner.
 | `image_url` | The full address of the listing's picture, a PNG or WebP, or null. The address changes when the picture does. |
 | `page_url` | The listing's page on the hub (#975). |
 
-A listing that does not exist, or was taken down, is a `404` with `{ "error": "Skin not found." }`.
+A listing that does not exist, or was removed, is a `404` with `{ "error": "Skin not found." }`.
 
 ## Keeping a listing current
 
@@ -97,6 +97,20 @@ When the file cannot be read, or the hub refuses it for a reason it would refuse
 A listing has no owner until a moderator approves a request (#977). A signed in person asks from the listing's page, with an optional note, and has one open request for each listing. Moderators decide on `/moderation/ownership`. Approving makes the requester the only owner.
 
 The owner, or a moderator, adds, replaces and removes one picture at `/skin/{id}/edit`. It is a PNG or WebP of at most 512 KiB, shown cropped to 3 by 2, and served at `/assets/skins/{id}/{sha256}`. The text always comes from `skin.json`, so an author changes it there. There is no API for ownership or pictures.
+
+## Reporting and removing
+
+A signed in person reports a skin from its page, with a reason of at most 1000 characters (#978). While a skin has an open report, a second one is dropped. Moderators decide on `/moderation`. There is no API for reports.
+
+A moderator removes a listing from its page or from a report, which upholds every open report on it. A listing is `listed` or `removed`. A removed listing:
+
+- is left out of the gallery, the home page and `GET /api/v1/items`
+- is a `404` on its page, its link preview card, its picture and `GET /api/v1/skins/{id}`
+- is not fetched again
+- keeps its repo taken, so adding it is refused with `taken_down`
+- keeps its owner and picture, and has its open ownership requests hidden
+
+Moderators can still open its page, and restore it from there. Restoring lists it as it was, and leaves the upheld reports upheld. Removals and restores are on `/moderation/trail`. Removing a listing does nothing to copies of the skin players have already installed.
 
 ## On the web
 
