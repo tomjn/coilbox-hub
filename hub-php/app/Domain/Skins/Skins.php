@@ -58,6 +58,18 @@ final class Skins
     }
 
     /**
+     * One removed skin, or null. Only a moderator may be shown it (#978).
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function findRemoved(string $id): ?array
+    {
+        $row = DB::table('skin')->where('id', $id)->where('state', 'removed')->first();
+
+        return $row === null ? null : self::shape($row);
+    }
+
+    /**
      * Whether the account may have the listing fetched again, see why a fetch
      * failed (#976) and change its picture (#977): its owner or a moderator.
      *

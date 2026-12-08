@@ -38,10 +38,14 @@ final class ItemRules
             return $v('kind_version') !== null && (int) $v('kind_version') <= 0 ? 'item_kind_version_check' : null;
         }
         if ($table === 'report') {
-            if (array_key_exists('map_id', $row) && ($v('kind') !== null) !== ($v('map_id') !== null)) {
+            // A map report's kind says what is wrong. A skin report's is `skin`.
+            if (array_key_exists('map_id', $row) && ($v('kind') !== null && $v('kind') !== 'skin') !== ($v('map_id') !== null)) {
                 return 'report_kind_matches_target_check';
             }
-            $targets = ['item_id', 'map_id', 'replay_id'];
+            if (array_key_exists('skin_id', $row) && ($v('kind') === 'skin') !== ($v('skin_id') !== null)) {
+                return 'report_kind_matches_target_check';
+            }
+            $targets = ['item_id', 'map_id', 'replay_id', 'skin_id'];
             if (array_intersect($targets, array_keys($row)) !== [] && count(array_filter($targets, fn ($t) => $v($t) !== null)) !== 1) {
                 return 'report_one_target_check';
             }
@@ -96,14 +100,14 @@ final class ItemRules
     }
 
     /**
-     * `dedupe_open_report`: whether an open report on the same item, map or replay is
+     * `dedupe_open_report`: whether an open report on the same item, map, replay or skin is
      * already held, in which case the new one is dropped without an error.
      *
      * @param  array<string, mixed>  $row
      */
     public static function openReportHeld(array $row): bool
     {
-        $targets = array_filter(['item_id' => $row['item_id'] ?? null, 'map_id' => $row['map_id'] ?? null, 'replay_id' => $row['replay_id'] ?? null], fn ($id) => $id !== null);
+        $targets = array_filter(['item_id' => $row['item_id'] ?? null, 'map_id' => $row['map_id'] ?? null, 'replay_id' => $row['replay_id'] ?? null, 'skin_id' => $row['skin_id'] ?? null], fn ($id) => $id !== null);
         if ($targets === []) {
             return false;
         }
@@ -133,6 +137,7 @@ final class ItemRules
             DB::table('user_capability')->where('granted_by', $userId)->update(['granted_by' => null]);
             DB::table('report')->where('reporter_id', $userId)->update(['reporter_id' => null]);
             DB::table('report')->where('handled_by', $userId)->update(['handled_by' => null]);
+            DB::table('skin_decision')->where('actor', $userId)->update(['actor' => null]);
             // `item_touch_updated_at` runs on the update that sets it null.
             DB::table('item')->where('featured_by', $userId)->update(['featured_by' => null, 'updated_at' => Values::now()]);
         });

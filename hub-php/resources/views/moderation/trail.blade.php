@@ -69,15 +69,15 @@
             <h2 class="text-sm text-neutral-400">And what it did, newest first.</h2>
         @else
             <div class="flex flex-col gap-1">
-                <h2 class="text-lg font-medium text-neutral-100">Report and ownership decisions</h2>
-                <p class="text-sm text-neutral-400">The latest decisions on reports and ownership requests, newest first, up to {{ Trail::PAGE_SIZE }}.</p>
+                <h2 class="text-lg font-medium text-neutral-100">Report, ownership and skin decisions</h2>
+                <p class="text-sm text-neutral-400">The latest decisions on reports and ownership requests, and removed and restored skins, newest first, up to {{ Trail::PAGE_SIZE }}.</p>
             </div>
             @foreach ($decisions['failed'] as $name)
                 <p role="alert" class="text-sm text-red-400">{{ $name }} could not be read. Reload the page to try again.</p>
             @endforeach
             @if ($decisions['rows'] === [])
                 @if ($decisions['failed'] === [])
-                    <p class="{{ $empty }}">No report or ownership request has been decided yet.</p>
+                    <p class="{{ $empty }}">Nothing has been decided yet.</p>
                 @endif
             @else
                 <ul class="flex flex-col gap-3">

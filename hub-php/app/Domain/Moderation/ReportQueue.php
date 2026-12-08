@@ -15,13 +15,14 @@ final class ReportQueue
      * the hub still holds is a group of its own.
      *
      * @param  list<array<string, mixed>>  $reports
-     * @return list<array{target: 'item'|'map'|'replay', reports: list<array<string, mixed>>}>
+     * @return list<array{target: 'item'|'map'|'replay'|'skin', reports: list<array<string, mixed>>}>
      */
     public static function group(array $reports): array
     {
         $groups = [];
         foreach ($reports as $report) {
             [$target, $id] = match (true) {
+                ($report['skin_id'] ?? null) !== null => ['skin', $report['skin_id']],
                 ($report['replay_id'] ?? null) !== null => ['replay', $report['replay_id']],
                 ($report['map_id'] ?? null) !== null => ['map', $report['map_id']],
                 ($report['item_id'] ?? null) !== null => ['item', $report['item_id']],

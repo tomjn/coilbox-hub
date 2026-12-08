@@ -40,6 +40,8 @@
             </p>
         @endif
 
+        <x-moderation.notice :state="session('skinModeration')" />
+
         @if ($showFetched)
             <p role="{{ $fetched['ok'] ? 'status' : 'alert' }}" class="break-words text-sm {{ $fetched['ok'] ? 'text-neutral-300' : 'text-red-400' }}">{{ $fetched['message'] }}</p>
         @endif
@@ -81,6 +83,20 @@
                         <x-skins.ownership-ask :path="Skins::pagePath($skin['id'])" :asked="$asked" :open="$added" />
                     </div>
                 @endif
+
+                <div class="flex flex-col gap-4 border-t border-neutral-900 pt-6">
+                    <x-skins.report-button :path="Skins::pagePath($skin['id'])" :signed-in="$signedIn" :state="session('skinReport')" />
+                    @if ($moderator)
+                        <x-moderation.confirm label="Remove the listing" :name="$skin['title']">
+                            <p>It leaves the gallery, this page stops answering for everyone but moderators, and its repo cannot be added again. Every open report on it is upheld. Copies players have installed stay. You can restore it.</p>
+                            <form method="post" action="/moderation/skins/remove">
+                                @csrf
+                                <input type="hidden" name="skin_id" value="{{ $skin['id'] }}">
+                                <button type="submit" class="{{ Ui::button('destructive') }}">Yes, remove it</button>
+                            </form>
+                        </x-moderation.confirm>
+                    @endif
+                </div>
             </div>
         </div>
     </div>

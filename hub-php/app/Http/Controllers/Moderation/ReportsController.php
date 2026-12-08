@@ -11,6 +11,7 @@ use App\Domain\Moderation\ReportQueue;
 use App\Domain\Moderation\Waiting;
 use App\Domain\Points\CommunityPoints;
 use App\Domain\Replays\ReplayModeration;
+use App\Domain\Skins\SkinModeration;
 use App\Support\HubCache;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
@@ -34,12 +35,13 @@ class ReportsController extends ModerationController
 
         try {
             $reports = $client->from('report')
-                ->select('id,item_id,map_id,kind,reason,created_at,reporter_id,replay_id,item(id,title,kind,deleted_at,author_name),map(slug,map_name,display_name,map_version)')
+                ->select('id,item_id,map_id,kind,reason,created_at,reporter_id,replay_id,skin_id,item(id,title,kind,deleted_at,author_name),map(slug,map_name,display_name,map_version)')
                 ->is('handled_at', null)->order('created_at', ascending: false)->limit(100)->get();
         } catch (DataException) {
             $reports = [];
         }
         $replays = ReplayModeration::reported(array_values(array_filter(array_column($reports, 'replay_id'))));
+        $skins = SkinModeration::reported(array_values(array_filter(array_column($reports, 'skin_id'))));
         // Who reported, so a moderator can tell one person reporting twice from two people.
         $reporterIds = array_values(array_unique(array_filter(array_column($reports, 'reporter_id'))));
         try {
@@ -55,7 +57,7 @@ class ReportsController extends ModerationController
             $featured = [];
         }
 
-        return view('moderation.reports', ['groups' => ReportQueue::group($reports), 'replays' => $replays, 'reporters' => $reporters, 'featured' => $featured]);
+        return view('moderation.reports', ['groups' => ReportQueue::group($reports), 'replays' => $replays, 'skins' => $skins, 'reporters' => $reporters, 'featured' => $featured]);
     }
 
     /**
