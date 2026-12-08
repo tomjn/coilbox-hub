@@ -45,31 +45,37 @@ final class CommunityPoints
     /**
      * Does nothing without a user. A failed write is reported and swallowed,
      * because points must never fail the contribution that earned them.
+     *
+     * @return int The points this call gave, 0 when the award was held already.
      */
-    public static function award(?string $userId, string $kind, string $subject): void
+    public static function award(?string $userId, string $kind, string $subject): int
     {
         if ($userId === null) {
-            return;
+            return 0;
         }
         if (! isset(self::POINTS[$kind])) {
             report(new \InvalidArgumentException("Unknown community point kind: $kind"));
 
-            return;
+            return 0;
         }
         try {
             // The first text on a field pays one account, whoever adds it.
             if ($kind === self::FIRST_TEXT && DB::table('community_point')->where('kind', $kind)->where('subject', $subject)->exists()) {
-                return;
+                return 0;
             }
-            DB::table('community_point')->insertOrIgnore([
+            $added = DB::table('community_point')->insertOrIgnore([
                 'user_id' => $userId,
                 'kind' => $kind,
                 'subject' => $subject,
                 'points' => self::POINTS[$kind],
                 'created_at' => now()->format('Y-m-d H:i:s.u'),
             ]);
+
+            return $added > 0 ? self::POINTS[$kind] : 0;
         } catch (QueryException $e) {
             report($e);
+
+            return 0;
         }
     }
 

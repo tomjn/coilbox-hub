@@ -296,6 +296,16 @@ Staged pictures live in `shared/storage/app/staged-pictures`. PHP-FPM runs as `w
 
 A folder showing `drwx--S---` is closed to `www-data`. It happens when the deploy user's artisan command creates the folder first. Fix it with `sudo chgrp www-data` and `sudo chmod 2775` on the folder. New installs create it with mode `0775` already.
 
+## Discord firehose channel
+
+The hub posts each new map, new game facts and new replay to one Discord channel, through the channel's webhook. With no webhook set it posts nothing. The queue worker sends the posts, so it must be running.
+
+1. In Discord, open the channel's settings, then Integrations, then Webhooks, and make a new webhook. Copy its URL. Anyone holding the URL can post in the channel, so keep it out of the repository, logs and chats.
+2. Add it to `/srv/www/hub.coilbox.org/shared/.env` as `DISCORD_FIREHOSE_WEBHOOK_URL=<the URL>`.
+3. In `/srv/www/hub.coilbox.org/current` run `php artisan config:cache`, then `sudo systemctl reload php8.4-fpm`, then `php artisan queue:restart`.
+
+A post Discord refuses, for example because the webhook was deleted, is kept in failed jobs (see [Failed jobs](#failed-jobs)).
+
 ## Mirror signing key
 
 The hub signs upload tokens and the mirror catalogue with one Ed25519 key. The secret half is `HUB_MIRROR_SECRET_KEY` in `shared/.env`. It never goes in the repository, a log or a chat.

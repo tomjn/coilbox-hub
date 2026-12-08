@@ -2,6 +2,7 @@
 
 namespace App\Data;
 
+use App\Domain\Firehose\Firehose;
 use App\Domain\Maps\Authors;
 use App\Domain\Points\CommunityPoints;
 use Illuminate\Database\QueryException;
@@ -197,13 +198,17 @@ final class MapFunctions
 
         return DB::transaction(function () use ($submissions, $submittedBy) {
             $results = [];
+            $posted = [];
             foreach ($submissions as $submission) {
                 $entry = is_array($submission['entry'] ?? null) ? $submission['entry'] : [];
                 $name = $entry['map_name'] ?? null;
                 $outcome = null;
                 $said = null;
                 try {
-                    $outcome = DB::transaction(fn () => self::submitOne($submission, $entry, $submittedBy));
+                    [$outcome, $post] = DB::transaction(fn () => self::submitOne($submission, $entry, $submittedBy));
+                    if ($post !== null) {
+                        $posted[] = $post;
+                    }
                 } catch (LocalException $e) {
                     if ($e->errorCode === '53400') {
                         throw $e;
@@ -219,18 +224,21 @@ final class MapFunctions
                 }
                 $results[] = ['map_name' => $name, 'outcome' => $outcome, 'said' => $said];
             }
+            Firehose::maps($submittedBy, $posted);
 
             return $results;
         });
     }
 
     /**
-     * One entry, inside its own savepoint.
+     * One entry, inside its own savepoint. Answers the outcome, and the map
+     * for the firehose when it is new or earned points.
      *
      * @param  array<string, mixed>  $submission
      * @param  array<string, mixed>  $entry
+     * @return array{0: string, 1: array{name: string, slug: string, updated: bool, points: int}|null}
      */
-    private static function submitOne(array $submission, array $entry, ?string $submittedBy): string
+    private static function submitOne(array $submission, array $entry, ?string $submittedBy): array
     {
         $now = Values::now();
         $name = (string) ($entry['map_name'] ?? '');
@@ -294,12 +302,18 @@ final class MapFunctions
             }
         }
 
+        $post = null;
         if ($outcome === 'stored' || $outcome === 'replaced') {
             self::replaceDetails($id, $entry);
-            CommunityPoints::award($submittedBy, CommunityPoints::MAP, $id);
+            $points = CommunityPoints::award($submittedBy, CommunityPoints::MAP, $id);
+            if ($outcome === 'stored' || $points > 0) {
+                $map = DB::table('map')->where('id', $id)->first(['display_name', 'map_name', 'slug']);
+                $post = ['name' => (string) ($map->display_name ?? $map->map_name), 'slug' => (string) $map->slug,
+                    'updated' => $outcome === 'replaced', 'points' => $points];
+            }
         }
 
-        return $outcome;
+        return [$outcome, $post];
     }
 
     /** @return array<string, mixed>|null */

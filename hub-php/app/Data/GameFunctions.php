@@ -2,6 +2,7 @@
 
 namespace App\Data;
 
+use App\Domain\Firehose\Firehose;
 use App\Domain\Points\CommunityPoints;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -148,7 +149,11 @@ final class GameFunctions
             // Factions are always accepted, so only units can show new facts.
             $reported = array_filter($units, fn (array $unit) => in_array($unit['outcome'], ['accepted', 'recorded'], true));
             if ($isNew || $reported !== []) {
-                CommunityPoints::award($submittedBy, CommunityPoints::GAME_FACTS, $gameId.':'.$release);
+                $points = CommunityPoints::award($submittedBy, CommunityPoints::GAME_FACTS, $gameId.':'.$release);
+                // Points are given once per account and release, so a post marks facts that are new to the hub.
+                if ($points > 0 || ($isNew && $submittedBy === null)) {
+                    Firehose::gameFacts($submittedBy, (string) $shortname, $values['display_name'] ?? (string) $shortname, $release, $points);
+                }
             }
 
             return $results;
