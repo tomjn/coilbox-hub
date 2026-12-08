@@ -66,7 +66,7 @@ class ItemsApiController extends Controller
             $page = $rows($start, $size);
 
             return ['items' => $page['data'], 'count' => $page['count'], 'error' => $page['error']];
-        });
+        }, $parsed['skins']);
         if ($page['error'] !== null) {
             return Api::error('The gallery could not be read just now.', 503);
         }

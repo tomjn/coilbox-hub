@@ -12,7 +12,7 @@ class LabelsTest extends TestCase
     public function test_the_kinds_read_as_a_sentence_in_the_plural(): void
     {
         $this->assertSame(
-            'Presets, challenges, setup packs, scenarios, blueprints, unit tweak projects, compound parts and widgets',
+            'Presets, challenges, setup packs, scenarios, blueprints, unit tweak projects, compound parts, widgets and skins',
             Labels::kindsPlural(),
         );
     }

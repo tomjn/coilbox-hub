@@ -3,6 +3,7 @@
 namespace App\Domain\Gallery;
 
 use App\Domain\Container\Container;
+use App\Domain\Skins\Skins;
 use App\Domain\Widgets\Widgets;
 
 /**
@@ -23,6 +24,7 @@ final class Labels
         'mod-project' => 'Unit tweak project',
         'module' => 'Compound part',
         'widget' => 'Widget',
+        'skin' => 'Skin',
     ];
 
     private const KIND_PLURAL = [
@@ -34,6 +36,7 @@ final class Labels
         'mod-project' => 'Unit tweak projects',
         'module' => 'Compound parts',
         'widget' => 'Widgets',
+        'skin' => 'Skins',
     ];
 
     public static function item(string $kind, ?string $mode = null): string
@@ -51,10 +54,10 @@ final class Labels
         return self::KIND_PLURAL[$kind] ?? $kind;
     }
 
-    /** "Presets, challenges, ... and widgets", built from the kinds listed so it cannot fall behind them. */
+    /** "Presets, challenges, ... and skins", built from the kinds listed so it cannot fall behind them. */
     public static function kindsPlural(): string
     {
-        $labels = array_map(self::kindPlural(...), [...Container::GALLERY_KINDS, Widgets::KIND]);
+        $labels = array_map(self::kindPlural(...), [...Container::GALLERY_KINDS, Widgets::KIND, Skins::KIND]);
         $words = [$labels[0], ...array_map(self::lower(...), array_slice($labels, 1))];
 
         return self::joined($words, 'and');

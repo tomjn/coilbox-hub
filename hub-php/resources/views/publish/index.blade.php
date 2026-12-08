@@ -47,7 +47,7 @@
         @else
             <x-ui.page-header title="Publish">
                 <p>Share a {{ Labels::kindsSingular() }} you made in Coilbox. Anyone can find it in the gallery and import it, without an account.</p>
-                <p class="mt-2 text-sm">Games and maps come from Coilbox itself. <a class="{{ Ui::LINK }}" href="/add">How to add a game or map</a>. Host a widget yourself? <a class="{{ Ui::LINK }}" href="/widgets/new">Add a widget</a>.</p>
+                <p class="mt-2 text-sm">Games and maps come from Coilbox itself. <a class="{{ Ui::LINK }}" href="/add">How to add a game or map</a>. Host a widget or a skin yourself? <a class="{{ Ui::LINK }}" href="/widgets/new">Add a widget</a> or <a class="{{ Ui::LINK }}" href="/skins/new">add a skin</a>.</p>
             </x-ui.page-header>
 
             @include('publish.error-summary', ['problems' => $problems])

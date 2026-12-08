@@ -4,6 +4,7 @@
     use App\Domain\Container\Container;
     use App\Domain\Gallery\GalleryQuery;
     use App\Domain\Gallery\Labels;
+    use App\Domain\Skins\Skins;
     use App\Domain\Widgets\Widgets;
     use App\Support\Ui;
     $chip = fn (bool $active) => $active
@@ -24,7 +25,7 @@
     {{-- Wider only from the width where a fourth column fits without cards getting narrower than three had at 64rem (#734). --}}
     <div class="relative z-10 mx-auto flex w-full max-w-5xl flex-col gap-8 px-6 py-12 min-[85rem]:max-w-[88rem]">
         <x-ui.page-header :title="$heading">
-            Made by other players. Importing needs no account. Host a widget yourself? <a href="/widgets/new" class="{{ Ui::LINK }}">Add a widget</a>.
+            Made by other players. Importing needs no account. Host a widget or a skin yourself? <a href="/widgets/new" class="{{ Ui::LINK }}">Add a widget</a> or <a href="/skins/new" class="{{ Ui::LINK }}">add a skin</a>.
         </x-ui.page-header>
 
         <form class="group flex gap-2" action="/gallery" data-busy-form>
@@ -40,8 +41,8 @@
         </form>
 
         <nav class="flex flex-col gap-3 border-b border-neutral-900 pb-6">
-            {{-- A kind with no items has no chip unless it is picked, so an old link can still clear it. $facets['kinds'] holds widget when one is listed. --}}
-            @php $kindChips = array_filter([...Container::GALLERY_KINDS, Widgets::KIND], fn ($kind) => in_array($kind, $filters->kind, true) || in_array($kind, $facets['kinds'], true)); @endphp
+            {{-- A kind with no items has no chip unless it is picked, so an old link can still clear it. $facets['kinds'] holds widget and skin when one is listed. --}}
+            @php $kindChips = array_filter([...Container::GALLERY_KINDS, Widgets::KIND, Skins::KIND], fn ($kind) => in_array($kind, $filters->kind, true) || in_array($kind, $facets['kinds'], true)); @endphp
             @if ($kindChips !== [])
                 <div class="flex flex-wrap items-baseline gap-2">
                     <span class="{{ $rowLabel }}">Kind</span>
@@ -120,8 +121,10 @@
             <ul class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 min-[85rem]:grid-cols-4">
                 @foreach ($cards as $card)
                     <li>
-                        @isset($card['widget'])
+                        @if (isset($card['widget']))
                             <x-gallery.widget-card :widget="$card['widget']" :filters="$filters" />
+                        @elseif (isset($card['skin']))
+                            <x-gallery.skin-card :skin="$card['skin']" :filters="$filters" />
                         @else
                             @php $item = $card['item']; @endphp
                             <x-gallery.item-card :item="$item" :filters="$filters" :origin="$origin"
@@ -130,7 +133,7 @@
                                 :counts="$page['counts'][$item['id']] ?? null"
                                 :units="$page['units'][$item['id']] ?? null"
                                 :title="$page['titles'][$item['id']] ?? null" />
-                        @endisset
+                        @endif
                     </li>
                 @endforeach
             </ul>

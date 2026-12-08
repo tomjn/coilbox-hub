@@ -12,6 +12,7 @@
         $kind === 'mod-project' => '<path d="M4 6h9"></path><path d="M17 6h3"></path><circle cx="15" cy="6" r="2"></circle><path d="M4 12h3"></path><path d="M11 12h9"></path><circle cx="9" cy="12" r="2"></circle><path d="M4 18h11"></path><path d="M19 18h1"></path><circle cx="17" cy="18" r="2"></circle>',
         $kind === 'module' => '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"></path><path d="M4 7.5l8 4.5 8-4.5"></path><path d="M12 12v9"></path>',
         $kind === 'widget' => '<rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M3 9h18"></path><path d="M9 9v11"></path>',
+        $kind === 'skin' => '<path d="M12 3a9 9 0 0 0 0 18c1.4 0 2-1 2-2 0-.6-.3-1-.6-1.4-.800-1-.100-2.6 1.4-2.6H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8z"></path><path d="M7.5 11.5h.01"></path><path d="M10.5 7.5h.01"></path><path d="M15.5 8h.01"></path>',
         default => null,
     };
 @endphp

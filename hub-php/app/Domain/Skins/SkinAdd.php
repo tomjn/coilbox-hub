@@ -4,6 +4,7 @@ namespace App\Domain\Skins;
 
 use App\Domain\Games\Download;
 use App\Domain\Widgets\WidgetAdd;
+use App\Support\HubCache;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -17,6 +18,20 @@ use Illuminate\Support\Str;
 final class SkinAdd
 {
     public function __construct(private readonly SkinSource $source) {}
+
+    /**
+     * The `owner/name` in what a person typed into the web form, which is that
+     * or the address of the repo or of a page in it. Null when it is neither.
+     */
+    public static function repoOf(mixed $input): ?string
+    {
+        $input = is_string($input) ? trim($input) : '';
+        if (preg_match('~^(?:https?://)?(?:www\.)?github\.com/([^/?#]+/[^/?#]+)(?:[/?#].*)?$~i', $input, $match) === 1) {
+            $input = preg_replace('/\.git$/i', '', $match[1]);
+        }
+
+        return preg_match(Download::REPO, $input) === 1 ? $input : null;
+    }
 
     /**
      * Checks the repo's name and whether it is taken, then fetches its
@@ -74,6 +89,7 @@ final class SkinAdd
             // Somebody added the same repo since the check.
             return self::taken($checked['repo']) ?? self::refuse('duplicate', 'Another listing already has that repo.', 409);
         }
+        HubCache::invalidate([HubCache::skin($id)]);
 
         return ['ok' => true, 'id' => $id];
     }

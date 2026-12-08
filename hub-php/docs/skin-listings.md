@@ -80,9 +80,13 @@ Adding a listing does not make the signed in user its owner.
 | `title` | The `name` from `skin.json`. |
 | `description`, `author`, `licence` | From `skin.json`, or null. |
 | `image_url` | The full address of the listing's picture, or null. Always null until listings can have a picture (#977). |
-| `page_url` | The listing's page on the hub. The page is added by #975, and answers 404 until then. |
+| `page_url` | The listing's page on the hub (#975). |
 
 A listing that does not exist, or was taken down, is a `404` with `{ "error": "Skin not found." }`.
+
+## On the web
+
+A person adds a listing from `/skins/new` (#975), which takes `owner/name` or the repo's GitHub address. `/skins` redirects to the gallery filtered to skins. Skins are also in the unfiltered gallery and the home page's newest row.
 
 ## Skins in the item list
 

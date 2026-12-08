@@ -25,23 +25,23 @@ final class Listings
     private const NEWEST = 6;
 
     /**
-     * The newest six items and widgets for the landing page, by date alone (#727).
-     * Widgets are read fresh, as on the gallery.
+     * The newest six items, widgets and skins for the landing page, by date alone
+     * (#727). Widgets and skins are read fresh, as on the gallery.
      */
     public static function newest(): array
     {
         $items = self::newestItems();
-        $widgets = Widgets::newest(self::NEWEST);
+        $listings = self::inOrder(Widgets::newest(self::NEWEST), Skins::newest(self::NEWEST), 'newest');
         $cards = [];
         $next = 0;
         foreach ($items['items'] as $item) {
-            while ($next < count($widgets) && self::newer($widgets[$next], $item)) {
-                $cards[] = ['widget' => $widgets[$next++]];
+            while ($next < count($listings) && self::newer($listings[$next], $item)) {
+                $cards[] = self::card($listings[$next++]);
             }
             $cards[] = ['item' => $item];
         }
-        while ($next < count($widgets)) {
-            $cards[] = ['widget' => $widgets[$next++]];
+        while ($next < count($listings)) {
+            $cards[] = self::card($listings[$next++]);
         }
 
         return [...$items, 'cards' => array_slice($cards, 0, self::NEWEST)];
@@ -62,7 +62,7 @@ final class Listings
         });
     }
 
-    /** The top three a moderator has featured (#399). Widgets cannot be featured. */
+    /** The top three a moderator has featured (#399). Widgets and skins cannot be featured. */
     public static function featured(): array
     {
         $items = HubCache::remember('gallery:featured:v2', [HubCache::ITEMS, HubCache::ASSETS], HubCache::HOURS, function () {
@@ -82,13 +82,13 @@ final class Listings
     }
 
     /**
-     * One page of the gallery for these filters, items and widgets in one
-     * order (#727). Widgets are few, so every one the filters keep is read
-     * fresh, and items keep their ranged, cached query. The item rows read
+     * One page of the gallery for these filters, items, widgets and skins in one
+     * order (#727). Widgets and skins are few, so every one the filters keep is
+     * read fresh, and items keep their ranged, cached query. The item rows read
      * start early enough to hold every widget that could come before this
      * page, which places each widget exactly without counting what is ahead of it.
      *
-     * @return array{cards: list<array{widget?: array<string, mixed>, item?: array<string, mixed>}>, count: int, error: string|null, pictures: array, shapes: array, counts: array, titles: array}
+     * @return array{cards: list<array{widget?: array<string, mixed>, skin?: array<string, mixed>, item?: array<string, mixed>}>, count: int, error: string|null, pictures: array, shapes: array, counts: array, titles: array}
      */
     public static function page(Filters $filters): array
     {
@@ -98,15 +98,15 @@ final class Listings
     /**
      * {@see page()} with the item rows read by `$itemRows($start, $size)`, which
      * returns at least `items` and `count`. The desktop app's list reads them
-     * without the cards' pictures and titles, and is the only one that asks
-     * for skins, which are placed as widgets are.
+     * without the cards' pictures and titles, and leaves skins out unless the
+     * client asked for them. Skins are placed as widgets are.
      *
      * @param  callable(int, int): array{items: list<array<string, mixed>>, count: int}  $itemRows
      * @return array<string, mixed> What `$itemRows` returned, with `cards` and a `count` that takes in the widgets.
      */
-    public static function mixed(Filters $filters, callable $itemRows): array
+    public static function mixed(Filters $filters, callable $itemRows, bool $skins = true): array
     {
-        $listings = self::inOrder(Widgets::forGallery($filters), Skins::forGallery($filters), $filters->sort);
+        $listings = self::inOrder(Widgets::forGallery($filters), $skins ? Skins::forGallery($filters) : [], $filters->sort);
         $offset = ($filters->page - 1) * GalleryQuery::PAGE_SIZE;
         $start = $offset - min(count($listings), $offset);
         $size = GalleryQuery::PAGE_SIZE + $offset - $start;
@@ -254,6 +254,9 @@ final class Listings
         $facets['games'] = self::distinct([...$facets['games'], ...Widgets::gameKeys()]);
         if (Widgets::anyListed()) {
             $facets['kinds'][] = Widgets::KIND;
+        }
+        if (Skins::anyListed()) {
+            $facets['kinds'][] = Skins::KIND;
         }
 
         return $facets;

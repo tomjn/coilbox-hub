@@ -58,7 +58,7 @@ class GalleryController extends Controller
         $page = Listings::page($filters);
         $accounts = array_map(fn (string $id) => ['id' => $id, 'name' => Listings::accountName($id) ?? 'Unknown account'], $filters->account);
 
-        // `/widgets` lands here filtered to widgets, so one kind names the page after itself.
+        // `/widgets` and `/skins` land here filtered to one kind, which names the page.
         $heading = count($accounts) === 1 ? 'Gallery by '.$accounts[0]['name']
             : (count($filters->kind) === 1 ? Labels::kindPlural($filters->kind[0]) : 'Gallery');
 
