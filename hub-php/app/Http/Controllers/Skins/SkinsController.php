@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Skins;
 use App\Auth\HubSession;
 use App\Domain\Gallery\GalleryQuery;
 use App\Domain\Moderation\Access;
+use App\Domain\Skins\SkinOwnership;
 use App\Domain\Skins\SkinRefetch;
 use App\Domain\Skins\Skins;
 use App\Domain\Widgets\WidgetRefetch;
@@ -20,6 +21,8 @@ class SkinsController extends Controller
     public function show(string $id): View
     {
         $skin = Skins::find($id) ?? abort(404);
+        $userId = HubSession::userId();
+        $owner = $userId !== null && $skin['owner_user_id'] === $userId;
 
         return view('skins.show', [
             'title' => $skin['title'],
@@ -28,7 +31,10 @@ class SkinsController extends Controller
             // Coilbox reads the listing from the API, then installs from its repo (coilbox#5805).
             'shareUrl' => Site::importOrigin().'/api/v1/skins/'.rawurlencode($skin['id']),
             'filters' => GalleryQuery::parseFilters([]),
-            'canManage' => self::mayManage($skin, HubSession::userId()),
+            'canManage' => self::mayManage($skin, $userId),
+            // Signed in and not the owner. Signed out visitors see nothing to ask.
+            'canAsk' => $userId !== null && ! $owner,
+            'asked' => $userId !== null && ! $owner && SkinOwnership::asked($userId, $skin['id']),
         ]);
     }
 

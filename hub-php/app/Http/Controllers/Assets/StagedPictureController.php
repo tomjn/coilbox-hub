@@ -9,6 +9,7 @@ use App\Domain\Assets\Bucket;
 use App\Domain\Assets\StagedGameArt;
 use App\Domain\Games\GameArt;
 use App\Domain\Replays\LobbyServerPages;
+use App\Domain\Skins\Skins;
 use App\Domain\Widgets\Widgets;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Response;
@@ -58,6 +59,14 @@ class StagedPictureController extends Controller
     public function widget(string $id, string $hash): Response
     {
         $image = preg_match(self::HASH, $hash) ? Widgets::image($id, $hash) : null;
+
+        return $image === null ? self::refused(404) : self::picture($image['bytes'], $image['mime']);
+    }
+
+    /** A skin listing's picture (#977), only under the hash it hashes to. */
+    public function skin(string $id, string $hash): Response
+    {
+        $image = preg_match(self::HASH, $hash) ? Skins::image($id, $hash) : null;
 
         return $image === null ? self::refused(404) : self::picture($image['bytes'], $image['mime']);
     }

@@ -101,7 +101,7 @@ final class ApiItems
             'author_id' => null,
             'created_at' => $skin['created_at'],
             'featured_at' => null,
-            'image_url' => null,
+            'image_url' => $skin['image_url'] !== null ? $site.$skin['image_url'] : null,
             'skin_url' => $site.'/api/v1/skins/'.rawurlencode($skin['id']),
         ];
     }

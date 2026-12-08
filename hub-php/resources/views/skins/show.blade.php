@@ -7,6 +7,7 @@
     $dt = 'text-sm text-neutral-400';
     $dd = 'text-sm text-neutral-100';
     $fetched = session('skinFetch');
+    $added = session('skinAdded') === true;
     $failing = $canManage && $skin['failing_since'] !== null;
     // A failed press repeats the error the notice below already shows.
     $showFetched = is_array($fetched) && ! (! $fetched['ok'] && $failing && $fetched['message'] === $skin['fetch_error']);
@@ -21,6 +22,7 @@
             @endif
             @if ($canManage)
                 <x-slot:actions>
+                    <a href="{{ Skins::pagePath($skin['id']) }}/edit" class="{{ Ui::button() }}">Edit listing</a>
                     <form method="post" action="{{ Skins::pagePath($skin['id']) }}/fetch">
                         @csrf
                         <button type="submit" class="{{ Ui::button() }}" data-busy-label="Fetching…">Fetch now</button>
@@ -29,8 +31,13 @@
             @endif
         </x-ui.page-header>
 
-        @if (session('skinAdded') === true)
-            <p role="status" class="{{ Ui::CARD }} text-sm text-neutral-300">Skin added. It is in the gallery now. Adding a skin does not make you its owner.</p>
+        @if ($added)
+            <p role="status" class="{{ Ui::CARD }} text-sm text-neutral-300">
+                Skin added. It is in the gallery now.
+                @if (! $canManage)
+                    Adding a skin does not make you its owner. To add a picture, ask to own it at the bottom of this page.
+                @endif
+            </p>
         @endif
 
         @if ($showFetched)
@@ -52,17 +59,29 @@
                 <a href="https://github.com/{{ $skin['repo'] }}" rel="noreferrer nofollow" class="break-all text-sm {{ Ui::LINK }}">github.com/{{ $skin['repo'] }}</a>
             </div>
 
-            <dl class="grid min-w-0 grid-cols-1 gap-6 sm:grid-cols-2 lg:col-start-1 lg:row-start-1">
-                <div class="flex min-w-0 flex-col gap-1"><dt class="{{ $dt }}">Author</dt><dd class="break-words {{ $dd }}">
-                    @if ($skin['author'] !== null)
-                        <a href="{{ GalleryQuery::filterHref($filters, ['author' => [$skin['author']]]) }}" class="{{ Ui::LINK }}">{{ $skin['author'] }}</a>
-                    @else
-                        Not given
-                    @endif
-                </dd></div>
-                <div class="flex min-w-0 flex-col gap-1"><dt class="{{ $dt }}">Licence</dt><dd class="break-words {{ $dd }}">{{ $skin['licence'] ?? 'Not given' }}</dd></div>
-                <div class="flex flex-col gap-1"><dt class="{{ $dt }}">Listed</dt><dd class="{{ $dd }}"><x-ui.date-time :value="$skin['created_at']" /></dd></div>
-            </dl>
+            <div class="flex min-w-0 flex-col gap-8 lg:col-start-1 lg:row-start-1">
+                @if ($skin['image_url'] !== null)
+                    <img src="{{ $skin['image_url'] }}" alt="" decoding="async" class="aspect-[3/2] w-full rounded-md border border-neutral-800 bg-black object-cover">
+                @endif
+
+                <dl class="grid grid-cols-1 gap-6 sm:grid-cols-2">
+                    <div class="flex min-w-0 flex-col gap-1"><dt class="{{ $dt }}">Author</dt><dd class="break-words {{ $dd }}">
+                        @if ($skin['author'] !== null)
+                            <a href="{{ GalleryQuery::filterHref($filters, ['author' => [$skin['author']]]) }}" class="{{ Ui::LINK }}">{{ $skin['author'] }}</a>
+                        @else
+                            Not given
+                        @endif
+                    </dd></div>
+                    <div class="flex min-w-0 flex-col gap-1"><dt class="{{ $dt }}">Licence</dt><dd class="break-words {{ $dd }}">{{ $skin['licence'] ?? 'Not given' }}</dd></div>
+                    <div class="flex flex-col gap-1"><dt class="{{ $dt }}">Listed</dt><dd class="{{ $dd }}"><x-ui.date-time :value="$skin['created_at']" /></dd></div>
+                </dl>
+
+                @if ($canAsk)
+                    <div class="border-t border-neutral-900 pt-6">
+                        <x-skins.ownership-ask :path="Skins::pagePath($skin['id'])" :asked="$asked" :open="$added" />
+                    </div>
+                @endif
+            </div>
         </div>
     </div>
 </main>

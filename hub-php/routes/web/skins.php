@@ -2,6 +2,7 @@
 
 use App\Domain\Skins\Skins;
 use App\Http\Controllers\Skins\SkinAddController;
+use App\Http\Controllers\Skins\SkinEditController;
 use App\Http\Controllers\Skins\SkinsController;
 use Illuminate\Support\Facades\Route;
 
@@ -12,3 +13,7 @@ Route::post('/skins/new', [SkinAddController::class, 'check']);
 Route::post('/skins', [SkinAddController::class, 'save']);
 Route::get('/skin/{id}', [SkinsController::class, 'show']);
 Route::post('/skin/{id}/fetch', [SkinsController::class, 'fetch']);
+Route::get('/skin/{id}/edit', [SkinEditController::class, 'edit']);
+Route::post('/skin/{id}/image', [SkinEditController::class, 'image']);
+Route::post('/skin/{id}/image/remove', [SkinEditController::class, 'removeImage']);
+Route::post('/skin/{id}/ownership', [SkinEditController::class, 'requestOwnership']);

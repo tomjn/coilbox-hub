@@ -8,6 +8,7 @@ use App\Data\DataException;
 use App\Domain\Mirrors\MirrorRequests;
 use App\Domain\Replays\LobbyServerOwnership;
 use App\Domain\Replays\PlayerClaims;
+use App\Domain\Skins\SkinOwnership;
 use App\Domain\Widgets\WidgetOwnership;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Cache;
@@ -71,6 +72,7 @@ final class Waiting
                 $head($moderator, 'game_ownership_request', fn ($q) => $q->eq('state', 'open')),
                 $head($moderator, 'map_ownership_request', fn ($q) => $q->eq('state', 'open')),
                 count(WidgetOwnership::requests('open')),
+                count(SkinOwnership::requests('open')),
                 count(LobbyServerOwnership::requests('open')),
                 PlayerClaims::waiting(),
             ]),

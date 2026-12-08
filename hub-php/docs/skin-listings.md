@@ -79,7 +79,7 @@ Adding a listing does not make the signed in user its owner.
 | `repo` | `owner/name`, in the case it was added with. |
 | `title` | The `name` from `skin.json`. |
 | `description`, `author`, `licence` | From `skin.json`, or null. |
-| `image_url` | The full address of the listing's picture, or null. Always null until listings can have a picture (#977). |
+| `image_url` | The full address of the listing's picture, a PNG or WebP, or null. The address changes when the picture does. |
 | `page_url` | The listing's page on the hub (#975). |
 
 A listing that does not exist, or was taken down, is a `404` with `{ "error": "Skin not found." }`.
@@ -92,6 +92,12 @@ The hub sends the ETag of the last file it kept as `If-None-Match`. A `304`, or 
 
 When the file cannot be read, or the hub refuses it for a reason it would refuse a new listing, the listing stays listed with the last good text. The listing's page tells its owner and moderators why, and since when. The next good fetch clears that. No API answer says a fetch failed.
 
+## Ownership and the picture
+
+A listing has no owner until a moderator approves a request (#977). A signed in person asks from the listing's page, with an optional note, and has one open request for each listing. Moderators decide on `/moderation/ownership`. Approving makes the requester the only owner.
+
+The owner, or a moderator, adds, replaces and removes one picture at `/skin/{id}/edit`. It is a PNG or WebP of at most 512 KiB, shown cropped to 3 by 2, and served at `/assets/skins/{id}/{sha256}`. The text always comes from `skin.json`, so an author changes it there. There is no API for ownership or pictures.
+
 ## On the web
 
 A person adds a listing from `/skins/new` (#975), which takes `owner/name` or the repo's GitHub address. `/skins` redirects to the gallery filtered to skins. Skins are also in the unfiltered gallery and the home page's newest row.
@@ -102,7 +108,7 @@ A person adds a listing from `/skins/new` (#975), which takes `owner/name` or th
 
 A skin row has the item summary's fields. `kind` is `skin`, and `mode`, `game_name`, `game_key`, `map_name`, `author_id` and `featured_at` are null. `tags` is empty. `description` and `author_name` are empty strings when the listing has none. `created_at` is when the listing was added. Two more fields follow:
 
-- `image_url` is the full address of the listing's picture, or null when it has none. Always null until #977.
+- `image_url` is the full address of the listing's picture, or null when it has none.
 - `skin_url` is the listing's `GET /api/v1/skins/{id}` address.
 
 `total` counts the skins too. `q` matches the title and description, and `author` the listing's author. A skin is for no particular game, so a `game` filter keeps it. A `map`, `tag` or `account` filter leaves skins out.

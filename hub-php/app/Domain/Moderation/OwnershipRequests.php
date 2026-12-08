@@ -7,6 +7,8 @@ use App\Data\DataException;
 use App\Domain\Replays\LobbyServerOwnership;
 use App\Domain\Replays\PlayerClaims;
 use App\Domain\Replays\Players;
+use App\Domain\Skins\SkinOwnership;
+use App\Domain\Skins\Skins;
 use App\Domain\Widgets\WidgetOwnership;
 use App\Domain\Widgets\Widgets;
 use Carbon\CarbonImmutable;
@@ -22,7 +24,8 @@ use Illuminate\Support\Facades\DB;
  * `game_ownership_request` through {@see GameDecisions::decideRequest()},
  * maps and authors in `map_ownership_request` through
  * {@see MapOwnership::decideRequest()}, widgets in
- * `widget_ownership_request` through {@see WidgetOwnership::decide()}, and
+ * `widget_ownership_request` through {@see WidgetOwnership::decide()}, skins in
+ * `skin_ownership_request` through {@see SkinOwnership::decide()}, and
  * lobby servers in `lobby_server_ownership_request` through
  * {@see LobbyServerOwnership::decide()}, and claims on player pages in
  * `player_claim` through {@see PlayerClaims::decide()}.
@@ -37,6 +40,7 @@ final class OwnershipRequests
         'map' => 'Maps',
         'author' => 'Authors',
         'widget' => 'Widgets',
+        'skin' => 'Skins',
         'server' => 'Lobby servers',
         'player' => 'Player pages',
     ];
@@ -102,6 +106,7 @@ final class OwnershipRequests
                     'map' => self::maps($client, $state, $latest),
                     'author' => self::authors($client, $admin, $state, $latest),
                     'widget' => self::widgets($state, $latest),
+                    'skin' => self::skins($state, $latest),
                     'server' => self::servers($state, $latest),
                     'player' => self::players($state, $latest),
                 });
@@ -147,6 +152,7 @@ final class OwnershipRequests
             'game' => GameDecisions::decideRequest($session, $admin, $userId, $id, $approve),
             'map', 'author' => MapOwnership::decideRequest($session, $admin, $userId, $id, $approve),
             'widget' => self::always(fn () => Access::isModerator($session) && WidgetOwnership::decide($userId, (int) $id, $approve)),
+            'skin' => self::always(fn () => Access::isModerator($session) && SkinOwnership::decide($userId, (int) $id, $approve)),
             'server' => self::always(fn () => Access::isModerator($session) && LobbyServerOwnership::decide($userId, (int) $id, $approve)),
             'player' => self::always(fn () => Access::isModerator($session) && PlayerClaims::decide($userId, (int) $id, $approve)),
         };
@@ -168,6 +174,7 @@ final class OwnershipRequests
                 'game' => $admin->from('game_ownership_request')->select('state')->eq('id', (int) $id)->maybeSingle()['state'] ?? null,
                 'map', 'author' => $admin->from('map_ownership_request')->select('state')->eq('id', (int) $id)->maybeSingle()['state'] ?? null,
                 'widget' => DB::table('widget_ownership_request')->where('id', (int) $id)->value('state'),
+                'skin' => DB::table('skin_ownership_request')->where('id', (int) $id)->value('state'),
                 'server' => DB::table('lobby_server_ownership_request')->where('id', (int) $id)->value('state'),
                 'player' => DB::table('player_claim')->where('id', (int) $id)->value('state'),
                 default => 'missing',
@@ -242,6 +249,14 @@ final class OwnershipRequests
         // A widget taken down has no page, so a decision on it still shows but links nowhere.
         return array_map(fn (array $r) => self::row('widget', $r, 'Widget: '.$r['title'].($r['listed'] ? '' : ' (no longer listed)'), $r['listed'] ? Widgets::pagePath($r['widget_id']) : null, $r['owner_user_id']),
             WidgetOwnership::requests($state, $latest));
+    }
+
+    /** @return list<array<string, mixed>> */
+    private static function skins(string|array $state, ?int $latest): array
+    {
+        // A skin taken down has no page, as with a widget.
+        return array_map(fn (array $r) => self::row('skin', $r, 'Skin: '.$r['title'].($r['listed'] ? '' : ' (no longer listed)'), $r['listed'] ? Skins::pagePath($r['skin_id']) : null, $r['owner_user_id']),
+            SkinOwnership::requests($state, $latest));
     }
 
     /**

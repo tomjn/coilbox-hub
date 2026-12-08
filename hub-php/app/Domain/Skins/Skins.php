@@ -2,6 +2,7 @@
 
 namespace App\Domain\Skins;
 
+use App\Data\StagedObjects;
 use App\Domain\Gallery\Filters;
 use App\Domain\Widgets\Widgets;
 use App\Support\Site;
@@ -19,9 +20,29 @@ final class Skins
     /** The gallery's kind filter value for skins. Not a container kind. */
     public const KIND = 'skin';
 
+    /** Where the hub serves a skin's picture, under the hash of its bytes so it can be cached for good. */
+    public const IMAGE_PREFIX = '/assets/skins/';
+
     public static function pagePath(string $id): string
     {
         return '/skin/'.rawurlencode($id);
+    }
+
+    /**
+     * A listed skin's picture bytes when its row names this hash, or null.
+     *
+     * @return array{bytes: string, mime: string}|null
+     */
+    public static function image(string $id, string $hash): ?array
+    {
+        $row = self::listed()->where('id', $id)->where('image_hash', $hash)->where('image_staged_tier', 'bucket')->first(['image_path']);
+        $bytes = $row === null ? null : StagedObjects::download((string) $row->image_path);
+        // The bytes are written before the row, so a replacement mid upload is not served under the old hash.
+        if ($bytes === null || hash('sha256', $bytes) !== $hash) {
+            return null;
+        }
+
+        return ['bytes' => $bytes, 'mime' => str_ends_with((string) $row->image_path, '.png') ? 'image/png' : 'image/webp'];
     }
 
     /**
@@ -37,8 +58,8 @@ final class Skins
     }
 
     /**
-     * Whether the account may have the listing fetched again and see why a fetch
-     * failed (#976): its owner or a moderator, as for a widget.
+     * Whether the account may have the listing fetched again, see why a fetch
+     * failed (#976) and change its picture (#977): its owner or a moderator.
      *
      * @param  array<string, mixed>  $skin  From {@see find()}.
      * @param  callable(): bool  $moderator
@@ -97,7 +118,6 @@ final class Skins
 
     /**
      * The answer to `GET /api/v1/skins/{id}`, as `docs/skin-listings.md` says.
-     * `image_url` is null until a listing can have a picture (#977).
      *
      * @param  array<string, mixed>  $skin  From {@see find()}.
      * @return array<string, mixed>
@@ -111,7 +131,7 @@ final class Skins
             'description' => $skin['description'],
             'author' => $skin['author'],
             'licence' => $skin['licence'],
-            'image_url' => null,
+            'image_url' => $skin['image_url'] === null ? null : Site::url().$skin['image_url'],
             'page_url' => Site::url().self::pagePath($skin['id']),
         ];
     }
@@ -132,6 +152,8 @@ final class Skins
             'author' => $row->author,
             'licence' => $row->licence,
             'created_at' => self::iso((string) $row->created_at),
+            'image_url' => $row->image_path !== null && $row->image_hash !== null && $row->image_staged_tier === 'bucket'
+                ? self::IMAGE_PREFIX.rawurlencode((string) $row->id).'/'.$row->image_hash : null,
             'owner_user_id' => $row->owner_user_id,
             'fetch_error' => $row->fetch_error,
             'failing_since' => ($since = Widgets::failingSince($row)) === null ? null : self::iso($since),
