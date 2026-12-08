@@ -16,7 +16,8 @@ use Illuminate\Support\Facades\Cache;
  *
  * Tag names match `lib/cache/tags.ts`: `items`, `item:<id>`, `maps`,
  * `map:<slug>`, `games`, `unit:<shortname>/<unit>`, `assets`. The hub's own are
- * `downloads`, for game entries that carry download lists, and `widget:<id>`.
+ * `downloads`, for game entries that carry download lists, `widget:<id>` and
+ * `skin:<id>`.
  */
 final class HubCache
 {
@@ -57,6 +58,11 @@ final class HubCache
     public static function widget(string $id): string
     {
         return 'widget:'.$id;
+    }
+
+    public static function skin(string $id): string
+    {
+        return 'skin:'.$id;
     }
 
     public static function unit(string $shortname, string $unit): string

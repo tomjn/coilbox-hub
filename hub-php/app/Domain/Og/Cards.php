@@ -12,6 +12,7 @@ use App\Domain\Games\GameArt;
 use App\Domain\Games\Labels as GameLabels;
 use App\Domain\Maps\Labels as MapLabels;
 use App\Domain\Maps\MapPage;
+use App\Domain\Skins\Skins;
 use App\Domain\Widgets\Widgets;
 use App\Support\HubCache;
 use App\Support\Site;
@@ -35,12 +36,13 @@ final class Cards
     /**
      * The card a page links to, by its path. Next took the nearest
      * `opengraph-image` up the route tree, so every page under an item, a map,
-     * a game or a widget uses that card and every other page uses the hub's own.
+     * a game, a widget or a skin uses that card and every other page uses the
+     * hub's own.
      */
     public static function urlFor(string $path): string
     {
         $path = trim($path, '/');
-        if (preg_match('#^(item|map|games|widget)/([^/]+)#', $path, $match)) {
+        if (preg_match('#^(item|map|games|widget|skin)/([^/]+)#', $path, $match)) {
             return Site::absolute($match[1].'/'.$match[2].'/opengraph-image');
         }
 
@@ -156,6 +158,23 @@ final class Cards
         $size = $image === null ? false : @getimagesizefromstring($image['bytes']);
 
         return $size === false || $size[1] === 0 ? null : ['bytes' => $image['bytes'], 'ratio' => $size[0] / $size[1]];
+    }
+
+    /** Null when no listed skin has the id. Asked before the cache, as {@see widget()} does. */
+    public static function skin(string $id): ?string
+    {
+        if (Skins::find($id) === null) {
+            return null;
+        }
+
+        return HubCache::remember('og:skin:'.$id, [HubCache::skin($id)], HubCache::WEEKS, function () use ($id) {
+            $skin = Skins::find($id);
+            if ($skin === null) {
+                return null;
+            }
+
+            return Card::standard('Skin', $skin['title'], '', $skin['author'] !== null ? 'by '.$skin['author'] : 'Coilbox Hub');
+        });
     }
 
     public static function game(string $shortname): string

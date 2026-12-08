@@ -180,9 +180,7 @@ final class ApiItems
 
         return [
             'ok' => true,
-            // The web gallery's parser drops `skin`, which it has no card for yet (#975).
-            // Every kind here passed the check above, so the list is taken as sent.
-            'filters' => GalleryQuery::parseFilters($params->toRecord())->with(['kind' => array_values(array_unique($params->getAll('kind')))]),
+            'filters' => GalleryQuery::parseFilters($params->toRecord()),
             'widgets' => $widgets === '1' || in_array(Widgets::KIND, $params->getAll('kind'), true),
             'skins' => in_array(Skins::KIND, $params->getAll('kind'), true),
         ];

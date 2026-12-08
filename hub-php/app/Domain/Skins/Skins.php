@@ -37,16 +37,15 @@ final class Skins
 
     /**
      * The listed skins a gallery page shows for these filters, newest first, or
-     * title order. A skin is listed only when the kind filter names it. A skin
-     * is for no particular game, so a game filter keeps it, as it does a widget
-     * made for none. Skins have no map, tags or account, so any of those
-     * filters leaves them out.
+     * title order. A skin is for no particular game, so a game filter keeps it,
+     * as it does a widget made for none. Skins have no map, tags or account, so
+     * any of those filters leaves them out.
      *
      * @return list<array<string, mixed>>
      */
     public static function forGallery(Filters $filters): array
     {
-        if (! in_array(self::KIND, $filters->kind, true)
+        if (($filters->kind !== [] && ! in_array(self::KIND, $filters->kind, true))
             || $filters->map !== null || $filters->tag !== [] || $filters->account !== []) {
             return [];
         }
@@ -65,6 +64,22 @@ final class Skins
             : $query->orderByDesc('created_at')->orderBy('id');
 
         return $query->get()->map(self::shape(...))->all();
+    }
+
+    /**
+     * The newest listed skins, for the landing page.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function newest(int $limit): array
+    {
+        return self::listed()->orderByDesc('created_at')->orderBy('id')->limit($limit)->get()->map(self::shape(...))->all();
+    }
+
+    /** Whether any skin is listed, for the gallery's Kind chips. */
+    public static function anyListed(): bool
+    {
+        return self::listed()->exists();
     }
 
     /**

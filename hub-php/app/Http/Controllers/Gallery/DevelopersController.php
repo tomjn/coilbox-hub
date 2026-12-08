@@ -332,7 +332,7 @@ class DevelopersController extends Controller
     {
         $sorts = implode(', ', GalleryQuery::SORT_ORDERS);
         $params = [
-            'kind' => ['string', 'none, so every kind', "One of {$kinds}. Send it more than once for any of several kinds. widget lists widgets. Any other value is a 400."],
+            'kind' => ['string', 'none, so every kind', "One of {$kinds}. Send it more than once for any of several kinds. widget lists widgets and skin lists skins. Any other value is a 400."],
             'game' => ['string', 'none', "A game's shortname, as in the shortname field of /api/v1/games. Items that name their game only by an exact archive name do not match."],
             'map' => ['string', 'none', 'A map name, matched exactly against the map_name field.'],
             'tag' => ['string', 'none', 'A tag. The hub lowercases it. Send it more than once for items that have any of the tags.'],

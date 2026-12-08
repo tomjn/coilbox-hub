@@ -15,4 +15,5 @@ Route::withoutMiddleware('web')->group(function () {
     Route::get('/map/{slug}/opengraph-image', [OgImageController::class, 'map']);
     Route::get('/games/{shortname}/opengraph-image', [OgImageController::class, 'game']);
     Route::get('/widget/{id}/opengraph-image', [OgImageController::class, 'widget']);
+    Route::get('/skin/{id}/opengraph-image', [OgImageController::class, 'skin']);
 });

@@ -11,7 +11,7 @@ class AddPageTest extends TestCase
     {
         $this->get('/add')
             ->assertOk()
-            ->assertSee('<title>Add your game, map or widget', false)
+            ->assertSee('<title>Add your game, map, widget or skin', false)
             ->assertSee('Share your maps and games')
             ->assertSee('Request ownership')
             ->assertSee('href="/sign-in"', false);
@@ -25,5 +25,13 @@ class AddPageTest extends TestCase
             ->assertSee('https://')
             ->assertSee('-- @updateURL')
             ->assertSee('Request ownership');
+    }
+
+    public function test_it_explains_adding_a_skin(): void
+    {
+        $this->get('/add')
+            ->assertOk()
+            ->assertSee('href="/skins/new"', false)
+            ->assertSee('skin.json');
     }
 }

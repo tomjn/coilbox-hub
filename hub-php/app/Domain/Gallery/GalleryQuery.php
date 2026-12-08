@@ -5,6 +5,7 @@ namespace App\Domain\Gallery;
 use App\Data\DataException;
 use App\Data\Query;
 use App\Domain\Container\Container;
+use App\Domain\Skins\Skins;
 use App\Domain\Widgets\Widgets;
 use Closure;
 
@@ -191,7 +192,7 @@ final class GalleryQuery
         $sort = self::one($params['sort'] ?? null);
 
         return new Filters(
-            kind: array_values(array_filter(self::many($params['kind'] ?? null), fn ($k) => in_array($k, [...Container::GALLERY_KINDS, Widgets::KIND], true))),
+            kind: array_values(array_filter(self::many($params['kind'] ?? null), fn ($k) => in_array($k, [...Container::GALLERY_KINDS, Widgets::KIND, Skins::KIND], true))),
             game: self::one($params['game'] ?? null),
             map: self::one($params['map'] ?? null),
             tag: array_map(mb_strtolower(...), self::many($params['tag'] ?? null)),

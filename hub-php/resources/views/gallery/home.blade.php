@@ -61,8 +61,10 @@
                 <ul class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     @foreach ($row['list']['cards'] as $card)
                         <li>
-                            @isset($card['widget'])
+                            @if (isset($card['widget']))
                                 <x-gallery.widget-card :widget="$card['widget']" :filters="$filters" />
+                            @elseif (isset($card['skin']))
+                                <x-gallery.skin-card :skin="$card['skin']" :filters="$filters" />
                             @else
                                 @php $item = $card['item']; @endphp
                                 <x-gallery.item-card :item="$item" :filters="$filters" :origin="$origin"
@@ -71,7 +73,7 @@
                                     :counts="$row['list']['counts'][$item['id']] ?? null"
                                     :units="$row['list']['units'][$item['id']] ?? null"
                                     :title="$row['list']['titles'][$item['id']] ?? null" />
-                            @endisset
+                            @endif
                         </li>
                     @endforeach
                 </ul>

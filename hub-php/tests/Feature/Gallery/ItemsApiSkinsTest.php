@@ -132,12 +132,4 @@ class ItemsApiSkinsTest extends ModerationTestCase
         $this->assertCount(GalleryQuery::PAGE_SIZE, $this->titles('/api/v1/items?kind=skin'));
         $this->assertSame(['Skin 1'], $this->titles('/api/v1/items?kind=skin&page=2'));
     }
-
-    public function test_the_web_gallery_still_ignores_a_skin_filter(): void
-    {
-        $this->item('A preset', '2026-11-01 10:00:00.000000');
-        $this->skin('A skin', '2026-11-05 10:00:00.000000');
-
-        $this->get('/gallery?kind=skin')->assertOk()->assertSee('A preset')->assertDontSee('A skin');
-    }
 }
