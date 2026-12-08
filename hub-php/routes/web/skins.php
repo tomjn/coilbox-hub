@@ -11,3 +11,4 @@ Route::get('/skins/new', [SkinAddController::class, 'show']);
 Route::post('/skins/new', [SkinAddController::class, 'check']);
 Route::post('/skins', [SkinAddController::class, 'save']);
 Route::get('/skin/{id}', [SkinsController::class, 'show']);
+Route::post('/skin/{id}/fetch', [SkinsController::class, 'fetch']);

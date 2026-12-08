@@ -30,12 +30,18 @@ final class SkinSource
      * What `skin.json` says, or why the hub refuses it. `reason` is one of the
      * codes in `docs/skin-listings.md`.
      *
-     * @return array{ok: true, sha256: string, size: int, etag: ?string, fetched_at: string, details: array{title: string, description: ?string, author: ?string, licence: ?string}}|array{ok: false, reason: string, message: string}
+     * With the ETag of a file that passed before, GitHub may answer that it has
+     * not changed. The answer is then `unchanged`, with nothing else read.
+     *
+     * @return array{ok: true, unchanged: true, fetched_at: string}|array{ok: true, sha256: string, size: int, etag: ?string, fetched_at: string, details: array{title: string, description: ?string, author: ?string, licence: ?string}}|array{ok: false, reason: string, message: string}
      */
-    public function check(string $repo): array
+    public function check(string $repo, ?string $etag = null): array
     {
         $max = Container::MAX_CONTAINER_BYTES;
-        $fetched = $this->fetch->fetch(self::url($repo), 'application/json, */*', $max, null, true);
+        $fetched = $this->fetch->fetch(self::url($repo), 'application/json, */*', $max, null, true, $etag === null ? [] : ['If-None-Match' => $etag]);
+        if ($etag !== null && $fetched->failure === Fetched::STATUS && $fetched->status === 304) {
+            return ['ok' => true, 'unchanged' => true, 'fetched_at' => self::now()];
+        }
         if ($fetched->failure !== null) {
             return self::refuse('unreachable', $fetched->failure === Fetched::STATUS && $fetched->status === 404
                 ? 'There is no skin.json to read. Check the repo is public, has a release that is not a draft or a pre-release, and that the release has a file called skin.json.'
@@ -70,9 +76,14 @@ final class SkinSource
             'sha256' => hash('sha256', $reply->body),
             'size' => strlen($reply->body),
             'etag' => $reply->header('etag'),
-            'fetched_at' => CarbonImmutable::now('UTC')->format('Y-m-d H:i:s.u'),
+            'fetched_at' => self::now(),
             'details' => $details,
         ];
+    }
+
+    private static function now(): string
+    {
+        return CarbonImmutable::now('UTC')->format('Y-m-d H:i:s.u');
     }
 
     /** @return array{ok: false, reason: string, message: string} */

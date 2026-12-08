@@ -1,10 +1,15 @@
 @extends('layouts.app')
 @use('App\Domain\Gallery\GalleryQuery')
 @use('App\Domain\Skins\Skins')
+@use('App\Support\Dates')
 @use('App\Support\Ui')
 @php
     $dt = 'text-sm text-neutral-400';
     $dd = 'text-sm text-neutral-100';
+    $fetched = session('skinFetch');
+    $failing = $canManage && $skin['failing_since'] !== null;
+    // A failed press repeats the error the notice below already shows.
+    $showFetched = is_array($fetched) && ! (! $fetched['ok'] && $failing && $fetched['message'] === $skin['fetch_error']);
 @endphp
 
 @section('content')
@@ -14,10 +19,29 @@
             @if ($skin['description'] !== null)
                 <span class="whitespace-pre-wrap break-words">{{ $skin['description'] }}</span>
             @endif
+            @if ($canManage)
+                <x-slot:actions>
+                    <form method="post" action="{{ Skins::pagePath($skin['id']) }}/fetch">
+                        @csrf
+                        <button type="submit" class="{{ Ui::button() }}" data-busy-label="Fetching…">Fetch now</button>
+                    </form>
+                </x-slot:actions>
+            @endif
         </x-ui.page-header>
 
         @if (session('skinAdded') === true)
             <p role="status" class="{{ Ui::CARD }} text-sm text-neutral-300">Skin added. It is in the gallery now. Adding a skin does not make you its owner.</p>
+        @endif
+
+        @if ($showFetched)
+            <p role="{{ $fetched['ok'] ? 'status' : 'alert' }}" class="break-words text-sm {{ $fetched['ok'] ? 'text-neutral-300' : 'text-red-400' }}">{{ $fetched['message'] }}</p>
+        @endif
+
+        @if ($failing)
+            <div role="note" class="flex flex-col gap-2 rounded-md border border-amber-900 bg-card p-4 text-sm text-amber-200">
+                <p>The last fetch failed. Fetches have been failing since <time datetime="{{ $skin['failing_since'] }}">{{ Dates::format($skin['failing_since'], true) }} UTC</time>, and the page shows what was read before then.</p>
+                <p class="break-words">The last try said: {{ $skin['fetch_error'] }}</p>
+            </div>
         @endif
 
         <div class="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
@@ -42,4 +66,5 @@
         </div>
     </div>
 </main>
+<x-ui.busy-submit />
 @endsection
