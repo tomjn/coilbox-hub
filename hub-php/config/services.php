@@ -33,6 +33,8 @@ return [
     'discord' => [
         'client_id' => env('DISCORD_CLIENT_ID'),
         'client_secret' => env('DISCORD_CLIENT_SECRET'),
+        // A channel webhook that gets a post for each new map, game facts and replay. Unset sends nothing.
+        'firehose_webhook' => env('DISCORD_FIREHOSE_WEBHOOK_URL'),
     ],
 
     'github' => [

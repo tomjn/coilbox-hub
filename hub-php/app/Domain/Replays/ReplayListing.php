@@ -4,6 +4,7 @@ namespace App\Domain\Replays;
 
 use App\Data\MirrorFunctions;
 use App\Data\Values;
+use App\Domain\Firehose\Firehose;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -28,6 +29,7 @@ final class ReplayListing
                 GameTotals::refresh($gameId);
                 MilestoneTimes::refresh($gameId);
                 Players::refresh($gameId);
+                Firehose::replay($gameId);
             }
             MirrorFunctions::bump($listed);
 
