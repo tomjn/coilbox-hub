@@ -330,26 +330,14 @@ final class Listing
                 $client = Data::anon();
                 $authorKey = self::resolveAuthorKey($client, $filters['author']);
 
-                try {
-                    $rule = Lookup::listingRule(Data::admin());
-                } catch (DataException) {
-                    $rule = null;
-                }
-                if ($rule === null) {
-                    throw new DataException('The licence gate could not be read.');
-                }
-
                 if ($counted) {
-                    $page = self::countedPage($client, $filters, $authorKey, $rule);
+                    $page = self::countedPage($client, $filters, $authorKey);
 
                     return ['maps' => $page['maps'], 'count' => $page['count'], 'error' => null, 'pictures' => self::pictures($client, $page['maps'])];
                 }
 
                 $listing = fn () => self::applyOrder(
-                    Lookup::applyListingRule(
-                        self::applyFilters($client->from('map_browse')->select(self::SUMMARY_COLUMNS, 'exact'), $filters, $authorKey),
-                        $rule,
-                    ),
+                    self::applyFilters($client->from('map_browse')->select(self::SUMMARY_COLUMNS, 'exact')->eq('listed', true), $filters, $authorKey),
                     $filters['sort'],
                 );
 
@@ -376,17 +364,16 @@ final class Listing
      * the name order, so paging never shows one map twice or skips one.
      *
      * @param  array<string, mixed>  $filters
-     * @param  array<string, mixed>  $rule
      * @return array{maps: list<array<string, mixed>>, count: int}
      *
      * @throws DataException when either database cannot be read
      */
-    private static function countedPage(Client $client, array $filters, ?string $authorKey, array $rule): array
+    private static function countedPage(Client $client, array $filters, ?string $authorKey): array
     {
         $sort = $filters['sort'];
         $found = [];
         do {
-            $query = Lookup::applyListingRule(self::applyFilters($client->from('map_browse')->select('id,map_name', 'exact'), $filters, $authorKey), $rule);
+            $query = self::applyFilters($client->from('map_browse')->select('id,map_name', 'exact')->eq('listed', true), $filters, $authorKey);
             $chunk = (isset(self::SORT_COLUMNS[$sort]) ? self::applyOrder($query, $sort) : $query->order('map_name', true))
                 ->range(count($found), count($found) + self::MAX_ROWS - 1)
                 ->getWithCount();
@@ -448,7 +435,7 @@ final class Listing
 
     /**
      * One of the rows shown above the first page, `featured` or `uploaded`,
-     * with the same licence gate as the grid. A failed read leaves the row
+     * of the maps that are listed, as in the grid. A failed read leaves the row
      * empty and is not cached, so the page still renders everything else and the
      * row comes back once the read works. That matters while the `uploaded_at`
      * column is not yet in production.
@@ -461,13 +448,9 @@ final class Listing
             // A failed read throws out of the loader, so the empty answer below is never cached.
             return HubCache::remember(self::cacheKey('section:'.$which), [HubCache::MAPS, HubCache::ASSETS], HubCache::WEEKS, function () use ($which) {
                 $client = Data::anon();
-                $rule = Lookup::listingRule(Data::admin());
-                if ($rule === null) {
-                    throw new DataException('The licence gate could not be read.');
-                }
                 $column = $which === 'featured' ? 'featured_at' : 'uploaded_at';
-                $query = $client->from('map_browse')->select(self::SUMMARY_COLUMNS)->not($column, 'is', 'null');
-                $maps = Lookup::applyListingRule($query, $rule)->order($column, false)->order('map_name', true)->limit(self::SECTION_SIZE)->get();
+                $maps = $client->from('map_browse')->select(self::SUMMARY_COLUMNS)->eq('listed', true)->not($column, 'is', 'null')
+                    ->order($column, false)->order('map_name', true)->limit(self::SECTION_SIZE)->get();
 
                 return ['maps' => $maps, 'pictures' => self::pictures($client, $maps)];
             });

@@ -8,20 +8,16 @@ use App\Data\DataException;
 /**
  * The facts the hub holds and may publish for each map, `lib/maps/lookup.ts`.
  *
- * Two questions. `public.map_facts` answers what the hub holds. The licence
- * rows in `public.asset_licence` answer whether it may say so. The catalog
- * makes no licence decision of its own: a map whose resolved licence row
- * permits nothing at all is taken down whole, pictures and facts together.
- * A map with no row and no blanket row is withheld, so removing the blanket row
- * makes the catalog go quiet rather than publish on nobody's say so.
- *
- * Only the secret key may read `asset_licence`, so these take the admin client.
+ * `map_facts` answers what the hub holds, and says whether each map is
+ * `listed` (#986). A map that is not listed is taken down whole, pictures and
+ * facts together, and answers as a map the hub never heard of. Only the secret
+ * key may call `map_facts`, so these take the admin client.
  */
 final class Lookup
 {
     /**
      * Keyed on the name as stored. Absent for a name the hub does not hold or
-     * may not publish. Null when a read fails, never an empty answer.
+     * has not listed. Null when a read fails, never an empty answer.
      *
      * @param  list<string>  $mapNames
      * @return array<string, mixed>|null
@@ -33,17 +29,14 @@ final class Lookup
         } catch (DataException) {
             return null;
         }
-        $licences = self::readLicences($client, $mapNames);
-        if (! is_array($held) || $licences === null) {
+        if (! is_array($held)) {
             return null;
         }
 
-        [$perMap, $blanket] = self::splitLicences($licences);
         $facts = [];
         foreach ($held as $row) {
-            $name = (string) $row['map_name'];
-            if (self::permitsAnything($perMap[$name] ?? $blanket)) {
-                $facts[$name] = self::restoreObjects($row['facts']);
+            if ($row['listed']) {
+                $facts[(string) $row['map_name']] = self::restoreObjects($row['facts']);
             }
         }
 
@@ -53,7 +46,7 @@ final class Lookup
     /**
      * The map with this page slug, as the lookup would answer it. The slug is
      * matched as stored, so one with a hash on the end works the same. Both
-     * fields are null for a slug nobody holds and for a map the lookup withholds,
+     * fields are null for a slug nobody holds and for a map that is not listed,
      * so the answer does not say which. Null when a read fails.
      *
      * @return array{map_name: string|null, map: array<string, mixed>|null}|null
@@ -100,129 +93,5 @@ final class Lookup
         }
 
         return $facts;
-    }
-
-    /**
-     * Which of these names have a page, by the same rule. Null when the licence
-     * read fails.
-     *
-     * @param  list<string>  $mapNames
-     * @return list<string>|null
-     */
-    public static function publishedNames(Client $client, array $mapNames): ?array
-    {
-        $licences = self::readLicences($client, $mapNames);
-        if ($licences === null) {
-            return null;
-        }
-        [$perMap, $blanket] = self::splitLicences($licences);
-
-        return array_values(array_filter($mapNames, fn (string $name) => self::permitsAnything($perMap[$name] ?? $blanket)));
-    }
-
-    /**
-     * The listing's rule, as how the per map rows differ from the blanket row:
-     * `except` these names when the blanket row is open, `only` these when it is
-     * closed. Null when the read fails or comes back short of the table.
-     *
-     * @return array{kind: string, names: list<string>}|null
-     */
-    public static function listingRule(Client $client): ?array
-    {
-        try {
-            $result = $client->from('asset_licence')->select('*', 'exact')->or('all_maps.is.true,map_name.not.is.null')->getWithCount();
-        } catch (DataException) {
-            return null;
-        }
-        if ($result['count'] !== null && count($result['rows']) < $result['count']) {
-            return null;
-        }
-
-        [$perMap, $blanket] = self::splitLicences($result['rows']);
-        $open = self::permitsAnything($blanket);
-        $names = [];
-        foreach ($perMap as $name => $row) {
-            if (self::permitsAnything($row) !== $open) {
-                $names[] = (string) $name;
-            }
-        }
-
-        return ['kind' => $open ? 'except' : 'only', 'names' => $names];
-    }
-
-    /** @param array{kind: string, names: list<string>} $rule */
-    public static function ruleListsMap(array $rule, string $mapName): bool
-    {
-        return in_array($mapName, $rule['names'], true) === ($rule['kind'] === 'only');
-    }
-
-    /**
-     * Narrow a listing query on `map_name` to the maps with a page.
-     *
-     * @template Q of \App\Data\Query
-     *
-     * @param  Q  $query
-     * @param  array{kind: string, names: list<string>}  $rule
-     * @return Q
-     */
-    public static function applyListingRule($query, array $rule)
-    {
-        $list = '('.implode(',', array_map(Have::operand(...), $rule['names'])).')';
-        if ($rule['kind'] === 'only') {
-            return $query->filter('map_name', 'in', $list);
-        }
-
-        return $rule['names'] !== [] ? $query->not('map_name', 'in', $list) : $query;
-    }
-
-    /**
-     * Each map's own licence row and the blanket row, chunked because the
-     * filter travels in the URL.
-     *
-     * @param  list<string>  $mapNames
-     * @return list<array<string, mixed>>|null
-     */
-    private static function readLicences(Client $client, array $mapNames): ?array
-    {
-        $rows = [];
-        try {
-            foreach (array_chunk($mapNames, Have::NAMES_PER_QUERY) as $chunk) {
-                $filters = ['all_maps.is.true', ...array_map(Have::nameFilter(...), $chunk)];
-                array_push($rows, ...$client->from('asset_licence')->select('*')->or(implode(',', $filters))->get());
-            }
-        } catch (DataException) {
-            return null;
-        }
-
-        return $rows;
-    }
-
-    /**
-     * @param  list<array<string, mixed>>  $rows
-     * @return array{0: array<string, array<string, mixed>>, 1: array<string, mixed>|null}
-     */
-    private static function splitLicences(array $rows): array
-    {
-        $perMap = [];
-        $blanket = null;
-        foreach ($rows as $row) {
-            if (! empty($row['all_maps'])) {
-                $blanket = $row;
-            } elseif (($row['map_name'] ?? null) !== null) {
-                $perMap[(string) $row['map_name']] = $row;
-            }
-        }
-
-        return [$perMap, $blanket];
-    }
-
-    /** Withheld only when the resolved row permits no picture of either origin, which is what a takedown is. */
-    private static function permitsAnything(?array $licence): bool
-    {
-        if ($licence === null) {
-            return false;
-        }
-
-        return ($licence['redistribute_extracted'] ?? null) === 'allowed' || ($licence['redistribute_rendered'] ?? null) === 'allowed';
     }
 }

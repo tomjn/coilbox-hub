@@ -34,7 +34,7 @@ class MapPacksController extends ModerationController
             return Access::refuse(self::LIST);
         }
 
-        return view('moderation.map-packs', Packs::fetch($client, Data::admin()));
+        return view('moderation.map-packs', Packs::fetch($client));
     }
 
     public function show(string $id): View|RedirectResponse
@@ -43,7 +43,7 @@ class MapPacksController extends ModerationController
         if ($client === null) {
             return Access::refuse(self::LIST.'/'.rawurlencode($id));
         }
-        $pack = Queue::isUuid($id) ? MapPacks::one($client, Data::admin(), $id) : null;
+        $pack = Queue::isUuid($id) ? MapPacks::one($client, $id) : null;
         if ($pack === null) {
             abort(404);
         }

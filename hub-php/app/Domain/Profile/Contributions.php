@@ -10,9 +10,7 @@ use App\Domain\Games\GameArt;
 use App\Domain\Maps\Authors;
 use App\Domain\Maps\Have;
 use App\Domain\Maps\Listing;
-use App\Domain\Maps\Lookup;
 use App\Support\HubCache;
-use RuntimeException;
 
 /**
  * What an account has given the hub, for `/profile/<id>`, from the Next app's
@@ -58,12 +56,7 @@ final class Contributions
             return null;
         }
 
-        $rule = Lookup::listingRule($admin);
-        if ($rule === null) {
-            throw new RuntimeException('The licence gate could not be read.');
-        }
-
-        $maps = self::ownedMaps($anon, $admin, $userId, $rule);
+        $maps = self::ownedMaps($anon, $admin, $userId);
         $cards = $maps['recent'];
 
         $pictures = $anon->from('asset')->select('id', 'exact', head: true)->eq('uploaded_by', $userId)->getWithCount();
@@ -99,24 +92,23 @@ final class Contributions
      * moderator made theirs, and every map credited to an author they own.
      * A map owned both ways counts once. The newest come first.
      *
-     * @param  array{kind: string, names: list<string>}  $rule
      * @return array{count: int, recent: list<array<string, mixed>>}
      */
-    private static function ownedMaps(Client $anon, Client $admin, string $userId, array $rule): array
+    private static function ownedMaps(Client $anon, Client $admin, string $userId): array
     {
         $columns = Listing::SUMMARY_COLUMNS.',created_at';
         $keys = self::ownedAuthorKeys($anon, $admin, $userId);
 
         $byAuthor = ['rows' => [], 'count' => 0];
         if ($keys !== []) {
-            $byAuthor = Lookup::applyListingRule($anon->from('map_browse')->select($columns, 'exact')->overlaps('author_keys', $keys), $rule)
+            $byAuthor = $anon->from('map_browse')->select($columns, 'exact')->eq('listed', true)->overlaps('author_keys', $keys)
                 ->order('created_at', ascending: false)->limit(GalleryQuery::PAGE_SIZE)->getWithCount();
         }
 
         $ids = array_map(fn ($row) => (string) $row['id'], $anon->from('map')->select('id')->eq('owner_user_id', $userId)->get());
         $single = [];
         foreach (array_chunk($ids, Have::NAMES_PER_QUERY) as $chunk) {
-            foreach (Lookup::applyListingRule($anon->from('map_browse')->select($columns)->in('id', $chunk), $rule)->get() as $map) {
+            foreach ($anon->from('map_browse')->select($columns)->eq('listed', true)->in('id', $chunk)->get() as $map) {
                 if (array_intersect($map['author_keys'] ?? [], $keys) === []) {
                     $single[] = $map;
                 }

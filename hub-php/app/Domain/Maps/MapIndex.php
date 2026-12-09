@@ -72,8 +72,7 @@ final class MapIndex
     }
 
     /**
-     * One page of the catalogue. Null when the licence rule or the catalogue
-     * cannot be read, which is a 503 and never a short list.
+     * One page of the catalogue. Null when the catalogue cannot be read, which is a 503 and never a short list.
      *
      * @param  array{q: string|null, tag: list<string>, author: list<string>, sort: string, page: int}  $filters
      * @return array{page: int, page_size: int, total: int, maps: list<array<string, mixed>>}|null
@@ -82,14 +81,9 @@ final class MapIndex
     {
         try {
             $anon = Data::anon();
-            $rule = Lookup::listingRule(Data::admin());
-            if ($rule === null) {
-                return null;
-            }
-
             $keys = self::authorKeys($anon, $filters['author']);
-            $filtered = function (string $columns) use ($anon, $filters, $keys, $rule) {
-                $query = $anon->from('map_browse')->select($columns, 'exact');
+            $filtered = function (string $columns) use ($anon, $filters, $keys) {
+                $query = $anon->from('map_browse')->select($columns, 'exact')->eq('listed', true);
                 if ($filters['tag']) {
                     $query->contains('tags', $filters['tag']);
                 }
@@ -100,7 +94,7 @@ final class MapIndex
                     $query->textSearch('search', $filters['q'], null, 'websearch');
                 }
 
-                return Lookup::applyListingRule($query, $rule);
+                return $query;
             };
             $start = ($filters['page'] - 1) * self::PAGE_SIZE;
 

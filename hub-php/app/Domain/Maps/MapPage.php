@@ -16,16 +16,16 @@ use App\Support\HubCache;
  *
  * The facts come from `public.map_facts`, as the lookup route's do, because the
  * author alias hop and the name a merged author is shown under only exist in
- * the database. The licence table decides whether the page exists at all and
- * only the secret key may read it, so this reads facts as `service_role`.
- * Everything else uses the anonymous client.
+ * the database. The map's `listed` flag decides whether the page exists at all
+ * and only the secret key may call the function, so this reads facts as
+ * `service_role`. Everything else uses the anonymous client.
  */
 final class MapPage
 {
     /**
      * The page for a slug, or null for not found. Null covers an unknown slug,
-     * a map with no facts, a takedown and an unreadable licence table, so a
-     * takedown looks exactly like a map the hub never heard of.
+     * a map with no facts and a map that is not listed, so an unlisted map
+     * looks exactly like a map the hub never heard of.
      *
      * Held between requests under the catalog's tag, the map's own, pictures
      * and items, as `mapPageCached` was.

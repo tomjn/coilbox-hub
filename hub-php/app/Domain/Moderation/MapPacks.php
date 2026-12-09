@@ -33,9 +33,9 @@ final class MapPacks
     ];
 
     /** One pack with its maps, or null when there is none or it could not be read. */
-    public static function one(Client $session, Client $licence, string $id): ?array
+    public static function one(Client $session, string $id): ?array
     {
-        $result = Packs::fetch($session, $licence, $id);
+        $result = Packs::fetch($session, $id);
 
         return $result['error'] !== null ? null : ($result['packs'][0] ?? null);
     }

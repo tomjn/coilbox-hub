@@ -22,12 +22,6 @@ class MapPagesTest extends TestCase
 
     private const COMET_ID = 'aaaaaaaa-0000-0000-0000-000000000001';
 
-    protected function setUp(): void
-    {
-        parent::setUp();
-        $this->seedMapLicence();
-    }
-
     /** The map the page tests read, with the facts its page shows. @param array<string, mixed> $over */
     private function holdComet(array $over = []): void
     {
@@ -59,19 +53,38 @@ class MapPagesTest extends TestCase
         $this->get('/map/nothing')->assertNotFound();
     }
 
-    public function test_a_takedown_or_an_unreadable_licence_is_not_found(): void
+    public function test_a_map_that_is_not_listed_is_not_found(): void
     {
-        $this->holdComet();
-        $this->seedMapLicence(self::COMET, 'denied', 'denied');
+        $this->holdComet(['listed' => false]);
         $this->get('/map/comet')->assertNotFound();
 
-        DB::table('asset_licence')->where('map_name', self::COMET)->delete();
+        DB::table('map')->where('map_name', self::COMET)->update(['listed' => true]);
+        Cache::flush();
+        $this->get('/map/comet')->assertOk();
+
+        // A licence row that denies the map does not take it down.
+        $this->seedMapLicence(self::COMET, 'denied', 'denied');
         Cache::flush();
         $this->get('/map/comet')->assertOk();
 
         Cache::flush();
-        $this->failQueriesOn('asset_licence');
+        $this->failQueriesOn('map');
         $this->get('/map/comet')->assertNotFound();
+    }
+
+    public function test_a_map_that_is_not_listed_has_no_card_on_any_listing(): void
+    {
+        $this->seedRow('star', 'Star Map', '2026-01-01 00:00:00.000000');
+        $this->seedRow('gone-featured', 'Gone Featured', '2026-02-01 00:00:00.000000');
+        $this->seedRow('gone-new', 'Gone New');
+        $this->seedMapArchive('Gone New', ['https://one.example'], 'gone.sd7');
+        DB::table('map')->whereIn('slug', ['gone-featured', 'gone-new'])->update(['listed' => false]);
+
+        foreach (['/maps', '/maps?sort=name', '/maps?sort=popular-month', '/maps?featured=1'] as $url) {
+            $this->get($url)->assertOk()->assertSee('href="/map/star"', false)->assertDontSee('/map/gone-', false);
+        }
+        $this->get('/maps?sort=uploaded')->assertOk()->assertDontSee('/map/gone-', false);
+        $this->get('/maps')->assertSee('Page 1 of 1, 1 map')->assertDontSee('Newest uploads');
     }
 
     public function test_a_map_page_shows_the_facts_the_catalog_holds(): void
@@ -599,7 +612,7 @@ class MapPagesTest extends TestCase
         $this->get('/maps?q=zzz')->assertOk()->assertSee('No map matches that.');
 
         Cache::flush();
-        $this->failQueriesOn('asset_licence');
+        $this->failQueriesOn('map');
         $this->get('/maps?q=other')->assertOk()->assertSee('The catalog could not be read just now.');
     }
 

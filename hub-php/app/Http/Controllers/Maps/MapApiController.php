@@ -96,8 +96,7 @@ class MapApiController extends Controller
 
     /**
      * The whole catalogue, a page at a time (#537). No token: everything here
-     * is on the public map pages, and a map taken down for licence reasons is
-     * left out. A failed read is a 503, never a short list.
+     * is on the public map pages, and a map that is not listed is left out. A failed read is a 503, never a short list.
      */
     public function index(Request $request): JsonResponse
     {
@@ -141,7 +140,7 @@ class MapApiController extends Controller
 
     /**
      * What the hub knows about each map. No token: everything here is on the
-     * public map pages. The secret key is for reading `asset_licence`.
+     * public map pages. The secret key is for calling `map_facts`.
      */
     public function lookup(Request $request): JsonResponse
     {
@@ -239,8 +238,7 @@ class MapApiController extends Controller
     /** Every map pack, for coilbox's Map packs menu. A failed read is a 503, never an empty list. */
     public function packs(): JsonResponse
     {
-        $admin = Data::admin();
-        $result = Packs::fetch(Data::anon(), $admin);
+        $result = Packs::fetch(Data::anon());
         if ($result['error'] !== null) {
             Log::error('GET /api/v1/map-packs: the packs could not be read', ['error' => $result['error']]);
 

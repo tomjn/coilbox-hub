@@ -151,6 +151,17 @@ class MapApiTest extends TestCase
         $this->assertStringContainsString('"appearance":{}', $response->getContent());
     }
 
+    public function test_lookup_answers_null_for_a_map_that_is_not_listed(): void
+    {
+        $this->seedMap(self::ID, 'A', 'a', ['listed' => false]);
+
+        $response = $this->postJson_('/api/v1/maps/lookup', ['names' => ['A']], null);
+
+        $response->assertOk();
+        $this->assertSame(['A'], array_column($response->json('results'), 'map_name'));
+        $this->assertNull($response->json('results.0.map'));
+    }
+
     public function test_by_slug_answers_the_name_and_the_lookup_entry_with_no_token(): void
     {
         $this->seedMap(self::ID, 'A', 'a-1a2b3c4d');
@@ -170,11 +181,9 @@ class MapApiTest extends TestCase
             ->assertExactJson(['format' => 'coilbox-hub-map-by-slug', 'version' => 1, 'slug' => 'nope', 'map_name' => null, 'map' => null]);
     }
 
-    public function test_by_slug_answers_null_for_a_map_taken_down_for_licence_reasons(): void
+    public function test_by_slug_answers_null_for_a_map_that_is_not_listed(): void
     {
-        $this->seedMap(self::ID, 'A', 'a');
-        $this->seedMapLicence();
-        $this->seedMapLicence('A', 'denied', 'denied');
+        $this->seedMap(self::ID, 'A', 'a', ['listed' => false]);
 
         $this->get('/api/v1/maps/by-slug/a')->assertOk()
             ->assertExactJson(['format' => 'coilbox-hub-map-by-slug', 'version' => 1, 'slug' => 'a', 'map_name' => null, 'map' => null]);
@@ -189,7 +198,6 @@ class MapApiTest extends TestCase
 
     public function test_map_packs_list_and_fail_loudly(): void
     {
-        $this->seedMapLicence();
         $pack = '00000000-0000-4000-8000-0000000000bb';
         DB::table('map_pack')->insert(['id' => $pack, 'title' => 'BAR', 'blurb' => null, 'featured_at' => '2026-01-01 00:00:00.000000', 'created_at' => '2026-01-01 00:00:00.000000']);
         $this->seedMap(self::ID, 'Isis 1.3', 'isis-1-3');
@@ -201,7 +209,7 @@ class MapApiTest extends TestCase
                 ['id' => $pack, 'title' => 'BAR', 'featured' => true, 'maps' => [['id' => 'Isis 1.3', 'title' => 'Isis 1.3', 'download' => ['kind' => 'map', 'springName' => 'Isis 1.3']]]],
             ]]);
 
-        $this->failQueriesOn('asset_licence');
+        $this->failQueriesOn('map_pack_map');
         $this->get('/api/v1/map-packs')->assertStatus(503)->assertExactJson(['error' => 'The map packs could not be read just now.']);
     }
 
