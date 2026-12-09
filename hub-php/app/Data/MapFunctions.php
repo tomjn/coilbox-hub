@@ -382,6 +382,7 @@ final class MapFunctions
         foreach (array_chunk($points, 500) as $chunk) {
             DB::table('map_point')->insert($chunk);
         }
+        DB::table('map')->where('id', $id)->update(['start_positions' => count(array_filter($points, fn (array $point) => $point['kind'] === 'start'))]);
 
         DB::table('map_author')->where('map_id', $id)->delete();
         $aliases = MapViews::aliases();
