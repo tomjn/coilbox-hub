@@ -4,6 +4,10 @@ namespace App\Domain\Maps;
 
 use App\Data\Client;
 use App\Data\DataException;
+use App\Data\Values;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Map packs, named bundles of maps a moderator puts together for coilbox's Map
@@ -11,9 +15,6 @@ use App\Data\DataException;
  */
 final class Packs
 {
-    /** The row cap PostgREST had on Supabase. Paging copes with a lower cap. */
-    private const ENTRY_PAGE_SIZE = 1000;
-
     /**
      * Every pack with its maps, featured first. Each entry says whether the map
      * has been taken off the hub (`listed` false), rather than dropping it, so the
@@ -33,35 +34,25 @@ final class Packs
             return ['packs' => [], 'error' => $e->getMessage()];
         }
 
-        $entryRows = [];
-        $total = null;
         try {
-            while ($total === null || count($entryRows) < $total) {
-                $query = $client->from('map_pack_entry')->select('pack_id, map_name, slug, display_name, archive_filename, listed', 'exact');
-                if ($onlyId !== null) {
-                    $query->eq('pack_id', $onlyId);
-                }
-                $from = count($entryRows);
-                $page = $query->order('pack_id')->order('position')->range($from, $from + self::ENTRY_PAGE_SIZE - 1)->getWithCount();
-                $total ??= $page['count'] ?? count($page['rows']);
-                if ($page['rows'] === []) {
-                    break;
-                }
-                array_push($entryRows, ...$page['rows']);
-            }
-        } catch (DataException $e) {
+            // Each entry with the map of its name, when the hub holds one.
+            $entries = DB::table('map_pack_map as entry')->leftJoin('map', 'map.map_name', '=', 'entry.map_name')
+                ->when($onlyId !== null, fn (Builder $query) => $query->where('entry.pack_id', $onlyId))
+                ->orderBy('entry.pack_id')->orderBy('entry.position')
+                ->get(['entry.pack_id', 'entry.map_name', 'map.slug', 'map.display_name', 'map.archive_filename', 'map.listed']);
+        } catch (QueryException $e) {
             return ['packs' => [], 'error' => $e->getMessage()];
         }
 
         $byPack = [];
-        foreach ($entryRows as $row) {
-            $byPack[$row['pack_id']][] = [
-                'mapName' => $row['map_name'],
-                'slug' => $row['slug'],
-                'displayName' => $row['display_name'],
-                'archiveFilename' => $row['archive_filename'],
+        foreach ($entries as $row) {
+            $byPack[(string) $row->pack_id][] = [
+                'mapName' => (string) $row->map_name,
+                'slug' => Values::read('text', $row->slug),
+                'displayName' => Values::read('text', $row->display_name),
+                'archiveFilename' => Values::read('text', $row->archive_filename),
                 // A name the hub does not hold has no row to unlist, so it is not taken down.
-                'takenDown' => $row['listed'] === false,
+                'takenDown' => $row->listed !== null && ! $row->listed,
             ];
         }
 
