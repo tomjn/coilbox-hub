@@ -48,7 +48,7 @@ final class Policies
     /** Tables anon and authenticated may read at all. */
     private const READABLE = [
         'game', 'game_version', 'game_faction', 'game_unit', 'game_unit_revision', 'game_download_source',
-        'game_browse', 'asset',
+        'asset',
         'map', 'map_point', 'map_author', 'author_name', 'author_alias', 'map_pack', 'map_pack_map', 'map_download_source',
         'map_mirror_host',
         'item', 'item_facet', 'report', 'profile',
@@ -182,7 +182,7 @@ final class Policies
             return;
         }
         match ($table) {
-            'game', 'game_browse' => self::visibleGame($caller, $query, $alias.'.id'),
+            'game' => self::visibleGame($caller, $query, $alias.'.id'),
             'game_faction', 'game_unit' => self::visibleGame($caller, $query, $alias.'.game_id'),
             'game_version' => self::visibleVersion($caller, $query, $alias.'.game_id', $alias.'.version'),
             'game_unit_revision' => self::visibleRevision($caller, $query, $alias),
