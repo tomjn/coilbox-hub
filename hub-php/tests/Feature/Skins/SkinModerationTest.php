@@ -126,19 +126,39 @@ class SkinModerationTest extends ModerationTestCase
         $this->flushSession()->get(self::PAGE)->assertOk();
         $this->get($picture)->assertOk();
         $this->getJson('/api/v1/skins/'.self::SKIN)->assertOk();
-        $this->assertSame('upheld', DB::table('report')->value('outcome'));
+        // As for a gallery item, the report the removal upheld is open again and its points are taken back.
+        $report = DB::table('report')->first();
+        $this->assertSame([null, null, null], [$report->outcome, $report->handled_by, $report->handled_at]);
+        $this->assertSame(0, DB::table('community_point')->where('user_id', self::REPORTER)->count());
+        $this->signedInAs(self::MODERATOR)->get('/moderation')->assertSee('Core Prime');
+    }
+
+    public function test_restoring_leaves_reports_decided_before_the_removal_alone(): void
+    {
+        DB::table('report')->insert([
+            'id' => 'dddddddd-0000-4000-8000-0000000000a1', 'skin_id' => self::SKIN, 'kind' => 'skin', 'reason' => 'Earlier',
+            'reporter_id' => self::STRANGER, 'created_at' => '2026-12-02 10:00:00.000000',
+            'handled_at' => '2026-12-02 11:00:00.000000', 'handled_by' => self::MODERATOR, 'outcome' => 'dismissed',
+        ]);
+        $this->report('It asks for passwords.');
+        $this->act('remove');
+        $this->act('restore');
+
+        $this->assertSame(['dismissed', null], DB::table('report')->orderBy('created_at')->pluck('outcome')->all());
     }
 
     public function test_the_trail_shows_the_removal_the_restore_and_the_report(): void
     {
         $this->report('It asks for passwords.');
         $this->act('remove');
+        $this->signedInAs(self::MODERATOR)->get('/moderation/trail')->assertOk()->assertSee('Report on a skin');
         $this->act('restore');
 
         $this->assertSame(['removed', 'restored'], DB::table('skin_decision')->orderBy('id')->pluck('action')->all());
+        // The restore reopened the report, so its decision leaves the trail.
         $this->signedInAs(self::MODERATOR)->get('/moderation/trail')->assertOk()
             ->assertSeeInOrder(['Restored', 'Skin listing', 'Removed', 'Skin listing'])
-            ->assertSee('Report on a skin')->assertSee('by Moddy');
+            ->assertDontSee('Report on a skin')->assertSee('by Moddy');
     }
 
     public function test_the_api_refuses_a_removed_repo_in_any_case(): void

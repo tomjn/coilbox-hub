@@ -65,12 +65,14 @@ final class SkinModeration
      */
     public static function remove(Client $moderator, string $moderatorId, string $skinId): ?int
     {
-        $closed = DB::transaction(function () use ($moderator, $moderatorId, $skinId) {
-            if (! self::move($moderatorId, $skinId, 'listed', 'removed', 'removed')) {
+        // The removal and the reports it upholds share one instant, which is how a restore finds them.
+        $at = CarbonImmutable::now('UTC')->startOfMillisecond();
+        $closed = DB::transaction(function () use ($moderator, $moderatorId, $skinId, $at) {
+            if (! self::move($moderatorId, $skinId, 'listed', 'removed', 'removed', $at)) {
                 return null;
             }
             $handled = $moderator->from('report')
-                ->update(['handled_at' => Meters::iso(new \DateTimeImmutable), 'handled_by' => $moderatorId, 'outcome' => 'upheld'])
+                ->update(['handled_at' => Meters::iso($at), 'handled_by' => $moderatorId, 'outcome' => 'upheld'])
                 ->eq('skin_id', $skinId)->is('handled_at', null)->select('id,reporter_id')->get();
             foreach ($handled as $row) {
                 // A moderator does not earn points for upholding their own report.
@@ -89,13 +91,30 @@ final class SkinModeration
     }
 
     /**
-     * Lists a removed skin again. Its reports stay decided. The caller has
-     * checked they are a moderator. False when there is no removed skin with
-     * this id.
+     * Lists a removed skin again and reopens the reports its removal upheld,
+     * taking back the reporters' points, as restoring a gallery item does.
+     * Reports decided at any other time stay decided. The caller has checked
+     * they are a moderator. False when there is no removed skin with this id.
      */
     public static function restore(string $moderatorId, string $skinId): bool
     {
-        $restored = DB::transaction(fn () => self::move($moderatorId, $skinId, 'removed', 'listed', 'restored'));
+        $restored = DB::transaction(function () use ($moderatorId, $skinId) {
+            $removedAt = DB::table('skin_decision')->where('skin_id', $skinId)->where('action', 'removed')
+                ->orderByDesc('at')->orderByDesc('id')->value('at');
+            if (! self::move($moderatorId, $skinId, 'removed', 'listed', 'restored', CarbonImmutable::now('UTC'))) {
+                return false;
+            }
+            if ($removedAt !== null) {
+                $ids = DB::table('report')->where('skin_id', $skinId)->where('outcome', 'upheld')
+                    ->where('handled_at', $removedAt)->pluck('id')->all();
+                DB::table('report')->whereIn('id', $ids)->update(['handled_at' => null, 'handled_by' => null, 'outcome' => null]);
+                foreach ($ids as $id) {
+                    CommunityPoints::revoke(CommunityPoints::REPORT, (string) $id);
+                }
+            }
+
+            return true;
+        });
         if ($restored) {
             self::changed($skinId);
         }
@@ -139,9 +158,9 @@ final class SkinModeration
     }
 
     /** Changes the state and records who did, only from the state expected, so two moderators cannot both act. */
-    private static function move(string $moderatorId, string $skinId, string $from, string $to, string $action): bool
+    private static function move(string $moderatorId, string $skinId, string $from, string $to, string $action, CarbonImmutable $at): bool
     {
-        $now = CarbonImmutable::now('UTC')->format('Y-m-d H:i:s.u');
+        $now = $at->format('Y-m-d H:i:s.u');
         if (DB::table('skin')->where('id', $skinId)->where('state', $from)->update(['state' => $to, 'updated_at' => $now]) === 0) {
             return false;
         }

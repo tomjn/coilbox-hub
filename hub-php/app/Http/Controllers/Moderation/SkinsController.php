@@ -59,7 +59,7 @@ class SkinsController extends ModerationController
         }
 
         return $restored
-            ? self::landing($request, $skinId, true, 'Restored the listing. It is in the gallery again.')
+            ? self::landing($request, $skinId, true, 'Restored the listing. It is in the gallery again. Its reports are open again.')
             : self::landing($request, $skinId, false, 'Nothing changed. That skin is not removed, or another moderator got there first.');
     }
 
