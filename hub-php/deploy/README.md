@@ -306,6 +306,14 @@ Run these in `/srv/www/hub.coilbox.org/current`, with the map's page address nam
 1. `sudo -u www-data php artisan tinker --execute="echo DB::table('map')->where('slug', 'the-slug')->update(['listed' => false]);"` takes the map down. It prints `1` when it found the map. Use `true` to put it back.
 2. `sudo -u www-data php artisan tinker --execute="App\Support\HubCache::invalidate([App\Support\HubCache::MAPS]);"` clears the pages and listings that held the map. Without it the map stays visible until its cached pages expire.
 
+## Start position counts on maps (#987)
+
+`/maps` filters and sorts by `map.start_positions`, the number of start points a map has. The migration that added the column counted them for every map. A map the old release stores while the deploy runs keeps 0 until it is counted. Once the release with the column is live, run these in `/srv/www/hub.coilbox.org/current`:
+
+1. `sudo -u www-data php artisan maps:start-positions --dry-run` lists each map whose count would change and writes nothing.
+2. `sudo -u www-data php artisan maps:start-positions` sets them.
+3. `sudo -u www-data php artisan tinker --execute="App\Support\HubCache::invalidate([App\Support\HubCache::MAPS]);"` clears the cached listings, if step 2 changed any map.
+
 ## Staged pictures return 404
 
 Staged pictures live in `shared/storage/app/staged-pictures`. PHP-FPM runs as `www-data`, so that folder must be group `www-data` and mode `2775`. Check it with `ls -ld /srv/www/hub.coilbox.org/shared/storage/app/staged-pictures`.

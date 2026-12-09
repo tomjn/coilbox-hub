@@ -7,6 +7,7 @@ use App\Domain\Assets\Asset;
 use App\Domain\Assets\AssetResolver;
 use App\Domain\Assets\Have as AssetHave;
 use App\Domain\Gallery\GalleryQuery;
+use App\Domain\Maps\Browse;
 use App\Domain\Maps\Labels;
 use App\Domain\Maps\Listing;
 use App\Domain\Maps\MapPage;
@@ -153,10 +154,7 @@ class PageLogicTest extends TestCase
     /** @return list<string> the names of the maps the filters keep, in the order the sort gives */
     private function browse(array $params): array
     {
-        $filters = Listing::parseFilters($params);
-        $query = Listing::applyFilters(Data::anon()->from('map_browse')->select('map_name', 'exact'), $filters, null);
-
-        return array_column(Listing::applyOrder($query, $filters['sort'])->get(), 'map_name');
+        return array_column(Browse::page(Listing::parseFilters($params), null, [], Listing::PAGE_SIZE)['maps'], 'map_name');
     }
 
     public function test_filters_and_orders_narrow_and_order_the_listing(): void
@@ -303,7 +301,8 @@ class PageLogicTest extends TestCase
     public function test_listing_cache_keys_change_with_the_columns_read(): void
     {
         // Pages cached before a deploy added mirror_urls kept serving cards without it.
-        $this->assertSame('maps:'.substr(md5(Listing::SUMMARY_COLUMNS), 0, 8).':page:x', Listing::cacheKey('page:x'));
-        $this->assertStringNotContainsString(substr(md5(str_replace(',mirror_urls', '', Listing::SUMMARY_COLUMNS)), 0, 8), Listing::cacheKey('page:x'));
+        $columns = implode(',', Browse::CARD_COLUMNS);
+        $this->assertSame('maps:'.substr(md5($columns.',mirror_urls'), 0, 8).':page:x', Listing::cacheKey('page:x'));
+        $this->assertStringNotContainsString(substr(md5($columns), 0, 8), Listing::cacheKey('page:x'));
     }
 }

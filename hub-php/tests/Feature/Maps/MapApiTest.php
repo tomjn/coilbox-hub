@@ -83,6 +83,17 @@ class MapApiTest extends TestCase
         $this->assertSame('src-comet', DB::table('map_source_conflict')->where('map_id', self::ID)->value('reported_source_hash'));
     }
 
+    public function test_storing_facts_keeps_the_start_position_count_on_the_map(): void
+    {
+        $point = ['x' => 1, 'z' => 2];
+        $this->postJson_('/api/v1/maps', self::batch(['points' => ['start' => [$point, $point, $point], 'metal' => [$point]]] + self::MAP))->assertOk();
+        $this->assertSame(3, (int) DB::table('map')->where('map_name', self::MAP['map_name'])->value('start_positions'));
+
+        // A newer reading of the archive replaces the points, and the count with them.
+        $this->postJson_('/api/v1/maps', self::batch(['catalog_version' => 4, 'points' => ['start' => [$point]]] + self::MAP))->assertOk();
+        $this->assertSame(1, (int) DB::table('map')->where('map_name', self::MAP['map_name'])->value('start_positions'));
+    }
+
     public function test_a_batch_of_only_malformed_entries_never_reaches_the_database(): void
     {
         $token = $this->hubToken('user-1');

@@ -6,6 +6,7 @@ use App\Data\Data;
 use App\Data\DataException;
 use App\Domain\Moderation\Queue;
 use App\Domain\Seo\Crawlers;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -119,22 +120,16 @@ final class Downloads
     }
 
     /**
-     * Downloads per target over the last `$days` days, for the popular sorts.
-     * Targets with none are left out.
-     *
-     * @return array<string, int> target id to count
-     *
-     * @throws QueryException when MariaDB cannot be read
+     * Downloads per target over the last `$days` days, for the popular sorts,
+     * as a query of `target_id` and `downloads` to join on. Targets with none
+     * are left out.
      */
-    public static function ranking(string $kind, int $days): array
+    public static function ranking(string $kind, int $days): Builder
     {
         return DB::table('download_day')
             ->where('kind', $kind)->where('day', '>', self::since($days))
             ->groupBy('target_id')
-            ->selectRaw('target_id, sum(count) as downloads')
-            ->pluck('downloads', 'target_id')
-            ->map(fn ($count) => (int) $count)
-            ->all();
+            ->selectRaw('target_id, sum(count) as downloads');
     }
 
     /** The day before the first day a window of `$days` days counts. */

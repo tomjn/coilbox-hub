@@ -2,6 +2,7 @@
 
 namespace App\Data;
 
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -120,6 +121,17 @@ final class MirrorSources
         ksort($out, SORT_STRING);
 
         return $out;
+    }
+
+    /**
+     * {@see listedMaps}'s upload dates as a query to join on: `internal_name`
+     * and `uploaded_at`, when the newest listed archive of each map name was
+     * listed.
+     */
+    public static function mapUploads(): Builder
+    {
+        return DB::table('archive')->where('kind', 'map')->where('state', 'listed')
+            ->groupBy('internal_name')->selectRaw('internal_name, max(listed_at) as uploaded_at');
     }
 
     /**

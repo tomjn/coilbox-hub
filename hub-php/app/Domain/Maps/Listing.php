@@ -5,9 +5,7 @@ namespace App\Domain\Maps;
 use App\Data\Client;
 use App\Data\Data;
 use App\Data\DataException;
-use App\Data\Query;
 use App\Domain\Assets\AssetResolver;
-use App\Domain\Downloads\Downloads;
 use App\Domain\Gallery\GalleryQuery;
 use App\Domain\Replays\MapTotals;
 use App\Support\HubCache;
@@ -17,10 +15,9 @@ use Illuminate\Database\QueryException;
  * How a reader narrows the catalog down, `lib/maps/query.ts` and the listing
  * half of `lib/maps/cached.ts`.
  *
- * Filters come out of the query string, turn into one query on
- * `public.map_browse`, and turn back into a link that keeps them. Every filter
- * is a column on that view, so nothing here computes. An unknown parameter is
- * dropped rather than refused, so a stale bookmark still works.
+ * Filters come out of the query string, turn into one query on `map` through
+ * {@see Browse}, and turn back into a link that keeps them. An unknown
+ * parameter is dropped rather than refused, so a stale bookmark still works.
  *
  * Filters are an array with `q`, `tag` (a list), `author`, `size`, `players`,
  * `play` (a list of play types), `played` (the team size most played in shared
@@ -34,6 +31,7 @@ final class Listing
     /** Cards in each row above the first page, the Featured and Newest uploads sections. */
     public const SECTION_SIZE = 12;
 
+    /** The `map_browse` columns of a map's card, for the readers of that view. */
     public const SUMMARY_COLUMNS = 'id,map_name,slug,display_name,map_version,width_elmos,height_elmos,tags,start_positions,author_keys,author_names,featured_at,mirror_urls';
 
     /** The three size bands, which are derived tags rather than a column. */
@@ -54,23 +52,11 @@ final class Listing
      */
     private const DEFAULT_SORT = 'popular-6-months';
 
-    /** Which column each order reads, and which way. */
-    private const SORT_COLUMNS = [
-        'name' => ['map_name', true],
-        'size' => ['longer_edge_elmos', false],
-        'players' => ['start_positions', false],
-        'added' => ['created_at', false],
-        'uploaded' => ['uploaded_at', false],
-    ];
-
-    /** The popular sorts and the days each counts. The counts live in MariaDB, so these are sorted here. */
+    /** The popular sorts and the days each counts. */
     private const POPULAR_DAYS = ['popular-month' => 30, 'popular-6-months' => 182];
 
     /** The sorts by matches in shared replays and the days each counts, as the popular sorts do. */
     private const PLAYED_DAYS = ['played-month' => 30, 'played-6-months' => 182];
-
-    /** The most rows one request returns, the row cap PostgREST had on Supabase. */
-    private const MAX_ROWS = 1000;
 
     public static function isSize(?string $value): bool
     {
@@ -139,57 +125,6 @@ final class Listing
         }
 
         return is_string($alias['to_key'] ?? null) ? $alias['to_key'] : $key;
-    }
-
-    /** @param array<string, mixed> $filters */
-    public static function applyFilters(Query $query, array $filters, ?string $authorKey): Query
-    {
-        // A size band is a derived tag, so `size=small` and `tag=small` are one question.
-        if ($filters['tag']) {
-            $query->contains('tags', $filters['tag']);
-        }
-        if ($filters['size']) {
-            $query->contains('tags', [$filters['size']]);
-        }
-        if ($authorKey !== null) {
-            $query->contains('author_keys', [$authorKey]);
-        }
-        // A minimum: somebody after an eight player map will take a twelve.
-        if ($filters['players'] !== null) {
-            $query->gte('start_positions', $filters['players']);
-        }
-        if ($filters['featured']) {
-            $query->not('featured_at', 'is', 'null');
-        }
-        // A map that plays either type matches, so ticking both widens the list.
-        if ($filters['play']) {
-            $query->overlaps('play_types', $filters['play']);
-        }
-        // Newest upload first only makes sense for maps that have an upload date.
-        if ($filters['sort'] === 'uploaded') {
-            $query->not('uploaded_at', 'is', 'null');
-        }
-        // websearch_to_tsquery takes what a person types and never throws on punctuation.
-        if ($filters['q']) {
-            $query->textSearch('search', $filters['q'], null, 'websearch');
-        }
-
-        return $query;
-    }
-
-    /**
-     * The reader's order, then the name. The name makes every order total, so
-     * paging never shows one map twice or skips one.
-     */
-    public static function applyOrder(Query $query, string $sort): Query
-    {
-        [$column, $ascending] = self::SORT_COLUMNS[$sort];
-        $query->order($column, $ascending);
-        if ($column !== 'map_name') {
-            $query->order('map_name', true);
-        }
-
-        return $query;
     }
 
     /**
@@ -289,7 +224,7 @@ final class Listing
      */
     public static function cacheKey(string $what): string
     {
-        return 'maps:'.substr(md5(self::SUMMARY_COLUMNS), 0, 8).':'.$what;
+        return 'maps:'.substr(md5(implode(',', Browse::CARD_COLUMNS).',mirror_urls'), 0, 8).':'.$what;
     }
 
     /**
@@ -323,33 +258,17 @@ final class Listing
         try {
             // A failed read throws out of the loader, so an error answer is never cached.
             // Downloads and replays never clear the MAPS tag, so a listing that counts them expires on the count timer.
-            $counted = isset(self::POPULAR_DAYS[$filters['sort']]) || isset(self::PLAYED_DAYS[$filters['sort']]) || $filters['played'] !== null;
-            $lifetime = $counted ? HubCache::DOWNLOAD_COUNTS : HubCache::WEEKS;
+            $windows = array_filter([
+                'popular' => self::POPULAR_DAYS[$filters['sort']] ?? null,
+                'played' => self::PLAYED_DAYS[$filters['sort']] ?? null,
+            ], fn (?int $days) => $days !== null);
+            $lifetime = $windows !== [] || $filters['played'] !== null ? HubCache::DOWNLOAD_COUNTS : HubCache::WEEKS;
 
-            return HubCache::remember(self::cacheKey('page:'.json_encode($filters)), [HubCache::MAPS, HubCache::ASSETS], $lifetime, function () use ($filters, $counted) {
+            return HubCache::remember(self::cacheKey('page:'.json_encode($filters)), [HubCache::MAPS, HubCache::ASSETS], $lifetime, function () use ($filters, $windows) {
                 $client = Data::anon();
-                $authorKey = self::resolveAuthorKey($client, $filters['author']);
+                $page = self::queried(fn () => Browse::page($filters, self::resolveAuthorKey($client, $filters['author']), $windows, self::PAGE_SIZE));
 
-                if ($counted) {
-                    $page = self::countedPage($client, $filters, $authorKey);
-
-                    return ['maps' => $page['maps'], 'count' => $page['count'], 'error' => null, 'pictures' => self::pictures($client, $page['maps'])];
-                }
-
-                $listing = fn () => self::applyOrder(
-                    self::applyFilters($client->from('map_browse')->select(self::SUMMARY_COLUMNS, 'exact')->eq('listed', true), $filters, $authorKey),
-                    $filters['sort'],
-                );
-
-                $page = GalleryQuery::fetchPage(
-                    fn () => $listing()->range(($filters['page'] - 1) * self::PAGE_SIZE, $filters['page'] * self::PAGE_SIZE - 1)->getWithCount(),
-                    fn () => $listing()->range(0, 0)->getWithCount(),
-                );
-                if ($page['error'] !== null) {
-                    throw new DataException($page['error']);
-                }
-
-                return ['maps' => $page['data'], 'count' => $page['count'], 'error' => null, 'pictures' => self::pictures($client, $page['data'])];
+                return ['maps' => $page['maps'], 'count' => $page['count'], 'error' => null, 'pictures' => self::pictures($client, $page['maps'])];
             });
         } catch (DataException $e) {
             return ['maps' => [], 'count' => 0, 'error' => $e->getMessage(), 'pictures' => []];
@@ -357,79 +276,23 @@ final class Listing
     }
 
     /**
-     * One page of a listing that depends on download or replay counts. The
-     * catalog cannot join the MariaDB counts, so this reads the id and name of
-     * every map the filters keep, in the reader's order or else name order,
-     * filters and sorts them here, then reads the page's cards by id. Ties keep
-     * the name order, so paging never shows one map twice or skips one.
+     * A read from MariaDB, failing the way a catalog read does.
      *
-     * @param  array<string, mixed>  $filters
-     * @return array{maps: list<array<string, mixed>>, count: int}
+     * @template T
      *
-     * @throws DataException when either database cannot be read
-     */
-    private static function countedPage(Client $client, array $filters, ?string $authorKey): array
-    {
-        $sort = $filters['sort'];
-        $found = [];
-        do {
-            $query = self::applyFilters($client->from('map_browse')->select('id,map_name', 'exact')->eq('listed', true), $filters, $authorKey);
-            $chunk = (isset(self::SORT_COLUMNS[$sort]) ? self::applyOrder($query, $sort) : $query->order('map_name', true))
-                ->range(count($found), count($found) + self::MAX_ROWS - 1)
-                ->getWithCount();
-            array_push($found, ...$chunk['rows']);
-        } while ($chunk['rows'] !== [] && count($found) < ($chunk['count'] ?? 0));
-
-        // usort is stable, so maps with equal counts stay in name order.
-        if (isset(self::POPULAR_DAYS[$sort])) {
-            $downloads = self::counts('download', fn () => Downloads::ranking('map', self::POPULAR_DAYS[$sort]));
-        }
-        if (isset(self::PLAYED_DAYS[$sort]) || $filters['played'] !== null) {
-            // The window only matters to the played sorts. The team size counts every match.
-            $played = self::counts('replay', fn () => MapTotals::played(self::PLAYED_DAYS[$sort] ?? 0));
-        }
-        if ($filters['played'] !== null) {
-            $found = array_values(array_filter($found, fn (array $map) => ($played[$map['map_name']]['band'] ?? null) === $filters['played']));
-        }
-        if (isset(self::POPULAR_DAYS[$sort])) {
-            usort($found, fn (array $a, array $b) => ($downloads[$b['id']] ?? 0) <=> ($downloads[$a['id']] ?? 0));
-        } elseif (isset(self::PLAYED_DAYS[$sort])) {
-            usort($found, fn (array $a, array $b) => ($played[$b['map_name']]['recent'] ?? 0) <=> ($played[$a['map_name']]['recent'] ?? 0));
-        }
-
-        $pageIds = array_column(array_slice($found, ($filters['page'] - 1) * self::PAGE_SIZE, self::PAGE_SIZE), 'id');
-        $byId = [];
-        if ($pageIds !== []) {
-            foreach ($client->from('map_browse')->select(self::SUMMARY_COLUMNS)->in('id', $pageIds)->get() as $map) {
-                $byId[$map['id']] = $map;
-            }
-        }
-        $maps = [];
-        foreach ($pageIds as $id) {
-            if (isset($byId[$id])) {
-                $maps[] = $byId[$id];
-            }
-        }
-
-        return ['maps' => $maps, 'count' => count($found)];
-    }
-
-    /**
-     * Counts read from MariaDB, failing the way a catalog read does.
-     *
-     * @param  callable(): array<string, mixed>  $read
-     * @return array<string, mixed>
+     * @param  callable(): T  $read
+     * @return T
      *
      * @throws DataException
      */
-    private static function counts(string $what, callable $read): array
+    private static function queried(callable $read): mixed
     {
         try {
             return $read();
         } catch (QueryException $e) {
             report($e);
 
-            throw new DataException('The '.$what.' counts could not be read.');
+            throw new DataException('The map catalog could not be read.');
         }
     }
 
@@ -447,12 +310,9 @@ final class Listing
         try {
             // A failed read throws out of the loader, so the empty answer below is never cached.
             return HubCache::remember(self::cacheKey('section:'.$which), [HubCache::MAPS, HubCache::ASSETS], HubCache::WEEKS, function () use ($which) {
-                $client = Data::anon();
-                $column = $which === 'featured' ? 'featured_at' : 'uploaded_at';
-                $maps = $client->from('map_browse')->select(self::SUMMARY_COLUMNS)->eq('listed', true)->not($column, 'is', 'null')
-                    ->order($column, false)->order('map_name', true)->limit(self::SECTION_SIZE)->get();
+                $maps = self::queried(fn () => Browse::newest($which, self::SECTION_SIZE));
 
-                return ['maps' => $maps, 'pictures' => self::pictures($client, $maps)];
+                return ['maps' => $maps, 'pictures' => self::pictures(Data::anon(), $maps)];
             });
         } catch (DataException) {
             return ['maps' => [], 'pictures' => []];
