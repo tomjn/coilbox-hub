@@ -8,9 +8,12 @@ use App\Domain\Gallery\Cards;
 use App\Domain\Gallery\GalleryQuery;
 use App\Domain\Games\GameArt;
 use App\Domain\Maps\Authors;
-use App\Domain\Maps\Have;
+use App\Domain\Maps\Browse;
 use App\Domain\Maps\Listing;
 use App\Support\HubCache;
+use App\Support\TextOrder;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
 
 /**
  * What an account has given the hub, for `/profile/<id>`, from the Next app's
@@ -96,34 +99,24 @@ final class Contributions
      */
     private static function ownedMaps(Client $anon, Client $admin, string $userId): array
     {
-        $columns = Listing::SUMMARY_COLUMNS.',created_at';
         $keys = self::ownedAuthorKeys($anon, $admin, $userId);
-
-        $byAuthor = ['rows' => [], 'count' => 0];
-        if ($keys !== []) {
-            $byAuthor = $anon->from('map_browse')->select($columns, 'exact')->eq('listed', true)->overlaps('author_keys', $keys)
-                ->order('created_at', ascending: false)->limit(GalleryQuery::PAGE_SIZE)->getWithCount();
-        }
-
-        $ids = array_map(fn ($row) => (string) $row['id'], $anon->from('map')->select('id')->eq('owner_user_id', $userId)->get());
-        $single = [];
-        foreach (array_chunk($ids, Have::NAMES_PER_QUERY) as $chunk) {
-            foreach ($anon->from('map_browse')->select($columns)->eq('listed', true)->in('id', $chunk)->get() as $map) {
-                if (array_intersect($map['author_keys'] ?? [], $keys) === []) {
-                    $single[] = $map;
-                }
+        $query = DB::table('map as m')->where('m.listed', true)->where(function (Builder $owned) use ($userId, $keys) {
+            $owned->where('m.owner_user_id', $userId);
+            foreach ($keys as $key) {
+                $owned->orWhere(fn (Builder $credited) => Browse::creditedTo($credited, $key));
             }
-        }
+        });
+        $rows = TextOrder::orderBy($query->orderByDesc('m.created_at'), 'm.map_name')
+            ->select(array_map(fn (string $column) => 'm.'.$column, Browse::CARD_COLUMNS))
+            ->selectRaw('count(*) over () as listing_total')
+            ->limit(GalleryQuery::PAGE_SIZE)->get()->all();
 
-        $recent = [...$byAuthor['rows'], ...$single];
-        usort($recent, fn (array $a, array $b) => strtotime((string) $b['created_at']) <=> strtotime((string) $a['created_at']));
-
-        return ['count' => ($byAuthor['count'] ?? 0) + count($single), 'recent' => array_slice($recent, 0, GalleryQuery::PAGE_SIZE)];
+        return ['count' => $rows === [] ? 0 : (int) $rows[0]->listing_total, 'recent' => Browse::cards($rows)];
     }
 
     /**
-     * The author keys this account owns, after any merge, so they match
-     * `map_browse.author_keys`. Read with the secret key, since a browser
+     * The author keys this account owns, after any merge, so they match the
+     * keys maps credit. Read with the secret key, since a browser
      * cannot read `author_owner`.
      *
      * @return list<string>

@@ -96,6 +96,15 @@ class MapIndexApiTest extends TestCase
         $this->assertSame([], $this->names('?tag=water+map&tag=large'));
     }
 
+    public function test_an_author_that_folds_to_nothing_filters_nothing(): void
+    {
+        $this->catalogue();
+
+        // A clan tag alone, as production answered before #988.
+        $this->assertSame(['Comet 1.0', 'Dune 1.0', 'Eden 1.0'], $this->names('?author=%5BBAR%5D'));
+        $this->assertSame(['Comet 1.0', 'Dune 1.0'], $this->names('?author=IceXuick&author=%5BBAR%5D'));
+    }
+
     public function test_it_sorts_by_name_newest_or_featured(): void
     {
         $this->catalogue();
@@ -160,7 +169,7 @@ class MapIndexApiTest extends TestCase
         $this->get('/api/v1/maps')->assertOk();
 
         $reads = fn (string $table) => count(array_filter(DB::getQueryLog(), fn (array $q) => preg_match('/from [`"]'.$table.'[`"]/', $q['query']) === 1));
-        // The view reads credits once for the credit order and once for author names, whatever the number of maps.
+        // Credits are read once for the credit order and once for author names, whatever the number of maps.
         $this->assertSame(2, $reads('map_author'));
         // One lookup for approved pictures and one for pending ones, whatever the number of maps.
         $this->assertSame(2, $reads('asset'));
@@ -179,7 +188,7 @@ class MapIndexApiTest extends TestCase
             return count(array_filter(DB::getQueryLog(), fn (array $q) => preg_match('/from [`"]author_alias[`"]/', $q['query']) === 1));
         };
 
-        // The view reads aliases itself, so compare with one author rather than counting from zero.
+        // Compared with one author rather than counted from zero, so other alias reads do not matter.
         $this->assertSame($reads('?author=IceXuick'), $reads('?author=IceXuick&author=Beherith&author=Other'));
     }
 

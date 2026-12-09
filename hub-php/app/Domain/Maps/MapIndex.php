@@ -2,23 +2,25 @@
 
 namespace App\Domain\Maps;
 
-use App\Data\Client;
 use App\Data\Data;
 use App\Data\DataException;
+use App\Data\Values;
 use App\Domain\Assets\AssetPicturesApi;
 use App\Domain\Assets\AssetResolver;
 use App\Domain\Gallery\GalleryQuery;
 use App\Domain\Gallery\SearchParams;
+use App\Support\TextOrder;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 
 /**
  * `GET /api/v1/maps`, the public catalogue listing (#537), in the envelope
  * `/api/v1/items` uses.
  *
- * A page is three reads: the page's rows from `map_browse`, their archive
- * filenames and water coverage from `map` in one `in` query, and their minimaps
- * in one asset lookup. The page size is the items page size, because the local
- * `map_browse` works out every map on each read, so a larger page would not be
- * cheaper per map.
+ * A page is one query on `map` for the page's rows and the count, then the
+ * page's author names and their minimaps in one asset lookup (#988). The page
+ * size is the items page size.
  */
 final class MapIndex
 {
@@ -34,7 +36,8 @@ final class MapIndex
 
     private const SINGLE_VALUE_KEYS = ['q', 'sort', 'page'];
 
-    private const COLUMNS = 'id,map_name,slug,display_name,map_version,width_elmos,height_elmos,tags,start_positions,author_names,featured_at';
+    /** The `map` columns a row reads, beside those {@see MapTags} reads. */
+    private const COLUMNS = ['id', 'map_name', 'slug', 'display_name', 'map_version', 'width_elmos', 'height_elmos', 'start_positions', 'featured_at', 'water_coverage', 'archive_filename'];
 
     /**
      * @return array{ok: true, filters: array{q: string|null, tag: list<string>, author: list<string>, sort: string, page: int}}|array{ok: false, error: string}
@@ -80,50 +83,53 @@ final class MapIndex
     public static function page(array $filters): ?array
     {
         try {
-            $anon = Data::anon();
-            $keys = self::authorKeys($anon, $filters['author']);
-            $filtered = function (string $columns) use ($anon, $filters, $keys) {
-                $query = $anon->from('map_browse')->select($columns, 'exact')->eq('listed', true);
-                if ($filters['tag']) {
-                    $query->contains('tags', $filters['tag']);
-                }
-                if ($keys) {
-                    $query->contains('author_keys', $keys);
-                }
-                if ($filters['q']) {
-                    $query->textSearch('search', $filters['q'], null, 'websearch');
-                }
-
-                return $query;
+            $keys = self::authorKeys($filters['author']);
+            $offset = ($filters['page'] - 1) * self::PAGE_SIZE;
+            $query = self::filtered($filters, $keys);
+            match ($filters['sort']) {
+                'newest' => $query->orderByDesc('m.created_at'),
+                'featured' => $query->orderByDesc('m.featured_at'),
+                default => null,
             };
-            $start = ($filters['page'] - 1) * self::PAGE_SIZE;
-
-            $read = GalleryQuery::fetchPage(
-                function () use ($filtered, $filters, $start) {
-                    $query = $filtered(self::COLUMNS);
-                    match ($filters['sort']) {
-                        'newest' => $query->order('created_at', false),
-                        'featured' => $query->order('featured_at', false, false),
-                        default => null,
-                    };
-
-                    return $query->order('map_name', true)->range($start, $start + self::PAGE_SIZE - 1)->getWithCount();
-                },
-                fn () => $filtered('id')->range(0, 0)->getWithCount(),
-            );
-            if ($read['error'] !== null) {
-                return null;
-            }
+            $columns = array_unique([...self::COLUMNS, ...MapTags::COLUMNS]);
+            $rows = TextOrder::orderBy($query, 'm.map_name')->select(array_map(fn (string $column) => 'm.'.$column, $columns))
+                ->selectRaw('count(*) over () as listing_total')
+                ->offset($offset)->limit(self::PAGE_SIZE)->get()->all();
+            // Past the last page the window has no row to give the count on.
+            $total = $rows !== [] ? (int) $rows[0]->listing_total : ($offset > 0 ? self::filtered($filters, $keys)->count() : 0);
 
             return [
                 'page' => $filters['page'],
                 'page_size' => self::PAGE_SIZE,
-                'total' => $read['count'],
-                'maps' => self::rows($anon, $read['data']),
+                'total' => $total,
+                'maps' => self::rows($rows),
             ];
-        } catch (DataException) {
+        } catch (QueryException|DataException) {
             return null;
         }
+    }
+
+    /**
+     * Listed maps with every tag and every author asked for, matching the search, unordered.
+     *
+     * @param  array{q: string|null, tag: list<string>, author: list<string>, sort: string, page: int}  $filters
+     * @param  list<string>  $keys
+     */
+    private static function filtered(array $filters, array $keys): Builder
+    {
+        $query = DB::table('map as m')->where('m.listed', true);
+        foreach ($filters['tag'] as $tag) {
+            [$sql, $bindings] = MapTags::has($tag);
+            $query->whereRaw($sql, $bindings);
+        }
+        foreach (array_unique($keys) as $key) {
+            Browse::creditedTo($query, $key);
+        }
+        if ($filters['q']) {
+            $query->whereIn('m.id', Browse::searched(clone $query, $filters['q']));
+        }
+
+        return $query;
     }
 
     /**
@@ -136,39 +142,39 @@ final class MapIndex
     }
 
     /**
-     * The page's rows in their wire shape, with the two columns the view lacks
-     * and the minimaps read once for the whole page.
+     * The page's rows in their wire shape, with the author names and the
+     * minimaps read once for the whole page.
      *
-     * @param  list<array<string, mixed>>  $rows
+     * @param  list<object>  $rows
      * @return list<array<string, mixed>>
+     *
+     * @throws DataException
      */
-    private static function rows(Client $anon, array $rows): array
+    private static function rows(array $rows): array
     {
         if ($rows === []) {
             return [];
         }
-        $extra = [];
-        foreach ($anon->from('map')->select('id,archive_filename,water_coverage')->in('id', array_column($rows, 'id'))->get() as $map) {
-            $extra[$map['id']] = $map;
-        }
-        $identities = array_map(fn (array $row) => AssetResolver::map($row['map_name']), $rows);
-        $held = AssetResolver::fetchHeldAssets($anon, $identities);
+        $people = AuthorNames::ofMaps(array_map(fn (object $row) => (string) $row->id, $rows));
+        $names = AuthorNames::displayNames(array_merge([], ...array_values($people)));
+        $identities = array_map(fn (object $row) => AssetResolver::map((string) $row->map_name), $rows);
+        $held = AssetResolver::fetchHeldAssets(Data::anon(), $identities);
 
         $maps = [];
         foreach ($rows as $index => $row) {
             $maps[] = [
-                'map_name' => $row['map_name'],
-                'slug' => $row['slug'],
-                'display_name' => $row['display_name'],
-                'width_elmos' => $row['width_elmos'],
-                'height_elmos' => $row['height_elmos'],
-                'start_positions' => $row['start_positions'],
-                'water_coverage' => $extra[$row['id']]['water_coverage'] ?? null,
-                'tags' => $row['tags'],
-                'author_names' => $row['author_names'],
-                'featured_at' => $row['featured_at'],
-                'map_version' => $row['map_version'],
-                'archive_filename' => $extra[$row['id']]['archive_filename'] ?? null,
+                'map_name' => (string) $row->map_name,
+                'slug' => (string) $row->slug,
+                'display_name' => Values::read('text', $row->display_name),
+                'width_elmos' => (int) $row->width_elmos,
+                'height_elmos' => (int) $row->height_elmos,
+                'start_positions' => (int) $row->start_positions,
+                'water_coverage' => Values::read('float', $row->water_coverage),
+                'tags' => MapTags::of($row),
+                'author_names' => array_map(fn (string $key) => $names[$key] ?? '', $people[(string) $row->id] ?? []),
+                'featured_at' => Values::read('ts', $row->featured_at),
+                'map_version' => Values::read('text', $row->map_version),
+                'archive_filename' => Values::read('text', $row->archive_filename),
                 'picture' => AssetPicturesApi::pictureFor($identities[$index], $held),
             ];
         }
@@ -184,21 +190,13 @@ final class MapIndex
      *
      * @param  list<string>  $authors
      * @return list<string>
-     *
-     * @throws DataException
      */
-    private static function authorKeys(Client $anon, array $authors): array
+    private static function authorKeys(array $authors): array
     {
-        $folded = array_map(Authors::key(...), $authors);
-        $aliases = [];
-        $lookups = array_values(array_unique(array_filter($folded, fn (string $key) => $key !== '')));
-        if ($lookups !== []) {
-            foreach ($anon->from('author_alias')->select('from_key,to_key')->in('from_key', $lookups)->get() as $alias) {
-                $aliases[(string) $alias['from_key']] = (string) $alias['to_key'];
-            }
-        }
+        // A name that folds to nothing, such as a clan tag alone, filters nothing, as it did on the old view.
+        $folded = array_values(array_filter(array_map(Authors::key(...), $authors), fn (string $key) => $key !== ''));
+        $aliases = AuthorNames::aliases($folded);
 
-        // A key that folds to nothing stays empty, which matches no map.
         return array_map(fn (string $key) => $aliases[$key] ?? $key, $folded);
     }
 

@@ -4,6 +4,8 @@ namespace App\Domain\Moderation;
 
 use App\Data\Client;
 use App\Data\DataException;
+use App\Domain\Maps\AuthorNames;
+use Illuminate\Database\QueryException;
 
 /**
  * Saying that several author keys are one person, `lib/maps/authorMerge.ts`
@@ -29,16 +31,11 @@ final class AuthorMerge
      *
      * @return list<array{key: string, name: string, maps: int}>
      */
-    public static function counts(Client $session, ?string $search = null, int $limit = self::PAGE_SIZE): array
+    public static function counts(?string $search = null, int $limit = self::PAGE_SIZE): array
     {
-        $query = $session->from('author_map_count')->select('key, name, maps');
-        $pattern = self::searchPattern($search);
-        if ($pattern !== null) {
-            $query->ilike('key', $pattern);
-        }
         try {
-            return $query->order('maps', ascending: false)->order('key')->limit($limit)->get();
-        } catch (DataException) {
+            return AuthorNames::mapCounts(self::searchPattern($search), null, $limit);
+        } catch (QueryException) {
             return [];
         }
     }
@@ -65,45 +62,34 @@ final class AuthorMerge
     }
 
     /**
-     * The authors behind the ticked keys, in ticked order. One read per key,
-     * because a key is free text and a quote in one would break an `in` filter.
-     * A key merged away since the list was drawn is left out.
+     * The authors behind the ticked keys, in ticked order. A key merged away
+     * since the list was drawn is left out.
      *
      * @param  list<string>  $keys
      * @return list<array{key: string, name: string, maps: int}>
      */
-    public static function authors(Client $session, array $keys): array
+    public static function authors(array $keys): array
     {
-        $found = [];
-        foreach ($keys as $key) {
-            try {
-                $row = $session->from('author_map_count')->select('key, name, maps')->eq('key', $key)->maybeSingle();
-            } catch (DataException) {
-                $row = null;
-            }
-            if ($row !== null) {
-                $found[] = $row;
-            }
+        try {
+            $found = array_column(AuthorNames::mapCounts(null, $keys, max(count($keys), 1)), null, 'key');
+        } catch (QueryException) {
+            return [];
         }
 
-        return $found;
+        return array_values(array_filter(array_map(fn (string $key) => $found[$key] ?? null, $keys)));
     }
 
     /**
      * @param  list<string>  $keys
      * @return list<array{key: string, raw: string, credits: int}>
      */
-    public static function spellings(Client $session, array $keys): array
+    public static function spellings(array $keys): array
     {
-        $found = [];
-        foreach ($keys as $key) {
-            try {
-                array_push($found, ...$session->from('author_spelling')->select('key, raw, credits')->eq('key', $key)->get());
-            } catch (DataException) {
-            }
+        try {
+            return AuthorNames::spellings($keys);
+        } catch (QueryException) {
+            return [];
         }
-
-        return $found;
     }
 
     /**

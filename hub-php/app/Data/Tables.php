@@ -21,11 +21,10 @@ final class Tables
         'staged_object_deletion',
     ];
 
-    /** The map tables and views (#599). */
+    /** The map tables (#599). */
     public const MAPS = [
         'map', 'map_point', 'map_author', 'author_name', 'author_alias', 'author_owner', 'map_pack', 'map_pack_map',
         'map_download_source', 'map_mirror_host', 'map_ownership_request', 'map_source_conflict',
-        'map_browse', 'map_listing', 'map_pack_entry', 'author_spelling', 'author_display_name', 'author_map_count',
     ];
 
     /** The hub mirror tables (#600). */
@@ -33,9 +32,6 @@ final class Tables
 
     /** Published items, reports, profiles and capabilities (#601), with the `item_facet` view. */
     public const ITEMS = ['item', 'report', 'profile', 'user_capability', 'item_facet'];
-
-    /** Views worked out by {@see MapViews}. Read only. */
-    public const MAP_VIEWS = ['map_browse', 'map_listing', 'map_pack_entry', 'author_spelling', 'author_display_name', 'author_map_count'];
 
     /** Primary keys that are not `id`. @var array<string, list<string>> */
     public const PRIMARY_KEYS = [
@@ -159,25 +155,6 @@ final class Tables
             'id' => 'int', 'map_id' => 'uuid', 'source_archive' => 'text', 'held_source_hash' => 'text',
             'reported_source_hash' => 'text', 'reported_by' => 'uuid', 'at' => 'ts',
         ],
-        // Views, worked out by MapViews. Read only. `search` stands for the
-        // tsvector and can only be searched.
-        'map_browse' => [
-            'id' => 'uuid', 'map_name' => 'text', 'slug' => 'text', 'display_name' => 'text', 'width_elmos' => 'int',
-            'height_elmos' => 'int', 'tags' => 'json', 'created_at' => 'ts', 'longer_edge_elmos' => 'int',
-            'start_positions' => 'int', 'author_keys' => 'json', 'author_names' => 'json', 'search' => 'text',
-            'featured_at' => 'ts', 'uploaded_at' => 'ts', 'play_types' => 'json', 'mirror_urls' => 'json', 'map_version' => 'text', 'listed' => 'bool',
-        ],
-        'map_listing' => [
-            'id' => 'uuid', 'map_name' => 'text', 'slug' => 'text', 'display_name' => 'text', 'width_elmos' => 'int',
-            'height_elmos' => 'int', 'tags' => 'json', 'listed' => 'bool',
-        ],
-        'map_pack_entry' => [
-            'pack_id' => 'uuid', 'map_name' => 'text', 'position' => 'int', 'slug' => 'text', 'display_name' => 'text',
-            'archive_filename' => 'text', 'listed' => 'bool',
-        ],
-        'author_spelling' => ['key' => 'text', 'raw' => 'text', 'credits' => 'int'],
-        'author_display_name' => ['key' => 'text', 'name' => 'text'],
-        'author_map_count' => ['key' => 'text', 'name' => 'text', 'maps' => 'int'],
         // Written only by MirrorFunctions, never through Rest.
         'mirror' => [
             'id' => 'text', 'name' => 'text', 'base_url' => 'text', 'public_key' => 'text', 'enabled' => 'bool', 'healthy' => 'bool',

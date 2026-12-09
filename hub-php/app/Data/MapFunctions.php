@@ -3,8 +3,11 @@
 namespace App\Data;
 
 use App\Domain\Firehose\Firehose;
+use App\Domain\Maps\AuthorNames;
 use App\Domain\Maps\Authors;
+use App\Domain\Maps\MapTags;
 use App\Domain\Points\CommunityPoints;
+use App\Support\TextOrder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
@@ -60,7 +63,7 @@ final class MapFunctions
                 'clear_map_facts' => self::clear((string) ($args['p_map_id'] ?? '')),
                 'author_key' => Authors::key(isset($args['credit']) ? (string) $args['credit'] : null),
                 'resolved_author_key' => isset($args['credit_key'])
-                    ? Authors::resolve((string) $args['credit_key'], MapViews::aliases()) : null,
+                    ? Authors::resolve((string) $args['credit_key'], AuthorNames::aliases([(string) $args['credit_key']])) : null,
                 'merge_author_keys' => self::merge($args['p_into'] ?? null, self::texts($args['p_keys'] ?? []), $args['p_name'] ?? null, $args['p_note'] ?? null),
                 'can_edit_map' => self::canEditMap($caller, (string) ($args['p_map_id'] ?? '')),
                 'add_maps_to_pack' => self::addToPack((string) ($args['p_pack_id'] ?? ''), self::texts($args['p_names'] ?? [])),
@@ -98,7 +101,7 @@ final class MapFunctions
         $ids = DB::table('map')->where('owner_user_id', $userId)->pluck('id')->all();
         $owned = DB::table('author_owner')->where('user_id', $userId)->pluck('key')->all();
         if ($owned !== []) {
-            $aliases = MapViews::aliases();
+            $aliases = AuthorNames::aliases();
             $keys = array_flip(array_map(fn ($key) => Authors::resolve((string) $key, $aliases), $owned));
             foreach (DB::table('map_author')->select('map_id', 'key')->get() as $author) {
                 if (isset($keys[Authors::resolve((string) $author->key, $aliases)])) {
@@ -125,13 +128,9 @@ final class MapFunctions
             return [];
         }
         $ids = array_column($maps, 'id');
-        $aliases = MapViews::aliases();
-        $shown = MapViews::displayNames();
+        $people = AuthorNames::ofMaps(array_map('strval', $ids));
+        $shown = AuthorNames::displayNames(array_merge([], ...array_values($people)));
 
-        $credits = [];
-        foreach (DB::table('map_author')->whereIn('map_id', $ids)->orderBy('credit_index')->get() as $author) {
-            $credits[$author->map_id][Authors::resolve((string) $author->key, $aliases)] ??= (int) $author->credit_index;
-        }
         $points = [];
         foreach (DB::table('map_point')->whereIn('map_id', $ids)->orderBy('ordinal')->get() as $point) {
             $points[$point->map_id][$point->kind][] = [
@@ -150,8 +149,6 @@ final class MapFunctions
 
         $out = [];
         foreach ($maps as $map) {
-            $order = $credits[$map['id']] ?? [];
-            asort($order);
             $real = fn (string $column) => Values::read('float', $map[$column]);
             $out[] = [
                 'map_name' => $map['map_name'],
@@ -162,7 +159,7 @@ final class MapFunctions
                     'description' => $map['description'],
                     'map_version' => $map['map_version'],
                     'archive_filename' => $map['archive_filename'],
-                    'authors' => array_map(fn ($key) => ['key' => (string) $key, 'name' => $shown[$key] ?? null], array_keys($order)),
+                    'authors' => array_map(fn ($key) => ['key' => $key, 'name' => $shown[$key] ?? null], $people[(string) $map['id']] ?? []),
                     'width_elmos' => (int) $map['width_elmos'],
                     'height_elmos' => (int) $map['height_elmos'],
                     'world_height_min' => $real('world_height_min'),
@@ -172,7 +169,7 @@ final class MapFunctions
                     'tidal_strength' => $real('tidal_strength'),
                     'void_water' => Values::read('bool', $map['void_water']),
                     'water_coverage' => $real('water_coverage'),
-                    'tags' => MapViews::tags($map),
+                    'tags' => MapTags::of($map),
                     'points' => array_merge(['start' => [], 'metal' => [], 'geo' => []], $points[$map['id']] ?? []),
                     'appearance' => json_decode((string) $map['appearance'], false),
                     // The hub's own mirror copies first, since the hub checked their hashes. Sources
@@ -385,7 +382,7 @@ final class MapFunctions
         DB::table('map')->where('id', $id)->update(['start_positions' => count(array_filter($points, fn (array $point) => $point['kind'] === 'start'))]);
 
         DB::table('map_author')->where('map_id', $id)->delete();
-        $aliases = MapViews::aliases();
+        $aliases = AuthorNames::aliases();
         $authors = [];
         foreach (Authors::credits(isset($entry['author']) ? (string) $entry['author'] : null) as $raw) {
             $key = Authors::resolve(Authors::key($raw), $aliases);
@@ -552,7 +549,7 @@ final class MapFunctions
                         continue;
                     }
                     if ($best === null || ($exact && ! $best[1])
-                        || ($exact === $best[1] && MapViews::compareText((string) $map->map_name, $best[0]) < 0)) {
+                        || ($exact === $best[1] && TextOrder::compare((string) $map->map_name, $best[0]) < 0)) {
                         $best = [(string) $map->map_name, $exact];
                     }
                 }

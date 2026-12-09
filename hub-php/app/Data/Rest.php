@@ -69,9 +69,6 @@ final class Rest
         if ($table === 'game_browse') {
             return GameBrowse::read($this->caller, $this, $request, $head);
         }
-        if (in_array($table, Tables::MAP_VIEWS, true)) {
-            return MapViews::read($this->caller, $table, $request, $head);
-        }
         if ($table === 'item_facet') {
             return ItemRules::facets($this->caller, $this, $request, $head);
         }

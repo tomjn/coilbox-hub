@@ -41,11 +41,11 @@ class AuthorsController extends ModerationController
         return view('moderation.authors', [
             'answer' => self::ANSWERS[$outcome] ?? null,
             'search' => $search,
-            'authors' => AuthorMerge::counts($client, $search),
+            'authors' => AuthorMerge::counts($search),
             'aliases' => $aliases,
             'merged' => AuthorMerge::byTarget($aliases),
-            'selected' => AuthorMerge::authors($client, $ticked),
-            'choices' => AuthorMerge::nameChoices(AuthorMerge::spellings($client, $ticked)),
+            'selected' => AuthorMerge::authors($ticked),
+            'choices' => AuthorMerge::nameChoices(AuthorMerge::spellings($ticked)),
             'ticked' => $ticked,
         ]);
     }

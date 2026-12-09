@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Schema;
  * partial indexes, so `App\Data` checks both before it writes.
  *
  * The views (`map_browse`, `map_listing`, `map_pack_entry` and the author
- * views) are worked out in PHP by `App\Data\MapViews`.
+ * views) are not tables. Their readers query these tables directly (#988).
  *
  * The hub reads Supabase until `php artisan maps:copy` has copied the rows and
  * set `data_move` to `mariadb` for `maps`.

@@ -2,6 +2,7 @@
 
 namespace App\Data;
 
+use App\Support\TextOrder;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use stdClass;
@@ -217,7 +218,7 @@ final class ItemRules
             if (! in_array($column, ['facet', 'value'], true)) {
                 throw new LocalException('column item_facet.'.$column.' does not exist', 400, '42703');
             }
-            usort($rows, fn (array $a, array $b) => ($ascending ? 1 : -1) * MapViews::compareText($a[$column], $b[$column]));
+            usort($rows, fn (array $a, array $b) => ($ascending ? 1 : -1) * TextOrder::compare($a[$column], $b[$column]));
         }
         $count = $request->count !== null ? count($rows) : null;
         if ($head) {

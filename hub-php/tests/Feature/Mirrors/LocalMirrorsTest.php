@@ -4,6 +4,8 @@ namespace Tests\Feature\Mirrors;
 
 use App\Data\Data;
 use App\Data\DataException;
+use App\Data\MapArchives;
+use App\Data\Values;
 use App\Domain\Mirrors\Catalogue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -314,8 +316,9 @@ class LocalMirrorsTest extends ModerationTestCase
 
         $this->assertSame([$copy], Data::anon()->rpc('map_mirror_sources', ['p_map_name' => 'Comet Catcher 1.8']));
         $this->assertSame($copy, Data::admin()->rpc('map_facts', ['p_names' => ['Comet Catcher 1.8']])[0]['facts']['downloads'][0]);
-        $browse = Data::anon()->from('map_browse')->select('map_name,uploaded_at,mirror_urls')->get();
-        $this->assertSame([['map_name' => 'Comet Catcher 1.8', 'uploaded_at' => '2026-11-18T10:00:00+00:00', 'mirror_urls' => [$copy['value']]]], $browse);
+        $listed = MapArchives::listed(null);
+        $this->assertSame(['Comet Catcher 1.8'], array_keys($listed));
+        $this->assertSame(['2026-11-18T10:00:00+00:00', [$copy['value']]], [Values::read('ts', $listed['Comet Catcher 1.8']['uploaded_at']), $listed['Comet Catcher 1.8']['urls']]);
         $game = Data::anon()->from('game_browse')->select('shortname,downloads')->get();
         $this->assertSame('https://mirror.test/games/bar-1.sdz', $game[0]['downloads'][0]['value']);
 

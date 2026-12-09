@@ -4,8 +4,11 @@ namespace Tests\Feature\Maps;
 
 use App\Data\Data;
 use App\Data\DataException;
+use App\Domain\Maps\AuthorNames;
+use App\Domain\Maps\Packs;
 use App\Domain\Moderation\MapOwnership;
 use App\Domain\Profile\Contributions;
+use App\Support\TextOrder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\SeedsMapRows;
@@ -184,14 +187,15 @@ class LocalMapsTest extends ModerationTestCase
         $this->assertSame('beherith', $admin->rpc('resolved_author_key', ['credit_key' => 'teh beherith']));
         $this->assertSame('teh beherith', $admin->rpc('author_key', ['credit' => '  {X} Teh   Beherith.']));
 
-        $counts = Data::anon()->from('author_map_count')->select('key, name, maps')->order('maps', false)->order('key')->get();
+        $counts = AuthorNames::mapCounts(null, null, 10);
         $this->assertSame([['key' => 'beherith', 'name' => 'Beherith', 'maps' => 2], ['key' => 'icexuick', 'name' => 'IceXuick', 'maps' => 1]], $counts);
-        $spellings = Data::anon()->from('author_spelling')->select('raw, credits')->eq('key', 'beherith')->order('raw')->get();
-        $this->assertSame([['raw' => '[teh]Beherith', 'credits' => 1], ['raw' => 'Beherith', 'credits' => 2]], $spellings);
+        $spellings = AuthorNames::spellings(['beherith']);
+        usort($spellings, fn (array $a, array $b) => TextOrder::compare($a['raw'], $b['raw']));
+        $this->assertSame([['raw' => '[teh]Beherith', 'credits' => 1], ['raw' => 'Beherith', 'credits' => 2]], array_map(fn (array $row) => ['raw' => $row['raw'], 'credits' => $row['credits']], $spellings));
 
         $this->assertSame('merged', $admin->rpc('merge_author_keys', ['p_into' => 'beherith', 'p_keys' => [], 'p_name' => 'The Beherith', 'p_note' => null]));
-        $this->assertSame('The Beherith', Data::anon()->from('author_map_count')->select('name')->eq('key', 'beherith')->maybeSingle()['name']);
-        $this->assertSame([['key' => 'beherith']], Data::anon()->from('author_map_count')->select('key')->ilike('key', '*BEH*')->get());
+        $this->assertSame('The Beherith', AuthorNames::mapCounts(null, ['beherith'], 1)[0]['name']);
+        $this->assertSame(['beherith'], array_column(AuthorNames::mapCounts('%BEH%', null, 10), 'key'));
     }
 
     public function test_a_profile_lists_the_maps_and_games_the_account_owns_not_the_ones_it_sent(): void
@@ -344,8 +348,9 @@ class LocalMapsTest extends ModerationTestCase
         $this->assertSame([
             ['wanted' => 'COMET_V1.SD7', 'map_name' => 'Comet 1.0'], ['wanted' => 'dune 1.0', 'map_name' => 'Dune 1.0'], ['wanted' => 'nothing', 'map_name' => null],
         ], $added);
-        $entries = Data::anon()->from('map_pack_entry')->select('map_name, slug, position')->eq('pack_id', $pack)->order('position')->get();
-        $this->assertSame([['map_name' => 'Dune 1.0', 'slug' => 'dune', 'position' => 0], ['map_name' => 'Comet 1.0', 'slug' => 'comet', 'position' => 1]], $entries);
+        $entries = DB::table('map_pack_map')->where('pack_id', $pack)->orderBy('position')->get(['map_name', 'position'])->map(fn ($row) => (array) $row)->all();
+        $this->assertSame([['map_name' => 'Dune 1.0', 'position' => 0], ['map_name' => 'Comet 1.0', 'position' => 1]], $entries);
+        $this->assertSame(['dune', 'comet'], array_column(Packs::fetch($admin, $pack)['packs'][0]['maps'], 'slug'));
         $admin->from('map_pack_map')->delete()->eq('pack_id', $pack)->eq('map_name', 'Dune 1.0')->execute();
         $this->assertSame(['Comet 1.0'], DB::table('map_pack_map')->pluck('map_name')->all());
 
