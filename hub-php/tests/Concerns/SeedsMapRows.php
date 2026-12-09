@@ -65,6 +65,8 @@ trait SeedsMapRows
         for ($i = 0; $i < $count; $i++) {
             DB::table('map_point')->insert(['map_id' => $mapId, 'kind' => 'start', 'ordinal' => $i, 'x' => 1.0, 'z' => 1.0]);
         }
+        // Storing a map's facts keeps the count on the map.
+        DB::table('map')->where('id', $mapId)->increment('start_positions', $count);
     }
 
     /**

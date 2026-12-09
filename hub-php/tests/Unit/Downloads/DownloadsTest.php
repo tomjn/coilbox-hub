@@ -233,7 +233,8 @@ class DownloadsTest extends TestCase
             ['kind' => 'game', 'target_id' => $other, 'day' => now()->toDateString(), 'count' => 9],
         ]);
 
-        $this->assertSame([self::MAP_ID => 4], Downloads::ranking('map', 30));
-        $this->assertEqualsCanonicalizing([self::MAP_ID => 4, $other => 9], Downloads::ranking('map', 182));
+        $ranking = fn (int $days) => Downloads::ranking('map', $days)->pluck('downloads', 'target_id')->map(fn ($count) => (int) $count)->all();
+        $this->assertSame([self::MAP_ID => 4], $ranking(30));
+        $this->assertEqualsCanonicalizing([self::MAP_ID => 4, $other => 9], $ranking(182));
     }
 }

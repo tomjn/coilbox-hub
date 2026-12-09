@@ -3,6 +3,7 @@
 namespace App\Domain\Replays;
 
 use App\Data\Values;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -166,49 +167,40 @@ final class MapTotals
     }
 
     /**
-     * How each map with listed replays is played, for the maps list: its
-     * matches that started in the last `$days` days, and the team size band
-     * played most over all of them, null when none is ahead.
-     *
-     * @return array<string, array{recent: int, band: ?string}> by map name
-     *
-     * @throws QueryException when MariaDB cannot be read
+     * How each map with listed replays is played, for the maps list to join
+     * on: a query of `map` (the map name) and `recent`, its matches that
+     * started in the last `$days` days. With a `$band`, only the maps where
+     * that team size band was played more than every other band.
      */
-    public static function played(int $days): array
+    public static function played(int $days, ?string $band = null): Builder
     {
-        $rows = DB::table('replay_map_share as s')->join('replay as r', 'r.game_id', '=', 's.game_id')
+        $query = DB::table('replay_map_share as s')->join('replay as r', 'r.game_id', '=', 's.game_id')
             ->where('r.state', 'listed')
-            ->groupBy('s.map', 's.sides', 's.largest_side')
-            ->select('s.map', 's.sides', 's.largest_side')
-            ->selectRaw('count(*) as matches, sum(case when r.started_at >= ? then 1 else 0 end) as recent', [now('UTC')->subDays($days)->format('Y-m-d H:i:s')])
-            ->get();
-
-        $maps = [];
-        foreach ($rows as $row) {
-            $maps[$row->map] ??= ['recent' => 0, 'sum' => []];
-            $maps[$row->map]['recent'] += (int) $row->recent;
-            // A match with nobody on a side says nothing about team sizes.
-            if ($row->sides !== null) {
-                $band = self::band((int) $row->sides, (int) $row->largest_side);
-                GameTotals::add($maps[$row->map]['sum'], ['sizes' => [$band => [(int) $row->matches]]], 1);
+            ->groupBy('s.map')
+            ->select('s.map')
+            ->selectRaw('sum(case when r.started_at >= ? then 1 else 0 end) as recent', [now('UTC')->subDays($days)->format('Y-m-d H:i:s')]);
+        if ($band !== null) {
+            $bandOf = self::bandSql();
+            foreach (['one side', ...self::BANDS] as $other) {
+                if ($other !== $band) {
+                    $query->havingRaw("sum(case when $bandOf = ? then 1 else 0 end) > sum(case when $bandOf = ? then 1 else 0 end)", [$band, $other]);
+                }
             }
         }
 
-        return array_map(fn (array $map) => ['recent' => $map['recent'], 'band' => self::leader(GameTotals::sizes($map['sum']))], $maps);
+        return $query;
     }
 
     /**
      * The band of a match, by the formats the replay list filters on. A match
-     * with one side is in none, but still counts against the others.
+     * with one side is in none, but still counts against the others. A match
+     * with nobody on a side says nothing about team sizes, so has no band.
      */
-    private static function band(int $sides, int $largest): string
+    private static function bandSql(): string
     {
-        return match (true) {
-            $sides < 2 => 'one side',
-            $largest === 1 => $sides === 2 ? '1v1' : 'ffa',
-            $largest <= self::SMALL_TEAM_SEATS => 'small',
-            default => 'large',
-        };
+        return "(case when s.sides is null then null when s.sides < 2 then 'one side'"
+            ." when s.largest_side = 1 then (case when s.sides = 2 then '1v1' else 'ffa' end)"
+            .' when s.largest_side <= '.self::SMALL_TEAM_SEATS." then 'small' else 'large' end)";
     }
 
     /**
