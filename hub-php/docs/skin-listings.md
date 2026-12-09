@@ -110,7 +110,7 @@ A moderator removes a listing from its page or from a report, which upholds ever
 - keeps its repo taken, so adding it is refused with `taken_down`
 - keeps its owner and picture, and has its open ownership requests hidden
 
-Moderators can still open its page, and restore it from there. Restoring lists it as it was, and leaves the upheld reports upheld. Removals and restores are on `/moderation/trail`. Removing a listing does nothing to copies of the skin players have already installed.
+Moderators can still open its page, and restore it from there. Restoring lists it as it was and reopens the reports its removal upheld, taking back the reporters' points, as restoring a gallery item does. Removals and restores are on `/moderation/trail`. Removing a listing does nothing to copies of the skin players have already installed.
 
 ## On the web
 
