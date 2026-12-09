@@ -6,9 +6,10 @@ use App\Data\Data;
 use App\Data\DataException;
 use App\Domain\Assets\Asset;
 use App\Domain\Assets\AssetResolver;
-use App\Domain\Assets\Have;
 use App\Domain\Assets\UnitArt;
 use App\Support\HubCache;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The games catalog's reads, held between requests, `lib/games/cached.ts`.
@@ -28,7 +29,7 @@ final class Cached
     public static function gamesListing(): array
     {
         return self::remember('games:listing', [HubCache::GAMES, HubCache::DOWNLOADS], function () {
-            return Query::fetchGames(Data::anon());
+            return Query::fetchGames();
         });
     }
 
@@ -36,7 +37,7 @@ final class Cached
     public static function gameSides(array $shortnames): array
     {
         return self::remember('games:sides:'.implode(',', $shortnames), [HubCache::GAMES, HubCache::ASSETS], function () use ($shortnames) {
-            return Sides::loadGameSides(Data::anon(), $shortnames);
+            return Sides::loadGameSides($shortnames);
         });
     }
 
@@ -45,7 +46,7 @@ final class Cached
     {
         // v4: downloads gained the hub mirrors' copies. Bump when the shape changes, so a deploy does not serve week old entries without them.
         return self::remember('games:page:v4:'.$shortname, [HubCache::GAMES, HubCache::DOWNLOADS], function () use ($shortname) {
-            return Page::loadGamePage(Data::anon(), $shortname);
+            return Page::loadGamePage($shortname);
         });
     }
 
@@ -258,8 +259,8 @@ final class Cached
 
     /**
      * The approved angled render of each named unit, by game and unit name,
-     * in batched reads. A unit with no render of its own is left out, rather
-     * than standing in its buildpic. A failed read is not kept, so the next
+     * in one read whatever the number of units. A unit with no render of its
+     * own is left out, rather than standing in its buildpic. A failed read is not kept, so the next
      * page view asks again instead of showing no renders for a week.
      *
      * @param  array<string, list<string>>  $unitsByGame
@@ -273,28 +274,29 @@ final class Cached
         }
 
         return self::rememberRead('games:renders:v2:'.sha1(json_encode($unitsByGame)), [HubCache::GAMES, HubCache::ASSETS], function () use ($unitsByGame) {
-            $variant = Asset::unitRenderVariantPrefix().UnitArt::ANGLE;
-            $identities = [];
-            foreach ($unitsByGame as $game => $names) {
-                foreach ($names as $name) {
-                    $identities[] = AssetResolver::unit((string) $game, $name, $variant);
+            $names = [];
+            foreach ($unitsByGame as $game => $units) {
+                foreach ($units as $name) {
+                    $names[] = $name;
                 }
+            }
+            try {
+                // Every pairing of the games and names, keeping only those asked for.
+                $rows = DB::table('asset')
+                    ->where('moderation', 'approved')
+                    ->whereNull('bytes_missing_at')
+                    ->where('variant', Asset::unitRenderVariantPrefix().UnitArt::ANGLE)
+                    ->whereIn('game', array_map('strval', array_keys($unitsByGame)))
+                    ->whereIn('unit_name', array_values(array_unique($names)))
+                    ->get(['game', 'unit_name', 'tier', 'path', 'width', 'height']);
+            } catch (QueryException) {
+                return null;
             }
 
             $renders = [];
-            foreach (Have::queryChunks($identities) as $chunk) {
-                try {
-                    $rows = Data::anon()->from('asset')
-                        ->select('game, unit_name, tier, path, width, height')
-                        ->eq('moderation', 'approved')
-                        ->is('bytes_missing_at', null)
-                        ->or(implode(',', array_map(Have::identityFilter(...), $chunk)))
-                        ->get();
-                } catch (DataException) {
-                    return null;
-                }
-                foreach ($rows as $row) {
-                    $renders[$row['game']][$row['unit_name']] = ['url' => AssetResolver::assetTierUrl($row['tier'], $row['path']), 'width' => (int) $row['width'], 'height' => (int) $row['height']];
+            foreach ($rows as $row) {
+                if (in_array($row->unit_name, $unitsByGame[$row->game] ?? [], true)) {
+                    $renders[$row->game][$row->unit_name] = ['url' => AssetResolver::assetTierUrl($row->tier, $row->path), 'width' => (int) $row->width, 'height' => (int) $row->height];
                 }
             }
 

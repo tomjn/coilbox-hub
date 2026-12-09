@@ -2,9 +2,9 @@
 
 namespace App\Domain\Games;
 
-use App\Data\Client;
-use App\Data\DataException;
 use App\Domain\Assets\AssetResolver;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Each game's sides, and the unit a player starts each one with.
@@ -29,7 +29,7 @@ use App\Domain\Assets\AssetResolver;
  *
  * `start_units` is null until a client reports it, and plenty of games have
  * not. Their card draws three units picked at random out of the game's own
- * catalog, through `public.game_sample_units`. They are not the units a player
+ * catalog, through {@see sampleUnits()}. They are not the units a player
  * starts with and nothing claims they are: they are there so a reader sees what
  * the game's units look like instead of a gap.
  *
@@ -160,65 +160,74 @@ final class Sides
     }
 
     /**
-     * A few units of each named game, at random. Empty when nothing is asked
-     * for or the call fails: a sample is what stands in for missing facts, so
-     * failing to get one leaves the card as it was rather than the page.
+     * A few live units of each named game the viewer may see, at random, in
+     * one query whatever the number of games. Six at most for each game.
+     * Empty when nothing is asked for or the read fails: a sample is what
+     * stands in for missing facts, so failing to get one leaves the card as
+     * it was rather than the page.
      *
      * @param  list<string>  $shortnames
      * @return array<string, list<array{unit_name: string, full_name: string|null}>>
      */
-    private static function sampleUnits(Client $client, array $shortnames): array
+    public static function sampleUnits(array $shortnames, int $count = self::SAMPLE_SIZE, ?Viewer $viewer = null): array
     {
         $sampled = [];
-        if ($shortnames === []) {
+        $count = min(max($count, 0), 6);
+        if ($shortnames === [] || $count === 0) {
             return $sampled;
         }
-
+        $ranked = ($viewer ?? Viewer::anyone())->games(DB::table('game_unit as u')->join('game as g', 'g.id', '=', 'u.game_id'))
+            ->whereIn('g.shortname', array_map('strval', $shortnames))
+            ->whereNull('u.removed_at')
+            ->select('g.shortname', 'u.unit_name', 'u.full_name')
+            ->selectRaw('row_number() over (partition by u.game_id order by '.DB::query()->getGrammar()->compileRandom('').') as pick');
         try {
-            $data = $client->rpc('game_sample_units', ['p_shortnames' => $shortnames, 'p_count' => self::SAMPLE_SIZE]);
-        } catch (DataException) {
+            $rows = DB::query()->fromSub($ranked, 's')->where('s.pick', '<=', $count)->get();
+        } catch (QueryException) {
             return $sampled;
         }
-        if (! is_array($data)) {
-            return $sampled;
-        }
-
-        foreach ($data as $row) {
-            $sampled[$row['shortname']][] = ['unit_name' => $row['unit_name'], 'full_name' => $row['full_name'] ?? null];
+        foreach ($rows as $row) {
+            $sampled[$row->shortname][] = ['unit_name' => $row->unit_name, 'full_name' => $row->full_name];
         }
 
         return $sampled;
     }
 
     /**
-     * The sides of every named game, keyed by shortname. A game that failed to
-     * read is absent from the answer, and a page draws its card or header
-     * without sides rather than failing, because the sides dress the page and
-     * are not what it is for.
+     * The sides of every named game the viewer may see, keyed by shortname. A
+     * game that failed to read is absent from the answer, and a page draws its
+     * card or header without sides rather than failing, because the sides
+     * dress the page and are not what it is for.
      *
-     * Four reads at most, in order, because each one needs the last: the
-     * games, the units their start lists name, a sample for whichever games
-     * that left with nothing, and then one batch of pictures covering both
-     * sets of units.
+     * Five reads, whatever the number of games, in order, because each one
+     * needs the last: the games and their sides, the units their start lists
+     * name, a sample for whichever games that left with nothing, and then the
+     * pictures covering both sets of units.
      *
      * @param  list<string>  $shortnames
      * @return array<string, array<string, mixed>>
      */
-    public static function loadGameSides(Client $client, array $shortnames): array
+    public static function loadGameSides(array $shortnames, ?Viewer $viewer = null): array
     {
         if ($shortnames === []) {
             return [];
         }
+        $viewer ??= Viewer::anyone();
 
         try {
-            $games = $client
-                ->from('game')
-                ->select('shortname,start_units,game_faction(key,name)')
-                ->in('shortname', $shortnames)
-                ->get();
-        } catch (DataException) {
+            $games = $viewer->games(DB::table('game as g'))->whereIn('g.shortname', $shortnames)
+                ->get(['g.id', 'g.shortname', 'g.start_units'])
+                ->map(fn ($row) => ['id' => $row->id, 'shortname' => $row->shortname, 'start_units' => $row->start_units === null ? null : json_decode($row->start_units, true), 'game_faction' => []])
+                ->keyBy('id')->all();
+            $factions = $games === [] ? [] : DB::table('game_faction')->whereIn('game_id', array_map('strval', array_keys($games)))
+                ->orderBy('id')->get(['game_id', 'key', 'name']);
+        } catch (QueryException) {
             return [];
         }
+        foreach ($factions as $faction) {
+            $games[$faction->game_id]['game_faction'][] = ['key' => $faction->key, 'name' => $faction->name];
+        }
+        $games = array_values($games);
 
         $startUnits = [];
         foreach ($games as $game) {
@@ -231,19 +240,19 @@ final class Sides
         $units = [];
         if ($startUnits !== []) {
             try {
-                $units = $client
-                    ->from('game_unit')
-                    ->select('unit_name,full_name,faction_key,game!inner(shortname)')
-                    ->in('game.shortname', $shortnames)
-                    ->in('unit_name', $startUnits)
-                    ->is('removed_at', null)
-                    ->get();
-            } catch (DataException) {
+                $units = $viewer->games(DB::table('game_unit as u')->join('game as g', 'g.id', '=', 'u.game_id'))
+                    ->whereIn('g.shortname', $shortnames)
+                    ->whereIn('u.unit_name', $startUnits)
+                    ->whereNull('u.removed_at')
+                    ->get(['u.unit_name', 'u.full_name', 'u.faction_key', 'g.shortname'])
+                    ->map(fn ($row) => ['unit_name' => $row->unit_name, 'full_name' => $row->full_name, 'faction_key' => $row->faction_key, 'game' => ['shortname' => $row->shortname]])
+                    ->all();
+            } catch (QueryException) {
                 $units = [];
             }
         }
 
-        $sampled = self::sampleUnits($client, self::gamesNeedingSample($games, $units));
+        $sampled = self::sampleUnits(self::gamesNeedingSample($games, $units), viewer: $viewer);
 
         $identities = array_map(fn (array $unit) => AssetResolver::unit($unit['game']['shortname'], $unit['unit_name']), $units);
         foreach ($sampled as $shortname => $sample) {
@@ -251,7 +260,7 @@ final class Sides
                 $identities[] = AssetResolver::unit((string) $shortname, $unit['unit_name']);
             }
         }
-        $held = AssetResolver::fetchHeldAssets($client, $identities);
+        $held = AssetResolver::fetchHeldUnitAssets($identities);
 
         return self::assembleSides($games, $units, $held, $sampled);
     }

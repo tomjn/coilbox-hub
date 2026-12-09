@@ -2,10 +2,11 @@
 
 namespace App\Domain\Assets;
 
-use App\Data\Data;
-use App\Data\DataException;
 use App\Domain\Games\Cached;
+use App\Domain\Games\Viewer;
 use App\Support\HubCache;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 
 /**
  * One approved unit render to show as artwork, such as on the 404 page. Draw it
@@ -61,53 +62,82 @@ final class UnitArt
     public static function pool(string $game): array
     {
         try {
-            return HubCache::remember('unit-art:v1:'.$game, [HubCache::ASSETS, HubCache::GAMES], HubCache::HOURS, fn () => self::load($game));
-        } catch (DataException) {
+            return HubCache::remember('unit-art:v1:'.$game, [HubCache::ASSETS, HubCache::GAMES], HubCache::HOURS, fn () => self::load([$game])[$game]);
+        } catch (QueryException) {
             return [];
         }
     }
 
-    /** @return list<array<string, mixed>> */
-    private static function load(string $game): array
+    /**
+     * {@see pool()} for several games, by shortname, in one cached read and
+     * two queries whatever the number of games (#990).
+     *
+     * @param  list<string>  $games
+     * @return array<string, list<array<string, mixed>>>
+     */
+    public static function pools(array $games): array
     {
-        $client = Data::anon();
-        $rows = $client->from('asset')
-            ->select('unit_name, tier, path, width, height')
-            ->eq('moderation', 'approved')
-            ->eq('game', $game)
-            ->eq('variant', Asset::unitRenderVariantPrefix().self::ANGLE)
-            ->not('unit_name', 'is', null)
-            ->is('bytes_missing_at', null)
-            ->order('hash')
-            ->limit(self::POOL)
-            ->get();
-        if ($rows === []) {
+        $games = array_values(array_unique($games));
+        sort($games, SORT_STRING);
+        if ($games === []) {
             return [];
         }
+        try {
+            return HubCache::remember('unit-art:v1:'.sha1(json_encode($games)), [HubCache::ASSETS, HubCache::GAMES], HubCache::HOURS, fn () => self::load($games));
+        } catch (QueryException) {
+            return array_fill_keys($games, []);
+        }
+    }
+
+    /**
+     * Each game's first {@see POOL} renders by content hash, and the names of
+     * their units.
+     *
+     * @param  list<string>  $games
+     * @return array<string, list<array<string, mixed>>>
+     */
+    private static function load(array $games): array
+    {
+        $ranked = DB::table('asset')
+            ->where('moderation', 'approved')
+            ->whereIn('game', $games)
+            ->where('variant', Asset::unitRenderVariantPrefix().self::ANGLE)
+            ->whereNotNull('unit_name')
+            ->whereNull('bytes_missing_at')
+            ->select('game', 'unit_name', 'tier', 'path', 'width', 'height', 'hash')
+            ->selectRaw('row_number() over (partition by game order by hash is null, hash, id) as place');
+        $rows = DB::query()->fromSub($ranked, 'r')->where('r.place', '<=', self::POOL)->orderBy('r.game')->orderBy('r.place')->get();
 
         $labels = [];
-        foreach ($client->from('game_unit')
-            ->select('unit_name, full_name, removed_at, game!inner(shortname)')
-            ->eq('game.shortname', $game)
-            ->in('unit_name', array_column($rows, 'unit_name'))
-            ->get() as $unit) {
-            // A retired unit keeps its render but is not named, so the caption never leads to an old page.
-            if ($unit['removed_at'] === null) {
-                $labels[$unit['unit_name']] = $unit['full_name'] ?? $unit['unit_name'];
+        if ($rows->isNotEmpty()) {
+            $units = DB::table('game_unit as u')->join('game as g', 'g.id', '=', 'u.game_id')
+                ->whereIn('g.shortname', $games)
+                ->whereIn('u.unit_name', $rows->pluck('unit_name')->unique()->values()->all());
+            foreach (Viewer::anyone()->games($units)->get(['g.shortname', 'u.unit_name', 'u.full_name', 'u.removed_at']) as $unit) {
+                // A retired unit keeps its render but is not named, so the caption never leads to an old page.
+                if ($unit->removed_at === null) {
+                    $labels[$unit->shortname][$unit->unit_name] = $unit->full_name ?? $unit->unit_name;
+                }
             }
         }
-        $gameName = self::gameNames()[$game] ?? null;
+        $gameNames = self::gameNames();
 
-        return array_map(fn (array $row) => [
-            'url' => AssetResolver::assetTierUrl($row['tier'], $row['path']),
-            'width' => (int) $row['width'],
-            'height' => (int) $row['height'],
-            'game' => $game,
-            'unit' => $row['unit_name'],
-            'label' => $labels[$row['unit_name']] ?? null,
-            'gameName' => $gameName,
-            'href' => isset($labels[$row['unit_name']]) ? '/games/'.rawurlencode($game).'/units/'.rawurlencode($row['unit_name']) : null,
-        ], $rows);
+        $pools = array_fill_keys($games, []);
+        foreach ($rows as $row) {
+            $label = $labels[$row->game][$row->unit_name] ?? null;
+            $pools[$row->game][] = [
+                'url' => AssetResolver::assetTierUrl($row->tier, $row->path),
+                'width' => (int) $row->width,
+                'height' => (int) $row->height,
+                'game' => $row->game,
+                'unit' => $row->unit_name,
+                'label' => $label,
+                'gameName' => $gameNames[$row->game] ?? null,
+                'href' => $label !== null ? '/games/'.rawurlencode($row->game).'/units/'.rawurlencode($row->unit_name) : null,
+            ];
+        }
+
+        return $pools;
     }
 
     /**

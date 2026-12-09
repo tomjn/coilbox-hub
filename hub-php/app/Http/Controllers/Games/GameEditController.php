@@ -13,6 +13,8 @@ use App\Domain\Games\Labels;
 use App\Domain\Games\Milestones;
 use App\Domain\Games\Offers;
 use App\Domain\Games\Page;
+use App\Domain\Games\Viewer;
+use App\Domain\Moderation\Access;
 use App\Domain\Moderation\GameDecisions;
 use App\Http\Controllers\Moderation\ModerationController;
 use Illuminate\Database\QueryException;
@@ -40,9 +42,9 @@ class GameEditController extends ModerationController
             return redirect('/sign-in?next='.rawurlencode('/games/'.$shortname.'/edit'));
         }
 
-        // The visitor's own client, not the cached read, so an owner or a
+        // Read as the visitor, not the cached read, so an owner or a
         // moderator can still reach a game they have hidden.
-        $page = Page::loadGamePage($session, $shortname);
+        $page = Page::loadGamePage($shortname, new Viewer($userId, Access::isModerator($session)));
         if ($page === null) {
             abort(404);
         }

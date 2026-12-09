@@ -2,7 +2,6 @@
 
 namespace Tests\Unit\Games;
 
-use App\Data\Data;
 use App\Domain\Games\Page;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -72,7 +71,7 @@ class PageTest extends TestCase
             ]);
         }
 
-        $page = Page::loadGamePage(Data::anon(), 'BA');
+        $page = Page::loadGamePage('BA');
 
         $this->assertNotNull($page);
         $this->assertSame([['label' => 'Forum', 'url' => 'https://example.test']], $page['links']);
@@ -92,28 +91,28 @@ class PageTest extends TestCase
 
     public function test_a_shortname_nobody_holds_is_not_found(): void
     {
-        $this->assertNull(Page::loadGamePage(Data::anon(), 'XX'));
+        $this->assertNull(Page::loadGamePage('XX'));
     }
 
     public function test_a_failed_read_is_not_found(): void
     {
         $this->addGame();
 
-        $this->assertNull($this->withBrokenDatabase(fn () => Page::loadGamePage(Data::anon(), 'BA')));
+        $this->assertNull($this->withBrokenDatabase(fn () => Page::loadGamePage('BA')));
     }
 
     public function test_no_release_reported_yet_means_no_claim_about_freshness(): void
     {
         $this->insertGame('BA');
 
-        $this->assertNull(Page::loadGamePage(Data::anon(), 'BA')['release']);
+        $this->assertNull(Page::loadGamePage('BA')['release']);
     }
 
     public function test_a_game_that_is_not_a_mutator_has_no_base_game_and_no_mutators(): void
     {
         $this->insertGame('BA', ['base_game' => null]);
 
-        $page = Page::loadGamePage(Data::anon(), 'BA');
+        $page = Page::loadGamePage('BA');
 
         $this->assertNull($page['base_game']);
         $this->assertNull($page['base']);
@@ -128,7 +127,7 @@ class PageTest extends TestCase
         $this->insertGame('ba-arena', ['base_game' => 'BA', 'display_name' => 'Arena']);
         $this->insertGame('unrelated', ['display_name' => 'Unrelated']);
 
-        $page = Page::loadGamePage(Data::anon(), 'BA');
+        $page = Page::loadGamePage('BA');
 
         $this->assertSame([
             ['shortname' => 'ba-arena', 'title' => 'Arena'],
@@ -142,7 +141,7 @@ class PageTest extends TestCase
         $this->insertGame('BA', ['display_name' => 'Balanced Annihilation']);
         $this->insertGame('BA-Rush', ['base_game' => 'BA']);
 
-        $page = Page::loadGamePage(Data::anon(), 'BA-Rush');
+        $page = Page::loadGamePage('BA-Rush');
 
         $this->assertSame('BA', $page['base_game']);
         $this->assertSame(['shortname' => 'BA', 'title' => 'Balanced Annihilation'], $page['base']);
@@ -152,7 +151,7 @@ class PageTest extends TestCase
     {
         $this->insertGame('BA-Rush', ['base_game' => 'Elsewhere']);
 
-        $page = Page::loadGamePage(Data::anon(), 'BA-Rush');
+        $page = Page::loadGamePage('BA-Rush');
 
         $this->assertSame('Elsewhere', $page['base_game']);
         $this->assertNull($page['base']);

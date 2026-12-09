@@ -37,6 +37,7 @@ final class CardArt
             }
         }
         $renders = Cached::angledRenders(array_map(fn (array $commanders) => array_column($commanders, 'unit_name'), $wanted));
+        $pools = UnitArt::pools(array_map('strval', array_keys($wanted)));
 
         $art = [];
         foreach ($wanted as $shortname => $commanders) {
@@ -47,7 +48,7 @@ final class CardArt
                     $picked[$commander['unit_name']] = $render + ['label' => $commander['label']];
                 }
             }
-            foreach (UnitArt::pool((string) $shortname) as $render) {
+            foreach ($pools[$shortname] ?? [] as $render) {
                 if (count($picked) >= self::SHOWN) {
                     break;
                 }

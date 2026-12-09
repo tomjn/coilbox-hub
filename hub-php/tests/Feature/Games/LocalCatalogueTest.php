@@ -4,6 +4,8 @@ namespace Tests\Feature\Games;
 
 use App\Data\Data;
 use App\Data\DataException;
+use App\Domain\Games\Query;
+use App\Domain\Games\Sides;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\SeedsGameCatalogue;
@@ -194,7 +196,8 @@ class LocalCatalogueTest extends TestCase
         $this->seedItem('33333333-3333-4333-8333-000000000002', 'BA');
         $this->seedGameMirrorCopy(self::GAME, 'ba.sdz', 'abc');
 
-        $row = Data::anon()->from('game_browse')->select('shortname,faction_count,unit_count,item_count,downloads')->eq('shortname', 'BA')->maybeSingle();
+        $game = Query::fetchGames()['games'][0];
+        $row = ['shortname' => $game['shortname'], 'faction_count' => $game['faction_count'], 'unit_count' => $game['unit_count'], 'item_count' => $game['item_count'], 'downloads' => $game['downloads']];
 
         $this->assertSame([
             'shortname' => 'BA',
@@ -213,14 +216,20 @@ class LocalCatalogueTest extends TestCase
         $links = [['label' => 'Website', 'url' => 'https://ba.test'], ['label' => 'Discord', 'url' => 'https://discord.test/ba']];
         DB::table('game')->where('id', self::GAME)->update(['links' => json_encode($links)]);
 
-        $row = Data::anon()->from('game_browse')->select('shortname,links')->eq('shortname', 'BA')->maybeSingle();
+        $game = Query::fetchGames()['games'][0];
+        $row = ['shortname' => $game['shortname'], 'links' => $game['links']];
 
         $this->assertSame(['shortname' => 'BA', 'links' => $links], $row);
     }
 
     public function test_sample_units_come_only_from_visible_games(): void
     {
-        $rows = Data::anon()->rpc('game_sample_units', ['p_shortnames' => ['BA', 'HID'], 'p_count' => 10]);
+        $rows = [];
+        foreach (Sides::sampleUnits(['BA', 'HID'], 10) as $shortname => $units) {
+            foreach ($units as $unit) {
+                $rows[] = ['shortname' => $shortname] + $unit;
+            }
+        }
 
         $this->assertCount(3, $rows);
         $this->assertSame(['BA'], array_values(array_unique(array_column($rows, 'shortname'))));

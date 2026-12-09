@@ -45,14 +45,14 @@ class GameApiController extends Controller
      */
     public function index(): JsonResponse
     {
-        $listing = Query::fetchGames(Data::anon());
+        $listing = Query::fetchGames();
         if ($listing['error'] !== null) {
             Log::error('GET /api/v1/games: the catalog could not be read', ['error' => $listing['error']]);
 
             return Api::error('The catalog could not be read just now.', 503);
         }
 
-        $releases = Query::fetchReleases(Data::anon());
+        $releases = Query::fetchReleases();
         if ($releases === null) {
             Log::warning('GET /api/v1/games: the releases could not be read');
         }
