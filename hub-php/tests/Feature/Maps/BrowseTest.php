@@ -3,8 +3,6 @@
 namespace Tests\Feature\Maps;
 
 use App\Data\Data;
-use App\Data\MapViews;
-use App\Data\Query;
 use App\Domain\Maps\Browse;
 use App\Domain\Maps\Listing;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -15,8 +13,9 @@ use Tests\TestCase;
 
 /**
  * `/maps` reads `map` in SQL since #987. Each filter and plain sort must keep
- * the maps and the order the old `map_browse` view gave, which is still read
- * here through {@see MapViews} as the reference.
+ * the maps and the order the old `map_browse` view gave. What the view gave for
+ * this catalogue was recorded in `tests/Fixtures/maps/browse-view.json` before
+ * the view was deleted (#988).
  */
 class BrowseTest extends TestCase
 {
@@ -123,7 +122,7 @@ class BrowseTest extends TestCase
 
         $page = Browse::page($filters, $authorKey, [], Listing::PAGE_SIZE);
 
-        $this->assertSame($this->fromView($filters, $authorKey), array_column($page['maps'], 'map_name'));
+        $this->assertSame(self::fromView()['order'][$this->dataName()], array_column($page['maps'], 'map_name'));
         $this->assertSame(count($page['maps']), $page['count']);
     }
 
@@ -132,8 +131,7 @@ class BrowseTest extends TestCase
         $this->holdCatalog();
 
         $cards = Browse::page(Listing::parseFilters(['sort' => 'name']), null, [], Listing::PAGE_SIZE)['maps'];
-        $view = Data::anon()->from('map_browse')->select('id,map_name,slug,display_name,map_version,width_elmos,height_elmos,start_positions,featured_at,mirror_urls')
-            ->eq('listed', true)->order('map_name', true)->get();
+        $view = self::fromView()['cards'];
 
         $this->assertSame($view, $cards);
     }
@@ -193,51 +191,13 @@ class BrowseTest extends TestCase
     }
 
     /**
-     * The names the old view kept and their order, as `Listing` asked it
-     * before #987.
+     * What the old view gave: the names each case kept in their order, and the
+     * cards in name order.
      *
-     * @param  array<string, mixed>  $filters
-     * @return list<string>
+     * @return array{order: array<string, list<string>>, cards: list<array<string, mixed>>}
      */
-    private function fromView(array $filters, ?string $authorKey): array
+    private static function fromView(): array
     {
-        $query = Data::anon()->from('map_browse')->select('map_name')->eq('listed', true);
-        if ($filters['tag']) {
-            $query->contains('tags', $filters['tag']);
-        }
-        if ($filters['size']) {
-            $query->contains('tags', [$filters['size']]);
-        }
-        if ($authorKey !== null) {
-            $query->contains('author_keys', [$authorKey]);
-        }
-        if ($filters['players'] !== null) {
-            $query->gte('start_positions', $filters['players']);
-        }
-        if ($filters['featured']) {
-            $query->not('featured_at', 'is', 'null');
-        }
-        if ($filters['play']) {
-            $query->overlaps('play_types', $filters['play']);
-        }
-        if ($filters['sort'] === 'uploaded') {
-            $query->not('uploaded_at', 'is', 'null');
-        }
-        if ($filters['q']) {
-            $query->textSearch('search', $filters['q'], null, 'websearch');
-        }
-
-        return array_column(self::viewOrder($query, $filters['sort'])->get(), 'map_name');
-    }
-
-    private static function viewOrder(Query $query, string $sort): Query
-    {
-        [$column, $ascending] = [
-            'name' => ['map_name', true], 'size' => ['longer_edge_elmos', false], 'players' => ['start_positions', false],
-            'added' => ['created_at', false], 'uploaded' => ['uploaded_at', false],
-        ][$sort];
-        $query->order($column, $ascending);
-
-        return $column === 'map_name' ? $query : $query->order('map_name', true);
+        return json_decode((string) file_get_contents(base_path('tests/Fixtures/maps/browse-view.json')), true);
     }
 }

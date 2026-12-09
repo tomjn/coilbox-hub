@@ -130,7 +130,7 @@ final class Filter
                 if ($type !== 'json') {
                     throw new LocalException('The local store does not support the "'.$filter['operator'].'" operator on '.$table.'.'.$column, 400, 'PGRST100');
                 }
-                $given = MapViews::arrayLiteral($value);
+                $given = self::arrayLiteral($value);
                 if ($filter['operator'] === 'cs') {
                     foreach ($given as $item) {
                         $where->whereJsonContains($qualified, $item);
@@ -170,5 +170,16 @@ final class Filter
         }
 
         return $value;
+    }
+
+    /** A Postgres array literal, `{a,"b c"}`, as a list. @return list<string> */
+    private static function arrayLiteral(string $value): array
+    {
+        if (! str_starts_with($value, '{') || ! str_ends_with($value, '}')) {
+            throw new LocalException('malformed array literal: "'.$value.'"', 400, '22P02');
+        }
+        $inner = substr($value, 1, -1);
+
+        return $inner === '' ? [] : array_map(self::unquote(...), Select::split($inner));
     }
 }
