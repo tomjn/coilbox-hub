@@ -9,7 +9,6 @@ use App\Domain\Gallery\GalleryQuery;
 use App\Domain\Games\Factions;
 use App\Domain\Maps\Labels;
 use App\Domain\Maps\Listing;
-use App\Domain\Maps\Lookup;
 use App\Support\HubCache;
 use DateTimeImmutable;
 use Illuminate\Database\Query\Builder;
@@ -379,9 +378,8 @@ final class ReplayList
     }
 
     /**
-     * The slug, title, size and minimap of each map the catalogue publishes, by map
-     * name. A map it does not publish is left out, so a taken down map shows no
-     * picture here either.
+     * The slug, title, size and minimap of each listed map, by map name. A map
+     * that is not listed is left out, so it shows no picture here either.
      *
      * @param  list<string>  $names
      * @return array<string, array{slug: string, title: string, width: int|float, height: int|float, picture: array<string, mixed>}>
@@ -398,12 +396,8 @@ final class ReplayList
             // The key's version changes when the shape does, so entries cached in an older shape are not read.
             return HubCache::remember('replays:maps:v2:'.md5(json_encode($names)), [HubCache::MAPS, HubCache::ASSETS], HubCache::WEEKS, function () use ($names) {
                 $client = Data::anon();
-                $published = Lookup::publishedNames(Data::admin(), $names);
-                if ($published === null) {
-                    throw new DataException('The licence gate could not be read.');
-                }
-                $rows = $published === [] ? [] : $client->from('map_browse')
-                    ->select('map_name,slug,display_name,map_version,width_elmos,height_elmos')->in('map_name', $published)->get();
+                $rows = $client->from('map_browse')
+                    ->select('map_name,slug,display_name,map_version,width_elmos,height_elmos')->eq('listed', true)->in('map_name', $names)->get();
                 $pictures = Listing::pictures($client, $rows);
                 $maps = [];
                 foreach ($rows as $row) {

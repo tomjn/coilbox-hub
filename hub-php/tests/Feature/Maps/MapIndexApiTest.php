@@ -105,10 +105,10 @@ class MapIndexApiTest extends TestCase
         $this->assertSame(['Dune 1.0', 'Comet 1.0', 'Eden 1.0'], $this->names('?sort=featured'));
     }
 
-    public function test_it_leaves_out_a_map_taken_down_for_licence_reasons(): void
+    public function test_it_leaves_out_a_map_that_is_not_listed(): void
     {
         $this->catalogue();
-        $this->seedMapLicence('Dune 1.0', 'forbidden', 'forbidden');
+        DB::table('map')->where('map_name', 'Dune 1.0')->update(['listed' => false]);
 
         $response = $this->get('/api/v1/maps')->assertOk();
 
@@ -116,7 +116,15 @@ class MapIndexApiTest extends TestCase
         $response->assertJsonPath('total', 2);
     }
 
-    public function test_it_refuses_a_bad_query_and_fails_when_the_licence_rule_cannot_be_read(): void
+    public function test_a_licence_row_does_not_unlist_a_map(): void
+    {
+        $this->catalogue();
+        $this->seedMapLicence('Dune 1.0', 'denied', 'denied');
+
+        $this->assertSame(['Comet 1.0', 'Dune 1.0', 'Eden 1.0'], $this->names());
+    }
+
+    public function test_it_refuses_a_bad_query_and_fails_when_the_catalogue_cannot_be_read(): void
     {
         $this->catalogue();
 
@@ -125,7 +133,7 @@ class MapIndexApiTest extends TestCase
         $this->get('/api/v1/maps?q=a&q=b')->assertStatus(400);
         $this->get('/api/v1/maps?page=99999999999999999')->assertStatus(400);
 
-        $this->failQueriesOn('asset_licence');
+        $this->failQueriesOn('map');
         $this->get('/api/v1/maps')->assertStatus(503)->assertJsonPath('error', 'The map catalogue could not be read just now.');
     }
 

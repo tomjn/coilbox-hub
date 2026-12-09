@@ -297,6 +297,15 @@ The replay check keeps what players drew on the map, which the unit map draws an
 
 A replay whose file cannot be fetched or read is printed as an error, and the command exits with a failure after doing the rest. Running it again reads only the replays that failed. To read one replay again, give its game id after the command name.
 
+## Taking a map down, or putting it back (#986)
+
+A map whose `listed` column is false has no page, no card on `/maps`, no entry in `GET /api/v1/maps` or the map lookup, and no line in the sitemap. A map pack that names it still shows it, marked taken down. The `asset_licence` rows for maps no longer decide this. They stay as the record of the August 2026 decision, and the migration that added `listed` unlisted every map one of them denied.
+
+Run these in `/srv/www/hub.coilbox.org/current`, with the map's page address name (the part after `/map/`) in place of `the-slug`:
+
+1. `sudo -u www-data php artisan tinker --execute="echo DB::table('map')->where('slug', 'the-slug')->update(['listed' => false]);"` takes the map down. It prints `1` when it found the map. Use `true` to put it back.
+2. `sudo -u www-data php artisan tinker --execute="App\Support\HubCache::invalidate([App\Support\HubCache::MAPS]);"` clears the pages and listings that held the map. Without it the map stays visible until its cached pages expire.
+
 ## Staged pictures return 404
 
 Staged pictures live in `shared/storage/app/staged-pictures`. PHP-FPM runs as `www-data`, so that folder must be group `www-data` and mode `2775`. Check it with `ls -ld /srv/www/hub.coilbox.org/shared/storage/app/staged-pictures`.

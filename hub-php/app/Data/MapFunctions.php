@@ -112,7 +112,8 @@ final class MapFunctions
 
     /**
      * `map_facts`: what the hub holds about each named map, as one JSON
-     * array. A name the hub does not hold is left out.
+     * array. A name the hub does not hold is left out. Each entry says whether
+     * the map is `listed`, which is the caller's to act on.
      *
      * @param  list<string>  $names
      * @return list<array<string, mixed>>
@@ -154,6 +155,7 @@ final class MapFunctions
             $real = fn (string $column) => Values::read('float', $map[$column]);
             $out[] = [
                 'map_name' => $map['map_name'],
+                'listed' => (bool) $map['listed'],
                 'facts' => [
                     'slug' => $map['slug'],
                     'display_name' => $map['display_name'],

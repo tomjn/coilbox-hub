@@ -193,7 +193,7 @@ final class MapViews
     {
         return [
             'id' => $map['id'], 'map_name' => $map['map_name'], 'slug' => $map['slug'], 'display_name' => $map['display_name'],
-            'width_elmos' => $map['width_elmos'], 'height_elmos' => $map['height_elmos'], 'tags' => self::tags($map),
+            'width_elmos' => $map['width_elmos'], 'height_elmos' => $map['height_elmos'], 'tags' => self::tags($map), 'listed' => $map['listed'],
         ];
     }
 
@@ -251,7 +251,7 @@ final class MapViews
     {
         return array_map(fn ($row) => (array) $row, DB::table('map_pack_map as entry')
             ->leftJoin('map', 'map.map_name', '=', 'entry.map_name')
-            ->select('entry.pack_id', 'entry.map_name', 'entry.position', 'map.slug', 'map.display_name', 'map.archive_filename')
+            ->select('entry.pack_id', 'entry.map_name', 'entry.position', 'map.slug', 'map.display_name', 'map.archive_filename', 'map.listed')
             ->get()->all());
     }
 

@@ -75,8 +75,7 @@ class SeoTest extends TestCase
     {
         $this->galleryItem(['id' => self::ITEM, 'updated_at' => '2026-10-03 09:00:00.000000']);
         $this->seedMap('22222222-2222-4222-8222-222222222222', 'Seed', 'seed');
-        $this->seedMap('33333333-3333-4333-8333-333333333333', 'Gone', 'gone');
-        $this->seedMapLicence('Seed');
+        $this->seedMap('33333333-3333-4333-8333-333333333333', 'Gone', 'gone', ['listed' => false]);
         $this->insertGame('BAR');
         $this->insertReleases('BAR', [['version' => '1.0'], ['version' => '2.0']]);
         $this->insertUnits('BAR', [['unit_name' => 'armcom']]);

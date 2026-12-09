@@ -5,7 +5,6 @@ namespace App\Domain\Seo;
 use App\Data\Data;
 use App\Domain\Gallery\Feed;
 use App\Domain\Games\ReadAll;
-use App\Domain\Maps\Lookup;
 use App\Domain\Replays\LobbyServerPages;
 use App\Support\HubCache;
 use RuntimeException;
@@ -118,8 +117,7 @@ final class Sitemap
     }
 
     /**
-     * Maps the hub publishes a page for, by the licence gate the map page
-     * applies, so a taken down map is not listed.
+     * Maps that are listed, which are the ones with a page.
      *
      * @return list<array{slug: string}>
      */
@@ -127,20 +125,9 @@ final class Sitemap
     {
         return HubCache::remember('sitemap:maps', [HubCache::MAPS], HubCache::WEEKS, function () {
             $client = Data::anon();
-            $rows = self::all(ReadAll::rows(fn () => $client->from('map')->select('map_name,slug')->order('slug')), 'the maps');
-            $published = Lookup::publishedNames(Data::admin(), array_values(array_unique(array_map(fn ($row) => (string) $row['map_name'], $rows))));
-            if ($published === null) {
-                throw new RuntimeException('Could not read the map licences for the sitemap.');
-            }
-            $published = array_flip($published);
-            $out = [];
-            foreach ($rows as $row) {
-                if (isset($published[$row['map_name']])) {
-                    $out[] = ['slug' => (string) $row['slug']];
-                }
-            }
+            $rows = self::all(ReadAll::rows(fn () => $client->from('map')->select('slug')->eq('listed', true)->order('slug')), 'the maps');
 
-            return $out;
+            return array_map(fn ($row) => ['slug' => (string) $row['slug']], $rows);
         });
     }
 

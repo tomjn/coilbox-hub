@@ -8,7 +8,6 @@ use App\Domain\Profile\Contributions;
 use App\Support\HubCache;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 use Tests\Concerns\SeedsGalleryRows;
 use Tests\Concerns\SeedsGameUnitFacts;
 use Tests\Concerns\SeedsMapRows;
@@ -26,13 +25,12 @@ class ContributionsTest extends TestCase
 
     private const OTHER = 'c0000000-0000-0000-0000-000000000002';
 
-    /** The account's profile and a licence row that lets every map be listed. */
+    /** The account's profile. */
     private function seedBase(bool $withProfile = true): void
     {
         if ($withProfile) {
             DB::table('profile')->insert(['user_id' => self::ACCOUNT, 'display_name' => 'Zyx Contributor', 'created_at' => '2026-10-01 10:00:00.000000', 'updated_at' => '2026-10-01 10:00:00.000000']);
         }
-        $this->seedMapLicence();
     }
 
     private function load(): ?array
@@ -117,27 +115,16 @@ class ContributionsTest extends TestCase
         $this->assertSame([['shortname' => 'ZYX', 'label' => 'ZYX', 'logo' => null]], $profile['games']['recent']);
     }
 
-    public function test_a_map_the_licence_gate_refuses_is_neither_counted_nor_listed(): void
+    public function test_a_map_that_is_not_listed_is_neither_counted_nor_listed(): void
     {
         $this->seedBase();
-        $this->seedMapLicence('Zyx Taken Down', 'denied', 'denied');
         $this->seedMap($this->mapId('m1'), 'Zyx Fine', 'zyx-fine', ['owner_user_id' => self::ACCOUNT]);
-        $this->seedMap($this->mapId('m2'), 'Zyx Taken Down', 'zyx-taken-down', ['owner_user_id' => self::ACCOUNT]);
+        $this->seedMap($this->mapId('m2'), 'Zyx Taken Down', 'zyx-taken-down', ['owner_user_id' => self::ACCOUNT, 'listed' => false]);
 
         $profile = $this->load();
 
         $this->assertSame(1, $profile['maps']['count']);
         $this->assertSame(['zyx-fine'], array_column($profile['maps']['recent'], 'slug'));
-    }
-
-    public function test_an_unreadable_licence_gate_fails_the_page_rather_than_listing_every_map(): void
-    {
-        $this->seedBase();
-        $this->failQueriesOn('asset_licence');
-
-        $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('licence gate');
-        $this->load();
     }
 
     public function test_recent_lists_are_newest_first_and_stop_at_their_limit(): void

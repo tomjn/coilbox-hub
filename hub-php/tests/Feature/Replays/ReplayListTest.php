@@ -70,8 +70,8 @@ class ReplayListTest extends ModerationTestCase
         return $found[1];
     }
 
-    /** The map catalogue holds Tangerine, with a minimap, and a licence that lets it be shown. */
-    private function catalogueTangerine(string $licence = 'allowed'): void
+    /** The map catalogue holds Tangerine, with a minimap, and it is listed unless the test says not. */
+    private function catalogueTangerine(bool $listed = true): void
     {
         $now = '2026-10-01 10:00:00.000000';
         $id = 'aaaaaaaa-0000-4000-8000-000000000001';
@@ -79,11 +79,7 @@ class ReplayListTest extends ModerationTestCase
             'id' => $id, 'map_name' => 'Tangerine_Remake 1.0', 'slug' => 'tangerine-remake', 'display_name' => 'Tangerine',
             'width_elmos' => 8192, 'height_elmos' => 8192, 'world_height_min' => 0.0, 'world_height_max' => 100.0,
             'appearance' => '{}', 'curated_tags' => '[]', 'source_hash' => 'h', 'source_archive' => 'tangerine',
-            'catalog_version' => 1, 'facts_digest' => 'd', 'seen_at' => $now, 'created_at' => $now, 'updated_at' => $now,
-        ]);
-        DB::table('asset_licence')->insert([
-            'id' => 'bbbbbbbb-0000-4000-8000-000000000001', 'all_maps' => true, 'checked_at' => $now, 'checked_by' => 'test',
-            'redistribute_extracted' => $licence, 'redistribute_rendered' => $licence, 'created_at' => $now, 'updated_at' => $now,
+            'catalog_version' => 1, 'facts_digest' => 'd', 'seen_at' => $now, 'created_at' => $now, 'updated_at' => $now, 'listed' => $listed,
         ]);
         DB::table('asset')->insert([
             'id' => 'cccccccc-0000-4000-8000-000000000001', 'map_name' => 'Tangerine_Remake 1.0', 'variant' => 'minimap',
@@ -331,9 +327,9 @@ class ReplayListTest extends ModerationTestCase
         $this->assertSame(1, substr_count($this->get('/replays?min_length=5')->getContent(), 'aria-current="true"'));
     }
 
-    public function test_a_map_the_catalogue_does_not_publish_gets_a_drawing(): void
+    public function test_a_map_that_is_not_listed_gets_a_drawing(): void
     {
-        $this->catalogueTangerine('refused');
+        $this->catalogueTangerine(listed: false);
         $this->listBar();
 
         $this->get('/replays')->assertOk()
