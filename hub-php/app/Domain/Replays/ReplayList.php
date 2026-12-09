@@ -395,10 +395,12 @@ final class ReplayList
             // A failed read throws out of the loader, so an error answer is never cached.
             // The key's version changes when the shape does, so entries cached in an older shape are not read.
             return HubCache::remember('replays:maps:v2:'.md5(json_encode($names)), [HubCache::MAPS, HubCache::ASSETS], HubCache::WEEKS, function () use ($names) {
-                $client = Data::anon();
-                $rows = $client->from('map_browse')
-                    ->select('map_name,slug,display_name,map_version,width_elmos,height_elmos')->eq('listed', true)->in('map_name', $names)->get();
-                $pictures = Listing::pictures($client, $rows);
+                $rows = array_map(fn (object $row) => [
+                    'map_name' => (string) $row->map_name, 'slug' => (string) $row->slug, 'display_name' => $row->display_name,
+                    'map_version' => $row->map_version, 'width_elmos' => (int) $row->width_elmos, 'height_elmos' => (int) $row->height_elmos,
+                ], DB::table('map')->where('listed', true)->whereIn('map_name', $names)
+                    ->get(['map_name', 'slug', 'display_name', 'map_version', 'width_elmos', 'height_elmos'])->all());
+                $pictures = Listing::pictures(Data::anon(), $rows);
                 $maps = [];
                 foreach ($rows as $row) {
                     $maps[$row['map_name']] = [
@@ -412,7 +414,7 @@ final class ReplayList
 
                 return $maps;
             });
-        } catch (DataException) {
+        } catch (DataException|QueryException) {
             return [];
         }
     }
