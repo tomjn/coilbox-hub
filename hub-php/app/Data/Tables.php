@@ -83,14 +83,6 @@ final class Tables
             'id' => 'int', 'game_id' => 'uuid', 'requested_by' => 'uuid', 'requested_by_name' => 'text',
             'note' => 'text', 'state' => 'text', 'decided_by' => 'uuid', 'decided_at' => 'ts', 'created_at' => 'ts',
         ],
-        // A view, worked out by GameBrowse. Read only.
-        'game_browse' => [
-            'shortname' => 'text', 'display_name' => 'text', 'description' => 'text', 'faction_count' => 'int',
-            'unit_count' => 'int', 'item_count' => 'int', 'logo_path' => 'text', 'logo_hash' => 'text',
-            'logo_staged_tier' => 'text', 'featured_at' => 'ts', 'downloads' => 'json', 'card_path' => 'text',
-            'card_hash' => 'text', 'card_staged_tier' => 'text', 'banner_path' => 'text', 'banner_hash' => 'text',
-            'banner_staged_tier' => 'text', 'base_game' => 'text', 'links' => 'json',
-        ],
         'asset' => [
             'id' => 'uuid', 'game' => 'text', 'unit_name' => 'text', 'map_name' => 'text', 'variant' => 'text',
             'source_hash' => 'text', 'hash' => 'text', 'encode_profile' => 'text', 'path' => 'text', 'origin' => 'text',

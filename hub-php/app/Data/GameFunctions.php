@@ -12,9 +12,8 @@ use stdClass;
  * The game catalogue's Postgres functions, done in PHP on the local tables:
  * `submit_game_facts` (20261021120000_game_base_game.sql),
  * `offer_game_download_sources` and `decide_game_download_offer`
- * (20260918180000_game_download_offers.sql) and `game_sample_units`
- * (20260918130000_game_sample_units.sql). Each keeps its grants, its locking
- * and its answers.
+ * (20260918180000_game_download_offers.sql). Each keeps its grants, its
+ * locking and its answers. `game_sample_units` is `Sides::sampleUnits`.
  */
 final class GameFunctions
 {
@@ -23,7 +22,6 @@ final class GameFunctions
         'submit_game_facts' => ['service_role'],
         'offer_game_download_sources' => ['service_role'],
         'decide_game_download_offer' => ['authenticated'],
-        'game_sample_units' => ['anon', 'authenticated', 'service_role'],
     ];
 
     public static function handles(string $function): bool
@@ -33,7 +31,7 @@ final class GameFunctions
 
     public static function writes(string $function): bool
     {
-        return $function !== 'game_sample_units';
+        return true;
     }
 
     /** @param array<string, mixed> $args */
@@ -51,7 +49,6 @@ final class GameFunctions
                 'submit_game_facts' => self::submitGameFacts($caller, $args->p_submission ?? null, $args->p_submitted_by ?? null),
                 'offer_game_download_sources' => self::offerGameDownloadSources($args->p_shortname ?? null, $args->p_sources ?? null, $args->p_offered_by ?? null),
                 'decide_game_download_offer' => self::decideGameDownloadOffer($caller, (int) ($args->p_offer_id ?? 0), (bool) ($args->p_accept ?? false)),
-                'game_sample_units' => self::gameSampleUnits($caller, (array) ($args->p_shortnames ?? []), $args->p_count ?? null),
             };
         } catch (QueryException $e) {
             throw new LocalException($e->getMessage(), 503, null);
@@ -441,33 +438,6 @@ final class GameFunctions
 
             return true;
         });
-    }
-
-    /**
-     * Up to six random live units of each game named, for the listing's
-     * faces. Runs as the caller, so a hidden game gives none.
-     *
-     * @param  list<mixed>  $shortnames
-     * @return list<array{shortname: string, unit_name: string, full_name: ?string, faction_key: ?string}>
-     */
-    private static function gameSampleUnits(Caller $caller, array $shortnames, mixed $count): array
-    {
-        $limit = min(max((int) ($count ?? 0), 0), 6);
-        if ($limit === 0 || $shortnames === []) {
-            return [];
-        }
-        $games = DB::table('game as g')->whereIn('g.shortname', array_map('strval', $shortnames));
-        Policies::read($caller, $games, 'game', 'g');
-        $out = [];
-        foreach ($games->get(['g.id', 'g.shortname']) as $game) {
-            $units = DB::table('game_unit')->where('game_id', $game->id)->whereNull('removed_at')
-                ->inRandomOrder()->limit($limit)->get(['unit_name', 'full_name', 'faction_key']);
-            foreach ($units as $unit) {
-                $out[] = ['shortname' => $game->shortname, 'unit_name' => $unit->unit_name, 'full_name' => $unit->full_name, 'faction_key' => $unit->faction_key];
-            }
-        }
-
-        return $out;
     }
 
     /** @param array<string, mixed> $row */

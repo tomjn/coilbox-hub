@@ -6,6 +6,7 @@ use App\Data\Data;
 use App\Data\DataException;
 use App\Data\MapArchives;
 use App\Data\Values;
+use App\Domain\Games\Query;
 use App\Domain\Mirrors\Catalogue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -319,7 +320,7 @@ class LocalMirrorsTest extends ModerationTestCase
         $listed = MapArchives::listed(null);
         $this->assertSame(['Comet Catcher 1.8'], array_keys($listed));
         $this->assertSame(['2026-11-18T10:00:00+00:00', [$copy['value']]], [Values::read('ts', $listed['Comet Catcher 1.8']['uploaded_at']), $listed['Comet Catcher 1.8']['urls']]);
-        $game = Data::anon()->from('game_browse')->select('shortname,downloads')->get();
+        $game = Query::fetchGames()['games'];
         $this->assertSame('https://mirror.test/games/bar-1.sdz', $game[0]['downloads'][0]['value']);
 
         DB::table('mirror')->update(['healthy' => false]);

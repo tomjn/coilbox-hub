@@ -5,8 +5,11 @@ namespace App\Domain\Assets;
 use App\Data\Client;
 use App\Data\Data;
 use App\Data\DataException;
+use App\Data\Values;
 use App\Domain\Games\ReadAll;
 use App\Support\HubCache;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The one place that turns an asset into something a page can render,
@@ -285,6 +288,56 @@ final class AssetResolver
                 continue;
             }
             $held = self::withPending($held, $pending);
+        }
+
+        return $held;
+    }
+
+    /**
+     * As {@see fetchHeldAssets()} for unit pictures only, in two queries
+     * whatever the number of units, for a page that draws units of many games
+     * (#990). Each query reads every pairing of the games, unit names and
+     * variants asked for, and keeps only the pairings asked for. A failed
+     * read draws placeholders, as there.
+     *
+     * @param  list<array{keyedOn: 'unit', game: string, unitName: string, variant: string}>  $identities
+     * @return array<string, array<string, mixed>>
+     */
+    public static function fetchHeldUnitAssets(array $identities): array
+    {
+        $wanted = [];
+        foreach (self::ladderIdentities($identities) as $identity) {
+            $wanted[Have::identityKey($identity)] = $identity;
+        }
+        if ($wanted === []) {
+            return [];
+        }
+        $asked = fn (string $moderation) => DB::table('asset')
+            ->where('moderation', $moderation)
+            ->whereIn('game', array_values(array_unique(array_column($wanted, 'game'))))
+            ->whereIn('unit_name', array_values(array_unique(array_column($wanted, 'unitName'))))
+            ->whereIn('variant', array_values(array_unique(array_column($wanted, 'variant'))));
+        $keep = fn (array $rows) => array_values(array_filter($rows, fn (array $row) => isset($wanted[Have::identityKey(Have::rowIdentity($row))])));
+
+        $held = [];
+        try {
+            $rows = $asked('approved')->get(array_map('trim', explode(',', self::SERVE_COLUMNS)))->map(fn ($row) => [
+                ...(array) $row,
+                'width' => Values::read('int', $row->width),
+                'height' => Values::read('int', $row->height),
+                'world_height_min' => Values::read('float', $row->world_height_min),
+                'world_height_max' => Values::read('float', $row->world_height_max),
+            ])->all();
+            $held = self::heldRows($keep($rows));
+        } catch (QueryException) {
+            // Placeholders, as a failed chunk draws.
+        }
+        try {
+            $pending = $asked('pending')->whereNull('bytes_missing_at')
+                ->get(array_map('trim', explode(',', self::PENDING_COLUMNS)))->map(fn ($row) => (array) $row)->all();
+            $held = self::withPending($held, $keep($pending));
+        } catch (QueryException) {
+            // As above.
         }
 
         return $held;

@@ -66,9 +66,6 @@ final class Rest
     /** @return array{rows: list<array<string, mixed>>, count: int|null} */
     private function read(string $table, Request $request, bool $head): array
     {
-        if ($table === 'game_browse') {
-            return GameBrowse::read($this->caller, $this, $request, $head);
-        }
         if ($table === 'item_facet') {
             return ItemRules::facets($this->caller, $this, $request, $head);
         }

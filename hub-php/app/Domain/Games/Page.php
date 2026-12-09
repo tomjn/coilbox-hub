@@ -2,22 +2,30 @@
 
 namespace App\Domain\Games;
 
-use App\Data\Client;
 use App\Data\DataException;
 use App\Data\MirrorSources;
+use App\Support\TextOrder;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Everything one game's page shows, in one place a test can reach (#226).
  *
- * Nothing here needs the secret key. There is no licence gate in front of a
- * game, so the whole read runs through an anonymous client and row level
- * security.
+ * The page keeps to what its viewer may see, by {@see Viewer}. The cached
+ * page is read as anybody, and the edit page as its signed in visitor.
  */
 final class Page
 {
+    /** The columns of `game` the page reads. */
+    private const COLUMNS = [
+        'id', 'shortname', 'display_name', 'description', 'links', 'conquest_factions', 'owner_user_id', 'hidden_at', 'base_game',
+        'logo_path', 'logo_hash', 'logo_staged_tier', 'banner_path', 'banner_hash', 'banner_staged_tier',
+        'card_path', 'card_hash', 'card_staged_tier',
+    ];
+
     /**
-     * Null when the game is not there or a read fails.
+     * Null when the game is not there, the viewer may not see it, or a read
+     * fails.
      *
      * The page is an array with the keys `shortname`, `display_name`,
      * `description`, `links`, `conquest_factions`, `faction_count`,
@@ -29,81 +37,67 @@ final class Page
      *
      * @return array<string, mixed>|null
      */
-    public static function loadGamePage(Client $client, string $shortname): ?array
+    public static function loadGamePage(string $shortname, ?Viewer $viewer = null): ?array
     {
-        // One query for the row and everything hanging off it, one for the two
-        // aggregates. The counts live in public.game_browse rather than on
-        // public.game because they are queries and not stored values. The embeds ride the
-        // foreign keys the catalog tables already declare.
-        $factionColumns = 'key,name,logo_path,tagline,description';
+        $viewer ??= Viewer::anyone();
         try {
-            $held = $client
-                ->from('game')
-                ->select(
-                    'id,shortname,display_name,description,links,conquest_factions,owner_user_id,hidden_at,base_game,'.
-                    'logo_path,logo_hash,logo_staged_tier,banner_path,banner_hash,banner_staged_tier,'.
-                    'card_path,card_hash,card_staged_tier,'.
-                    'game_download_source(kind,value,asset,filename,sort_order),'.
-                    'game_faction('.$factionColumns.'),'.
-                    'game_version(version,last_seen_at)',
-                )
-                ->eq('shortname', $shortname)
-                ->order('sort_order', ascending: true, foreignTable: 'game_download_source')
-                ->order('id', ascending: true, foreignTable: 'game_download_source')
-                ->order('name', ascending: true, foreignTable: 'game_faction')
-                ->order('last_seen_at', ascending: false, foreignTable: 'game_version')
-                ->limit(1, foreignTable: 'game_version')
-                ->maybeSingle();
-            $counts = $client
-                ->from('game_browse')
-                ->select('faction_count,unit_count,item_count')
-                ->eq('shortname', $shortname)
-                ->maybeSingle();
-        } catch (DataException) {
-            return null;
-        }
-        if ($held === null || $counts === null) {
+            $held = $viewer->games(DB::table('game as g'))->where('g.shortname', $shortname)
+                ->first(array_map(fn (string $column) => 'g.'.$column, self::COLUMNS));
+            if ($held === null) {
+                return null;
+            }
+            $held = (array) $held;
+            $counts = Query::counts([$held])[$held['id']];
+            $factions = TextOrder::orderBy(DB::table('game_faction')->where('game_id', $held['id']), 'name')
+                ->get(['key', 'name', 'logo_path', 'tagline', 'description'])->map(fn ($row) => (array) $row)->all();
+            $sources = DB::table('game_download_source')->where('game_id', $held['id'])->orderBy('sort_order')->orderBy('id')
+                ->get(['kind', 'value', 'asset', 'filename'])->map(fn ($row) => (array) $row)->all();
+            $release = $viewer->versions(DB::table('game_version as v')->join('game as g', 'g.id', '=', 'v.game_id'))
+                ->where('v.game_id', $held['id'])->orderByRaw('v.last_seen_at is null desc')->orderByDesc('v.last_seen_at')
+                ->value('v.version');
+        } catch (QueryException) {
             return null;
         }
 
-        $base = ($held['base_game'] ?? null) ? Mutators::loadBaseGame($client, $held['base_game']) : null;
-        $mutators = Mutators::loadMutators($client, $held['shortname']);
+        $base = ($held['base_game'] ?? null) ? Mutators::loadBaseGame($held['base_game'], $viewer) : null;
+        $mutators = Mutators::loadMutators($held['shortname'], $viewer);
 
-        $factions = array_values(array_filter(
-            $held['game_faction'] ?? [],
-            fn (array $faction) => ! Factions::isRandomFaction($faction),
-        ));
-        $factions = array_map(fn (array $faction) => $faction + ['tagline' => null, 'description' => null], $factions);
-        $factions = self::withLiveLogos($client, $held['shortname'], $factions);
+        $factions = array_values(array_filter($factions, fn (array $faction) => ! Factions::isRandomFaction($faction)));
+        $factions = self::withLiveLogos($held['shortname'], $factions);
 
         return [
-            'id' => $held['id'] ?? null,
-            'shortname' => $held['shortname'] ?? null,
-            'display_name' => $held['display_name'] ?? null,
-            'description' => $held['description'] ?? null,
-            'links' => Catalog::parseGameLinks($held['links'] ?? null),
-            'conquest_factions' => Catalog::parseConquestFactions($held['conquest_factions'] ?? null),
+            'id' => $held['id'],
+            'shortname' => $held['shortname'],
+            'display_name' => $held['display_name'],
+            'description' => $held['description'],
+            'links' => Catalog::parseGameLinks(self::json($held['links'])),
+            'conquest_factions' => Catalog::parseConquestFactions(self::json($held['conquest_factions'])),
             'faction_count' => $counts['faction_count'],
             'unit_count' => $counts['unit_count'],
             'item_count' => $counts['item_count'],
             'factions' => $factions,
-            'release' => $held['game_version'][0]['version'] ?? null,
-            'owner_user_id' => $held['owner_user_id'] ?? null,
-            'hidden_at' => $held['hidden_at'] ?? null,
-            'logo_path' => $held['logo_path'] ?? null,
-            'logo_hash' => $held['logo_hash'] ?? null,
-            'logo_staged_tier' => $held['logo_staged_tier'] ?? null,
-            'banner_path' => $held['banner_path'] ?? null,
-            'banner_hash' => $held['banner_hash'] ?? null,
-            'banner_staged_tier' => $held['banner_staged_tier'] ?? null,
-            'card_path' => $held['card_path'] ?? null,
-            'card_hash' => $held['card_hash'] ?? null,
-            'card_staged_tier' => $held['card_staged_tier'] ?? null,
-            'downloads' => [...Download::readDownloads($held['game_download_source'] ?? null), ...self::mirrorCopies($client, $held['id'] ?? null)],
-            'base_game' => $held['base_game'] ?? null,
+            'release' => $release,
+            'owner_user_id' => $held['owner_user_id'],
+            'hidden_at' => $held['hidden_at'],
+            'logo_path' => $held['logo_path'],
+            'logo_hash' => $held['logo_hash'],
+            'logo_staged_tier' => $held['logo_staged_tier'],
+            'banner_path' => $held['banner_path'],
+            'banner_hash' => $held['banner_hash'],
+            'banner_staged_tier' => $held['banner_staged_tier'],
+            'card_path' => $held['card_path'],
+            'card_hash' => $held['card_hash'],
+            'card_staged_tier' => $held['card_staged_tier'],
+            'downloads' => [...Download::readDownloads($sources), ...self::mirrorCopies($held['id'])],
+            'base_game' => $held['base_game'],
             'base' => $base,
             'mutators' => $mutators,
         ];
+    }
+
+    private static function json(?string $stored): mixed
+    {
+        return $stored === null ? null : json_decode($stored, true);
     }
 
     /**
@@ -113,29 +107,29 @@ final class Page
      * @param  list<array<string, mixed>>  $factions
      * @return list<array<string, mixed>>
      */
-    private static function withLiveLogos(Client $client, string $shortname, array $factions): array
+    private static function withLiveLogos(string $shortname, array $factions): array
     {
         if ($factions === []) {
             return $factions;
         }
         try {
-            $logos = $client->from('asset')
-                ->select('faction_key,path')
-                ->eq('game', $shortname)
-                ->eq('variant', 'logo')
-                ->eq('moderation', 'approved')
-                ->eq('tier', 'static')
-                ->not('faction_key', 'is', null)
-                ->order('updated_at', ascending: false)
-                ->order('id')
-                ->get();
-        } catch (DataException) {
+            $logos = DB::table('asset')
+                ->where('game', $shortname)
+                ->where('variant', 'logo')
+                ->where('moderation', 'approved')
+                ->where('tier', 'static')
+                ->whereNotNull('faction_key')
+                ->orderByRaw('updated_at is null desc')
+                ->orderByDesc('updated_at')
+                ->orderBy('id')
+                ->get(['faction_key', 'path']);
+        } catch (QueryException) {
             // The stored logos are the best left to show.
             return $factions;
         }
         $newest = [];
         foreach ($logos as $logo) {
-            $newest[$logo['faction_key']] ??= $logo['path'];
+            $newest[$logo->faction_key] ??= $logo->path;
         }
 
         return array_map(fn (array $faction) => ['logo_path' => $newest[$faction['key']] ?? null] + $faction, $factions);
@@ -148,7 +142,7 @@ final class Page
      *
      * @return list<array<string, mixed>>
      */
-    private static function mirrorCopies(Client $client, ?string $gameId): array
+    private static function mirrorCopies(?string $gameId): array
     {
         if ($gameId === null) {
             return [];

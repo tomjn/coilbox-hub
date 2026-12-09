@@ -2,7 +2,6 @@
 
 namespace Tests\Unit\Games;
 
-use App\Data\Data;
 use App\Domain\Assets\AssetResolver;
 use App\Domain\Assets\Have;
 use App\Domain\Games\Sides;
@@ -156,7 +155,7 @@ class SidesTest extends TestCase
         $this->insertUnits('ZK', [['unit_name' => 'zkcom', 'full_name' => 'Zero Commander']]);
         $this->insertUnitPicture('BYAR', 'armcom', 'buildpic');
 
-        $sides = Sides::loadGameSides(Data::anon(), ['BYAR', 'ZK']);
+        $sides = Sides::loadGameSides(['BYAR', 'ZK']);
 
         $this->assertSame('Armada Commander', $sides['BYAR']['commanders']['armada']['label']);
         $this->assertSame('static', $sides['BYAR']['commanders']['armada']['picture']['from']);
@@ -169,7 +168,7 @@ class SidesTest extends TestCase
     {
         $this->insertGame('BYAR');
 
-        $this->assertSame([], Sides::loadGameSides(Data::anon(), []));
-        $this->assertSame([], $this->withBrokenDatabase(fn () => Sides::loadGameSides(Data::anon(), ['BYAR'])));
+        $this->assertSame([], Sides::loadGameSides([]));
+        $this->assertSame([], $this->withBrokenDatabase(fn () => Sides::loadGameSides(['BYAR'])));
     }
 }

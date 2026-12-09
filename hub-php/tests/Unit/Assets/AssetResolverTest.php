@@ -316,6 +316,31 @@ class AssetResolverTest extends TestCase
         $this->assertCount(120, AssetResolver::fetchHeldAssets(Data::anon(), $identities));
     }
 
+    public function test_the_unit_read_answers_as_the_general_read_in_two_queries(): void
+    {
+        $this->seedRows([
+            $this->unitRow(),
+            $this->unitRow(['variant' => 'render:angled', 'path' => 'units/bar/render/angled.webp']),
+            $this->unitRow(['game' => 'zk', 'unit_name' => 'armwin', 'path' => 'units/zk/buildpic/w.webp']),
+            // A pairing nobody asked for, bar's armwin, is left out.
+            $this->unitRow(['unit_name' => 'armwin', 'path' => 'units/bar/buildpic/w.webp']),
+            $this->unitRow(['game' => 'zk', 'unit_name' => 'armsolar', 'moderation' => 'pending']),
+            $this->unitRow(['game' => 'zk', 'unit_name' => 'corcom', 'bytes_missing_at' => '2026-09-14 12:00:00.000000']),
+        ]);
+        $identities = [$this->buildpic(), AssetResolver::unit('zk', 'armwin'), AssetResolver::unit('zk', 'armsolar'), AssetResolver::unit('zk', 'corcom')];
+        $general = AssetResolver::fetchHeldAssets(Data::anon(), $identities);
+        $this->queries = [];
+
+        $held = AssetResolver::fetchHeldUnitAssets($identities);
+
+        $this->assertCount(2, $this->queries);
+        ksort($general);
+        ksort($held);
+        $this->assertSame($general, $held);
+        $this->assertArrayNotHasKey(Have::identityKey(AssetResolver::unit('bar', 'armwin')), $held);
+        $this->assertSame([], AssetResolver::fetchHeldUnitAssets([]));
+    }
+
     public function test_a_query_that_errors_draws_placeholders(): void
     {
         $this->seedRows([$this->unitRow()]);
