@@ -4,6 +4,9 @@ namespace App\Domain\Moderation;
 
 use App\Data\Client;
 use App\Data\DataException;
+use App\Domain\Maps\MapTags;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The two things a person does to one map by hand, `lib/maps/moderation.ts`
@@ -159,7 +162,7 @@ final class MapModeration
 
     /**
      * One map as its moderation view shows it, or null. The derived tags are
-     * the listing's merged tags minus the curated ones.
+     * the map's tags minus the curated ones.
      *
      * @return array{id: string, mapName: string, slug: string, displayName: string|null, curatedTags: list<string>, derivedTags: list<string>, featuredAt: string|null}|null
      */
@@ -174,9 +177,9 @@ final class MapModeration
             return null;
         }
         try {
-            $listing = $session->from('map_listing')->select('tags')->eq('slug', $slug)->maybeSingle();
-        } catch (DataException) {
-            $listing = null;
+            $facts = DB::table('map')->where('slug', $slug)->first(MapTags::COLUMNS);
+        } catch (QueryException) {
+            $facts = null;
         }
         $curated = $map['curated_tags'] ?? [];
 
@@ -186,7 +189,7 @@ final class MapModeration
             'slug' => $map['slug'],
             'displayName' => $map['display_name'],
             'curatedTags' => $curated,
-            'derivedTags' => array_values(array_filter($listing['tags'] ?? [], fn ($tag) => ! in_array($tag, $curated, true))),
+            'derivedTags' => array_values(array_filter($facts === null ? [] : MapTags::of($facts), fn ($tag) => ! in_array($tag, $curated, true))),
             'featuredAt' => $map['featured_at'],
         ];
     }
