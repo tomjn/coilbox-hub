@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\ServerTiming;
 use App\Support\Api;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -28,6 +29,9 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // Behind the web server on the same machine.
         $middleware->trustProxies(at: '127.0.0.1');
+
+        // Web and API, so every response says how long it took (#985).
+        $middleware->prepend(ServerTiming::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // The API answers errors as `{"error": "..."}` with CORS headers, as the

@@ -313,6 +313,43 @@ The hub posts each new map, new game facts and new replay to one Discord channel
 
 A post Discord refuses, for example because the webhook was deleted, is kept in failed jobs (see [Failed jobs](#failed-jobs)).
 
+## Page timing (#985)
+
+Every web and API response carries a `Server-Timing` header with three entries: `app` is the time from the start of Laravel to the finished response, `db` is the time in database queries with the query count, and `cache` is the `HubCache` hits and misses. Read it with `curl -sI https://hub.coilbox.org/maps`, or in the Network tab of a browser's dev tools. A deploy turns it on, and the two steps below add the droplet's own logs. Neither is installed by a deploy, so run them by hand.
+
+### Log request times in Nginx
+
+`app` leaves out Nginx's queueing and the time to send the body. These two figures in the access log show both. `$request_time` is the whole request, and `$upstream_response_time` is the time PHP-FPM took.
+
+1. `log_format` is allowed only in the `http` block. Make `/etc/nginx/conf.d/hub-timing.conf` with:
+
+   ```
+   log_format hubtiming '$remote_addr [$time_local] "$request" $status $body_bytes_sent '
+                        'request_time=$request_time upstream_response_time=$upstream_response_time';
+   ```
+
+2. In the hub's site, `/etc/nginx/sites-available/hub.coilbox.org`, add this inside the `server` block:
+
+   ```
+   access_log /var/log/nginx/hub.coilbox.org.timing.log hubtiming;
+   ```
+
+3. Run `sudo nginx -t && sudo systemctl reload nginx`. Then `sudo tail /var/log/nginx/hub.coilbox.org.timing.log` shows the new lines.
+
+### Log slow PHP requests
+
+PHP-FPM can write the PHP stack of any request that runs longer than a time you choose. It shows where a slow page was when the time ran out. A pool is one set of workers, and the pool the hub uses is shared with tomjn.com, so its slow requests land in the same file.
+
+1. Open the pool file, `/etc/php/8.4/fpm/pool.d/www.conf`, and set these two lines. Replace `<seconds>` with the threshold you want. Pages that take longer than it are logged:
+
+   ```
+   request_slowlog_timeout = <seconds>
+   slowlog = /var/log/php8.4-fpm.slow.log
+   ```
+
+2. Run `sudo php-fpm8.4 -t && sudo systemctl reload php8.4-fpm`.
+3. After a slow request, `sudo tail /var/log/php8.4-fpm.slow.log` shows its stack. Remove the two lines and reload to turn it off.
+
 ## Mirror signing key
 
 The hub signs upload tokens and the mirror catalogue with one Ed25519 key. The secret half is `HUB_MIRROR_SECRET_KEY` in `shared/.env`. It never goes in the repository, a log or a chat.

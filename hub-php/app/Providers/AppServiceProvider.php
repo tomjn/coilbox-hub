@@ -6,8 +6,11 @@ use App\Auth\HubSession;
 use App\Domain\Links\CurlNetwork;
 use App\Domain\Links\Network;
 use App\Support\Api;
+use App\Support\RequestTiming;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
@@ -19,6 +22,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(Network::class, CurlNetwork::class);
+        $this->app->singleton(RequestTiming::class);
     }
 
     /**
@@ -26,6 +30,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Feeds the `db` entry of the `Server-Timing` header (#985).
+        DB::listen(fn (QueryExecuted $query) => $this->app->make(RequestTiming::class)->query($query->time));
+
         // The limits Supabase Auth applied per address, `token_refresh` and
         // `sign_in_sign_ups`.
         RateLimiter::for('auth-token', function (Request $request) {
