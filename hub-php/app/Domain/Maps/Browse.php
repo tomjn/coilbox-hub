@@ -3,20 +3,20 @@
 namespace App\Domain\Maps;
 
 use App\Data\MapArchives;
-use App\Data\MapViews;
 use App\Data\MirrorSources;
 use App\Data\TextSearch;
 use App\Data\Values;
 use App\Domain\Downloads\Downloads;
 use App\Domain\Replays\MapTotals;
+use App\Support\TextOrder;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
  * The `/maps` grid and rows as MariaDB queries on `map` (#987). Each filter
- * keeps the meaning it had as a column of the old `map_browse` view, worked out
- * in {@see MapViews}. Only the maps on screen are read, with a window count of
- * every map the filters keep, so a page is one query plus the mirror links.
+ * keeps the meaning it had as a column of the old `map_browse` view. Only the
+ * maps on screen are read, with a window count of every map the filters keep,
+ * so a page is one query plus the mirror links.
  *
  * Search still matches in PHP with {@see TextSearch}, over the maps the other
  * filters keep, until #989.
@@ -25,12 +25,6 @@ final class Browse
 {
     /** The columns of `map` a card shows. */
     public const CARD_COLUMNS = ['id', 'map_name', 'slug', 'display_name', 'map_version', 'width_elmos', 'height_elmos', 'start_positions', 'featured_at'];
-
-    /** `constant.solar_collector_energy` in `map_listing`. */
-    private const SOLAR_COLLECTOR_ENERGY = 20;
-
-    /** `constant.elmos_per_square` in `map_listing`. */
-    private const ELMOS_PER_SQUARE = 512;
 
     /** Which column each plain order reads, and whether it goes up. */
     private const SORTS = [
@@ -93,15 +87,12 @@ final class Browse
         $query = DB::table('map as m')->where('m.listed', true);
         // A size band is a derived tag, so `size=small` and `tag=small` are one question.
         foreach ([...$filters['tag'], ...($filters['size'] ? [$filters['size']] : [])] as $tag) {
-            [$sql, $bindings] = self::hasTag($tag);
+            [$sql, $bindings] = MapTags::has($tag);
             $query->whereRaw($sql, $bindings);
         }
         // A credit that folds to nothing filters nothing, as it did on the old view.
         if ($authorKey !== null && $authorKey !== '') {
-            $query->whereExists(fn (Builder $credit) => $credit->selectRaw('1')->from('map_author as ma')
-                ->leftJoin('author_alias as aa', 'aa.from_key', '=', 'ma.key')
-                ->whereColumn('ma.map_id', 'm.id')
-                ->whereRaw('coalesce(aa.to_key, ma.key) = ?', [$authorKey]));
+            self::creditedTo($query, $authorKey);
         }
         // A minimum: somebody after an eight player map will take a twelve.
         if ($filters['players'] !== null) {
@@ -141,6 +132,15 @@ final class Browse
         return $query;
     }
 
+    /** Keep the maps `m` that credit a person, by their key after any merge. */
+    public static function creditedTo(Builder $query, string $authorKey): Builder
+    {
+        return $query->whereExists(fn (Builder $credit) => $credit->selectRaw('1')->from('map_author as ma')
+            ->leftJoin('author_alias as aa', 'aa.from_key', '=', 'ma.key')
+            ->whereColumn('ma.map_id', 'm.id')
+            ->whereRaw('coalesce(aa.to_key, ma.key) = ?', [$authorKey]));
+    }
+
     /**
      * The reader's order, then the name. The name makes every order total, so
      * paging never shows one map twice or skips one.
@@ -161,40 +161,28 @@ final class Browse
         return self::byName($query);
     }
 
-    /**
-     * Name order as {@see MapViews::compareText} gives it, the `en_US.UTF-8`
-     * collation Supabase sorted by. MariaDB's UCA 14 collation with accents and
-     * case gives the same order, and the bytes settle names it calls equal.
-     * SQLite's NOCASE stands in for it in tests.
-     */
+    /** Name order, as {@see TextOrder} gives it. */
     private static function byName(Builder $query): Builder
     {
-        $collation = DB::connection()->getDriverName() === 'sqlite' ? 'nocase' : 'utf8mb4_uca1400_as_cs';
-
-        return $query->orderByRaw('m.map_name collate '.$collation)->orderBy('m.map_name');
+        return TextOrder::orderBy($query, 'm.map_name');
     }
 
     /**
      * The ids of the maps whose text matches a search, among those the query
      * keeps: name, display name, description and author names, as the old
-     * `map_browse.search` column held them.
+     * `map_browse.search` column held them. `/api/v1/maps` searches with it too.
      *
      * @return list<string>
      */
-    private static function searched(Builder $query, string $search): array
+    public static function searched(Builder $query, string $search): array
     {
         $maps = $query->select('m.id', 'm.map_name', 'm.display_name', 'm.description')->get()->all();
-        $aliases = MapViews::aliases();
-        $names = MapViews::displayNames();
-        $credits = [];
-        foreach (DB::table('map_author')->whereIn('map_id', array_column($maps, 'id'))->orderBy('credit_index')->get(['map_id', 'key']) as $author) {
-            // One entry per person per map, at their first credit.
-            $credits[$author->map_id][$aliases[$author->key] ?? (string) $author->key] ??= true;
-        }
+        $people = AuthorNames::ofMaps(array_map(fn (object $map) => (string) $map->id, $maps));
+        $names = AuthorNames::displayNames(array_merge([], ...array_values($people)));
 
         $ids = [];
         foreach ($maps as $map) {
-            $authorNames = array_map(fn ($key) => $names[$key] ?? '', array_keys($credits[$map->id] ?? []));
+            $authorNames = array_map(fn ($key) => $names[$key] ?? '', $people[(string) $map->id] ?? []);
             $vector = TextSearch::vector([$map->map_name, $map->display_name, $map->description, implode(' ', $authorNames)]);
             if (TextSearch::matches($vector, $search)) {
                 $ids[] = (string) $map->id;
@@ -202,41 +190,6 @@ final class Browse
         }
 
         return $ids;
-    }
-
-    /**
-     * Whether a map has a tag, as `map_listing.tags` derives it from the facts
-     * or the curators gave it, as SQL with its bindings. The derived rules are
-     * {@see MapViews::tags}, with Postgres `real` arithmetic.
-     *
-     * @return array{0: string, 1: list<string>}
-     */
-    private static function hasTag(string $tag): array
-    {
-        $void = 'm.void_water = 1';
-        $notVoid = '(m.void_water is null or m.void_water = 0)';
-        $windKnown = 'm.min_wind is not null and m.max_wind is not null';
-        $wind = self::real(self::real('m.min_wind').' + '.self::real('m.max_wind')).' / 2';
-        $longer = '(case when m.width_elmos >= m.height_elmos then m.width_elmos else m.height_elmos end)';
-        $small = 12 * self::ELMOS_PER_SQUARE;
-        $medium = 20 * self::ELMOS_PER_SQUARE;
-
-        $derived = match ($tag) {
-            'void map' => $void,
-            'water map' => "$notVoid and m.water_coverage is not null and ".self::real('m.water_coverage').' > '.self::real('0.20'),
-            'windy' => "$windKnown and $wind > ".self::SOLAR_COLLECTOR_ENERGY,
-            'tidal' => "$notVoid and ".self::real('m.world_height_min').' < 0 and m.tidal_strength is not null and '
-                .self::real('m.tidal_strength').' > '.self::SOLAR_COLLECTOR_ENERGY." and $windKnown and ".self::real('m.tidal_strength')." > $wind",
-            'small' => "$longer <= $small",
-            'medium' => "$longer > $small and $longer <= $medium",
-            'large' => "$longer > $medium",
-            default => null,
-        };
-        $curated = DB::connection()->getDriverName() === 'sqlite'
-            ? 'exists (select 1 from json_each(m.curated_tags) where json_each.value = ?)'
-            : 'json_contains(m.curated_tags, json_quote(?))';
-
-        return [$derived === null ? $curated : "(($derived) or $curated)", [$tag]];
     }
 
     /** Whether the curators tagged a map 1v1, in any case, which makes it a 1v1 map whatever its starts. */
@@ -247,20 +200,14 @@ final class Browse
             : "json_contains(lower(m.curated_tags), '\"1v1\"')";
     }
 
-    /** A value rounded to a Postgres `real`, single precision, as the old view's columns were. SQLite has no such type. */
-    private static function real(string $sql): string
-    {
-        return DB::connection()->getDriverName() === 'sqlite' ? "($sql)" : "cast($sql as float)";
-    }
-
     /**
      * Cards for the rows read, in their order, with the mirror links of only
-     * these maps.
+     * these maps. Each row holds {@see CARD_COLUMNS}.
      *
      * @param  list<object>  $rows
      * @return list<array<string, mixed>>
      */
-    private static function cards(array $rows): array
+    public static function cards(array $rows): array
     {
         $archives = MapArchives::listed(array_map(fn (object $row) => (string) $row->map_name, $rows));
 
