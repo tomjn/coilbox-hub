@@ -80,7 +80,13 @@ final class HubCache
     public static function remember(string $key, array $tags, int $seconds, Closure $load): mixed
     {
         // Wrapped so a loader that legitimately returns null is cached too.
-        $entry = Cache::remember(self::versionedKey($key, $tags), $seconds, fn () => ['value' => $load()]);
+        $hit = true;
+        $entry = Cache::remember(self::versionedKey($key, $tags), $seconds, function () use ($load, &$hit) {
+            $hit = false;
+
+            return ['value' => $load()];
+        });
+        app(RequestTiming::class)->cache($hit);
 
         return $entry['value'];
     }
