@@ -360,9 +360,7 @@ class LocalMapsTest extends ModerationTestCase
         ], $added);
         $entries = DB::table('map_pack_map')->where('pack_id', $pack)->orderBy('position')->get(['map_name', 'position'])->map(fn ($row) => (array) $row)->all();
         $this->assertSame([['map_name' => 'Dune 1.0', 'position' => 0], ['map_name' => 'Comet 1.0', 'position' => 1]], $entries);
-        $this->assertSame(['dune', 'comet'], array_column(Packs::fetch($admin, $pack)['packs'][0]['maps'], 'slug'));
-        $admin->from('map_pack_map')->delete()->eq('pack_id', $pack)->eq('map_name', 'Dune 1.0')->execute();
-        $this->assertSame(['Comet 1.0'], DB::table('map_pack_map')->pluck('map_name')->all());
+        $this->assertSame(['dune', 'comet'], array_column(Packs::fetch($pack)['packs'][0]['maps'], 'slug'));
 
         $this->assertFalse(MapModeration::clearFacts($admin, self::COMET));
         DB::table('map_source_conflict')->insert(['map_id' => self::COMET, 'source_archive' => 'a', 'held_source_hash' => 'h', 'reported_source_hash' => 'x', 'at' => '2026-10-01 10:00:00.000000']);

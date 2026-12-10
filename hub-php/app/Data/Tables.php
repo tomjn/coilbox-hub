@@ -13,9 +13,9 @@ namespace App\Data;
  */
 final class Tables
 {
-    /** The map tables (#599). */
+    /** The map tables (#599). Map packs moved to the query builder in #995. */
     public const MAPS = [
-        'map', 'map_point', 'map_author', 'author_name', 'author_alias', 'author_owner', 'map_pack', 'map_pack_map',
+        'map', 'map_point', 'map_author', 'author_name', 'author_alias', 'author_owner',
         'map_download_source', 'map_mirror_host', 'map_ownership_request', 'map_source_conflict',
     ];
 
@@ -27,7 +27,7 @@ final class Tables
 
     /** Primary keys that are not `id`. @var array<string, list<string>> */
     public const PRIMARY_KEYS = [
-        'author_name' => ['key'], 'author_alias' => ['from_key'], 'author_owner' => ['key'], 'map_pack_map' => ['pack_id', 'map_name'],
+        'author_name' => ['key'], 'author_alias' => ['from_key'], 'author_owner' => ['key'],
         'profile' => ['user_id'], 'user_capability' => ['user_id', 'capability'],
     ];
 
@@ -50,10 +50,6 @@ final class Tables
         'author_name' => ['key' => 'text', 'name' => 'text', 'set_at' => 'ts'],
         'author_alias' => ['from_key' => 'text', 'to_key' => 'text', 'note' => 'text', 'set_by' => 'uuid', 'set_at' => 'ts'],
         'author_owner' => ['key' => 'text', 'user_id' => 'uuid', 'created_at' => 'ts'],
-        'map_pack' => [
-            'id' => 'uuid', 'title' => 'text', 'blurb' => 'text', 'featured_at' => 'ts', 'featured_by' => 'uuid', 'created_at' => 'ts',
-        ],
-        'map_pack_map' => ['pack_id' => 'uuid', 'map_name' => 'text', 'position' => 'int'],
         'map_download_source' => [
             'id' => 'int', 'map_id' => 'uuid', 'kind' => 'text', 'value' => 'text', 'asset' => 'text', 'filename' => 'text',
             'sort_order' => 'int',
@@ -83,7 +79,6 @@ final class Tables
     public const FOREIGN_KEYS = [
         'map_point' => ['map_id', 'map', 'id'],
         'map_author' => ['map_id', 'map', 'id'],
-        'map_pack_map' => ['pack_id', 'map_pack', 'id'],
         'map_download_source' => ['map_id', 'map', 'id'],
         'map_ownership_request' => ['map_id', 'map', 'id'],
         'map_source_conflict' => ['map_id', 'map', 'id'],
@@ -101,7 +96,6 @@ final class Tables
         'author_name' => ['set_at' => 'now'],
         'author_alias' => ['set_at' => 'now'],
         'author_owner' => ['created_at' => 'now'],
-        'map_pack' => ['created_at' => 'now'],
         'map_download_source' => ['sort_order' => 0],
         'map_mirror_host' => ['enabled' => true, 'sort_order' => 0],
         'map_ownership_request' => ['state' => 'open', 'created_at' => 'now'],
@@ -112,7 +106,7 @@ final class Tables
     ];
 
     /** Tables whose `id` is a uuid Postgres makes with `gen_random_uuid()`. */
-    public const UUID_IDS = ['map', 'map_pack'];
+    public const UUID_IDS = ['map'];
 
     /** Tables whose `updated_at` a trigger moves on every update. */
     public const TOUCHED = ['map', 'profile'];
@@ -128,8 +122,6 @@ final class Tables
         'author_name' => ['key', 'name', 'set_at'],
         'author_alias' => ['from_key', 'to_key', 'set_at'],
         'author_owner' => ['key', 'user_id', 'created_at'],
-        'map_pack' => ['id', 'title', 'created_at'],
-        'map_pack_map' => ['pack_id', 'map_name', 'position'],
         'map_download_source' => ['map_id', 'kind', 'value', 'sort_order'],
         'map_mirror_host' => ['name', 'url_template', 'enabled', 'sort_order'],
         'map_ownership_request' => ['requested_by', 'requested_by_name', 'state', 'created_at'],
@@ -153,8 +145,6 @@ final class Tables
         'author_name' => ['key' => [1, 256], 'name' => [1, 256]],
         'author_alias' => ['from_key' => [1, 256], 'to_key' => [1, 256]],
         'author_owner' => ['key' => [1, 256]],
-        'map_pack' => ['title' => [1, 128]],
-        'map_pack_map' => ['map_name' => [1, 256]],
         'map_download_source' => ['asset' => [1, 256], 'filename' => [1, 256], 'value' => [1, 512]],
         'map_mirror_host' => ['name' => [1, 128], 'url_template' => [1, 512]],
         'map_ownership_request' => ['author_key' => [1, 256], 'requested_by_name' => [1, 256]],
@@ -166,7 +156,6 @@ final class Tables
     public const MAX_LENGTH = [
         'map' => ['description' => 4000],
         'author_alias' => ['note' => 2000],
-        'map_pack' => ['blurb' => 2000],
         'map_mirror_host' => ['note' => 2000],
         'map_ownership_request' => ['note' => 2000],
     ];
@@ -187,8 +176,6 @@ final class Tables
         'author_name' => ['author_name_pkey' => ['key']],
         'author_alias' => ['author_alias_pkey' => ['from_key']],
         'author_owner' => ['author_owner_pkey' => ['key']],
-        'map_pack' => ['map_pack_pkey' => ['id']],
-        'map_pack_map' => ['map_pack_map_pkey' => ['pack_id', 'map_name']],
         'map_mirror_host' => ['map_mirror_host_name_idx' => ['name']],
         'map_source_conflict' => ['map_source_conflict_report_idx' => ['map_id', 'reported_source_hash']],
         // `profile_display_name_unique`, on the lower cased name, is checked in Writes.
@@ -323,8 +310,6 @@ final class Tables
                 return $below('ordinal', 0) ? 'map_point_ordinal_check' : null;
             case 'map_author':
                 return $below('credit_index', 0) ? 'map_author_credit_index_check' : null;
-            case 'map_pack_map':
-                return $below('position', 0) ? 'map_pack_map_position_check' : null;
             case 'map_download_source':
                 if ($v('asset') !== null && $v('kind') !== 'github') {
                     return 'map_download_source_asset_kind_check';

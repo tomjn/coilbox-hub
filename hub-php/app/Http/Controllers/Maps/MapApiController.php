@@ -238,7 +238,7 @@ class MapApiController extends Controller
     /** Every map pack, for coilbox's Map packs menu. A failed read is a 503, never an empty list. */
     public function packs(): JsonResponse
     {
-        $result = Packs::fetch(Data::anon());
+        $result = Packs::fetch();
         if ($result['error'] !== null) {
             Log::error('GET /api/v1/map-packs: the packs could not be read', ['error' => $result['error']]);
 

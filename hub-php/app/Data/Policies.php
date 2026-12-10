@@ -28,7 +28,7 @@ final class Policies
 
     /** Tables anon and authenticated may read at all. */
     private const READABLE = [
-        'map', 'map_point', 'map_author', 'author_name', 'author_alias', 'map_pack', 'map_pack_map', 'map_download_source',
+        'map', 'map_point', 'map_author', 'author_name', 'author_alias', 'map_download_source',
         'map_mirror_host',
         'profile',
     ];
@@ -48,8 +48,6 @@ final class Policies
         'author_name' => ['select', 'insert', 'update'],
         'author_alias' => ['select', 'insert', 'update', 'delete'],
         'author_owner' => ['select', 'insert', 'delete'],
-        'map_pack' => ['select', 'insert', 'update', 'delete'],
-        'map_pack_map' => ['select', 'insert', 'delete'],
         'map_download_source' => ['select', 'insert', 'update', 'delete'],
         'map_mirror_host' => ['select', 'insert', 'update'],
         'map_ownership_request' => ['select', 'update'],

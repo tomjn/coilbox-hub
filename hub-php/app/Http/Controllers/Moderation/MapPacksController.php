@@ -3,13 +3,12 @@
 namespace App\Http\Controllers\Moderation;
 
 use App\Auth\HubSession;
-use App\Data\Data;
-use App\Data\DataException;
 use App\Domain\Maps\Packs;
 use App\Domain\Moderation\Access;
 use App\Domain\Moderation\GameDecisions;
 use App\Domain\Moderation\MapPacks;
 use App\Domain\Moderation\Queue;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -19,8 +18,8 @@ use Illuminate\View\View;
  * `/moderation/map-packs` and one pack's page, with their writes, from
  * `app/moderation/map-packs` (tomjn/coilbox#3206).
  *
- * Every write asks `is_moderator()` of the caller's own session and then
- * writes with the secret key, as the map writes do. No cache is named:
+ * Every write asks {@see MapPacks} to check the caller's own session may
+ * moderate. No cache is named:
  * `GET /api/v1/map-packs` reads the database on every request.
  */
 class MapPacksController extends ModerationController
@@ -34,7 +33,7 @@ class MapPacksController extends ModerationController
             return Access::refuse(self::LIST);
         }
 
-        return view('moderation.map-packs', Packs::fetch($client));
+        return view('moderation.map-packs', Packs::fetch());
     }
 
     public function show(string $id): View|RedirectResponse
@@ -43,7 +42,7 @@ class MapPacksController extends ModerationController
         if ($client === null) {
             return Access::refuse(self::LIST.'/'.rawurlencode($id));
         }
-        $pack = Queue::isUuid($id) ? MapPacks::one($client, $id) : null;
+        $pack = Queue::isUuid($id) ? MapPacks::one($id) : null;
         if ($pack === null) {
             abort(404);
         }
@@ -62,16 +61,16 @@ class MapPacksController extends ModerationController
             return $refused;
         }
         try {
-            $rows = Data::admin()->from('map_pack')->insert($text)->select('id')->get();
-        } catch (DataException $e) {
+            $id = MapPacks::create(HubSession::client(), $text);
+        } catch (QueryException $e) {
             Log::error('createMapPack: the pack was not created', ['error' => $e->getMessage()]);
-            $rows = [];
+            $id = null;
         }
-        if (! isset($rows[0]['id'])) {
+        if ($id === null) {
             return $this->say($request, 'notSaved');
         }
 
-        return redirect(self::LIST.'/'.$rows[0]['id']);
+        return redirect(self::LIST.'/'.$id);
     }
 
     /** Change a pack's title and blurb. The whole of both fields is the answer. */
@@ -122,7 +121,7 @@ class MapPacksController extends ModerationController
             return $refused;
         }
 
-        return $this->answer($request, MapPacks::addMaps(Data::admin(), $id, $names), self::LIST.'/'.$id);
+        return $this->answer($request, MapPacks::addMaps(HubSession::client(), $id, $names), self::LIST.'/'.$id);
     }
 
     public function remove(Request $request): RedirectResponse
@@ -136,14 +135,13 @@ class MapPacksController extends ModerationController
             return $refused;
         }
         try {
-            Data::admin()->from('map_pack_map')->delete()->eq('pack_id', $id)->eq('map_name', $mapName)->execute();
-        } catch (DataException $e) {
+            $removed = MapPacks::removeMap(HubSession::client(), $id, $mapName);
+        } catch (QueryException $e) {
             Log::error("removeMapFromPack: {$mapName} was not removed from {$id}", ['error' => $e->getMessage()]);
-
-            return $this->say($request, 'notSaved');
+            $removed = false;
         }
 
-        return $this->say($request, 'removed', true);
+        return $removed ? $this->say($request, 'removed', true) : $this->say($request, 'notSaved');
     }
 
     /** Throw a pack away, maps and all, then go back to the list. */
@@ -157,31 +155,26 @@ class MapPacksController extends ModerationController
             return $refused;
         }
         try {
-            Data::admin()->from('map_pack')->delete()->eq('id', $id)->execute();
-        } catch (DataException $e) {
+            $deleted = MapPacks::delete(HubSession::client(), $id);
+        } catch (QueryException $e) {
             Log::error("deleteMapPack: {$id} was not deleted", ['error' => $e->getMessage()]);
-
-            return $this->say($request, 'notSaved');
+            $deleted = false;
         }
 
-        return redirect(self::LIST);
+        return $deleted ? redirect(self::LIST) : $this->say($request, 'notSaved');
     }
 
     /** @param array<string, mixed> $values */
     private function update(Request $request, string $id, array $values, string $done): RedirectResponse
     {
         try {
-            $rows = Data::admin()->from('map_pack')->update($values)->eq('id', $id)->select('id')->get();
-        } catch (DataException $e) {
+            $outcome = MapPacks::change(HubSession::client(), $id, $values);
+        } catch (QueryException $e) {
             Log::error("map pack {$id} was not updated", ['error' => $e->getMessage()]);
-
-            return $this->say($request, 'notSaved');
-        }
-        if ($rows === []) {
-            return $this->say($request, 'notFound');
+            $outcome = 'notSaved';
         }
 
-        return $this->say($request, $done, true);
+        return $outcome === 'changed' ? $this->say($request, $done, true) : $this->say($request, $outcome);
     }
 
     /** Signed out or not a moderator, answered as such. Null when the caller may write. */

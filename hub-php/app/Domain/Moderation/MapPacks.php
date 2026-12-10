@@ -4,15 +4,21 @@ namespace App\Domain\Moderation;
 
 use App\Data\Client;
 use App\Data\Tables;
+use App\Data\Values;
+use App\Domain\Account\Capabilities;
 use App\Domain\Maps\Packs;
 use App\Support\TextOrder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * The map pack moderation pages' half of `lib/maps/packs.ts`
- * (tomjn/coilbox#3206): reading one pack, the form rules and the words the
- * forms answer with. The listing read is {@see Packs::fetch()}.
+ * (tomjn/coilbox#3206): reading one pack, the writes, the form rules and the
+ * words the forms answer with. The listing read is {@see Packs::fetch()}.
+ *
+ * Anybody may read packs. Only a moderator may change them, so every write
+ * takes the visitor's session and refuses one that may not moderate.
  */
 final class MapPacks
 {
@@ -36,11 +42,85 @@ final class MapPacks
     ];
 
     /** One pack with its maps, or null when there is none or it could not be read. */
-    public static function one(Client $session, string $id): ?array
+    public static function one(string $id): ?array
     {
-        $result = Packs::fetch($session, $id);
+        $result = Packs::fetch($id);
 
         return $result['error'] !== null ? null : ($result['packs'][0] ?? null);
+    }
+
+    /**
+     * Start a pack with text from {@see readText()}. Its id, or null when the
+     * session may not moderate.
+     *
+     * @param  array{title: string, blurb: string|null}  $text
+     *
+     * @throws QueryException
+     */
+    public static function create(?Client $session, array $text): ?string
+    {
+        if (! Capabilities::isModerator($session)) {
+            return null;
+        }
+        $id = (string) Str::uuid();
+        DB::table('map_pack')->insert(['id' => $id, 'title' => $text['title'], 'blurb' => $text['blurb'], 'created_at' => Values::now()]);
+
+        return $id;
+    }
+
+    /**
+     * Change a pack's title and blurb, or who featured it and when. `notAllowed`,
+     * `notFound` or `changed`.
+     *
+     * @param  array<string, string|null>  $values  from {@see readText()} or {@see GameDecisions::who()}
+     *
+     * @throws QueryException
+     */
+    public static function change(?Client $session, string $id, array $values): string
+    {
+        if (! Capabilities::isModerator($session)) {
+            return 'notAllowed';
+        }
+
+        return DB::transaction(function () use ($id, $values) {
+            if (! DB::table('map_pack')->where('id', $id)->lockForUpdate()->exists()) {
+                return 'notFound';
+            }
+            DB::table('map_pack')->where('id', $id)->update(GameDecisions::stored($values));
+
+            return 'changed';
+        });
+    }
+
+    /**
+     * Take one map out of a pack. False when the session may not moderate.
+     *
+     * @throws QueryException
+     */
+    public static function removeMap(?Client $session, string $id, string $mapName): bool
+    {
+        if (! Capabilities::isModerator($session)) {
+            return false;
+        }
+        DB::table('map_pack_map')->where('pack_id', $id)->where('map_name', $mapName)->delete();
+
+        return true;
+    }
+
+    /**
+     * Throw a pack away. Its maps go with it, by the table's foreign key.
+     * False when the session may not moderate.
+     *
+     * @throws QueryException
+     */
+    public static function delete(?Client $session, string $id): bool
+    {
+        if (! Capabilities::isModerator($session)) {
+            return false;
+        }
+        DB::table('map_pack')->where('id', $id)->delete();
+
+        return true;
     }
 
     /**
@@ -88,15 +168,14 @@ final class MapPacks
     }
 
     /**
-     * Add pasted names to the end of a pack. Only the admin client may, as
-     * only the secret key could call `add_maps_to_pack` before #994.
+     * Add pasted names to the end of a pack. Refused when the session may not moderate.
      *
      * @param  list<string>  $names
      * @return array{ok: bool, message: string}
      */
-    public static function addMaps(Client $admin, string $id, array $names): array
+    public static function addMaps(?Client $session, string $id, array $names): array
     {
-        if ($admin->role() !== 'service_role') {
+        if (! Capabilities::isModerator($session)) {
             return ['ok' => false, 'message' => self::MESSAGES['notSaved']];
         }
         try {
