@@ -256,6 +256,7 @@ final class Submit
         }
         DB::table('map')->where('id', $id)->update(['start_positions' => count(array_filter($points, fn (array $point) => $point['kind'] === 'start'))]);
 
+        $creditedBefore = array_map('strval', DB::table('map_author')->where('map_id', $id)->pluck('key')->all());
         DB::table('map_author')->where('map_id', $id)->delete();
         $credits = Authors::credits(isset($entry['author']) ? (string) $entry['author'] : null);
         $aliases = AuthorNames::aliases(array_map(fn (string $raw) => Authors::key($raw), $credits));
@@ -273,6 +274,8 @@ final class Submit
         if ($authors !== []) {
             DB::table('map_author')->insert($authors);
         }
+        AuthorNames::store([$id]);
+        AuthorNames::storeCrediting([...$creditedBefore, ...array_column($authors, 'key')]);
     }
 
     /**

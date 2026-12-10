@@ -4,6 +4,7 @@ namespace Tests\Feature\Maps;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Tests\Concerns\SearchesCommittedRows;
 use Tests\Concerns\SeedsMapRows;
 use Tests\TestCase;
 
@@ -11,6 +12,7 @@ use Tests\TestCase;
 class MapIndexApiTest extends TestCase
 {
     use RefreshDatabase;
+    use SearchesCommittedRows;
     use SeedsMapRows;
 
     private const COMET = 'aaaaaaaa-0000-4000-8000-000000000001';

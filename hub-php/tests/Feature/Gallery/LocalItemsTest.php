@@ -20,6 +20,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use InvalidArgumentException;
+use Tests\Concerns\SearchesCommittedRows;
 use Tests\Feature\Moderation\ModerationTestCase;
 
 /**
@@ -31,6 +32,7 @@ use Tests\Feature\Moderation\ModerationTestCase;
 class LocalItemsTest extends ModerationTestCase
 {
     use RefreshDatabase;
+    use SearchesCommittedRows;
 
     private const OWNER = 'aaaaaaaa-0000-4000-8000-00000000000a';
 
@@ -141,12 +143,14 @@ class LocalItemsTest extends ModerationTestCase
             ->assertOk()->assertSee('Your changes are saved.')->assertSee('Old plan 3');
     }
 
-    public function test_search_tags_and_facets_filter_as_postgres_did(): void
+    public function test_search_tags_and_facets_filter(): void
     {
         $this->item('33333333-3333-4333-8333-333333333333', ['title' => 'Turtle', 'tags' => '["tech"]', 'game_key' => 'zk', 'map_name' => '']);
         $ids = fn (array $params) => GalleryQuery::applyFilters(Items::live(), GalleryQuery::parseFilters($params))->pluck('item.id')->all();
 
-        $this->assertSame([self::ITEM], $ids(['q' => 'lobsters']));
+        $this->assertSame([self::ITEM], $ids(['q' => 'lobst']));
+        // MariaDB's full text index does not stem words, as Postgres did (#989).
+        $this->assertSame([], $ids(['q' => 'lobsters']));
         $this->assertSame([self::ITEM], $ids(['q' => 'opening -turtle']));
         $this->assertSame([], $ids(['q' => 'plan']));
         $this->assertSame([self::ITEM], $ids(['tag' => ['8v8', 'nothing']]));

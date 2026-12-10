@@ -225,6 +225,7 @@ final class AuthorMerge
                     }
                     DB::table('author_name')->updateOrInsert(['key' => $into], ['name' => $name, 'set_at' => $now]);
                 }
+                AuthorNames::storeCrediting([$into, ...$from]);
 
                 return 'merged';
             });
@@ -239,10 +240,12 @@ final class AuthorMerge
     public static function unmerge(Client $admin, string $fromKey): bool
     {
         try {
+            $toKey = DB::table('author_alias')->where('from_key', $fromKey)->value('to_key');
             $admin->from('author_alias')->delete()->eq('from_key', $fromKey)->execute();
         } catch (DataException) {
             return false;
         }
+        AuthorNames::storeCrediting([$fromKey, ...($toKey === null ? [] : [(string) $toKey])]);
 
         return true;
     }

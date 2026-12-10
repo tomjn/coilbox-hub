@@ -143,6 +143,62 @@ final class AuthorNames
         ], $rows);
     }
 
+    /**
+     * Write `map.author_names`, which search reads (#989), for these maps: the
+     * shown name of each person they credit. Answers the maps whose names
+     * changed, by id, as old and new. A dry run writes nothing.
+     *
+     * @param  list<string>  $mapIds
+     * @return array<string, array{0: string|null, 1: string|null}>
+     */
+    public static function store(array $mapIds, bool $dryRun = false): array
+    {
+        $changed = [];
+        foreach (array_chunk(array_values(array_unique($mapIds)), 500) as $chunk) {
+            $held = DB::table('map')->whereIn('id', $chunk)->pluck('author_names', 'id')->all();
+            $people = self::ofMaps(array_map('strval', array_keys($held)));
+            $names = self::displayNames(array_merge([], ...array_values($people)));
+            foreach ($held as $id => $old) {
+                $text = trim(implode(' ', array_map(fn (string $key) => $names[$key] ?? '', $people[(string) $id] ?? [])));
+                // The index keeps `The_Yak` as one word, so search could not find `yak`.
+                $new = $text === '' ? null : str_replace('_', ' ', $text);
+                if ($new === $old) {
+                    continue;
+                }
+                $changed[(string) $id] = [$old === null ? null : (string) $old, $new];
+                if (! $dryRun) {
+                    DB::table('map')->where('id', $id)->update(['author_names' => $new]);
+                }
+            }
+        }
+
+        return $changed;
+    }
+
+    /**
+     * Write `map.author_names` for every map crediting these keys, or a key
+     * merged into or out of one. Call it after credits, merges or chosen names
+     * change, with the keys before and after. A person's shown name is their
+     * most credited spelling, so one map's credits can rename them on others.
+     *
+     * @param  list<string>  $keys
+     */
+    public static function storeCrediting(array $keys): void
+    {
+        $keys = array_values(array_unique(array_filter($keys, fn (string $key) => $key !== '')));
+        if ($keys === []) {
+            return;
+        }
+        $related = array_values(array_unique([
+            ...$keys,
+            ...array_map('strval', DB::table('author_alias')->whereIn('to_key', $keys)->pluck('from_key')->all()),
+            ...array_map('strval', DB::table('author_alias')->whereIn('from_key', $keys)->pluck('to_key')->all()),
+        ]));
+        $maps = self::credits()->where(fn (Builder $crediting) => $crediting->whereIn('ma.key', $related)->orWhereIn('aa.to_key', $related))
+            ->distinct()->pluck('ma.map_id')->all();
+        self::store(array_map('strval', $maps));
+    }
+
     /** Every credit with the alias its key may have. */
     private static function credits(): Builder
     {

@@ -2,6 +2,7 @@
 
 namespace Tests\Concerns;
 
+use App\Domain\Maps\AuthorNames;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -58,6 +59,8 @@ trait SeedsMapRows
         foreach ($credits as $index => [$raw, $key]) {
             DB::table('map_author')->insert(['map_id' => $mapId, 'credit_index' => $index, 'raw' => $raw, 'key' => $key]);
         }
+        // Storing a map's facts keeps the names search reads.
+        AuthorNames::store([$mapId]);
     }
 
     protected function seedStarts(string $mapId, int $count): void

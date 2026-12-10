@@ -19,6 +19,7 @@ use App\Domain\Profile\Contributions;
 use App\Support\TextOrder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Tests\Concerns\SearchesCommittedRows;
 use Tests\Concerns\SeedsMapRows;
 use Tests\Feature\Moderation\ModerationTestCase;
 
@@ -30,6 +31,7 @@ use Tests\Feature\Moderation\ModerationTestCase;
 class LocalMapsTest extends ModerationTestCase
 {
     use RefreshDatabase;
+    use SearchesCommittedRows;
     use SeedsMapRows;
 
     private const USER = '11111111-1111-1111-1111-111111111111';

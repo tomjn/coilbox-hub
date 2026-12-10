@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\SearchesCommittedRows;
 use Tests\Concerns\SeedsMapRows;
 use Tests\TestCase;
 
@@ -16,6 +17,7 @@ use Tests\TestCase;
 class MapPagesTest extends TestCase
 {
     use RefreshDatabase;
+    use SearchesCommittedRows;
     use SeedsMapRows;
 
     private const COMET = 'Comet Catcher Remake 1.8';

@@ -8,12 +8,14 @@ use App\Support\HubCache;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
+use Tests\Concerns\SearchesCommittedRows;
 use Tests\Feature\Moderation\ModerationTestCase;
 
 /** Widgets and items share one grid on `/gallery`, in one order, paged together (#727). */
 class MixedGalleryTest extends ModerationTestCase
 {
     use RefreshDatabase;
+    use SearchesCommittedRows;
 
     private const BAR = 'aaaaaaaa-1111-4000-8000-000000000001';
 
@@ -225,6 +227,8 @@ class MixedGalleryTest extends ModerationTestCase
     {
         $this->item('A preset', '2026-11-01 10:00:00.000000');
         $template = (array) DB::table('item')->first();
+        // Worked out by the database from the title and description.
+        unset($template['search_text']);
         $rows = [];
         for ($i = 1; $i <= 1001; $i++) {
             $rows[] = array_merge($template, ['id' => sprintf('22222222-2222-4222-8222-%012d', $i), 'map_name' => sprintf('A map %04d', $i)]);

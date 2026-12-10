@@ -3,11 +3,13 @@
 namespace Tests\Feature\Maps;
 
 use App\Data\Data;
+use App\Domain\Maps\AuthorNames;
 use App\Domain\Maps\Browse;
 use App\Domain\Maps\Listing;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\SearchesCommittedRows;
 use Tests\Concerns\SeedsMapRows;
 use Tests\TestCase;
 
@@ -20,6 +22,7 @@ use Tests\TestCase;
 class BrowseTest extends TestCase
 {
     use RefreshDatabase;
+    use SearchesCommittedRows;
     use SeedsMapRows;
 
     private const ALPHA = 'aaaaaaaa-0000-4000-8000-000000000001';
@@ -53,6 +56,7 @@ class BrowseTest extends TestCase
         $this->seedCredits(self::DELTA, [['Old Name', 'old-name']]);
         DB::table('author_alias')->insert(['from_key' => 'old-name', 'to_key' => 'beherith', 'set_at' => '2026-10-01 10:00:00.000000']);
         DB::table('author_name')->insert(['key' => 'someone', 'name' => 'Marsh Wiggle', 'set_at' => '2026-10-01 10:00:00.000000']);
+        AuthorNames::storeCrediting(['beherith', 'someone']);
 
         $this->archive('Alpha 1.0', [], 'alpha.sd7', '2026-11-03 10:00:00.000000');
         $this->archive('Delta', ['https://one.example'], 'delta-1.sd7', '2026-11-01 10:00:00.000000');
