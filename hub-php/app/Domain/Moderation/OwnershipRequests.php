@@ -236,10 +236,15 @@ final class OwnershipRequests
     private static function maps(Client $client, string|array $state, ?int $latest): array
     {
         $found = self::inState($client->from('map_ownership_request')
-            ->select('id,note,state,created_at,decided_by,decided_at,requested_by,requested_by_name,map(slug,map_name,owner_user_id)'), $state, $latest)->not('map_id', 'is', 'null')->get();
+            ->select('id,note,state,created_at,decided_by,decided_at,requested_by,requested_by_name,map_id'), $state, $latest)->not('map_id', 'is', 'null')->get();
+        $maps = DB::table('map')->whereIn('id', array_values(array_unique(array_column($found, 'map_id'))))->get(['id', 'slug', 'map_name', 'owner_user_id'])
+            ->keyBy('id')->map(fn (object $map) => (array) $map)->all();
 
-        return array_map(fn (array $r) => self::row('map', $r, 'Map: '.($r['map']['map_name'] ?? 'unknown'),
-            '/map/'.rawurlencode((string) ($r['map']['slug'] ?? '')), $r['map']['owner_user_id'] ?? null), $found);
+        return array_map(function (array $r) use ($maps) {
+            $map = $maps[$r['map_id']] ?? null;
+
+            return self::row('map', $r, 'Map: '.($map['map_name'] ?? 'unknown'), '/map/'.rawurlencode((string) ($map['slug'] ?? '')), $map['owner_user_id'] ?? null);
+        }, $found);
     }
 
     /** @return list<array<string, mixed>> */

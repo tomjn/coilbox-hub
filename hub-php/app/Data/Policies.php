@@ -2,7 +2,6 @@
 
 namespace App\Data;
 
-use App\Domain\Maps\MapEditors;
 use Illuminate\Database\Query\Builder;
 
 /**
@@ -21,15 +20,11 @@ final class Policies
      * @var array<string, array<string, list<string>>>
      */
     private const GRANTS = [
-        'map_download_source' => ['insert' => ['*'], 'delete' => ['*']],
         'map_ownership_request' => ['insert' => ['*'], 'update' => ['state', 'decided_by', 'decided_at']],
     ];
 
     /** Tables anon and authenticated may read at all. */
-    private const READABLE = [
-        'map', 'map_point', 'map_author', 'author_name', 'author_alias', 'map_download_source',
-        'map_mirror_host',
-    ];
+    private const READABLE = ['author_alias'];
 
     /**
      * What the service role may do on each map table.
@@ -37,20 +32,13 @@ final class Policies
      * @var array<string, list<string>>
      */
     private const SERVICE_GRANTS = [
-        'map' => ['select', 'insert', 'update'],
-        'map_point' => ['select', 'insert', 'update', 'delete'],
-        'map_author' => ['select', 'insert', 'update', 'delete'],
-        'author_name' => ['select', 'insert', 'update'],
         'author_alias' => ['select', 'insert', 'update', 'delete'],
         'author_owner' => ['select', 'insert', 'delete'],
-        'map_download_source' => ['select', 'insert', 'update', 'delete'],
-        'map_mirror_host' => ['select', 'insert', 'update'],
         'map_ownership_request' => ['select', 'update'],
-        'map_source_conflict' => ['select', 'insert'],
     ];
 
     /** Map tables anon and authenticated may not read at all. Requests are for the signed in only. */
-    private const UNREADABLE = ['author_owner', 'map_source_conflict'];
+    private const UNREADABLE = ['author_owner'];
 
     /** Refuses a read the caller holds no privilege for, before any policy. */
     public static function readGrant(Caller $caller, string $table): void
@@ -118,7 +106,6 @@ final class Policies
         self::read($caller, $query, $table, $alias);
         match ($table) {
             'map_ownership_request' => $caller->isModerator() ? null : $query->whereRaw('1 = 0'),
-            'map_download_source' => self::mapEditor($caller, $query, $alias.'.map_id'),
             default => $query->whereRaw('1 = 0'),
         };
     }
@@ -138,7 +125,6 @@ final class Policies
             'map_ownership_request' => array_key_exists('id', $row) && $row['id'] !== null
                 ? $caller->isModerator()
                 : ($row['requested_by'] ?? null) === $caller->userId() && ($row['state'] ?? null) === 'open',
-            'map_download_source' => MapEditors::canEdit($caller->userId(), $caller->isModerator(), (string) $row['map_id']),
             default => false,
         };
         if (! $passes) {
@@ -156,15 +142,5 @@ final class Policies
         if (! $caller->isModerator()) {
             $query->where($alias.'.requested_by', $caller->userId());
         }
-    }
-
-    /** {@see MapEditors} as a `using` rule: the maps this caller may edit. */
-    private static function mapEditor(Caller $caller, Builder $query, string $mapId): void
-    {
-        $editable = MapEditors::editableMapIds($caller->userId(), $caller->isModerator());
-        if ($editable === null) {
-            return;
-        }
-        $editable === [] ? $query->whereRaw('1 = 0') : $query->whereIn($mapId, $editable);
     }
 }

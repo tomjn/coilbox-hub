@@ -7,6 +7,7 @@ use App\Data\DataException;
 use App\Data\Tables;
 use App\Data\Values;
 use App\Domain\Maps\AuthorNames;
+use App\Domain\Maps\MapTables;
 use App\Domain\Maps\Refused;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -220,8 +221,8 @@ final class AuthorMerge
                 }
                 if ($name !== null) {
                     $row = ['key' => $into, 'name' => $name, 'set_at' => $now];
-                    if (($violation = Tables::violation('author_name', $row)) !== null) {
-                        throw new Refused($violation->getMessage());
+                    if (($violation = MapTables::violation('author_name', $row)) !== null) {
+                        throw new Refused($violation);
                     }
                     DB::table('author_name')->updateOrInsert(['key' => $into], ['name' => $name, 'set_at' => $now]);
                 }

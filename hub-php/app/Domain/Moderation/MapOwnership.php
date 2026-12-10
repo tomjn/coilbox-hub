@@ -4,7 +4,10 @@ namespace App\Domain\Moderation;
 
 use App\Data\Client;
 use App\Data\DataException;
+use App\Data\Values;
 use App\Support\HubCache;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -27,7 +30,7 @@ final class MapOwnership
             return true;
         }
         try {
-            $request = $admin->from('map_ownership_request')->select('map_id,author_key,state,requested_by,map(slug)')
+            $request = $admin->from('map_ownership_request')->select('map_id,author_key,state,requested_by')
                 ->eq('id', (int) $id)->maybeSingle();
             if ($request === null || $request['state'] !== 'open') {
                 return true;
@@ -45,8 +48,8 @@ final class MapOwnership
         }
         try {
             if ($request['map_id'] !== null) {
-                $admin->from('map')->update(['owner_user_id' => $request['requested_by']])->eq('id', $request['map_id'])->execute();
-                HubCache::invalidate([HubCache::map((string) ($request['map']['slug'] ?? ''))]);
+                DB::table('map')->where('id', $request['map_id'])->update(['owner_user_id' => $request['requested_by'], 'updated_at' => Values::now()]);
+                HubCache::invalidate([HubCache::map((string) DB::table('map')->where('id', $request['map_id'])->value('slug'))]);
             } else {
                 // Delete then insert, not an upsert: the service role holds no update grant on author_owner,
                 // and Postgres wants one for `on conflict do update` even when the row is new.
@@ -55,7 +58,7 @@ final class MapOwnership
                 // The author's maps are not known here, and every page credited to them caches who owns them.
                 HubCache::invalidate([HubCache::MAPS]);
             }
-        } catch (DataException $e) {
+        } catch (DataException|QueryException $e) {
             Log::error("decideMapOwnership: request {$id} was approved but ownership did not move", ['error' => $e->getMessage()]);
 
             return false;

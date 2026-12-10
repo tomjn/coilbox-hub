@@ -68,7 +68,7 @@ class MapsAndAuthorsTest extends ModerationTestCase
         $this->moderationMap('one', 'Comet_Catcher 100%', 'comet-catcher');
         $this->moderationMap('two', 'CometXCatcher 1000', 'cometx-catcher');
 
-        $found = MapModeration::search(Data::forUser(self::MODERATOR, 'aal1'), 'comet_catcher 100%');
+        $found = MapModeration::search('comet_catcher 100%');
 
         $this->assertSame([['mapName' => 'Comet_Catcher 100%', 'slug' => 'comet-catcher']], $found);
     }
@@ -77,7 +77,7 @@ class MapsAndAuthorsTest extends ModerationTestCase
     {
         $this->moderationMap('one', 'Comet Catcher', 'comet-catcher');
 
-        $this->assertSame([], MapModeration::search(Data::forUser(self::MODERATOR, 'aal1'), '   '));
+        $this->assertSame([], MapModeration::search('   '));
     }
 
     public function test_a_merge_is_one_call_with_every_key_in_it(): void

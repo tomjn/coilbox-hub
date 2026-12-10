@@ -129,8 +129,7 @@ class MapApiController extends Controller
             return Api::error($parsed['error'], $parsed['status']);
         }
 
-        $admin = Data::admin();
-        $held = Have::fetch($admin, array_column($parsed['keys'], 'mapName'));
+        $held = Have::fetch(array_column($parsed['keys'], 'mapName'));
         if ($held === null) {
             return Api::error('The map catalog could not be read just now.', 503);
         }

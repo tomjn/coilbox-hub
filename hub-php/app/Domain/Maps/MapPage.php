@@ -11,6 +11,7 @@ use App\Domain\Gallery\GalleryQuery;
 use App\Domain\Gallery\Items;
 use App\Support\HubCache;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Everything one map's page shows, `lib/maps/page.ts`, `lib/maps/mirrors.ts`
@@ -20,7 +21,8 @@ use Illuminate\Database\QueryException;
  * author alias hop and the name a merged author is shown under only exist in
  * the database. The map's `listed` flag decides whether the page exists at all
  * and only the secret key may call the function, so this reads facts as
- * `service_role`. Everything else uses the anonymous client.
+ * `service_role`. The map row and the mirror hosts are public, read with the
+ * query builder (#1010).
  */
 final class MapPage
 {
@@ -39,16 +41,17 @@ final class MapPage
         return HubCache::remember('maps:page:'.$slug, [HubCache::MAPS, HubCache::map($slug), HubCache::ASSETS, HubCache::ITEMS], HubCache::WEEKS, function () use ($slug) {
             $admin = Data::admin();
 
-            return self::load(Data::anon(), $admin, $slug);
+            return self::load($admin, $slug);
         });
     }
 
     /** @return array<string, mixed>|null */
-    public static function load(Client $client, Client $admin, string $slug): ?array
+    public static function load(Client $admin, string $slug): ?array
     {
         try {
-            $row = $client->from('map')->select('id, map_name, map_version, archive_filename, owner_user_id')->eq('slug', $slug)->maybeSingle();
-        } catch (DataException) {
+            $found = DB::table('map')->where('slug', $slug)->first(['id', 'map_name', 'map_version', 'archive_filename', 'owner_user_id']);
+            $row = $found === null ? null : (array) $found;
+        } catch (QueryException) {
             $row = null;
         }
         if ($row === null) {
@@ -66,7 +69,7 @@ final class MapPage
         }
         $held = AssetResolver::fetchHeldAssets([$identity, $overlay]);
         $played = self::playedHere($mapName);
-        $hosts = self::mirrorHosts($client);
+        $hosts = self::mirrorHosts();
         $ownedAuthorKeys = self::ownedAuthorKeys($admin, array_column($facts['authors'] ?? [], 'key'));
 
         // The catalog's own size, so a 12 x 20 with no picture is drawn as a 12 x 20.
@@ -130,11 +133,12 @@ final class MapPage
     }
 
     /** The mirror hosts, best first. An error is no hosts, which draws no section. @return list<array<string, mixed>> */
-    private static function mirrorHosts(Client $client): array
+    private static function mirrorHosts(): array
     {
         try {
-            return $client->from('map_mirror_host')->select('name, url_template, enabled')->eq('enabled', true)->order('sort_order', true)->get();
-        } catch (DataException) {
+            return DB::table('map_mirror_host')->where('enabled', true)->orderBy('sort_order')->orderBy('id')->get(['name', 'url_template', 'enabled'])
+                ->map(fn (object $row) => ['name' => (string) $row->name, 'url_template' => (string) $row->url_template, 'enabled' => (bool) $row->enabled])->all();
+        } catch (QueryException) {
             return [];
         }
     }
