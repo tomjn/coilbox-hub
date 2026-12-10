@@ -30,12 +30,12 @@ class TrailController extends ModerationController
         $account = $request->query('account');
         $focus = Queue::isUuid($account) ? $account : null;
         $admin = Data::admin();
-        $trail = $focus !== null ? Trail::account($admin, $focus) : null;
+        $trail = $focus !== null ? Trail::account($focus) : null;
 
         return view('moderation.trail', [
             'focus' => $focus,
             'trail' => $trail,
-            'recent' => $trail !== null ? [] : Trail::recent($admin),
+            'recent' => $trail !== null ? [] : Trail::recent(),
             // Only on the everything view. An account's trail stays about pictures.
             'decisions' => $trail !== null ? null : Decisions::recent($client, $admin),
         ]);

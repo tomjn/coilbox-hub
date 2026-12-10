@@ -2,14 +2,12 @@
 
 namespace App\Domain\Moderation;
 
-use App\Data\Client;
-use App\Data\DataException;
 use App\Data\Values;
 use App\Domain\Assets\AssetRows;
+use App\Domain\Profile\Profiles;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 
 /**
  * Reading `public.asset_event` back, `lib/assets/trail.ts` (issue #115).
@@ -35,7 +33,7 @@ final class Trail
      *
      * @return list<array<string, mixed>>
      */
-    public static function recent(Client $admin, int $limit = self::PAGE_SIZE): array
+    public static function recent(int $limit = self::PAGE_SIZE): array
     {
         try {
             $rows = self::events(fn (Builder $q) => $q, $limit);
@@ -43,7 +41,7 @@ final class Trail
             $rows = [];
         }
 
-        return self::toEvents($admin, $rows);
+        return self::toEvents($rows);
     }
 
     /**
@@ -52,7 +50,7 @@ final class Trail
      *
      * @return list<array<string, mixed>>
      */
-    public static function accountEvents(Client $admin, string $account, int $limit = self::PAGE_SIZE): array
+    public static function accountEvents(string $account, int $limit = self::PAGE_SIZE): array
     {
         if (! Queue::isUuid($account)) {
             return [];
@@ -63,7 +61,7 @@ final class Trail
             $rows = [];
         }
 
-        return self::toEvents($admin, $rows);
+        return self::toEvents($rows);
     }
 
     /**
@@ -72,7 +70,7 @@ final class Trail
      *
      * @return array{uploaded: list<array<string, mixed>>, uploadedTotal: int, events: list<array<string, mixed>>}
      */
-    public static function account(Client $admin, string $account, int $limit = self::PAGE_SIZE): array
+    public static function account(string $account, int $limit = self::PAGE_SIZE): array
     {
         try {
             $mine = fn () => DB::table('asset')->where('uploaded_by', $account);
@@ -95,7 +93,7 @@ final class Trail
                 'createdAt' => $row['created_at'],
             ], $rows),
             'uploadedTotal' => $assets['count'] ?? count($rows),
-            'events' => self::accountEvents($admin, $account, $limit),
+            'events' => self::accountEvents($account, $limit),
         ];
     }
 
@@ -136,7 +134,7 @@ final class Trail
      * @param  list<array<string, mixed>>  $rows
      * @return list<array<string, mixed>>
      */
-    private static function toEvents(Client $admin, array $rows): array
+    private static function toEvents(array $rows): array
     {
         $named = [];
         foreach ($rows as $row) {
@@ -144,17 +142,7 @@ final class Trail
                 $named[$row['uploader']] = true;
             }
         }
-        $open = [];
-        if ($named !== []) {
-            try {
-                $profiles = $admin->from('profile')->select('user_id')->in('user_id', array_keys($named))->get();
-            } catch (DataException $e) {
-                throw new RuntimeException('Could not check which uploaders still have accounts: '.$e->getMessage(), 0, $e);
-            }
-            foreach ($profiles as $profile) {
-                $open[$profile['user_id']] = true;
-            }
-        }
+        $open = array_fill_keys(array_keys(Profiles::names(array_map('strval', array_keys($named)))), true);
 
         return array_map(fn (array $row) => self::toEvent($row, $open), $rows);
     }

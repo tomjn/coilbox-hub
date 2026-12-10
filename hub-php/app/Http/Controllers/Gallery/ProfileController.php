@@ -3,10 +3,10 @@
 namespace App\Http\Controllers\Gallery;
 
 use App\Auth\HubSession;
-use App\Data\Data;
 use App\Domain\Points\CommunityPoints;
 use App\Domain\Profile\Author;
 use App\Domain\Profile\Contributions;
+use App\Domain\Profile\Profiles;
 use App\Http\Controllers\Controller;
 use App\Support\Site;
 use Illuminate\Http\RedirectResponse;
@@ -18,7 +18,7 @@ class ProfileController extends Controller
     public function show(string $id): Response|RedirectResponse
     {
         $accountId = Contributions::parseAccountId($id)
-            ?? Author::idForName(Data::anon(), $id);
+            ?? Profiles::idForName($id);
         $contributions = $accountId !== null ? Contributions::cached($accountId) : null;
         if ($contributions === null) {
             abort(404);

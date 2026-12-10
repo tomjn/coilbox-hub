@@ -5,6 +5,7 @@ namespace App\Domain\Moderation;
 use App\Data\Client;
 use App\Data\DataException;
 use App\Domain\Maps\Labels;
+use App\Domain\Profile\Profiles;
 use App\Domain\Replays\ReplayModeration;
 use App\Domain\Skins\SkinModeration;
 use App\Domain\Skins\Skins;
@@ -67,7 +68,7 @@ final class Decisions
         usort($rows, fn (array $a, array $b) => OwnershipRequests::micros($b['at']) <=> OwnershipRequests::micros($a['at']));
         $rows = array_slice($rows, 0, $limit);
 
-        return ['rows' => self::named($client, $rows), 'failed' => $failed];
+        return ['rows' => self::named($rows), 'failed' => $failed];
     }
 
     /**
@@ -177,12 +178,12 @@ final class Decisions
      * @param  list<array<string, mixed>>  $rows
      * @return list<array<string, mixed>>
      */
-    private static function named(Client $client, array $rows): array
+    private static function named(array $rows): array
     {
         $ids = array_values(array_unique(array_filter(array_column(array_filter($rows, fn (array $r) => $r['by_name'] === null), 'by'))));
         try {
-            $names = $ids === [] ? [] : array_column($client->from('profile')->select('user_id,display_name')->in('user_id', $ids)->get(), 'display_name', 'user_id');
-        } catch (DataException) {
+            $names = $ids === [] ? [] : Profiles::names($ids);
+        } catch (QueryException) {
             $names = [];
         }
 

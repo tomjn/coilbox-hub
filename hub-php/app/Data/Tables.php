@@ -3,7 +3,7 @@
 namespace App\Data;
 
 /**
- * The map, profile and capability tables as Postgres declares them: columns in table order
+ * The map tables as Postgres declares them: columns in table order
  * with their types, defaults, foreign keys and check constraints. The local
  * store reads this to answer in PostgREST's shapes and to refuse what Postgres
  * would refuse.
@@ -19,16 +19,9 @@ final class Tables
         'map_download_source', 'map_mirror_host', 'map_ownership_request', 'map_source_conflict',
     ];
 
-    /**
-     * Profiles and capabilities (#601). Items and reports moved to the query
-     * builder in #991, so the data client no longer knows them.
-     */
-    public const ACCOUNTS = ['profile', 'user_capability'];
-
     /** Primary keys that are not `id`. @var array<string, list<string>> */
     public const PRIMARY_KEYS = [
         'author_name' => ['key'], 'author_alias' => ['from_key'], 'author_owner' => ['key'],
-        'profile' => ['user_id'], 'user_capability' => ['user_id', 'capability'],
     ];
 
     /** @var array<string, array<string, string>> */
@@ -65,8 +58,6 @@ final class Tables
             'id' => 'int', 'map_id' => 'uuid', 'source_archive' => 'text', 'held_source_hash' => 'text',
             'reported_source_hash' => 'text', 'reported_by' => 'uuid', 'at' => 'ts',
         ],
-        'profile' => ['user_id' => 'uuid', 'display_name' => 'text', 'created_at' => 'ts', 'updated_at' => 'ts'],
-        'user_capability' => ['user_id' => 'uuid', 'capability' => 'text', 'granted_at' => 'ts', 'granted_by' => 'uuid'],
     ];
 
     /**
@@ -101,15 +92,13 @@ final class Tables
         'map_ownership_request' => ['state' => 'open', 'created_at' => 'now'],
         'map_source_conflict' => ['at' => 'now'],
         // `author_name` defaults to `public.current_author_name()`, filled by Writes.
-        'profile' => ['created_at' => 'now', 'updated_at' => 'now'],
-        'user_capability' => ['granted_at' => 'now'],
     ];
 
     /** Tables whose `id` is a uuid Postgres makes with `gen_random_uuid()`. */
     public const UUID_IDS = ['map'];
 
     /** Tables whose `updated_at` a trigger moves on every update. */
-    public const TOUCHED = ['map', 'profile'];
+    public const TOUCHED = ['map'];
 
     /** @var array<string, list<string>> */
     public const NOT_NULL = [
@@ -126,8 +115,6 @@ final class Tables
         'map_mirror_host' => ['name', 'url_template', 'enabled', 'sort_order'],
         'map_ownership_request' => ['requested_by', 'requested_by_name', 'state', 'created_at'],
         'map_source_conflict' => ['map_id', 'source_archive', 'held_source_hash', 'reported_source_hash', 'at'],
-        'profile' => ['user_id', 'display_name', 'created_at', 'updated_at'],
-        'user_capability' => ['user_id', 'capability', 'granted_at'],
     ];
 
     /**
@@ -149,7 +136,6 @@ final class Tables
         'map_mirror_host' => ['name' => [1, 128], 'url_template' => [1, 512]],
         'map_ownership_request' => ['author_key' => [1, 256], 'requested_by_name' => [1, 256]],
         'map_source_conflict' => ['held_source_hash' => [1, 128], 'reported_source_hash' => [1, 128], 'source_archive' => [1, 256]],
-        'profile' => ['display_name' => [2, 40]],
     ];
 
     /** Untrimmed length limits, column => max. @var array<string, array<string, int>> */
@@ -165,7 +151,6 @@ final class Tables
         'map_point' => ['kind' => ['start', 'metal', 'geo']],
         'map_download_source' => ['kind' => ['url', 'github']],
         'map_ownership_request' => ['state' => ['open', 'approved', 'declined']],
-        'user_capability' => ['capability' => ['can_seed_unit_assets', 'can_publish_unreviewed', 'can_moderate', 'can_replace_any_asset']],
     ];
 
     /** Unique keys, name => columns. @var array<string, array<string, list<string>>> */
@@ -178,9 +163,6 @@ final class Tables
         'author_owner' => ['author_owner_pkey' => ['key']],
         'map_mirror_host' => ['map_mirror_host_name_idx' => ['name']],
         'map_source_conflict' => ['map_source_conflict_report_idx' => ['map_id', 'reported_source_hash']],
-        // `profile_display_name_unique`, on the lower cased name, is checked in Writes.
-        'profile' => ['profile_pkey' => ['user_id']],
-        'user_capability' => ['user_capability_pkey' => ['user_id', 'capability']],
     ];
 
     /** The tables the local store answers for. */
@@ -193,12 +175,6 @@ final class Tables
     public static function isMap(string $table): bool
     {
         return in_array($table, self::MAPS, true);
-    }
-
-    /** Whether a table holds profiles or capabilities. */
-    public static function isAccount(string $table): bool
-    {
-        return in_array($table, self::ACCOUNTS, true);
     }
 
     /**
