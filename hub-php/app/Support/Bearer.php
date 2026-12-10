@@ -6,7 +6,7 @@ use App\Auth\HubAccounts;
 use App\Auth\HubTokens;
 use App\Data\Client;
 use App\Data\Data;
-use App\Data\Profiles;
+use App\Domain\Profile\Profiles;
 use App\Domain\Replays\AutohostKeys;
 use App\Domain\Replays\RunnerKeys;
 use Illuminate\Http\JsonResponse;

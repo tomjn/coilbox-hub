@@ -5,6 +5,7 @@ namespace App\Domain\Moderation;
 use App\Data\Client;
 use App\Data\DataException;
 use App\Domain\Games\Stored;
+use App\Domain\Profile\Profiles;
 use App\Domain\Replays\LobbyServerOwnership;
 use App\Domain\Replays\PlayerClaims;
 use App\Domain\Replays\Players;
@@ -117,7 +118,7 @@ final class OwnershipRequests
         }
         usort($rows, fn (array $a, array $b) => strtotime($b['created_at']) <=> strtotime($a['created_at']));
 
-        return ['rows' => self::named($client, $rows), 'failed' => $failed];
+        return ['rows' => self::named($rows), 'failed' => $failed];
     }
 
     /**
@@ -326,12 +327,12 @@ final class OwnershipRequests
      *
      * @param  list<array<string, mixed>>  $rows
      */
-    private static function named(Client $client, array $rows): array
+    private static function named(array $rows): array
     {
         $ids = array_values(array_unique(array_filter([...array_column($rows, 'owner_id'), ...array_column($rows, 'decided_by')])));
         try {
-            $names = $ids === [] ? [] : array_column($client->from('profile')->select('user_id,display_name')->in('user_id', $ids)->get(), 'display_name', 'user_id');
-        } catch (DataException) {
+            $names = $ids === [] ? [] : Profiles::names($ids);
+        } catch (QueryException) {
             $names = [];
         }
 

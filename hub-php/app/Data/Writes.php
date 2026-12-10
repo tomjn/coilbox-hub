@@ -146,7 +146,7 @@ final class Writes
                 throw $violation;
             }
             self::refuse($table, $after, self::keyOf($table, $target));
-            Policies::check($caller, $table, $after, 'update');
+            Policies::check($caller, $table, $after);
         }
         $ids = array_map(fn (array $target) => self::keyOf($table, $target), $targets);
         self::whereKeys(DB::table($table), $table, $ids)->update($changes);
@@ -204,15 +204,6 @@ final class Writes
             }
             if ($query->exists()) {
                 throw self::duplicate($name, $table);
-            }
-        }
-        if ($table === 'profile' && isset($stored['display_name'])) {
-            $query = DB::table('profile')->whereRaw('name_key = lower(?)', [(string) $stored['display_name']]);
-            if ($self !== null) {
-                $query->where('user_id', '<>', $self['user_id']);
-            }
-            if ($query->exists()) {
-                throw self::duplicate('profile_display_name_unique', $table);
             }
         }
         foreach (Tables::foreignKeys($table) as $foreign) {

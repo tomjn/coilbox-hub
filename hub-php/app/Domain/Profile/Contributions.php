@@ -56,7 +56,7 @@ final class Contributions
      */
     public static function load(Client $anon, Client $admin, string $userId): ?array
     {
-        $name = Author::displayName($anon, $userId);
+        $name = Profiles::name($userId);
         if ($name === null || $name === '') {
             return null;
         }
