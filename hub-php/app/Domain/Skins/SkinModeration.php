@@ -2,13 +2,15 @@
 
 namespace App\Domain\Skins;
 
-use App\Data\Client;
-use App\Data\DataException;
 use App\Domain\Moderation\Meters;
+use App\Domain\Moderation\ReportRefused;
+use App\Domain\Moderation\Reports;
 use App\Domain\Moderation\Waiting;
 use App\Domain\Points\CommunityPoints;
 use App\Support\HubCache;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -35,20 +37,20 @@ final class SkinModeration
      *
      * @return array{ok: bool, message: string}
      */
-    public static function report(Client $client, string $reporterId, string $skinId, mixed $reason): array
+    public static function report(string $reporterId, string $skinId, mixed $reason): array
     {
         $reason = trim(is_string($reason) ? $reason : '');
         if ($reason === '') {
             return ['ok' => false, 'message' => self::MESSAGES['noReason']];
         }
         try {
-            $client->from('report')->insert([
+            Reports::file([
                 'skin_id' => $skinId,
                 'kind' => Skins::KIND,
                 'reason' => mb_substr($reason, 0, self::MAX_REASON),
                 'reporter_id' => $reporterId,
-            ])->execute();
-        } catch (DataException $e) {
+            ]);
+        } catch (ReportRefused|QueryException $e) {
             report($e);
 
             return ['ok' => false, 'message' => self::MESSAGES['notSaved']];
@@ -63,17 +65,15 @@ final class SkinModeration
      * are a moderator and passes their client. Answers how many reports closed,
      * or null when there is no listed skin with this id.
      */
-    public static function remove(Client $moderator, string $moderatorId, string $skinId): ?int
+    public static function remove(string $moderatorId, string $skinId): ?int
     {
         // The removal and the reports it upholds share one instant, which is how a restore finds them.
         $at = CarbonImmutable::now('UTC')->startOfMillisecond();
-        $closed = DB::transaction(function () use ($moderator, $moderatorId, $skinId, $at) {
+        $closed = DB::transaction(function () use ($moderatorId, $skinId, $at) {
             if (! self::move($moderatorId, $skinId, 'listed', 'removed', 'removed', $at)) {
                 return null;
             }
-            $handled = $moderator->from('report')
-                ->update(['handled_at' => Meters::iso($at), 'handled_by' => $moderatorId, 'outcome' => 'upheld'])
-                ->eq('skin_id', $skinId)->is('handled_at', null)->select('id,reporter_id')->get();
+            $handled = Reports::close(fn (Builder $report) => $report->where('skin_id', $skinId), $moderatorId, 'upheld', Meters::iso($at));
             foreach ($handled as $row) {
                 // A moderator does not earn points for upholding their own report.
                 if ($row['reporter_id'] !== $moderatorId) {

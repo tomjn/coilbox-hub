@@ -4,11 +4,18 @@ namespace Tests\Feature\Gallery;
 
 use App\Data\Data;
 use App\Data\DataException;
-use App\Data\ItemRules;
 use App\Data\Profiles;
+use App\Domain\Account\AccountRows;
 use App\Domain\Container\Container;
+use App\Domain\Gallery\GalleryQuery;
+use App\Domain\Gallery\Items;
+use App\Domain\Gallery\ItemWrites;
+use App\Domain\Moderation\Reports;
+use App\Support\TextOrder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
+use InvalidArgumentException;
 use Tests\Feature\Moderation\ModerationTestCase;
 
 /**
@@ -133,16 +140,15 @@ class LocalItemsTest extends ModerationTestCase
     public function test_search_tags_and_facets_filter_as_postgres_did(): void
     {
         $this->item('33333333-3333-4333-8333-333333333333', ['title' => 'Turtle', 'tags' => '["tech"]', 'game_key' => 'zk', 'map_name' => '']);
-        $ids = fn ($query) => array_column($query->get(), 'id');
-        $anon = Data::anon();
+        $ids = fn (array $params) => GalleryQuery::applyFilters(Items::live(), GalleryQuery::parseFilters($params))->pluck('item.id')->all();
 
-        $this->assertSame([self::ITEM], $ids($anon->from('item')->select('id')->textSearch('search', 'lobsters', type: 'websearch')));
-        $this->assertSame([self::ITEM], $ids($anon->from('item')->select('id')->textSearch('search', 'opening -turtle', type: 'websearch')));
-        $this->assertSame([], $ids($anon->from('item')->select('id')->textSearch('search', 'plan', type: 'websearch')));
-        $this->assertSame([self::ITEM], $ids($anon->from('item')->select('id')->overlaps('tags', ['8v8', 'nothing'])));
-        $this->assertSame([], $ids($anon->from('item')->select('id')->contains('tags', ['eco', 'tech'])));
+        $this->assertSame([self::ITEM], $ids(['q' => 'lobsters']));
+        $this->assertSame([self::ITEM], $ids(['q' => 'opening -turtle']));
+        $this->assertSame([], $ids(['q' => 'plan']));
+        $this->assertSame([self::ITEM], $ids(['tag' => ['8v8', 'nothing']]));
 
-        $facets = $anon->from('item_facet')->select('facet,value')->order('value')->get();
+        $facets = Items::facets();
+        usort($facets, fn (array $a, array $b) => TextOrder::compare($a['value'], $b['value']));
         $this->assertSame([
             ['facet' => 'game', 'value' => 'bar'],
             ['facet' => 'map', 'value' => 'Comet Catcher Remake'],
@@ -177,8 +183,9 @@ class LocalItemsTest extends ModerationTestCase
     public function test_publishing_past_twenty_in_an_hour_is_refused(): void
     {
         $now = now('UTC')->format('Y-m-d H:i:s.u');
-        for ($i = 0; $i < ItemRules::PUBLISH_PER_HOUR; $i++) {
+        for ($i = 0; $i < ItemWrites::PUBLISH_PER_HOUR; $i++) {
             $this->item(sprintf('44444444-4444-4444-8444-%012d', $i), ['created_at' => $now]);
+            RateLimiter::hit(ItemWrites::publishKey(self::OWNER), 3600);
         }
 
         $response = $this->call('POST', '/api/v1/items', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$this->hubToken(self::OWNER), 'CONTENT_TYPE' => 'application/json'],
@@ -194,17 +201,14 @@ class LocalItemsTest extends ModerationTestCase
         $this->as(self::STRANGER)->post('/item/'.self::ITEM.'/withdraw', ['withdrawn' => 'true'])->assertRedirect();
         $this->as(self::STRANGER)->get('/item/'.self::ITEM.'/edit')->assertNotFound();
 
-        $client = Data::forUser(self::STRANGER, 'aal1');
-        $this->assertSame([], $client->from('item')->update(['title' => 'Hacked'])->eq('id', self::ITEM)->select('id')->get());
-        $this->assertSame([], $client->from('item')->delete()->eq('id', self::ITEM)->select('id')->get());
+        $this->assertNull(ItemWrites::update(self::ITEM, self::STRANGER, false, ['title' => 'Hacked']));
+        $this->assertNull(ItemWrites::update(self::ITEM, self::STRANGER, false, ['deleted_at' => '2026-12-01T10:00:00Z']));
         // Nor may they read the author's withdrawn item.
-        $this->assertSame([], $client->from('item')->select('id')->eq('id', self::WITHDRAWN)->get());
-        try {
-            $client->from('item')->insert(['kind' => 'preset', 'kind_version' => 1, 'title' => 'As them', 'container' => self::container(), 'author_id' => self::OWNER])->execute();
-            $this->fail('published as another account');
-        } catch (DataException $e) {
-            $this->assertSame('42501', $e->errorCode);
-        }
+        $this->assertSame([], Items::visibleTo(self::STRANGER, false)->where('item.id', self::WITHDRAWN)->pluck('id')->all());
+        $this->as(self::STRANGER)->get('/item/'.self::WITHDRAWN.'/withdrawn')->assertNotFound();
+        // Publishing names the signed in account, whatever the body says.
+        $this->call('POST', '/api/v1/items', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$this->hubToken(self::STRANGER), 'CONTENT_TYPE' => 'application/json'],
+            json_encode(['code' => $this->presetCode(), 'title' => 'As them', 'author_id' => self::OWNER]))->assertStatus(400);
 
         $row = DB::table('item')->where('id', self::ITEM)->first();
         $this->assertSame('Lobster rush', $row->title);
@@ -228,16 +232,15 @@ class LocalItemsTest extends ModerationTestCase
         $this->assertNull(DB::table('item')->where('id', self::ITEM)->value('deleted_at'));
 
         // A container cannot be changed after publishing.
-        $this->expectException(DataException::class);
-        Data::forUser(self::OWNER, 'aal1')->from('item')->update(['container' => self::container()])->eq('id', self::ITEM)->execute();
+        $this->expectException(InvalidArgumentException::class);
+        ItemWrites::update(self::ITEM, self::OWNER, false, ['container' => self::container()]);
     }
 
     public function test_a_moderator_edits_withdraws_and_features_any_item(): void
     {
-        $moderator = Data::forUser(self::MODERATOR, 'aal1');
-
-        $this->assertSame([['id' => self::WITHDRAWN]], $moderator->from('item')->select('id')->eq('id', self::WITHDRAWN)->get());
-        $this->assertSame([['id' => self::ITEM]], $moderator->from('item')->update(['title' => 'Tidied'])->eq('id', self::ITEM)->select('id')->get());
+        $this->assertSame([self::WITHDRAWN], Items::visibleTo(self::MODERATOR, true)->where('item.id', self::WITHDRAWN)->pluck('id')->all());
+        $this->assertSame(['id' => self::ITEM, 'deleted_at' => null], ItemWrites::update(self::ITEM, self::MODERATOR, true, ['title' => 'Tidied']));
+        $this->as(self::MODERATOR)->get('/item/'.self::WITHDRAWN.'/withdrawn')->assertOk()->assertSee('Old plan');
 
         $this->as(self::MODERATOR)->post('/item/'.self::ITEM.'/feature', ['id' => self::ITEM, 'featured' => 'true'])->assertRedirect();
         $row = DB::table('item')->where('id', self::ITEM)->first();
@@ -247,8 +250,8 @@ class LocalItemsTest extends ModerationTestCase
         $this->getJson('/api/v1/items')->assertJsonPath('items.0.featured_at', fn ($at) => $at !== null);
 
         // A withdrawn item is not featured, and taking one off works on any.
-        $this->assertFalse($moderator->rpc('set_item_featured', ['item_id' => self::WITHDRAWN, 'featured' => true]));
-        $this->assertTrue($moderator->rpc('set_item_featured', ['item_id' => self::ITEM, 'featured' => false]));
+        $this->assertFalse(ItemWrites::feature(self::WITHDRAWN, self::MODERATOR, true, true));
+        $this->assertTrue(ItemWrites::feature(self::ITEM, self::MODERATOR, true, false));
         $this->assertNull(DB::table('item')->where('id', self::ITEM)->value('featured_at'));
     }
 
@@ -264,16 +267,12 @@ class LocalItemsTest extends ModerationTestCase
         $this->post('/item/'.self::ITEM.'/report', ['reason' => 'Spam'])->assertRedirect();
         $this->post('/item/'.self::ITEM.'/report', ['reason' => 'Spam again'])->assertRedirect();
         $this->assertSame(1, DB::table('report')->count());
-        Data::anon()->from('report')->insert(['map_id' => self::MAP, 'kind' => 'crashes_engine', 'reason' => 'Crashes'])->execute();
+        $this->assertTrue(Reports::file(['map_id' => self::MAP, 'kind' => 'crashes_engine', 'reason' => 'Crashes', 'reporter_id' => null]));
         $this->assertSame(2, DB::table('report')->count());
 
-        try {
-            Data::anon()->from('report')->select('id')->get();
-            $this->fail('anon read reports');
-        } catch (DataException $e) {
-            $this->assertSame('42501', $e->errorCode);
-        }
-        $this->assertSame([], Data::forUser(self::STRANGER, 'aal1')->from('report')->select('id')->get());
+        // Only a moderator reads them.
+        $this->get('/moderation')->assertNotFound();
+        $this->as(self::STRANGER)->get('/moderation')->assertNotFound();
 
         $this->as(self::MODERATOR)->get('/moderation')->assertOk()->assertSee('Spam')->assertSee('Lobster rush')->assertSee('Crashes')->assertSee('Comet Catcher Remake');
         $report = DB::table('report')->whereNotNull('item_id')->value('id');
@@ -365,14 +364,14 @@ class LocalItemsTest extends ModerationTestCase
         DB::table('report')->insert(['id' => '55555555-5555-4555-8555-555555555555', 'item_id' => self::ITEM, 'reason' => 'x', 'created_at' => '2026-11-01 10:00:00.000000', 'reporter_id' => self::OWNER]);
         DB::table('report')->insert(['id' => '66666666-6666-4666-8666-666666666666', 'map_id' => self::MAP, 'kind' => 'other', 'reason' => 'y', 'created_at' => '2026-11-01 10:00:00.000000', 'reporter_id' => self::OWNER]);
 
-        ItemRules::forgetAccount(self::OWNER);
+        AccountRows::forget(self::OWNER);
 
         $this->assertSame(0, DB::table('item')->where('author_id', self::OWNER)->count());
         $this->assertSame(0, DB::table('profile')->where('user_id', self::OWNER)->count());
         $this->assertSame(['66666666-6666-4666-8666-666666666666'], DB::table('report')->pluck('id')->all());
         $this->assertNull(DB::table('report')->value('reporter_id'));
 
-        ItemRules::forgetAccount(self::MODERATOR);
+        AccountRows::forget(self::MODERATOR);
         $this->assertSame(0, DB::table('user_capability')->count());
     }
 }

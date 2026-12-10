@@ -2,10 +2,11 @@
 
 namespace App\Domain\Replays;
 
-use App\Data\Client;
-use App\Data\DataException;
 use App\Data\Values;
 use App\Domain\Maps\Js;
+use App\Domain\Moderation\ReportRefused;
+use App\Domain\Moderation\Reports;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -37,9 +38,9 @@ final class ReplayModeration
      *
      * @return array{ok: bool, message: string}
      */
-    public static function report(?Client $client, ?string $reporterId, string $gameId, mixed $reason): array
+    public static function report(?string $reporterId, string $gameId, mixed $reason): array
     {
-        if ($client === null || $reporterId === null) {
+        if ($reporterId === null) {
             return ['ok' => false, 'message' => self::MESSAGES['signedOut']];
         }
         $reason = Js::trim(is_string($reason) ? $reason : '');
@@ -51,12 +52,12 @@ final class ReplayModeration
         }
 
         try {
-            $client->from('report')->insert([
+            Reports::file([
                 'replay_id' => $gameId,
-                'reason' => Js::slice($reason, 1000),
+                'reason' => Js::slice($reason, Reports::MAX_REASON),
                 'reporter_id' => $reporterId,
-            ])->execute();
-        } catch (DataException) {
+            ]);
+        } catch (ReportRefused|QueryException) {
             return ['ok' => false, 'message' => self::MESSAGES['notSaved']];
         }
 

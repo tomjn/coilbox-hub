@@ -104,7 +104,7 @@ class ItemsApiController extends Controller
             return Api::error($parsed['error'], 400);
         }
 
-        $outcome = Publisher::publish($auth->client, $auth->userId, $parsed['fields']);
+        $outcome = Publisher::publish($auth->userId, $parsed['fields']);
         if (! $outcome['ok']) {
             return Api::error($outcome['reason'], ApiPublish::statusForFailure($outcome['status']));
         }

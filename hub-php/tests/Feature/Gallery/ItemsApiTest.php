@@ -2,10 +2,11 @@
 
 namespace Tests\Feature\Gallery;
 
-use App\Data\ItemRules;
 use App\Domain\Container\Container;
+use App\Domain\Gallery\ItemWrites;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 use Tests\Concerns\SeedsGalleryRows;
 use Tests\TestCase;
 
@@ -206,8 +207,9 @@ class ItemsApiTest extends TestCase
     public function test_publishing_past_the_rate_limit_is_a_429(): void
     {
         $now = now('UTC')->format('Y-m-d H:i:s.u');
-        for ($i = 0; $i < ItemRules::PUBLISH_PER_HOUR; $i++) {
+        for ($i = 0; $i < ItemWrites::PUBLISH_PER_HOUR; $i++) {
             $this->seedSummarised(sprintf('44444444-4444-4444-8444-%012d', $i), ['created_at' => $now]);
+            RateLimiter::hit(ItemWrites::publishKey(self::USER), 3600);
         }
 
         $response = $this->postRaw('/api/v1/items', json_encode(['code' => $this->presetCode(), 'title' => 'Example']), $this->bearer());

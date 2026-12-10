@@ -4,10 +4,10 @@ namespace App\Http\Controllers\Gallery;
 
 use App\Auth\HubSession;
 use App\Data\Data;
-use App\Data\DataException;
 use App\Domain\Downloads\Downloads;
 use App\Domain\Gallery\Art\ItemArt;
 use App\Domain\Gallery\ItemPage;
+use App\Domain\Gallery\ItemWrites;
 use App\Domain\Gallery\Labels;
 use App\Domain\Gallery\Previews;
 use App\Domain\Gallery\Workshop\LobbyCommands;
@@ -15,13 +15,17 @@ use App\Domain\Gallery\Workshop\PresetCommands;
 use App\Domain\Games\Cached as GamesCached;
 use App\Domain\Moderation\Access;
 use App\Domain\Moderation\ItemRestore;
+use App\Domain\Moderation\ReportRefused;
+use App\Domain\Moderation\Reports;
 use App\Http\Controllers\Controller;
 use App\Support\HubCache;
 use App\Support\Nav;
 use App\Support\Site;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Str;
 
 /**
  * `/item/<id>` and `/item/<id>/withdrawn`, from `app/item/[id]` in the Next
@@ -72,7 +76,7 @@ class ItemController extends Controller
             'owner' => $item['author_id'] === HubSession::userId(),
             'moderator' => $moderator,
             'withdrawn' => true,
-            'restore' => $moderator ? ItemRestore::check($client, $id, (string) $item['deleted_at']) : null,
+            'restore' => $moderator ? ItemRestore::check($id, (string) $item['deleted_at']) : null,
         ], ['title' => 'Withdrawn', 'robots' => 'noindex']);
     }
 
@@ -81,14 +85,13 @@ class ItemController extends Controller
     {
         $reason = trim((string) $request->input('reason', ''));
         if ($reason !== '') {
-            $client = HubSession::client() ?? Data::anon();
             try {
-                $client->from('report')->insert([
+                Reports::file([
                     'item_id' => (string) $request->input('item_id', $id),
-                    'reason' => mb_substr($reason, 0, 1000),
+                    'reason' => mb_substr($reason, 0, Reports::MAX_REASON),
                     'reporter_id' => HubSession::userId(),
-                ])->execute();
-            } catch (DataException $e) {
+                ]);
+            } catch (ReportRefused|QueryException $e) {
                 report($e);
             }
             HubCache::invalidate([HubCache::item($id)]);
@@ -98,8 +101,8 @@ class ItemController extends Controller
     }
 
     /**
-     * A moderator's feature switch (#395). `set_item_featured` checks again,
-     * as the signed in user, before it writes.
+     * A moderator's feature switch (#395). Only a moderator who has entered
+     * their code may.
      */
     public function feature(Request $request, string $id): RedirectResponse
     {
@@ -110,20 +113,25 @@ class ItemController extends Controller
         }
         $featured = $request->input('featured') === 'true';
         $client = HubSession::client();
-        if ($client === null) {
+        $userId = HubSession::userId();
+        if ($client === null || $userId === null) {
             return $back->with('featureState', ['ok' => false, 'message' => 'You are signed out. Sign in, then try again.']);
         }
+        if (! Access::isModerator($client)) {
+            return $back->with('featureState', ['ok' => false, 'message' => 'Only a moderator can feature a gallery item.']);
+        }
+        $notSaved = fn () => $back->with('featureState', ['ok' => false, 'message' => 'That could not be saved. Try again in a few minutes.']);
+        if (! Str::isUuid($target)) {
+            return $notSaved();
+        }
         try {
-            $changed = $client->rpc('set_item_featured', ['item_id' => $target, 'featured' => $featured]);
-        } catch (DataException $e) {
-            if ($e->errorCode === '42501') {
-                return $back->with('featureState', ['ok' => false, 'message' => 'Only a moderator can feature a gallery item.']);
-            }
+            $changed = ItemWrites::feature($target, $userId, true, $featured);
+        } catch (QueryException $e) {
             report($e);
 
-            return $back->with('featureState', ['ok' => false, 'message' => 'That could not be saved. Try again in a few minutes.']);
+            return $notSaved();
         }
-        if ($changed !== true) {
+        if (! $changed) {
             return $back->with('featureState', ['ok' => false, 'message' => 'Nothing changed. The item may have been withdrawn or removed since this page loaded.']);
         }
         HubCache::invalidate([HubCache::item($target), HubCache::ITEMS]);

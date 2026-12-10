@@ -3,12 +3,14 @@
 namespace App\Http\Controllers\Moderation;
 
 use App\Auth\HubSession;
-use App\Data\DataException;
 use App\Domain\Moderation\Access;
 use App\Domain\Moderation\Meters;
+use App\Domain\Moderation\Reports;
 use App\Domain\Moderation\Waiting;
 use App\Domain\Points\CommunityPoints;
 use App\Domain\Replays\ReplayModeration;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -40,16 +42,14 @@ class ReplaysController extends ModerationController
         }
 
         try {
-            $handled = $client->from('report')
-                ->update(['handled_at' => Meters::iso(new \DateTimeImmutable), 'handled_by' => $userId, 'outcome' => 'upheld'])
-                ->eq('replay_id', $gameId)->is('handled_at', null)->select('id,reporter_id')->get();
+            $handled = Reports::close(fn (Builder $report) => $report->where('replay_id', $gameId), $userId, 'upheld', Meters::iso(new \DateTimeImmutable));
             foreach ($handled as $row) {
                 // A moderator does not earn points for upholding their own report.
                 if ($row['reporter_id'] !== $userId) {
                     CommunityPoints::award($row['reporter_id'], CommunityPoints::REPORT, $row['id']);
                 }
             }
-        } catch (DataException $e) {
+        } catch (QueryException $e) {
             report($e);
         }
 

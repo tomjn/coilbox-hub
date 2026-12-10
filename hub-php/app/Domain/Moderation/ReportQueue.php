@@ -2,6 +2,8 @@
 
 namespace App\Domain\Moderation;
 
+use Illuminate\Support\Facades\DB;
+
 /**
  * The report queue on `/moderation`, one card for each thing reported. Two
  * people reporting the same item is one decision, so their reports sit
@@ -9,6 +11,20 @@ namespace App\Domain\Moderation;
  */
 final class ReportQueue
 {
+    /**
+     * The newest open reports, each with the item or map it names.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function open(int $limit): array
+    {
+        return Reports::withTargets(
+            DB::table('report as r')->whereNull('r.handled_at')->orderByDesc('r.created_at')->orderBy('r.id')->limit($limit),
+            ['id', 'item_id', 'map_id', 'kind', 'reason', 'created_at', 'reporter_id', 'replay_id', 'skin_id'],
+            ['id', 'title', 'kind', 'deleted_at', 'author_name'],
+        );
+    }
+
     /**
      * Groups open reports by what they are about, keeping the newest report's
      * order. Each group lists its reports newest first. A report about nothing

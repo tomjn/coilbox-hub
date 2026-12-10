@@ -159,7 +159,7 @@ class ReplaysController extends Controller
     /** The report form's target. The answer comes back on the replay page. */
     public function report(Request $request, string $gameId): RedirectResponse
     {
-        $state = ReplayModeration::report(HubSession::client(), HubSession::userId(), $gameId, $request->input('reason'));
+        $state = ReplayModeration::report(HubSession::userId(), $gameId, $request->input('reason'));
 
         return redirect('/replays/'.rawurlencode($gameId).'#replay-report')->with('replayReport', $state)
             ->withInput($state['ok'] ? [] : $request->only('reason'));

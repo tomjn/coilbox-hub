@@ -29,7 +29,7 @@ class SkinsController extends ModerationController
         }
         $skinId = (string) $request->input('skin_id', '');
         try {
-            $closed = SkinModeration::remove($client, $userId, $skinId);
+            $closed = SkinModeration::remove($userId, $skinId);
         } catch (DataException|QueryException $e) {
             report($e);
 

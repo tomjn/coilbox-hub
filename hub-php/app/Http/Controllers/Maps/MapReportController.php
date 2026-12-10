@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Maps;
 
 use App\Auth\HubSession;
-use App\Data\Data;
 use App\Domain\Maps\Report;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
@@ -20,7 +19,6 @@ class MapReportController extends Controller
     public function store(Request $request, string $slug): JsonResponse|RedirectResponse
     {
         $state = Report::file(
-            HubSession::client() ?? Data::anon(),
             HubSession::userId(),
             $request->input('map_id'),
             $request->input('kind'),

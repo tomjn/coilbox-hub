@@ -2,13 +2,14 @@
 
 namespace App\Domain\Maps;
 
-use App\Data\Client;
-use App\Data\DataException;
+use App\Domain\Moderation\ReportRefused;
+use App\Domain\Moderation\Reports;
+use Illuminate\Database\QueryException;
 
 /**
  * Reporting a broken map, `lib/maps/report.ts` and `reportMap` in
- * `app/moderation/actions.ts`. The kinds match `report_kind_check` in the
- * database, so a kind it does not know is never sent.
+ * `app/moderation/actions.ts`. The kinds are those {@see Reports::KINDS}
+ * allows, so a kind it does not know is never sent.
  */
 final class Report
 {
@@ -34,7 +35,7 @@ final class Report
      *
      * @return array{ok: bool, message: string}
      */
-    public static function file(Client $client, ?string $reporterId, mixed $mapId, mixed $kind, mixed $reason): array
+    public static function file(?string $reporterId, mixed $mapId, mixed $kind, mixed $reason): array
     {
         if (! is_string($mapId) || $mapId === '') {
             return ['ok' => false, 'message' => self::MESSAGES['notSent']];
@@ -48,13 +49,13 @@ final class Report
         }
 
         try {
-            $client->from('report')->insert([
+            Reports::file([
                 'map_id' => $mapId,
                 'kind' => $kind,
-                'reason' => Js::slice($reason, 1000),
+                'reason' => Js::slice($reason, Reports::MAX_REASON),
                 'reporter_id' => $reporterId,
-            ])->execute();
-        } catch (DataException) {
+            ]);
+        } catch (ReportRefused|QueryException) {
             return ['ok' => false, 'message' => self::MESSAGES['notSaved']];
         }
 

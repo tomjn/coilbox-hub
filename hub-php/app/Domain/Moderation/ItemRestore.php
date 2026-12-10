@@ -2,11 +2,13 @@
 
 namespace App\Domain\Moderation;
 
-use App\Data\Client;
-use App\Data\DataException;
-use App\Data\Query;
+use App\Data\Values;
+use App\Domain\Gallery\ItemWrites;
 use App\Domain\Points\CommunityPoints;
 use App\Support\HubCache;
+use Closure;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -23,14 +25,11 @@ use Illuminate\Support\Facades\DB;
  * cannot be put back here. That covers an author's withdrawal and a
  * moderator's from a queue page that was out of date.
  *
- * A failed read of the reports throws a `DataException`, so it is reported as
- * `unknown` and nothing is written.
+ * A failed read of the reports is reported as `unknown` and nothing is
+ * written. The caller has checked the visitor is a moderator.
  */
 final class ItemRestore
 {
-    /** The most rows a read returns, as `Rest::MAX_ROWS` and PostgREST's default. */
-    private const PAGE = 1000;
-
     /**
      * Whether the withdrawal at `$deletedAt` upheld any report: `restorable`
      * when it did, `no_report` when it did not, `unknown` when the reports
@@ -38,11 +37,11 @@ final class ItemRestore
      *
      * @return 'restorable'|'no_report'|'unknown'
      */
-    public static function check(Client $client, string $itemId, string $deletedAt): string
+    public static function check(string $itemId, string $deletedAt): string
     {
         try {
-            return self::upheldBy($client, $itemId, $deletedAt)->limit(1)->get() === [] ? 'no_report' : 'restorable';
-        } catch (DataException) {
+            return DB::table('report')->where(self::upheldBy($itemId, $deletedAt))->exists() ? 'restorable' : 'no_report';
+        } catch (QueryException) {
             return 'unknown';
         }
     }
@@ -58,22 +57,21 @@ final class ItemRestore
      *
      * @return 'restored'|'no_report'|'live'|'gone'
      */
-    public static function restore(Client $client, string $itemId): string
+    public static function restore(string $itemId, string $moderatorId): string
     {
-        $item = $client->from('item')->select('id,author_id,deleted_at')->eq('id', $itemId)->maybeSingle();
+        $item = DB::table('item')->where('id', $itemId)->first(['id', 'author_id', 'deleted_at']);
         if ($item === null) {
             return 'gone';
         }
-        if ($item['deleted_at'] === null) {
+        if ($item->deleted_at === null) {
             return 'live';
         }
-        $deletedAt = (string) $item['deleted_at'];
-        if (self::check($client, $itemId, $deletedAt) === 'no_report') {
+        $deletedAt = (string) Values::read('ts', $item->deleted_at);
+        if (self::check($itemId, $deletedAt) === 'no_report') {
             return 'no_report';
         }
 
-        $apply = fn () => self::apply($client, $item, $deletedAt);
-        $result = DB::transaction($apply);
+        $result = DB::transaction(fn () => self::apply($itemId, $moderatorId, $item->author_id, $deletedAt));
         if ($result === 'restored') {
             HubCache::invalidate([HubCache::item($itemId), HubCache::ITEMS]);
             Waiting::forget();
@@ -82,41 +80,26 @@ final class ItemRestore
         return $result;
     }
 
-    /**
-     * @param  array<string, mixed>  $item
-     * @return 'restored'|'live'
-     */
-    private static function apply(Client $client, array $item, string $deletedAt): string
+    /** @return 'restored'|'live' */
+    private static function apply(string $itemId, string $moderatorId, ?string $authorId, string $deletedAt): string
     {
-        $itemId = (string) $item['id'];
         // Only while it is still withdrawn at that instant, so two moderators cannot both act.
-        $changed = $client->from('item')->update(['deleted_at' => null])
-            ->eq('id', $itemId)->eq('deleted_at', $deletedAt)->select('id')->get();
-        if ($changed === []) {
+        if (ItemWrites::update($itemId, $moderatorId, true, ['deleted_at' => null], ['deleted_at' => $deletedAt]) === null) {
             return 'live';
         }
-        $ids = [];
-        for ($from = 0; ; $from += self::PAGE) {
-            $page = self::upheldBy($client, $itemId, $deletedAt)->order('id')->range($from, $from + self::PAGE - 1)->get();
-            array_push($ids, ...array_column($page, 'id'));
-            if (count($page) < self::PAGE) {
-                break;
-            }
-        }
-        // One update for every matching report, however many there are.
-        $client->from('report')->update(['handled_at' => null, 'handled_by' => null, 'outcome' => null])
-            ->eq('item_id', $itemId)->eq('outcome', 'upheld')->eq('handled_at', $deletedAt)->execute();
-        CommunityPoints::award($item['author_id'] ?? null, CommunityPoints::ITEM, $itemId);
+        $ids = Reports::reopen(self::upheldBy($itemId, $deletedAt));
+        CommunityPoints::award($authorId, CommunityPoints::ITEM, $itemId);
         foreach ($ids as $id) {
-            CommunityPoints::revoke(CommunityPoints::REPORT, (string) $id);
+            CommunityPoints::revoke(CommunityPoints::REPORT, $id);
         }
 
         return 'restored';
     }
 
-    private static function upheldBy(Client $client, string $itemId, string $deletedAt): Query
+    /** The reports a withdrawal at `$deletedAt` upheld. */
+    private static function upheldBy(string $itemId, string $deletedAt): Closure
     {
-        return $client->from('report')->select('id')
-            ->eq('item_id', $itemId)->eq('outcome', 'upheld')->eq('handled_at', $deletedAt);
+        return fn (Builder $report) => $report->where('item_id', $itemId)->where('outcome', 'upheld')
+            ->where('handled_at', Values::stored($deletedAt));
     }
 }

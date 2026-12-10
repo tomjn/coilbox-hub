@@ -10,8 +10,8 @@ use App\Auth\QrCode;
 use App\Data\Client;
 use App\Data\DataException;
 use App\Data\Values;
+use App\Domain\Account\AccountRows;
 use App\Domain\Account\AccountRules;
-use App\Domain\Gallery\Items;
 use App\Domain\Points\CommunityPoints;
 use App\Domain\Replays\RunnerKeys;
 use App\Domain\Replays\RunnerLogins;
@@ -121,14 +121,7 @@ class AccountController
         RunnerKeys::revokeAllFor($userId);
         RunnerLogins::forgetAccount($userId);
         RunnerWork::forgetAccount($userId);
-        // What Postgres's foreign keys to the account did to its items, profile and capabilities.
-        DB::transaction(function () use ($userId) {
-            Items::forgetAuthor($userId);
-            DB::table('profile')->where('user_id', $userId)->delete();
-            DB::table('user_capability')->where('user_id', $userId)->delete();
-            DB::table('user_capability')->where('granted_by', $userId)->update(['granted_by' => null]);
-            DB::table('skin_decision')->where('actor', $userId)->update(['actor' => null]);
-        });
+        AccountRows::forget($userId);
         // `asset.uploaded_by` was a foreign key to the account, on delete set
         // null, and its update trigger moved `updated_at`.
         DB::table('asset')->where('uploaded_by', $userId)->update(['uploaded_by' => null, 'updated_at' => Values::now()]);
