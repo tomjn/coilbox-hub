@@ -2,11 +2,11 @@
 
 namespace App\Domain\Maps;
 
-use App\Data\TextSearch;
 use App\Data\Values;
 use App\Domain\Downloads\Downloads;
 use App\Domain\Mirrors\Sources;
 use App\Domain\Replays\MapTotals;
+use App\Support\FullTextSearch;
 use App\Support\TextOrder;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -15,10 +15,8 @@ use Illuminate\Support\Facades\DB;
  * The `/maps` grid and rows as MariaDB queries on `map` (#987). Each filter
  * keeps the meaning it had as a column of the old `map_browse` view. Only the
  * maps on screen are read, with a window count of every map the filters keep,
- * so a page is one query plus the mirror links.
- *
- * Search still matches in PHP with {@see TextSearch}, over the maps the other
- * filters keep, until #989.
+ * so a page is one query plus the mirror links. Search uses the full text
+ * index (#989).
  */
 final class Browse
 {
@@ -125,7 +123,7 @@ final class Browse
                 : $query->leftJoinSub($played, 'p', 'p.map', '=', 'm.map_name');
         }
         if ($filters['q']) {
-            $query->whereIn('m.id', self::searched(clone $query, $filters['q']));
+            self::search($query, $filters['q']);
         }
 
         return $query;
@@ -167,28 +165,12 @@ final class Browse
     }
 
     /**
-     * The ids of the maps whose text matches a search, among those the query
-     * keeps: name, display name, description and author names, as the old
-     * `map_browse.search` column held them. `/api/v1/maps` searches with it too.
-     *
-     * @return list<string>
+     * Keep the maps `m` whose name, display name, description or credited
+     * people match a search. `/api/v1/maps` searches with it too.
      */
-    public static function searched(Builder $query, string $search): array
+    public static function search(Builder $query, string $search): Builder
     {
-        $maps = $query->select('m.id', 'm.map_name', 'm.display_name', 'm.description')->get()->all();
-        $people = AuthorNames::ofMaps(array_map(fn (object $map) => (string) $map->id, $maps));
-        $names = AuthorNames::displayNames(array_merge([], ...array_values($people)));
-
-        $ids = [];
-        foreach ($maps as $map) {
-            $authorNames = array_map(fn ($key) => $names[$key] ?? '', $people[(string) $map->id] ?? []);
-            $vector = TextSearch::vector([$map->map_name, $map->display_name, $map->description, implode(' ', $authorNames)]);
-            if (TextSearch::matches($vector, $search)) {
-                $ids[] = (string) $map->id;
-            }
-        }
-
-        return $ids;
+        return FullTextSearch::where($query, ['m.search_text', 'm.author_names'], $search);
     }
 
     /** Whether the curators tagged a map 1v1, in any case, which makes it a 1v1 map whatever its starts. */

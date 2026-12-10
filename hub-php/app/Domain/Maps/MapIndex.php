@@ -125,7 +125,7 @@ final class MapIndex
             Browse::creditedTo($query, $key);
         }
         if ($filters['q']) {
-            $query->whereIn('m.id', Browse::searched(clone $query, $filters['q']));
+            Browse::search($query, $filters['q']);
         }
 
         return $query;

@@ -14,6 +14,7 @@ use App\Domain\Maps\MapPage;
 use App\Domain\Maps\Report;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Tests\Concerns\SearchesCommittedRows;
 use Tests\Concerns\SeedsMapRows;
 use Tests\TestCase;
 
@@ -21,6 +22,7 @@ use Tests\TestCase;
 class PageLogicTest extends TestCase
 {
     use RefreshDatabase;
+    use SearchesCommittedRows;
     use SeedsMapRows;
 
     private const COMET = 'Comet Catcher Remake 1.8';

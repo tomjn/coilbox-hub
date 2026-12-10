@@ -2,9 +2,9 @@
 
 namespace App\Domain\Gallery;
 
-use App\Data\TextSearch;
 use App\Data\Values;
 use App\Domain\Games\Stored;
+use App\Support\FullTextSearch;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -122,22 +122,10 @@ final class Items
         return ['items' => [], 'count' => $start > 0 ? GalleryQuery::applyFilters(self::live(), $filters)->count() : 0];
     }
 
-    /**
-     * The ids of the items a query keeps whose title or description matches
-     * a search, as the `search` column of Postgres matched them, until #989.
-     *
-     * @return list<string>
-     */
-    public static function searched(Builder $query, string $search): array
+    /** Keep the items whose title or description matches a search, with the full text index (#989). */
+    public static function search(Builder $query, string $search): Builder
     {
-        $ids = [];
-        foreach ($query->select(['item.id', 'item.title', 'item.description'])->get() as $item) {
-            if (TextSearch::matches(TextSearch::vector([$item->title, $item->description]), $search)) {
-                $ids[] = (string) $item->id;
-            }
-        }
-
-        return $ids;
+        return FullTextSearch::where($query, ['item.search_text'], $search);
     }
 
     /**

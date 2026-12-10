@@ -176,9 +176,8 @@ final class GalleryQuery
         if ($filters->account !== []) {
             $query->whereIn('item.author_id', $filters->account);
         }
-        // Searched last, over what the other filters keep.
         if ($filters->q !== null) {
-            $query->whereIn('item.id', Items::searched(clone $query, $filters->q));
+            Items::search($query, $filters->q);
         }
 
         return $query;
