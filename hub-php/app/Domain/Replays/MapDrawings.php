@@ -4,7 +4,6 @@ namespace App\Domain\Replays;
 
 use App\Domain\Replays\Stream\Event;
 use App\Domain\Replays\Stream\MapDrawing;
-use App\Support\Values;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -113,7 +112,7 @@ final class MapDrawings
             foreach (array_chunk($insert, 500) as $chunk) {
                 DB::table('replay_drawing')->insert($chunk);
             }
-            DB::table('replay')->where('game_id', $gameId)->update(['drawings_at' => Values::now()]);
+            DB::table('replay')->where('game_id', $gameId)->update(['drawings_at' => now('UTC')->format('Y-m-d H:i:s.u')]);
 
             return count($rows);
         });

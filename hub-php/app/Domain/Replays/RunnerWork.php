@@ -4,7 +4,6 @@ namespace App\Domain\Replays;
 
 use App\Support\Bearer;
 use App\Support\Site;
-use App\Support\Values;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\ConcurrencyErrorDetector;
 use Illuminate\Database\QueryException;
@@ -43,7 +42,7 @@ final class RunnerWork
             return $outdated;
         }
 
-        $open = DB::table('replay_work_claim')->where('user_id', $auth->userId)->where('expires_at', '>', Values::now())->count();
+        $open = DB::table('replay_work_claim')->where('user_id', $auth->userId)->where('expires_at', '>', now('UTC')->format('Y-m-d H:i:s.u'))->count();
         if ($open >= (int) config('hub.runners.open_claims')) {
             return self::refuse(409, 'This account holds as many replays as it may. Finish one first.', 'too_many_claims', [], [
                 'Retry-After' => (string) (int) config('hub.runners.idle_seconds'),
@@ -158,7 +157,7 @@ final class RunnerWork
                 'game_id' => $claim->game_id, 'user_id' => $claim->user_id, 'runner' => $claim->runner, 'platform' => $claim->platform,
                 'logger_version' => $claim->logger_version, 'recorder_version' => $claim->recorder_version,
                 'stats_version' => $claim->stats_version, 'track_sha256' => $claim->track_sha256,
-                'reason' => $reason, 'detail' => $detail, 'failed_at' => Values::now(),
+                'reason' => $reason, 'detail' => $detail, 'failed_at' => now('UTC')->format('Y-m-d H:i:s.u'),
             ]);
 
             return true;
@@ -209,7 +208,7 @@ final class RunnerWork
      */
     private static function reserve(Bearer $auth, RunnerRequest $request, string $need, object $replay, ?object $track): ?object
     {
-        $now = Values::now();
+        $now = now('UTC')->format('Y-m-d H:i:s.u');
         $claim = (object) [
             'game_id' => $replay->game_id, 'id' => (string) Str::uuid(), 'user_id' => $auth->userId, 'runner' => $request->runner,
             'platform' => $request->platform, 'logger_version' => $request->loggerVersion, 'recorder_version' => $request->recorderVersion,

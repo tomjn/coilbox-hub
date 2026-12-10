@@ -9,6 +9,7 @@ use App\Support\Values;
 use Closure;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -100,6 +101,6 @@ final class ItemRestore
     private static function upheldBy(string $itemId, string $deletedAt): Closure
     {
         return fn (Builder $report) => $report->where('item_id', $itemId)->where('outcome', 'upheld')
-            ->where('handled_at', Values::stored($deletedAt));
+            ->where('handled_at', Carbon::parse((string) $deletedAt)->utc()->format('Y-m-d H:i:s.u'));
     }
 }

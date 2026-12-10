@@ -6,8 +6,8 @@ use App\Domain\Games\Page;
 use App\Domain\Games\Query;
 use App\Domain\Games\Sides;
 use App\Domain\Games\Viewer;
-use App\Support\Values;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\SeedsGameUnitFacts;
 use Tests\TestCase;
@@ -54,7 +54,7 @@ class ViewerTest extends TestCase
     private function hideRelease(string $shortname, string $version, string $at): void
     {
         DB::table('game_version')->where('game_id', $this->gameId($shortname))->where('version', $version)
-            ->update(['hidden_at' => Values::stored($at)]);
+            ->update(['hidden_at' => Carbon::parse((string) $at)->utc()->format('Y-m-d H:i:s.u')]);
     }
 
     /** @return list<string> */

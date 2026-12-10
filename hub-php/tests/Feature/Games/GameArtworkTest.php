@@ -5,8 +5,8 @@ namespace Tests\Feature\Games;
 use App\Domain\Games\Cached;
 use App\Domain\Games\CardArt;
 use App\Support\HubCache;
-use App\Support\Values;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\SeedsGameCatalogue;
 use Tests\TestCase;
@@ -25,7 +25,7 @@ class GameArtworkTest extends TestCase
 
     private function render(string $unit, string $variant = 'render:angled', array $over = []): void
     {
-        $now = Values::stored('2026-10-01T10:00:00Z');
+        $now = Carbon::parse('2026-10-01T10:00:00Z')->utc()->format('Y-m-d H:i:s.u');
         DB::table('asset')->insert($over + [
             'id' => sprintf('cccccccc-0000-4000-8000-%012d', DB::table('asset')->count() + 1), 'game' => 'BA', 'unit_name' => $unit, 'variant' => $variant,
             'source_hash' => 'raw', 'hash' => hash('sha256', $unit.$variant), 'encode_profile' => 'webp', 'path' => 'units/BA/'.$unit.'-'.str_replace(':', '-', $variant).'.webp',

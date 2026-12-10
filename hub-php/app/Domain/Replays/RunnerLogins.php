@@ -4,7 +4,6 @@ namespace App\Domain\Replays;
 
 use App\Auth\HubAccounts;
 use App\Support\Site;
-use App\Support\Values;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -128,7 +127,7 @@ final class RunnerLogins
             return null;
         }
         $won = DB::table('runner_login')->where('id', $login->id)->where('state', 'approved')
-            ->where('expires_at', '>', Values::now())->update(['state' => 'handed']) === 1;
+            ->where('expires_at', '>', now('UTC')->format('Y-m-d H:i:s.u'))->update(['state' => 'handed']) === 1;
         if (! $won) {
             return null;
         }
@@ -182,7 +181,7 @@ final class RunnerLogins
     /** Deletes logins that have run out. */
     public static function prune(): int
     {
-        return DB::table('runner_login')->where('expires_at', '<=', Values::now())->delete();
+        return DB::table('runner_login')->where('expires_at', '<=', now('UTC')->format('Y-m-d H:i:s.u'))->delete();
     }
 
     /** Deletes the logins an account answered, for an account that was deleted. */
@@ -204,12 +203,12 @@ final class RunnerLogins
     private static function byDeviceCode(string $deviceCode): ?object
     {
         return DB::table('runner_login')->where('device_hash', hash('sha256', $deviceCode))
-            ->where('state', '!=', 'handed')->where('expires_at', '>', Values::now())->first();
+            ->where('state', '!=', 'handed')->where('expires_at', '>', now('UTC')->format('Y-m-d H:i:s.u'))->first();
     }
 
     private static function waiting(): Builder
     {
-        return DB::table('runner_login')->where('state', 'pending')->where('expires_at', '>', Values::now());
+        return DB::table('runner_login')->where('state', 'pending')->where('expires_at', '>', now('UTC')->format('Y-m-d H:i:s.u'));
     }
 
     /**

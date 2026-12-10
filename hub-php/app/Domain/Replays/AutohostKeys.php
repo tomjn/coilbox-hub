@@ -3,7 +3,6 @@
 namespace App\Domain\Replays;
 
 use App\Auth\HubAccounts;
-use App\Support\Values;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -32,7 +31,7 @@ final class AutohostKeys
             $key = self::PREFIX.Str::random(40);
             DB::table('autohost_key')->insert([
                 'id' => (string) Str::uuid(), 'user_id' => $userId, 'label' => $label,
-                'key_hash' => hash('sha256', $key), 'created_by' => $createdBy, 'created_at' => Values::now(),
+                'key_hash' => hash('sha256', $key), 'created_by' => $createdBy, 'created_at' => now('UTC')->format('Y-m-d H:i:s.u'),
             ]);
 
             return $key;
@@ -61,7 +60,7 @@ final class AutohostKeys
         if ($row === null || ! ReplaySeeders::has($row->user_id) || ! HubAccounts::active($row->user_id)) {
             return null;
         }
-        DB::table('autohost_key')->where('id', $row->id)->update(['last_used_at' => Values::now()]);
+        DB::table('autohost_key')->where('id', $row->id)->update(['last_used_at' => now('UTC')->format('Y-m-d H:i:s.u')]);
 
         return $row;
     }

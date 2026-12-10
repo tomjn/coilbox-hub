@@ -6,7 +6,6 @@ use App\Domain\Assets\AssetResolver;
 use App\Domain\Assets\AssetWrites;
 use App\Domain\Assets\Upload;
 use App\Domain\Points\CommunityPoints;
-use App\Support\Values;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -42,7 +41,7 @@ class PicturePointsTest extends ModerationTestCase
             'mime' => 'image/webp', 'bytes' => 40, 'width' => 128, 'height' => 128, 'map_width' => null, 'map_height' => null,
             'source_archive' => 'byar_1.2.sdz', 'seen_at' => '2026-11-01 10:00:00.000000', 'promoted_at' => null,
             'uploaded_by' => self::UPLOADER, 'moderation' => 'pending', 'approval_source' => null,
-            'created_at' => '2026-11-01 10:00:00.000000', 'updated_at' => Values::now(), 'world_height_min' => null,
+            'created_at' => '2026-11-01 10:00:00.000000', 'updated_at' => now('UTC')->format('Y-m-d H:i:s.u'), 'world_height_min' => null,
             'world_height_max' => null, 'rejection_kind' => null, 'blob_path' => null, 'blob_path_tier' => null,
             'bytes_missing_at' => null, ...$over,
         ]);

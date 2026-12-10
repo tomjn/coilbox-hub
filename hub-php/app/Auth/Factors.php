@@ -3,6 +3,7 @@
 namespace App\Auth;
 
 use App\Support\Values;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -29,7 +30,7 @@ final class Factors
                 'id' => (string) $row->id,
                 'status' => (string) $row->status,
                 'factor_type' => 'totp',
-                'created_at' => Values::timestamp(Values::stored($row->created_at)),
+                'created_at' => Values::timestamp(Carbon::parse((string) $row->created_at)->utc()->format('Y-m-d H:i:s.u')),
             ])->all();
     }
 
@@ -47,7 +48,7 @@ final class Factors
     {
         $secret = Totp::secret();
         $id = (string) Str::uuid();
-        $now = Values::now();
+        $now = now('UTC')->format('Y-m-d H:i:s.u');
         DB::transaction(function () use ($userId, $secret, $id, $now) {
             DB::table('auth_factor')->where('user_id', $userId)->where('status', 'unverified')->delete();
             DB::table('auth_factor')->insert([
@@ -102,6 +103,6 @@ final class Factors
 
         return DB::table('auth_factor')->where('id', $factorId)->where('status', $status)
             ->where(fn ($query) => $query->whereNull('last_step')->orWhere('last_step', '<', $step))
-            ->update($changes + ['last_step' => $step, 'updated_at' => Values::now()]) > 0;
+            ->update($changes + ['last_step' => $step, 'updated_at' => now('UTC')->format('Y-m-d H:i:s.u')]) > 0;
     }
 }

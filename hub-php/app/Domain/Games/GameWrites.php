@@ -59,7 +59,7 @@ final class GameWrites
             }
         }
         if ($table !== 'game_faction') {
-            $values['updated_at'] = Values::now();
+            $values['updated_at'] = now('UTC')->format('Y-m-d H:i:s.u');
         }
 
         return DB::transaction(function () use ($table, $editor, $userId, $where, $values) {
@@ -128,7 +128,7 @@ final class GameWrites
                 $kind.'_path' => $path,
                 $kind.'_hash' => $path === null ? null : $hash,
                 $kind.'_staged_tier' => $path === null ? null : 'bucket',
-                'updated_at' => Values::now(),
+                'updated_at' => now('UTC')->format('Y-m-d H:i:s.u'),
             ]);
         });
     }

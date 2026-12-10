@@ -6,7 +6,6 @@ use App\Domain\Account\Caller;
 use App\Domain\Moderation\Access;
 use App\Domain\Points\CommunityPoints;
 use App\Support\HubCache;
-use App\Support\Values;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
@@ -128,7 +127,7 @@ final class Removal
             if ($note !== null && mb_strlen($note) > 2000) {
                 return 'note_too_long';
             }
-            $now = Values::now();
+            $now = now('UTC')->format('Y-m-d H:i:s.u');
             CatalogueChanges::touch(DB::table('archive')->where('id', $id), [
                 'state' => 'removed', 'removed_at' => $now, 'removal_reason' => $reason, 'removal_note' => $note, 'removed_by' => $user,
             ], $now);
@@ -147,7 +146,7 @@ final class Removal
             return 0;
         }
 
-        return DB::transaction(fn () => self::handle(strtolower($archiveId), $user, 'dismissed', Values::now()));
+        return DB::transaction(fn () => self::handle(strtolower($archiveId), $user, 'dismissed', now('UTC')->format('Y-m-d H:i:s.u')));
     }
 
     /** Closes an archive's open mismatch reports, clearing the addresses. Answers how many. */

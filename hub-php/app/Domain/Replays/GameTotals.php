@@ -5,7 +5,6 @@ namespace App\Domain\Replays;
 use App\Domain\Games\Factions;
 use App\Domain\Replays\Lua\BarAwards;
 use App\Domain\Replays\Lua\LuaDecoders;
-use App\Support\Values;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -61,7 +60,7 @@ final class GameTotals
                 self::gather($changes, $replay->game, $version, $new, 1);
                 DB::table('replay_game_share')->insert([
                     'game_id' => $gameId, 'game' => $replay->game, 'game_version' => $version,
-                    'figures' => json_encode($new), 'counted_at' => Values::now(),
+                    'figures' => json_encode($new), 'counted_at' => now('UTC')->format('Y-m-d H:i:s.u'),
                 ]);
             }
             // One order for every writer, so two replays of one game cannot deadlock.

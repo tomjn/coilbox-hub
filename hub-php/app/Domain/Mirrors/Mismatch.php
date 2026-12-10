@@ -137,7 +137,7 @@ final class Mismatch
                 }
             }
             DB::table('archive_mismatch')->insert([
-                'archive_id' => $archive->id, 'found' => Values::json((object) $diff), 'ip' => $ip, 'created_at' => Values::now(),
+                'archive_id' => $archive->id, 'found' => Values::json((object) $diff), 'ip' => $ip, 'created_at' => now('UTC')->format('Y-m-d H:i:s.u'),
             ]);
 
             return ['outcome' => 'recorded'];

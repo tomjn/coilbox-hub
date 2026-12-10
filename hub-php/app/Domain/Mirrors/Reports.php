@@ -6,7 +6,6 @@ use App\Domain\Points\CommunityPoints;
 use App\Domain\Replays\ReplayUploads;
 use App\Domain\Replays\TrackUploads;
 use App\Support\HubCache;
-use App\Support\Values;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -99,7 +98,7 @@ final class Reports
     public static function record(string $mirrorId, array $payload): array
     {
         return DB::transaction(function () use ($mirrorId, $payload) {
-            $now = Values::now();
+            $now = now('UTC')->format('Y-m-d H:i:s.u');
             // The row lock makes two reports from one mirror apply one after the other.
             $mirror = DB::table('mirror')->where('id', $mirrorId)->where('enabled', true)->lockForUpdate()->first();
             if ($mirror === null) {
@@ -201,7 +200,7 @@ final class Reports
             if ($was === null) {
                 return false;
             }
-            DB::table('mirror')->where('id', $mirrorId)->update(['healthy' => $healthy, 'last_check_at' => Values::now()]);
+            DB::table('mirror')->where('id', $mirrorId)->update(['healthy' => $healthy, 'last_check_at' => now('UTC')->format('Y-m-d H:i:s.u')]);
 
             return (bool) $was !== $healthy;
         });

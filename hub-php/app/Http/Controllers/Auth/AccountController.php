@@ -18,7 +18,6 @@ use App\Domain\Replays\RunnerLogins;
 use App\Domain\Replays\RunnerWork;
 use App\Support\HubCache;
 use App\Support\Nav;
-use App\Support\Values;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -119,7 +118,7 @@ class AccountController
         RunnerWork::forgetAccount($userId);
         AccountRows::forget($userId);
         // The account's pictures stay, with no uploader. Any change to an asset row moves `updated_at`.
-        DB::table('asset')->where('uploaded_by', $userId)->update(['uploaded_by' => null, 'updated_at' => Values::now()]);
+        DB::table('asset')->where('uploaded_by', $userId)->update(['uploaded_by' => null, 'updated_at' => now('UTC')->format('Y-m-d H:i:s.u')]);
         HubCache::invalidate([HubCache::ITEMS]);
         HubSession::signOut();
 

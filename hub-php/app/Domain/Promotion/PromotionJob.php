@@ -11,6 +11,7 @@ use App\Domain\Moderation\Promotion;
 use App\Support\TextOrder;
 use App\Support\Values;
 use DateTimeInterface;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -65,7 +66,7 @@ final class PromotionJob
     {
         return DB::table('asset')
             ->where('tier', 'bucket')->where('moderation', 'approved')->whereNull('blob_path')->whereNull('bytes_missing_at')
-            ->where('updated_at', '<=', Values::stored(Promotion::cutoff($now)))->orderBy('updated_at')->orderBy('id')->limit($limit)
+            ->where('updated_at', '<=', Carbon::parse(Promotion::cutoff($now))->utc()->format('Y-m-d H:i:s.u'))->orderBy('updated_at')->orderBy('id')->limit($limit)
             ->get(AssetRows::columns(self::PROMOTABLE_COLUMNS))->map(AssetRows::read(...))->all();
     }
 
@@ -189,7 +190,7 @@ final class PromotionJob
     {
         return DB::table('game')
             ->where('shortname', $shortname)->where($kind.'_path', $path)->where($kind.'_hash', $hash)->where($kind.'_staged_tier', 'bucket')
-            ->update([$kind.'_staged_tier' => null, 'updated_at' => Values::now()]) > 0;
+            ->update([$kind.'_staged_tier' => null, 'updated_at' => now('UTC')->format('Y-m-d H:i:s.u')]) > 0;
     }
 
     /** @return list<string> */

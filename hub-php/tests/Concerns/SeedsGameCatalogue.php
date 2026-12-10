@@ -3,7 +3,7 @@
 namespace Tests\Concerns;
 
 use App\Domain\Assets\Asset;
-use App\Support\Values;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /** A small game catalogue in the hub's tables. */
@@ -19,7 +19,7 @@ trait SeedsGameCatalogue
 
     protected function seedCatalogue(): void
     {
-        $at = fn (string $time) => Values::stored($time);
+        $at = fn (string $time) => Carbon::parse($time)->utc()->format('Y-m-d H:i:s.u');
         DB::table('game')->insert([
             $this->gameRow(self::GAME, 'BA', ['display_name' => 'Balanced Annihilation', 'owner_user_id' => self::OWNER, 'start_units' => '["armcom","corcom"]', 'created_at' => $at('2026-08-21T10:00:00Z')]),
             $this->gameRow(self::HIDDEN_GAME, 'HID', ['hidden_at' => $at('2026-09-01T00:00:00Z'), 'created_at' => $at('2026-08-22T10:00:00Z')]),
@@ -54,7 +54,7 @@ trait SeedsGameCatalogue
     /** @return array<string, mixed> */
     private function gameRow(string $id, string $shortname, array $over = []): array
     {
-        $now = Values::stored('2026-08-21T10:00:00Z');
+        $now = Carbon::parse('2026-08-21T10:00:00Z')->utc()->format('Y-m-d H:i:s.u');
 
         return $over + [
             'id' => $id, 'shortname' => $shortname, 'display_name' => null, 'description' => null, 'links' => '[]',
@@ -69,7 +69,7 @@ trait SeedsGameCatalogue
     /** @return array<string, mixed> */
     private function unitRow(int $id, string $gameId, string $name, array $over = []): array
     {
-        $now = Values::stored('2026-08-21T10:00:00Z');
+        $now = Carbon::parse('2026-08-21T10:00:00Z')->utc()->format('Y-m-d H:i:s.u');
 
         return $over + [
             'id' => $id, 'game_id' => $gameId, 'unit_name' => $name, 'full_name' => null, 'faction_key' => null,
@@ -85,7 +85,7 @@ trait SeedsGameCatalogue
         return $over + [
             'id' => $id, 'unit_id' => $unitId, 'version' => $version, 'full_name' => null, 'faction_key' => null,
             'build_options' => '[]', 'stats' => '{}', 'facts_digest' => 'digest-'.$id,
-            'recorded_at' => Values::stored('2026-08-21T10:00:00Z'), 'morph_targets' => '[]',
+            'recorded_at' => Carbon::parse('2026-08-21T10:00:00Z')->utc()->format('Y-m-d H:i:s.u'), 'morph_targets' => '[]',
         ];
     }
 

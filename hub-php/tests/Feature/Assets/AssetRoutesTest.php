@@ -5,7 +5,6 @@ namespace Tests\Feature\Assets;
 use App\Domain\Assets\StagedObjects;
 use App\Domain\Assets\Upload;
 use App\Support\HubCache;
-use App\Support\Values;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -79,7 +78,7 @@ class AssetRoutesTest extends TestCase
     /** @param array<string, mixed> $over */
     private function game(array $over = []): void
     {
-        DB::table('game')->insert(['id' => self::GAME, 'shortname' => 'BYAR', 'links' => '[]', 'conquest_factions' => '[]', 'created_at' => Values::now(), 'updated_at' => Values::now(), ...$over]);
+        DB::table('game')->insert(['id' => self::GAME, 'shortname' => 'BYAR', 'links' => '[]', 'conquest_factions' => '[]', 'created_at' => now('UTC')->format('Y-m-d H:i:s.u'), 'updated_at' => now('UTC')->format('Y-m-d H:i:s.u'), ...$over]);
     }
 
     private function declaration(array $over = []): string
@@ -148,7 +147,7 @@ class AssetRoutesTest extends TestCase
     public function test_a_row_that_cannot_be_written_is_a_503(): void
     {
         // The database refuses a picture at a path whose object is being deleted.
-        DB::table('staged_object_deletion')->insert(['path' => $this->stagedPath(), 'reserved_at' => Values::now()]);
+        DB::table('staged_object_deletion')->insert(['path' => $this->stagedPath(), 'reserved_at' => now('UTC')->format('Y-m-d H:i:s.u')]);
 
         $this->upload()->assertStatus(503)->assertExactJson(['error' => 'The asset was uploaded but its record could not be written.']);
         $this->assertSame(0, DB::table('asset')->count());

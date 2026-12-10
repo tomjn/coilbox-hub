@@ -2,7 +2,6 @@
 
 namespace App\Domain\Replays;
 
-use App\Support\Values;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -70,7 +69,7 @@ final class Figures
     public static function stamp(string $kind, string $name, string $version = ''): void
     {
         DB::table('replay_figures_time')->upsert(
-            [['kind' => $kind, 'name' => $name, 'version' => $version, 'worked_out_at' => Values::now()]],
+            [['kind' => $kind, 'name' => $name, 'version' => $version, 'worked_out_at' => now('UTC')->format('Y-m-d H:i:s.u')]],
             ['kind', 'name', 'version'],
             ['worked_out_at'],
         );

@@ -3,7 +3,6 @@
 namespace App\Auth;
 
 use App\Models\AuthUser;
-use App\Support\Values;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -72,7 +71,7 @@ final class HubTokens
                 return self::refusal(400, 'user_banned', 'Invalid Refresh Token: User Banned');
             }
             if ($row->revoked_at === null) {
-                DB::table('auth_refresh_token')->where('id', $row->id)->update(['revoked_at' => Values::now()]);
+                DB::table('auth_refresh_token')->where('id', $row->id)->update(['revoked_at' => now('UTC')->format('Y-m-d H:i:s.u')]);
             } elseif (! self::inGrace($row)) {
                 self::end((string) $row->session_id);
 
@@ -187,7 +186,7 @@ final class HubTokens
             'user_id' => $userId,
             'session_id' => $session,
             'parent_id' => $parent,
-            'created_at' => Values::now(),
+            'created_at' => now('UTC')->format('Y-m-d H:i:s.u'),
             'revoked_at' => null,
         ]);
 

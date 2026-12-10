@@ -2,7 +2,6 @@
 
 namespace App\Domain\Engines;
 
-use App\Support\Values;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
@@ -19,7 +18,7 @@ final class EngineUploaders
     {
         try {
             return DB::table('engine_uploader')->insert([
-                'user_id' => $userId, 'granted_by' => $grantedBy, 'granted_at' => Values::now(),
+                'user_id' => $userId, 'granted_by' => $grantedBy, 'granted_at' => now('UTC')->format('Y-m-d H:i:s.u'),
             ]);
         } catch (UniqueConstraintViolationException) {
             return false;

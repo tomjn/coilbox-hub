@@ -5,6 +5,7 @@ namespace App\Domain\Moderation;
 use App\Support\Values;
 use Closure;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -71,7 +72,7 @@ final class Reports
                 'kind' => $report['kind'] ?? null,
                 'reason' => $report['reason'],
                 'reporter_id' => $report['reporter_id'],
-                'created_at' => Values::now(),
+                'created_at' => now('UTC')->format('Y-m-d H:i:s.u'),
             ]);
 
             return true;
@@ -93,7 +94,7 @@ final class Reports
                 ->map(fn (object $row) => ['id' => (string) $row->id, 'reporter_id' => $row->reporter_id === null ? null : (string) $row->reporter_id])->all();
             if ($rows !== []) {
                 DB::table('report')->whereIn('id', array_column($rows, 'id'))->whereNull('handled_at')
-                    ->update(['handled_at' => Values::stored($at), 'handled_by' => $moderatorId, 'outcome' => $outcome]);
+                    ->update(['handled_at' => Carbon::parse((string) $at)->utc()->format('Y-m-d H:i:s.u'), 'handled_by' => $moderatorId, 'outcome' => $outcome]);
             }
 
             return $rows;

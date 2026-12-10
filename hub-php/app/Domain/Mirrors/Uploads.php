@@ -227,7 +227,7 @@ final class Uploads
     public static function begin(?string $user, bool $moderator, array $facts, int $seconds): array
     {
         return DB::transaction(function () use ($user, $moderator, $facts, $seconds) {
-            $now = Values::now();
+            $now = now('UTC')->format('Y-m-d H:i:s.u');
             $until = CarbonImmutable::now('UTC')->addSeconds($seconds);
             $reservedUntil = $until->format('Y-m-d H:i:s.u');
             $epoch = (int) round((float) $until->format('U.u'));
@@ -320,7 +320,7 @@ final class Uploads
     public static function reservation(?string $user, string $id, int $seconds): ?array
     {
         return DB::transaction(function () use ($user, $id, $seconds) {
-            $now = Values::now();
+            $now = now('UTC')->format('Y-m-d H:i:s.u');
             CatalogueChanges::touch(
                 DB::table('archive')->where('id', $id)->where('state', 'uploading')->where('reserved_until', '<', $now),
                 ['state' => 'failed'], $now,

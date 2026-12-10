@@ -4,7 +4,6 @@ namespace App\Domain\Replays;
 
 use App\Jobs\CheckReplayAnalysis;
 use App\Support\Bearer;
-use App\Support\Values;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -49,7 +48,7 @@ final class ReplayAnalyses
 
         $id = DB::table('replay_analysis_submission')->insertGetId([
             'game_id' => $gameId, 'user_id' => $auth->userId, 'logger_version' => $version, 'sha256' => $sha256,
-            'size' => strlen($events), 'events' => $events, 'state' => 'checking', 'sent_at' => Values::now(),
+            'size' => strlen($events), 'events' => $events, 'state' => 'checking', 'sent_at' => now('UTC')->format('Y-m-d H:i:s.u'),
         ]);
         CheckReplayAnalysis::dispatch($id);
 
@@ -144,7 +143,7 @@ final class ReplayAnalyses
                 $version === (int) $kept->logger_version => 'agreed',
                 default => 'older',
             };
-            $now = Values::now();
+            $now = now('UTC')->format('Y-m-d H:i:s.u');
             if ($state === 'kept') {
                 if ($kept !== null) {
                     DB::table('replay_analysis_submission')->where('id', $kept->submission_id)->update(['state' => 'older']);
@@ -169,7 +168,7 @@ final class ReplayAnalyses
     {
         DB::table('replay_analysis_submission')->where('id', $row->id)->where('state', 'checking')->update([
             'state' => 'refused', 'reason' => $reason, 'detail' => mb_substr($detail, 0, 2000),
-            'events' => null, 'checked_at' => Values::now(),
+            'events' => null, 'checked_at' => now('UTC')->format('Y-m-d H:i:s.u'),
         ]);
 
         return $reason;

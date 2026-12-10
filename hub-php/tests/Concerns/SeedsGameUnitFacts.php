@@ -2,7 +2,7 @@
 
 namespace Tests\Concerns;
 
-use App\Support\Values;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use stdClass;
@@ -21,7 +21,7 @@ trait SeedsGameUnitFacts
      */
     protected function insertGame(string $shortname = 'BA', array $over = []): string
     {
-        $now = Values::stored('2026-01-01T00:00:00Z');
+        $now = Carbon::parse('2026-01-01T00:00:00Z')->utc()->format('Y-m-d H:i:s.u');
         $id = (string) Str::uuid();
         $row = $over + [
             'id' => $id, 'shortname' => $shortname, 'display_name' => null, 'description' => null, 'links' => [],
@@ -35,7 +35,7 @@ trait SeedsGameUnitFacts
             $row[$json] = $row[$json] === null ? null : json_encode($row[$json]);
         }
         foreach (['created_at', 'updated_at', 'hidden_at', 'featured_at'] as $time) {
-            $row[$time] = $row[$time] === null ? null : Values::stored($row[$time]);
+            $row[$time] = $row[$time] === null ? null : Carbon::parse((string) $row[$time])->utc()->format('Y-m-d H:i:s.u');
         }
         DB::table('game')->insert($row);
 
@@ -56,7 +56,7 @@ trait SeedsGameUnitFacts
     {
         $gameId = $this->gameId($shortname);
         foreach ($releases as $release) {
-            $seen = Values::stored($release['last_seen_at'] ?? '2026-01-01T00:00:00Z');
+            $seen = Carbon::parse($release['last_seen_at'] ?? '2026-01-01T00:00:00Z')->utc()->format('Y-m-d H:i:s.u');
             DB::table('game_version')->insert([
                 'game_id' => $gameId,
                 'version' => $release['version'],
@@ -93,7 +93,7 @@ trait SeedsGameUnitFacts
     protected function insertUnits(string $shortname, array $units): array
     {
         $gameId = $this->gameId($shortname);
-        $now = Values::stored('2026-01-01T00:00:00Z');
+        $now = Carbon::parse('2026-01-01T00:00:00Z')->utc()->format('Y-m-d H:i:s.u');
         $ids = [];
         foreach ($units as $unit) {
             $revisions = $unit['game_unit_revision'] ?? [];
@@ -111,7 +111,7 @@ trait SeedsGameUnitFacts
                 'stats' => json_encode($row['stats'] ?: new stdClass),
                 'facts_digest' => 'digest-'.$row['unit_name'],
                 'source_version' => $row['source_version'],
-                'removed_at' => $row['removed_at'] === null ? null : Values::stored($row['removed_at']),
+                'removed_at' => $row['removed_at'] === null ? null : Carbon::parse((string) $row['removed_at'])->utc()->format('Y-m-d H:i:s.u'),
                 'last_seen_at' => $now,
                 'created_at' => $now,
                 'updated_at' => $now,
@@ -144,7 +144,7 @@ trait SeedsGameUnitFacts
      */
     protected function insertUnitPicture(string $game, string $unit, string $variant, array $over = []): void
     {
-        $now = Values::now();
+        $now = now('UTC')->format('Y-m-d H:i:s.u');
         DB::table('asset')->insert($over + [
             'id' => (string) Str::uuid(), 'game' => $game, 'unit_name' => $unit, 'map_name' => null, 'variant' => $variant,
             'source_hash' => 'raw-'.md5($unit.$variant), 'hash' => md5($unit.$variant), 'encode_profile' => 'webp-lossless-256',

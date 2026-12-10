@@ -4,7 +4,6 @@ namespace App\Domain\Assets;
 
 use App\Auth\HubAccounts;
 use App\Domain\Points\PicturePoints;
-use App\Support\Values;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -37,7 +36,7 @@ final class AssetWrites
      */
     public static function insert(array $row, ?string $actor): string
     {
-        $now = Values::now();
+        $now = now('UTC')->format('Y-m-d H:i:s.u');
         $row = AssetRows::write($row) + self::DEFAULTS + ['seen_at' => $now, 'created_at' => $now, 'updated_at' => $now];
         $row['id'] ??= (string) Str::uuid();
 
@@ -81,7 +80,7 @@ final class AssetWrites
             return 0;
         }
         $changes = AssetRows::write($values);
-        $changes['updated_at'] = Values::now();
+        $changes['updated_at'] = now('UTC')->format('Y-m-d H:i:s.u');
         foreach ($targets as $target) {
             self::before($target, array_merge($target, $changes), array_keys($values));
         }
@@ -156,7 +155,7 @@ final class AssetWrites
      */
     private static function recordEvent(?string $actor, ?array $old, array $new): void
     {
-        $now = Values::now();
+        $now = now('UTC')->format('Y-m-d H:i:s.u');
         if ($old !== null && ($new['uploaded_by'] ?? null) !== null && self::distinct($new['uploaded_by'], $old['uploaded_by'] ?? null)) {
             DB::table('asset_event')->insert([
                 'asset_id' => $new['id'], 'action' => 'replaced', 'actor' => $new['uploaded_by'], 'uploader' => $old['uploaded_by'], 'at' => $now,
@@ -218,7 +217,7 @@ final class AssetWrites
             return;
         }
         if (! DB::table('asset_withdrawal')->where('asset_id', $new['id'])->exists()) {
-            DB::table('asset_withdrawal')->insert(['asset_id' => $new['id'], 'path' => $new['path'], 'at' => Values::now()]);
+            DB::table('asset_withdrawal')->insert(['asset_id' => $new['id'], 'path' => $new['path'], 'at' => now('UTC')->format('Y-m-d H:i:s.u')]);
         }
     }
 

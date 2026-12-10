@@ -4,7 +4,6 @@ namespace App\Domain\Replays;
 
 use App\Domain\Firehose\Firehose;
 use App\Domain\Mirrors\CatalogueChanges;
-use App\Support\Values;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -23,7 +22,7 @@ final class ReplayListing
     {
         return DB::transaction(function () use ($gameId) {
             $listed = DB::table('replay')->where('game_id', $gameId)->where('state', 'checking')
-                ->update(['state' => 'listed', 'updated_at' => Values::now()]);
+                ->update(['state' => 'listed', 'updated_at' => now('UTC')->format('Y-m-d H:i:s.u')]);
             if ($listed === 1) {
                 MapTotals::refresh($gameId);
                 GameTotals::refresh($gameId);
@@ -51,7 +50,7 @@ final class ReplayListing
             if ($replay === null) {
                 return false;
             }
-            $now = Values::now();
+            $now = now('UTC')->format('Y-m-d H:i:s.u');
             DB::table('replay')->where('game_id', $gameId)->update(['state' => 'removed', 'updated_at' => $now]);
             // Takes its share back out of the map and game totals and the players.
             MapTotals::refresh($gameId);
@@ -79,7 +78,7 @@ final class ReplayListing
     public static function publishTrack(string $gameId, int $formatVersion, int $recorderVersion): bool
     {
         return DB::transaction(function () use ($gameId, $formatVersion, $recorderVersion) {
-            $now = Values::now();
+            $now = now('UTC')->format('Y-m-d H:i:s.u');
             $tracks = fn () => DB::table('replay_track')->where('game_id', $gameId)->where('format_version', $formatVersion);
             $track = $tracks()->where('state', 'checking')->lockForUpdate()->first();
             if ($track === null) {
@@ -114,7 +113,7 @@ final class ReplayListing
                 return false;
             }
             $query->delete();
-            self::record($track->sha256, $gameId, 'track', 'refused', Values::now());
+            self::record($track->sha256, $gameId, 'track', 'refused', now('UTC')->format('Y-m-d H:i:s.u'));
             CatalogueChanges::bump();
 
             return true;

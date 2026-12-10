@@ -2,8 +2,8 @@
 
 namespace Tests\Feature\Games;
 
-use App\Support\Values;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\SeedsGameCatalogue;
 use Tests\TestCase;
@@ -21,7 +21,7 @@ class ChangesPageTest extends TestCase
     {
         parent::setUp();
         config(['app.url' => 'https://hub.test']);
-        $at = fn (string $time) => Values::stored($time);
+        $at = fn (string $time) => Carbon::parse($time)->utc()->format('Y-m-d H:i:s.u');
         DB::table('game')->insert($this->gameRow(self::GAME, 'tg', ['display_name' => 'Test Game']));
         DB::table('game_version')->insert([
             ['id' => 1, 'game_id' => self::GAME, 'version' => 'v1', 'first_seen_at' => $at('2026-01-01T00:00:00Z'), 'last_seen_at' => $at('2026-01-01T00:00:00Z'), 'reported_in_full' => true],

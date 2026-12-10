@@ -125,7 +125,7 @@ final class Registry
             }
             DB::table('mirror')->insert([
                 'id' => $id, 'name' => $name, 'base_url' => $url, 'public_key' => $key,
-                'enabled' => true, 'healthy' => false, 'created_at' => Values::now(),
+                'enabled' => true, 'healthy' => false, 'created_at' => now('UTC')->format('Y-m-d H:i:s.u'),
             ]);
             CatalogueChanges::bump();
 

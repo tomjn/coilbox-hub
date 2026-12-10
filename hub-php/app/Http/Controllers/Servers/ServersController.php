@@ -6,7 +6,6 @@ use App\Auth\HubSession;
 use App\Domain\Replays\LobbyServerOwnership;
 use App\Domain\Replays\LobbyServerPages;
 use App\Http\Controllers\Controller;
-use App\Support\Values;
 use Illuminate\View\View;
 
 /** `/servers` and each lobby server's page (#808). */
@@ -14,7 +13,7 @@ class ServersController extends Controller
 {
     public function index(): View
     {
-        return view('servers.index', ['servers' => LobbyServerPages::listed(), 'workedOut' => Values::now()]);
+        return view('servers.index', ['servers' => LobbyServerPages::listed(), 'workedOut' => now('UTC')->format('Y-m-d H:i:s.u')]);
     }
 
     public function show(string $slug): View
@@ -27,7 +26,7 @@ class ServersController extends Controller
 
         return view('servers.show', [
             'server' => $server,
-            'workedOut' => Values::now(),
+            'workedOut' => now('UTC')->format('Y-m-d H:i:s.u'),
             'canEdit' => ServerEditController::mayEdit($row),
             'canAsk' => $canAsk,
             'asked' => $canAsk && LobbyServerOwnership::asked($userId, $server['id']),

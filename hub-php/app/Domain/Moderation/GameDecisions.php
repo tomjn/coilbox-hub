@@ -9,8 +9,8 @@ use App\Domain\Games\DownloadOffers;
 use App\Domain\Games\Editor;
 use App\Domain\Points\CommunityPoints;
 use App\Support\HubCache;
-use App\Support\Values;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -80,7 +80,7 @@ final class GameDecisions
             DB::table('game_ownership_request')->where('id', (int) $id)->update([
                 'state' => $approve ? 'approved' : 'declined',
                 'decided_by' => $userId,
-                'decided_at' => Values::now(),
+                'decided_at' => now('UTC')->format('Y-m-d H:i:s.u'),
             ]);
         } catch (QueryException) {
             return true;
@@ -91,7 +91,7 @@ final class GameDecisions
         $request = (array) $request;
         try {
             $moved = DB::table('game')->where('id', $request['game_id'])
-                ->update(['owner_user_id' => $request['requested_by'], 'updated_at' => Values::now()]);
+                ->update(['owner_user_id' => $request['requested_by'], 'updated_at' => now('UTC')->format('Y-m-d H:i:s.u')]);
         } catch (QueryException) {
             return false;
         }
@@ -123,7 +123,7 @@ final class GameDecisions
             return ['ok' => false, 'message' => self::VISIBILITY_MESSAGES['notAllowed']];
         }
         try {
-            DB::table('game')->where('id', $game['id'])->update(self::stored(self::who('hidden', $hidden, $userId)) + ['updated_at' => Values::now()]);
+            DB::table('game')->where('id', $game['id'])->update(self::stored(self::who('hidden', $hidden, $userId)) + ['updated_at' => now('UTC')->format('Y-m-d H:i:s.u')]);
         } catch (QueryException $e) {
             Log::error("setGameVisibility: {$shortname} was not updated", ['error' => $e->getMessage()]);
 
@@ -178,7 +178,7 @@ final class GameDecisions
         try {
             // The updated time always changes, so a matched row always counts.
             $rows = DB::table('game')->where('shortname', $shortname)
-                ->update(self::stored(self::who('featured', $featured, $userId)) + ['updated_at' => Values::now()]);
+                ->update(self::stored(self::who('featured', $featured, $userId)) + ['updated_at' => now('UTC')->format('Y-m-d H:i:s.u')]);
         } catch (QueryException $e) {
             Log::error("setGameFeatured: {$shortname} was not updated", ['error' => $e->getMessage()]);
 
@@ -250,7 +250,7 @@ final class GameDecisions
     {
         foreach ($values as $column => $value) {
             if ($value !== null && str_ends_with($column, '_at')) {
-                $values[$column] = Values::stored($value);
+                $values[$column] = Carbon::parse((string) $value)->utc()->format('Y-m-d H:i:s.u');
             }
         }
 

@@ -7,6 +7,7 @@ use App\Domain\Account\Capabilities;
 use App\Domain\Account\NotAllowed;
 use App\Support\Values;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -73,11 +74,11 @@ final class Accounts
             $rows[] = [
                 'id' => $id,
                 'display_name' => $name ?? '',
-                'created_at' => Values::timestamp(Values::stored((string) ($user['created_at'] ?? 'now'))),
+                'created_at' => Values::timestamp(Carbon::parse((string) ($user['created_at'] ?? 'now'))->utc()->format('Y-m-d H:i:s.u')),
                 'capabilities' => $capabilities[$id] ?? [],
             ];
         }
-        usort($rows, fn (array $a, array $b) => strcmp(Values::stored($b['created_at']), Values::stored($a['created_at'])) ?: strcmp($a['id'], $b['id']));
+        usort($rows, fn (array $a, array $b) => strcmp(Carbon::parse((string) $b['created_at'])->utc()->format('Y-m-d H:i:s.u'), Carbon::parse((string) $a['created_at'])->utc()->format('Y-m-d H:i:s.u')) ?: strcmp($a['id'], $b['id']));
 
         return array_slice($rows, max($offset ?? 0, 0), self::PAGE_SIZE);
     }

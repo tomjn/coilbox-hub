@@ -124,7 +124,7 @@ final class PictureModeration
             if ($conflict === null) {
                 return false;
             }
-            $now = Values::now();
+            $now = now('UTC')->format('Y-m-d H:i:s.u');
             DB::table('asset_source_conflict')->where('id', $conflictId)->update(['acknowledged_at' => $now, 'acknowledged_by' => $moderator]);
             DB::table('asset_event')->insert([
                 'asset_id' => $conflict->asset_id, 'action' => 'conflict_acknowledged', 'actor' => $moderator,

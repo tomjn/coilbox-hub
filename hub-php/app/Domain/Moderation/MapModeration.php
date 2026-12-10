@@ -235,7 +235,7 @@ final class MapModeration
             if (! DB::table('map')->where('id', $mapId)->lockForUpdate()->exists()) {
                 return 'notFound';
             }
-            DB::table('map')->where('id', $mapId)->update([...$values, 'updated_at' => Values::now()]);
+            DB::table('map')->where('id', $mapId)->update([...$values, 'updated_at' => now('UTC')->format('Y-m-d H:i:s.u')]);
 
             return 'changed';
         });

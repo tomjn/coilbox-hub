@@ -11,7 +11,6 @@ use App\Domain\Moderation\GameDecisions;
 use App\Domain\Points\CommunityPoints;
 use App\Domain\Profile\Author;
 use App\Support\HubCache;
-use App\Support\Values;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\DB;
@@ -209,7 +208,7 @@ final class GameEdits
                     'requested_by_name' => mb_substr($name, 0, 256),
                     'note' => $note !== '' ? $note : null,
                     'state' => 'open',
-                    'created_at' => Values::now(),
+                    'created_at' => now('UTC')->format('Y-m-d H:i:s.u'),
                 ]);
 
                 return true;

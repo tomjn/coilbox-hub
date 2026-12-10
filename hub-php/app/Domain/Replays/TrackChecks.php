@@ -2,7 +2,6 @@
 
 namespace App\Domain\Replays;
 
-use App\Support\Values;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -141,7 +140,7 @@ final class TrackChecks
             }
             DB::table('replay_track_refusal')->insert([
                 'game_id' => $row->game_id, 'format_version' => $row->format_version, 'sha256' => $row->sha256, 'uploader' => $row->uploader,
-                'reason' => $reason, 'detail' => mb_substr($detail, 0, 2000), 'refused_at' => Values::now(),
+                'reason' => $reason, 'detail' => mb_substr($detail, 0, 2000), 'refused_at' => now('UTC')->format('Y-m-d H:i:s.u'),
             ]);
         });
 

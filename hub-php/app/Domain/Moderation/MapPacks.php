@@ -6,7 +6,6 @@ use App\Domain\Account\Caller;
 use App\Domain\Account\Capabilities;
 use App\Domain\Maps\Packs;
 use App\Support\TextOrder;
-use App\Support\Values;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -61,7 +60,7 @@ final class MapPacks
             return null;
         }
         $id = (string) Str::uuid();
-        DB::table('map_pack')->insert(['id' => $id, 'title' => $text['title'], 'blurb' => $text['blurb'], 'created_at' => Values::now()]);
+        DB::table('map_pack')->insert(['id' => $id, 'title' => $text['title'], 'blurb' => $text['blurb'], 'created_at' => now('UTC')->format('Y-m-d H:i:s.u')]);
 
         return $id;
     }

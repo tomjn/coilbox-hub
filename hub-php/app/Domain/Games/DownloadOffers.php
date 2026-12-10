@@ -3,7 +3,6 @@
 namespace App\Domain\Games;
 
 use App\Domain\Account\NotAllowed;
-use App\Support\Values;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -26,7 +25,7 @@ final class DownloadOffers
             if ($gameId === null) {
                 return 0;
             }
-            $now = Values::now();
+            $now = now('UTC')->format('Y-m-d H:i:s.u');
             $held = 0;
             foreach ($sources as $entry) {
                 $kind = self::text($entry, 'kind');
@@ -92,7 +91,7 @@ final class DownloadOffers
                 }
             }
             DB::table('game_download_offer')->where('id', $offer->id)->update([
-                'state' => $accept ? 'accepted' : 'declined', 'decided_by' => $userId, 'decided_at' => Values::now(),
+                'state' => $accept ? 'accepted' : 'declined', 'decided_by' => $userId, 'decided_at' => now('UTC')->format('Y-m-d H:i:s.u'),
             ]);
 
             return true;

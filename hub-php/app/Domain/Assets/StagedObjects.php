@@ -2,7 +2,6 @@
 
 namespace App\Domain\Assets;
 
-use App\Support\Values;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -36,7 +35,7 @@ final class StagedObjects
         if (! self::valid($path)) {
             throw new StagedObjectException('Invalid key: '.$path);
         }
-        $now = Values::now();
+        $now = now('UTC')->format('Y-m-d H:i:s.u');
         DB::transaction(function () use ($path, $bytes, $contentType, $upsert, $now) {
             $held = DB::table('staged_object')->where('path', $path)->lockForUpdate()->exists();
             if ($held && ! $upsert) {

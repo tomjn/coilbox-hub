@@ -193,7 +193,7 @@ final class Items
             }
             DB::table('report')->where('reporter_id', $userId)->update(['reporter_id' => null]);
             DB::table('report')->where('handled_by', $userId)->update(['handled_by' => null]);
-            DB::table('item')->where('featured_by', $userId)->update(['featured_by' => null, 'updated_at' => Values::now()]);
+            DB::table('item')->where('featured_by', $userId)->update(['featured_by' => null, 'updated_at' => now('UTC')->format('Y-m-d H:i:s.u')]);
         });
     }
 }

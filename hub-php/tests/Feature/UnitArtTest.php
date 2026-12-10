@@ -4,8 +4,8 @@ namespace Tests\Feature;
 
 use App\Domain\Assets\UnitArt;
 use App\Support\HubCache;
-use App\Support\Values;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -25,7 +25,7 @@ class UnitArtTest extends TestCase
 
     private function render(string $unit, string $variant = 'render:angled', array $over = []): void
     {
-        $now = Values::stored('2026-10-01T10:00:00Z');
+        $now = Carbon::parse('2026-10-01T10:00:00Z')->utc()->format('Y-m-d H:i:s.u');
         DB::table('asset')->insert($over + [
             'id' => sprintf('cccccccc-0000-4000-8000-%012d', DB::table('asset')->count() + 1), 'game' => 'BA', 'unit_name' => $unit, 'variant' => $variant,
             'source_hash' => 'raw', 'hash' => hash('sha256', $unit.$variant), 'encode_profile' => 'webp', 'path' => 'units/BA/'.$unit.'.webp',
@@ -51,7 +51,7 @@ class UnitArtTest extends TestCase
     {
         $this->render('armcom', 'render:front');
         $this->render('armsolar', 'render:angled', ['moderation' => 'pending']);
-        $this->render('corcom', 'render:angled', ['bytes_missing_at' => Values::stored('2026-10-02T10:00:00Z')]);
+        $this->render('corcom', 'render:angled', ['bytes_missing_at' => Carbon::parse('2026-10-02T10:00:00Z')->utc()->format('Y-m-d H:i:s.u')]);
 
         $this->assertNull(UnitArt::pick('BA'));
     }
