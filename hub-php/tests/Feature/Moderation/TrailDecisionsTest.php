@@ -79,8 +79,8 @@ class TrailDecisionsTest extends ModerationTestCase
             'handled_at' => "2026-11-{$day} 10:00:00.000000", 'handled_by' => $by,
         ] + $about);
         $report('00000000-0000-4000-8000-000000000001', ['item_id' => self::ITEM], 'upheld', '11', self::MODERATOR);
-        $report('00000000-0000-4000-8000-000000000002', ['map_id' => self::MAP], 'dismissed', '14', self::OTHER_MODERATOR);
-        $report('00000000-0000-4000-8000-000000000003', ['map_id' => self::MAP], 'dismissed', '14', self::OTHER_MODERATOR);
+        $report('00000000-0000-4000-8000-000000000002', ['map_id' => self::MAP, 'kind' => 'other'], 'dismissed', '14', self::OTHER_MODERATOR);
+        $report('00000000-0000-4000-8000-000000000003', ['map_id' => self::MAP, 'kind' => 'other'], 'dismissed', '14', self::OTHER_MODERATOR);
         // Still open.
         DB::table('report')->insert(['id' => '00000000-0000-4000-8000-000000000004', 'item_id' => self::ITEM, 'reason' => 'bad', 'created_at' => self::AT]);
     }
@@ -193,7 +193,7 @@ class TrailDecisionsTest extends ModerationTestCase
     public function test_reports_closed_together_count_once_against_the_limit(): void
     {
         // A third report in the newest batch. Read as raw reports, three would fill a limit of three.
-        DB::table('report')->insert(['id' => '00000000-0000-4000-8000-000000000005', 'map_id' => self::MAP, 'reason' => 'bad', 'created_at' => self::AT,
+        DB::table('report')->insert(['id' => '00000000-0000-4000-8000-000000000005', 'map_id' => self::MAP, 'kind' => 'other', 'reason' => 'bad', 'created_at' => self::AT,
             'outcome' => 'dismissed', 'handled_at' => '2026-11-14 10:00:00.000000', 'handled_by' => self::OTHER_MODERATOR]);
 
         $client = Data::admin();
