@@ -2,14 +2,13 @@
 
 namespace Tests\Feature\Points;
 
-use App\Data\Client;
 use App\Data\Data;
-use App\Data\DataException;
 use App\Domain\Games\GameEdits;
 use App\Domain\Points\CommunityPoints;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\Concerns\SeedsGameCatalogue;
 use Tests\Concerns\StartsWithNoPoints;
 use Tests\TestCase;
@@ -137,51 +136,26 @@ class FirstTextPointsTest extends TestCase
         $this->assertSame(0, DB::table('community_point')->count());
     }
 
-    /** A client whose reads of the held text throw, or answer with no row, and which counts them in `intercepted`. */
-    private function clientWithBrokenReads(bool $throws): Client
-    {
-        return new class($throws, self::OWNER) extends Client
-        {
-            public int $intercepted = 0;
-
-            public function __construct(private bool $throws, string $userId)
-            {
-                parent::__construct($userId, 'aal1');
-            }
-
-            public function rest(string $method, string $table, string $query, mixed $body, array $headers): array
-            {
-                if ($method === 'GET' && (str_contains($query, 'select=description') || str_contains($query, 'select=tagline'))) {
-                    $this->intercepted++;
-                    if ($this->throws) {
-                        throw new DataException('read refused', 500);
-                    }
-
-                    return ['rows' => [], 'count' => null];
-                }
-
-                return parent::rest($method, $table, $query, $body, $headers);
-            }
-        };
-    }
-
-    /** @return array<string, array{bool}> */
-    public static function brokenReads(): array
-    {
-        return ['the read throws' => [true], 'the read finds no row' => [false]];
-    }
-
-    #[DataProvider('brokenReads')]
-    public function test_a_broken_read_of_the_held_text_still_saves_and_gives_nothing(bool $throws): void
+    public function test_a_broken_read_of_the_held_text_still_saves_and_gives_nothing(): void
     {
         DB::table('game')->where('id', self::GAME)->update(['description' => 'Held']);
         DB::table('game_faction')->where('id', 1)->update(['tagline' => 'Held', 'description' => 'Held']);
-        $client = $this->clientWithBrokenReads($throws);
+        // The reads of the held text fail, and nothing else does.
+        $intercepted = 0;
+        $broken = true;
+        DB::connection()->beforeExecuting(function (string $sql) use (&$intercepted, &$broken) {
+            if ($broken && preg_match('/^select [`"](tagline|description)[`"]/', $sql) === 1) {
+                $intercepted++;
+                throw new QueryException(DB::getDefaultConnection(), $sql, [], new RuntimeException('read refused'));
+            }
+        });
+        $client = Data::forUser(self::OWNER, 'aal1');
 
         $this->assertTrue(GameEdits::editGameDetails($client, self::OWNER, 'BA', 'Balanced Annihilation', 'Changed', [], [])['ok']);
         $this->assertTrue(GameEdits::editFactionText($client, self::OWNER, 'BA', 'arm', 'Tag', 'Words')['ok']);
+        $broken = false;
 
-        $this->assertSame(2, $client->intercepted);
+        $this->assertSame(2, $intercepted);
         $this->assertSame('Changed', DB::table('game')->where('id', self::GAME)->value('description'));
         $this->assertSame('Words', DB::table('game_faction')->where('id', 1)->value('description'));
         $this->assertSame(0, DB::table('community_point')->count());

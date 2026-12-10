@@ -404,9 +404,8 @@ final class Rest
     /** @return array{rows: list<array<string, mixed>>, count: int|null} */
     private function delete(string $table, Request $request): array
     {
-        if ($this->caller->isService() && ! Tables::isMap($table) && ! in_array($table, ['game_faction', 'game_download_source'], true)) {
-            // The service role holds delete on these two catalogue tables only.
-            // Its grants on the map tables are in Policies.
+        if ($this->caller->isService() && ! Tables::isMap($table)) {
+            // The service role's grants on the map tables are in Policies.
             throw new LocalException('permission denied for table '.$table, 403, '42501');
         }
         Policies::grant($this->caller, $table, 'delete', []);

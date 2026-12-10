@@ -2,8 +2,9 @@
 
 namespace App\Domain\Games;
 
-use App\Data\Client;
-use App\Data\DataException;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 
 /**
  * What changed between two releases of a game.
@@ -273,45 +274,40 @@ final class Changes
      *
      * @return list<array{version: string, last_seen_at: string}>|null
      */
-    public static function loadGameReleases(Client $client, string $shortname): ?array
+    public static function loadGameReleases(string $shortname): ?array
     {
         try {
-            $rows = $client
-                ->from('game_version')
-                ->select('version,last_seen_at,game!inner(shortname)')
-                ->eq('game.shortname', $shortname)
-                ->order('last_seen_at', ascending: false)
-                ->get();
-        } catch (DataException) {
+            $rows = self::releases($shortname)
+                ->orderByRaw('v.last_seen_at is null desc')
+                ->orderByDesc('v.last_seen_at')
+                ->get(['v.version', 'v.last_seen_at']);
+        } catch (QueryException) {
             return null;
         }
 
-        return array_map(fn (array $row) => [
-            'version' => $row['version'],
-            'last_seen_at' => $row['last_seen_at'],
-        ], $rows);
+        return $rows->map(fn (object $row) => Stored::row($row, times: ['last_seen_at']))->all();
     }
 
     /**
      * The difference between two releases of one game. Null on a failed read.
      *
-     * Both releases' revisions come in one paged read, filtered to the game and
-     * the two versions, and are split by version here. A game has hundreds of
-     * units, so a read per unit is not an option, and `ReadAll` keeps a game
-     * past the response cap from being read short.
+     * Both releases' revisions come in one read, filtered to the game and the
+     * two versions, and are split by version here. A game has hundreds of
+     * units, so a read per unit is not an option.
      *
      * @return array<string, mixed>|null
      */
-    public static function loadReleaseChanges(Client $client, string $shortname, string $from, string $to): ?array
+    public static function loadReleaseChanges(string $shortname, string $from, string $to): ?array
     {
         $versions = array_values(array_unique([$from, $to]));
-        $rows = ReadAll::rows(fn () => $client
-            ->from('game_unit_revision')
-            ->select('id,version,full_name,faction_key,build_options,stats,game_unit!inner(unit_name,game!inner(shortname))')
-            ->eq('game_unit.game.shortname', $shortname)
-            ->in('version', $versions)
-            ->order('id'));
-        if ($rows === null) {
+        try {
+            $rows = Units::joinRevisions(Units::query($shortname))
+                ->whereIn('r.version', $versions)
+                ->orderBy('r.id')
+                ->get(['r.version', 'r.full_name', 'r.faction_key', 'r.build_options', 'r.stats', 'u.unit_name'])
+                ->map(fn (object $row) => Stored::row($row, ['build_options', 'stats']))->all();
+            $held = self::releases($shortname)->whereIn('v.version', $versions)->get(['v.version', 'v.reported_in_full']);
+        } catch (QueryException) {
             return null;
         }
 
@@ -322,7 +318,7 @@ final class Changes
                     continue;
                 }
                 $units[] = [
-                    'unit_name' => $row['game_unit']['unit_name'],
+                    'unit_name' => $row['unit_name'],
                     'full_name' => $row['full_name'],
                     'faction_key' => $row['faction_key'],
                     'build_options' => $row['build_options'] ?? [],
@@ -333,19 +329,9 @@ final class Changes
             return $units;
         };
 
-        try {
-            $held = $client
-                ->from('game_version')
-                ->select('version,reported_in_full,game!inner(shortname)')
-                ->eq('game.shortname', $shortname)
-                ->in('version', $versions)
-                ->get();
-        } catch (DataException) {
-            return null;
-        }
         $reported = function (string $version) use ($held): bool {
             foreach ($held as $row) {
-                if ($row['version'] === $version && ($row['reported_in_full'] ?? null) === true) {
+                if ($row->version === $version && (bool) $row->reported_in_full) {
                     return true;
                 }
             }
@@ -354,5 +340,12 @@ final class Changes
         };
 
         return self::diffReleases($side($from), $side($to), ['from' => $reported($from), 'to' => $reported($to)]);
+    }
+
+    /** The releases of one game anybody may see, as `v`, with the game as `g`. */
+    private static function releases(string $shortname): Builder
+    {
+        return Viewer::anyone()->versions(DB::table('game_version as v')->join('game as g', 'g.id', '=', 'v.game_id'))
+            ->where('g.shortname', $shortname);
     }
 }

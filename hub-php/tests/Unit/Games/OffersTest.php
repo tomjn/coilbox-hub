@@ -2,7 +2,6 @@
 
 namespace Tests\Unit\Games;
 
-use App\Data\Data;
 use App\Domain\Games\Offers;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -34,7 +33,7 @@ class OffersTest extends TestCase
         $this->offer('BA');
         $this->offer('BA', ['state' => 'accepted', 'created_at' => '2026-01-03 00:00:00.000000']);
 
-        $offers = Offers::fetchDownloadOffers(Data::admin());
+        $offers = Offers::fetchDownloadOffers();
 
         $this->assertSame([
             ['id' => 2, 'shortname' => 'BA', 'kind' => 'rapid', 'value' => 'ba:stable', 'asset' => null, 'filename' => null, 'created_at' => '2026-01-01T00:00:00+00:00'],
@@ -49,13 +48,13 @@ class OffersTest extends TestCase
         $this->offer('BA');
         $this->offer('ZK');
 
-        $offers = Offers::fetchDownloadOffers(Data::admin(), $this->gameId('ZK'));
+        $offers = Offers::fetchDownloadOffers($this->gameId('ZK'));
 
         $this->assertSame(['ZK'], array_column($offers, 'shortname'));
     }
 
     public function test_an_unreadable_queue_is_empty_rather_than_an_error(): void
     {
-        $this->assertSame([], $this->withBrokenDatabase(fn () => Offers::fetchDownloadOffers(Data::admin())));
+        $this->assertSame([], $this->withBrokenDatabase(fn () => Offers::fetchDownloadOffers()));
     }
 }

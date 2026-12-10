@@ -2,7 +2,6 @@
 
 namespace Tests\Unit\Games;
 
-use App\Data\Data;
 use App\Domain\Games\CompareUnits;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\SeedsGameUnitFacts;
@@ -148,7 +147,7 @@ class CompareUnitsTest extends TestCase
         // The same names in another game are not the pair.
         $this->insertUnits('ZK', [['unit_name' => 'armcom'], ['unit_name' => 'corcom']]);
 
-        $pair = CompareUnits::loadUnitPair(Data::anon(), 'BA', 'armcom', 'corcom');
+        $pair = CompareUnits::loadUnitPair('BA', 'armcom', 'corcom');
 
         $this->assertSame(['armcom', 'corcom'], [$pair[0]['unit_name'], $pair[1]['unit_name']]);
         $this->assertSame([], $pair[0]['revisions']);
@@ -161,7 +160,7 @@ class CompareUnitsTest extends TestCase
         $this->insertGame('BA');
         $this->insertUnits('BA', [['unit_name' => 'armcom']]);
 
-        $this->assertNull(CompareUnits::loadUnitPair(Data::anon(), 'BA', 'armcom', 'corcom'));
+        $this->assertNull(CompareUnits::loadUnitPair('BA', 'armcom', 'corcom'));
     }
 
     public function test_the_pair_is_null_when_the_read_fails(): void
@@ -169,6 +168,6 @@ class CompareUnitsTest extends TestCase
         $this->insertGame('BA');
         $this->insertUnits('BA', [['unit_name' => 'armcom'], ['unit_name' => 'corcom']]);
 
-        $this->assertNull($this->withBrokenDatabase(fn () => CompareUnits::loadUnitPair(Data::anon(), 'BA', 'armcom', 'corcom')));
+        $this->assertNull($this->withBrokenDatabase(fn () => CompareUnits::loadUnitPair('BA', 'armcom', 'corcom')));
     }
 }

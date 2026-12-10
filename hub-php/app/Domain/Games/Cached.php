@@ -18,8 +18,8 @@ use Illuminate\Support\Facades\DB;
  * unit page. Reads that draw pictures carry the assets tag too, because an
  * approved buildpic changes a cell.
  *
- * Every loader reads through the anonymous client, so what is cached is what
- * anybody may see.
+ * Every loader reads what anybody may see, by {@see Viewer::anyone()}, so
+ * what is cached is the same for everybody.
  */
 final class Cached
 {
@@ -54,7 +54,7 @@ final class Cached
     public static function gameReleases(string $shortname): array
     {
         return self::remember('games:releases:'.$shortname, [HubCache::GAMES], function () use ($shortname) {
-            return array_map(fn (array $release) => $release['version'], Changes::loadGameReleases(Data::anon(), $shortname) ?? []);
+            return array_map(fn (array $release) => $release['version'], Changes::loadGameReleases($shortname) ?? []);
         });
     }
 
@@ -69,10 +69,9 @@ final class Cached
     public static function unitGrid(string $shortname, array $filters): array
     {
         return self::remember('games:grid:'.$shortname.':'.json_encode($filters), [HubCache::GAMES, HubCache::ASSETS], function () use ($shortname, $filters) {
-            $client = Data::anon();
-            $exclude = [...Units::unbuildableUnits($client, $shortname), ...Units::morphedAwayUnits($client, $shortname)];
-            $grid = Units::loadUnitGrid($client, $shortname, $filters, $exclude);
-            $pictures = Units::unitBuildpics($client, $shortname, $grid['units']);
+            $exclude = [...Units::unbuildableUnits($shortname), ...Units::morphedAwayUnits($shortname)];
+            $grid = Units::loadUnitGrid($shortname, $filters, $exclude);
+            $pictures = Units::unitBuildpics(Data::anon(), $shortname, $grid['units']);
 
             return [
                 'units' => array_map(fn (array $unit) => [
@@ -89,7 +88,7 @@ final class Cached
     public static function retiredUnitsHeld(string $shortname): bool
     {
         return self::remember('games:retired:'.$shortname, [HubCache::GAMES], function () use ($shortname) {
-            return Units::hasRetiredUnits(Data::anon(), $shortname);
+            return Units::hasRetiredUnits($shortname);
         });
     }
 
@@ -107,7 +106,6 @@ final class Cached
         return self::remember($key, [HubCache::GAMES, HubCache::ASSETS, HubCache::unit($shortname, $unitName)], function () use ($shortname, $unitName, $version) {
             $client = Data::anon();
             $page = Units::loadUnitPage(
-                $client,
                 $shortname,
                 $unitName,
                 $version,
@@ -152,7 +150,7 @@ final class Cached
     public static function unitCatalog(string $shortname): ?array
     {
         return self::rememberRead('games:catalog:'.$shortname, [HubCache::GAMES], function () use ($shortname) {
-            return Units::unitCatalog(Data::anon(), $shortname);
+            return Units::unitCatalog($shortname);
         });
     }
 
@@ -160,7 +158,7 @@ final class Cached
     public static function releaseCatalog(string $shortname, string $version): ?array
     {
         return self::rememberRead('games:release-catalog:'.json_encode([$shortname, $version]), [HubCache::GAMES], function () use ($shortname, $version) {
-            return Units::releaseCatalog(Data::anon(), $shortname, $version);
+            return Units::releaseCatalog($shortname, $version);
         });
     }
 
@@ -176,7 +174,7 @@ final class Cached
     public static function unitCompare(string $shortname, string $unitName, string $leftVersion, string $rightVersion): ?array
     {
         return self::remember('games:compare:'.json_encode([$shortname, $unitName, $leftVersion, $rightVersion]), [HubCache::GAMES], function () use ($shortname, $unitName, $leftVersion, $rightVersion) {
-            return Units::loadUnitComparison(Data::anon(), $shortname, $unitName, $leftVersion, $rightVersion);
+            return Units::loadUnitComparison($shortname, $unitName, $leftVersion, $rightVersion);
         });
     }
 
@@ -189,12 +187,11 @@ final class Cached
     public static function unitPair(string $shortname, string $nameA, string $nameB): ?array
     {
         return self::remember('games:pair:'.json_encode([$shortname, $nameA, $nameB]), [HubCache::GAMES, HubCache::ASSETS], function () use ($shortname, $nameA, $nameB) {
-            $client = Data::anon();
-            $units = CompareUnits::loadUnitPair($client, $shortname, $nameA, $nameB);
+            $units = CompareUnits::loadUnitPair($shortname, $nameA, $nameB);
             if ($units === null) {
                 return null;
             }
-            $pictures = Units::unitBuildpics($client, $shortname, array_map(
+            $pictures = Units::unitBuildpics(Data::anon(), $shortname, array_map(
                 fn (array $unit) => ['unit_name' => $unit['unit_name'], 'full_name' => $unit['full_name'], 'faction_key' => null],
                 $units,
             ));
@@ -207,7 +204,7 @@ final class Cached
     public static function releaseChanges(string $shortname, string $from, string $to): ?array
     {
         return self::remember('games:changes:'.json_encode([$shortname, $from, $to]), [HubCache::GAMES], function () use ($shortname, $from, $to) {
-            return Changes::loadReleaseChanges(Data::anon(), $shortname, $from, $to);
+            return Changes::loadReleaseChanges($shortname, $from, $to);
         });
     }
 
@@ -215,7 +212,7 @@ final class Cached
     public static function gameFactions(string $shortname): array
     {
         return self::remember('games:factions:'.$shortname, [HubCache::GAMES], function () use ($shortname) {
-            return Units::gameFactions(Data::anon(), $shortname);
+            return Units::gameFactions($shortname);
         });
     }
 
@@ -233,7 +230,7 @@ final class Cached
     {
         // v2: a failed read is no longer kept. The new key drops an empty list kept before that fix.
         return self::rememberRead('games:labels:v2:'.$shortname, [HubCache::GAMES], function () use ($shortname) {
-            return Units::unitNameLabels(Data::anon(), $shortname);
+            return Units::unitNameLabels($shortname);
         });
     }
 
@@ -242,7 +239,7 @@ final class Cached
     {
         // v2: a failed read is no longer kept. The new key drops an empty list kept before that fix.
         return self::rememberRead('games:roles:v2:'.$shortname, [HubCache::GAMES], function () use ($shortname) {
-            return Units::unitRoles(Data::anon(), $shortname);
+            return Units::unitRoles($shortname);
         }) ?? [];
     }
 
@@ -308,7 +305,7 @@ final class Cached
     public static function tree(string $shortname, ?string $version = null, ?string $factionKey = null): ?array
     {
         return self::remember('games:tree:'.json_encode([$shortname, $version, $factionKey]), [HubCache::GAMES], function () use ($shortname, $version, $factionKey) {
-            return Tree::loadTree(Data::anon(), $shortname, $version, $factionKey);
+            return Tree::loadTree($shortname, $version, $factionKey);
         });
     }
 

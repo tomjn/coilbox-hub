@@ -2,8 +2,8 @@
 
 namespace App\Domain\Games;
 
-use App\Data\Client;
-use App\Data\DataException;
+use App\Support\TextOrder;
+use Illuminate\Database\QueryException;
 
 /**
  * The build tree (#228): a game's units grouped by faction, rooted at the start
@@ -239,43 +239,29 @@ final class Tree
      *
      * @return array{factions: list<array<string, mixed>>, ungrouped: list<array<string, mixed>>}|null
      */
-    public static function loadTree(Client $client, string $shortname, ?string $version = null, ?string $factionKey = null): ?array
+    public static function loadTree(string $shortname, ?string $version = null, ?string $factionKey = null): ?array
     {
         $versioned = $version !== null && $version !== '';
 
-        // Paged, because the walk is over a whole game and a truncated read
-        // does not draw a smaller tree, it draws a wrong one: every build
-        // option pointing at a unit past the cap is dropped as dangling.
-        $units = ReadAll::rows(function () use ($client, $shortname, $version, $versioned) {
-            if ($versioned) {
-                return $client
-                    ->from('game_unit')
-                    ->select(
-                        'unit_name,full_name,faction_key,stats,build_options,morph_targets,game!inner(shortname),'.
-                        'game_unit_revision!inner(version,full_name,faction_key,build_options,morph_targets,stats)',
-                    )
-                    ->eq('game.shortname', $shortname)
-                    ->eq('game_unit_revision.version', $version)
-                    ->order('unit_name');
-            }
-
-            return $client
-                ->from('game_unit')
-                ->select('unit_name,full_name,faction_key,build_options,morph_targets,stats,game!inner(shortname)')
-                ->eq('game.shortname', $shortname)
-                // `is`, not `eq`: PostgREST refuses `removed_at=eq.null`, and a
-                // refused read here is a null tree, which the page shows as a
-                // 404 (#255).
-                ->is('removed_at', null)
-                ->order('unit_name');
-        });
-
         try {
-            $game = $client->from('game')->select('start_units')->eq('shortname', $shortname)->maybeSingle();
-        } catch (DataException) {
+            if ($versioned) {
+                $query = Units::joinRevisions(Units::query($shortname))->where('r.version', $version)->select([
+                    'u.unit_name', 'u.full_name', 'u.faction_key', 'u.stats', 'u.build_options', 'u.morph_targets',
+                    'r.full_name as r_full_name', 'r.faction_key as r_faction_key', 'r.build_options as r_build_options',
+                    'r.morph_targets as r_morph_targets', 'r.stats as r_stats',
+                ]);
+            } else {
+                $query = Units::query($shortname)->whereNull('u.removed_at')
+                    ->select(['u.unit_name', 'u.full_name', 'u.faction_key', 'u.build_options', 'u.morph_targets', 'u.stats']);
+            }
+            $units = TextOrder::orderBy($query, 'u.unit_name')->get()->map(fn (object $row) => Stored::row(
+                $row, ['stats', 'build_options', 'morph_targets', 'r_build_options', 'r_morph_targets', 'r_stats'],
+            ))->all();
+            $startUnits = Units::startUnits($shortname);
+        } catch (QueryException) {
             return null;
         }
-        if ($units === null || $game === null) {
+        if ($startUnits === null) {
             return null;
         }
 
@@ -284,16 +270,15 @@ final class Tree
         $rows = [];
         foreach ($units as $row) {
             if ($versioned) {
-                $revision = $row['game_unit_revision'][0] ?? null;
                 $row = [
                     'unit_name' => $row['unit_name'],
-                    'full_name' => $revision['full_name'] ?? $row['full_name'] ?? null,
-                    'build_options' => $revision['build_options'] ?? [],
-                    'faction_key' => $revision['faction_key'] ?? $row['faction_key'] ?? null,
-                    'stats' => $revision['stats'] ?? $row['stats'] ?? null,
+                    'full_name' => $row['r_full_name'] ?? $row['full_name'] ?? null,
+                    'build_options' => $row['r_build_options'] ?? [],
+                    'faction_key' => $row['r_faction_key'] ?? $row['faction_key'] ?? null,
+                    'stats' => $row['r_stats'] ?? $row['stats'] ?? null,
                     // The release's own grouping, so an old page's chain is the
                     // chain that release reported rather than today's.
-                    'morph_targets' => $revision['morph_targets'] ?? $row['morph_targets'] ?? null,
+                    'morph_targets' => $row['r_morph_targets'] ?? $row['morph_targets'] ?? null,
                 ];
             }
             $rows[] = [
@@ -310,6 +295,6 @@ final class Tree
             ? array_values(array_filter($rows, fn (array $row) => $row['faction_key'] === $factionKey))
             : $rows;
 
-        return self::buildTree($scoped, $game['start_units'] ?? []);
+        return self::buildTree($scoped, $startUnits);
     }
 }

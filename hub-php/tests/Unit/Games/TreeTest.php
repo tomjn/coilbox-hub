@@ -2,7 +2,6 @@
 
 namespace Tests\Unit\Games;
 
-use App\Data\Data;
 use App\Data\Rest;
 use App\Domain\Games\Tree;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -259,7 +258,7 @@ class TreeTest extends TestCase
     {
         $this->hold($this->stored(), ['armcom']);
 
-        $tree = Tree::loadTree(Data::anon(), 'BA');
+        $tree = Tree::loadTree('BA');
 
         $this->assertNotNull($tree);
         $this->assertSame(['armcom'], array_column($tree['factions'], 'root'));
@@ -270,7 +269,7 @@ class TreeTest extends TestCase
     {
         $this->hold($this->stored(), ['armcom']);
 
-        $this->assertStringNotContainsString('armbrawl', json_encode(Tree::loadTree(Data::anon(), 'BA')));
+        $this->assertStringNotContainsString('armbrawl', json_encode(Tree::loadTree('BA')));
     }
 
     public function test_a_game_larger_than_one_response_still_draws_a_whole_tree(): void
@@ -286,7 +285,7 @@ class TreeTest extends TestCase
         $wide[] = ['unit_name' => 'zzlast', 'full_name' => 'Last Unit', 'build_options' => [], 'faction_key' => 'arm', 'removed_at' => null];
         $this->hold($wide, ['armcom']);
 
-        $tree = Tree::loadTree(Data::anon(), 'BA');
+        $tree = Tree::loadTree('BA');
 
         // zzlast sorts last, so it is past the first response. Its branch has to survive.
         $this->assertSame(['zzlast'], $this->node($tree['factions'][0]['units'], 'armcom')['builds']);
@@ -297,7 +296,7 @@ class TreeTest extends TestCase
     {
         $this->hold($this->stored(), ['armcom', 'corcom']);
 
-        $tree = Tree::loadTree(Data::anon(), 'BA', null, 'core');
+        $tree = Tree::loadTree('BA', null, 'core');
 
         $this->assertSame(['corcom'], array_column($tree['factions'], 'root'));
         // The other side's units do not appear anywhere in the answer, not even
@@ -309,7 +308,7 @@ class TreeTest extends TestCase
     {
         $this->hold($this->stored(), ['armcom']);
 
-        $this->assertNull($this->withBrokenDatabase(fn () => Tree::loadTree(Data::anon(), 'BA')));
+        $this->assertNull($this->withBrokenDatabase(fn () => Tree::loadTree('BA')));
     }
 
     public function test_a_versioned_read_takes_the_facts_from_the_revision(): void
@@ -322,7 +321,7 @@ class TreeTest extends TestCase
             'game_unit_revision' => [['version' => '1.0', 'full_name' => 'Commander then', 'faction_key' => 'arm', 'build_options' => []]],
         ]], ['armcom']);
 
-        $tree = Tree::loadTree(Data::anon(), 'BA', '1.0');
+        $tree = Tree::loadTree('BA', '1.0');
 
         $this->assertSame('Commander then', $tree['factions'][0]['label']);
         $this->assertSame([], $tree['factions'][0]['units'][0]['builds']);

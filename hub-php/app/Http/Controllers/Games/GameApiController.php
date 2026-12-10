@@ -14,6 +14,7 @@ use App\Domain\Games\FactionList;
 use App\Domain\Games\GameBranding;
 use App\Domain\Games\GameFacts;
 use App\Domain\Games\GameList;
+use App\Domain\Games\GameWrites;
 use App\Domain\Games\IconTypes;
 use App\Domain\Games\Query;
 use App\Domain\Games\Submit;
@@ -21,9 +22,12 @@ use App\Http\Controllers\Controller;
 use App\Support\Api;
 use App\Support\Bearer;
 use App\Support\HubCache;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use RuntimeException;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -72,8 +76,8 @@ class GameApiController extends Controller
     public function factions(string $shortname): JsonResponse
     {
         try {
-            $loaded = FactionList::load(Data::anon(), $shortname);
-        } catch (DataException $e) {
+            $loaded = FactionList::load($shortname);
+        } catch (QueryException $e) {
             Log::error("GET /api/v1/games/{$shortname}/factions: the factions could not be read", ['error' => $e->getMessage()]);
 
             return Api::error('The factions could not be read just now.', 503);
@@ -232,8 +236,8 @@ class GameApiController extends Controller
 
         $admin = Data::admin();
 
-        // Asked through the visitor's own client, so row level security
-        // answers. The secret key is spent only after this finds the game.
+        // Asked through the visitor's own client. The picture is stored only
+        // after this finds the game.
         $owned = Editor::editableGame($auth->client, $auth->userId, $shortname);
         if ($owned === null) {
             return Api::error("Only the game's owner or a moderator may send its art.", 403);
@@ -245,10 +249,9 @@ class GameApiController extends Controller
         // so a card upload overwrote the banner. Each kind writes its own here.
         $pathColumn = $kind.'_path';
         $hashColumn = $kind.'_hash';
-        $stagedColumn = $kind.'_staged_tier';
         try {
-            $held = $admin->from('game')->select($pathColumn.','.$hashColumn.','.$stagedColumn)->eq('id', $owned['id'])->maybeSingle();
-        } catch (DataException) {
+            $held = (array) DB::table('game')->where('id', $owned['id'])->first([$pathColumn, $hashColumn]);
+        } catch (QueryException) {
             $held = null;
         }
         if ($held !== null && ($held[$hashColumn] ?? null) === $hash && ($held[$pathColumn] ?? null) !== null) {
@@ -264,8 +267,8 @@ class GameApiController extends Controller
         // The row records that the staged copy is in the bucket, so promotion
         // reads it from there.
         try {
-            $admin->from('game')->update([$pathColumn => $path, $hashColumn => $hash, $stagedColumn => 'bucket'])->eq('id', $owned['id'])->execute();
-        } catch (DataException) {
+            GameWrites::setArt($owned['id'], $kind, $path, $hash);
+        } catch (RuntimeException) {
             return Api::error('The picture was uploaded but the game row could not be written.', 503);
         }
 

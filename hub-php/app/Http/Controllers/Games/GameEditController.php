@@ -4,8 +4,6 @@ namespace App\Http\Controllers\Games;
 
 use App\Auth\HubSession;
 use App\Data\Client;
-use App\Data\Data;
-use App\Data\DataException;
 use App\Domain\Games\Cached;
 use App\Domain\Games\Editor;
 use App\Domain\Games\GameEdits;
@@ -13,6 +11,7 @@ use App\Domain\Games\Labels;
 use App\Domain\Games\Milestones;
 use App\Domain\Games\Offers;
 use App\Domain\Games\Page;
+use App\Domain\Games\Stored;
 use App\Domain\Games\Viewer;
 use App\Domain\Moderation\Access;
 use App\Domain\Moderation\GameDecisions;
@@ -20,6 +19,7 @@ use App\Http\Controllers\Moderation\ModerationController;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
 
@@ -54,20 +54,16 @@ class GameEditController extends ModerationController
             abort(404);
         }
 
-        // Offers grant a browser session nothing, so they are read with the
-        // secret key, and only after the check above found the game.
-        try {
-            $offers = Offers::fetchDownloadOffers(Data::admin(), $editable['id']);
-        } catch (DataException) {
-            $offers = [];
-        }
+        // Offers are read only after the check above found the game.
+        $offers = Offers::fetchDownloadOffers($editable['id']);
 
         // Every release reported so far, hidden ones included, since managing
         // them is what this page is for.
         try {
-            $versions = $session->from('game_version')->select('version,hidden_at,game!inner(shortname)')
-                ->eq('game.shortname', $shortname)->order('last_seen_at', ascending: false)->get();
-        } catch (DataException) {
+            $versions = DB::table('game_version')->where('game_id', $editable['id'])
+                ->orderByRaw('last_seen_at is null desc')->orderByDesc('last_seen_at')
+                ->get(['version', 'hidden_at'])->map(fn (object $row) => Stored::row($row, times: ['hidden_at']))->all();
+        } catch (QueryException) {
             $versions = [];
         }
 
@@ -199,8 +195,8 @@ class GameEditController extends ModerationController
      */
     public function visibility(Request $request, string $shortname): RedirectResponse
     {
-        return $this->hideOrShow($request, $shortname, fn ($session, $admin, $userId) => GameDecisions::setGameVisibility(
-            $session, $admin, $userId, $shortname, $request->input('hidden') === 'true',
+        return $this->hideOrShow($request, $shortname, fn ($session, $userId) => GameDecisions::setGameVisibility(
+            $session, $userId, $shortname, $request->input('hidden') === 'true',
         ));
     }
 
@@ -210,8 +206,8 @@ class GameEditController extends ModerationController
             return $this->answerAt($request, ['ok' => false, 'message' => GameDecisions::VISIBILITY_MESSAGES['notSent']], $shortname, 'visibility');
         }
 
-        return $this->hideOrShow($request, $shortname, fn ($session, $admin, $userId) => GameDecisions::setVersionVisibility(
-            $session, $admin, $userId, $shortname, self::text($request, 'version'), $request->input('hidden') === 'true',
+        return $this->hideOrShow($request, $shortname, fn ($session, $userId) => GameDecisions::setVersionVisibility(
+            $session, $userId, $shortname, self::text($request, 'version'), $request->input('hidden') === 'true',
         ));
     }
 
@@ -229,7 +225,7 @@ class GameEditController extends ModerationController
         return $this->answerAt($request, $state, $shortname, 'downloads');
     }
 
-    /** @param callable(Client, Client, string): array{ok: bool, message: string, flash?: string} $write */
+    /** @param callable(Client, string): array{ok: bool, message: string, flash?: string} $write */
     private function hideOrShow(Request $request, string $shortname, callable $write): RedirectResponse
     {
         $messages = GameDecisions::VISIBILITY_MESSAGES;
@@ -238,8 +234,7 @@ class GameEditController extends ModerationController
         if ($session === null || $userId === null) {
             return $this->answerAt($request, ['ok' => false, 'message' => $messages['signedOut']], $shortname, 'visibility');
         }
-        $admin = Data::admin();
-        $state = $write($session, $admin, $userId);
+        $state = $write($session, $userId);
         if ($state['ok'] && $request->input('onSuccess') === 'edit') {
             return redirect(self::page($shortname).'?visibility='.$state['flash'].'#visibility');
         }

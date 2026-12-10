@@ -290,8 +290,8 @@ class CardsTest extends TestCase
             ['id' => $this->id('f'), 'kind' => 'blueprint', 'mode' => null, 'game_key' => 'ba'],
         ]);
 
-        // One read of the game's units, then the empty page that ends it. Two cards cost no more.
-        $this->assertCount(2, $this->queriesOn('game_unit'));
+        // One read of the game's units. Two cards cost no more.
+        $this->assertCount(1, $this->queriesOn('game_unit'));
         // Only this layout's defs. The turret is in the game but not the layout.
         $this->assertSame(['armsolar' => 'energy'], $shapes[$this->id('c')]['roles']);
         $this->assertSame(['armsolar' => 'energy'], $shapes[$this->id('f')]['roles']);

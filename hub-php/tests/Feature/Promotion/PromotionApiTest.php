@@ -6,6 +6,8 @@ use App\Data\Data;
 use App\Data\DataException;
 use App\Data\StagedObjects;
 use App\Data\Values;
+use App\Domain\Games\ArtPathReserved;
+use App\Domain\Games\GameWrites;
 use App\Domain\Promotion\JobToken;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -244,11 +246,10 @@ class PromotionApiTest extends ModerationTestCase
         $this->job()->postJson('/api/v1/promotion/staged/reserve', ['paths' => ['games/BYAR/card.webp', 'units/x.webp'], 'queued_is_claimed' => true])->assertOk();
 
         try {
-            Data::admin()->from('game')->update(['card_path' => 'games/BYAR/card.webp', 'card_hash' => 'c', 'card_staged_tier' => 'bucket'])
-                ->eq('shortname', 'BYAR')->execute();
+            GameWrites::setArt((string) DB::table('game')->where('shortname', 'BYAR')->value('id'), 'card', 'games/BYAR/card.webp', 'c');
             $this->fail('the game claimed a reserved path');
-        } catch (DataException $e) {
-            $this->assertSame('55006', $e->errorCode);
+        } catch (ArtPathReserved $e) {
+            $this->assertSame('games/BYAR/card.webp', $e->path);
         }
         try {
             DB::transaction(fn () => Data::admin()->from('asset')->insert([$this->assetRequestRow('units/x.webp')])->execute());

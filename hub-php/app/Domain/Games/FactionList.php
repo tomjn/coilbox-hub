@@ -2,8 +2,8 @@
 
 namespace App\Domain\Games;
 
-use App\Data\Client;
-use App\Data\DataException;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The wire shape of `GET /api/v1/games/{shortname}/factions`: every side a
@@ -20,21 +20,22 @@ final class FactionList
     public const VERSION = 1;
 
     /**
-     * Null for a game nobody holds, or one hidden from the caller.
+     * Null for a game nobody holds, or a hidden one.
      *
      * @return array{game: array, factions: list<array>}|null
      *
-     * @throws DataException when the read fails
+     * @throws QueryException when the read fails
      */
-    public static function load(Client $client, string $shortname): ?array
+    public static function load(string $shortname): ?array
     {
-        $game = $client->from('game')
-            ->select('shortname,game_faction(key,name,tagline,description)')
-            ->eq('shortname', $shortname)
-            ->order('id', ascending: true, foreignTable: 'game_faction')
-            ->maybeSingle();
+        $game = Viewer::anyone()->games(DB::table('game as g'))->where('g.shortname', $shortname)->first(['g.id', 'g.shortname']);
+        if ($game === null) {
+            return null;
+        }
+        $factions = DB::table('game_faction')->where('game_id', $game->id)->orderBy('id')
+            ->get(['key', 'name', 'tagline', 'description'])->map(fn (object $row) => (array) $row)->all();
 
-        return $game === null ? null : ['game' => $game, 'factions' => $game['game_faction'] ?? []];
+        return ['game' => ['shortname' => $game->shortname], 'factions' => $factions];
     }
 
     /** @param array{game: array, factions: list<array>} $loaded */

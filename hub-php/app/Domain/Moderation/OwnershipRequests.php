@@ -4,6 +4,7 @@ namespace App\Domain\Moderation;
 
 use App\Data\Client;
 use App\Data\DataException;
+use App\Domain\Games\Stored;
 use App\Domain\Replays\LobbyServerOwnership;
 use App\Domain\Replays\PlayerClaims;
 use App\Domain\Replays\Players;
@@ -102,7 +103,7 @@ final class OwnershipRequests
             }
             try {
                 array_push($rows, ...match ($each) {
-                    'game' => self::games($client, $state, $latest),
+                    'game' => self::games($state, $latest),
                     'map' => self::maps($client, $state, $latest),
                     'author' => self::authors($client, $admin, $state, $latest),
                     'widget' => self::widgets($state, $latest),
@@ -149,7 +150,7 @@ final class OwnershipRequests
         }
 
         return match ($kind) {
-            'game' => GameDecisions::decideRequest($session, $admin, $userId, $id, $approve),
+            'game' => GameDecisions::decideRequest($session, $userId, $id, $approve),
             'map', 'author' => MapOwnership::decideRequest($session, $admin, $userId, $id, $approve),
             'widget' => self::always(fn () => Access::isModerator($session) && WidgetOwnership::decide($userId, (int) $id, $approve)),
             'skin' => self::always(fn () => Access::isModerator($session) && SkinOwnership::decide($userId, (int) $id, $approve)),
@@ -171,7 +172,7 @@ final class OwnershipRequests
         }
         try {
             $state = match ($kind) {
-                'game' => $admin->from('game_ownership_request')->select('state')->eq('id', (int) $id)->maybeSingle()['state'] ?? null,
+                'game' => DB::table('game_ownership_request')->where('id', (int) $id)->value('state'),
                 'map', 'author' => $admin->from('map_ownership_request')->select('state')->eq('id', (int) $id)->maybeSingle()['state'] ?? null,
                 'widget' => DB::table('widget_ownership_request')->where('id', (int) $id)->value('state'),
                 'skin' => DB::table('skin_ownership_request')->where('id', (int) $id)->value('state'),
@@ -212,13 +213,22 @@ final class OwnershipRequests
     }
 
     /** @return list<array<string, mixed>> */
-    private static function games(Client $client, string|array $state, ?int $latest): array
+    private static function games(string|array $state, ?int $latest): array
     {
-        $found = self::inState($client->from('game_ownership_request')
-            ->select('id,note,state,created_at,decided_by,decided_at,requested_by,requested_by_name,game(shortname,owner_user_id)'), $state, $latest)->get();
+        $query = DB::table('game_ownership_request as r')->leftJoin('game as g', 'g.id', '=', 'r.game_id');
+        is_array($state) ? $query->whereIn('r.state', $state) : $query->where('r.state', $state);
+        if ($latest !== null) {
+            $query->whereNotNull('r.decided_at')->orderByDesc('r.decided_at')->orderByDesc('r.id')->limit($latest);
+        } else {
+            $query->orderBy('r.id');
+        }
+        $found = $query->get([
+            'r.id', 'r.note', 'r.state', 'r.created_at', 'r.decided_by', 'r.decided_at', 'r.requested_by', 'r.requested_by_name',
+            'g.shortname', 'g.owner_user_id',
+        ])->map(fn (object $row) => Stored::row($row, times: ['created_at', 'decided_at']))->all();
 
-        return array_map(fn (array $r) => self::row('game', $r, 'Game: '.($r['game']['shortname'] ?? 'unknown'),
-            '/games/'.rawurlencode((string) ($r['game']['shortname'] ?? '')), $r['game']['owner_user_id'] ?? null), $found);
+        return array_map(fn (array $r) => self::row('game', $r, 'Game: '.($r['shortname'] ?? 'unknown'),
+            '/games/'.rawurlencode((string) ($r['shortname'] ?? '')), $r['owner_user_id'] ?? null), $found);
     }
 
     /** @return list<array<string, mixed>> */

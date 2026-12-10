@@ -2,7 +2,6 @@
 
 namespace Tests\Unit\Games;
 
-use App\Data\Data;
 use App\Domain\Games\Changes;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -367,7 +366,7 @@ class ChangesTest extends TestCase
             $this->held('fresh', ['2' => []]),
         ]);
 
-        $changes = Changes::loadReleaseChanges(Data::anon(), 'game', '1', '2');
+        $changes = Changes::loadReleaseChanges('game', '1', '2');
 
         $this->assertSame(['fresh'], $this->names($changes['added']));
         $this->assertSame(['gone'], $this->names($changes['removed']));
@@ -380,12 +379,12 @@ class ChangesTest extends TestCase
         $this->insertReleases('game', [['version' => '1', 'reported_in_full' => true], ['version' => '2', 'reported_in_full' => true]]);
         $this->insertUnits('game', [$this->held('a', ['1' => [], '2' => []])]);
         DB::enableQueryLog();
-        Changes::loadReleaseChanges(Data::anon(), 'game', '1', '2');
+        Changes::loadReleaseChanges('game', '1', '2');
         $few = count(DB::getQueryLog());
 
         $this->insertUnits('game', array_map(fn (int $i) => $this->held("unit{$i}", ['1' => [], '2' => []]), range(1, 20)));
         DB::flushQueryLog();
-        Changes::loadReleaseChanges(Data::anon(), 'game', '1', '2');
+        Changes::loadReleaseChanges('game', '1', '2');
 
         $this->assertSame($few, count(DB::getQueryLog()));
     }
@@ -396,7 +395,7 @@ class ChangesTest extends TestCase
         $this->insertReleases('game', [['version' => '1', 'reported_in_full' => true], ['version' => '2', 'reported_in_full' => false]]);
         $this->insertUnits('game', [$this->held('gone', ['1' => []]), $this->held('fresh', ['2' => []])]);
 
-        $changes = Changes::loadReleaseChanges(Data::anon(), 'game', '1', '2');
+        $changes = Changes::loadReleaseChanges('game', '1', '2');
 
         $this->assertSame([], $changes['removed']);
         $this->assertFalse($changes['removedKnown']);
@@ -406,7 +405,7 @@ class ChangesTest extends TestCase
 
     public function test_load_release_changes_is_null_when_the_read_fails(): void
     {
-        $this->assertNull($this->withBrokenDatabase(fn () => Changes::loadReleaseChanges(Data::anon(), 'game', '1', '2')));
+        $this->assertNull($this->withBrokenDatabase(fn () => Changes::loadReleaseChanges('game', '1', '2')));
     }
 
     public function test_load_game_releases_lists_versions_newest_report_first(): void
@@ -422,11 +421,11 @@ class ChangesTest extends TestCase
         $this->assertSame([
             ['version' => '2', 'last_seen_at' => '2026-02-01T00:00:00+00:00'],
             ['version' => '1', 'last_seen_at' => '2026-01-01T00:00:00+00:00'],
-        ], Changes::loadGameReleases(Data::anon(), 'BA'));
+        ], Changes::loadGameReleases('BA'));
     }
 
     public function test_load_game_releases_is_null_on_a_failed_read(): void
     {
-        $this->assertNull($this->withBrokenDatabase(fn () => Changes::loadGameReleases(Data::anon(), 'BA')));
+        $this->assertNull($this->withBrokenDatabase(fn () => Changes::loadGameReleases('BA')));
     }
 }

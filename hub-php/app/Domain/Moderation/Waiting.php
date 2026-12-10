@@ -69,7 +69,7 @@ final class Waiting
             'reports' => fn () => $head($moderator, 'report', fn ($q) => $q->is('handled_at', null)),
             'pictures' => fn () => $head(Data::admin(), 'asset', fn ($q) => $q->eq('moderation', 'pending')),
             'ownership' => fn () => self::sum([
-                $head($moderator, 'game_ownership_request', fn ($q) => $q->eq('state', 'open')),
+                DB::table('game_ownership_request')->where('state', 'open')->count(),
                 $head($moderator, 'map_ownership_request', fn ($q) => $q->eq('state', 'open')),
                 count(WidgetOwnership::requests('open')),
                 count(SkinOwnership::requests('open')),

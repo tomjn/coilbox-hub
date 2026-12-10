@@ -7,6 +7,7 @@ use App\Data\Data;
 use App\Domain\Gallery\Cards;
 use App\Domain\Gallery\GalleryQuery;
 use App\Domain\Games\GameArt;
+use App\Domain\Games\Viewer;
 use App\Domain\Maps\Authors;
 use App\Domain\Maps\Browse;
 use App\Domain\Maps\Listing;
@@ -64,8 +65,11 @@ final class Contributions
 
         $pictures = $anon->from('asset')->select('id', 'exact', head: true)->eq('uploaded_by', $userId)->getWithCount();
 
-        $games = $anon->from('game')->select('shortname,display_name,logo_path,logo_hash,logo_staged_tier', 'exact')->eq('owner_user_id', $userId)
-            ->order('created_at', ascending: false)->limit(GalleryQuery::PAGE_SIZE)->getWithCount();
+        // Read as anybody, so a hidden game stays off the public profile.
+        $games = Viewer::anyone()->games(DB::table('game as g'))->where('g.owner_user_id', $userId)
+            ->orderByDesc('g.created_at')->limit(GalleryQuery::PAGE_SIZE)
+            ->select(['g.shortname', 'g.display_name', 'g.logo_path', 'g.logo_hash', 'g.logo_staged_tier'])
+            ->selectRaw('count(*) over () as listing_total')->get()->map(fn (object $row) => (array) $row)->all();
 
         $items = $anon->from('item')->select(GalleryQuery::ITEM_SUMMARY_COLUMNS, 'exact')->eq('author_id', $userId)
             ->order('created_at', ascending: false)->limit(self::RECENT_ITEMS)->getWithCount();
@@ -79,8 +83,8 @@ final class Contributions
             ],
             'pictures' => ['count' => $pictures['count'] ?? 0],
             'games' => [
-                'count' => $games['count'] ?? 0,
-                'recent' => array_map(fn ($row) => ['shortname' => $row['shortname'], 'label' => $row['display_name'] ?? $row['shortname'], 'logo' => GameArt::fromRow($row, 'logo')], $games['rows']),
+                'count' => $games === [] ? 0 : (int) $games[0]['listing_total'],
+                'recent' => array_map(fn ($row) => ['shortname' => $row['shortname'], 'label' => $row['display_name'] ?? $row['shortname'], 'logo' => GameArt::fromRow($row, 'logo')], $games),
             ],
             'items' => [
                 'count' => $items['count'] ?? 0,

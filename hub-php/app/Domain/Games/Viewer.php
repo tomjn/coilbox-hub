@@ -60,4 +60,27 @@ final class Viewer
             }
         });
     }
+
+    /**
+     * Leaves out the unit revisions this viewer may not see: those of a
+     * hidden game or of a hidden release. The query must join the unit's game
+     * as `$game` and the revision as `$revision`. A revision whose release
+     * has no `game_version` row shows, as it did in Postgres.
+     */
+    public function revisions(Builder $query, string $game = 'g', string $revision = 'r'): Builder
+    {
+        if ($this->moderator) {
+            return $query;
+        }
+
+        return $query->where(function (Builder $visible) use ($game, $revision) {
+            $visible->where(fn (Builder $shown) => $shown->whereNull($game.'.hidden_at')->whereNotExists(
+                fn (Builder $hidden) => $hidden->from('game_version as hv')->whereColumn('hv.game_id', $game.'.id')
+                    ->whereColumn('hv.version', $revision.'.version')->whereNotNull('hv.hidden_at'),
+            ));
+            if ($this->userId !== null) {
+                $visible->orWhere($game.'.owner_user_id', $this->userId);
+            }
+        });
+    }
 }

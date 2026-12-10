@@ -5,6 +5,9 @@ namespace App\Domain\Assets;
 use App\Data\Client;
 use App\Data\DataException;
 use App\Domain\Games\GameArt;
+use App\Domain\Games\Viewer;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The bytes behind `/assets/games/<shortname>/<kind>/<hash>`, the fetching
@@ -12,8 +15,8 @@ use App\Domain\Games\GameArt;
  * {@see GameArt}.
  *
  * Game art has no moderation queue, because only the owner or a moderator can
- * upload it. The row is read as `anon`, so a hidden game's art is refused like
- * its page. The bytes are hashed, because an upload writes the object before
+ * upload it. The row is read as anybody, so a hidden game's art is refused
+ * like its page. The bytes are hashed, because an upload writes the object before
  * the row, and serving new bytes under the old hash would cache them for a year.
  */
 final class StagedGameArt
@@ -26,13 +29,17 @@ final class StagedGameArt
      *
      * @return array{bytes: string, mime: string}|array{promoted: string}|null
      */
-    public static function fetch(Client $anon, Client $admin, string $shortname, string $kind, string $hash): ?array
+    public static function fetch(Client $admin, string $shortname, string $kind, string $hash): ?array
     {
-        $row = $anon->from('game')
-            ->select($kind.'_path,'.$kind.'_staged_tier')
-            ->eq('shortname', $shortname)
-            ->eq($kind.'_hash', $hash)
-            ->maybeSingle();
+        try {
+            $row = Viewer::anyone()->games(DB::table('game as g'))
+                ->where('g.shortname', $shortname)
+                ->where('g.'.$kind.'_hash', $hash)
+                ->first(['g.'.$kind.'_path', 'g.'.$kind.'_staged_tier']);
+        } catch (QueryException $e) {
+            throw new DataException($e->getMessage());
+        }
+        $row = $row === null ? null : (array) $row;
 
         $path = $row[$kind.'_path'] ?? null;
         if ($row === null || $path === null || $path === '') {

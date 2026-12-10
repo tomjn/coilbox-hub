@@ -201,7 +201,7 @@ final class Cards
     {
         try {
             if (($page['logo_staged_tier'] ?? null) === 'bucket' && ($page['logo_hash'] ?? null)) {
-                $art = StagedGameArt::fetch(Data::anon(), Data::admin(), $page['shortname'], 'logo', $page['logo_hash']);
+                $art = StagedGameArt::fetch(Data::admin(), $page['shortname'], 'logo', $page['logo_hash']);
 
                 return isset($art['bytes']) && in_array($art['mime'], self::LOGO_TYPES, true) ? $art['bytes'] : null;
             }

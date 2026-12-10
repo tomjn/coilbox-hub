@@ -2,8 +2,7 @@
 
 namespace App\Domain\Games;
 
-use App\Data\Client;
-use App\Data\DataException;
+use Illuminate\Database\QueryException;
 
 /**
  * Two different units of one game, side by side, as `lib/games/compareUnits.ts`
@@ -122,35 +121,38 @@ final class CompareUnits
     /**
      * The two units with all their revisions, in the order asked. Null on a
      * failed read or when either is not held by the game. Two units' revisions
-     * are a handful of rows, so one embedded read is enough.
+     * are a handful of rows, so one read is enough.
      *
      * Each unit is `['unit_name', 'full_name', 'revisions' => list of
      * ['version', 'full_name', 'faction_key', 'stats']]`.
      *
      * @return array{0: array<string, mixed>, 1: array<string, mixed>}|null
      */
-    public static function loadUnitPair(Client $client, string $shortname, string $nameA, string $nameB): ?array
+    public static function loadUnitPair(string $shortname, string $nameA, string $nameB): ?array
     {
         try {
-            $rows = $client->from('game_unit')
-                ->select(
-                    'unit_name,full_name,game!inner(shortname),'
-                    .'game_unit_revision(version,full_name,faction_key,stats)'
-                )
-                ->eq('game.shortname', $shortname)
-                ->in('unit_name', [$nameA, $nameB])
-                ->get();
-        } catch (DataException) {
+            $rows = Units::query($shortname)->whereIn('u.unit_name', [$nameA, $nameB])->get(['u.id', 'u.unit_name', 'u.full_name']);
+            $revisions = Units::joinRevisions(Units::query($shortname)->whereIn('u.unit_name', [$nameA, $nameB]))
+                ->orderBy('r.id')
+                ->get(['r.unit_id', 'r.version', 'r.full_name', 'r.faction_key', 'r.stats']);
+        } catch (QueryException) {
             return null;
         }
 
-        $unit = function (string $name) use ($rows): ?array {
+        $byUnit = [];
+        foreach ($revisions as $revision) {
+            $byUnit[$revision->unit_id][] = Stored::row((object) [
+                'version' => $revision->version, 'full_name' => $revision->full_name, 'faction_key' => $revision->faction_key, 'stats' => $revision->stats,
+            ], ['stats']);
+        }
+
+        $unit = function (string $name) use ($rows, $byUnit): ?array {
             foreach ($rows as $row) {
-                if ($row['unit_name'] === $name) {
+                if ($row->unit_name === $name) {
                     return [
-                        'unit_name' => $row['unit_name'],
-                        'full_name' => $row['full_name'],
-                        'revisions' => $row['game_unit_revision'] ?? [],
+                        'unit_name' => $row->unit_name,
+                        'full_name' => $row->full_name,
+                        'revisions' => $byUnit[$row->id] ?? [],
                     ];
                 }
             }

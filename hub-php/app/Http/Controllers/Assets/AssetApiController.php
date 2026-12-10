@@ -176,7 +176,7 @@ class AssetApiController extends Controller
             return Api::error('The asset store would not accept that upload just now.', 502);
         }
 
-        $skipQueue = Upload::skipsQueue($auth->client) || Upload::ownsGame($admin, $auth->userId, $declaration['identity']);
+        $skipQueue = Upload::skipsQueue($auth->client) || Upload::ownsGame($auth->userId, $declaration['identity']);
 
         $assetId = Upload::write($admin, $auth->userId, $declaration, $hash, $check['path'], $image, $check['replacing'], $skipQueue);
         if ($assetId === null) {

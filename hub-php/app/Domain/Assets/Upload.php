@@ -7,6 +7,8 @@ use App\Data\DataException;
 use App\Data\Query;
 use App\Domain\Games\IconTypes;
 use Closure;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Everything an upload is refused for, and the row it writes when it is not,
@@ -85,14 +87,13 @@ final class Upload
 
         // A logo is for a side the game reports. A key the hub has never heard of is a typo or a probe.
         if ($identity['keyedOn'] === 'faction') {
-            $reported = self::count(fn () => $admin->from('game')
-                ->select('id, game_faction!inner(key)', 'exact')
-                ->eq('shortname', $identity['game'])
-                ->eq('game_faction.key', $identity['factionKey']));
-            if ($reported === null) {
+            try {
+                $reported = DB::table('game_faction as f')->join('game as g', 'g.id', '=', 'f.game_id')
+                    ->where('g.shortname', $identity['game'])->where('f.key', $identity['factionKey'])->exists();
+            } catch (QueryException) {
                 return self::FACTIONS_UNAVAILABLE;
             }
-            if ($reported === 0) {
+            if (! $reported) {
                 return ['ok' => false, 'error' => 'The game "'.$identity['game'].'" has no faction with the key "'.$identity['factionKey'].'".', 'status' => 404];
             }
         }
@@ -192,16 +193,16 @@ final class Upload
      *
      * @param  array<string, string>  $identity
      */
-    public static function ownsGame(Client $admin, string $userId, array $identity): bool
+    public static function ownsGame(string $userId, array $identity): bool
     {
         if ($identity['keyedOn'] === 'map') {
             return false;
         }
-
-        return (self::count(fn () => $admin->from('game')
-            ->select('id', 'exact')
-            ->eq('shortname', $identity['game'])
-            ->eq('owner_user_id', $userId)) ?? 0) > 0;
+        try {
+            return DB::table('game')->where('shortname', $identity['game'])->where('owner_user_id', $userId)->exists();
+        } catch (QueryException) {
+            return false;
+        }
     }
 
     /** `can_replace_any_asset` alone. A moderator does not get it by being one. */
