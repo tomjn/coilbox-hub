@@ -12,7 +12,7 @@ final class Filter
 {
     private const OPERATORS = ['eq' => '=', 'neq' => '<>', 'gt' => '>', 'gte' => '>=', 'lt' => '<', 'lte' => '<=', 'like' => 'like', 'ilike' => 'ilike', 'is' => 'is', 'in' => 'in'];
 
-    /** Array and text search operators. The map views take them, and `item` takes the array ones and a search. */
+    /** Array and text search operators. The map views take them. */
     public const VIEW_OPERATORS = ['cs', 'ov', 'fts', 'plfts', 'wfts'];
 
     /** @return array<string, mixed> */
@@ -86,11 +86,6 @@ final class Filter
     {
         $columns = Tables::columns($table);
         $column = (string) $filter['column'];
-        if ($table === 'item' && $column === 'search') {
-            ItemRules::search($where, $alias, (string) $filter['operator'], (string) $filter['value']);
-
-            return;
-        }
         if (! isset($columns[$column])) {
             throw new LocalException('column '.$table.'.'.$column.' does not exist', 400, '42703');
         }

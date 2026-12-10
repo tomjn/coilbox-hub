@@ -66,9 +66,6 @@ final class Rest
     /** @return array{rows: list<array<string, mixed>>, count: int|null} */
     private function read(string $table, Request $request, bool $head): array
     {
-        if ($table === 'item_facet') {
-            return ItemRules::facets($this->caller, $this, $request, $head);
-        }
         $select = Select::parse($request->select);
         Policies::readColumns($this->caller, $table, [
             ...array_map(fn (SelectItem $item) => $item->kind === 'star' ? '*' : $item->name, array_filter($select->items, fn (SelectItem $item) => $item->kind !== 'embed')),
@@ -125,11 +122,6 @@ final class Rest
                         $shaped[$column] = Values::read($type, $row[$column] ?? null);
                     }
                 } elseif ($item->kind === 'column') {
-                    if (isset(Tables::COMPUTED[$table][$item->name]) && $item->path === []) {
-                        $shaped[$item->alias ?? $item->name] = ItemRules::computed($table, $item->name, $row);
-
-                        continue;
-                    }
                     if (! isset($columns[$item->name])) {
                         throw new LocalException('column '.$table.'.'.$item->name.' does not exist', 400, '42703');
                     }
@@ -138,7 +130,7 @@ final class Rest
                         $stored = $row[$item->name] ?? null;
                         $shaped[$item->alias ?? $item->name] = match (true) {
                             $stored === null => null,
-                            $columns[$item->name] === 'json' => ItemRules::jsonbText(json_decode((string) $stored, false, 512, JSON_THROW_ON_ERROR)),
+                            $columns[$item->name] === 'json' => Values::jsonbText(json_decode((string) $stored, false, 512, JSON_THROW_ON_ERROR)),
                             in_array($columns[$item->name], ['text', 'uuid'], true) => (string) $stored,
                             default => throw new LocalException('The local store only casts json and text columns to text', 400, 'PGRST100'),
                         };
@@ -327,12 +319,7 @@ final class Rest
 
                     continue;
                 }
-                $record = Writes::complete($this->caller, $table, $row, $now);
-                if ($table === 'report' && ItemRules::openReportHeld($record)) {
-                    // `report_dedupe_open` drops the row without an error.
-                    continue;
-                }
-                $ids[] = Writes::insert($this->caller, $table, $record);
+                $ids[] = Writes::insert($this->caller, $table, Writes::complete($this->caller, $table, $row, $now));
             }
 
             return $ids;

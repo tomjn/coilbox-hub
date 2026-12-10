@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
  * Inserts and updates on the local tables with what Postgres adds around
  * them: defaults, the `updated_at` triggers, check constraints, unique keys
  * (the two partial ones included), foreign keys, the `with check` policies,
- * the triggers on `asset` ({@see AssetTriggers}) and `item` ({@see ItemRules}).
+ * the triggers on `asset` ({@see AssetTriggers}).
  *
  * Callers run these inside a transaction.
  */
@@ -36,13 +36,6 @@ final class Writes
             // `public.current_author_name()`, the column's default, asked as the
             // same caller of whichever database holds the profiles.
             $row['requested_by_name'] = $caller->client->rpc('current_author_name');
-        }
-        if ($table === 'item') {
-            if (! array_key_exists('author_name', $row)) {
-                $row['author_name'] = ItemFunctions::currentAuthorName($caller);
-            }
-            // Generated in Postgres from the container.
-            $row['mode'] = ItemRules::mode($row['container'] ?? null);
         }
 
         return $row;
@@ -74,10 +67,6 @@ final class Writes
         if ($table === Tables::GAME) {
             self::refuseReservedGameArt($stored, array_keys($stored));
         }
-        if ($table === 'item') {
-            ItemRules::refuseTooMany((string) $stored['author_id']);
-        }
-
         if (isset(Tables::PRIMARY_KEYS[$table])) {
             DB::table($table)->insert($stored);
             $id = self::keyOf($table, $stored);
@@ -206,10 +195,6 @@ final class Writes
         }
         if (($violation = Tables::violation($table, $decoded, $whole)) !== null) {
             throw $violation;
-        }
-        if ($whole && $table === 'item' && array_key_exists('container', $row)
-            && ($name = ItemRules::containerViolation((string) ($row['kind'] ?? ''), $row['container'])) !== null) {
-            throw new LocalException('new row for relation "item" violates check constraint "'.$name.'"', 400, '23514');
         }
         $stored = [];
         foreach ($row as $column => $value) {

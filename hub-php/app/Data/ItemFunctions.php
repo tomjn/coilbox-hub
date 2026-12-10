@@ -7,7 +7,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The account and gallery functions the hub calls, done in PHP on the local
+ * The account functions the hub calls, done in PHP on the local
  * tables (#601), as production's schema defines them on 19 November 2026.
  * Each keeps its grants and its answers.
  *
@@ -24,16 +24,13 @@ final class ItemFunctions
         'has_capability' => ['anon', 'authenticated'],
         'capability_access' => ['anon', 'authenticated'],
         'moderator_accounts' => ['authenticated'],
-        'set_item_featured' => ['authenticated'],
         'current_author_name' => ['authenticated'],
     ];
 
-    private const WRITES = ['set_item_featured'];
+    private const WRITES = [];
 
     /** `moderator_accounts` answers at most this many. */
     public const ACCOUNTS_PAGE = 50;
-
-    private const UUID = '/\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z/i';
 
     public static function handles(string $function): bool
     {
@@ -60,7 +57,6 @@ final class ItemFunctions
                 'has_capability' => self::capabilityAccess($caller, (string) $text('capability')) === 'granted',
                 'capability_access' => self::capabilityAccess($caller, (string) $text('capability')),
                 'moderator_accounts' => self::accounts($caller, $text('p_search'), isset($args['p_offset']) ? (int) $args['p_offset'] : null),
-                'set_item_featured' => self::feature($caller, (string) $text('item_id'), (bool) ($args['featured'] ?? false)),
                 'current_author_name' => self::currentAuthorName($caller),
             };
         } catch (QueryException $e) {
@@ -101,34 +97,6 @@ final class ItemFunctions
         $name = $userId === null ? null : DB::table('profile')->where('user_id', $userId)->value('display_name');
 
         return is_string($name) ? $name : 'Unknown';
-    }
-
-    /**
-     * `public.set_item_featured(item_id, featured)`: a moderator puts a live
-     * item at the top of the gallery, or takes any item off it. True when a
-     * row changed.
-     */
-    private static function feature(Caller $caller, string $itemId, bool $featured): bool
-    {
-        if (! $caller->isModerator()) {
-            throw new LocalException('featuring a gallery item needs can_moderate', 403, '42501');
-        }
-        if (preg_match(self::UUID, $itemId) !== 1) {
-            throw new LocalException('invalid input syntax for type uuid: "'.$itemId.'"', 400, '22P02');
-        }
-        $definer = $caller->definer();
-
-        return DB::transaction(function () use ($definer, $itemId, $featured) {
-            $query = DB::table('item')->where('id', strtolower($itemId));
-            if ($featured) {
-                $query->whereNull('deleted_at');
-            }
-            $targets = array_map(fn ($row) => (array) $row, $query->lockForUpdate()->get()->all());
-            $now = Values::now();
-            $values = $featured ? ['featured_at' => $now, 'featured_by' => $definer->userId()] : ['featured_at' => null, 'featured_by' => null];
-
-            return Writes::update($definer, 'item', $targets, $values, $now) !== [];
-        });
     }
 
     /**
