@@ -462,8 +462,10 @@ class MapPagesTest extends TestCase
 
         $this->playedOn('bravo', 1, 2, 1);
         $this->assertSame(['alpha'], $this->listed('/maps?played=1v1'));
-        $this->travel(HubCache::DOWNLOAD_COUNTS + 1)->seconds();
+        $this->travel(HubCache::DOWNLOAD_COUNTS_FRESH + 1)->seconds();
 
+        // Served once more as it was, then rebuilt after that response.
+        $this->assertSame(['alpha'], $this->listed('/maps?played=1v1'));
         $this->assertSame(['alpha', 'bravo'], $this->listed('/maps?played=1v1'));
     }
 
@@ -599,7 +601,7 @@ class MapPagesTest extends TestCase
 
         DB::table('map')->where('slug', 'duel')->delete();
         $this->seedRow('rematch', 'Rematch Map');
-        $this->travel(HubCache::DOWNLOAD_COUNTS + 1)->seconds();
+        $this->travel(HubCache::DOWNLOAD_COUNTS_FRESH + HubCache::DOWNLOAD_COUNTS_STALE + 1)->seconds();
 
         $this->get('/maps?sort=popular-month')->assertSee('href="/map/rematch"', false);
         $this->get('/maps?sort=popular-6-months')->assertSee('href="/map/rematch"', false);
