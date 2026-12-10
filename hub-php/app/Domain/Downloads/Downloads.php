@@ -4,6 +4,7 @@ namespace App\Domain\Downloads;
 
 use App\Data\Data;
 use App\Data\DataException;
+use App\Domain\Gallery\Items;
 use App\Domain\Games\Viewer;
 use App\Domain\Moderation\Queue;
 use App\Domain\Seo\Crawlers;
@@ -155,11 +156,12 @@ final class Downloads
 
                 return $id === null ? null : (string) $id;
             }
-            $query = match ($kind) {
-                'map' => Data::admin()->from('map')->select('id')->eq('map_name', $target),
-                'item' => Data::admin()->from('item')->select('id')->eq('id', $target)->is('deleted_at', null),
-            };
-            $rows = $query->limit(1)->get();
+            if ($kind === 'item') {
+                $id = Items::live()->where('item.id', $target)->value('item.id');
+
+                return $id === null ? null : (string) $id;
+            }
+            $rows = Data::admin()->from('map')->select('id')->eq('map_name', $target)->limit(1)->get();
         } catch (DataException|QueryException) {
             return null;
         }

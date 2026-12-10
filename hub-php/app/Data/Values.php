@@ -117,6 +117,37 @@ final class Values
         return $row;
     }
 
+    /**
+     * jsonb's text form, as `::text` gives it: keys in jsonb's order, a space
+     * after each comma and colon. Objects must be {@see stdClass} so `{}`
+     * stays an object.
+     */
+    public static function jsonbText(mixed $value): string
+    {
+        if ($value instanceof stdClass) {
+            $parts = [];
+            foreach (self::jsonbKeys(get_object_vars($value)) as $key => $item) {
+                $parts[] = self::jsonScalar((string) $key).': '.self::jsonbText($item);
+            }
+
+            return '{'.implode(', ', $parts).'}';
+        }
+        if (is_array($value)) {
+            if (! array_is_list($value)) {
+                return self::jsonbText(json_decode(json_encode($value, JSON_THROW_ON_ERROR), false));
+            }
+
+            return '['.implode(', ', array_map(self::jsonbText(...), $value)).']';
+        }
+
+        return self::jsonScalar($value);
+    }
+
+    private static function jsonScalar(mixed $value): string
+    {
+        return json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR);
+    }
+
     private static function sortKeys(mixed $value): mixed
     {
         if ($value instanceof stdClass) {

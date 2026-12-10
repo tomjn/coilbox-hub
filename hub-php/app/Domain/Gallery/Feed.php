@@ -2,7 +2,6 @@
 
 namespace App\Domain\Gallery;
 
-use App\Data\Data;
 use App\Domain\Container\Container;
 use App\Support\HubCache;
 use App\Support\Site;
@@ -20,7 +19,7 @@ final class Feed
     /** How many entries a feed holds. */
     public const ENTRIES = 50;
 
-    public const COLUMNS = 'id,kind,mode,title,description,author_name,created_at,updated_at';
+    public const COLUMNS = ['id', 'kind', 'mode', 'title', 'description', 'author_name', 'created_at', 'updated_at'];
 
     /** A feed with nothing in it is dated at the epoch rather than now, so it never looks freshly changed. */
     private const EMPTY_FEED_TIME = '1970-01-01T00:00:00.000Z';
@@ -45,11 +44,11 @@ final class Feed
     public static function cached(?string $kind): string
     {
         return HubCache::remember('feed:'.($kind ?? ''), [HubCache::ITEMS], HubCache::HOURS, function () use ($kind) {
-            $query = Data::anon()->from('item')->select(self::COLUMNS);
+            $query = Items::live()->select(array_map(fn (string $column) => 'item.'.$column, self::COLUMNS));
             if ($kind !== null) {
-                $query->eq('kind', $kind);
+                $query->where('item.kind', $kind);
             }
-            $rows = $query->order('created_at', ascending: false)->limit(self::ENTRIES)->get();
+            $rows = Items::rows($query->orderByDesc('item.created_at')->orderBy('item.id')->limit(self::ENTRIES));
 
             return self::gallery($rows, $kind, Site::url());
         });

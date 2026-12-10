@@ -4,6 +4,7 @@ namespace App\Domain\Seo;
 
 use App\Data\Data;
 use App\Domain\Gallery\Feed;
+use App\Domain\Gallery\Items;
 use App\Domain\Games\ReadAll;
 use App\Domain\Games\Viewer;
 use App\Domain\Replays\LobbyServerPages;
@@ -113,8 +114,11 @@ final class Sitemap
     public static function items(): array
     {
         return HubCache::remember('sitemap:items', [HubCache::ITEMS], HubCache::WEEKS, function () {
-            $client = Data::anon();
-            $rows = self::all(ReadAll::rows(fn () => $client->from('item')->select('id,updated_at')->order('created_at', false)->order('id')), 'the items');
+            try {
+                $rows = Items::rows(Items::live()->select(['item.id', 'item.updated_at'])->orderByDesc('item.created_at')->orderBy('item.id'));
+            } catch (QueryException $e) {
+                throw new RuntimeException('Could not read the items for the sitemap.', 0, $e);
+            }
 
             return array_map(fn ($row) => ['id' => (string) $row['id'], 'updated_at' => (string) $row['updated_at']], $rows);
         });

@@ -6,6 +6,7 @@ use App\Data\Client;
 use App\Data\Data;
 use App\Domain\Gallery\Cards;
 use App\Domain\Gallery\GalleryQuery;
+use App\Domain\Gallery\Items;
 use App\Domain\Games\GameArt;
 use App\Domain\Games\Viewer;
 use App\Domain\Maps\Authors;
@@ -71,8 +72,10 @@ final class Contributions
             ->select(['g.shortname', 'g.display_name', 'g.logo_path', 'g.logo_hash', 'g.logo_staged_tier'])
             ->selectRaw('count(*) over () as listing_total')->get()->map(fn (object $row) => (array) $row)->all();
 
-        $items = $anon->from('item')->select(GalleryQuery::ITEM_SUMMARY_COLUMNS, 'exact')->eq('author_id', $userId)
-            ->order('created_at', ascending: false)->limit(self::RECENT_ITEMS)->getWithCount();
+        $items = Items::live()->where('item.author_id', $userId)->select(Items::summaryColumns())
+            ->selectRaw('count(*) over () as listing_total')->orderByDesc('item.created_at')->orderBy('item.id')
+            ->limit(self::RECENT_ITEMS)->get()->all();
+        $recentItems = array_map(Items::row(...), $items);
 
         return [
             'name' => $name,
@@ -87,9 +90,9 @@ final class Contributions
                 'recent' => array_map(fn ($row) => ['shortname' => $row['shortname'], 'label' => $row['display_name'] ?? $row['shortname'], 'logo' => GameArt::fromRow($row, 'logo')], $games),
             ],
             'items' => [
-                'count' => $items['count'] ?? 0,
-                'recent' => $items['rows'],
-                'cards' => Cards::forPage($anon, $items['rows']),
+                'count' => $items === [] ? 0 : (int) $items[0]->listing_total,
+                'recent' => $recentItems,
+                'cards' => Cards::forPage($anon, $recentItems),
             ],
         ];
     }

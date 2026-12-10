@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Gallery;
 
 use App\Auth\HubSession;
-use App\Data\Client;
 use App\Data\Data;
 use App\Data\DataException;
 use App\Domain\Downloads\Downloads;
@@ -14,6 +13,7 @@ use App\Domain\Gallery\Previews;
 use App\Domain\Gallery\Workshop\LobbyCommands;
 use App\Domain\Gallery\Workshop\PresetCommands;
 use App\Domain\Games\Cached as GamesCached;
+use App\Domain\Moderation\Access;
 use App\Domain\Moderation\ItemRestore;
 use App\Http\Controllers\Controller;
 use App\Support\HubCache;
@@ -47,17 +47,17 @@ class ItemController extends Controller
     }
 
     /**
-     * A withdrawn item, for its author and moderators, read with their own
-     * client so row level security decides who sees it. A live item goes back
+     * A withdrawn item, for its author and moderators. A live item goes back
      * to its public page.
      */
     public function withdrawn(string $id): Response|RedirectResponse
     {
         $client = HubSession::client();
-        if ($client === null) {
+        $userId = HubSession::userId();
+        if ($client === null || $userId === null) {
             return $this->notFound($id);
         }
-        $item = ItemPage::forVisitor($client, $id);
+        $item = ItemPage::forVisitor($userId, Access::isModerator($client), $id);
         if ($item === null) {
             return $this->notFound($id);
         }
