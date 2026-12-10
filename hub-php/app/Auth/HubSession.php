@@ -4,9 +4,8 @@ namespace App\Auth;
 
 use App\Data\Client;
 use App\Data\Data;
-use App\Data\DataException;
-use App\Data\Profiles;
 use App\Domain\Account\Capabilities;
+use App\Domain\Profile\Profiles;
 
 /**
  * The signed in visitor, kept in the Laravel session: the account's id and
@@ -77,12 +76,7 @@ final class HubSession
 
             return;
         }
-        $name = null;
-        try {
-            $row = $client->from('profile')->select('display_name')->eq('user_id', $id)->maybeSingle();
-            $name = $row['display_name'] ?? null;
-        } catch (DataException) {
-        }
+        $name = Profiles::name($id);
         $moderation = Capabilities::access($client, 'can_moderate');
         session()->put('nav', ['id' => $id, 'name' => $name, 'moderation' => $moderation]);
     }

@@ -2,8 +2,7 @@
 
 namespace App\Domain\Gallery;
 
-use App\Data\Data;
-use App\Domain\Profile\Author;
+use App\Domain\Profile\Profiles;
 use App\Domain\Skins\Skins;
 use App\Domain\Widgets\Widgets;
 use App\Support\HubCache;
@@ -310,7 +309,7 @@ final class Listings
     public static function accountName(string $userId): ?string
     {
         return HubCache::remember('gallery:account:'.$userId, [HubCache::ITEMS], HubCache::HOURS, function () use ($userId) {
-            return Author::displayName(Data::anon(), $userId);
+            return Profiles::name($userId);
         });
     }
 }

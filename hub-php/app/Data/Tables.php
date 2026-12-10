@@ -5,7 +5,7 @@ namespace App\Data;
 use App\Domain\Maps\MapTables;
 
 /**
- * The map, profile and capability tables as Postgres declares them: columns in table order
+ * The map tables as Postgres declares them: columns in table order
  * with their types, defaults, foreign keys and check constraints. The local
  * store reads this to answer in PostgREST's shapes and to refuse what Postgres
  * would refuse.
@@ -23,16 +23,9 @@ final class Tables
      */
     public const MAPS = ['author_alias', 'author_owner', 'map_ownership_request'];
 
-    /**
-     * Profiles and capabilities (#601). Items and reports moved to the query
-     * builder in #991, so the data client no longer knows them.
-     */
-    public const ACCOUNTS = ['profile', 'user_capability'];
-
     /** Primary keys that are not `id`. @var array<string, list<string>> */
     public const PRIMARY_KEYS = [
         'author_alias' => ['from_key'], 'author_owner' => ['key'],
-        'profile' => ['user_id'], 'user_capability' => ['user_id', 'capability'],
     ];
 
     /** @var array<string, array<string, string>> */
@@ -43,8 +36,6 @@ final class Tables
             'id' => 'int', 'map_id' => 'uuid', 'author_key' => 'text', 'requested_by' => 'uuid', 'requested_by_name' => 'text',
             'note' => 'text', 'state' => 'text', 'decided_by' => 'uuid', 'decided_at' => 'ts', 'created_at' => 'ts',
         ],
-        'profile' => ['user_id' => 'uuid', 'display_name' => 'text', 'created_at' => 'ts', 'updated_at' => 'ts'],
-        'user_capability' => ['user_id' => 'uuid', 'capability' => 'text', 'granted_at' => 'ts', 'granted_by' => 'uuid'],
     ];
 
     /**
@@ -67,23 +58,19 @@ final class Tables
         'author_owner' => ['created_at' => 'now'],
         'map_ownership_request' => ['state' => 'open', 'created_at' => 'now'],
         // `author_name` defaults to `public.current_author_name()`, filled by Writes.
-        'profile' => ['created_at' => 'now', 'updated_at' => 'now'],
-        'user_capability' => ['granted_at' => 'now'],
     ];
 
     /** Tables whose `id` is a uuid Postgres makes with `gen_random_uuid()`. */
     public const UUID_IDS = [];
 
     /** Tables whose `updated_at` a trigger moves on every update. */
-    public const TOUCHED = ['profile'];
+    public const TOUCHED = [];
 
     /** @var array<string, list<string>> */
     public const NOT_NULL = [
         'author_alias' => ['from_key', 'to_key', 'set_at'],
         'author_owner' => ['key', 'user_id', 'created_at'],
         'map_ownership_request' => ['requested_by', 'requested_by_name', 'state', 'created_at'],
-        'profile' => ['user_id', 'display_name', 'created_at', 'updated_at'],
-        'user_capability' => ['user_id', 'capability', 'granted_at'],
     ];
 
     /**
@@ -96,7 +83,6 @@ final class Tables
         'author_alias' => ['from_key' => [1, 256], 'to_key' => [1, 256]],
         'author_owner' => ['key' => [1, 256]],
         'map_ownership_request' => ['author_key' => [1, 256], 'requested_by_name' => [1, 256]],
-        'profile' => ['display_name' => [2, 40]],
     ];
 
     /** Untrimmed length limits, column => max. @var array<string, array<string, int>> */
@@ -108,16 +94,12 @@ final class Tables
     /** Columns limited to a set of values. @var array<string, array<string, list<string>>> */
     public const ONE_OF = [
         'map_ownership_request' => ['state' => ['open', 'approved', 'declined']],
-        'user_capability' => ['capability' => ['can_seed_unit_assets', 'can_publish_unreviewed', 'can_moderate', 'can_replace_any_asset']],
     ];
 
     /** Unique keys, name => columns. @var array<string, array<string, list<string>>> */
     public const UNIQUE = [
         'author_alias' => ['author_alias_pkey' => ['from_key']],
         'author_owner' => ['author_owner_pkey' => ['key']],
-        // `profile_display_name_unique`, on the lower cased name, is checked in Writes.
-        'profile' => ['profile_pkey' => ['user_id']],
-        'user_capability' => ['user_capability_pkey' => ['user_id', 'capability']],
     ];
 
     /** The tables the local store answers for. */
@@ -130,12 +112,6 @@ final class Tables
     public static function isMap(string $table): bool
     {
         return in_array($table, self::MAPS, true);
-    }
-
-    /** Whether a table holds profiles or capabilities. */
-    public static function isAccount(string $table): bool
-    {
-        return in_array($table, self::ACCOUNTS, true);
     }
 
     /**

@@ -5,8 +5,8 @@ namespace App\Data;
 use Illuminate\Database\Query\Builder;
 
 /**
- * The grants and row level security policies Supabase had on the map tables
- * and the profile and capability tables, as of 19 November 2026,
+ * The grants and row level security policies Supabase had on the map tables,
+ * as of 19 November 2026,
  * for anon and authenticated callers. The service role bypasses row level
  * security, as it does in Postgres, but holds only the privileges granted on
  * the map tables.
@@ -21,17 +21,13 @@ final class Policies
      */
     private const GRANTS = [
         'map_ownership_request' => ['insert' => ['*'], 'update' => ['state', 'decided_by', 'decided_at']],
-        'profile' => ['update' => ['display_name']],
     ];
 
     /** Tables anon and authenticated may read at all. */
-    private const READABLE = ['author_alias', 'profile'];
-
-    /** The only `profile` columns anon and authenticated may read. */
-    private const PROFILE_READABLE = ['user_id', 'display_name'];
+    private const READABLE = ['author_alias'];
 
     /**
-     * What the service role may do on each map, mirror and item table.
+     * What the service role may do on each map table.
      *
      * @var array<string, list<string>>
      */
@@ -39,9 +35,6 @@ final class Policies
         'author_alias' => ['select', 'insert', 'update', 'delete'],
         'author_owner' => ['select', 'insert', 'delete'],
         'map_ownership_request' => ['select', 'update'],
-        // Read only, granted for the copy by 20261124120000_item_tables_service_read.sql.
-        'profile' => ['select'],
-        'user_capability' => ['select'],
     ];
 
     /** Map tables anon and authenticated may not read at all. Requests are for the signed in only. */
@@ -50,32 +43,13 @@ final class Policies
     /** Refuses a read the caller holds no privilege for, before any policy. */
     public static function readGrant(Caller $caller, string $table): void
     {
-        if (Tables::isMap($table)) {
-            $allowed = $caller->isService() || ! (in_array($table, self::UNREADABLE, true)
-                || ($table === 'map_ownership_request' && $caller->role() !== 'authenticated'));
-        } elseif (Tables::isAccount($table)) {
-            $allowed = $caller->isService() ? in_array('select', self::SERVICE_GRANTS[$table], true) : $table === 'profile';
-        } else {
+        if (! Tables::isMap($table)) {
             return;
         }
+        $allowed = $caller->isService() || ! (in_array($table, self::UNREADABLE, true)
+            || ($table === 'map_ownership_request' && $caller->role() !== 'authenticated'));
         if (! $allowed) {
             throw new LocalException('permission denied for table '.$table, 403, '42501');
-        }
-    }
-
-    /**
-     * Refuses a read of a column the caller holds no privilege for. Of
-     * `profile`, anon and authenticated may read only the id and the name.
-     *
-     * @param  list<string>  $columns  every column the request names, `*` for all
-     */
-    public static function readColumns(Caller $caller, string $table, array $columns): void
-    {
-        if ($table !== 'profile' || $caller->isService()) {
-            return;
-        }
-        if (in_array('*', $columns, true) || array_diff($columns, self::PROFILE_READABLE) !== []) {
-            throw new LocalException('permission denied for table profile', 403, '42501');
         }
     }
 
@@ -132,7 +106,6 @@ final class Policies
         self::read($caller, $query, $table, $alias);
         match ($table) {
             'map_ownership_request' => $caller->isModerator() ? null : $query->whereRaw('1 = 0'),
-            'profile' => $query->where($alias.'.user_id', $caller->userId()),
             default => $query->whereRaw('1 = 0'),
         };
     }
@@ -142,15 +115,13 @@ final class Policies
      * statement fails.
      *
      * @param  array<string, mixed>  $row  the row as it will be stored
-     * @param  'insert'|'update'  $command
      */
-    public static function check(Caller $caller, string $table, array $row, string $command = 'insert'): void
+    public static function check(Caller $caller, string $table, array $row): void
     {
         if ($caller->isService()) {
             return;
         }
         $passes = match ($table) {
-            'profile' => $command === 'update' && $caller->userId() !== null && ($row['user_id'] ?? null) === $caller->userId(),
             'map_ownership_request' => array_key_exists('id', $row) && $row['id'] !== null
                 ? $caller->isModerator()
                 : ($row['requested_by'] ?? null) === $caller->userId() && ($row['state'] ?? null) === 'open',

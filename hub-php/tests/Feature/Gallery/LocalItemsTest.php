@@ -3,8 +3,6 @@
 namespace Tests\Feature\Gallery;
 
 use App\Data\Data;
-use App\Data\DataException;
-use App\Data\Profiles;
 use App\Domain\Account\AccountRows;
 use App\Domain\Account\Capabilities;
 use App\Domain\Account\NotAllowed;
@@ -15,6 +13,7 @@ use App\Domain\Gallery\ItemWrites;
 use App\Domain\Moderation\Accounts;
 use App\Domain\Moderation\Reports;
 use App\Domain\Profile\Author;
+use App\Domain\Profile\Profiles;
 use App\Support\TextOrder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -352,11 +351,10 @@ class LocalItemsTest extends ModerationTestCase
         $this->as(self::OWNER)->post('/account/rename', ['displayName' => 'Owner the Second'])->assertSessionHas('rename.saved', 'Owner the Second');
         $this->assertSame('Owner the Second', DB::table('profile')->where('user_id', self::OWNER)->value('display_name'));
 
-        // Nobody renames somebody else, and when an account was made is not public.
-        $this->assertSame([], Data::forUser(self::OWNER, 'aal1')->from('profile')->update(['display_name' => 'Taken'])->eq('user_id', self::STRANGER)->select('user_id')->get());
-        $this->assertSame([['display_name' => 'Stranger']], Data::anon()->from('profile')->select('display_name')->eq('user_id', self::STRANGER)->get());
-        $this->expectException(DataException::class);
-        Data::anon()->from('profile')->select('created_at')->get();
+        // Nobody renames somebody else, and anybody reads a name.
+        $this->assertSame('Stranger', Profiles::name(self::STRANGER));
+        $this->expectException(NotAllowed::class);
+        Profiles::rename(Data::forUser(self::OWNER, 'aal1'), self::STRANGER, 'Taken');
     }
 
     public function test_a_new_account_gets_a_profile_as_the_sign_up_trigger_gave_one(): void

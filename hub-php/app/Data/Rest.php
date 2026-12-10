@@ -67,10 +67,6 @@ final class Rest
     private function read(string $table, Request $request, bool $head): array
     {
         $select = Select::parse($request->select);
-        Policies::readColumns($this->caller, $table, [
-            ...array_map(fn (SelectItem $item) => $item->kind === 'star' ? '*' : $item->name, array_filter($select->items, fn (SelectItem $item) => $item->kind !== 'embed')),
-            ...array_map(fn (array $filter) => (string) ($filter['column'] ?? '*'), $request->filters([])),
-        ]);
         $alias = $this->alias();
         $query = DB::table($table.' as '.$alias);
         $this->narrow($query, $table, $alias, $select, $request, []);
