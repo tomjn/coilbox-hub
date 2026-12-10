@@ -1,12 +1,12 @@
 <?php
 
 use App\Auth\HubAccounts;
-use App\Data\Data;
-use App\Data\DataException;
+use App\Data\Values;
 use App\Domain\Mirrors\CatalogueStore;
 use App\Domain\Mirrors\HubKeys;
 use App\Domain\Promotion\JobToken;
 use App\Domain\Replays\RunnerLogins;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -25,15 +25,14 @@ Artisan::command('mirrors:catalogue', function () {
     }
 
     try {
-        $admin = Data::admin();
-        $store = new CatalogueStore($admin, $keys);
+        $store = new CatalogueStore($keys);
         if (! $store->rebuild()) {
             $this->error('The catalogue was not rebuilt. See the log for the database error.');
 
             return 1;
         }
-        $state = $admin->from('catalogue_state')->select('seq')->maybeSingle();
-    } catch (DataException $e) {
+        $state = (array) DB::table('catalogue_state')->where('id', true)->first(['seq']);
+    } catch (QueryException $e) {
         $this->error('The catalogue was not rebuilt: '.$e->getMessage());
 
         return 1;
@@ -48,14 +47,12 @@ Artisan::command('mirrors:status', function () {
     $yesNo = fn ($value) => $value ? 'yes' : 'no';
 
     try {
-        $admin = Data::admin();
-        $mirrors = $admin->from('mirror')
-            ->select('id,enabled,healthy,last_report_at,last_catalogue_seq,last_catalogue_generated_at')
-            ->order('id', true)
-            ->get();
-        $state = $admin->from('catalogue_state')->select('seq,next_key_public,next_key_since_seq')->maybeSingle();
-        $stale = (new CatalogueStore($admin, HubKeys::fromConfig()))->isStale();
-    } catch (DataException $e) {
+        $mirrors = DB::table('mirror')->orderBy('id')
+            ->get(['id', 'enabled', 'healthy', 'last_report_at', 'last_catalogue_seq', 'last_catalogue_generated_at'])
+            ->map(fn ($m) => ['last_report_at' => Values::read('ts', $m->last_report_at)] + (array) $m)->all();
+        $state = (array) DB::table('catalogue_state')->where('id', true)->first(['seq', 'next_key_public', 'next_key_since_seq']);
+        $stale = (new CatalogueStore(HubKeys::fromConfig()))->isStale();
+    } catch (QueryException $e) {
         $this->error('Could not read the mirror tables: '.$e->getMessage());
 
         return 1;

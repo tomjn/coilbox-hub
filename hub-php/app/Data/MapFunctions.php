@@ -6,6 +6,7 @@ use App\Domain\Firehose\Firehose;
 use App\Domain\Maps\AuthorNames;
 use App\Domain\Maps\Authors;
 use App\Domain\Maps\MapTags;
+use App\Domain\Mirrors\Sources;
 use App\Domain\Points\CommunityPoints;
 use App\Support\TextOrder;
 use Illuminate\Database\QueryException;
@@ -16,7 +17,7 @@ use Illuminate\Support\Facades\DB;
  * production's schema defines them on 19 November 2026. Each keeps its
  * grants and its answers.
  *
- * `map_facts` reads the mirror copies through {@see MapArchives}.
+ * `map_facts` reads the mirror copies through {@see Sources}.
  * `is_moderator` moved with the items (#601).
  */
 final class MapFunctions
@@ -145,7 +146,7 @@ final class MapFunctions
                 fn ($value) => $value !== null,
             );
         }
-        $mirrors = MapArchives::sources(array_column($maps, 'map_name'));
+        $mirrors = Sources::mapsWithCopies(array_column($maps, 'map_name'));
 
         $out = [];
         foreach ($maps as $map) {

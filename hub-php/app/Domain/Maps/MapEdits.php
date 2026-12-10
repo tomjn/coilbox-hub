@@ -5,7 +5,9 @@ namespace App\Domain\Maps;
 use App\Data\Client;
 use App\Data\DataException;
 use App\Domain\Games\Download;
+use App\Domain\Mirrors\ArchivePages;
 use App\Support\HubCache;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -97,12 +99,10 @@ final class MapEdits
     public static function mirrorStatus(Client $session, string $mapId): ?array
     {
         try {
-            $uploads = $session->rpc('map_mirror_status', ['p_map_id' => $mapId]);
-        } catch (DataException) {
+            return ArchivePages::forMap($session, $mapId);
+        } catch (QueryException) {
             return null;
         }
-
-        return is_array($uploads) && array_is_list($uploads) ? $uploads : null;
     }
 
     /**

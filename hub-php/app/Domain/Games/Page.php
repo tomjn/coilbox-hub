@@ -3,7 +3,7 @@
 namespace App\Domain\Games;
 
 use App\Data\DataException;
-use App\Data\MirrorSources;
+use App\Domain\Mirrors\Sources;
 use App\Support\TextOrder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -148,7 +148,7 @@ final class Page
             return [];
         }
         try {
-            $copies = MirrorSources::gameUploads($gameId);
+            $copies = Sources::gameUploads($gameId);
         } catch (DataException|QueryException) {
             return [];
         }

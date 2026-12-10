@@ -5,11 +5,11 @@ namespace App\Data;
 use Illuminate\Database\Query\Builder;
 
 /**
- * The grants and row level security policies Supabase had on the map tables,
- * the mirror tables and the item, report, profile and capability tables, as of
- * 19 November 2026, for anon and authenticated callers. The service role
- * bypasses row level security, as it does in Postgres, but holds only the
- * privileges granted on the map tables.
+ * The grants and row level security policies Supabase had on the map tables
+ * and the item, report, profile and capability tables, as of 19 November 2026,
+ * for anon and authenticated callers. The service role bypasses row level
+ * security, as it does in Postgres, but holds only the privileges granted on
+ * the map tables.
  */
 final class Policies
 {
@@ -62,13 +62,6 @@ final class Policies
         'map_mirror_host' => ['select', 'insert', 'update'],
         'map_ownership_request' => ['select', 'update'],
         'map_source_conflict' => ['select', 'insert'],
-        // The mirror tables are written only by their functions, and the
-        // service role reads two of them.
-        'mirror' => ['select'],
-        'catalogue_state' => ['select'],
-        'archive' => [],
-        'archive_mirror' => [],
-        'archive_mismatch' => [],
         // Read only, granted for the copy by 20261124120000_item_tables_service_read.sql.
         'item' => ['select'],
         'item_facet' => ['select'],
@@ -86,8 +79,6 @@ final class Policies
         if (Tables::isMap($table)) {
             $allowed = $caller->isService() || ! (in_array($table, self::UNREADABLE, true)
                 || ($table === 'map_ownership_request' && $caller->role() !== 'authenticated'));
-        } elseif (Tables::isMirror($table)) {
-            $allowed = $caller->isService() && in_array('select', self::SERVICE_GRANTS[$table], true);
         } elseif (Tables::isItem($table)) {
             $allowed = $caller->isService() ? in_array('select', self::SERVICE_GRANTS[$table], true)
                 : in_array($table, ['item', 'item_facet', 'profile'], true) || ($table === 'report' && $caller->role() === 'authenticated');
