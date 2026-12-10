@@ -139,7 +139,8 @@ class MapApiController extends Controller
 
     /**
      * What the hub knows about each map. No token: everything here is on the
-     * public map pages. The secret key is for calling `map_facts`.
+     * public map pages. It reads as the server because {@see Lookup::facts()}
+     * refuses any other caller.
      */
     public function lookup(Request $request): JsonResponse
     {

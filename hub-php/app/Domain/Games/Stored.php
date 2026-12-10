@@ -6,8 +6,8 @@ use App\Support\Values;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Game catalogue rows read with the query builder, in the shape pages had
- * from the old data layer: JSON columns decoded and times as
+ * Game catalogue rows read with the query builder, in the shape pages and
+ * the API use: JSON columns decoded and times as
  * `2026-11-19T10:00:00.123+00:00`.
  */
 final class Stored

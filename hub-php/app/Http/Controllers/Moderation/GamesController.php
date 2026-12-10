@@ -101,7 +101,7 @@ class GamesController extends ModerationController
 
     /**
      * The order of answers `setGameVisibility` gives: the form, then the
-     * session, then the secret key. The unhide buttons lose their row on
+     * session, then the write. The unhide buttons lose their row on
      * success, so they redirect with the confirmation's key instead.
      *
      * @param  callable(Caller, string): array{ok: bool, message: string, flash?: string}  $write

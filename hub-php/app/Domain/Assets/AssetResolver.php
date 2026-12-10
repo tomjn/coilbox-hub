@@ -50,12 +50,11 @@ use Illuminate\Support\Facades\DB;
  *
  * ## Approved rows only
  *
- * Row level security shows `anon` approved rows only, {@see fetchHeldAssets()}
- * filters on `moderation` anyway, and {@see resolveAsset()} drops anything not
- * approved before it looks at the tier.
+ * {@see fetchHeldAssets()} filters on `moderation`, and {@see resolveAsset()}
+ * drops anything not approved before it looks at the tier.
  *
  * A picture still in the queue is held as `['moderation' => 'pending']` and
- * nothing else, read with the secret key, so the placeholder can say it is
+ * nothing else, so the placeholder can say it is
  * awaiting approval without the page learning where the bytes are.
  */
 final class AssetResolver

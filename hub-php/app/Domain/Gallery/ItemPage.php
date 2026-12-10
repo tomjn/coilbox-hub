@@ -109,7 +109,7 @@ final class ItemPage
      * Every picture the page draws, in one lookup: the row's map, a setup
      * pack's maps, and a picture per unit in a blueprint, a pack's layouts or
      * a project's changelog. Map facts come through the licence gate, which
-     * only the admin client may read (#191).
+     * only the server caller may read (#191).
      *
      * @param  array<string, mixed>  $item
      * @return array{map: array<string, mixed>|null, units: array<string, array<string, mixed>>, packMaps: array<string, array<string, mixed>>, catalog: array<string, array<string, mixed>>}

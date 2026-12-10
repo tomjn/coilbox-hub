@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Gallery items read with the query builder (#991), in the shape pages and
- * `/api/v1/items` had from the old data layer: tags decoded, times as
+ * `/api/v1/items` send: tags decoded, times as
  * `2026-11-19T10:00:00.123+00:00` and the container as jsonb text.
  *
  * Who sees what:
@@ -50,7 +50,7 @@ final class Items
     }
 
     /**
-     * The rows of a query, each column in the shape the old data layer gave.
+     * The rows of a query, each column in the shape described above.
      * Select `container` with {@see containerText()} to get it as text.
      *
      * @return list<array<string, mixed>>

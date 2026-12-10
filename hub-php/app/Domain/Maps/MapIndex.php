@@ -191,7 +191,7 @@ final class MapIndex
      */
     private static function authorKeys(array $authors): array
     {
-        // A name that folds to nothing, such as a clan tag alone, filters nothing, as it did on the old view.
+        // A name that folds to nothing, such as a clan tag alone, filters nothing.
         $folded = array_values(array_filter(array_map(Authors::key(...), $authors), fn (string $key) => $key !== ''));
         $aliases = AuthorNames::aliases($folded);
 

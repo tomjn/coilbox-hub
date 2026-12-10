@@ -100,8 +100,8 @@ final class Sitemap
     }
 
     /**
-     * Items the public can see. The anonymous client means row level security
-     * leaves out a withdrawn item, the same as the gallery.
+     * Items the public can see. A withdrawn item is left out, the same as in
+     * the gallery.
      *
      * Every loader holds its read for weeks. Every write clears it by tag, so
      * this only bounds an edit made straight in the database, and a crawler

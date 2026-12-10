@@ -118,8 +118,7 @@ class AccountController
         RunnerLogins::forgetAccount($userId);
         RunnerWork::forgetAccount($userId);
         AccountRows::forget($userId);
-        // `asset.uploaded_by` was a foreign key to the account, on delete set
-        // null, and its update trigger moved `updated_at`.
+        // The account's pictures stay, with no uploader. Any change to an asset row moves `updated_at`.
         DB::table('asset')->where('uploaded_by', $userId)->update(['uploaded_by' => null, 'updated_at' => Values::now()]);
         HubCache::invalidate([HubCache::ITEMS]);
         HubSession::signOut();

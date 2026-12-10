@@ -70,8 +70,8 @@ class ReportsController extends ModerationController
      */
     public function act(Request $request): RedirectResponse
     {
-        // Row level security refuses a stranger too. This refuses them before
-        // any write is sent, as every other moderation action does.
+        // Refuses a stranger before any write is sent, as every other
+        // moderation action does.
         $client = Access::moderatorCaller();
         $userId = HubSession::userId();
         if ($client === null || $userId === null) {

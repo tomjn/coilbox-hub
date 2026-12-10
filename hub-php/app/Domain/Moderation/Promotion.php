@@ -78,7 +78,7 @@ final class Promotion
     }
 
     /**
-     * A stored time as the old data layer gave it, or null.
+     * A stored time in the API's form, or null.
      *
      * @param  \Closure(): mixed  $query
      */

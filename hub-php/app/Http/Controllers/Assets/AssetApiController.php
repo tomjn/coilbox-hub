@@ -37,7 +37,7 @@ class AssetApiController extends Controller
 
     /**
      * Which of these identities the hub has a picture of, and where. No token:
-     * it reads as `anon`, so only approved rows can answer. A failed lookup
+     * only approved rows can answer. A failed lookup
      * reads as "no picture" rather than a 503, which is only safe because
      * nothing may cache the answer.
      */
@@ -174,7 +174,7 @@ class AssetApiController extends Controller
             return Api::error('The asset was uploaded but its record could not be written.', 503);
         }
 
-        // Not on an upload that skipped the queue: the purge trigger only fires on the way into approved.
+        // Not on an upload that skipped the queue. Approval forgets the address, and that upload is approved already.
         if (! $skipQueue) {
             UploadIp::record($assetId, UploadIp::clientIp($request));
         }

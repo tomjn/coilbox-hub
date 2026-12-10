@@ -16,8 +16,8 @@ use Illuminate\Support\Facades\DB;
  * URL held in a cached page breaks when it expires. The path is a hash of the
  * bytes, so the response is cached as immutable.
  *
- * Only an approved row is served, read with the anonymous client so row level
- * security is a second layer. Pending, rejected and missing all look the same.
+ * Only an approved row is served. Pending, rejected and missing all look the
+ * same.
  * A row promoted since is answered with a redirect to the durable tier.
  */
 final class Bucket
