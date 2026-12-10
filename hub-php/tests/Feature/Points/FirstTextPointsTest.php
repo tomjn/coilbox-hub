@@ -144,7 +144,7 @@ class FirstTextPointsTest extends TestCase
         $intercepted = 0;
         $broken = true;
         DB::connection()->beforeExecuting(function (string $sql) use (&$intercepted, &$broken) {
-            if ($broken && preg_match('/^select "(tagline|description)"/', $sql) === 1) {
+            if ($broken && preg_match('/^select [`"](tagline|description)[`"]/', $sql) === 1) {
                 $intercepted++;
                 throw new QueryException(DB::getDefaultConnection(), $sql, [], new RuntimeException('read refused'));
             }
