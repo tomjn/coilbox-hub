@@ -2,11 +2,10 @@
 
 namespace App\Domain\Maps;
 
-use App\Data\MapArchives;
-use App\Data\MirrorSources;
 use App\Data\TextSearch;
 use App\Data\Values;
 use App\Domain\Downloads\Downloads;
+use App\Domain\Mirrors\Sources;
 use App\Domain\Replays\MapTotals;
 use App\Support\TextOrder;
 use Illuminate\Database\Query\Builder;
@@ -69,7 +68,7 @@ final class Browse
         if ($which === 'featured') {
             $query->whereNotNull('m.featured_at')->orderByDesc('m.featured_at');
         } else {
-            $query->joinSub(MirrorSources::mapUploads(), 'u', 'u.internal_name', '=', 'm.map_name')->orderByDesc('u.uploaded_at');
+            $query->joinSub(Sources::mapUploads(), 'u', 'u.internal_name', '=', 'm.map_name')->orderByDesc('u.uploaded_at');
         }
         $rows = self::byName($query)->select(array_map(fn (string $column) => 'm.'.$column, self::CARD_COLUMNS))->limit($limit)->get()->all();
 
@@ -113,7 +112,7 @@ final class Browse
         }
         // Newest upload first only makes sense for maps that have an upload date.
         if ($filters['sort'] === 'uploaded') {
-            $query->joinSub(MirrorSources::mapUploads(), 'u', 'u.internal_name', '=', 'm.map_name');
+            $query->joinSub(Sources::mapUploads(), 'u', 'u.internal_name', '=', 'm.map_name');
         }
         if (isset($windows['popular'])) {
             $query->leftJoinSub(Downloads::ranking('map', $windows['popular']), 'd', 'd.target_id', '=', 'm.id');
@@ -209,7 +208,7 @@ final class Browse
      */
     public static function cards(array $rows): array
     {
-        $archives = MapArchives::listed(array_map(fn (object $row) => (string) $row->map_name, $rows));
+        $archives = Sources::listedMaps(array_map(fn (object $row) => (string) $row->map_name, $rows));
 
         return array_map(fn (object $row) => [
             'id' => (string) $row->id,

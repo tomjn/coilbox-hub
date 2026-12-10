@@ -2,9 +2,9 @@
 
 namespace Tests\Feature\Replays;
 
-use App\Data\Data;
 use App\Domain\Mirrors\B64;
 use App\Domain\Mirrors\Signing;
+use App\Domain\Mirrors\Uploads;
 use App\Domain\Replays\ReplayListing;
 use App\Domain\Replays\ReplaySummary;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -209,13 +209,10 @@ class ReplayCatalogueTest extends ModerationTestCase
         ReplayListing::remove(self::GAME_ID, 'refused');
         $this->assertCount(1, $this->catalogue()['removed']);
 
-        $result = Data::admin()->rpc('begin_archive_upload', [
-            'p_user' => self::USER, 'p_is_moderator' => true, 'p_reservation_seconds' => 3600,
-            'p_facts' => [
-                'kind' => 'engine', 'sha256' => self::sha('a'), 'filename' => 'recoil_1_amd64-linux.7z', 'size' => 43,
-                'internal_name' => 'recoil', 'version' => '1', 'platform' => 'amd64-linux',
-            ],
-        ]);
+        $result = Uploads::begin(self::USER, true, [
+            'kind' => 'engine', 'sha256' => self::sha('a'), 'filename' => 'recoil_1_amd64-linux.7z', 'size' => 43,
+            'internal_name' => 'recoil', 'version' => '1', 'platform' => 'amd64-linux',
+        ], 3600);
 
         $this->assertSame('created', $result['outcome']);
         $this->assertSame([], $this->catalogue()['removed']);

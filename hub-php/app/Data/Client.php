@@ -55,7 +55,7 @@ class Client
      */
     public function rpc(string $function, array $args = []): mixed
     {
-        foreach ([PictureFunctions::class, MirrorFunctions::class, ItemFunctions::class] as $functions) {
+        foreach ([PictureFunctions::class, ItemFunctions::class] as $functions) {
             if ($functions::handles($function)) {
                 return $functions::call($this, $function, $args);
             }

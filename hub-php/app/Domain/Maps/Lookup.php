@@ -4,8 +4,8 @@ namespace App\Domain\Maps;
 
 use App\Data\Client;
 use App\Data\DataException;
-use App\Data\MapArchives;
 use App\Data\Values;
+use App\Domain\Mirrors\Sources;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
@@ -80,7 +80,7 @@ final class Lookup
                 fn ($value) => $value !== null,
             );
         }
-        $mirrors = MapArchives::sources(array_column($maps, 'map_name'));
+        $mirrors = Sources::mapsWithCopies(array_column($maps, 'map_name'));
 
         $out = [];
         foreach ($maps as $map) {

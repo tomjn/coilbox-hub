@@ -3,14 +3,19 @@
 namespace App\Domain\Mirrors;
 
 use App\Data\Client;
-use App\Data\DataException;
+use App\Data\Tables;
+use App\Data\Values;
+use App\Domain\Moderation\Access;
 use App\Support\HubCache;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 
 /**
- * Adding, removing and switching on the hub's mirrors from the moderation
- * page. The database decides who may, see 20261118120000_moderation_mirrors.sql.
- * Any change marks the catalogue stale, and the next catalogue request signs
- * a new one, so mirrors learn of it on their next sync.
+ * Listing, adding, removing and switching on the hub's mirrors from the
+ * moderation page. Only a signed in moderator may, and each method checks
+ * that itself (#993). Any change marks the catalogue stale, and the next
+ * catalogue request signs a new one, so mirrors learn of it on their next
+ * sync.
  */
 final class Registry
 {
@@ -28,40 +33,159 @@ final class Registry
         'id_taken' => 'Another mirror already has that ID.',
     ];
 
-    /** The page's data, or null when it could not be read. */
+    /** The page's data, or null when it could not be read or the visitor does not moderate. */
     public static function list(Client $client): ?array
     {
         try {
-            $data = $client->rpc('moderation_mirrors');
-        } catch (DataException) {
+            return self::mirrors($client);
+        } catch (QueryException) {
             return null;
         }
-
-        return is_array($data) && is_array($data['mirrors'] ?? null) ? $data : null;
     }
 
     /** @return array{ok: bool, message: string} */
     public static function add(Client $client, string $id, string $name, string $baseUrl, string $publicKey): array
     {
-        return self::answer($client, 'moderation_add_mirror', [
-            'p_id' => trim($id),
-            'p_name' => trim($name),
-            // The table wants no trailing slash. A pasted address often has one.
-            'p_base_url' => rtrim(trim($baseUrl), '/'),
-            'p_public_key' => trim($publicKey),
-        ], 'added', 'It could not be added just now. Try again.');
+        // The table wants no trailing slash. A pasted address often has one.
+        return self::answer(fn () => self::addMirror($client, trim($id), trim($name), rtrim(trim($baseUrl), '/'), trim($publicKey)),
+            'added', 'It could not be added just now. Try again.');
     }
 
     /** @return array{ok: bool, message: string} */
     public static function remove(Client $client, string $id): array
     {
-        return self::answer($client, 'moderation_remove_mirror', ['p_id' => $id], ['removed', 'switched_off'], 'It could not be removed just now. Try again.');
+        return self::answer(fn () => self::removeMirror($client, $id), ['removed', 'switched_off'], 'It could not be removed just now. Try again.');
     }
 
     /** @return array{ok: bool, message: string} */
     public static function enable(Client $client, string $id): array
     {
-        return self::answer($client, 'moderation_enable_mirror', ['p_id' => $id], 'switched_on', 'It could not be switched on just now. Try again.');
+        return self::answer(fn () => self::enableMirror($client, $id), 'switched_on', 'It could not be switched on just now. Try again.');
+    }
+
+    /**
+     * Every mirror with its health, for moderators only. Null for anybody
+     * else. Was `moderation_mirrors`.
+     *
+     * @return array{seq: int|null, mirrors: list<array<string, mixed>>}|null
+     */
+    public static function mirrors(?Client $client): ?array
+    {
+        if (! self::moderates($client)) {
+            return null;
+        }
+        $copies = DB::table('archive_mirror')->groupBy('mirror_id')->selectRaw('mirror_id, count(*) as n')->pluck('n', 'mirror_id')->all();
+        $uploads = DB::table('archive')->whereNotNull('upload_mirror_id')->groupBy('upload_mirror_id')
+            ->selectRaw('upload_mirror_id, count(*) as n')->pluck('n', 'upload_mirror_id')->all();
+        $ts = fn ($value) => Values::read('ts', $value);
+        $mirrors = DB::table('mirror')->orderBy('created_at')->orderBy('id')->get()->map(fn ($m) => Values::jsonbKeys([
+            'id' => $m->id,
+            'name' => $m->name,
+            'base_url' => $m->base_url,
+            'public_key' => $m->public_key,
+            'enabled' => (bool) $m->enabled,
+            'healthy' => (bool) $m->healthy,
+            'last_report_at' => $ts($m->last_report_at),
+            'last_check_at' => $ts($m->last_check_at),
+            'last_catalogue_seq' => Values::read('int', $m->last_catalogue_seq),
+            'created_at' => $ts($m->created_at),
+            'copies' => (int) ($copies[$m->id] ?? 0),
+            'uploads' => (int) ($uploads[$m->id] ?? 0),
+        ]))->all();
+
+        return ['seq' => Values::read('int', DB::table('catalogue_state')->where('id', true)->value('seq')), 'mirrors' => $mirrors];
+    }
+
+    /** Adds a mirror for a moderator. Answers `added` or why not. */
+    public static function addMirror(?Client $client, string $id, string $name, string $url, string $key): string
+    {
+        $id = Tables::btrim($id);
+        $name = Tables::btrim($name);
+        $url = Tables::btrim($url);
+        $key = Tables::btrim($key);
+        if (! self::moderates($client)) {
+            return 'not_allowed';
+        }
+        if (preg_match('/\A[a-z0-9][a-z0-9-]{0,63}\z/', $id) !== 1) {
+            return 'bad_id';
+        }
+        $length = mb_strlen($name);
+        if ($length < 1 || $length > 128) {
+            return 'bad_name';
+        }
+        if (preg_match('~\Ahttps?://[^/?#\s]+(/[^?#\s]*)?\z~u', $url) !== 1 || str_ends_with($url, '/')) {
+            return 'bad_url';
+        }
+        if (preg_match('/\A[A-Za-z0-9_-]{43}\z/', $key) !== 1) {
+            return 'bad_key';
+        }
+
+        return DB::transaction(function () use ($id, $name, $url, $key) {
+            if (DB::table('mirror')->where('id', $id)->lockForUpdate()->exists()) {
+                return 'id_taken';
+            }
+            DB::table('mirror')->insert([
+                'id' => $id, 'name' => $name, 'base_url' => $url, 'public_key' => $key,
+                'enabled' => true, 'healthy' => false, 'created_at' => Values::now(),
+            ]);
+            CatalogueChanges::bump();
+
+            return 'added';
+        });
+    }
+
+    /**
+     * Removes a mirror for a moderator. A mirror uploads went through stays
+     * as a row, switched off, because each of those archives names it.
+     */
+    public static function removeMirror(?Client $client, string $id): string
+    {
+        if (! self::moderates($client)) {
+            return 'not_allowed';
+        }
+
+        return DB::transaction(function () use ($id) {
+            $mirror = DB::table('mirror')->where('id', $id)->lockForUpdate()->first();
+            if ($mirror === null) {
+                return 'not_found';
+            }
+            if (DB::table('archive')->where('upload_mirror_id', $id)->exists()) {
+                DB::table('mirror')->where('id', $id)->update(['enabled' => false]);
+                CatalogueChanges::bump((bool) $mirror->enabled ? 1 : 0);
+
+                return 'switched_off';
+            }
+            DB::table('archive_mirror')->where('mirror_id', $id)->delete();
+            DB::table('mirror')->where('id', $id)->delete();
+            CatalogueChanges::bump();
+
+            return 'removed';
+        });
+    }
+
+    /** Switches a mirror on for a moderator. It stays unhealthy until its next report passes the hub's check. */
+    public static function enableMirror(?Client $client, string $id): string
+    {
+        if (! self::moderates($client)) {
+            return 'not_allowed';
+        }
+
+        return DB::transaction(function () use ($id) {
+            $mirror = DB::table('mirror')->where('id', $id)->lockForUpdate()->first();
+            if ($mirror === null) {
+                return 'not_found';
+            }
+            DB::table('mirror')->where('id', $id)->update(['enabled' => true, 'healthy' => false]);
+            CatalogueChanges::bump((bool) $mirror->enabled ? 0 : 1);
+
+            return 'switched_on';
+        });
+    }
+
+    /** A signed in visitor who moderates now, with their second factor if they have one. */
+    private static function moderates(?Client $client): bool
+    {
+        return $client?->knownUserId() !== null && Access::isModerator($client);
     }
 
     /**
@@ -87,11 +211,11 @@ final class Registry
      * @param  string|list<string>  $success  The outcomes that count as done.
      * @return array{ok: bool, message: string}
      */
-    private static function answer(Client $client, string $function, array $args, string|array $success, string $failed): array
+    private static function answer(\Closure $change, string|array $success, string $failed): array
     {
         try {
-            $outcome = $client->rpc($function, $args);
-        } catch (DataException) {
+            $outcome = $change();
+        } catch (QueryException) {
             $outcome = null;
         }
         $ok = in_array($outcome, (array) $success, true);

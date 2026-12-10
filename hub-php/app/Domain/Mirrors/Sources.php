@@ -1,20 +1,19 @@
 <?php
 
-namespace App\Data;
+namespace App\Domain\Mirrors;
 
+use App\Data\Values;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The mirror copies of maps and games, read from MariaDB once the mirrors
- * have moved (#600): `map_mirror_sources`, `game_mirror_sources` and the two
- * mirror columns of `map_browse`, from 20261117120300_hub_mirror_downloads.sql
- * and 20261117150000_map_browse_upload_and_play.sql.
+ * The mirror copies of maps and games that map and game pages, the maps
+ * listing and the API offer (#993). Anybody may read them.
  *
  * A copy counts when its mirror is enabled, healthy and reported holding the
  * newest listed archive. Copies are in mirror id order.
  */
-final class MirrorSources
+final class Sources
 {
     /**
      * Map name => its mirror copies, for every named map. A map with none
@@ -40,6 +39,17 @@ final class MirrorSources
         }
 
         return $out;
+    }
+
+    /**
+     * Map name => its mirror copies, for the named maps that have any.
+     *
+     * @param  list<string>  $names
+     * @return array<string, list<array<string, mixed>>>
+     */
+    public static function mapsWithCopies(array $names): array
+    {
+        return array_filter(self::maps(array_values(array_unique($names))), fn (array $copies) => $copies !== []);
     }
 
     /**
@@ -95,7 +105,7 @@ final class MirrorSources
     /**
      * Map name => when its newest listed archive was listed (stored form) and
      * the mirror URLs of that archive, for maps with a listed archive. Every
-     * such map when `$names` is null. {@see MapArchives::listed()} passes it on.
+     * such map when `$names` is null.
      *
      * @param  list<string>|null  $names
      * @return array<string, array{uploaded_at: string, urls: list<string>}>
@@ -105,10 +115,9 @@ final class MirrorSources
         if ($names === []) {
             return [];
         }
-        $query = DB::table('archive')->where('kind', 'map')->where('state', 'listed')
-            ->groupBy('internal_name')->selectRaw('internal_name, max(listed_at) as uploaded_at');
+        $query = self::mapUploads();
         if ($names !== null) {
-            $query->whereIn('internal_name', $names);
+            $query->whereIn('internal_name', array_values(array_unique($names)));
         }
         $uploaded = $query->pluck('uploaded_at', 'internal_name')->all();
         $out = [];
@@ -134,10 +143,7 @@ final class MirrorSources
             ->groupBy('internal_name')->selectRaw('internal_name, max(listed_at) as uploaded_at');
     }
 
-    /**
-     * `url_path_segment`: PHP's `rawurlencode`, which the Postgres function
-     * was written to match.
-     */
+    /** One URL path segment: PHP's `rawurlencode`, which the Postgres function was written to match. */
     public static function segment(string $value): string
     {
         return rawurlencode($value);
@@ -165,7 +171,7 @@ final class MirrorSources
         $out = [];
         foreach ($held as $copy) {
             $archive = $byId[(string) $copy->archive_id];
-            // jsonb_build_object's keys, in jsonb's order.
+            // The keys in the order Postgres's jsonb gave them.
             $out[(string) $archive->internal_name][] = [
                 'kind' => 'url',
                 'value' => $copy->base_url.'/'.$folder.'/'.self::segment((string) $archive->filename),

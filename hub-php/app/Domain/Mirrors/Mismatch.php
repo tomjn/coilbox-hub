@@ -2,8 +2,10 @@
 
 namespace App\Domain\Mirrors;
 
-use App\Data\Data;
-use App\Data\DataException;
+use App\Data\Values;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 
 /**
  * An anonymous report that a downloaded archive does not hold what the hub
@@ -15,6 +17,9 @@ final class Mismatch
     public const MAX_BODY_BYTES = 4096;
 
     private const FIELDS = ['kind', 'shortname', 'internal_name', 'version'];
+
+    /** Mismatch reports one address may send in an hour. */
+    private const REPORTS_PER_HOUR = 20;
 
     /**
      * The hash and the fields Coilbox found, or a message saying what is wrong.
@@ -76,16 +81,12 @@ final class Mismatch
         }
 
         try {
-            $result = Data::admin()->rpc('report_archive_mismatch', [
-                'p_sha256' => $report['sha256'],
-                'p_found' => (object) $report['found'],
-                'p_ip' => $ip,
-            ]);
-        } catch (DataException) {
-            $result = null;
+            $outcome = self::record($report['sha256'], $report['found'], $ip)['outcome'];
+        } catch (QueryException) {
+            $outcome = null;
         }
 
-        return match (is_array($result) ? ($result['outcome'] ?? null) : null) {
+        return match ($outcome) {
             'recorded' => ['status' => 202, 'body' => ['outcome' => 'recorded']],
             'already' => ['status' => 200, 'body' => ['outcome' => 'already']],
             'unknown_archive' => self::fail(404, 'The hub lists no archive with this hash.', 'unknown_archive'),
@@ -93,6 +94,54 @@ final class Mismatch
             'rate_limited' => self::fail(429, 'Too many reports from this address. Try again later.', 'rate_limited'),
             default => self::fail(503, 'Reports are unavailable just now.', 'unavailable'),
         };
+    }
+
+    /**
+     * Records the fields Coilbox found that disagree with a listed archive's
+     * facts. Anybody may send one, so an address may hold one open report
+     * per archive and send {@see REPORTS_PER_HOUR} an hour. Was
+     * `report_archive_mismatch`.
+     *
+     * @param  array<string, mixed>  $found
+     * @return array{outcome: string}
+     */
+    public static function record(string $sha256, array $found, ?string $ip): array
+    {
+        return DB::transaction(function () use ($sha256, $found, $ip) {
+            $archive = DB::table('archive')->where('sha256', $sha256)->where('state', 'listed')->lockForUpdate()->first();
+            if ($archive === null) {
+                return ['outcome' => 'unknown_archive'];
+            }
+            $diff = [];
+            foreach (self::FIELDS as $key) {
+                if (! array_key_exists($key, $found)) {
+                    continue;
+                }
+                $value = $found[$key];
+                $text = $value === null ? null : (is_string($value) ? $value : json_encode($value));
+                if ($text !== $archive->{$key}) {
+                    $diff[$key] = $value;
+                }
+            }
+            if ($diff === []) {
+                return ['outcome' => 'agrees'];
+            }
+            if ($ip !== null) {
+                $open = DB::table('archive_mismatch')->where('archive_id', $archive->id)->where('ip', $ip)->whereNull('handled_at')->exists();
+                if ($open) {
+                    return ['outcome' => 'already'];
+                }
+                $hourAgo = CarbonImmutable::now('UTC')->subHour()->format('Y-m-d H:i:s.u');
+                if (DB::table('archive_mismatch')->where('ip', $ip)->where('created_at', '>', $hourAgo)->count() >= self::REPORTS_PER_HOUR) {
+                    return ['outcome' => 'rate_limited'];
+                }
+            }
+            DB::table('archive_mismatch')->insert([
+                'archive_id' => $archive->id, 'found' => Values::json((object) $diff), 'ip' => $ip, 'created_at' => Values::now(),
+            ]);
+
+            return ['outcome' => 'recorded'];
+        });
     }
 
     /** @return array{status: int, body: array<string, mixed>} */

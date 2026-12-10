@@ -3,7 +3,7 @@
 namespace App\Data;
 
 /**
- * The picture, map, mirror and item tables as Postgres declares them: columns in table order
+ * The picture, map and item tables as Postgres declares them: columns in table order
  * with their types, defaults, foreign keys and check constraints. The local
  * store reads this to answer in PostgREST's shapes and to refuse what Postgres
  * would refuse.
@@ -25,15 +25,11 @@ final class Tables
         'map_download_source', 'map_mirror_host', 'map_ownership_request', 'map_source_conflict',
     ];
 
-    /** The hub mirror tables (#600). */
-    public const MIRRORS = ['mirror', 'archive', 'archive_mirror', 'archive_mismatch', 'catalogue_state'];
-
     /** Published items, reports, profiles and capabilities (#601), with the `item_facet` view. */
     public const ITEMS = ['item', 'report', 'profile', 'user_capability', 'item_facet'];
 
     /** Primary keys that are not `id`. @var array<string, list<string>> */
     public const PRIMARY_KEYS = [
-        'archive_mirror' => ['archive_id', 'mirror_id'],
         'author_name' => ['key'], 'author_alias' => ['from_key'], 'author_owner' => ['key'], 'map_pack_map' => ['pack_id', 'map_name'],
         'profile' => ['user_id'], 'user_capability' => ['user_id', 'capability'],
     ];
@@ -103,28 +99,6 @@ final class Tables
         'map_source_conflict' => [
             'id' => 'int', 'map_id' => 'uuid', 'source_archive' => 'text', 'held_source_hash' => 'text',
             'reported_source_hash' => 'text', 'reported_by' => 'uuid', 'at' => 'ts',
-        ],
-        // Written only by MirrorFunctions, never through Rest.
-        'mirror' => [
-            'id' => 'text', 'name' => 'text', 'base_url' => 'text', 'public_key' => 'text', 'enabled' => 'bool', 'healthy' => 'bool',
-            'last_report_at' => 'ts', 'last_report_sent_at' => 'int', 'last_catalogue_seq' => 'int',
-            'last_catalogue_generated_at' => 'int', 'last_check_at' => 'ts', 'created_at' => 'ts',
-        ],
-        'archive' => [
-            'id' => 'uuid', 'sha256' => 'text', 'filename' => 'text', 'filename_lower' => 'text', 'kind' => 'text',
-            'internal_name' => 'text', 'version' => 'text', 'shortname' => 'text', 'author' => 'text', 'description' => 'text',
-            'size' => 'int', 'uploader' => 'uuid', 'state' => 'text', 'game_id' => 'uuid', 'upload_mirror_id' => 'text',
-            'reserved_until' => 'ts', 'listed_at' => 'ts', 'removed_at' => 'ts', 'removal_reason' => 'text', 'removed_by' => 'uuid',
-            'created_at' => 'ts', 'updated_at' => 'ts', 'removal_note' => 'text',
-        ],
-        'archive_mirror' => ['archive_id' => 'uuid', 'mirror_id' => 'text', 'first_seen_at' => 'ts', 'last_seen_at' => 'ts'],
-        'archive_mismatch' => [
-            'id' => 'int', 'archive_id' => 'uuid', 'found' => 'json', 'ip' => 'text', 'created_at' => 'ts', 'handled_at' => 'ts',
-            'handled_by' => 'uuid', 'handled_how' => 'text',
-        ],
-        'catalogue_state' => [
-            'id' => 'bool', 'next_seq' => 'int', 'changes' => 'int', 'built_changes' => 'int', 'seq' => 'int', 'generated_at' => 'int',
-            'body' => 'text', 'sig' => 'text', 'next_key_public' => 'text', 'next_key_since_seq' => 'int',
         ],
         // `search`, the tsvector, is not a column here. Filters on it are
         // answered by ItemRules.
@@ -363,12 +337,6 @@ final class Tables
     public static function isMap(string $table): bool
     {
         return in_array($table, self::MAPS, true);
-    }
-
-    /** Whether a table belongs to the hub mirrors. */
-    public static function isMirror(string $table): bool
-    {
-        return in_array($table, self::MIRRORS, true);
     }
 
     /** Whether a table belongs to the published items and accounts. */

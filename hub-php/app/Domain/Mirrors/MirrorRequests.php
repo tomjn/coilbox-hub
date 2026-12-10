@@ -3,9 +3,8 @@
 namespace App\Domain\Mirrors;
 
 use App\Data\Client;
-use App\Data\Data;
-use App\Data\DataException;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -104,15 +103,15 @@ final class MirrorRequests
     private static function taken(string $id, string $key): ?array
     {
         try {
-            $mirrors = Data::admin()->from('mirror')->select('id,public_key')->get();
-        } catch (DataException) {
+            $mirrors = DB::table('mirror')->get(['id', 'public_key']);
+        } catch (QueryException) {
             return self::answer(false, 'unavailable');
         }
-        foreach (is_array($mirrors) ? $mirrors : [] as $mirror) {
-            if (($mirror['id'] ?? null) === $id) {
+        foreach ($mirrors as $mirror) {
+            if ($mirror->id === $id) {
                 return self::refuse('id_taken');
             }
-            if (($mirror['public_key'] ?? null) === $key) {
+            if ($mirror->public_key === $key) {
                 return self::refuse('key_taken');
             }
         }

@@ -7,7 +7,7 @@ use Illuminate\Database\Query\Builder;
 
 /**
  * The grants and row level security policies Supabase had on the picture tables (`asset_read_approved` and the grants), the
- * map tables, the mirror tables and the item, report, profile and capability
+ * map tables and the item, report, profile and capability
  * tables, as of 19 November 2026, for anon and authenticated callers. The
  * service role bypasses row level
  * security, as it does in Postgres, but holds only the privileges granted on
@@ -73,13 +73,6 @@ final class Policies
         'map_mirror_host' => ['select', 'insert', 'update'],
         'map_ownership_request' => ['select', 'update'],
         'map_source_conflict' => ['select', 'insert'],
-        // The mirror tables are written only by their functions, and the
-        // service role reads two of them.
-        'mirror' => ['select'],
-        'catalogue_state' => ['select'],
-        'archive' => [],
-        'archive_mirror' => [],
-        'archive_mismatch' => [],
         // Read only, granted for the copy by 20261124120000_item_tables_service_read.sql.
         'item' => ['select'],
         'item_facet' => ['select'],
@@ -97,8 +90,6 @@ final class Policies
         if (Tables::isMap($table)) {
             $allowed = $caller->isService() || ! (in_array($table, self::UNREADABLE, true)
                 || ($table === 'map_ownership_request' && $caller->role() !== 'authenticated'));
-        } elseif (Tables::isMirror($table)) {
-            $allowed = $caller->isService() && in_array('select', self::SERVICE_GRANTS[$table], true);
         } elseif (Tables::isPicture($table)) {
             $allowed = $caller->isService() ? in_array('select', self::SERVICE_GRANTS[$table], true) : $table === 'asset';
         } elseif (Tables::isItem($table)) {
