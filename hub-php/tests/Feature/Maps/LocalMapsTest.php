@@ -5,8 +5,16 @@ namespace Tests\Feature\Maps;
 use App\Data\Data;
 use App\Data\DataException;
 use App\Domain\Maps\AuthorNames;
+use App\Domain\Maps\Authors;
+use App\Domain\Maps\Lookup;
+use App\Domain\Maps\MapEditors;
+use App\Domain\Maps\MapEdits;
 use App\Domain\Maps\Packs;
+use App\Domain\Maps\Submit;
+use App\Domain\Moderation\AuthorMerge;
+use App\Domain\Moderation\MapModeration;
 use App\Domain\Moderation\MapOwnership;
+use App\Domain\Moderation\MapPacks;
 use App\Domain\Profile\Contributions;
 use App\Support\TextOrder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -181,11 +189,11 @@ class LocalMapsTest extends ModerationTestCase
         $this->seedCredits(self::DUNE, [['[teh]Beherith', 'teh beherith'], ['Beherith', 'beherith']]);
         $admin = Data::admin();
 
-        $this->assertSame('refused', $admin->rpc('merge_author_keys', ['p_into' => ' ', 'p_keys' => ['x'], 'p_name' => null, 'p_note' => null]));
-        $this->assertSame('merged', $admin->rpc('merge_author_keys', ['p_into' => 'beherith', 'p_keys' => ['teh beherith', 'beherith', ''], 'p_name' => null, 'p_note' => 'same person']));
-        $this->assertSame('chained', $admin->rpc('merge_author_keys', ['p_into' => 'teh beherith', 'p_keys' => ['icexuick'], 'p_name' => null, 'p_note' => null]));
-        $this->assertSame('beherith', $admin->rpc('resolved_author_key', ['credit_key' => 'teh beherith']));
-        $this->assertSame('teh beherith', $admin->rpc('author_key', ['credit' => '  {X} Teh   Beherith.']));
+        $this->assertSame('refused', AuthorMerge::merge($admin, ' ', ['x'], '', ''));
+        $this->assertSame('merged', AuthorMerge::merge($admin, 'beherith', ['teh beherith', 'beherith', ''], '', 'same person'));
+        $this->assertSame('chained', AuthorMerge::merge($admin, 'teh beherith', ['icexuick'], '', ''));
+        $this->assertSame('beherith', Authors::resolve('teh beherith', AuthorNames::aliases(['teh beherith'])));
+        $this->assertSame('teh beherith', Authors::key('  {X} Teh   Beherith.'));
 
         $counts = AuthorNames::mapCounts(null, null, 10);
         $this->assertSame([['key' => 'beherith', 'name' => 'Beherith', 'maps' => 2], ['key' => 'icexuick', 'name' => 'IceXuick', 'maps' => 1]], $counts);
@@ -193,7 +201,7 @@ class LocalMapsTest extends ModerationTestCase
         usort($spellings, fn (array $a, array $b) => TextOrder::compare($a['raw'], $b['raw']));
         $this->assertSame([['raw' => '[teh]Beherith', 'credits' => 1], ['raw' => 'Beherith', 'credits' => 2]], array_map(fn (array $row) => ['raw' => $row['raw'], 'credits' => $row['credits']], $spellings));
 
-        $this->assertSame('merged', $admin->rpc('merge_author_keys', ['p_into' => 'beherith', 'p_keys' => [], 'p_name' => 'The Beherith', 'p_note' => null]));
+        $this->assertSame('merged', AuthorMerge::merge($admin, 'beherith', [], 'The Beherith', ''));
         $this->assertSame('The Beherith', AuthorNames::mapCounts(null, ['beherith'], 1)[0]['name']);
         $this->assertSame(['beherith'], array_column(AuthorNames::mapCounts('%BEH%', null, 10), 'key'));
     }
@@ -239,8 +247,8 @@ class LocalMapsTest extends ModerationTestCase
         $owner = Data::forUser(self::USER, 'aal1');
         $stranger = Data::forUser(self::STRANGER, 'aal1');
 
-        $this->assertTrue($owner->rpc('can_edit_map', ['p_map_id' => self::COMET]));
-        $this->assertFalse($stranger->rpc('can_edit_map', ['p_map_id' => self::COMET]));
+        $this->assertTrue(MapEdits::canEdit($owner, self::COMET));
+        $this->assertFalse(MapEdits::canEdit($stranger, self::COMET));
         $owner->from('map_download_source')->insert([['map_id' => self::COMET, 'kind' => 'url', 'value' => 'https://owner.test/c.sd7', 'filename' => 'c.sd7', 'sort_order' => 0]])->execute();
         try {
             $stranger->from('map_download_source')->insert([['map_id' => self::COMET, 'kind' => 'url', 'value' => 'https://x.test/c.sd7']])->execute();
@@ -312,7 +320,7 @@ class LocalMapsTest extends ModerationTestCase
         $this->seedMap(self::COMET, 'Comet 1.0', 'comet');
         $this->seedCredits(self::COMET, [['Beh', 'beherith']]);
         $mapper = Data::forUser(self::USER, 'aal1');
-        $this->assertFalse($mapper->rpc('can_edit_map', ['p_map_id' => self::COMET]));
+        $this->assertFalse(MapEdits::canEdit($mapper, self::COMET));
         DB::table('map_ownership_request')->insert(['requested_by' => self::USER, 'requested_by_name' => 'Mapper', 'author_key' => 'beherith', 'state' => 'open', 'created_at' => '2026-10-01 10:00:00.000000']);
         $id = (string) DB::table('map_ownership_request')->value('id');
 
@@ -320,7 +328,7 @@ class LocalMapsTest extends ModerationTestCase
 
         $this->assertSame([self::USER], DB::table('author_owner')->where('key', 'beherith')->pluck('user_id')->all());
         $this->assertSame('approved', DB::table('map_ownership_request')->value('state'));
-        $this->assertTrue($mapper->rpc('can_edit_map', ['p_map_id' => self::COMET]));
+        $this->assertTrue(MapEdits::canEdit($mapper, self::COMET));
     }
 
     public function test_approving_a_second_author_request_replaces_the_owner(): void
@@ -344,7 +352,7 @@ class LocalMapsTest extends ModerationTestCase
         DB::table('map_pack_map')->insert(['pack_id' => $pack, 'map_name' => 'Dune 1.0', 'position' => 0]);
         $admin = Data::admin();
 
-        $added = $admin->rpc('add_maps_to_pack', ['p_pack_id' => $pack, 'p_names' => ['COMET_V1.SD7', ' ', 'dune 1.0', 'nothing']]);
+        $added = MapPacks::addToPack($pack, ['COMET_V1.SD7', ' ', 'dune 1.0', 'nothing']);
         $this->assertSame([
             ['wanted' => 'COMET_V1.SD7', 'map_name' => 'Comet 1.0'], ['wanted' => 'dune 1.0', 'map_name' => 'Dune 1.0'], ['wanted' => 'nothing', 'map_name' => null],
         ], $added);
@@ -354,10 +362,58 @@ class LocalMapsTest extends ModerationTestCase
         $admin->from('map_pack_map')->delete()->eq('pack_id', $pack)->eq('map_name', 'Dune 1.0')->execute();
         $this->assertSame(['Comet 1.0'], DB::table('map_pack_map')->pluck('map_name')->all());
 
-        $this->assertFalse($admin->rpc('clear_map_facts', ['p_map_id' => self::COMET]));
+        $this->assertFalse(MapModeration::clearFacts($admin, self::COMET));
         DB::table('map_source_conflict')->insert(['map_id' => self::COMET, 'source_archive' => 'a', 'held_source_hash' => 'h', 'reported_source_hash' => 'x', 'at' => '2026-10-01 10:00:00.000000']);
-        $this->assertTrue($admin->rpc('clear_map_facts', ['p_map_id' => self::COMET]));
+        $this->assertTrue(MapModeration::clearFacts($admin, self::COMET));
         $this->assertFalse(DB::table('map')->where('id', self::COMET)->exists());
+    }
+
+    public function test_the_map_functions_refuse_callers_who_may_not_call_them(): void
+    {
+        $this->seedMap(self::COMET, 'Comet 1.0', 'comet');
+        $this->seedCredits(self::COMET, [['Beherith', 'beherith']]);
+        DB::table('map_source_conflict')->insert(['map_id' => self::COMET, 'source_archive' => 'a', 'held_source_hash' => 'h', 'reported_source_hash' => 'x', 'at' => '2026-10-01 10:00:00.000000']);
+        $pack = '00000000-0000-4000-8000-0000000000bb';
+        DB::table('map_pack')->insert(['id' => $pack, 'title' => 'Classics', 'created_at' => '2026-10-01 10:00:00.000000']);
+        $counts = fn () => array_map(fn (string $table) => DB::table($table)->count(), ['map', 'map_source_conflict', 'author_alias', 'author_name', 'map_pack_map']);
+        $before = $counts();
+
+        // Only the hub's own server code, with the admin client, may call these.
+        foreach ([Data::anon(), Data::forUser(self::USER, 'aal1')] as $client) {
+            $this->assertNull(Lookup::facts($client, ['Comet 1.0']));
+            $this->assertSame(['ok' => false, 'rateLimited' => false], Submit::write($client, [['entry' => ['map_name' => 'New 1.0'], 'slug' => 'new', 'slug_alternative' => 'new-1', 'facts_digest' => 'd']], self::USER));
+            $this->assertFalse(MapModeration::clearFacts($client, self::COMET));
+            $this->assertSame('refused', AuthorMerge::merge($client, 'beherith', ['other'], 'Name', ''));
+            $this->assertFalse(MapPacks::addMaps($client, $pack, ['Comet 1.0'])['ok']);
+        }
+        $this->assertArrayHasKey('Comet 1.0', Lookup::facts(Data::admin(), ['Comet 1.0']));
+
+        // Nobody signed in, and the admin client, may edit no map.
+        $this->assertFalse(MapEdits::canEdit(Data::anon(), self::COMET));
+        $this->assertFalse(MapEdits::canEdit(Data::admin(), self::COMET));
+        $this->assertFalse(MapEdits::canEdit(null, self::COMET));
+        $this->assertSame([], MapEditors::editableMapIds(null, true));
+
+        // The moderation forms that call them refuse an account that does not moderate.
+        $this->signedIn()->post('/moderation/maps/clear', ['map' => self::COMET])->assertRedirect();
+        $this->signedIn()->post('/moderation/authors/merge', ['into' => 'beherith', 'key' => ['other'], 'name' => 'Name'])->assertRedirect();
+        $this->signedIn()->post('/moderation/map-packs/add', ['id' => $pack, 'names' => 'Comet 1.0']);
+        $this->assertSame($before, $counts());
+    }
+
+    public function test_an_author_owner_edits_maps_credited_under_an_alias(): void
+    {
+        $this->seedMap(self::COMET, 'Comet 1.0', 'comet');
+        $this->seedMap(self::DUNE, 'Dune 1.0', 'dune');
+        $this->seedCredits(self::COMET, [['[teh]Beherith', 'teh beherith']]);
+        $this->seedCredits(self::DUNE, [['IceXuick', 'icexuick']]);
+        DB::table('author_alias')->insert(['from_key' => 'teh beherith', 'to_key' => 'beherith', 'set_at' => '2026-10-01 10:00:00.000000']);
+        DB::table('author_owner')->insert(['key' => 'beherith', 'user_id' => self::USER, 'created_at' => '2026-10-01 10:00:00.000000']);
+
+        $this->assertSame([self::COMET], MapEditors::editableMapIds(self::USER, false));
+        $this->assertTrue(MapEdits::canEdit(Data::forUser(self::USER, 'aal1'), self::COMET));
+        $this->assertFalse(MapEdits::canEdit(Data::forUser(self::USER, 'aal1'), self::DUNE));
+        $this->assertNull(MapEditors::editableMapIds(self::STRANGER, true));
     }
 
     public function test_the_moderation_pages_read_and_write_maps(): void

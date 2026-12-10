@@ -2,6 +2,8 @@
 
 namespace App\Data;
 
+use App\Domain\Account\Capabilities;
+
 /**
  * Who is asking, as row level security would see them: the role, the user id
  * behind a token and whether they moderate. The last two are worked out only
@@ -55,7 +57,7 @@ final class Caller
     {
         if ($this->moderator === null) {
             $this->moderator = $this->role() === 'authenticated'
-                && ItemFunctions::capabilityAccess($this, 'can_moderate') === 'granted';
+                && Capabilities::isModerator($this->client);
         }
 
         return $this->moderator;

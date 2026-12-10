@@ -4,14 +4,19 @@ namespace App\Domain\Maps;
 
 use App\Data\Client;
 use App\Data\DataException;
+use App\Data\MapArchives;
+use App\Data\Values;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The facts the hub holds and may publish for each map, `lib/maps/lookup.ts`.
  *
- * `map_facts` answers what the hub holds, and says whether each map is
+ * {@see held()} answers what the hub holds, and says whether each map is
  * `listed` (#986). A map that is not listed is taken down whole, pictures and
- * facts together, and answers as a map the hub never heard of. Only the secret
- * key may call `map_facts`, so these take the admin client.
+ * facts together, and answers as a map the hub never heard of. It was the
+ * Postgres function `map_facts` until #994, which only the secret key could
+ * call, so these still take the admin client and refuse any other.
  */
 final class Lookup
 {
@@ -24,12 +29,12 @@ final class Lookup
      */
     public static function facts(Client $client, array $mapNames): ?array
     {
-        try {
-            $held = $client->rpc('map_facts', ['p_names' => $mapNames]);
-        } catch (DataException) {
+        if ($client->role() !== 'service_role') {
             return null;
         }
-        if (! is_array($held)) {
+        try {
+            $held = self::held($mapNames);
+        } catch (QueryException) {
             return null;
         }
 
@@ -41,6 +46,76 @@ final class Lookup
         }
 
         return $facts;
+    }
+
+    /**
+     * What the hub holds about each named map, listed or not. A name the hub
+     * does not hold is left out.
+     *
+     * @param  list<string>  $names
+     * @return list<array{map_name: string, listed: bool, facts: array<string, mixed>}>
+     */
+    public static function held(array $names): array
+    {
+        $names = array_values(array_map('strval', array_filter($names, fn ($name) => $name !== null)));
+        $maps = $names === [] ? [] : array_map(fn ($row) => (array) $row, DB::table('map')->whereIn('map_name', $names)->get()->all());
+        if ($maps === []) {
+            return [];
+        }
+        $ids = array_column($maps, 'id');
+        $people = AuthorNames::ofMaps(array_map('strval', $ids));
+        $shown = AuthorNames::displayNames(array_merge([], ...array_values($people)));
+
+        $points = [];
+        foreach (DB::table('map_point')->whereIn('map_id', $ids)->orderBy('ordinal')->get() as $point) {
+            $points[$point->map_id][$point->kind][] = [
+                'x' => Values::read('float', $point->x), 'z' => Values::read('float', $point->z),
+                'y' => Values::read('float', $point->y), 'meta' => Values::read('json', $point->meta),
+            ];
+        }
+        $sources = [];
+        foreach (DB::table('map_download_source')->whereIn('map_id', $ids)->orderBy('sort_order')->orderBy('id')->get() as $source) {
+            $sources[$source->map_id][] = array_filter(
+                ['kind' => $source->kind, 'value' => $source->value, 'asset' => $source->asset, 'filename' => $source->filename],
+                fn ($value) => $value !== null,
+            );
+        }
+        $mirrors = MapArchives::sources(array_column($maps, 'map_name'));
+
+        $out = [];
+        foreach ($maps as $map) {
+            $real = fn (string $column) => Values::read('float', $map[$column]);
+            $out[] = [
+                'map_name' => $map['map_name'],
+                'listed' => (bool) $map['listed'],
+                'facts' => [
+                    'slug' => $map['slug'],
+                    'display_name' => $map['display_name'],
+                    'description' => $map['description'],
+                    'map_version' => $map['map_version'],
+                    'archive_filename' => $map['archive_filename'],
+                    'authors' => array_map(fn ($key) => ['key' => $key, 'name' => $shown[$key] ?? null], $people[(string) $map['id']] ?? []),
+                    'width_elmos' => (int) $map['width_elmos'],
+                    'height_elmos' => (int) $map['height_elmos'],
+                    'world_height_min' => $real('world_height_min'),
+                    'world_height_max' => $real('world_height_max'),
+                    'min_wind' => $real('min_wind'),
+                    'max_wind' => $real('max_wind'),
+                    'tidal_strength' => $real('tidal_strength'),
+                    'void_water' => Values::read('bool', $map['void_water']),
+                    'water_coverage' => $real('water_coverage'),
+                    'tags' => MapTags::of($map),
+                    'points' => array_merge(['start' => [], 'metal' => [], 'geo' => []], $points[$map['id']] ?? []),
+                    'appearance' => json_decode((string) $map['appearance'], false),
+                    // The hub's own mirror copies first, since the hub checked their hashes. Sources
+                    // added by hand, such as the Zero-K CDN and zero-k.info, are fallbacks in their own order.
+                    'downloads' => [...($mirrors[$map['map_name']] ?? []), ...($sources[$map['id']] ?? [])],
+                ],
+            ];
+        }
+
+        // In jsonb's key order, which the facts were always answered in.
+        return json_decode(Values::json($out), true);
     }
 
     /**
@@ -72,7 +147,7 @@ final class Lookup
     }
 
     /**
-     * The data client decodes JSON objects as PHP arrays, so an empty
+     * The facts are decoded as PHP arrays, so an empty
      * `appearance` or `meta` object would go back out as `[]`. Those two are
      * always objects, so an empty one is put back.
      *

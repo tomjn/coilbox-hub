@@ -7,6 +7,7 @@ use App\Data\DataException;
 use App\Data\MapArchives;
 use App\Data\Values;
 use App\Domain\Games\Query;
+use App\Domain\Maps\Lookup;
 use App\Domain\Mirrors\Catalogue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -316,7 +317,7 @@ class LocalMirrorsTest extends ModerationTestCase
         $copy = ['kind' => 'url', 'value' => 'https://mirror.test/maps/Comet%20Catcher%201.8.sd7', 'sha256' => self::HELD, 'filename' => 'Comet Catcher 1.8.sd7'];
 
         $this->assertSame([$copy], Data::anon()->rpc('map_mirror_sources', ['p_map_name' => 'Comet Catcher 1.8']));
-        $this->assertSame($copy, Data::admin()->rpc('map_facts', ['p_names' => ['Comet Catcher 1.8']])[0]['facts']['downloads'][0]);
+        $this->assertSame($copy, Lookup::held(['Comet Catcher 1.8'])[0]['facts']['downloads'][0]);
         $listed = MapArchives::listed(null);
         $this->assertSame(['Comet Catcher 1.8'], array_keys($listed));
         $this->assertSame(['2026-11-18T10:00:00+00:00', [$copy['value']]], [Values::read('ts', $listed['Comet Catcher 1.8']['uploaded_at']), $listed['Comet Catcher 1.8']['urls']]);

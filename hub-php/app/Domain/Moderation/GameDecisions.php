@@ -3,8 +3,10 @@
 namespace App\Domain\Moderation;
 
 use App\Data\Client;
-use App\Data\DataException;
 use App\Data\Values;
+use App\Domain\Account\Capabilities;
+use App\Domain\Account\NotAllowed;
+use App\Domain\Games\DownloadOffers;
 use App\Domain\Games\Editor;
 use App\Domain\Points\CommunityPoints;
 use App\Support\HubCache;
@@ -195,19 +197,19 @@ final class GameDecisions
     }
 
     /**
-     * Accept or turn down an offered download. The database decides whether
-     * this caller may.
+     * Accept or turn down an offered download. {@see DownloadOffers::decide()}
+     * decides whether this caller may.
      *
      * @return array{ok: bool, message: string}
      */
     public static function decideOffer(Client $session, int $offerId, bool $accept): array
     {
+        $userId = $session->role() === 'authenticated' ? $session->knownUserId() : null;
         try {
-            $decided = $session->rpc('decide_game_download_offer', ['p_offer_id' => $offerId, 'p_accept' => $accept]);
-        } catch (DataException $e) {
-            if ($e->errorCode === '42501') {
-                return ['ok' => false, 'message' => self::OFFER_MESSAGES['notAllowed']];
-            }
+            $decided = DownloadOffers::decide($userId, Capabilities::isModerator($session), $offerId, $accept);
+        } catch (NotAllowed) {
+            return ['ok' => false, 'message' => self::OFFER_MESSAGES['notAllowed']];
+        } catch (QueryException $e) {
             Log::error("decideDownloadOffer: offer {$offerId} was not decided", ['error' => $e->getMessage()]);
 
             return ['ok' => false, 'message' => self::OFFER_MESSAGES['notSaved']];

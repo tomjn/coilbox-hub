@@ -4,17 +4,19 @@ namespace App\Domain\Maps;
 
 use App\Data\Client;
 use App\Data\DataException;
+use App\Domain\Account\Capabilities;
 use App\Domain\Games\Download;
 use App\Support\HubCache;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Log;
 
 /**
  * The writes a map's owner, an owner of one of its authors, or a moderator
  * makes from the map's edit page, plus asking to own a map or an author.
  *
- * The rule lives in the database, in `public.can_edit_map`, which the
- * download source policies call. Each write asks it first with the visitor's
- * own client, so a refusal says so before anything is tried.
+ * The rule is {@see MapEditors}, which the download source policies call
+ * too. Each write asks it first for the visitor, so a refusal says so before
+ * anything is tried.
  */
 final class MapEdits
 {
@@ -62,12 +64,12 @@ final class MapEdits
     /** Whether this visitor may edit one map's sources. A failed read is no. */
     public static function canEdit(?Client $session, string $mapId): bool
     {
-        if ($session === null) {
+        if ($session === null || $session->role() !== 'authenticated') {
             return false;
         }
         try {
-            return $session->rpc('can_edit_map', ['p_map_id' => $mapId]) === true;
-        } catch (DataException) {
+            return MapEditors::canEdit($session->knownUserId(), Capabilities::isModerator($session), $mapId);
+        } catch (QueryException) {
             return false;
         }
     }

@@ -4,6 +4,7 @@ namespace App\Data;
 
 use App\Domain\Engines\Engines;
 use App\Domain\Engines\EngineUploaders;
+use App\Domain\Maps\MapEditors;
 use App\Domain\Points\CommunityPoints;
 use App\Domain\Replays\ReplayListing;
 use Carbon\CarbonImmutable;
@@ -339,13 +340,13 @@ final class ArchiveFunctions
     /**
      * `map_mirror_status`: every upload of a map's archive except failed
      * ones, newest first, with the mirrors that last reported holding each.
-     * Null for anybody `can_edit_map` does not let edit the map.
+     * Null for anybody {@see MapEditors} does not let edit the map.
      *
      * @return list<array<string, mixed>>|null
      */
     public static function mapStatus(Caller $caller, ?string $mapId): ?array
     {
-        if (! MapFunctions::canEditMap($caller, (string) $mapId)) {
+        if (! MapEditors::canEdit($caller->userId(), $caller->isModerator(), (string) $mapId)) {
             return null;
         }
         $name = DB::table('map')->where('id', $mapId)->value('map_name');

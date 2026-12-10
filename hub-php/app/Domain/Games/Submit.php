@@ -3,14 +3,16 @@
 namespace App\Domain\Games;
 
 use App\Data\Client;
-use App\Data\DataException;
+use Illuminate\Database\QueryException;
 
 /**
  * The database half of a game facts submission, `lib/games/submit.ts`: the
  * digest the hub works out for itself, and the one call that decides and
- * writes the whole game. The decision is `public.submit_game_facts`, because
- * one request touches five tables and a retirement pass that needs the whole
- * unit list.
+ * writes the whole game in {@see FactsWriter}, because one request touches
+ * five tables and a retirement pass that needs the whole unit list.
+ *
+ * Only the secret key could call the Postgres functions these were before
+ * #994, so they still take the admin client and refuse any other.
  */
 final class Submit
 {
@@ -45,7 +47,7 @@ final class Submit
 
     /**
      * The parsed facts with each unit's digest filled in, in the shape
-     * `submit_game_facts` reads.
+     * {@see FactsWriter} reads.
      *
      * @param  array  $submission  {@see GameFacts::parse()}'s submission without `downloads`
      */
@@ -67,15 +69,14 @@ final class Submit
      */
     public static function submitGameFacts(Client $client, array $submission, string $submittedBy): array
     {
-        try {
-            $data = $client->rpc('submit_game_facts', [
-                'p_submission' => $submission,
-                'p_submitted_by' => $submittedBy,
-            ]);
-        } catch (DataException) {
+        if ($client->role() !== 'service_role') {
             return ['ok' => false];
         }
-        if (! is_array($data)) {
+        try {
+            $data = FactsWriter::write($submission, $submittedBy);
+        } catch (Refused|QueryException $e) {
+            report($e);
+
             return ['ok' => false];
         }
 
@@ -107,23 +108,22 @@ final class Submit
 
     /**
      * Download sources the client offered, held for a person to accept rather
-     * than written. A separate call, because `submit_game_facts` replaces what
-     * it covers. Answers how many offers are newly held, or null on failure,
+     * than written. A separate call, because the facts replace what they
+     * cover. Answers how many offers are newly held, or null on failure,
      * which the caller shrugs at: the next sweep offers again.
      */
     public static function offerGameDownloadSources(Client $client, string $shortname, array $downloads, string $offeredBy): ?int
     {
-        try {
-            $data = $client->rpc('offer_game_download_sources', [
-                'p_shortname' => $shortname,
-                'p_sources' => $downloads,
-                'p_offered_by' => $offeredBy,
-            ]);
-        } catch (DataException) {
+        if ($client->role() !== 'service_role') {
             return null;
         }
+        try {
+            return DownloadOffers::offer($shortname, $downloads, $offeredBy);
+        } catch (QueryException $e) {
+            report($e);
 
-        return is_int($data) ? $data : 0;
+            return null;
+        }
     }
 
     /** Stats always travel as a JSON object, even an empty one. */
