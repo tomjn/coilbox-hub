@@ -89,6 +89,8 @@ class MapSearchTest extends TestCase
         // Short words and stop words are not in the index, and still count.
         $this->assertSame(['The Pass SD'], $this->names('the pass sd'));
         $this->assertSame(['All_That_Glitters_v2.2'], $this->names('v2.2'));
+        // Only words the index holds left out, beside words it does not hold.
+        $this->assertSame(['The Pass SD'], $this->names('sd -glitters'));
     }
 
     public function test_a_search_with_no_results(): void

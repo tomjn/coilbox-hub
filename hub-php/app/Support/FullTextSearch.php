@@ -18,8 +18,9 @@ use Illuminate\Support\Facades\DB;
  *
  * The index leaves out words shorter than {@see MIN_WORD} letters and the
  * {@see STOP_WORDS}, so a search for them would find nothing. A part with such
- * a word is matched with `like` on the same columns instead. SQLite, which the
- * tests run on locally, has no full text index, so there every part uses `like`.
+ * a word is matched with `regexp` on the same columns instead, from the start
+ * of a word. SQLite, which the tests run on locally, has no full text index or
+ * `regexp`, so there every part uses `like` anywhere in the text.
  *
  * MariaDB does not stem words, so `glittering` no longer finds Glitters.
  */
@@ -47,22 +48,35 @@ final class FullTextSearch
             return $query->whereRaw('1 = 0');
         }
         $fullText = DB::connection()->getDriverName() !== 'sqlite';
-        $boolean = [];
+        $needed = [];
+        $ruledOut = [];
         foreach ($clauses as $clause) {
             if ($fullText && self::indexed($clause)) {
-                $boolean[] = self::booleanTerm($clause);
+                if ($clause['not']) {
+                    $ruledOut[] = self::booleanTerm($clause);
+                } else {
+                    $needed[] = self::booleanTerm($clause);
+                }
 
                 continue;
             }
-            $patterns = array_map(fn (array $alt) => '%'.implode('%', $alt['words']).'%', $clause['alts']);
-            $text = $fullText
-                ? 'concat_ws(\' \', '.implode(', ', $columns).')'
-                : '('.implode(" || ' ' || ", array_map(fn (string $column) => "coalesce({$column}, '')", $columns)).')';
-            $sql = '('.implode(' or ', array_fill(0, count($patterns), $text.' like ?')).')';
+            if ($fullText) {
+                // From the start of a word, as the index matches. A phrase wants whole words.
+                $patterns = array_map(fn (array $alt) => '\\b'.implode('\\W+', $alt['words']).($alt['phrase'] ? '\\b' : ''), $clause['alts']);
+                $test = 'concat_ws(\' \', '.implode(', ', $columns).') regexp ?';
+            } else {
+                $patterns = array_map(fn (array $alt) => '%'.implode('%', $alt['words']).'%', $clause['alts']);
+                $test = '('.implode(" || ' ' || ", array_map(fn (string $column) => "coalesce({$column}, '')", $columns)).') like ?';
+            }
+            $sql = '('.implode(' or ', array_fill(0, count($patterns), $test)).')';
             $query->whereRaw(($clause['not'] ? 'not ' : '').$sql, $patterns);
         }
-        if ($boolean !== []) {
-            $query->whereRaw('match('.implode(', ', $columns).') against (? in boolean mode)', [implode(' ', $boolean)]);
+        $match = 'match('.implode(', ', $columns).') against (? in boolean mode)';
+        if ($needed !== []) {
+            $query->whereRaw($match, [implode(' ', [...array_map(fn ($term) => '+'.$term, $needed), ...array_map(fn ($term) => '-'.$term, $ruledOut)])]);
+        } elseif ($ruledOut !== []) {
+            // Boolean mode finds nothing with only words to leave out, so this asks for rows with none of them.
+            $query->whereRaw('not '.$match, [implode(' ', $ruledOut)]);
         }
 
         return $query;
@@ -93,16 +107,12 @@ final class FullTextSearch
             if ($words === []) {
                 continue;
             }
+            // `v2.2` and `comet_catcher` are one part, their words next to each other.
+            $alt = ['words' => $words, 'phrase' => $quoted];
             if ($pendingOr && ! $not) {
-                // Either of two words: a word made of parts, such as `comet_catcher`, is kept whole.
-                $clauses[count($clauses) - 1]['alts'][] = ['words' => $words, 'phrase' => $quoted || count($words) > 1];
-            } elseif ($quoted || $not) {
-                $clauses[] = ['not' => $not, 'alts' => [['words' => $words, 'phrase' => $quoted || count($words) > 1]]];
+                $clauses[count($clauses) - 1]['alts'][] = $alt;
             } else {
-                // `comet_catcher` and `v2.2` need each part, each as a start of a word.
-                foreach ($words as $word) {
-                    $clauses[] = ['not' => false, 'alts' => [['words' => [$word], 'phrase' => false]]];
-                }
+                $clauses[] = ['not' => $not, 'alts' => [$alt]];
             }
             $pendingOr = false;
         }
@@ -129,14 +139,19 @@ final class FullTextSearch
     }
 
     /**
-     * One part as boolean mode reads it, such as `+glit*`, `-"red desert"` or `+(snow* desert*)`.
+     * One part as boolean mode reads it, without its `+` or `-`, such as
+     * `glit*`, `"red desert"`, `(+comet* +catcher*)` or `(snow* desert*)`.
      *
      * @param  array{not: bool, alts: list<array{words: list<string>, phrase: bool}>}  $clause
      */
     private static function booleanTerm(array $clause): string
     {
-        $alts = array_map(fn (array $alt) => $alt['phrase'] ? '"'.implode(' ', $alt['words']).'"' : $alt['words'][0].'*', $clause['alts']);
+        $alts = array_map(fn (array $alt) => match (true) {
+            $alt['phrase'] => '"'.implode(' ', $alt['words']).'"',
+            count($alt['words']) === 1 => $alt['words'][0].'*',
+            default => '('.implode(' ', array_map(fn (string $word) => '+'.$word.'*', $alt['words'])).')',
+        }, $clause['alts']);
 
-        return ($clause['not'] ? '-' : '+').(count($alts) === 1 ? $alts[0] : '('.implode(' ', $alts).')');
+        return count($alts) === 1 ? $alts[0] : '('.implode(' ', $alts).')';
     }
 }
