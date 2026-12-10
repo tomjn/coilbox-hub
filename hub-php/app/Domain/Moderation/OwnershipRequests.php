@@ -12,6 +12,7 @@ use App\Domain\Skins\SkinOwnership;
 use App\Domain\Skins\Skins;
 use App\Domain\Widgets\WidgetOwnership;
 use App\Domain\Widgets\Widgets;
+use App\Support\Dates;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -91,7 +92,7 @@ final class OwnershipRequests
      * `$latest`, each kind reads only its newest `$latest` decided requests,
      * ordered in the database, and the page's queue reads stay unbounded.
      *
-     * @return array{rows: list<array{kind: string, id: string, what: string, href: ?string, state: string, requested_by: string, requested_by_name: string, created_at: string, note: ?string, decided_by: ?string, decided_by_name: ?string, decided_at: ?string, owner: ?string, replaces: bool}>, failed: list<string>}
+     * @return array{rows: list<array{kind: string, id: string, what: string, href: ?string, state: string, requested_by: string, requested_by_name: string, created_at: CarbonImmutable, note: ?string, decided_by: ?string, decided_by_name: ?string, decided_at: ?CarbonImmutable, owner: ?string, replaces: bool}>, failed: list<string>}
      */
     public static function list(Caller $client, ?string $kind, string|array $state, ?int $latest = null): array
     {
@@ -115,7 +116,7 @@ final class OwnershipRequests
                 $failed[] = $each;
             }
         }
-        usort($rows, fn (array $a, array $b) => strtotime($b['created_at']) <=> strtotime($a['created_at']));
+        usort($rows, fn (array $a, array $b) => $b['created_at']->getTimestamp() <=> $a['created_at']->getTimestamp());
 
         return ['rows' => self::named($rows), 'failed' => $failed];
     }
@@ -132,7 +133,7 @@ final class OwnershipRequests
         // Each kind's newest `$limit` are enough, because the newest `$limit` overall come from them.
         $all = self::list($client, null, ['approved', 'declined'], $limit);
         $rows = array_values(array_filter($all['rows'], fn (array $row) => $row['decided_at'] !== null));
-        usort($rows, fn (array $a, array $b) => self::micros($b['decided_at']) <=> self::micros($a['decided_at']));
+        usort($rows, fn (array $a, array $b) => $b['decided_at'] <=> $a['decided_at']);
 
         return ['rows' => array_slice($rows, 0, $limit), 'failed' => $all['failed']];
     }
@@ -193,12 +194,6 @@ final class OwnershipRequests
         $decide();
 
         return true;
-    }
-
-    /** A time as whole microseconds, because `strtotime` drops the fraction and two decisions can share a second. */
-    public static function micros(string $at): int
-    {
-        return CarbonImmutable::parse($at, 'UTC')->getPreciseTimestamp(6);
     }
 
     /** @return list<array<string, mixed>> */
@@ -321,9 +316,9 @@ final class OwnershipRequests
             'requested_by' => (string) $r['requested_by'],
             'requested_by_name' => (string) $r['requested_by_name'],
             'state' => (string) $r['state'],
-            'created_at' => (string) $r['created_at'],
+            'created_at' => Dates::at($r['created_at']),
             'decided_by' => isset($r['decided_by']) ? (string) $r['decided_by'] : null,
-            'decided_at' => isset($r['decided_at']) ? (string) $r['decided_at'] : null,
+            'decided_at' => isset($r['decided_at']) ? Dates::at($r['decided_at']) : null,
             'note' => isset($r['note']) && $r['note'] !== '' ? (string) $r['note'] : null,
             'owner_id' => $ownerId,
         ];

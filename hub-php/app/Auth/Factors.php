@@ -2,8 +2,8 @@
 
 namespace App\Auth;
 
-use App\Support\Values;
-use Illuminate\Support\Carbon;
+use App\Support\Dates;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -21,7 +21,7 @@ final class Factors
      * Every factor on an account, in the shape Supabase Auth gave them, so the
      * account pages read both the same way.
      *
-     * @return list<array{id: string, status: string, factor_type: string, created_at: string}>
+     * @return list<array{id: string, status: string, factor_type: string, created_at: CarbonImmutable}>
      */
     public static function all(string $userId): array
     {
@@ -30,7 +30,7 @@ final class Factors
                 'id' => (string) $row->id,
                 'status' => (string) $row->status,
                 'factor_type' => 'totp',
-                'created_at' => Values::timestamp(Carbon::parse((string) $row->created_at)->utc()->format('Y-m-d H:i:s.u')),
+                'created_at' => Dates::stored($row->created_at),
             ])->all();
     }
 

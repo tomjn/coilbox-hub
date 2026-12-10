@@ -2,7 +2,7 @@
 @use('App\Domain\Moderation\MapModeration')
 @use('App\Support\Ui')
 @php
-    $when = fn (string $at) => substr(str_replace('T', ' ', $at), 0, 16);
+    $when = fn (DateTimeInterface $at) => $at->format('Y-m-d H:i');
 @endphp
 
 @section('content')

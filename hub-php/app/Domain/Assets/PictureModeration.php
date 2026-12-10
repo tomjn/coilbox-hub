@@ -4,7 +4,7 @@ namespace App\Domain\Assets;
 
 use App\Domain\Account\Caller;
 use App\Domain\Moderation\Access;
-use App\Support\Values;
+use App\Support\Dates;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -103,7 +103,7 @@ final class PictureModeration
             'reported_source_hash' => $row->reported_source_hash,
             'reported_by' => $row->reported_by,
             'uploaded_by' => $row->uploaded_by,
-            'at' => Values::timestamp((string) $row->at),
+            'at' => Dates::stored($row->at),
             'total' => $total,
         ], $rows);
     }

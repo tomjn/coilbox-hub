@@ -6,8 +6,10 @@ use App\Domain\Account\Caller;
 use App\Domain\Account\Capabilities;
 use App\Domain\Maps\MapTags;
 use App\Domain\Points\CommunityPoints;
+use App\Support\Dates;
 use App\Support\TextOrder;
 use App\Support\Values;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
@@ -110,7 +112,7 @@ final class MapModeration
     /**
      * The newest reports of a disagreement, newest first.
      *
-     * @return list<array{id: int, map_id: string, source_archive: string, held_source_hash: string, reported_source_hash: string, reported_by: string|null, at: string}>
+     * @return list<array{id: int, map_id: string, source_archive: string, held_source_hash: string, reported_source_hash: string, reported_by: string|null, at: CarbonImmutable}>
      *
      * @throws QueryException
      */
@@ -125,7 +127,7 @@ final class MapModeration
                 'held_source_hash' => (string) $row->held_source_hash,
                 'reported_source_hash' => (string) $row->reported_source_hash,
                 'reported_by' => $row->reported_by === null ? null : (string) $row->reported_by,
-                'at' => Values::timestamp((string) $row->at),
+                'at' => Dates::stored($row->at),
             ])->all();
     }
 
@@ -245,7 +247,7 @@ final class MapModeration
      * One map as its moderation view shows it, or null. The derived tags are
      * the map's tags minus the curated ones.
      *
-     * @return array{id: string, mapName: string, slug: string, displayName: string|null, curatedTags: list<string>, derivedTags: list<string>, featuredAt: string|null}|null
+     * @return array{id: string, mapName: string, slug: string, displayName: string|null, curatedTags: list<string>, derivedTags: list<string>, featuredAt: CarbonImmutable|null}|null
      */
     public static function moderatedMap(string $slug): ?array
     {
@@ -257,7 +259,7 @@ final class MapModeration
         if ($map === null) {
             return null;
         }
-        $curated = Values::read('json', $map->curated_tags) ?? [];
+        $curated = $map->curated_tags === null ? [] : (json_decode((string) $map->curated_tags, true, 512, JSON_THROW_ON_ERROR) ?? []);
 
         return [
             'id' => (string) $map->id,
@@ -266,7 +268,7 @@ final class MapModeration
             'displayName' => $map->display_name === null ? null : (string) $map->display_name,
             'curatedTags' => $curated,
             'derivedTags' => array_values(array_filter(MapTags::of($map), fn ($tag) => ! in_array($tag, $curated, true))),
-            'featuredAt' => Values::read('ts', $map->featured_at),
+            'featuredAt' => Dates::stored($map->featured_at),
         ];
     }
 
@@ -303,7 +305,7 @@ final class MapModeration
     /**
      * The featured maps, most recently featured first, for the moderation page.
      *
-     * @return list<array{id: string, slug: string, map_name: string, display_name: string|null, featured_at: string}>
+     * @return list<array{id: string, slug: string, map_name: string, display_name: string|null, featured_at: CarbonImmutable}>
      */
     public static function featured(): array
     {
@@ -319,7 +321,7 @@ final class MapModeration
             'slug' => (string) $row->slug,
             'map_name' => (string) $row->map_name,
             'display_name' => $row->display_name === null ? null : (string) $row->display_name,
-            'featured_at' => Values::timestamp((string) $row->featured_at),
+            'featured_at' => Dates::stored($row->featured_at),
         ])->all();
     }
 }

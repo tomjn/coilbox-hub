@@ -141,7 +141,7 @@ final class SkinModeration
     /**
      * The newest removals and restores, for the trail.
      *
-     * @return list<array{skin_id: string, title: string, action: string, actor: ?string, at: string}>
+     * @return list<array{skin_id: string, title: string, action: string, actor: ?string, at: CarbonImmutable}>
      */
     public static function decisions(int $limit): array
     {
@@ -153,7 +153,7 @@ final class SkinModeration
                 'title' => (string) $d->title,
                 'action' => (string) $d->action,
                 'actor' => $d->actor === null ? null : (string) $d->actor,
-                'at' => CarbonImmutable::parse((string) $d->at, 'UTC')->utc()->format('Y-m-d\TH:i:s.u\Z'),
+                'at' => CarbonImmutable::parse((string) $d->at, 'UTC'),
             ])->all();
     }
 

@@ -33,7 +33,7 @@ class OffersTest extends TestCase
         $this->offer('BA');
         $this->offer('BA', ['state' => 'accepted', 'created_at' => '2026-01-03 00:00:00.000000']);
 
-        $offers = Offers::fetchDownloadOffers();
+        $offers = array_map(fn (array $offer) => array_replace($offer, ['created_at' => $offer['created_at']->toIso8601String()]), Offers::fetchDownloadOffers());
 
         $this->assertSame([
             ['id' => 2, 'shortname' => 'BA', 'kind' => 'rapid', 'value' => 'ba:stable', 'asset' => null, 'filename' => null, 'created_at' => '2026-01-01T00:00:00+00:00'],

@@ -5,7 +5,9 @@ namespace App\Domain\Gallery;
 use App\Domain\Account\Caller;
 use App\Domain\Account\Capabilities;
 use App\Domain\Account\NotAllowed;
+use App\Support\Dates;
 use App\Support\Values;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
@@ -97,7 +99,7 @@ final class ItemWrites
      *
      * @param  array<string, mixed>  $values  only {@see COLUMNS}, times as `Y-m-d H:i:s.u` or ISO
      * @param  array<string, string|null>  $where  time column => the time it must hold, null for none
-     * @return array{id: string, deleted_at: string|null}|null
+     * @return array{id: string, deleted_at: CarbonImmutable|null}|null
      *
      * @throws ItemRefused when a check refuses the change
      */
@@ -132,7 +134,7 @@ final class ItemWrites
             DB::table('item')->where('id', $itemId)->update($values);
             $row = DB::table('item')->where('id', $itemId)->first(['id', 'deleted_at']);
 
-            return ['id' => (string) $row->id, 'deleted_at' => Values::read('ts', $row->deleted_at)];
+            return ['id' => (string) $row->id, 'deleted_at' => Dates::stored($row->deleted_at)];
         });
     }
 

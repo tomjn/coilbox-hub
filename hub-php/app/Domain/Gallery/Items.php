@@ -71,7 +71,12 @@ final class Items
     /** @return array<string, mixed> */
     public static function row(object $row): array
     {
-        $row = Stored::row($row, ['tags'], self::TIMES);
+        $row = Stored::row($row, ['tags']);
+        foreach (self::TIMES as $column) {
+            if (array_key_exists($column, $row)) {
+                $row[$column] = Values::read('ts', $row[$column]);
+            }
+        }
         foreach (self::NUMBERS as $column) {
             if (isset($row[$column])) {
                 $row[$column] = (int) $row[$column];

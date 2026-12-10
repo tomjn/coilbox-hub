@@ -2,7 +2,7 @@
 
 namespace App\Domain\Moderation;
 
-use App\Support\Values;
+use App\Support\Dates;
 use Closure;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
@@ -122,7 +122,7 @@ final class Reports
     /**
      * Reports a query on `report as r` keeps, each with the columns asked for
      * and the item and map it names, or null, under `item` and `map`. Times
-     * are as `2026-11-19T10:00:00.123+00:00`.
+     * are Carbon.
      *
      * @param  list<string>  $columns
      * @param  list<string>  $itemColumns
@@ -140,7 +140,7 @@ final class Reports
         foreach ($mapColumns as $column) {
             $query->addSelect('rm.'.$column.' as map__'.$column);
         }
-        $time = fn (string $column, mixed $value) => in_array($column, ['created_at', 'handled_at', 'deleted_at'], true) ? Values::read('ts', $value) : $value;
+        $time = fn (string $column, mixed $value) => in_array($column, ['created_at', 'handled_at', 'deleted_at'], true) ? Dates::stored($value) : $value;
 
         return $query->get()->map(function (object $row) use ($columns, $itemColumns, $mapColumns, $time) {
             $report = [];

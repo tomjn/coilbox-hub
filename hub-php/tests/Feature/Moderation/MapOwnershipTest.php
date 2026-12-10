@@ -155,6 +155,6 @@ class MapOwnershipTest extends ModerationTestCase
         $this->assertSame([
             ['fromKey' => 'a', 'toKey' => 'b', 'note' => null, 'setAt' => '2026-10-02T10:00:00+00:00', 'chained' => true],
             ['fromKey' => 'b', 'toKey' => 'c', 'note' => 'same person', 'setAt' => '2026-10-01T10:00:00+00:00', 'chained' => false],
-        ], AuthorMerge::aliases());
+        ], array_map(fn (array $alias) => array_replace($alias, ['setAt' => $alias['setAt']->toIso8601String()]), AuthorMerge::aliases()));
     }
 }

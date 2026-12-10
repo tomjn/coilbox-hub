@@ -177,7 +177,7 @@ class LocalPicturesTest extends ModerationTestCase
 
         $event = Trail::recent()[0];
 
-        $this->assertSame(['approved', '2026-11-02T10:00:00.5+00:00', self::ASSET, 'armsolar'], [$event['action'], $event['at'], $event['assetId'], $event['name']]);
+        $this->assertSame(['approved', '2026-11-02 10:00:00.500000', self::ASSET, 'armsolar'], [$event['action'], $event['at']->format('Y-m-d H:i:s.u'), $event['assetId'], $event['name']]);
     }
 
     public function test_a_disagreement_is_recorded_once_listed_and_cleared(): void

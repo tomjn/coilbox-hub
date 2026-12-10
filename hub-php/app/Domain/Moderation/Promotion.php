@@ -2,7 +2,8 @@
 
 namespace App\Domain\Moderation;
 
-use App\Support\Values;
+use App\Support\Dates;
+use Carbon\CarbonImmutable;
 use DateTimeImmutable;
 use DateTimeInterface;
 use Illuminate\Database\QueryException;
@@ -37,7 +38,7 @@ final class Promotion
     /**
      * Every count is null when its query failed, which is not the same as none.
      *
-     * @return array{waiting: int|null, due: int|null, dueSince: string|null, stalled: bool, behind: bool, pending: int|null, missing: int|null, leftover: int|null, promotedRecently: int|null, lastPromotedAt: string|null}
+     * @return array{waiting: int|null, due: int|null, dueSince: CarbonImmutable|null, stalled: bool, behind: bool, pending: int|null, missing: int|null, leftover: int|null, promotedRecently: int|null, lastPromotedAt: CarbonImmutable|null}
      */
     public static function status(DateTimeInterface $now): array
     {
@@ -47,11 +48,10 @@ final class Promotion
         $approved = fn () => $assets()->where('tier', 'bucket')->where('moderation', 'approved')->whereNull('blob_path')->whereNull('bytes_missing_at');
 
         $oldest = self::first(fn () => $approved()->where('updated_at', '<=', $cutoff)->min('updated_at'));
-        $dueSince = $oldest === null ? null
-            : Meters::iso((new DateTimeImmutable($oldest))->modify('+'.(self::AGE_DAYS * self::DAY).' seconds'));
+        $dueSince = $oldest?->addSeconds(self::AGE_DAYS * self::DAY);
         $lastPromotedAt = self::first(fn () => $assets()->max('promoted_at'));
-        $longAgo = fn (?string $at) => $at === null
-            || $now->getTimestamp() - (new DateTimeImmutable($at))->getTimestamp() > self::STALL_HOURS * 3600;
+        $longAgo = fn (?CarbonImmutable $at) => $at === null
+            || $now->getTimestamp() - $at->getTimestamp() > self::STALL_HOURS * 3600;
         $overdue = $dueSince !== null && $longAgo($dueSince);
 
         return [
@@ -79,11 +79,11 @@ final class Promotion
     }
 
     /**
-     * A stored time in the API's form, or null.
+     * A stored time, or null.
      *
      * @param  \Closure(): mixed  $query
      */
-    private static function first(\Closure $query): ?string
+    private static function first(\Closure $query): ?CarbonImmutable
     {
         try {
             $at = $query();
@@ -91,6 +91,6 @@ final class Promotion
             return null;
         }
 
-        return $at === null ? null : Values::timestamp((string) $at);
+        return Dates::stored($at);
     }
 }

@@ -5,7 +5,6 @@ namespace App\Domain\Moderation;
 use App\Domain\Gallery\ItemWrites;
 use App\Domain\Points\CommunityPoints;
 use App\Support\HubCache;
-use App\Support\Values;
 use Closure;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
@@ -67,7 +66,7 @@ final class ItemRestore
         if ($item->deleted_at === null) {
             return 'live';
         }
-        $deletedAt = (string) Values::read('ts', $item->deleted_at);
+        $deletedAt = (string) $item->deleted_at;
         if (self::check($itemId, $deletedAt) === 'no_report') {
             return 'no_report';
         }
@@ -101,6 +100,6 @@ final class ItemRestore
     private static function upheldBy(string $itemId, string $deletedAt): Closure
     {
         return fn (Builder $report) => $report->where('item_id', $itemId)->where('outcome', 'upheld')
-            ->where('handled_at', Carbon::parse((string) $deletedAt)->utc()->format('Y-m-d H:i:s.u'));
+            ->where('handled_at', Carbon::parse($deletedAt)->utc()->format('Y-m-d H:i:s.u'));
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Domain\Games;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -272,7 +273,7 @@ final class Changes
      * Every release a game has, newest report first, as the unit page's picker
      * orders them. Null on a failed read.
      *
-     * @return list<array{version: string, last_seen_at: string}>|null
+     * @return list<array{version: string, last_seen_at: CarbonImmutable}>|null
      */
     public static function loadGameReleases(string $shortname): ?array
     {

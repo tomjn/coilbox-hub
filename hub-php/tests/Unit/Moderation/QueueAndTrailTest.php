@@ -150,8 +150,8 @@ class QueueAndTrailTest extends ModerationTestCase
         $this->assertSame([
             'conflictId' => 7, 'assetId' => '0f8fad5b-0000-4000-8000-0000000000a1', 'name' => 'armsolar', 'detail' => 'bar buildpic',
             'sourceArchive' => 'bar_1.2.sdz', 'heldSourceHash' => 'src-one', 'reportedSourceHash' => 'src-other-1',
-            'reportedBy' => '22222222-2222-2222-2222-222222222222', 'uploadedBy' => '11111111-1111-1111-1111-111111111111', 'at' => '2026-10-17T09:00:01+00:00',
-        ], $result['conflicts'][0]);
+            'reportedBy' => '22222222-2222-2222-2222-222222222222', 'uploadedBy' => '11111111-1111-1111-1111-111111111111', 'at' => '2026-10-17 09:00:01.000000',
+        ], array_replace($result['conflicts'][0], ['at' => $result['conflicts'][0]['at']->format('Y-m-d H:i:s.u')]));
     }
 
     public function test_a_page_of_disagreements_is_cut_short_and_the_total_says_how_many_there_are(): void

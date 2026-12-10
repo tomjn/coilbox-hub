@@ -10,6 +10,8 @@ use App\Domain\Mirrors\Catalogue;
 use App\Domain\Mirrors\CatalogueStore;
 use App\Domain\Mirrors\Sources;
 use App\Support\Values;
+use Carbon\CarbonImmutable;
+use DateTimeInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -369,12 +371,15 @@ class LocalMirrorsTest extends ModerationTestCase
         $this->held();
         $session = Caller::account(self::USER, 'aal1');
 
-        $status = ArchivePages::forMap($session, self::MAP);
+        $iso = fn (?DateTimeInterface $at) => $at === null ? null : CarbonImmutable::instance($at)->toIso8601String();
+        $status = array_map(fn (array $a) => array_replace($a, [
+            'created_at' => $iso($a['created_at']), 'listed_at' => $iso($a['listed_at']), 'removed_at' => $iso($a['removed_at']),
+            'mirrors' => array_map(fn (array $m) => array_replace($m, ['last_seen_at' => $iso($m['last_seen_at'])]), $a['mirrors']),
+        ]), ArchivePages::forMap($session, self::MAP));
         $this->assertSame([[
-            'mine' => true, 'state' => 'listed',
+            'filename' => 'Comet Catcher 1.8.sd7', 'state' => 'listed', 'created_at' => '2026-11-18T09:00:00+00:00',
+            'listed_at' => '2026-11-18T10:00:00+00:00', 'removed_at' => null, 'removal_reason' => null, 'mine' => true,
             'mirrors' => [['name' => 'jj.darkstars.co.uk', 'linked' => true, 'last_seen_at' => '2026-11-18T10:00:00+00:00']],
-            'filename' => 'Comet Catcher 1.8.sd7', 'listed_at' => '2026-11-18T10:00:00+00:00', 'created_at' => '2026-11-18T09:00:00+00:00',
-            'removed_at' => null, 'removal_reason' => null,
         ]], $status);
         $this->assertNull(ArchivePages::forMap(Caller::account(self::MODERATOR, 'aal1'), self::MAP));
     }

@@ -4,8 +4,8 @@ namespace App\Domain\Mirrors;
 
 use App\Domain\Account\Caller;
 use App\Domain\Moderation\Access;
+use App\Support\Dates;
 use App\Support\HubCache;
-use App\Support\Values;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
@@ -76,8 +76,8 @@ final class Registry
         $copies = DB::table('archive_mirror')->groupBy('mirror_id')->selectRaw('mirror_id, count(*) as n')->pluck('n', 'mirror_id')->all();
         $uploads = DB::table('archive')->whereNotNull('upload_mirror_id')->groupBy('upload_mirror_id')
             ->selectRaw('upload_mirror_id, count(*) as n')->pluck('n', 'upload_mirror_id')->all();
-        $ts = fn ($value) => Values::read('ts', $value);
-        $mirrors = DB::table('mirror')->orderBy('created_at')->orderBy('id')->get()->map(fn ($m) => Values::jsonbKeys([
+        $ts = fn ($value) => Dates::stored($value);
+        $mirrors = DB::table('mirror')->orderBy('created_at')->orderBy('id')->get()->map(fn ($m) => [
             'id' => $m->id,
             'name' => $m->name,
             'base_url' => $m->base_url,
@@ -86,13 +86,15 @@ final class Registry
             'healthy' => (bool) $m->healthy,
             'last_report_at' => $ts($m->last_report_at),
             'last_check_at' => $ts($m->last_check_at),
-            'last_catalogue_seq' => Values::read('int', $m->last_catalogue_seq),
+            'last_catalogue_seq' => $m->last_catalogue_seq === null ? null : (int) $m->last_catalogue_seq,
             'created_at' => $ts($m->created_at),
             'copies' => (int) ($copies[$m->id] ?? 0),
             'uploads' => (int) ($uploads[$m->id] ?? 0),
-        ]))->all();
+        ])->all();
 
-        return ['seq' => Values::read('int', DB::table('catalogue_state')->where('id', true)->value('seq')), 'mirrors' => $mirrors];
+        $seq = DB::table('catalogue_state')->where('id', true)->value('seq');
+
+        return ['seq' => $seq === null ? null : (int) $seq, 'mirrors' => $mirrors];
     }
 
     /** Adds a mirror for a moderator. Answers `added` or why not. */

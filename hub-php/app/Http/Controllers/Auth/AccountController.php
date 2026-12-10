@@ -18,6 +18,7 @@ use App\Domain\Replays\RunnerLogins;
 use App\Domain\Replays\RunnerWork;
 use App\Support\HubCache;
 use App\Support\Nav;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -293,14 +294,14 @@ class AccountController
 
     /**
      * @param  array<string, mixed>  $user
-     * @return list<array{id: string, createdAt: string}>
+     * @return list<array{id: string, createdAt: CarbonImmutable}>
      */
     private static function verifiedFactors(array $user): array
     {
         $out = [];
         foreach ($user['factors'] ?? [] as $factor) {
             if (($factor['status'] ?? '') === 'verified' && ($factor['factor_type'] ?? 'totp') === 'totp') {
-                $out[] = ['id' => (string) $factor['id'], 'createdAt' => (string) ($factor['created_at'] ?? '')];
+                $out[] = ['id' => (string) $factor['id'], 'createdAt' => $factor['created_at']];
             }
         }
 

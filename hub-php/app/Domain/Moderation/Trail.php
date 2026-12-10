@@ -4,7 +4,7 @@ namespace App\Domain\Moderation;
 
 use App\Domain\Assets\AssetRows;
 use App\Domain\Profile\Profiles;
-use App\Support\Values;
+use App\Support\Dates;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -119,7 +119,7 @@ final class Trail
                 unset($row['asset_'.$column]);
             }
             $row['id'] = (int) $row['id'];
-            $row['at'] = Values::timestamp((string) $row['at']);
+            $row['at'] = Dates::stored($row['at']);
             $row['asset'] = $asset['id'] === null ? null : $asset;
 
             return $row;
