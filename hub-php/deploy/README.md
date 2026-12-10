@@ -314,6 +314,14 @@ Run these in `/srv/www/hub.coilbox.org/current`, with the map's page address nam
 2. `sudo -u www-data php artisan maps:start-positions` sets them.
 3. `sudo -u www-data php artisan tinker --execute="App\Support\HubCache::invalidate([App\Support\HubCache::MAPS]);"` clears the cached listings, if step 2 changed any map.
 
+## Author names in map search (#989)
+
+Map search finds a map by the people it credits through `map.author_names`. The migration that added the column left it empty, so until it is filled a search for an author finds nothing. Storing a map and merging authors keep it up to date. Once the release with the column is live, run these in `/srv/www/hub.coilbox.org/current`:
+
+1. `sudo -u www-data php artisan maps:author-names --dry-run` lists each map whose names would change and writes nothing.
+2. `sudo -u www-data php artisan maps:author-names` sets them.
+3. `sudo -u www-data php artisan tinker --execute="App\Support\HubCache::invalidate([App\Support\HubCache::MAPS]);"` clears the cached listings.
+
 ## Staged pictures return 404
 
 Staged pictures live in `shared/storage/app/staged-pictures`. PHP-FPM runs as `www-data`, so that folder must be group `www-data` and mode `2775`. Check it with `ls -ld /srv/www/hub.coilbox.org/shared/storage/app/staged-pictures`.
