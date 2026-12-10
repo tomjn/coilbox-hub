@@ -5,6 +5,8 @@ namespace App\Domain\Assets;
 use App\Data\Client;
 use App\Data\DataException;
 use App\Support\Site;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 
 /**
  * How an approved picture in the private staging bucket reaches a browser
@@ -39,19 +41,20 @@ final class Bucket
      *
      * @return array{bytes: string, mime: string}|array{promoted: string}|null
      */
-    public static function fetchApprovedStagedPicture(Client $anon, Client $admin, string $path): ?array
+    public static function fetchApprovedStagedPicture(Client $admin, string $path): ?array
     {
         // `static` sorts after `bucket`, so descending puts a promoted row first.
-        $rows = $anon->from('asset')
-            ->select('mime, tier')
-            ->eq('path', $path)
-            ->in('tier', ['bucket', 'static'])
-            ->eq('moderation', 'approved')
-            ->order('tier', false)
-            ->limit(1)
-            ->get();
-
-        $row = $rows[0] ?? null;
+        try {
+            $row = DB::table('asset')
+                ->where('path', $path)
+                ->whereIn('tier', ['bucket', 'static'])
+                ->where('moderation', 'approved')
+                ->orderByDesc('tier')
+                ->first(['mime', 'tier']);
+        } catch (QueryException $e) {
+            throw new DataException($e->getMessage());
+        }
+        $row = $row === null ? null : (array) $row;
         if ($row === null) {
             return null;
         }

@@ -2,11 +2,11 @@
 
 namespace App\Domain\Moderation;
 
-use App\Data\Client;
-use App\Data\DataException;
-use App\Data\Query;
+use App\Data\Values;
 use DateTimeImmutable;
 use DateTimeInterface;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Where the staging tier stands, the status block from the Next app's `lib/assets/promote.ts`
@@ -39,56 +39,58 @@ final class Promotion
      *
      * @return array{waiting: int|null, due: int|null, dueSince: string|null, stalled: bool, behind: bool, pending: int|null, missing: int|null, leftover: int|null, promotedRecently: int|null, lastPromotedAt: string|null}
      */
-    public static function status(Client $admin, DateTimeInterface $now): array
+    public static function status(DateTimeInterface $now): array
     {
-        $cutoff = self::cutoff($now);
-        $since = Meters::iso(DateTimeImmutable::createFromInterface($now)->modify('-'.(30 * self::DAY).' seconds'));
-        $assets = fn () => $admin->from('asset')->select('id', 'exact', head: true);
-        $approved = fn () => $assets()->eq('tier', 'bucket')->eq('moderation', 'approved')->is('blob_path', null)->is('bytes_missing_at', null);
+        $cutoff = Values::stored(self::cutoff($now));
+        $since = Values::stored(Meters::iso(DateTimeImmutable::createFromInterface($now)->modify('-'.(30 * self::DAY).' seconds')));
+        $assets = fn () => DB::table('asset');
+        $approved = fn () => $assets()->where('tier', 'bucket')->where('moderation', 'approved')->whereNull('blob_path')->whereNull('bytes_missing_at');
 
-        $oldest = self::first(fn () => $admin->from('asset')->select('updated_at')
-            ->eq('tier', 'bucket')->eq('moderation', 'approved')->is('blob_path', null)->is('bytes_missing_at', null)
-            ->lte('updated_at', $cutoff)->order('updated_at')->limit(1), 'updated_at');
+        $oldest = self::first(fn () => $approved()->where('updated_at', '<=', $cutoff)->min('updated_at'));
         $dueSince = $oldest === null ? null
             : Meters::iso((new DateTimeImmutable($oldest))->modify('+'.(self::AGE_DAYS * self::DAY).' seconds'));
-        $lastPromotedAt = self::first(fn () => $admin->from('asset')->select('promoted_at')
-            ->not('promoted_at', 'is', 'null')->order('promoted_at', ascending: false)->limit(1), 'promoted_at');
+        $lastPromotedAt = self::first(fn () => $assets()->max('promoted_at'));
         $longAgo = fn (?string $at) => $at === null
             || $now->getTimestamp() - (new DateTimeImmutable($at))->getTimestamp() > self::STALL_HOURS * 3600;
         $overdue = $dueSince !== null && $longAgo($dueSince);
 
         return [
-            'waiting' => self::count($approved()->gt('updated_at', $cutoff)),
-            'due' => self::count($approved()->lte('updated_at', $cutoff)),
+            'waiting' => self::count(fn () => $approved()->where('updated_at', '>', $cutoff)->count()),
+            'due' => self::count(fn () => $approved()->where('updated_at', '<=', $cutoff)->count()),
             'dueSince' => $dueSince,
             'stalled' => $overdue && $longAgo($lastPromotedAt),
             'behind' => $overdue && ! $longAgo($lastPromotedAt),
-            'pending' => self::count($assets()->eq('tier', 'bucket')->eq('moderation', 'pending')),
-            'missing' => self::count($assets()->not('bytes_missing_at', 'is', 'null')),
-            'leftover' => self::count($assets()->not('blob_path', 'is', 'null')),
-            'promotedRecently' => self::count($assets()->gte('promoted_at', $since)),
+            'pending' => self::count(fn () => $assets()->where('tier', 'bucket')->where('moderation', 'pending')->count()),
+            'missing' => self::count(fn () => $assets()->whereNotNull('bytes_missing_at')->count()),
+            'leftover' => self::count(fn () => $assets()->whereNotNull('blob_path')->count()),
+            'promotedRecently' => self::count(fn () => $assets()->where('promoted_at', '>=', $since)->count()),
             'lastPromotedAt' => $lastPromotedAt,
         ];
     }
 
-    private static function count(Query $query): ?int
+    /** @param \Closure(): int $count */
+    private static function count(\Closure $count): ?int
     {
         try {
-            return $query->getWithCount()['count'] ?? 0;
-        } catch (DataException) {
+            return $count();
+        } catch (QueryException) {
             return null;
         }
     }
 
-    /** @param \Closure(): Query $query */
-    private static function first(\Closure $query, string $column): ?string
+    /**
+     * A stored time as the old data layer gave it, or null.
+     *
+     * @param  \Closure(): mixed  $query
+     */
+    private static function first(\Closure $query): ?string
     {
         try {
-            $rows = $query()->get();
-        } catch (DataException) {
+            $at = $query();
+        } catch (QueryException) {
             return null;
         }
 
-        return isset($rows[0][$column]) ? (string) $rows[0][$column] : null;
+        return $at === null ? null : Values::timestamp((string) $at);
     }
 }

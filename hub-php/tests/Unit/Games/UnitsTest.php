@@ -3,7 +3,6 @@
 namespace Tests\Unit\Games;
 
 use App\Data\Client;
-use App\Data\Data;
 use App\Data\Rest;
 use App\Domain\Assets\Asset;
 use App\Domain\Games\Changes;
@@ -23,14 +22,6 @@ class UnitsTest extends TestCase
 {
     use RefreshDatabase;
     use SeedsGameUnitFacts;
-
-    private Client $client;
-
-    protected function setUp(): void
-    {
-        parent::setUp();
-        $this->client = Data::anon();
-    }
 
     /**
      * Puts `$rows` in the units of `$shortname`, adding the game when it is not there.
@@ -723,7 +714,7 @@ class UnitsTest extends TestCase
         $this->insertUnitPicture('BA', 'armcom', 'render:top');
         $this->insertUnitPicture('BA', 'armcom', 'render:side');
 
-        $renders = Units::unitRenders($this->client, 'BA', 'armcom');
+        $renders = Units::unitRenders('BA', 'armcom');
 
         $this->assertSame(Asset::unitRenderAngles(), array_column($renders, 'angle'));
     }
@@ -732,7 +723,7 @@ class UnitsTest extends TestCase
     {
         DB::enableQueryLog();
 
-        Units::unitRenders($this->client, 'BA', 'armcom');
+        Units::unitRenders('BA', 'armcom');
 
         $reads = array_filter(DB::getQueryLog(), fn (array $query) => str_contains($query['query'], 'from "asset"') || str_contains($query['query'], 'from `asset`'));
         // One for approved pictures and one for those in the queue, however many angles there are.
@@ -745,7 +736,7 @@ class UnitsTest extends TestCase
         $this->insertUnitPicture('BA', 'armcom', 'render:side');
 
         $by = [];
-        foreach (Units::unitRenders($this->client, 'BA', 'armcom') as $entry) {
+        foreach (Units::unitRenders('BA', 'armcom') as $entry) {
             $by[$entry['angle']] = $entry['asset'];
         }
 
@@ -757,11 +748,11 @@ class UnitsTest extends TestCase
     {
         $this->insertUnitPicture('BA', 'armcom', 'buildpic');
 
-        $pictures = Units::unitBuildpics($this->client, 'BA', [['unit_name' => 'armcom'], ['unit_name' => 'armsolar']]);
+        $pictures = Units::unitBuildpics('BA', [['unit_name' => 'armcom'], ['unit_name' => 'armsolar']]);
 
         $this->assertSame(['armcom', 'armsolar'], array_keys($pictures));
         $this->assertSame('static', $pictures['armcom']['from']);
         $this->assertSame('placeholder', $pictures['armsolar']['from']);
-        $this->assertSame('static', Units::unitBuildpic($this->client, 'BA', 'armcom')['from']);
+        $this->assertSame('static', Units::unitBuildpic('BA', 'armcom')['from']);
     }
 }

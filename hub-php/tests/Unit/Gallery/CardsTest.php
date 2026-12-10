@@ -373,7 +373,7 @@ class CardsTest extends TestCase
     {
         DB::enableQueryLog();
 
-        $pictures = Cards::mapPictures(Data::anon(), [
+        $pictures = Cards::mapPictures([
             ['kind' => 'setup-pack', 'map_name' => 'Comet Catcher'],
             ['kind' => 'blueprint', 'map_name' => null],
             ['kind' => 'scenario', 'map_name' => null],
@@ -387,14 +387,14 @@ class CardsTest extends TestCase
     {
         $this->galleryMapPicture('Comet Catcher');
 
-        $pictures = Cards::mapPictures(Data::anon(), [['kind' => 'scenario', 'map_name' => 'Comet Catcher']]);
+        $pictures = Cards::mapPictures([['kind' => 'scenario', 'map_name' => 'Comet Catcher']]);
 
         $this->assertSame('static', $pictures['Comet Catcher']['from']);
     }
 
     public function test_a_map_the_hub_holds_nothing_for_still_gets_an_entry_the_placeholder(): void
     {
-        $pictures = Cards::mapPictures(Data::anon(), [['kind' => 'preset', 'map_name' => 'Unknown Map']]);
+        $pictures = Cards::mapPictures([['kind' => 'preset', 'map_name' => 'Unknown Map']]);
 
         $this->assertSame('placeholder', $pictures['Unknown Map']['from']);
     }
@@ -404,7 +404,7 @@ class CardsTest extends TestCase
         $this->galleryMapPicture('Comet Catcher');
         DB::enableQueryLog();
 
-        $pictures = Cards::mapPictures(Data::anon(), [
+        $pictures = Cards::mapPictures([
             ['kind' => 'scenario', 'map_name' => 'Comet Catcher'],
             ['kind' => 'preset', 'map_name' => 'Comet Catcher'],
         ]);

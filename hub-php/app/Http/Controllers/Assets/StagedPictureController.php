@@ -34,7 +34,7 @@ class StagedPictureController extends Controller
     public function staged(string $path): Response
     {
         try {
-            $picture = Bucket::fetchApprovedStagedPicture(Data::anon(), Data::admin(), $path);
+            $picture = Bucket::fetchApprovedStagedPicture(Data::admin(), $path);
         } catch (DataException) {
             return self::refused(502);
         }

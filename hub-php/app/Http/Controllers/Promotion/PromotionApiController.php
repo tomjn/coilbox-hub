@@ -160,12 +160,12 @@ class PromotionApiController extends Controller
 
     public function unclaimed(Request $request): JsonResponse
     {
-        return self::ok(Orphans::unclaimed(Data::admin(), self::limit($request, Orphans::CLEANUP_BATCH)));
+        return self::ok(Orphans::unclaimed(self::limit($request, Orphans::CLEANUP_BATCH)));
     }
 
     public function abandoned(): JsonResponse
     {
-        return self::ok(Orphans::abandonedDeletions(Data::admin(), CarbonImmutable::now('UTC')));
+        return self::ok(Orphans::abandonedDeletions(CarbonImmutable::now('UTC')));
     }
 
     public function games(): JsonResponse
@@ -192,6 +192,6 @@ class PromotionApiController extends Controller
 
     public function meters(): JsonResponse
     {
-        return self::ok(Meters::fetch(Data::admin(), CarbonImmutable::now('UTC')));
+        return self::ok(Meters::fetch(CarbonImmutable::now('UTC')));
     }
 }

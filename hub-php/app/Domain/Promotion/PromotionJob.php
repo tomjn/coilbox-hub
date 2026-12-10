@@ -5,6 +5,8 @@ namespace App\Domain\Promotion;
 use App\Data\Client;
 use App\Data\StagedObjects;
 use App\Data\Values;
+use App\Domain\Assets\AssetRows;
+use App\Domain\Assets\StagedStorage;
 use App\Domain\Moderation\Promotion;
 use App\Support\TextOrder;
 use DateTimeInterface;
@@ -12,7 +14,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * What the daily promotion job asks of the hub (#616), one method per
- * endpoint under `/api/v1/promotion`. Each goes through the admin client.
+ * endpoint under `/api/v1/promotion`. The admin client reads and deletes
+ * staged objects.
  *
  * The order of the run and why each step is safe are in
  * `.github/promotion/` in tomjn/coilbox-assets, which calls these.
@@ -35,13 +38,14 @@ final class PromotionJob
     /** Safety rejections of promoted pictures nobody has taken down yet, oldest first. @return list<array<string, mixed>> */
     public function withdrawals(): array
     {
-        return $this->admin->from('asset_withdrawal')->select('asset_id,path,at')->is('withdrawn_at', null)->order('at')->get();
+        return DB::table('asset_withdrawal')->whereNull('withdrawn_at')->orderBy('at')->get(['asset_id', 'path', 'at'])
+            ->map(fn (object $row) => ['asset_id' => $row->asset_id, 'path' => $row->path, 'at' => Values::timestamp((string) $row->at)])->all();
     }
 
     /** @param list<string> $ids */
     public function recordWithdrawn(array $ids): int
     {
-        return $ids === [] ? 0 : (int) $this->admin->rpc('record_asset_withdrawn', ['ids' => $ids]);
+        return $ids === [] ? 0 : StagedStorage::recordWithdrawn($ids);
     }
 
     /**
@@ -53,9 +57,10 @@ final class PromotionJob
      */
     public function due(int $limit, DateTimeInterface $now): array
     {
-        return $this->admin->from('asset')->select(self::PROMOTABLE_COLUMNS)
-            ->eq('tier', 'bucket')->eq('moderation', 'approved')->is('blob_path', null)->is('bytes_missing_at', null)
-            ->lte('updated_at', Promotion::cutoff($now))->order('updated_at')->order('id')->limit($limit)->get();
+        return DB::table('asset')
+            ->where('tier', 'bucket')->where('moderation', 'approved')->whereNull('blob_path')->whereNull('bytes_missing_at')
+            ->where('updated_at', '<=', Values::stored(Promotion::cutoff($now)))->orderBy('updated_at')->orderBy('id')->limit($limit)
+            ->get(AssetRows::columns(self::PROMOTABLE_COLUMNS))->map(AssetRows::read(...))->all();
     }
 
     /**
@@ -71,14 +76,14 @@ final class PromotionJob
             return [];
         }
 
-        return array_column($this->admin->from('asset')->select('id')->in('id', $ids)
-            ->eq('tier', 'bucket')->eq('moderation', 'approved')->is('bytes_missing_at', null)->get(), 'id');
+        return DB::table('asset')->whereIn('id', $ids)
+            ->where('tier', 'bucket')->where('moderation', 'approved')->whereNull('bytes_missing_at')->pluck('id')->all();
     }
 
     /** Staged objects whose rows have moved and which are not deleted yet. @return list<array<string, mixed>> */
     public function pendingDeletions(): array
     {
-        return $this->admin->from('asset')->select('id,path,tier,blob_path')->not('blob_path', 'is', null)->get();
+        return DB::table('asset')->whereNotNull('blob_path')->get(['id', 'path', 'tier', 'blob_path'])->map(fn (object $row) => (array) $row)->all();
     }
 
     /**
@@ -91,15 +96,14 @@ final class PromotionJob
         if ($ids === []) {
             return [];
         }
-        $rows = $this->admin->rpc('promote_assets', ['ids' => $ids, 'paths' => $paths]);
 
-        return is_array($rows) ? $rows : [];
+        return StagedStorage::promote($ids, $paths);
     }
 
     /** @param list<string> $ids */
     public function clearPromoted(array $ids): int
     {
-        return $ids === [] ? 0 : (int) $this->admin->rpc('clear_promoted_blob_paths', ['ids' => $ids]);
+        return $ids === [] ? 0 : StagedStorage::clearPromotedBlobPaths($ids);
     }
 
     /**
@@ -110,8 +114,7 @@ final class PromotionJob
      */
     public function readStaged(string $path): ?string
     {
-        $approved = $this->admin->from('asset')->select('id')->eq('path', $path)->eq('moderation', 'approved')
-            ->neq('tier', 'static')->limit(1)->get() !== [];
+        $approved = DB::table('asset')->where('path', $path)->where('moderation', 'approved')->where('tier', '<>', 'static')->exists();
         if (! $approved && ! in_array($path, $this->stagedGameArtPaths(), true)) {
             return null;
         }
@@ -128,9 +131,8 @@ final class PromotionJob
         if ($paths === []) {
             return [];
         }
-        $rows = $this->admin->rpc('reserve_staged_deletions', ['object_paths' => $paths, 'queued_is_claimed' => $queuedIsClaimed]);
 
-        return array_values(array_map(fn (array $row) => (string) $row['object_path'], is_array($rows) ? $rows : []));
+        return StagedStorage::reserveDeletions($paths, $queuedIsClaimed);
     }
 
     /**
@@ -146,7 +148,7 @@ final class PromotionJob
         if ($paths === []) {
             return [];
         }
-        $reserved = array_column($this->admin->from('staged_object_deletion')->select('path')->in('path', $paths)->order('path')->get(), 'path');
+        $reserved = DB::table('staged_object_deletion')->whereIn('path', $paths)->pluck('path')->all();
         if (array_diff($paths, $reserved) !== []) {
             return null;
         }
@@ -158,7 +160,7 @@ final class PromotionJob
     /** @param list<string> $paths */
     public function release(array $paths): int
     {
-        return $paths === [] ? 0 : (int) $this->admin->rpc('release_staged_deletions', ['object_paths' => $paths]);
+        return $paths === [] ? 0 : StagedStorage::releaseDeletions($paths);
     }
 
     /** Every game's picture paths, hashes and staged tiers. @return list<array<string, mixed>> */

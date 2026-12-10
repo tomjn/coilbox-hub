@@ -2,7 +2,6 @@
 
 namespace App\Domain\Replays;
 
-use App\Data\Data;
 use App\Data\DataException;
 use App\Domain\Games\Cached;
 use App\Domain\Games\IconTypes;
@@ -207,7 +206,7 @@ final class ReplayPage
     private static function icons(string $shortname): ?array
     {
         try {
-            $icons = IconTypes::load(Data::anon(), $shortname);
+            $icons = IconTypes::load($shortname);
         } catch (DataException) {
             return null;
         }

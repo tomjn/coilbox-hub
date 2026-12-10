@@ -110,7 +110,7 @@ class UploadTest extends TestCase
     {
         $this->world($world);
 
-        return Upload::check(Data::admin(), self::USER, $this->declaration($over), self::HASH, $mayReplace);
+        return Upload::check(self::USER, $this->declaration($over), self::HASH, $mayReplace);
     }
 
     private function refusal(array $result): string
@@ -206,7 +206,7 @@ class UploadTest extends TestCase
         // The renders of another unit are not this unit's.
         $this->world();
         $this->insertRows(array_map(fn ($i) => $this->row(['unit_name' => 'armwin', 'variant' => 'render:'.$i]), range(1, 8)));
-        $this->assertTrue(Upload::check(Data::admin(), self::USER, $this->declaration($render), self::HASH)['ok']);
+        $this->assertTrue(Upload::check(self::USER, $this->declaration($render), self::HASH)['ok']);
     }
 
     public function test_the_hourly_limit(): void
@@ -218,17 +218,17 @@ class UploadTest extends TestCase
         $limit = Upload::SUBJECT_UPLOADS_PER_HOUR;
         $this->world();
         $this->insertRows(array_map(fn ($i) => $this->row(['game' => 'OTHER', 'unit_name' => 'u'.$i, 'uploaded_by' => self::USER]), range(1, $limit)));
-        $this->assertTrue(Upload::check(Data::admin(), self::USER, $this->declaration(), self::HASH)['ok']);
+        $this->assertTrue(Upload::check(self::USER, $this->declaration(), self::HASH)['ok']);
 
         $this->world();
         $this->insertRows(array_map(fn ($i) => $this->row(['unit_name' => 'u'.$i, 'uploaded_by' => self::USER, 'seen_at' => now('UTC')->subHours(2)->format('Y-m-d H:i:s.u')]), range(1, $limit)));
-        $this->assertTrue(Upload::check(Data::admin(), self::USER, $this->declaration(), self::HASH)['ok']);
+        $this->assertTrue(Upload::check(self::USER, $this->declaration(), self::HASH)['ok']);
     }
 
     public function test_a_quota_that_cannot_be_read_refuses(): void
     {
         $this->world();
-        $result = $this->withBrokenDatabase(fn () => Upload::check(Data::admin(), self::USER, $this->declaration(), self::HASH));
+        $result = $this->withBrokenDatabase(fn () => Upload::check(self::USER, $this->declaration(), self::HASH));
         $this->assertSame('503 The upload quotas could not be read just now. Try again shortly.', $this->refusal($result));
     }
 
@@ -301,7 +301,7 @@ class UploadTest extends TestCase
     public function test_a_new_row(): void
     {
         $this->world();
-        $id = Upload::write(Data::admin(), self::USER, $this->declaration(), self::HASH, 'units/BYAR/buildpic/encabc.webp', ['width' => 128, 'height' => 128], null, false);
+        $id = Upload::write(self::USER, $this->declaration(), self::HASH, 'units/BYAR/buildpic/encabc.webp', ['width' => 128, 'height' => 128], null, false);
 
         $row = (array) DB::table('asset')->sole();
         $this->assertSame($id, $row['id']);
@@ -320,7 +320,7 @@ class UploadTest extends TestCase
     public function test_a_faction_row_names_its_faction_and_no_unit_or_map(): void
     {
         $this->world();
-        Upload::write(Data::admin(), self::USER, $this->declaration(['identity' => AssetResolver::faction('BYAR', 'armada')]), self::HASH, 'p', ['width' => 64, 'height' => 64], null, true);
+        Upload::write(self::USER, $this->declaration(['identity' => AssetResolver::faction('BYAR', 'armada')]), self::HASH, 'p', ['width' => 64, 'height' => 64], null, true);
 
         $row = DB::table('asset')->sole();
         $this->assertSame(['BYAR', 'armada', null, null, 'approved', 'bypass'], [$row->game, $row->faction_key, $row->unit_name, $row->map_name, $row->moderation, $row->approval_source]);
@@ -331,7 +331,7 @@ class UploadTest extends TestCase
         $this->world(['existing' => $this->held(['bytes_missing_at' => self::LOST, 'approval_source' => 'moderator'])]);
         // The database refuses to hand a picture to another account that lacks this.
         DB::table('user_capability')->insert(['user_id' => 'new-owner', 'capability' => 'can_replace_any_asset', 'granted_at' => '2026-01-01 00:00:00.000000']);
-        $id = Upload::write(Data::admin(), 'new-owner', $this->declaration(), self::HASH, 'p', ['width' => 128, 'height' => 128], 'held', false);
+        $id = Upload::write('new-owner', $this->declaration(), self::HASH, 'p', ['width' => 128, 'height' => 128], 'held', false);
         $this->assertSame('held', $id);
 
         $row = DB::table('asset')->sole();
@@ -345,8 +345,8 @@ class UploadTest extends TestCase
     {
         $this->world();
         $this->withBrokenDatabase(function () {
-            $this->assertNull(Upload::write(Data::admin(), self::USER, $this->declaration(), self::HASH, 'p', ['width' => 1, 'height' => 1], null, false));
-            $this->assertNull(Upload::write(Data::admin(), self::USER, $this->declaration(), self::HASH, 'p', ['width' => 1, 'height' => 1], 'held', false));
+            $this->assertNull(Upload::write(self::USER, $this->declaration(), self::HASH, 'p', ['width' => 1, 'height' => 1], null, false));
+            $this->assertNull(Upload::write(self::USER, $this->declaration(), self::HASH, 'p', ['width' => 1, 'height' => 1], 'held', false));
         });
     }
 }

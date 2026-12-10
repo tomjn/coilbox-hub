@@ -67,7 +67,7 @@ final class Waiting
         $head = fn (Client $client, string $table, callable $filter): ?int => $filter($client->from($table)->select('id', 'exact', head: true))->getWithCount()['count'];
         $reads = [
             'reports' => fn () => $head($moderator, 'report', fn ($q) => $q->is('handled_at', null)),
-            'pictures' => fn () => $head(Data::admin(), 'asset', fn ($q) => $q->eq('moderation', 'pending')),
+            'pictures' => fn () => DB::table('asset')->where('moderation', 'pending')->count(),
             'ownership' => fn () => self::sum([
                 DB::table('game_ownership_request')->where('state', 'open')->count(),
                 $head($moderator, 'map_ownership_request', fn ($q) => $q->eq('state', 'open')),

@@ -2,7 +2,6 @@
 
 namespace App\Domain\Replays;
 
-use App\Data\Data;
 use App\Data\DataException;
 use App\Domain\Assets\AssetResolver;
 use App\Domain\Gallery\GalleryQuery;
@@ -400,7 +399,7 @@ final class ReplayList
                     'map_version' => $row->map_version, 'width_elmos' => (int) $row->width_elmos, 'height_elmos' => (int) $row->height_elmos,
                 ], DB::table('map')->where('listed', true)->whereIn('map_name', $names)
                     ->get(['map_name', 'slug', 'display_name', 'map_version', 'width_elmos', 'height_elmos'])->all());
-                $pictures = Listing::pictures(Data::anon(), $rows);
+                $pictures = Listing::pictures($rows);
                 $maps = [];
                 foreach ($rows as $row) {
                     $maps[$row['map_name']] = [
