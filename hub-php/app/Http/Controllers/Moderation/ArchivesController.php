@@ -2,9 +2,10 @@
 
 namespace App\Http\Controllers\Moderation;
 
-use App\Data\DataException;
+use App\Domain\Mirrors\ArchivePages;
 use App\Domain\Mirrors\Removal;
 use App\Domain\Moderation\Access;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -25,8 +26,8 @@ class ArchivesController extends ModerationController
         $term = is_string($q) ? trim($q) : '';
 
         try {
-            $data = $client->rpc('moderation_archives', ['p_query' => $term]);
-        } catch (DataException) {
+            $data = ArchivePages::moderation($client, $term);
+        } catch (QueryException) {
             $data = null;
         }
 
