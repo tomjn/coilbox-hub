@@ -2,13 +2,13 @@
 
 namespace App\Domain\Assets;
 
-use App\Data\Values;
+use App\Support\Values;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Where an upload came from, `lib/assets/uploadIp.ts` in the Next app. Kept
+ * Where an upload came from. Kept
  * while a picture is pending or rejected, and forgotten on approval by
  * {@see AssetWrites}.
  */
@@ -21,8 +21,7 @@ final class UploadIp
      */
     public static function clientIp(Request $request): ?string
     {
-        // On Vercel the platform set x-real-ip. Here Nginx talks to PHP
-        // directly and passes the client's headers through untouched, so a
+        // Nginx talks to PHP directly and passes the client's headers through untouched, so a
         // header is whatever the uploader typed. The socket address is the
         // only one they cannot choose.
         $ip = (string) $request->server('REMOTE_ADDR', '');

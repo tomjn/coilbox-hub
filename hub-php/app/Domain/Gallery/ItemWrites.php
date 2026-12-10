@@ -2,18 +2,17 @@
 
 namespace App\Domain\Gallery;
 
-use App\Data\Values;
 use App\Domain\Account\Caller;
 use App\Domain\Account\Capabilities;
 use App\Domain\Account\NotAllowed;
+use App\Support\Values;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /**
- * Every write to `item` (#991). These are the rules Postgres's policies,
- * column grants, checks and triggers held:
+ * Every write to `item` (#991), and the rules on it:
  *
  * - A signed in account publishes items as itself, at most
  *   {@see PUBLISH_PER_HOUR} an hour.
@@ -162,7 +161,7 @@ final class ItemWrites
     }
 
     /**
-     * The check a new or changed item breaks, by its Postgres name, or null.
+     * The check a new or changed item breaks, by its check name, or null.
      * Only the columns given are checked.
      *
      * @param  array<string, mixed>  $item

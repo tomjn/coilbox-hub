@@ -7,8 +7,7 @@ use App\Domain\Gallery\Art\Palette;
 use stdClass;
 
 /**
- * Writing Lua source out of decoded JSON values, ported from
- * `lib/workshop/lua.ts`, which follows coilbox's `lua.rs`: bare keys where Lua
+ * Writing Lua source out of decoded JSON values, following coilbox's `lua.rs`: bare keys where Lua
  * allows one, double quoted strings, a trailing comma on every entry, a
  * sequence written with its indices, and a table of nothing but scalars kept
  * on one line up to sixty columns.

@@ -2,7 +2,7 @@
 
 namespace Database\Seeders;
 
-use App\Data\StagedObjects;
+use App\Domain\Assets\StagedObjects;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 

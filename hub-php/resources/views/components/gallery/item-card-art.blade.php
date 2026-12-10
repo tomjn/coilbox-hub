@@ -1,5 +1,5 @@
 @props(['item', 'picture' => null, 'shape' => null, 'units' => null])
-{{-- components/ItemCardArt.tsx. Every card is the same 3:2 box whatever fills
+{{-- Every card is the same 3:2 box whatever fills
      it, so the grid does not reflow. A challenge's galaxy or run and a
      blueprint's layout are drawn by resources/js/gallery from the parts in
      data-card-shape. Until then, and when nothing can be drawn, the kind

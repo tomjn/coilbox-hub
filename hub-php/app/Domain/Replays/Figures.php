@@ -2,7 +2,7 @@
 
 namespace App\Domain\Replays;
 
-use App\Data\Values;
+use App\Support\Values;
 use Illuminate\Support\Facades\DB;
 
 /**

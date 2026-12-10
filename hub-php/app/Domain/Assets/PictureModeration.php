@@ -2,9 +2,9 @@
 
 namespace App\Domain\Assets;
 
-use App\Data\Values;
 use App\Domain\Account\Caller;
 use App\Domain\Moderation\Access;
+use App\Support\Values;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -14,9 +14,6 @@ use InvalidArgumentException;
  * A moderator's decisions on pictures, and the list of disagreements over
  * approved ones (#992). Each takes the moderator's own session, checks it may
  * moderate, and records the moderator as the one who decided.
- *
- * These were the Postgres functions `approve_assets`, `reject_asset`,
- * `return_asset`, `approved_source_conflicts` and `acknowledge_source_conflict`.
  */
 final class PictureModeration
 {

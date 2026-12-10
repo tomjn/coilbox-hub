@@ -1,17 +1,15 @@
 <?php
 
-namespace App\Data;
+namespace App\Domain\Assets;
 
+use App\Support\Values;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 /**
  * The `staged-pictures` bucket on the droplet's disk (#598): files on the
- * `staged` disk, and a `staged_object` row for each, as Supabase kept
- * `storage.objects` beside its files. {@see Client} hands the bucket's
- * downloads, uploads and removals here, so the code that stages pictures
- * did not change.
+ * `staged` disk, and a `staged_object` row for each.
  */
 final class StagedObjects
 {
@@ -30,19 +28,19 @@ final class StagedObjects
     }
 
     /**
-     * Writes one object. Without `$upsert`, refuses with a 409 when the path is
-     * taken, as Supabase Storage did.
+     * Writes one object. Without `$upsert`, throws
+     * {@see StagedAssetExistsException} when the path is taken.
      */
     public static function upload(string $path, string $bytes, string $contentType, bool $upsert): void
     {
         if (! self::valid($path)) {
-            throw new LocalException('Invalid key: '.$path, 400, 'InvalidKey');
+            throw new StagedObjectException('Invalid key: '.$path);
         }
         $now = Values::now();
         DB::transaction(function () use ($path, $bytes, $contentType, $upsert, $now) {
             $held = DB::table('staged_object')->where('path', $path)->lockForUpdate()->exists();
             if ($held && ! $upsert) {
-                throw new LocalException('The resource already exists', 409, 'Duplicate');
+                throw new StagedAssetExistsException($path);
             }
             $row = ['bytes' => strlen($bytes), 'mime' => $contentType, 'updated_at' => $now];
             try {
@@ -53,7 +51,7 @@ final class StagedObjects
                 }
             } catch (QueryException) {
                 // Another upload took the path between the read and the insert.
-                throw new LocalException('The resource already exists', 409, 'Duplicate');
+                throw new StagedAssetExistsException($path);
             }
             // Written before the row commits, so a row never names a missing file.
             self::write($path, $bytes);
@@ -78,19 +76,19 @@ final class StagedObjects
 
     /**
      * Writes a file whole, through a temporary name, so a reader never sees
-     * half of it. A failure is a LocalException, never a PHP warning.
+     * half of it. A failure is a StagedObjectException, never a PHP warning.
      */
     public static function write(string $path, string $bytes): void
     {
         $file = self::file($path);
         $folder = dirname($file);
         if (! is_dir($folder) && ! @mkdir($folder, 0775, true) && ! is_dir($folder)) {
-            throw new LocalException('Could not make the folder for '.$path, 500, null);
+            throw new StagedObjectException('Could not make the folder for '.$path);
         }
         $temporary = $file.'.'.bin2hex(random_bytes(6)).'.part';
         if (@file_put_contents($temporary, $bytes) !== strlen($bytes) || ! @rename($temporary, $file)) {
             @unlink($temporary);
-            throw new LocalException('Could not write '.$path, 500, null);
+            throw new StagedObjectException('Could not write '.$path);
         }
     }
 

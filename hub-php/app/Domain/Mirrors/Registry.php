@@ -2,11 +2,10 @@
 
 namespace App\Domain\Mirrors;
 
-use App\Data\Tables;
-use App\Data\Values;
 use App\Domain\Account\Caller;
 use App\Domain\Moderation\Access;
 use App\Support\HubCache;
+use App\Support\Values;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
@@ -99,10 +98,10 @@ final class Registry
     /** Adds a mirror for a moderator. Answers `added` or why not. */
     public static function addMirror(?Caller $client, string $id, string $name, string $url, string $key): string
     {
-        $id = Tables::btrim($id);
-        $name = Tables::btrim($name);
-        $url = Tables::btrim($url);
-        $key = Tables::btrim($key);
+        $id = trim($id, ' ');
+        $name = trim($name, ' ');
+        $url = trim($url, ' ');
+        $key = trim($key, ' ');
         if (! self::moderates($client)) {
             return 'not_allowed';
         }

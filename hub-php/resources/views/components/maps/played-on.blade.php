@@ -1,5 +1,5 @@
 {{--
-    What the gallery holds that was made for this map. components/MapPlayedOn.tsx.
+    What the gallery holds that was made for this map.
 
     Nothing at all when there is nothing. The cards are the gallery's own, with
     the gallery filtered to this map, so a card's links land back there. The

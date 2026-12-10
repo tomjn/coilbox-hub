@@ -9,8 +9,7 @@ use Illuminate\Database\QueryException;
 
 /**
  * What a page of gallery cards needs beyond the listing rows, each in one
- * batched read for the whole page. From the Next app's `cardPictures.ts`,
- * `cardShapes.ts`, `cardCounts.ts`, `cardTitles.ts` and `itemCardArt.ts`.
+ * batched read for the whole page.
  *
  * A card's galaxy, run or layout is drawn in the browser from the parts read
  * here (see `resources/js/gallery`), because the generators are large vendored

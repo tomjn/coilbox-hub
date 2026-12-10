@@ -2,17 +2,16 @@
 
 namespace App\Domain\Games;
 
-use App\Data\Values;
 use App\Domain\Firehose\Firehose;
 use App\Domain\Points\CommunityPoints;
+use App\Support\Values;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use stdClass;
 
 /**
- * Decides and writes a game's facts from Coilbox (#994). It was the Postgres
- * function `submit_game_facts` until then, so it reads the submission as
- * Postgres read JSON: a member's text as `->>` gives it.
+ * Decides and writes a game's facts from Coilbox (#994). It reads the
+ * submission as Postgres read JSON: a member's text as `->>` gives it.
  *
  * The game row is locked first, so two submissions for one game queue. The
  * release and the units are decided against the rows held under that lock.

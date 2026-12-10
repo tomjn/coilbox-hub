@@ -10,8 +10,7 @@ use stdClass;
 
 /**
  * What a published preset offers somebody who wants to play it with other
- * people: the autohost commands that rebuild it in a multiplayer lobby. Ported
- * from `lib/workshop/presetCommands.ts`.
+ * people: the autohost commands that rebuild it in a multiplayer lobby.
  *
  * A preset is a skirmish snapshot, so this is a translation and not an export.
  * Every command is checked against SPADS. Two of its numbers count from one

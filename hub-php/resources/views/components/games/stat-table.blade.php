@@ -1,4 +1,4 @@
-{{-- components/StatTable.tsx. A unit's stats, with a list of records drawn as
+{{-- A unit's stats, with a list of records drawn as
      its own table rather than a JSON blob. The label column is only as wide as
      its longest label, so each value sits close to its name. The key the
      catalog uses is the label's tooltip, for modders. --}}

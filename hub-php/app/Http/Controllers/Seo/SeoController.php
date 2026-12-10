@@ -8,7 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Support\Site;
 use Illuminate\Http\Response;
 
-/** `/robots.txt` and `/sitemap.xml`, from `app/robots.ts` and `app/sitemap.ts`. */
+/** `/robots.txt` and `/sitemap.xml`. */
 class SeoController extends Controller
 {
     public function robots(): Response

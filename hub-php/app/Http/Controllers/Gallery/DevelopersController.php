@@ -18,10 +18,9 @@ use App\Http\Controllers\Controller;
 use App\Support\Site;
 use Illuminate\Http\Response;
 
-/** `/developers`, from `app/developers/page.tsx`. It documents the desktop API with example bodies. */
+/** `/developers`. It documents the desktop API with example bodies. */
 class DevelopersController extends Controller
 {
-    /** `ENDPOINTS` in the page. */
     private const ENDPOINTS = [
         ['id' => 'items', 'label' => 'List items', 'path' => 'GET /api/v1/items'],
         ['id' => 'item', 'label' => 'Get one item', 'path' => 'GET /api/v1/items/[id]'],
@@ -323,7 +322,7 @@ class DevelopersController extends Controller
     }
 
     /**
-     * `ITEMS_PARAMS` in `lib/api/docs.ts`. The names match {@see ApiItems::FILTER_KEYS}
+     * The names match {@see ApiItems::FILTER_KEYS}
      * and the repeatable ones are the keys outside {@see ApiItems::SINGLE_VALUE_KEYS}.
      *
      * @return list<array{name: string, type: string, text: string}>

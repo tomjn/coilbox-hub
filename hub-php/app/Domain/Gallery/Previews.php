@@ -3,10 +3,8 @@
 namespace App\Domain\Gallery;
 
 /**
- * What the item page reads off a payload to draw it, from the Next app's
- * `lib/gallery/presetPreview.ts`, `setupPackPreview.ts` and the small
- * previews in `components/ItemPreview.tsx`. Payloads are decoded JSON as
- * associative arrays.
+ * What the item page reads off a payload to draw it. Payloads are decoded
+ * JSON as associative arrays.
  */
 final class Previews
 {

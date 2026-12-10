@@ -3,9 +3,7 @@
 namespace App\Domain\Games;
 
 /**
- * What a game's row says, in the words a page prints. It began as
- * `lib/games/labels.ts` and has since moved on from it, so it is not kept in
- * step with the Next app. The listing and the game's own page are two views
+ * What a game's row says, in the words a page prints. The listing and the game's own page are two views
  * of one row, and sentences written twice drift the first time somebody edits
  * one.
  */

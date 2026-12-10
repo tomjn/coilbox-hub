@@ -1,5 +1,5 @@
-{{-- A unit's buildpic, name and id, linking to its page, ChangesView.tsx
-     UnitLink. A unit with no full name shows its id once. --}}
+{{-- A unit's buildpic, name and id, linking to its page. A unit with no
+     full name shows its id once. --}}
 @props(['game', 'unit', 'picture' => null])
 @use('App\Domain\Games\Js')
 <a href="/games/{{ $game }}/units/{{ Js::encodeURIComponent($unit['unit_name']) }}" class="group flex min-w-0 items-center gap-2 py-1 text-sm text-neutral-100">

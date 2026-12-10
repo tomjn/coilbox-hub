@@ -4,7 +4,6 @@ namespace App\Domain\Account;
 
 use App\Auth\HubSignIn;
 
-/** lib/account/displayName.ts, confirmDeletion.ts and signInMethods.ts. */
 final class AccountRules
 {
     public const DISPLAY_NAME_MIN = 2;

@@ -24,12 +24,11 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
 
 /**
- * A game's edit page for its owner or a moderator, `app/games/[shortname]/edit`,
- * and the form posts behind it, the game page's owner controls and a unit's
+ * A game's edit page for its owner or a moderator, and the form posts behind it, the game page's owner controls and a unit's
  * snippet form.
  *
  * Extends the moderation base only for `answer()`, which flashes each form's
- * result back under its own key in place of `useActionState`.
+ * result back under its own key.
  */
 class GameEditController extends ModerationController
 {

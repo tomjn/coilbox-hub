@@ -2,13 +2,12 @@
 
 namespace App\Domain\Maps;
 
-use App\Data\DataException;
-use App\Data\Values;
 use App\Domain\Assets\AssetPicturesApi;
 use App\Domain\Assets\AssetResolver;
 use App\Domain\Gallery\GalleryQuery;
 use App\Domain\Gallery\SearchParams;
 use App\Support\TextOrder;
+use App\Support\Values;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -103,7 +102,7 @@ final class MapIndex
                 'total' => $total,
                 'maps' => self::rows($rows),
             ];
-        } catch (QueryException|DataException) {
+        } catch (QueryException) {
             return null;
         }
     }
@@ -192,7 +191,7 @@ final class MapIndex
      */
     private static function authorKeys(array $authors): array
     {
-        // A name that folds to nothing, such as a clan tag alone, filters nothing, as it did on the old view.
+        // A name that folds to nothing, such as a clan tag alone, filters nothing.
         $folded = array_values(array_filter(array_map(Authors::key(...), $authors), fn (string $key) => $key !== ''));
         $aliases = AuthorNames::aliases($folded);
 

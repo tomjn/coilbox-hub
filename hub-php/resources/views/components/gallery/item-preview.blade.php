@@ -1,5 +1,5 @@
 @props(['item', 'units' => [], 'names' => [], 'roles' => []])
-{{-- components/ItemPreview.tsx: what an item looks like, drawn from its own
+{{-- What an item looks like, drawn from its own
      payload. A kind with no preview draws nothing, since an empty frame reads
      as broken. A galaxy, a run and a blueprint plan are drawn by
      resources/js/gallery from the payload in their data attribute. --}}

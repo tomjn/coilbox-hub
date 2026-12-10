@@ -1,4 +1,4 @@
-{{-- One changed unit and what moved on it, ChangesView.tsx ChangedUnit. --}}
+{{-- One changed unit and what moved on it. --}}
 @props(['game', 'unit', 'from', 'to', 'labels', 'factionNames', 'picture' => null])
 @use('App\Domain\Games\Js')
 @use('App\Domain\Games\Stats')

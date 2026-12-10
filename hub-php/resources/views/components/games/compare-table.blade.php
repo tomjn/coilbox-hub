@@ -1,4 +1,4 @@
-{{-- compare/CompareTable.tsx. The side by side table both comparisons draw.
+{{-- The side by side table both comparisons draw.
      The `left` and `right` slots are the column heads. A row that differs has
      an amber edge, and a number on the right says how far it moved. The
      "Only show differences" box hides the other rows with CSS alone, so it

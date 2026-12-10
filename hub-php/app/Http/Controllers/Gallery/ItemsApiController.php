@@ -24,7 +24,7 @@ use Illuminate\Http\Response;
 
 /**
  * `/api/v1/items`, the desktop app's gallery: list and search, one item,
- * publish, and the import ping. Ported from `app/api/v1/items` in the Next app.
+ * publish, and the import ping.
  */
 class ItemsApiController extends Controller
 {

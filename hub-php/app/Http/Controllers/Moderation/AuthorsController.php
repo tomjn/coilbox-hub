@@ -10,8 +10,8 @@ use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
- * `/moderation/authors`, merging the author keys that are one person, from
- * `app/moderation/authors` (issues #193 and #442).
+ * `/moderation/authors`, merging the author keys that are one person
+ * (issues #193 and #442).
  *
  * Search, tick the keys, press "Merge selected" (a GET back here with the
  * ticked keys), then pick the key to keep and the name. The two writes take

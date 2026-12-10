@@ -8,8 +8,7 @@ use Illuminate\Http\Response;
 
 /**
  * The `opengraph-image` routes. The CDN may keep a card for an hour, then
- * serve it stale for up to a day while one request fetches a new copy, as
- * `lib/cache/card.ts` set it.
+ * serve it stale for up to a day while one request fetches a new copy.
  */
 class OgImageController extends Controller
 {

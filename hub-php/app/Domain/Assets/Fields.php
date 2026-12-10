@@ -5,8 +5,7 @@ namespace App\Domain\Assets;
 use stdClass;
 
 /**
- * The field readers the three asset request parsers share in the Next app
- * (`readField`, `readText`, `readCount`, `readMeasure`). Each returns
+ * The field readers the three asset request parsers share. Each returns
  * `['ok' => true, 'value' => ...]` or `['ok' => false, 'error' => ...]`.
  */
 final class Fields

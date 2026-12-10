@@ -2,7 +2,6 @@
 
 namespace App\Domain\Games;
 
-use App\Data\DataException;
 use App\Domain\Assets\Asset;
 use App\Domain\Assets\AssetResolver;
 use App\Domain\Assets\UnitArt;
@@ -11,7 +10,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The games catalog's reads, held between requests, `lib/games/cached.ts`.
+ * The games catalog's reads, held between requests.
  * Every write clears them by tag straight away, so the long life only bounds
  * an edit made straight in the database. Long, because a crawler walks every
  * unit page. Reads that draw pictures carry the assets tag too, because an
@@ -316,8 +315,8 @@ final class Cached
     private static function rememberRead(string $key, array $tags, \Closure $load): ?array
     {
         try {
-            return self::remember($key, $tags, fn () => $load() ?? throw new DataException('Not kept: the read failed.'));
-        } catch (DataException) {
+            return self::remember($key, $tags, fn () => $load() ?? throw new NotKept);
+        } catch (NotKept) {
             return null;
         }
     }

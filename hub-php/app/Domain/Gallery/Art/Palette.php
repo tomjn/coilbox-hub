@@ -3,7 +3,7 @@
 namespace App\Domain\Gallery\Art;
 
 /**
- * Ported from `components/art/palette.ts`. Every drawing tints from one theme
+ * Every drawing tints from one theme
  * colour, so there is only one palette.
  */
 class Palette
@@ -14,7 +14,7 @@ class Palette
 
     private const ACHROMATIC_SATURATION = 8;
 
-    /** @var array{h: float, s: float, l: float} hsl(0 0% 98.04%), the Next app's `--foreground`. */
+    /** @var array{h: float, s: float, l: float} hsl(0 0% 98.04%), the hub's `--foreground`. */
     public const THEME = ['h' => 0.0, 's' => 0.0, 'l' => 98.04];
 
     private static ?array $palette = null;

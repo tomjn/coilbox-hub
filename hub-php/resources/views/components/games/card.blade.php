@@ -1,4 +1,4 @@
-{{-- One game in the catalog listing, components/GameCard.tsx. Card art on
+{{-- One game in the catalog listing. Card art on
      top where the game has it. Only the name is inside the link, stretched
      over the card, so a screen reader does not announce the whole blurb as
      the link's name. A game with no card art shows its unit renders there

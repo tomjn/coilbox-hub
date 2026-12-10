@@ -15,8 +15,8 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
 
 /**
- * `/moderation/map-packs` and one pack's page, with their writes, from
- * `app/moderation/map-packs` (tomjn/coilbox#3206).
+ * `/moderation/map-packs` and one pack's page, with their writes
+ * (tomjn/coilbox#3206).
  *
  * Every write asks {@see MapPacks} to check the caller's own session may
  * moderate. No cache is named:

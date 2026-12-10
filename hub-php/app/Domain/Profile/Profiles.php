@@ -2,10 +2,9 @@
 
 namespace App\Domain\Profile;
 
-use App\Data\Tables;
-use App\Data\Values;
 use App\Domain\Account\Caller;
 use App\Domain\Account\NotAllowed;
+use App\Support\Values;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -16,8 +15,7 @@ use Illuminate\Support\Facades\DB;
  * name. The unique key on `name_key`, the lower cased name, keeps two
  * accounts from holding the same name, even when both save at once.
  *
- * Supabase had a `profile_on_sign_up` trigger that gave every new account a
- * profile through `seed_profile`. MariaDB has no such trigger, so the hub
+ * MariaDB has no trigger that gives a new account a profile, so the hub
  * calls {@see seed()} whenever it sees an account sign in or use an access
  * token (#601).
  */
@@ -87,7 +85,7 @@ final class Profiles
         if ($session?->userId() !== $userId) {
             throw new NotAllowed('Only the account itself may change its display name.');
         }
-        if (! self::fits(Tables::btrim($name))) {
+        if (! self::fits(trim($name, ' '))) {
             return self::OUT_OF_RANGE;
         }
         // An update that changes nothing counts no rows in MariaDB, so the
@@ -160,11 +158,11 @@ final class Profiles
     {
         foreach (self::NAME_FIELDS as $field) {
             $value = $metadata[$field] ?? null;
-            if (is_string($value) && self::fits($name = Tables::btrim($value))) {
+            if (is_string($value) && self::fits($name = trim($value, ' '))) {
                 return $name;
             }
         }
-        if ($email !== null && self::fits($local = Tables::btrim(explode('@', $email)[0]))) {
+        if ($email !== null && self::fits($local = trim(explode('@', $email)[0], ' '))) {
             return $local;
         }
 

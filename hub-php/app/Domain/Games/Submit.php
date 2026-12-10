@@ -6,13 +6,12 @@ use App\Domain\Account\Caller;
 use Illuminate\Database\QueryException;
 
 /**
- * The database half of a game facts submission, `lib/games/submit.ts`: the
+ * The database half of a game facts submission: the
  * digest the hub works out for itself, and the one call that decides and
  * writes the whole game in {@see FactsWriter}, because one request touches
  * five tables and a retirement pass that needs the whole unit list.
  *
- * Only the secret key could call the Postgres functions these were before
- * #994, so they still take the admin client and refuse any other.
+ * Only the hub's own server code may call these.
  */
 final class Submit
 {

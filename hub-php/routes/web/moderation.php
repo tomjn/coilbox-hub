@@ -19,8 +19,8 @@ use App\Http\Controllers\Moderation\TrailController;
 use App\Http\Controllers\Moderation\UsersController;
 use Illuminate\Support\Facades\Route;
 
-// Every page and every write asks is_moderator() for itself. The Next app's
-// server actions become plain form posts under the page they belong to.
+// Every page and every write asks is_moderator() for itself. Writes are plain
+// form posts under the page they belong to.
 
 Route::get('/moderation', [ReportsController::class, 'index']);
 Route::post('/moderation/reports', [ReportsController::class, 'act']);

@@ -1,5 +1,5 @@
-{{-- Factions as a row of toggles rather than a dropdown,
-     components/FactionToggles.tsx. Each option is a link, so the URL carries
+{{-- Factions as a row of toggles rather than a dropdown. Each option is a
+     link, so the URL carries
      the choice and the back button walks back through sides. `options` is a
      list of ['key', 'label', 'href', 'active']. --}}
 @props(['options', 'label' => 'Faction'])

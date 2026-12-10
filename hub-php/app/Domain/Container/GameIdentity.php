@@ -3,8 +3,7 @@
 namespace App\Domain\Container;
 
 /**
- * How a container names the game it targets (Coilbox #1335), from the Next
- * app's `lib/container/gameIdentity.ts`. `name` is the exact archive name and
+ * How a container names the game it targets (Coilbox #1335). `name` is the exact archive name and
  * pins one build. `shortname` is the modinfo shortname and is stable across
  * releases. Either may be absent, never both.
  *

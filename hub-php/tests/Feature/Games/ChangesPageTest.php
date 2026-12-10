@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Games;
 
-use App\Data\Values;
+use App\Support\Values;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\SeedsGameCatalogue;

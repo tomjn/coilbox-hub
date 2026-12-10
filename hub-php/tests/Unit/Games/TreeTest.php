@@ -2,7 +2,6 @@
 
 namespace Tests\Unit\Games;
 
-use App\Data\Rest;
 use App\Domain\Games\Tree;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\SeedsGameUnitFacts;
@@ -270,26 +269,6 @@ class TreeTest extends TestCase
         $this->hold($this->stored(), ['armcom']);
 
         $this->assertStringNotContainsString('armbrawl', json_encode(Tree::loadTree('BA')));
-    }
-
-    public function test_a_game_larger_than_one_response_still_draws_a_whole_tree(): void
-    {
-        // A response is capped at the hub's row limit. A read that took one request
-        // for the lot did not draw a smaller tree, it drew a wrong one: every
-        // build option pointing past the cap read as dangling and its branch
-        // vanished.
-        $wide = [['unit_name' => 'armcom', 'full_name' => 'Commander', 'build_options' => ['zzlast'], 'faction_key' => 'arm', 'removed_at' => null]];
-        for ($index = 0; $index < Rest::MAX_ROWS; $index++) {
-            $wide[] = ['unit_name' => sprintf('filler%04d', $index), 'full_name' => 'Filler '.$index, 'build_options' => [], 'faction_key' => 'arm', 'removed_at' => null];
-        }
-        $wide[] = ['unit_name' => 'zzlast', 'full_name' => 'Last Unit', 'build_options' => [], 'faction_key' => 'arm', 'removed_at' => null];
-        $this->hold($wide, ['armcom']);
-
-        $tree = Tree::loadTree('BA');
-
-        // zzlast sorts last, so it is past the first response. Its branch has to survive.
-        $this->assertSame(['zzlast'], $this->node($tree['factions'][0]['units'], 'armcom')['builds']);
-        $this->assertSame(['armcom', 'zzlast'], $this->names($tree['factions'][0]['units']));
     }
 
     public function test_a_faction_scope_keeps_the_whole_walk_to_that_sides_units(): void

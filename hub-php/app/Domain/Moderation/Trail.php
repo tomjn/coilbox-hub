@@ -2,15 +2,15 @@
 
 namespace App\Domain\Moderation;
 
-use App\Data\Values;
 use App\Domain\Assets\AssetRows;
 use App\Domain\Profile\Profiles;
+use App\Support\Values;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Reading `public.asset_event` back, `lib/assets/trail.ts` (issue #115).
+ * Reading `public.asset_event` back (issue #115).
  *
  * Unwinding an account gone bad needs two lists: what it uploaded, off
  * `asset.uploaded_by`, and what it did, off `asset_event.actor`. Neither

@@ -2,13 +2,13 @@
 
 namespace App\Domain\Assets;
 
-use App\Data\Values;
+use App\Support\Values;
 use Illuminate\Database\Query\Builder;
 
 /**
  * `asset` rows read and written with the query builder (#992), in the shape
- * callers had from the old data layer: whole numbers as ints, heights as
- * Postgres `real`s and times as `2026-11-19T10:00:00.123+00:00`.
+ * callers and the API use: whole numbers as ints, heights rounded to single
+ * precision and times as `2026-11-19T10:00:00.123+00:00`.
  */
 final class AssetRows
 {

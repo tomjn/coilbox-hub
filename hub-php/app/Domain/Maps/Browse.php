@@ -2,12 +2,12 @@
 
 namespace App\Domain\Maps;
 
-use App\Data\Values;
 use App\Domain\Downloads\Downloads;
 use App\Domain\Mirrors\Sources;
 use App\Domain\Replays\MapTotals;
 use App\Support\FullTextSearch;
 use App\Support\TextOrder;
+use App\Support\Values;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -87,7 +87,7 @@ final class Browse
             [$sql, $bindings] = MapTags::has($tag);
             $query->whereRaw($sql, $bindings);
         }
-        // A credit that folds to nothing filters nothing, as it did on the old view.
+        // A credit that folds to nothing filters nothing.
         if ($authorKey !== null && $authorKey !== '') {
             self::creditedTo($query, $authorKey);
         }

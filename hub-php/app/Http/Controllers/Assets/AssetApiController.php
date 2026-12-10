@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Assets;
 
-use App\Data\DataException;
 use App\Domain\Account\Caller;
 use App\Domain\Assets\AssetHaveApi;
 use App\Domain\Assets\AssetPicturesApi;
@@ -14,6 +13,7 @@ use App\Domain\Assets\ImageHeader;
 use App\Domain\Assets\Js;
 use App\Domain\Assets\SourceConflict;
 use App\Domain\Assets\StagedAssetExistsException;
+use App\Domain\Assets\StagedObjectException;
 use App\Domain\Assets\Staging;
 use App\Domain\Assets\Upload;
 use App\Domain\Assets\UploadIp;
@@ -26,8 +26,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 
 /**
- * `/api/v1/assets/pictures`, `/have` and `/upload`, the three routes under
- * `app/api/v1/assets/` in the Next app.
+ * `/api/v1/assets/pictures`, `/have` and `/upload`.
  *
  * None of the three answers may be cached: each goes stale the moment
  * anything is uploaded, approved or promoted.
@@ -38,7 +37,7 @@ class AssetApiController extends Controller
 
     /**
      * Which of these identities the hub has a picture of, and where. No token:
-     * it reads as `anon`, so only approved rows can answer. A failed lookup
+     * only approved rows can answer. A failed lookup
      * reads as "no picture" rather than a 503, which is only safe because
      * nothing may cache the answer.
      */
@@ -163,7 +162,7 @@ class AssetApiController extends Controller
             Staging::put(Caller::server(), $check['path'], $bytes, $declaration['mime']);
         } catch (StagedAssetExistsException) {
             // Kept as it is.
-        } catch (DataException) {
+        } catch (StagedObjectException) {
             return Api::error('The asset store would not accept that upload just now.', 502);
         }
 
@@ -175,7 +174,7 @@ class AssetApiController extends Controller
             return Api::error('The asset was uploaded but its record could not be written.', 503);
         }
 
-        // Not on an upload that skipped the queue: the purge trigger only fires on the way into approved.
+        // Not on an upload that skipped the queue. Approval forgets the address, and that upload is approved already.
         if (! $skipQueue) {
             UploadIp::record($assetId, UploadIp::clientIp($request));
         }

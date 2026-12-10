@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Moderation;
 
 use App\Auth\HubSession;
-use App\Data\DataException;
 use App\Domain\Moderation\Access;
 use App\Domain\Skins\SkinModeration;
 use App\Domain\Skins\Skins;
@@ -30,7 +29,7 @@ class SkinsController extends ModerationController
         $skinId = (string) $request->input('skin_id', '');
         try {
             $closed = SkinModeration::remove($userId, $skinId);
-        } catch (DataException|QueryException $e) {
+        } catch (QueryException $e) {
             report($e);
 
             return self::landing($request, $skinId, false, self::NOT_SAVED);

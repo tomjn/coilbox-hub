@@ -1,4 +1,4 @@
-{{-- StageStats in components/UnitStages.tsx. The stats across the stages. A
+{{-- The stats across the stages. A
      row that never changes prints quiet, so what moves stands out. --}}
 @props(['stages', 'rows'])
 <div class="overflow-x-auto">

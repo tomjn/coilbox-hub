@@ -2,11 +2,11 @@
 
 namespace App\Domain\Games;
 
-use App\Data\Values;
+use App\Support\Values;
 
 /**
- * The check constraints Postgres had on the rows a game facts submission
- * writes, and how those rows are stored (#994). A refusal carries Postgres's
+ * The check constraints on the rows a game facts submission writes, and how
+ * those rows are stored (#994). A refusal carries Postgres's
  * words, because the facts API sends them back to Coilbox as `said`.
  */
 final class FactRows

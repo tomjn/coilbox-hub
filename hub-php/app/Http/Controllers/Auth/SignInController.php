@@ -15,7 +15,6 @@ use Illuminate\View\View;
 use Laravel\Socialite\Two\InvalidStateException;
 use RuntimeException;
 
-/** `app/auth/*` and `app/sign-in` in the Next app. */
 class SignInController
 {
     /** The sign in page, which offers each provider. */
@@ -115,8 +114,7 @@ class SignInController
 
     /**
      * Where to go after signing in: a same site path from the form, else the
-     * page the button was on, else the home page. `signInNext` in the Next app.
-     * Only paths, never another origin, so this cannot be an open redirect.
+     * page the button was on, else the home page. Only paths, never another origin, so this cannot be an open redirect.
      */
     public static function next(mixed $field, ?string $referer): string
     {

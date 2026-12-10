@@ -2,19 +2,18 @@
 
 namespace App\Domain\Gallery;
 
-use App\Data\Values;
 use App\Domain\Games\Stored;
 use App\Support\FullTextSearch;
+use App\Support\Values;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Gallery items read with the query builder (#991), in the shape pages and
- * `/api/v1/items` had from the old data layer: tags decoded, times as
+ * `/api/v1/items` send: tags decoded, times as
  * `2026-11-19T10:00:00.123+00:00` and the container as jsonb text.
  *
- * Who sees what is the rule Postgres had as `item_read_live` and
- * `item_read_moderators`:
+ * Who sees what:
  *
  * - Anybody sees a live item, one with no `deleted_at`.
  * - A signed in author also sees their own withdrawn items.
@@ -51,7 +50,7 @@ final class Items
     }
 
     /**
-     * The rows of a query, each column in the shape the old data layer gave.
+     * The rows of a query, each column in the shape described above.
      * Select `container` with {@see containerText()} to get it as text.
      *
      * @return list<array<string, mixed>>
@@ -180,9 +179,9 @@ final class Items
     }
 
     /**
-     * What Postgres's foreign keys to `auth.users` did to the gallery when an
-     * account was deleted: its items and the reports on them go, and it is
-     * taken off the reports and featured items it only touched.
+     * What deleting an account does to the gallery: its items and the reports
+     * on them go, and it is taken off the reports and featured items it only
+     * touched.
      */
     public static function forgetAuthor(string $userId): void
     {

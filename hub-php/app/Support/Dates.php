@@ -7,8 +7,7 @@ use DateTimeZone;
 use Exception;
 
 /**
- * Dates as people read them, from the Next app's `lib/text/dates.ts`: the
- * day in British order and in UTC, so every reader and the server agree.
+ * Dates as people read them: the day in British order and in UTC, so every reader and the server agree.
  * The relative form ("3 days ago") is drawn in the browser, which knows the
  * time now.
  */

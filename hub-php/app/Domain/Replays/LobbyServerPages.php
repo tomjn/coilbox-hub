@@ -2,7 +2,7 @@
 
 namespace App\Domain\Replays;
 
-use App\Data\StagedObjects;
+use App\Domain\Assets\StagedObjects;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;

@@ -1,4 +1,4 @@
-{{-- UnitHead in compare/page.tsx. A column head: the unit's picture and name,
+{{-- A column head: the unit's picture and name,
      linking to its page at the release being compared. --}}
 @props(['shortname', 'unit', 'label', 'picture' => null, 'release'])
 @use('App\Domain\Games\UnitRelease')

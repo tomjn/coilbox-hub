@@ -8,8 +8,8 @@ use stdClass;
  * The few JavaScript behaviours the map code depends on for exact answers.
  *
  * The facts digest and the length limits were defined against JavaScript
- * strings and numbers. A digest computed here has to equal the one the Next
- * app stored, so the string forms must match to the byte.
+ * strings and numbers. A digest computed here has to equal the one already
+ * stored, so the string forms must match to the byte.
  */
 final class Js
 {

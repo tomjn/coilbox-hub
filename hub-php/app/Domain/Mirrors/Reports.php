@@ -2,11 +2,11 @@
 
 namespace App\Domain\Mirrors;
 
-use App\Data\Values;
 use App\Domain\Points\CommunityPoints;
 use App\Domain\Replays\ReplayUploads;
 use App\Domain\Replays\TrackUploads;
 use App\Support\HubCache;
+use App\Support\Values;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;

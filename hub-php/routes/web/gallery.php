@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', [GalleryController::class, 'home']);
 Route::get('/gallery', [GalleryController::class, 'index']);
-// The Next app's rewrite target. Kept so a link to it still works.
+// An old address for the filtered gallery. Kept so a link to it still works.
 Route::get('/gallery/filtered', [GalleryController::class, 'index']);
 
 Route::get('/item/{id}', [ItemController::class, 'show']);

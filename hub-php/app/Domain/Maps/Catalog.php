@@ -4,7 +4,7 @@ namespace App\Domain\Maps;
 
 /**
  * The request caps, read out of the vendored map catalog rather than written
- * out here, `lib/maps/catalog.ts`. The client batches on the same file, so the
+ * out here. The client batches on the same file, so the
  * number it splits on and the number the hub enforces are one number.
  */
 final class Catalog

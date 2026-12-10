@@ -24,8 +24,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 /**
- * `/moderation`, the report queue and what is featured, from
- * `app/moderation/page.tsx` and `actOnReport` in `app/moderation/actions.ts`.
+ * `/moderation`, the report queue and what is featured.
  */
 class ReportsController extends ModerationController
 {
@@ -71,8 +70,8 @@ class ReportsController extends ModerationController
      */
     public function act(Request $request): RedirectResponse
     {
-        // Row level security refuses a stranger too. This refuses them before
-        // any write is sent, as every other moderation action does.
+        // Refuses a stranger before any write is sent, as every other
+        // moderation action does.
         $client = Access::moderatorCaller();
         $userId = HubSession::userId();
         if ($client === null || $userId === null) {

@@ -3,8 +3,7 @@
 namespace App\Domain\Games;
 
 /**
- * Whether a side is the die roll rather than an army, as `lib/games/factions.ts`
- * (#280).
+ * Whether a side is the die roll rather than an army (#280).
  *
  * Games report a faction called Random so a lobby can pick one for you. It has
  * no units of its own worth a strip, a filter or a tree block. The games

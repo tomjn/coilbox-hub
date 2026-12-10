@@ -9,7 +9,7 @@ Route::withoutMiddleware('web')->group(function () {
     Route::get('/robots.txt', [SeoController::class, 'robots']);
     Route::get('/sitemap.xml', [SeoController::class, 'sitemap']);
 
-    // Link preview cards, at the paths the Next app's `opengraph-image` files had.
+    // Link preview cards.
     Route::get('/opengraph-image', [OgImageController::class, 'home']);
     Route::get('/item/{id}/opengraph-image', [OgImageController::class, 'item']);
     Route::get('/map/{slug}/opengraph-image', [OgImageController::class, 'map']);

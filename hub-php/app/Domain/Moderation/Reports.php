@@ -2,7 +2,7 @@
 
 namespace App\Domain\Moderation;
 
-use App\Data\Values;
+use App\Support\Values;
 use Closure;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -10,8 +10,7 @@ use Illuminate\Support\Str;
 
 /**
  * Every write to `report`, the reports on items, maps, replays and skins
- * (#991). These are the rules Postgres's policies, checks and the
- * `dedupe_open_report` trigger held:
+ * (#991), and the rules on them:
  *
  * - Anybody may file a report, signed in or not. Each caller decides who may
  *   report its kind of thing.
@@ -161,7 +160,7 @@ final class Reports
     }
 
     /**
-     * The check a new report breaks, by its Postgres name, or null.
+     * The check a new report breaks, by its check name, or null.
      *
      * @param  array<string, mixed>  $report
      * @param  array<string, mixed>  $named  the things it names

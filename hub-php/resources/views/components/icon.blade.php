@@ -1,5 +1,5 @@
 @props(['name'])
-{{-- The hub's icon set, from components/icons.tsx: one 24px grid and stroke
+{{-- The hub's icon set: one 24px grid and stroke
      weight, the same as the coil mark. Every icon sits beside its own text
      label, so it is hidden from assistive technology. --}}
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" {{ $attributes }}>

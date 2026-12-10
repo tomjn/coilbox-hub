@@ -5,10 +5,8 @@ namespace App\Domain\Gallery;
 use stdClass;
 
 /**
- * How much a unit tweak project changes, from the Next app's
- * `lib/gallery/modProjectPreview.ts`. Reads the five stores under
- * `payload.edits`, which is also the shape the card's batched lookup asks
- * PostgREST for. The counting functions take decoded JSON as associative
+ * How much a unit tweak project changes. Reads the five stores under
+ * `payload.edits`, which is also the shape the card's batched lookup reads. The counting functions take decoded JSON as associative
  * arrays or as `stdClass` objects. {@see details} needs the `stdClass` form,
  * from `Json::decode()`, because Lua output tells `{}` from `[]`.
  */
@@ -331,9 +329,7 @@ final class ModProject
     }
 
     /**
-     * Ported from `luaLiteral` in the Next app's `lib/workshop/lua.ts`, which
-     * another port covers in its own class. Only what the changelog needs is
-     * here. A table of nothing but scalars stays on one line up to sixty
+     * Only what the changelog needs is here. A table of nothing but scalars stays on one line up to sixty
      * columns, a sequence is written with its indices, and an object's keys are
      * sorted by byte, which is code point order for UTF-8.
      */

@@ -2,16 +2,15 @@
 
 namespace App\Domain\Assets;
 
-use App\Data\Values;
 use App\Http\Middleware\PromotionJobToken;
+use App\Support\Values;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 /**
  * What the promotion job and the allowances page do to stored pictures and
- * the staging bucket (#992). These were the Postgres functions granted to the
- * service role only. Nothing here asks who is calling: they are reached only
+ * the staging bucket (#992). Nothing here asks who is calling: they are reached only
  * through the promotion job's token ({@see PromotionJobToken})
  * and the moderators' allowances page.
  */
@@ -181,8 +180,8 @@ final class StagedStorage
     }
 
     /**
-     * The paths a game's logo, banner or card holds in the bucket. Postgres's
-     * functions left the card out, which let the sweep delete a staged card.
+     * The paths a game's logo, banner or card holds in the bucket. The card is
+     * here so the sweep never deletes a staged card.
      *
      * @return list<string>
      */

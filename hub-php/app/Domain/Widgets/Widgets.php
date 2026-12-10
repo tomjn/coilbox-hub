@@ -2,7 +2,7 @@
 
 namespace App\Domain\Widgets;
 
-use App\Data\StagedObjects;
+use App\Domain\Assets\StagedObjects;
 use App\Domain\Gallery\Filters;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;

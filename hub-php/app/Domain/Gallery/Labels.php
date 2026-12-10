@@ -7,7 +7,7 @@ use App\Domain\Skins\Skins;
 use App\Domain\Widgets\Widgets;
 
 /**
- * What to call a thing on screen, from the Next app's `lib/gallery/label.ts`.
+ * What to call a thing on screen.
  * A challenge's mode leads its label, since warpath and conquest are separate
  * things to a player. Any other unrecognised kind shows as itself.
  */

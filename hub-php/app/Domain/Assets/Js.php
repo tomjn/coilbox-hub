@@ -5,8 +5,7 @@ namespace App\Domain\Assets;
 use stdClass;
 
 /**
- * The JavaScript behaviours the asset routes' body parsing depends on, so the
- * same body is refused with the same message as in the Next app.
+ * The JavaScript behaviours the asset routes' body parsing depends on.
  */
 final class Js
 {

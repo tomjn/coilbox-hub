@@ -1,5 +1,5 @@
 @props(['shareUrl', 'variant' => 'quiet'])
-{{-- components/ImportLink.tsx. The link opens Coilbox. If nothing happens,
+{{-- The link opens Coilbox. If nothing happens,
      Coilbox is probably not installed, so a click also shows a way to get it
      and the link to copy. That help is drawn hidden here and shown by the
      script below. --}}

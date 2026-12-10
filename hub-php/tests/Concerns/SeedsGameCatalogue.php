@@ -2,8 +2,8 @@
 
 namespace Tests\Concerns;
 
-use App\Data\Values;
 use App\Domain\Assets\Asset;
+use App\Support\Values;
 use Illuminate\Support\Facades\DB;
 
 /** A small game catalogue in the hub's tables. */

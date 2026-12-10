@@ -2,12 +2,12 @@
 
 namespace App\Domain\Moderation;
 
-use App\Data\Values;
 use App\Domain\Account\Caller;
 use App\Domain\Account\Capabilities;
 use App\Domain\Maps\MapTables;
 use App\Domain\Profile\Author;
 use App\Support\HubCache;
+use App\Support\Values;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -15,8 +15,7 @@ use Illuminate\Support\Facades\Log;
 
 /**
  * Requests to own a map or every map by an author, in `map_ownership_request`,
- * and who owns an author, in `author_owner`. They moved off the data client in
- * #1011, so the rules Postgres held are here:
+ * and who owns an author, in `author_owner` (#1011). The rules on them:
  *
  * - A signed in account asks only for itself, and only one open request per
  *   map and per author at a time.
@@ -43,7 +42,6 @@ final class MapOwnership
             'map_id' => $mapId,
             'author_key' => $authorKey,
             'requested_by' => $userId,
-            // The column's default in Postgres was `current_author_name()`.
             'requested_by_name' => Author::currentName($userId),
             'note' => $note,
             'state' => 'open',

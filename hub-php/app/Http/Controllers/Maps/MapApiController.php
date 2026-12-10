@@ -26,8 +26,8 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Log;
 
 /**
- * The desktop app's map routes: `app/api/v1/maps`, `maps/have`, `maps/lookup`
- * and `map-packs` in the Next app.
+ * The desktop app's map routes: `/api/v1/maps`, `maps/have`, `maps/lookup`
+ * and `map-packs`.
  *
  * The three POST answers are functions of the request body, so they carry
  * `no-store`: anything holding them by URL would serve one caller's answer to
@@ -139,7 +139,8 @@ class MapApiController extends Controller
 
     /**
      * What the hub knows about each map. No token: everything here is on the
-     * public map pages. The secret key is for calling `map_facts`.
+     * public map pages. It reads as the server because {@see Lookup::facts()}
+     * refuses any other caller.
      */
     public function lookup(Request $request): JsonResponse
     {

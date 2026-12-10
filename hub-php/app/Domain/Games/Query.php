@@ -8,7 +8,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The games listing's read, `lib/games/query.ts`. No pagination, because a
+ * The games listing's read. No pagination, because a
  * catalog of games is a shelf rather than a warehouse. The games, their
  * counts and their downloads are each read once for every game (#990), so the
  * number of queries stays the same as games are added.

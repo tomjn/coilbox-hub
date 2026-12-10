@@ -1,5 +1,5 @@
 {{--
-    A map's minimap with its points drawn on it. components/MapFigure.tsx.
+    A map's minimap with its points drawn on it.
 
     The frame is the map's extent and the picture is stretched to fill it, so a
     point lands at x / width across and z / height down. The layer toggles are

@@ -2,7 +2,6 @@
 
 namespace App\Domain\Games;
 
-use App\Data\DataException;
 use App\Domain\Assets\Asset;
 use App\Domain\Assets\AssetResolver;
 use Illuminate\Database\QueryException;
@@ -43,23 +42,19 @@ final class IconTypes
      *
      * @return array<string, mixed>|null
      *
-     * @throws DataException when a read fails
+     * @throws QueryException when a read fails
      */
     public static function load(string $shortname): ?array
     {
-        try {
-            $game = Viewer::anyone()->games(DB::table('game as g'))->where('g.shortname', $shortname)->first(['g.id', 'g.shortname']);
-            if ($game === null) {
-                return null;
-            }
-            $game = (array) $game;
-            $types = DB::table('game_icon_type')->where('game_id', $game['id'])->orderBy('name')->get(['name', 'size']);
-            $units = DB::table('game_unit')->where('game_id', $game['id'])->whereNull('removed_at')->whereNotNull('icon_type')
-                ->orderBy('unit_name')->pluck('icon_type', 'unit_name')->all();
-            $pictures = self::pictures((string) $game['shortname']);
-        } catch (QueryException $e) {
-            throw new DataException($e->getMessage());
+        $game = Viewer::anyone()->games(DB::table('game as g'))->where('g.shortname', $shortname)->first(['g.id', 'g.shortname']);
+        if ($game === null) {
+            return null;
         }
+        $game = (array) $game;
+        $types = DB::table('game_icon_type')->where('game_id', $game['id'])->orderBy('name')->get(['name', 'size']);
+        $units = DB::table('game_unit')->where('game_id', $game['id'])->whereNull('removed_at')->whereNotNull('icon_type')
+            ->orderBy('unit_name')->pluck('icon_type', 'unit_name')->all();
+        $pictures = self::pictures((string) $game['shortname']);
 
         return [
             'format' => self::FORMAT,

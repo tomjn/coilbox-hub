@@ -2,10 +2,10 @@
 
 namespace Tests\Feature\Assets;
 
-use App\Data\StagedObjects;
-use App\Data\Values;
+use App\Domain\Assets\StagedObjects;
 use App\Domain\Assets\Upload;
 use App\Support\HubCache;
+use App\Support\Values;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;

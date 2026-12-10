@@ -5,8 +5,7 @@ namespace App\Domain\Maps;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Who may edit a map's download sources (#994, the Postgres function
- * `can_edit_map`): a moderator, the map's owner, or the owner of a person it
+ * Who may edit a map's download sources (#994): a moderator, the map's owner, or the owner of a person it
  * credits. Nobody signed in may edit none.
  */
 final class MapEditors

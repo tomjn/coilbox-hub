@@ -2,8 +2,8 @@
 
 namespace App\Domain\Replays;
 
-use App\Data\StagedObjects;
-use App\Data\Values;
+use App\Domain\Assets\StagedObjects;
+use App\Support\Values;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;

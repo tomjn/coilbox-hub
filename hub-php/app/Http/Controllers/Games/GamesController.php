@@ -39,7 +39,7 @@ class GamesController extends Controller
         ]);
     }
 
-    /** One game's page, `app/games/[shortname]/page.tsx`. */
+    /** One game's page. */
     public function show(Request $request, string $shortname): View
     {
         $page = Cached::gamePage($shortname);

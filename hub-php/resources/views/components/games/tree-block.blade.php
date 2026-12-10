@@ -1,4 +1,4 @@
-{{-- One faction's block of the build tree, components/GameTree.tsx TreeBlock.
+{{-- One faction's block of the build tree.
      It hangs from its start unit and a unit opens once across the page, which
      keeps a request bounded whatever the build graph is. --}}
 @props(['game', 'heading', 'note' => null, 'roots', 'byName', 'pictures', 'claims'])

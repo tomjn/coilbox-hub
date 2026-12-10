@@ -1,5 +1,5 @@
 @props(['kind', 'mode' => null])
-{{-- components/KindIcon.tsx: one glyph per kind, the mode first for a
+{{-- One glyph per kind, the mode first for a
      challenge. A kind with no glyph draws nothing. --}}
 @php
     $glyph = match (true) {

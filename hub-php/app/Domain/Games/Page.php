@@ -2,7 +2,6 @@
 
 namespace App\Domain\Games;
 
-use App\Data\DataException;
 use App\Domain\Mirrors\Sources;
 use App\Support\TextOrder;
 use Illuminate\Database\QueryException;
@@ -137,7 +136,7 @@ final class Page
 
     /**
      * The game's uploads on the healthy hub mirrors, newest upload first.
-     * Supabase's function knew only the newest upload. A failed read leaves
+     * A failed read leaves
      * the page without them rather than without the page.
      *
      * @return list<array<string, mixed>>
@@ -149,7 +148,7 @@ final class Page
         }
         try {
             $copies = Sources::gameUploads($gameId);
-        } catch (DataException|QueryException) {
+        } catch (QueryException) {
             return [];
         }
 

@@ -1,4 +1,4 @@
-{{-- UnitPortrait in components/UnitPictures.tsx. The buildpic, or whatever the
+{{-- The buildpic, or whatever the
      render resolution found. A render shown in its place is captioned with its
      angle, following the bytes served rather than the slot. --}}
 @props(['label', 'asset'])

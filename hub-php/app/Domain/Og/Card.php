@@ -5,13 +5,11 @@ namespace App\Domain\Og;
 use GdImage;
 
 /**
- * Draws the 1200 by 630 link preview cards with GD, in place of `next/og`.
+ * Draws the 1200 by 630 link preview cards with GD.
  *
- * The positions follow what Satori worked out for the Next app's flex layout:
- * 72 pixels of padding, a kind label at the top, the title block in the
+ * The layout is 72 pixels of padding, a kind label at the top, the title block in the
  * middle and a credit at the bottom, spaced evenly. Text is Geist Regular for
- * every line, as the reference renders it, because `next/og` bundles only that
- * weight and drew the 600 weight titles with it too.
+ * every line.
  */
 final class Card
 {
@@ -33,7 +31,7 @@ final class Card
 
     private const NORMAL_LINE = 1.3;
 
-    /** The hub's own card, `app/opengraph-image.tsx`: the coil above the name, centred. */
+    /** The hub's own card: the coil above the name, centred. */
     public static function home(): string
     {
         $image = self::canvas();

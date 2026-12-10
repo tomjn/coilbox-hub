@@ -21,9 +21,8 @@ use Illuminate\Http\Response;
 use Illuminate\View\View;
 
 /**
- * `/maps` and `/map/{slug}`. The Next app served `/maps` with no filter key
- * from the CDN and rewrote a filtered request to `/maps/filtered`. Here one
- * action reads the query either way, since unknown keys are dropped anyway.
+ * `/maps` and `/map/{slug}`. One action reads the query, filtered or not,
+ * since unknown keys are dropped anyway.
  */
 class MapsController extends Controller
 {

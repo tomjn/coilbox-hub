@@ -1,5 +1,5 @@
 {{--
-    One map in the catalog listing. components/MapCard.tsx in the Next app.
+    One map in the catalog listing.
 
     Leads with the picture in a square frame, drawn at the map's own
     proportions and never squashed. A map with nothing stored gets the

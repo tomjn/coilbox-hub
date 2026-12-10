@@ -3,8 +3,7 @@
 namespace App\Domain\Assets;
 
 /**
- * The words the hub uses for a row in `public.asset`, `lib/assets/asset.ts` in
- * the Next app.
+ * The words the hub uses for a row in `public.asset`.
  *
  * The literal lists are repeated in the migrations as check constraints, and
  * `AssetTest` compares the two. The names Coilbox also has to know are read

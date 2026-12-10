@@ -2,8 +2,6 @@
 
 namespace Tests\Feature\Profile;
 
-use App\Data\Data;
-use App\Data\DataException;
 use App\Domain\Account\Caller;
 use App\Domain\Account\NotAllowed;
 use App\Domain\Profile\Profiles;
@@ -91,19 +89,5 @@ class ProfilesTest extends TestCase
         $this->assertSame([], Profiles::names([]));
         $this->assertSame(self::STRANGER, Profiles::idForName('STRANGER'));
         $this->assertNull(Profiles::idForName('Stran%'));
-    }
-
-    public function test_the_data_client_refuses_the_profile_and_capability_tables(): void
-    {
-        foreach (['profile', 'user_capability'] as $table) {
-            foreach ([Data::anon(), Data::forUser(self::OWNER, 'aal1'), Data::admin()] as $client) {
-                try {
-                    $client->from($table)->select('*')->get();
-                    $this->fail($client->role().' read '.$table);
-                } catch (DataException $e) {
-                    $this->assertSame('PGRST205', $e->errorCode);
-                }
-            }
-        }
     }
 }

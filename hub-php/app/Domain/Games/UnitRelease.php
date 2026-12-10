@@ -4,7 +4,7 @@ namespace App\Domain\Games;
 
 /**
  * A unit at a past release is addressed as `<unit>@<release>` in the unit's own
- * path segment, as `lib/games/unitRelease.ts`, so the page has one param.
+ * path segment, so the page has one param.
  *
  * Both halves are percent-encoded, which turns any `@` in them into `%40`, so
  * the only literal `@` is the separator.

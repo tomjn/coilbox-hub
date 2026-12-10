@@ -2,7 +2,7 @@
 
 namespace App\Domain\Skins;
 
-use App\Data\StagedObjects;
+use App\Domain\Assets\StagedObjects;
 use App\Domain\Gallery\Filters;
 use App\Domain\Widgets\Widgets;
 use App\Support\Site;

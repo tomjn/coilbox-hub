@@ -12,7 +12,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
 /**
- * `/ops`, the allowances page, from `app/ops/page.tsx` (issue #113). Behind
+ * `/ops`, the allowances page (issue #113). Behind
  * `is_moderator()` because no other capability fits. The numbers count
  * pictures in every moderation state.
  */

@@ -6,8 +6,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 
 /**
- * Responses for `/api/v1`, matching `lib/api/response.ts` and `lib/api/cors.ts`
- * in the Next app. The desktop app reads these, so the JSON shapes, status
+ * Responses for `/api/v1`. The desktop app reads these, so the JSON shapes, status
  * codes and headers are a contract: change them only alongside Coilbox.
  */
 final class Api
@@ -18,7 +17,7 @@ final class Api
         'Access-Control-Allow-Headers' => 'Authorization, Content-Type',
     ];
 
-    /** Success responses may be held for a minute, as in the Next app. */
+    /** Success responses may be held for a minute. */
     public const SUCCESS_CACHE = 'public, max-age=60, s-maxage=60';
 
     public static function json(mixed $body, int $status = 200, ?string $cacheControl = self::SUCCESS_CACHE): JsonResponse

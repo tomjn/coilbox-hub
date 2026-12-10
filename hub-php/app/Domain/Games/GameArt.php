@@ -5,8 +5,7 @@ namespace App\Domain\Games;
 use App\Domain\Assets\Cdn;
 
 /**
- * Where a game's pictures are drawn from, before and after promotion, the URL
- * half of `lib/games/art.ts`. The route that serves a staged picture belongs
+ * Where a game's pictures are drawn from, before and after promotion. The route that serves a staged picture belongs
  * to the assets area.
  *
  * Game art sits at a fixed path that each upload overwrites, so the hub's own

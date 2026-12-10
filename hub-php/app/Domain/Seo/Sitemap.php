@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 /**
- * Every public page, as one file, from `app/sitemap.ts` and `lib/sitemap`.
+ * Every public page, as one file.
  *
  * One loader per tag, so a write clears only what it touched. Each reads every
  * row, and a failed read throws, because a cached short list would drop pages
@@ -73,7 +73,7 @@ final class Sitemap
         return $entries;
     }
 
-    /** The XML as Next writes a `MetadataRoute.Sitemap`. @param list<array{url: string, lastModified?: string}> $entries */
+    /** @param list<array{url: string, lastModified?: string}> $entries */
     public static function xml(array $entries): string
     {
         $out = '<?xml version="1.0" encoding="UTF-8"?>'."\n".'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'."\n";
@@ -100,8 +100,8 @@ final class Sitemap
     }
 
     /**
-     * Items the public can see. The anonymous client means row level security
-     * leaves out a withdrawn item, the same as the gallery.
+     * Items the public can see. A withdrawn item is left out, the same as in
+     * the gallery.
      *
      * Every loader holds its read for weeks. Every write clears it by tag, so
      * this only bounds an edit made straight in the database, and a crawler

@@ -20,8 +20,7 @@ use Illuminate\Support\Facades\Http;
 use Throwable;
 
 /**
- * The link preview for each page, from the `opengraph-image.tsx` routes and
- * `lib/cache/card.ts`. Each card is drawn once and its PNG held under the
+ * The link preview for each page. Each card is drawn once and its PNG held under the
  * tags of what it shows, so an edit clears the card with the page.
  *
  * Each reads through the loader its page uses, so a withdrawn item, a map the
@@ -30,12 +29,11 @@ use Throwable;
  */
 final class Cards
 {
-    /** Logo types GD can draw. The Next renderer could not decode WebP, GD can. */
+    /** Logo types GD can draw. */
     private const LOGO_TYPES = ['image/png', 'image/apng', 'image/jpeg', 'image/gif', 'image/webp'];
 
     /**
-     * The card a page links to, by its path. Next took the nearest
-     * `opengraph-image` up the route tree, so every page under an item, a map,
+     * The card a page links to, by its path. Every page under an item, a map,
      * a game, a widget or a skin uses that card and every other page uses the
      * hub's own.
      */

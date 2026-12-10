@@ -2,8 +2,6 @@
 
 namespace App\Domain\Moderation;
 
-use App\Data\Tables;
-use App\Data\Values;
 use App\Domain\Account\Caller;
 use App\Domain\Account\Capabilities;
 use App\Domain\Games\Stored;
@@ -11,12 +9,12 @@ use App\Domain\Maps\AuthorNames;
 use App\Domain\Maps\MapTables;
 use App\Domain\Maps\Refused;
 use App\Support\TextOrder;
+use App\Support\Values;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Saying that several author keys are one person, `lib/maps/authorMerge.ts`
- * (issues #193 and #442).
+ * Saying that several author keys are one person (issues #193 and #442).
  *
  * `public.author_key` folds case and clan tags. What no rule can know is that
  * `bherith` is a typo or that `original from Beherith` is Beherith, and
@@ -188,10 +186,10 @@ final class AuthorMerge
         if (! Capabilities::isModerator($session)) {
             return 'refused';
         }
-        $into = Tables::btrim($into);
-        $name = Tables::btrim(trim($name));
+        $into = trim($into, ' ');
+        $name = trim($name);
         $name = $name === '' ? null : $name;
-        $note = Tables::btrim(trim($note));
+        $note = trim($note);
         $note = $note === '' ? null : $note;
         if ($into === '') {
             return 'refused';
@@ -204,7 +202,7 @@ final class AuthorMerge
                     return 'chained';
                 }
                 $from = array_values(array_unique(array_filter(
-                    array_map(Tables::btrim(...), $keys),
+                    array_map(fn (string $key) => trim($key, ' '), $keys),
                     fn (string $key) => $key !== '' && $key !== $into,
                 )));
                 if ($from === [] && $name === null) {

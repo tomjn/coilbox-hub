@@ -1,4 +1,4 @@
-{{-- One unit in the encyclopedia's grid, components/UnitCard.tsx. A buildpic
+{{-- One unit in the encyclopedia's grid. A buildpic
      and a name. A unit with no picture gets the drawing rather than a hole,
      square and quiet, since the cell prints the name below it. A retired unit,
      listed only when the visitor asks for them, says so. --}}

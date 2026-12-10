@@ -2,7 +2,7 @@
 
 namespace App\Domain\Mirrors;
 
-use App\Data\Values;
+use App\Support\Values;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;

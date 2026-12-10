@@ -6,8 +6,7 @@ use Illuminate\Database\Query\Builder;
 
 /**
  * Who is looking at the game catalogue, and so which hidden games and
- * releases they may see (#990). These are the rules Postgres had as
- * `game_row_visible` and `game_version_visible`:
+ * releases they may see (#990):
  *
  * - Anybody sees a game that is not hidden.
  * - A signed in owner also sees their own hidden game.
@@ -65,7 +64,7 @@ final class Viewer
      * Leaves out the unit revisions this viewer may not see: those of a
      * hidden game or of a hidden release. The query must join the unit's game
      * as `$game` and the revision as `$revision`. A revision whose release
-     * has no `game_version` row shows, as it did in Postgres.
+     * has no `game_version` row shows.
      */
     public function revisions(Builder $query, string $game = 'g', string $revision = 'r'): Builder
     {

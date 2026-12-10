@@ -3,8 +3,7 @@
 namespace App\Domain\Gallery;
 
 /**
- * The shape check on `POST /api/v1/items`, from the Next app's
- * `lib/api/publish.ts`. As strict as the list's query string: a client that
+ * The shape check on `POST /api/v1/items`. As strict as the list's query string: a client that
  * sent `Tags` and had it ignored is worse off than one told the name is wrong.
  * What makes a code publishable is {@see Publisher}'s job, shared with the form.
  */

@@ -3,8 +3,7 @@
 namespace App\Domain\Games;
 
 /**
- * What a unit's stats say, in the words a page prints, as `lib/games/stats.ts`
- * (#227).
+ * What a unit's stats say, in the words a page prints (#227).
  *
  * The stats blob is whatever the extraction measured, schemaless by design.
  * This prints the keys it has been told about in the words players use, and

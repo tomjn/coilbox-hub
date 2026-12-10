@@ -10,10 +10,8 @@ use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
- * What changed between two releases, `app/games/[shortname]/changes`. The Next
- * app split it into a static page and a `filtered` one reached by a rewrite
- * when the query carried `from` or `to`. Here one action reads those two keys,
- * and only when one of them is present.
+ * What changed between two releases. One action reads the `from` and `to`
+ * keys, and only when one of them is present.
  */
 class ChangesController extends Controller
 {

@@ -3,7 +3,7 @@
 namespace App\Domain\Maps;
 
 /**
- * The wire shape of `GET /api/v1/map-packs`, `lib/api/mapPackList.ts`. Written
+ * The wire shape of `GET /api/v1/map-packs`. Written
  * to coilbox's `HubMapPack`, whose maps are its `SuggestedMap`. Each map is a
  * name to search for. Taken down maps are left out, and so is a pack left with
  * no maps.

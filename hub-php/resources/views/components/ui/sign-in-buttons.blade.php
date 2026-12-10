@@ -1,5 +1,5 @@
 @props(['next' => '/publish'])
-{{-- components/SignInButtons.tsx. One form post per provider, so it works
+{{-- One form post per provider, so it works
      with scripting off. `next` is where to come back to. --}}
 @php
     $button = 'flex w-full items-center gap-2.5 rounded-md px-5 py-2.5 text-sm font-medium transition-colors';

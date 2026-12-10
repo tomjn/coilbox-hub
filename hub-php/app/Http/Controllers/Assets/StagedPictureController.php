@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Assets;
 
-use App\Data\DataException;
 use App\Domain\Account\Caller;
 use App\Domain\Assets\AssetPath;
 use App\Domain\Assets\Bucket;
@@ -12,12 +11,11 @@ use App\Domain\Replays\LobbyServerPages;
 use App\Domain\Skins\Skins;
 use App\Domain\Widgets\Widgets;
 use App\Http\Controllers\Controller;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Response;
 
 /**
- * Pictures served out of the private staging bucket:
- * `app/assets/staged/[...path]/route.ts` and
- * `app/assets/games/[shortname]/[kind]/[hash]/route.ts` in the Next app.
+ * Pictures served out of the private staging bucket.
  *
  * Every refusal is an empty 404 with `no-store`, so a stranger holding a
  * picture's bytes cannot learn whether somebody uploaded them, and a picture
@@ -35,7 +33,7 @@ class StagedPictureController extends Controller
     {
         try {
             $picture = Bucket::fetchApprovedStagedPicture(Caller::server(), $path);
-        } catch (DataException) {
+        } catch (QueryException) {
             return self::refused(502);
         }
         if ($picture === null) {
@@ -88,7 +86,7 @@ class StagedPictureController extends Controller
 
         try {
             $art = StagedGameArt::fetch(Caller::server(), $shortname, $kind, $hash);
-        } catch (DataException) {
+        } catch (QueryException) {
             return self::refused(502);
         }
         if ($art === null) {

@@ -16,8 +16,8 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
 
 /**
- * `/moderation/maps` and `/moderation/maps/<slug>`, with their writes, from
- * `app/moderation/maps` (issues #193 and #394). Ownership requests are on
+ * `/moderation/maps` and `/moderation/maps/<slug>`, with their writes
+ * (issues #193 and #394). Ownership requests are on
  * `/moderation/ownership` (#732).
  *
  * Each write passes the caller's own session to {@see MapModeration}, which

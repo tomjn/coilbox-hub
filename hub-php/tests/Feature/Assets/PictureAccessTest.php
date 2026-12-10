@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Assets;
 
-use App\Data\Values;
 use App\Domain\Account\Caller;
 use App\Domain\Assets\AssetResolver;
 use App\Domain\Assets\AssetRows;
@@ -10,6 +9,7 @@ use App\Domain\Assets\AssetWrites;
 use App\Domain\Assets\ModeratorRequired;
 use App\Domain\Assets\PictureModeration;
 use App\Domain\Assets\PictureTakeoverRefused;
+use App\Support\Values;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;

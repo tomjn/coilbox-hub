@@ -2,7 +2,7 @@
 
 namespace App\Support;
 
-/** Class strings shared across views, from components/Button.tsx. */
+/** Class strings shared across views. */
 final class Ui
 {
     private const BASE = 'rounded-md transition-colors disabled:opacity-60 group-aria-busy:cursor-progress group-aria-busy:opacity-60';
@@ -47,7 +47,6 @@ final class Ui
     /** A box around a group of content or a form section. */
     public const CARD = 'rounded-md border border-neutral-800 bg-card p-5';
 
-    /** `buttonClass` in the Next app. */
     public static function button(string $variant = 'ghost', string $size = 'base', string $class = ''): string
     {
         return trim(self::BASE.' '.self::SIZES[$size].' '.self::VARIANTS[$variant].' '.$class);

@@ -1,6 +1,5 @@
 {{--
-    A picture the hub does not have, drawn rather than fetched. It began as components/AssetPlaceholder.tsx
-    in the Next app, and now differs from it in its surface, its caption and the size of a map's drawing.
+    A picture the hub does not have, drawn rather than fetched.
 
     `of` is a placeholder from AssetResolver::resolveAsset() or Placeholder::missingPicture().
     `quiet` drops the caption, for callers that print the name right below.

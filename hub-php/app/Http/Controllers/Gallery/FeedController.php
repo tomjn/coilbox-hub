@@ -9,7 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
 /**
- * `/feed.xml`, the gallery as Atom, from `app/feed.xml/route.ts`. One feed
+ * `/feed.xml`, the gallery as Atom. One feed
  * for everything, or one kind with `?kind=`. An unknown kind is a 400 that
  * names the ones there are, rather than a feed that quietly holds everything.
  */

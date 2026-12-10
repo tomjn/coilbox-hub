@@ -4,7 +4,7 @@ namespace App\Domain\Assets;
 
 /**
  * Where an asset's bytes sit inside a tier, and which MIME types the hub takes
- * at all, `lib/assets/path.ts` in the Next app.
+ * at all.
  *
  * The path is derived here and never taken from a caller, because promotion
  * writes it into a public git repository. The leaf is the hash of the encoded

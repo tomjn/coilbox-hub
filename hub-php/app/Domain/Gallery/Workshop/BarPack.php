@@ -4,7 +4,7 @@ namespace App\Domain\Gallery\Workshop;
 
 /**
  * Packing compiled chunks across a game's numbered tweak slots (issue #3126),
- * ported from `lib/workshop/barPack.ts`, which follows coilbox's `tweak_pack.rs`.
+ * following coilbox's `tweak_pack.rs`.
  * Every line carries the `!bset <slot> ` prefix a SPADS based autohost answers
  * to, because the length that matters is the whole chat line.
  *

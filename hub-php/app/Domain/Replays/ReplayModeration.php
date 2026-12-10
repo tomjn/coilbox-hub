@@ -2,10 +2,10 @@
 
 namespace App\Domain\Replays;
 
-use App\Data\Values;
 use App\Domain\Maps\Js;
 use App\Domain\Moderation\ReportRefused;
 use App\Domain\Moderation\Reports;
+use App\Support\Values;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 

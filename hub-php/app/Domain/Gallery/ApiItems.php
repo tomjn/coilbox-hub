@@ -8,7 +8,7 @@ use App\Domain\Widgets\Widgets;
 
 /**
  * The desktop app's item list and item bodies, and the strict reading of their
- * query string, from the Next app's `lib/api/items.ts`.
+ * query string.
  *
  * Each body carries its own `format` and `version`, so a desktop build that
  * sits on disk for months can tell a newer service from a shape it misreads.

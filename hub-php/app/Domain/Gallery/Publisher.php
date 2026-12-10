@@ -7,8 +7,7 @@ use App\Domain\Container\Json;
 use Illuminate\Database\QueryException;
 
 /**
- * Everything between a pasted share code and a stored item, from the Next
- * app's `lib/gallery/publish.ts`. The rules are the desktop app's: anything
+ * Everything between a pasted share code and a stored item. The rules are the desktop app's: anything
  * accepted here must be something Coilbox will import, or the gallery hands
  * out links that fail on arrival.
  */

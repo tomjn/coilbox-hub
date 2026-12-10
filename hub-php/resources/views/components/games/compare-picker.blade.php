@@ -1,4 +1,4 @@
-{{-- components/UnitComparePicker.tsx. A GET form, so it works with no script and
+{{-- A GET form, so it works with no script and
      the URL is the state. With script, typing fills the datalist from the
      suggestions address. Each option's value is the unit def, which is what
      `with` carries. The page does not carry the game's whole unit list. --}}

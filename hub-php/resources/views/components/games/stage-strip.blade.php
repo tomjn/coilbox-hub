@@ -1,6 +1,5 @@
-{{-- Began as StageStrip in components/UnitStages.tsx, and now differs from
-     it: the terms for reaching a stage are listed as name and value pairs. The
-     levels of a unit that turns into another, each linking to its own page.
+{{-- The levels of a unit that turns into another, each linking to its own
+     page. The terms for reaching a stage are listed as name and value pairs.
      --}}
 @props(['game', 'stages', 'pictures'])
 @use('App\Domain\Games\Stats')

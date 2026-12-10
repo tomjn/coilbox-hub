@@ -2,23 +2,22 @@
 
 namespace App\Domain\Maps;
 
-use App\Data\Tables;
-use App\Data\Values;
 use App\Domain\Account\Caller;
 use App\Domain\Firehose\Firehose;
 use App\Domain\Points\CommunityPoints;
+use App\Support\Values;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * The database half of a map submission, `lib/maps/submit.ts`: the slug, the
+ * The database half of a map submission: the slug, the
  * alternative slug and the digest, then the decision and the write in one
  * transaction.
  */
 final class Submit
 {
-    /** Maps one account may add in an hour, the trigger Postgres had on `map`. */
+    /** Maps one account may add in an hour. */
     private const MAPS_PER_HOUR = 5000;
 
     /**
@@ -73,8 +72,7 @@ final class Submit
     /**
      * Each map stored, replaced, left unchanged or refused, entry by entry.
      * One entry's refusal is that entry's alone. The rate limit refuses the
-     * whole batch, and so does a database fault. It was the Postgres
-     * function `submit_map_facts` until #994.
+     * whole batch, and so does a database fault.
      *
      * @param  list<mixed>  $submissions
      * @return list<array{map_name: mixed, outcome: string|null, said: string|null}>
@@ -202,7 +200,7 @@ final class Submit
         return $held === null ? null : (array) $held;
     }
 
-    /** The trigger Postgres had on `map` inserts. Thrown out of the batch, so the whole request is refused. */
+    /** Refuses an account that added too many maps in the last hour. Thrown out of the batch, so the whole request is refused. */
     private static function refuseTooMany(?string $submittedBy, string $now): void
     {
         if ($submittedBy === null) {
@@ -263,7 +261,7 @@ final class Submit
         $authors = [];
         foreach ($credits as $raw) {
             $key = Authors::resolve(Authors::key($raw), $aliases);
-            if (Tables::btrim($key) === '') {
+            if (trim($key, ' ') === '') {
                 // A clan tag with no name behind it.
                 continue;
             }
@@ -279,7 +277,7 @@ final class Submit
     }
 
     /**
-     * A whole row checked as Postgres would and inserted. Answers its id.
+     * A whole row checked and inserted. Answers its id.
      *
      * @param  array<string, mixed>  $row
      */

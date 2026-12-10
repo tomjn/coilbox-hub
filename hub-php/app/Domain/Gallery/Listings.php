@@ -10,10 +10,10 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 
 /**
- * The gallery's cached reads, from the Next app's `lib/gallery/cached.ts`.
+ * The gallery's cached reads.
  *
- * Everything here is what the public may see, read with the anonymous client,
- * so one visitor's copy serves the next. Publishing invalidates `items`, so
+ * Everything here is what the public may see, so one visitor's copy serves
+ * the next. Publishing invalidates `items`, so
  * the hour is only the floor under a write nobody made through the hub.
  */
 final class Listings

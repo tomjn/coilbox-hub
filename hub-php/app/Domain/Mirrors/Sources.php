@@ -2,7 +2,7 @@
 
 namespace App\Domain\Mirrors;
 
-use App\Data\Values;
+use App\Support\Values;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -143,7 +143,7 @@ final class Sources
             ->groupBy('internal_name')->selectRaw('internal_name, max(listed_at) as uploaded_at');
     }
 
-    /** One URL path segment: PHP's `rawurlencode`, which the Postgres function was written to match. */
+    /** One URL path segment: PHP's `rawurlencode`. */
     public static function segment(string $value): string
     {
         return rawurlencode($value);

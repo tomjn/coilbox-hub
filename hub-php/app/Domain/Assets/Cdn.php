@@ -3,7 +3,7 @@
 namespace App\Domain\Assets;
 
 /**
- * Where the durable tier is served from, `lib/assets/cdn.ts` in the Next app.
+ * Where the durable tier is served from.
  *
  * `asset.path` is tier relative, so the host is not in the database and moving
  * it is config rather than a migration. `ASSET_CDN_BASE` overrides the default.

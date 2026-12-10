@@ -3,7 +3,7 @@
 namespace App\Domain\Games;
 
 /**
- * Where coilbox fetches a game from, `lib/games/download.ts`. Three kinds:
+ * Where coilbox fetches a game from. Three kinds:
  * a rapid tag, a url with the filename to save it as, and a GitHub repo with
  * an optional part of the release file's name. A game holds an ordered list,
  * best source first, because the sources are not interchangeable.

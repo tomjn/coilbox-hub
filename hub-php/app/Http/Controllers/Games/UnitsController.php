@@ -12,7 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
- * Every unit a game ships, `app/games/[shortname]/units/UnitsView.tsx`.
+ * Every unit a game ships.
  * Filters are query parameters and paging is ordinary links, so the URL is the
  * state and nothing needs scripting. Retired units are hidden unless
  * `?retired=1` asks for them.

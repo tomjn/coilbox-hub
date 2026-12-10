@@ -10,8 +10,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 /**
- * The map report form's target, the Next app's `reportMap` server action. The
- * page's script posts it and shows the answer in place. Without a script the
+ * The map report form's target. The page's script posts it and shows the answer in place. Without a script the
  * form posts normally and the answer comes back on the map page.
  */
 class MapReportController extends Controller

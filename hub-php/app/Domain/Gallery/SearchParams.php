@@ -76,8 +76,8 @@ final class SearchParams
     }
 
     /**
-     * The shape `parseFilters` takes in the Next app: a bare string for a key
-     * given once, a list for a key given more than once.
+     * Each key as a bare string when given once, or a list when given more
+     * than once.
      *
      * @return array<string, string|list<string>>
      */

@@ -1,5 +1,5 @@
 @props(['action', 'fields' => [], 'label', 'buttonClass', 'formClass' => 'flex flex-col gap-1.5'])
-{{-- components/VisibilityToggleForm.tsx as a plain form post. The answer is
+{{-- A plain form post. The answer is
      flashed back with this form's key, see ModerationController::answer(), so
      it shows under the form that was sent and no other. --}}
 @php

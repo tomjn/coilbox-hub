@@ -2,7 +2,7 @@
 
 namespace App\Support;
 
-/** The hub's own address, `siteUrl()` and `importOrigin()` in `lib/site.ts`. */
+/** The hub's own address. */
 final class Site
 {
     /** The hub's origin with no trailing slash, from `APP_URL`. */

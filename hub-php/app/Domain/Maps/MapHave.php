@@ -5,7 +5,7 @@ namespace App\Domain\Maps;
 use stdClass;
 
 /**
- * The wire shape of the map have check, `lib/api/mapHave.ts`. A client sends
+ * The wire shape of the map have check. A client sends
  * the facts it holds for each map and hears which of them the hub still wants.
  * Results are in request order, so a caller zips by index.
  */

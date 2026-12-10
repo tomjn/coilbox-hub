@@ -2,8 +2,6 @@
 
 namespace Tests\Feature\Moderation;
 
-use App\Data\Data;
-use App\Data\DataException;
 use App\Domain\Account\Caller;
 use App\Domain\Moderation\AuthorMerge;
 use App\Domain\Moderation\MapOwnership;
@@ -37,20 +35,6 @@ class MapOwnershipTest extends ModerationTestCase
         return (string) DB::table('map_ownership_request')->insertGetId($target + [
             'requested_by' => $by, 'requested_by_name' => 'Asker', 'state' => 'open', 'created_at' => '2026-10-01 10:00:00.000000',
         ]);
-    }
-
-    public function test_the_data_client_refuses_the_author_and_ownership_tables(): void
-    {
-        foreach (['author_alias', 'author_owner', 'map_ownership_request'] as $table) {
-            foreach ([Data::anon(), Data::forUser(self::MODERATOR, 'aal1'), Data::admin()] as $client) {
-                try {
-                    $client->from($table)->select('*')->get();
-                    $this->fail($client->role().' read '.$table);
-                } catch (DataException $e) {
-                    $this->assertSame('PGRST205', $e->errorCode);
-                }
-            }
-        }
     }
 
     public function test_an_account_asks_only_for_itself(): void

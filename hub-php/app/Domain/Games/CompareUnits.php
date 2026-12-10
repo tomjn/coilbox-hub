@@ -5,8 +5,7 @@ namespace App\Domain\Games;
 use Illuminate\Database\QueryException;
 
 /**
- * Two different units of one game, side by side, as `lib/games/compareUnits.ts`
- * (#466).
+ * Two different units of one game, side by side (#466).
  *
  * The page reads both at one release. A unit's state at a release is the
  * revision keyed by exactly that release, so a release can hold one of the two

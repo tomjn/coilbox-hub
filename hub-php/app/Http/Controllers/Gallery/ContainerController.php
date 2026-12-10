@@ -11,8 +11,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 
 /**
- * The raw container at `/i/<id>` and the whole public gallery at `/export`,
- * ported from `app/i/[id]/route.ts` and `app/export/route.ts`.
+ * The raw container at `/i/<id>` and the whole public gallery at `/export`.
  *
  * Containers are read as jsonb text and decoded here into objects, so a `{}`
  * inside one is served as `{}` and not turned into `[]` on the way through.

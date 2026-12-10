@@ -1,5 +1,5 @@
 @props(['current'])
-{{-- components/ModerationNav.tsx. One bar on every moderation page, full width
+{{-- One bar on every moderation page, full width
      under the site header so it never moves between pages of different
      widths. The current section is a tab and aria-current, not just a colour.
      Each state sets its own border colour, because two on one element resolve

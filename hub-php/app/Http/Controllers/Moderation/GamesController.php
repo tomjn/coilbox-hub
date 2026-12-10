@@ -17,8 +17,7 @@ use Illuminate\View\View;
 
 /**
  * `/moderation/games`: offered downloads, hidden games and releases, and
- * featured games, from `app/moderation/games/page.tsx`. The
- * writes are the ones `app/games/actions.ts` makes, see {@see GameDecisions}.
+ * featured games. The writes are in {@see GameDecisions}.
  */
 class GamesController extends ModerationController
 {
@@ -102,7 +101,7 @@ class GamesController extends ModerationController
 
     /**
      * The order of answers `setGameVisibility` gives: the form, then the
-     * session, then the secret key. The unhide buttons lose their row on
+     * session, then the write. The unhide buttons lose their row on
      * success, so they redirect with the confirmation's key instead.
      *
      * @param  callable(Caller, string): array{ok: bool, message: string, flash?: string}  $write

@@ -13,7 +13,7 @@ use InvalidArgumentException;
 use RuntimeException;
 
 /**
- * The picture moderation queue, `lib/assets/queue.ts` (issue #114).
+ * The picture moderation queue (issue #114).
  *
  * Reads see every moderation state. They never select `path`: a pending row's path names an
  * object nobody has reviewed, so it stays on the server and the browser gets
@@ -94,8 +94,8 @@ final class Queue
     }
 
     /**
-     * Which of these assets somebody has reported different source bytes for,
-     * `fetchSourceConflicts` in `lib/assets/sourceConflict.ts`. A second read
+     * Which of these assets somebody has reported different source bytes for.
+     * A second read
      * rather than an embed, and a failure is no marks rather than no queue.
      *
      * @param  list<string>  $assetIds
