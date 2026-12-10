@@ -5,7 +5,6 @@ namespace App\Domain\Replays;
 use App\Domain\Maps\Js;
 use App\Domain\Moderation\ReportRefused;
 use App\Domain\Moderation\Reports;
-use App\Support\Values;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
@@ -132,7 +131,7 @@ final class ReplayModeration
             $query->where('seq', $seq);
         }
 
-        return $query->update(['hidden_at' => Values::now(), 'hidden_by' => $moderatorId]);
+        return $query->update(['hidden_at' => now('UTC')->format('Y-m-d H:i:s.u'), 'hidden_by' => $moderatorId]);
     }
 
     /**
@@ -144,6 +143,6 @@ final class ReplayModeration
     {
         return DB::table('replay_drawing')->where('game_id', $gameId)->where('seq', $seq)
             ->where('kind', 'point')->where('label', '<>', '')->whereNull('hidden_at')
-            ->update(['hidden_at' => Values::now(), 'hidden_by' => $moderatorId]) > 0;
+            ->update(['hidden_at' => now('UTC')->format('Y-m-d H:i:s.u'), 'hidden_by' => $moderatorId]) > 0;
     }
 }

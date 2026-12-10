@@ -8,6 +8,7 @@ use App\Domain\Profile\Profiles;
 use App\Domain\Replays\ReplayModeration;
 use App\Domain\Skins\SkinModeration;
 use App\Domain\Skins\Skins;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
@@ -24,7 +25,7 @@ final class Decisions
      * The newest decisions, newest first, at most `$limit` of them. Reports
      * closed together on one thing by one moderator are one entry.
      *
-     * @return array{rows: list<array{kind: string, what: string, href: ?string, verdict: string, at: string, by: ?string, by_name: ?string, count: int}>, failed: list<string>}
+     * @return array{rows: list<array{kind: string, what: string, href: ?string, verdict: string, at: CarbonImmutable, by: ?string, by_name: ?string, count: int}>, failed: list<string>}
      */
     public static function recent(Caller $client, int $limit = Trail::PAGE_SIZE): array
     {
@@ -59,12 +60,12 @@ final class Decisions
             'what' => $r['what'],
             'href' => $r['href'],
             'verdict' => ucfirst($r['state']),
-            'at' => (string) $r['decided_at'],
+            'at' => $r['decided_at'],
             'by' => $r['decided_by'],
             'by_name' => $r['decided_by_name'],
             'count' => 1,
         ], $requests['rows'])];
-        usort($rows, fn (array $a, array $b) => OwnershipRequests::micros($b['at']) <=> OwnershipRequests::micros($a['at']));
+        usort($rows, fn (array $a, array $b) => $b['at'] <=> $a['at']);
         $rows = array_slice($rows, 0, $limit);
 
         return ['rows' => self::named($rows), 'failed' => $failed];
@@ -87,13 +88,13 @@ final class Decisions
                 ['id', 'title', 'deleted_at'],
             );
             foreach ($page as $report) {
-                $key = implode('|', [self::target($report), $report['handled_at'], $report['handled_by'], $report['outcome'] ?? '']);
+                $key = implode('|', [self::target($report), $report['handled_at']->format('Y-m-d H:i:s.u'), $report['handled_by'], $report['outcome'] ?? '']);
                 $groups[$key] ??= ['report' => $report, 'count' => 0];
                 $groups[$key]['count']++;
             }
             // Stop when the table is out, or when enough decisions are in and none still to come can join the last one.
             // Reports closed together share one `handled_at`, and pages run newest first.
-            if (count($page) < $limit || (count($groups) >= $limit && end($page)['handled_at'] !== array_values($groups)[$limit - 1]['report']['handled_at'])) {
+            if (count($page) < $limit || (count($groups) >= $limit && end($page)['handled_at']->notEqualTo(array_values($groups)[$limit - 1]['report']['handled_at']))) {
                 break;
             }
         }
@@ -115,7 +116,7 @@ final class Decisions
                     'dismissed' => 'Dismissed',
                     default => 'Closed',
                 },
-                'at' => (string) $report['handled_at'],
+                'at' => $report['handled_at'],
                 'by' => $report['handled_by'],
                 'by_name' => null,
                 'count' => $group['count'],

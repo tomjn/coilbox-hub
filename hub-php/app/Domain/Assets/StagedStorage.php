@@ -31,7 +31,7 @@ final class StagedStorage
             throw new InvalidArgumentException('promote_assets wants one path per id');
         }
         $wanted = array_combine($ids, $paths);
-        $now = Values::now();
+        $now = now('UTC')->format('Y-m-d H:i:s.u');
 
         return DB::transaction(function () use ($wanted, $now) {
             $targets = DB::table('asset')->whereIn('id', array_keys($wanted))->where('tier', '<>', 'static')
@@ -69,7 +69,7 @@ final class StagedStorage
      */
     public static function recordWithdrawn(array $ids): int
     {
-        return DB::table('asset_withdrawal')->whereIn('asset_id', $ids)->whereNull('withdrawn_at')->update(['withdrawn_at' => Values::now()]);
+        return DB::table('asset_withdrawal')->whereIn('asset_id', $ids)->whereNull('withdrawn_at')->update(['withdrawn_at' => now('UTC')->format('Y-m-d H:i:s.u')]);
     }
 
     /**
@@ -98,7 +98,7 @@ final class StagedStorage
         return DB::transaction(function () use ($paths, $queuedIsClaimed, $gameArt, $releasedBefore) {
             $reserved = [];
             foreach ($paths as $path) {
-                $fresh = DB::table('staged_object_deletion')->insertOrIgnore(['path' => $path, 'reserved_at' => Values::now()]) === 1;
+                $fresh = DB::table('staged_object_deletion')->insertOrIgnore(['path' => $path, 'reserved_at' => now('UTC')->format('Y-m-d H:i:s.u')]) === 1;
                 $claimed = in_array($path, $gameArt, true)
                     || DB::table('asset')->where('path', $path)->where('tier', '<>', 'static')
                         ->where(fn (Builder $holds) => PictureModeration::holdsStagedBytes($holds, $releasedBefore))

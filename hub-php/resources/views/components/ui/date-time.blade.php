@@ -1,5 +1,7 @@
 @props(['value'])
-{{-- The full date is drawn here, and the browser turns a recent one into
+{{-- The value is a Carbon time, or a time string such as an API row holds,
+     which goes into `datetime` as it is.
+     The full date is drawn here, and the browser turns a recent one into
      "3 days ago" after load.
      The script comes first and the time tag last, and the file has no final
      newline, so a full stop straight after the component sits against the
@@ -24,4 +26,4 @@
         </script>
     @endpush
 @endonce
-<time datetime="{{ $value }}" title="{{ App\Support\Dates::format($value, true) }} UTC" data-relative>{{ App\Support\Dates::format($value) }}</time>
+<time datetime="{{ $value instanceof DateTimeInterface ? App\Support\Dates::at($value)->toIso8601ZuluString() : $value }}" title="{{ App\Support\Dates::format($value, true) }} UTC" data-relative>{{ App\Support\Dates::format($value) }}</time>

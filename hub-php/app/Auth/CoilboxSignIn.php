@@ -2,11 +2,11 @@
 
 namespace App\Auth;
 
-use App\Support\Values;
 use Carbon\CarbonImmutable;
 use GuzzleHttp\Exception\GuzzleException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Socialite\Two\InvalidStateException;
@@ -77,7 +77,7 @@ final class CoilboxSignIn
     public static function start(string $provider, string $redirectTo, string $challenge, string $method): RedirectResponse
     {
         $state = self::STATE_PREFIX.Str::random(40);
-        $now = Values::now();
+        $now = now('UTC')->format('Y-m-d H:i:s.u');
         // Sign ins nobody finished.
         DB::table('auth_sign_in')->where('created_at', '<', self::oldest())->delete();
         DB::table('auth_sign_in')->insert([
@@ -163,7 +163,7 @@ final class CoilboxSignIn
         if ($row === null || DB::table('auth_sign_in')->where('id', $row->id)->delete() !== 1) {
             return HubTokens::refusal(404, 'flow_state_not_found', 'invalid flow state, no valid flow state found');
         }
-        if (Values::stored($row->created_at) < self::oldest()) {
+        if (Carbon::parse((string) $row->created_at)->utc()->format('Y-m-d H:i:s.u') < self::oldest()) {
             return HubTokens::refusal(422, 'flow_state_expired', 'invalid flow state, flow state has expired');
         }
         $expected = rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=');

@@ -4,7 +4,6 @@ namespace App\Domain\Profile;
 
 use App\Domain\Account\Caller;
 use App\Domain\Account\NotAllowed;
-use App\Support\Values;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -94,7 +93,7 @@ final class Profiles
             return self::MISSING;
         }
         try {
-            DB::table('profile')->where('user_id', $userId)->update(['display_name' => $name, 'updated_at' => Values::now()]);
+            DB::table('profile')->where('user_id', $userId)->update(['display_name' => $name, 'updated_at' => now('UTC')->format('Y-m-d H:i:s.u')]);
         } catch (UniqueConstraintViolationException) {
             return self::TAKEN;
         }
@@ -138,7 +137,7 @@ final class Profiles
             }
             $suffix = $number === 1 ? '' : ' '.$number;
             $candidate = $suffix === '' ? $base : rtrim(mb_substr($base, 0, self::MAX - mb_strlen($suffix)), ' ').$suffix;
-            $now = Values::now();
+            $now = now('UTC')->format('Y-m-d H:i:s.u');
             $inserted = DB::table('profile')->insertOrIgnore([
                 'user_id' => $userId, 'display_name' => $candidate, 'created_at' => $now, 'updated_at' => $now,
             ]);

@@ -5,9 +5,9 @@ namespace App\Domain\Maps;
 use App\Domain\Downloads\Downloads;
 use App\Domain\Mirrors\Sources;
 use App\Domain\Replays\MapTotals;
+use App\Support\Dates;
 use App\Support\FullTextSearch;
 use App\Support\TextOrder;
-use App\Support\Values;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -201,7 +201,7 @@ final class Browse
             'width_elmos' => (int) $row->width_elmos,
             'height_elmos' => (int) $row->height_elmos,
             'start_positions' => (int) $row->start_positions,
-            'featured_at' => Values::read('ts', $row->featured_at),
+            'featured_at' => Dates::stored($row->featured_at),
             'mirror_urls' => $archives[(string) $row->map_name]['urls'] ?? [],
         ], $rows);
     }

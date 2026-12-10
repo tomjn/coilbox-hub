@@ -4,7 +4,6 @@ namespace App\Domain\Replays;
 
 use App\Jobs\CheckReplayStats;
 use App\Support\Bearer;
-use App\Support\Values;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -53,7 +52,7 @@ final class ReplayStats
 
         $id = DB::table('replay_stats_submission')->insertGetId([
             'game_id' => $gameId, 'user_id' => $auth->userId, 'stats_version' => $version, 'sha256' => $sha256,
-            'size' => strlen($file), 'file' => $file, 'state' => 'checking', 'sent_at' => Values::now(),
+            'size' => strlen($file), 'file' => $file, 'state' => 'checking', 'sent_at' => now('UTC')->format('Y-m-d H:i:s.u'),
         ]);
         CheckReplayStats::dispatch($id);
 
@@ -171,7 +170,7 @@ final class ReplayStats
             $kept = DB::table('replay_stats')->where('game_id', $row->game_id)->lockForUpdate()->first(['submission_id', 'stats_version']);
             $version = (int) $row->stats_version;
             $state = $kept === null || $version >= (int) $kept->stats_version ? 'kept' : 'older';
-            $now = Values::now();
+            $now = now('UTC')->format('Y-m-d H:i:s.u');
             if ($state === 'kept') {
                 if ($kept !== null) {
                     DB::table('replay_stats_submission')->where('id', $kept->submission_id)->update(['state' => 'older']);
@@ -191,7 +190,7 @@ final class ReplayStats
     {
         DB::table('replay_stats_submission')->where('id', $row->id)->where('state', 'checking')->update([
             'state' => 'refused', 'reason' => $reason, 'detail' => mb_substr($detail, 0, 2000),
-            'file' => null, 'checked_at' => Values::now(),
+            'file' => null, 'checked_at' => now('UTC')->format('Y-m-d H:i:s.u'),
         ]);
 
         return $reason;

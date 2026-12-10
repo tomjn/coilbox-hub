@@ -2,7 +2,6 @@
 
 namespace App\Domain\Replays;
 
-use App\Support\Values;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
@@ -58,7 +57,7 @@ final class ReplayPageFacts
             'order_heat' => $grid === null ? null : json_encode(OrderHeat::of($replay, $grid)),
             'server_game_over' => ReplayCheck::serverGameOver($replay),
             'duration' => ReplayCheck::duration($replay),
-            'page_facts_at' => Values::now(),
+            'page_facts_at' => now('UTC')->format('Y-m-d H:i:s.u'),
         ];
     }
 

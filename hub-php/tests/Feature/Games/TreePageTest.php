@@ -2,8 +2,8 @@
 
 namespace Tests\Feature\Games;
 
-use App\Support\Values;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\SeedsGameCatalogue;
 use Tests\TestCase;
@@ -34,7 +34,7 @@ class TreePageTest extends TestCase
     {
         parent::setUp();
         config(['app.url' => 'https://hub.test']);
-        $at = Values::stored('2026-02-01T00:00:00Z');
+        $at = Carbon::parse('2026-02-01T00:00:00Z')->utc()->format('Y-m-d H:i:s.u');
         DB::table('game')->insert($this->gameRow(self::GAME, 'tg', ['display_name' => 'Test Game', 'start_units' => '["cmd","bcmd"]']));
         DB::table('game_version')->insert([
             ['id' => 1, 'game_id' => self::GAME, 'version' => 'v2', 'first_seen_at' => $at, 'last_seen_at' => $at, 'reported_in_full' => true],

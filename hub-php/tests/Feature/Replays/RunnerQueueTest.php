@@ -5,7 +5,6 @@ namespace Tests\Feature\Replays;
 use App\Domain\Replays\MatchStats;
 use App\Domain\Replays\RunnerQueue;
 use App\Domain\Replays\RunnerRequest;
-use App\Support\Values;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\SeedsRunnerReplays;
@@ -366,7 +365,7 @@ class RunnerQueueTest extends TestCase
         DB::table('replay_work_claim')->insert([
             'game_id' => $this->d, 'id' => '55555555-5555-4555-8555-555555555555', 'user_id' => self::BOB, 'runner' => 'attic-2',
             'platform' => 'amd64-linux', 'logger_version' => 9, 'recorder_version' => 5, 'need' => 'analysis',
-            'claimed_at' => Values::now(), 'expires_at' => self::FUTURE,
+            'claimed_at' => now('UTC')->format('Y-m-d H:i:s.u'), 'expires_at' => self::FUTURE,
         ]);
         DB::table('replay_work_failure')->insert([
             'game_id' => $this->c, 'user_id' => self::ALICE, 'runner' => 'attic-1', 'platform' => 'amd64-linux',

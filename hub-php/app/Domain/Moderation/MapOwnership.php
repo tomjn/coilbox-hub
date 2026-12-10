@@ -7,7 +7,6 @@ use App\Domain\Account\Capabilities;
 use App\Domain\Maps\MapTables;
 use App\Domain\Profile\Author;
 use App\Support\HubCache;
-use App\Support\Values;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -59,7 +58,7 @@ final class MapOwnership
                 if ($open->exists()) {
                     return 'already';
                 }
-                DB::table('map_ownership_request')->insert($row + ['created_at' => Values::now()]);
+                DB::table('map_ownership_request')->insert($row + ['created_at' => now('UTC')->format('Y-m-d H:i:s.u')]);
 
                 return 'sent';
             });
@@ -123,7 +122,7 @@ final class MapOwnership
             $decided = DB::table('map_ownership_request')->where('id', (int) $id)->where('state', 'open')->update([
                 'state' => $approve ? 'approved' : 'declined',
                 'decided_by' => $userId,
-                'decided_at' => Values::now(),
+                'decided_at' => now('UTC')->format('Y-m-d H:i:s.u'),
             ]);
         } catch (QueryException) {
             return true;
@@ -133,11 +132,11 @@ final class MapOwnership
         }
         try {
             if ($request->map_id !== null) {
-                DB::table('map')->where('id', $request->map_id)->update(['owner_user_id' => $request->requested_by, 'updated_at' => Values::now()]);
+                DB::table('map')->where('id', $request->map_id)->update(['owner_user_id' => $request->requested_by, 'updated_at' => now('UTC')->format('Y-m-d H:i:s.u')]);
                 HubCache::invalidate([HubCache::map((string) ($request->slug ?? ''))]);
             } else {
                 DB::table('author_owner')->upsert(
-                    [['key' => $request->author_key, 'user_id' => $request->requested_by, 'created_at' => Values::now()]],
+                    [['key' => $request->author_key, 'user_id' => $request->requested_by, 'created_at' => now('UTC')->format('Y-m-d H:i:s.u')]],
                     ['key'], ['user_id', 'created_at'],
                 );
                 // The author's maps are not known here, and every page credited to them caches who owns them.

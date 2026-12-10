@@ -9,9 +9,9 @@ use App\Domain\Assets\StagedStorage;
 use App\Domain\Games\ArtPathReserved;
 use App\Domain\Games\GameWrites;
 use App\Domain\Promotion\JobToken;
-use App\Support\Values;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\Concerns\SeedsGameCatalogue;
@@ -342,8 +342,8 @@ class PromotionApiTest extends ModerationTestCase
     public function test_a_reservation_older_than_an_hour_is_abandoned(): void
     {
         DB::table('staged_object_deletion')->insert([
-            ['path' => 'units/old.webp', 'reserved_at' => Values::stored('2026-11-19T10:00:00Z')],
-            ['path' => 'units/new.webp', 'reserved_at' => Values::stored('2026-11-19T11:30:00Z')],
+            ['path' => 'units/old.webp', 'reserved_at' => Carbon::parse('2026-11-19T10:00:00Z')->utc()->format('Y-m-d H:i:s.u')],
+            ['path' => 'units/new.webp', 'reserved_at' => Carbon::parse('2026-11-19T11:30:00Z')->utc()->format('Y-m-d H:i:s.u')],
         ]);
 
         $this->job()->getJson('/api/v1/promotion/staged/abandoned')->assertExactJson(['units/old.webp']);

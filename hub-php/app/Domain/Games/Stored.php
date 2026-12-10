@@ -2,19 +2,18 @@
 
 namespace App\Domain\Games;
 
-use App\Support\Values;
+use App\Support\Dates;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Game catalogue rows read with the query builder, in the shape pages and
- * the API use: JSON columns decoded and times as
- * `2026-11-19T10:00:00.123+00:00`.
+ * Game catalogue rows read with the query builder, in the shape pages use:
+ * JSON columns decoded and times as Carbon.
  */
 final class Stored
 {
     /**
      * @param  list<string>  $json  columns holding JSON
-     * @param  list<string>  $times  columns holding times
+     * @param  list<string>  $times  columns holding times, given as Carbon
      * @return array<string, mixed>
      */
     public static function row(object $row, array $json = [], array $times = []): array
@@ -22,12 +21,12 @@ final class Stored
         $row = (array) $row;
         foreach ($json as $column) {
             if (array_key_exists($column, $row)) {
-                $row[$column] = Values::read('json', $row[$column]);
+                $row[$column] = $row[$column] === null ? null : json_decode((string) $row[$column], true, 512, JSON_THROW_ON_ERROR);
             }
         }
         foreach ($times as $column) {
             if (array_key_exists($column, $row)) {
-                $row[$column] = Values::read('ts', $row[$column]);
+                $row[$column] = Dates::stored($row[$column]);
             }
         }
 

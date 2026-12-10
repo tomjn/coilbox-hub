@@ -328,8 +328,8 @@ class LocalItemsTest extends ModerationTestCase
         $moderator = Caller::account(self::MODERATOR, 'aal1');
         $rows = Accounts::page($moderator, null, 0);
         $this->assertSame([self::MODERATOR, self::OWNER, self::STRANGER], array_column($rows, 'id'));
-        $this->assertSame(['id' => self::MODERATOR, 'display_name' => 'Moddy', 'created_at' => '2026-10-03T10:00:00+00:00', 'capabilities' => ['can_moderate']], $rows[0]);
-        $this->assertSame('2026-10-02T10:00:00.5+00:00', $rows[1]['created_at']);
+        $this->assertSame(['id' => self::MODERATOR, 'display_name' => 'Moddy', 'created_at' => '2026-10-03 10:00:00.000000', 'capabilities' => ['can_moderate']], array_replace($rows[0], ['created_at' => $rows[0]['created_at']->format('Y-m-d H:i:s.u')]));
+        $this->assertSame('2026-10-02 10:00:00.500000', $rows[1]['created_at']->format('Y-m-d H:i:s.u'));
         $this->assertSame([self::STRANGER], array_column(Accounts::page($moderator, 'STRAN', 0), 'id'));
         $this->assertSame([self::OWNER], array_column(Accounts::page($moderator, self::OWNER, 0), 'id'));
 

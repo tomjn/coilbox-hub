@@ -2,9 +2,10 @@
 
 namespace App\Domain\Moderation;
 
-use App\Support\Values;
+use App\Support\Dates;
 use Closure;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -71,7 +72,7 @@ final class Reports
                 'kind' => $report['kind'] ?? null,
                 'reason' => $report['reason'],
                 'reporter_id' => $report['reporter_id'],
-                'created_at' => Values::now(),
+                'created_at' => now('UTC')->format('Y-m-d H:i:s.u'),
             ]);
 
             return true;
@@ -93,7 +94,7 @@ final class Reports
                 ->map(fn (object $row) => ['id' => (string) $row->id, 'reporter_id' => $row->reporter_id === null ? null : (string) $row->reporter_id])->all();
             if ($rows !== []) {
                 DB::table('report')->whereIn('id', array_column($rows, 'id'))->whereNull('handled_at')
-                    ->update(['handled_at' => Values::stored($at), 'handled_by' => $moderatorId, 'outcome' => $outcome]);
+                    ->update(['handled_at' => Carbon::parse((string) $at)->utc()->format('Y-m-d H:i:s.u'), 'handled_by' => $moderatorId, 'outcome' => $outcome]);
             }
 
             return $rows;
@@ -121,7 +122,7 @@ final class Reports
     /**
      * Reports a query on `report as r` keeps, each with the columns asked for
      * and the item and map it names, or null, under `item` and `map`. Times
-     * are as `2026-11-19T10:00:00.123+00:00`.
+     * are Carbon.
      *
      * @param  list<string>  $columns
      * @param  list<string>  $itemColumns
@@ -139,7 +140,7 @@ final class Reports
         foreach ($mapColumns as $column) {
             $query->addSelect('rm.'.$column.' as map__'.$column);
         }
-        $time = fn (string $column, mixed $value) => in_array($column, ['created_at', 'handled_at', 'deleted_at'], true) ? Values::read('ts', $value) : $value;
+        $time = fn (string $column, mixed $value) => in_array($column, ['created_at', 'handled_at', 'deleted_at'], true) ? Dates::stored($value) : $value;
 
         return $query->get()->map(function (object $row) use ($columns, $itemColumns, $mapColumns, $time) {
             $report = [];

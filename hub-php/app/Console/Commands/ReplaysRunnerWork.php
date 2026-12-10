@@ -4,7 +4,6 @@ namespace App\Console\Commands;
 
 use App\Domain\Replays\RunnerQueue;
 use App\Domain\Replays\RunnerWork;
-use App\Support\Values;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\Console\Formatter\OutputFormatter;
@@ -36,7 +35,7 @@ class ReplaysRunnerWork extends Command
         }
 
         $this->line('Claims:');
-        $claims = DB::table('replay_work_claim')->where('expires_at', '>', Values::now())->orderBy('claimed_at')->get();
+        $claims = DB::table('replay_work_claim')->where('expires_at', '>', now('UTC')->format('Y-m-d H:i:s.u'))->orderBy('claimed_at')->get();
         if ($claims->isEmpty()) {
             $this->line('No live claims.');
         }

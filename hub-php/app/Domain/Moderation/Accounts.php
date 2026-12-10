@@ -5,7 +5,7 @@ namespace App\Domain\Moderation;
 use App\Domain\Account\Caller;
 use App\Domain\Account\Capabilities;
 use App\Domain\Account\NotAllowed;
-use App\Support\Values;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
@@ -30,7 +30,7 @@ final class Accounts
      * One page of accounts, newest first. An error comes back as a string, so
      * a directory that failed reads as a failure and not as an empty hub.
      *
-     * @return array{accounts: list<array{id: string, display_name: string, created_at: string, capabilities: list<string>}>, error: string|null}
+     * @return array{accounts: list<array{id: string, display_name: string, created_at: CarbonImmutable, capabilities: list<string>}>, error: string|null}
      */
     public static function fetch(Caller $session, ?string $search, int $offset): array
     {
@@ -46,7 +46,7 @@ final class Accounts
      * capabilities. A search matches an exact id or part of a display name,
      * ignoring case.
      *
-     * @return list<array{id: string, display_name: string, created_at: string, capabilities: list<string>}>
+     * @return list<array{id: string, display_name: string, created_at: CarbonImmutable, capabilities: list<string>}>
      *
      * @throws NotAllowed when the session may not moderate
      */
@@ -73,11 +73,11 @@ final class Accounts
             $rows[] = [
                 'id' => $id,
                 'display_name' => $name ?? '',
-                'created_at' => Values::timestamp(Values::stored((string) ($user['created_at'] ?? 'now'))),
+                'created_at' => CarbonImmutable::parse($user['created_at'] ?? 'now', 'UTC'),
                 'capabilities' => $capabilities[$id] ?? [],
             ];
         }
-        usort($rows, fn (array $a, array $b) => strcmp(Values::stored($b['created_at']), Values::stored($a['created_at'])) ?: strcmp($a['id'], $b['id']));
+        usort($rows, fn (array $a, array $b) => $b['created_at'] <=> $a['created_at'] ?: strcmp($a['id'], $b['id']));
 
         return array_slice($rows, max($offset ?? 0, 0), self::PAGE_SIZE);
     }

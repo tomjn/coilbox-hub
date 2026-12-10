@@ -2,7 +2,9 @@
 
 namespace App\Domain\Maps;
 
+use App\Support\Dates;
 use App\Support\Values;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -18,7 +20,7 @@ final class Packs
      * has been taken off the hub (`listed` false), rather than dropping it, so the
      * moderation pages can show it. A failed read is an error, never a pack listing everything.
      *
-     * @return array{packs: list<array{id: string, title: string, blurb: string|null, featuredAt: string|null, maps: list<array{mapName: string, slug: string|null, displayName: string|null, archiveFilename: string|null, takenDown: bool}>}>, error: string|null}
+     * @return array{packs: list<array{id: string, title: string, blurb: string|null, featuredAt: CarbonImmutable|null, maps: list<array{mapName: string, slug: string|null, displayName: string|null, archiveFilename: string|null, takenDown: bool}>}>, error: string|null}
      */
     public static function fetch(?string $onlyId = null): array
     {
@@ -52,7 +54,7 @@ final class Packs
             'id' => (string) $row['id'],
             'title' => (string) $row['title'],
             'blurb' => Values::read('text', $row['blurb']),
-            'featuredAt' => Values::read('ts', $row['featured_at']),
+            'featuredAt' => Dates::stored($row['featured_at']),
             'maps' => $byPack[$row['id']] ?? [],
         ], $packRows);
 

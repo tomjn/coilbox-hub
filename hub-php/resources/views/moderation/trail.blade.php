@@ -4,7 +4,7 @@
 @php
     $row = 'flex flex-col gap-1 rounded-md border border-neutral-800 bg-card p-4 text-sm';
     $empty = Ui::CARD.' text-sm text-neutral-400';
-    $when = fn (string $at) => substr(str_replace('T', ' ', $at), 0, 16);
+    $when = fn (DateTimeInterface|string $at) => App\Support\Dates::at($at)?->format('Y-m-d H:i') ?? '';
     $accountLink = fn (string $id, string $label) => '<a href="/moderation/trail?account='.e($id).'" title="'.e($label.' '.$id).'" class="text-neutral-400 underline decoration-neutral-700 underline-offset-2 transition-colors hover:text-neutral-200 active:text-neutral-200">'.e($label.' '.substr($id, 0, 8)).'</a>';
     $pictureLink = fn (string $assetId, string $name, string $detail) => '<a href="/moderation/assets/'.e($assetId).'" class="font-medium text-neutral-200 hover:underline active:underline">'.e($name).($detail !== '' ? '<span class="text-neutral-400"> '.e($detail).'</span>' : '').'</a>';
     // What state a picture is in now, which is what the button acts on.

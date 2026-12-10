@@ -8,7 +8,7 @@
     $card = 'rounded-md border border-neutral-800 bg-card p-5';
     $basisLabel = ['counted' => 'counted from the database', 'estimated' => 'estimated from the database', 'dashboard' => 'dashboard only'];
     $alertPercent = round(Meters::ALERT_FRACTION * 100);
-    $stamp = fn (string $at) => Dates::format($at, true);
+    $stamp = fn (DateTimeInterface|string $at) => Dates::format($at, true);
     $figure = fn (?int $value) => $value === null ? 'no figure' : number_format($value);
     // The words carry the state. The colour is never the only signal.
     $standing = fn (float $full) => match (true) {

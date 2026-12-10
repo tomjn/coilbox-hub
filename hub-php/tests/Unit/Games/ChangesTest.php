@@ -3,6 +3,7 @@
 namespace Tests\Unit\Games;
 
 use App\Domain\Games\Changes;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\SeedsGameUnitFacts;
@@ -418,9 +419,9 @@ class ChangesTest extends TestCase
         ]);
         $this->insertReleases('ZK', [['version' => '9', 'last_seen_at' => '2026-03-01T00:00:00Z']]);
 
-        $this->assertSame([
-            ['version' => '2', 'last_seen_at' => '2026-02-01T00:00:00+00:00'],
-            ['version' => '1', 'last_seen_at' => '2026-01-01T00:00:00+00:00'],
+        $this->assertEquals([
+            ['version' => '2', 'last_seen_at' => new CarbonImmutable('2026-02-01 00:00:00', 'UTC')],
+            ['version' => '1', 'last_seen_at' => new CarbonImmutable('2026-01-01 00:00:00', 'UTC')],
         ], Changes::loadGameReleases('BA'));
     }
 

@@ -134,6 +134,8 @@ class BrowseTest extends TestCase
         $this->holdCatalog();
 
         $cards = Browse::page(Listing::parseFilters(['sort' => 'name']), null, [], Listing::PAGE_SIZE)['maps'];
+        // The fixture holds the time as the API wrote it, and cards hold Carbon.
+        $cards = array_map(fn (array $card) => array_replace($card, ['featured_at' => $card['featured_at']?->toIso8601String()]), $cards);
         $view = self::fromView()['cards'];
 
         $this->assertSame($view, $cards);

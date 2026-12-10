@@ -2,7 +2,6 @@
 
 namespace App\Domain\Assets;
 
-use App\Support\Values;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -46,7 +45,7 @@ final class UploadIp
             return false;
         }
         try {
-            DB::table('asset_upload_ip')->insert(['asset_id' => $assetId, 'ip' => $ip, 'at' => Values::now()]);
+            DB::table('asset_upload_ip')->insert(['asset_id' => $assetId, 'ip' => $ip, 'at' => now('UTC')->format('Y-m-d H:i:s.u')]);
 
             return true;
         } catch (QueryException) {

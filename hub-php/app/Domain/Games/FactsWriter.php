@@ -4,7 +4,6 @@ namespace App\Domain\Games;
 
 use App\Domain\Firehose\Firehose;
 use App\Domain\Points\CommunityPoints;
-use App\Support\Values;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use stdClass;
@@ -36,7 +35,7 @@ final class FactsWriter
         $submission = $submission instanceof stdClass ? $submission : new stdClass;
 
         return DB::transaction(function () use ($submission, $submittedBy) {
-            $now = Values::now();
+            $now = now('UTC')->format('Y-m-d H:i:s.u');
             $shortname = self::text($submission, 'shortname');
             $game = $shortname === null ? null : DB::table('game')->where('shortname', $shortname)->lockForUpdate()->first();
             $isNew = $game === null;

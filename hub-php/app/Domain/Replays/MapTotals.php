@@ -2,7 +2,6 @@
 
 namespace App\Domain\Replays;
 
-use App\Support\Values;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
@@ -49,7 +48,7 @@ final class MapTotals
                 self::gather($changes, $replay->map, $new['layers'], 1);
                 DB::table('replay_map_share')->insert([
                     'game_id' => $gameId, 'map' => $replay->map, 'duration' => (int) $replay->duration,
-                    'starts' => json_encode($new['starts']), 'layers' => json_encode((object) $new['layers']), 'counted_at' => Values::now(),
+                    'starts' => json_encode($new['starts']), 'layers' => json_encode((object) $new['layers']), 'counted_at' => now('UTC')->format('Y-m-d H:i:s.u'),
                     'game' => $replay->game, 'sides' => $new['sides'], 'largest_side' => $new['largest_side'],
                     'figures' => json_encode((object) $new['figures']),
                 ]);

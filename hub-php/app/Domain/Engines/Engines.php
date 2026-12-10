@@ -5,7 +5,6 @@ namespace App\Domain\Engines;
 use App\Domain\Mirrors\CatalogueChanges;
 use App\Domain\Mirrors\Sources;
 use App\Support\Site;
-use App\Support\Values;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -96,7 +95,7 @@ final class Engines
             if ($note === '' || mb_strlen($note) > self::NOTE_MAX) {
                 return 'bad_note';
             }
-            CatalogueChanges::touch(DB::table('archive')->where('id', $archiveId), ['description' => $note], Values::now());
+            CatalogueChanges::touch(DB::table('archive')->where('id', $archiveId), ['description' => $note], now('UTC')->format('Y-m-d H:i:s.u'));
             CatalogueChanges::bump();
 
             return 'saved';

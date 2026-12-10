@@ -9,7 +9,6 @@ use App\Domain\Assets\AssetWrites;
 use App\Domain\Assets\ModeratorRequired;
 use App\Domain\Assets\PictureModeration;
 use App\Domain\Assets\PictureTakeoverRefused;
-use App\Support\Values;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -42,8 +41,8 @@ class PictureAccessTest extends ModerationTestCase
             'source_hash' => 'raw-abc', 'hash' => str_repeat('a', 64), 'encode_profile' => 'webp-lossless-256',
             'path' => 'units/BYAR/buildpic/'.str_repeat('a', 64).'.webp', 'origin' => 'extracted', 'tier' => 'bucket',
             'mime' => 'image/webp', 'bytes' => 40, 'width' => 128, 'height' => 128, 'source_archive' => 'byar_1.2.sdz',
-            'seen_at' => Values::now(), 'uploaded_by' => self::UPLOADER, 'moderation' => 'pending',
-            'created_at' => Values::now(), 'updated_at' => Values::now(), ...$over,
+            'seen_at' => now('UTC')->format('Y-m-d H:i:s.u'), 'uploaded_by' => self::UPLOADER, 'moderation' => 'pending',
+            'created_at' => now('UTC')->format('Y-m-d H:i:s.u'), 'updated_at' => now('UTC')->format('Y-m-d H:i:s.u'), ...$over,
         ]);
     }
 
@@ -79,7 +78,7 @@ class PictureAccessTest extends ModerationTestCase
         $this->asset(['moderation' => 'approved', 'approval_source' => 'moderator']);
         DB::table('asset_source_conflict')->insert([
             'id' => 7, 'asset_id' => self::ASSET, 'source_archive' => 'byar_1.3.sdz', 'held_source_hash' => 'raw-abc',
-            'reported_source_hash' => 'raw-def', 'reported_by' => self::UPLOADER, 'at' => Values::now(),
+            'reported_source_hash' => 'raw-def', 'reported_by' => self::UPLOADER, 'at' => now('UTC')->format('Y-m-d H:i:s.u'),
         ]);
         $calls = [
             'approve' => fn (Caller $c) => PictureModeration::approve($c, [self::ASSET]),
@@ -122,7 +121,7 @@ class PictureAccessTest extends ModerationTestCase
     {
         $this->grantCapability();
         $this->asset(['moderation' => 'approved', 'approval_source' => 'moderator']);
-        DB::table('asset_withdrawal')->insert(['asset_id' => self::ASSET, 'path' => 'p', 'at' => Values::now()]);
+        DB::table('asset_withdrawal')->insert(['asset_id' => self::ASSET, 'path' => 'p', 'at' => now('UTC')->format('Y-m-d H:i:s.u')]);
         $before = $this->pictureRows();
 
         $routes = [

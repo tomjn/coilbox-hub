@@ -6,9 +6,10 @@ use Carbon\CarbonImmutable;
 use stdClass;
 
 /**
- * Values between the API's JSON and MariaDB columns. Timestamps go out as
- * `2026-11-19T10:00:00.123+00:00` and JSON objects keep their keys shortest
- * first, the forms Coilbox was built against.
+ * Values between the API's JSON and MariaDB columns, for `/api/v1` responses
+ * only. Timestamps go out as `2026-11-19T10:00:00.123+00:00` and JSON objects
+ * keep their keys shortest first, the forms Coilbox was built against. Pages
+ * take Carbon times and format them with {@see Dates}.
  */
 final class Values
 {
@@ -41,7 +42,7 @@ final class Values
             'bool' => is_string($value) ? in_array(strtolower($value), ['true', 't', '1'], true) : (bool) $value,
             'float' => self::real((float) $value),
             'json' => self::json($value),
-            'ts' => self::stored($value),
+            'ts' => CarbonImmutable::parse((string) $value)->utc()->format('Y-m-d H:i:s.u'),
             default => is_bool($value) ? ($value ? 'true' : 'false') : (string) $value,
         };
     }
@@ -65,12 +66,6 @@ final class Values
         return $short === floor($short) && abs($short) < 1e15 ? (int) $short : $short;
     }
 
-    /** Now, to the microsecond, in the form stored. */
-    public static function now(): string
-    {
-        return CarbonImmutable::now('UTC')->format('Y-m-d H:i:s.u');
-    }
-
     /**
      * jsonb text: object keys sorted shortest first, then by byte, the order
      * Postgres keeps them in, with a repeated key keeping its last value.
@@ -85,12 +80,6 @@ final class Values
         }
 
         return json_encode(self::sortKeys($value), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR);
-    }
-
-    /** @return string `Y-m-d H:i:s.u` in UTC */
-    public static function stored(mixed $value): string
-    {
-        return CarbonImmutable::parse((string) $value)->utc()->format('Y-m-d H:i:s.u');
     }
 
     /** Postgres's own JSON form for a timestamptz: microseconds without trailing zeros. */

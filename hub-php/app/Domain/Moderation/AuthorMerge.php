@@ -9,7 +9,7 @@ use App\Domain\Maps\AuthorNames;
 use App\Domain\Maps\MapTables;
 use App\Domain\Maps\Refused;
 use App\Support\TextOrder;
-use App\Support\Values;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
@@ -122,8 +122,8 @@ final class AuthorMerge
     /**
      * Mark every alias whose target is itself merged, which breaks the one hop rule.
      *
-     * @param  list<array{from_key: string, to_key: string, note: string|null, set_at: string}>  $rows
-     * @return list<array{fromKey: string, toKey: string, note: string|null, setAt: string, chained: bool}>
+     * @param  list<array{from_key: string, to_key: string, note: string|null, set_at: CarbonImmutable}>  $rows
+     * @return list<array{fromKey: string, toKey: string, note: string|null, setAt: CarbonImmutable, chained: bool}>
      */
     public static function markChains(array $rows): array
     {
@@ -208,7 +208,7 @@ final class AuthorMerge
                 if ($from === [] && $name === null) {
                     return 'refused';
                 }
-                $now = Values::now();
+                $now = now('UTC')->format('Y-m-d H:i:s.u');
                 if ($from !== []) {
                     DB::table('author_alias')->whereIn('to_key', $from)->update(['to_key' => $into]);
                 }

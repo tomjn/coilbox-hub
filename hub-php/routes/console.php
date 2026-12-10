@@ -5,7 +5,7 @@ use App\Domain\Mirrors\CatalogueStore;
 use App\Domain\Mirrors\HubKeys;
 use App\Domain\Promotion\JobToken;
 use App\Domain\Replays\RunnerLogins;
-use App\Support\Values;
+use App\Support\Dates;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -49,7 +49,7 @@ Artisan::command('mirrors:status', function () {
     try {
         $mirrors = DB::table('mirror')->orderBy('id')
             ->get(['id', 'enabled', 'healthy', 'last_report_at', 'last_catalogue_seq', 'last_catalogue_generated_at'])
-            ->map(fn ($m) => ['last_report_at' => Values::read('ts', $m->last_report_at)] + (array) $m)->all();
+            ->map(fn ($m) => ['last_report_at' => Dates::stored($m->last_report_at)?->format('Y-m-d\TH:i:s\Z')] + (array) $m)->all();
         $state = (array) DB::table('catalogue_state')->where('id', true)->first(['seq', 'next_key_public', 'next_key_since_seq']);
         $stale = (new CatalogueStore(HubKeys::fromConfig()))->isStale();
     } catch (QueryException $e) {

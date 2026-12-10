@@ -2,7 +2,6 @@
 
 namespace App\Domain\Replays;
 
-use App\Support\Values;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -81,7 +80,7 @@ final class RunnerQueue
     private static function forNeed(string $need, RunnerRequest $request, ?string $userId): ?Builder
     {
         $query = self::base($request, $userId, ! in_array($need, self::STATS_NEEDS, true));
-        $now = Values::now();
+        $now = now('UTC')->format('Y-m-d H:i:s.u');
 
         switch ($need) {
             case 'analysis':
@@ -195,7 +194,7 @@ final class RunnerQueue
             $query
                 ->whereNotExists(fn ($q) => $q->from('replay_work_claim')
                     ->whereColumn('replay_work_claim.game_id', 'replay.game_id')
-                    ->where('replay_work_claim.expires_at', '>', Values::now()))
+                    ->where('replay_work_claim.expires_at', '>', now('UTC')->format('Y-m-d H:i:s.u')))
                 ->whereNotExists(fn ($q) => $q->from('replay_work_failure')
                     ->whereColumn('replay_work_failure.game_id', 'replay.game_id')
                     ->where('replay_work_failure.user_id', $userId)

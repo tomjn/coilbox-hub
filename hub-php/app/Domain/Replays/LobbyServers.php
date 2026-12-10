@@ -3,7 +3,6 @@
 namespace App\Domain\Replays;
 
 use App\Domain\Assets\StagedObjects;
-use App\Support\Values;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -332,7 +331,7 @@ final class LobbyServers
             if ($errors !== []) {
                 return ['errors' => $errors, 'slug' => null];
             }
-            $id = DB::table('lobby_server')->insertGetId(['label' => $label, 'slug' => $slug, 'created_by' => $by, 'created_at' => Values::now()]);
+            $id = DB::table('lobby_server')->insertGetId(['label' => $label, 'slug' => $slug, 'created_by' => $by, 'created_at' => now('UTC')->format('Y-m-d H:i:s.u')]);
             DB::table('lobby_server_address')->insert(['lobby_server_id' => $id, ...$address, ...$connection['values']]);
             self::resettle($address);
             Players::refreshAddress($address['host'], $address['port']);

@@ -129,7 +129,7 @@
                             <li class="flex flex-col gap-3 rounded-md border border-neutral-800 bg-card p-4 text-sm">
                                 <div class="flex flex-wrap items-baseline justify-between gap-3">
                                     <a href="/moderation/assets/{{ $conflict['assetId'] }}" class="font-medium text-neutral-200 hover:underline active:underline">{{ $conflict['name'] }}@if ($conflict['detail'])<span class="text-neutral-400"> {{ $conflict['detail'] }}</span>@endif</a>
-                                    <span class="text-sm text-neutral-400">{{ substr(str_replace('T', ' ', $conflict['at']), 0, 16) }}</span>
+                                    <span class="text-sm text-neutral-400">{{ $conflict['at']->format('Y-m-d H:i') }}</span>
                                 </div>
                                 <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
                                     <dt class="text-neutral-400">Archive</dt>

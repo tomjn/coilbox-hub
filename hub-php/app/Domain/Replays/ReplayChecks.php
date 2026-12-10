@@ -5,7 +5,6 @@ namespace App\Domain\Replays;
 use App\Domain\Replays\Lua\Awards;
 use App\Domain\Replays\Stream\ChatMessage;
 use App\Domain\Replays\Stream\Event;
-use App\Support\Values;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
@@ -141,7 +140,7 @@ final class ReplayChecks
             }
             $refusalId = DB::table('replay_refusal')->insertGetId([
                 'game_id' => $row->game_id, 'sha256' => $row->sha256, 'uploader' => $row->uploader, 'reason' => $reason,
-                'detail' => self::text($detail, 2000), 'summary' => $row->summary, 'refused_at' => Values::now(),
+                'detail' => self::text($detail, 2000), 'summary' => $row->summary, 'refused_at' => now('UTC')->format('Y-m-d H:i:s.u'),
             ]);
             // The senders go with the replay's row, and each may ask why (#694).
             DB::table('replay_refusal_sender')->insert(DB::table('replay_sender')->where('game_id', $row->game_id)->pluck('user_id')
@@ -182,7 +181,7 @@ final class ReplayChecks
                 'events' => self::json(array_map(fn (Event $e) => ['frame' => $e->frame, 'type' => $e->type, 'player' => $e->player, 'data' => $e->data], $replay->stream->events)),
                 'extra' => self::json($awards instanceof Awards ? ['bar.awards' => array_map(
                     fn ($a) => ['name' => $a->name, 'team' => $a->team, 'value' => $a->value], $awards->awards)] : (object) []),
-                'checked_at' => Values::now(),
+                'checked_at' => now('UTC')->format('Y-m-d H:i:s.u'),
             ] + ($built ? ['summary' => self::json($summary)] : []) + ReplayPageFacts::replay($replay, $mapSize));
 
             $orders = [];

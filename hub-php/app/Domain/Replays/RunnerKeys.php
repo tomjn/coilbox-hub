@@ -3,7 +3,6 @@
 namespace App\Domain\Replays;
 
 use App\Auth\HubAccounts;
-use App\Support\Values;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -27,7 +26,7 @@ final class RunnerKeys
         $key = self::PREFIX.Str::random(40);
         DB::table('runner_key')->insert([
             'id' => (string) Str::uuid(), 'user_id' => $userId, 'label' => $label,
-            'key_hash' => hash('sha256', $key), 'created_at' => Values::now(),
+            'key_hash' => hash('sha256', $key), 'created_at' => now('UTC')->format('Y-m-d H:i:s.u'),
         ]);
 
         return $key;
@@ -55,7 +54,7 @@ final class RunnerKeys
         if ($row === null || ! HubAccounts::active($row->user_id)) {
             return null;
         }
-        DB::table('runner_key')->where('id', $row->id)->update(['last_used_at' => Values::now()]);
+        DB::table('runner_key')->where('id', $row->id)->update(['last_used_at' => now('UTC')->format('Y-m-d H:i:s.u')]);
 
         return $row;
     }

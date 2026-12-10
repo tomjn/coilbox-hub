@@ -5,7 +5,10 @@ namespace App\Domain\Gallery;
 use App\Domain\Account\Caller;
 use App\Domain\Account\Capabilities;
 use App\Domain\Account\NotAllowed;
+use App\Support\Dates;
 use App\Support\Values;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -63,7 +66,7 @@ final class ItemWrites
             throw new ItemRefused($refused);
         }
         $id = (string) Str::uuid();
-        $now = Values::now();
+        $now = now('UTC')->format('Y-m-d H:i:s.u');
         DB::table('item')->insert([
             'id' => $id,
             'kind' => $item['kind'],
@@ -96,7 +99,7 @@ final class ItemWrites
      *
      * @param  array<string, mixed>  $values  only {@see COLUMNS}, times as `Y-m-d H:i:s.u` or ISO
      * @param  array<string, string|null>  $where  time column => the time it must hold, null for none
-     * @return array{id: string, deleted_at: string|null}|null
+     * @return array{id: string, deleted_at: CarbonImmutable|null}|null
      *
      * @throws ItemRefused when a check refuses the change
      */
@@ -113,9 +116,9 @@ final class ItemWrites
             $values['tags'] = Values::json($values['tags']);
         }
         if (array_key_exists('deleted_at', $values) && $values['deleted_at'] !== null) {
-            $values['deleted_at'] = Values::stored($values['deleted_at']);
+            $values['deleted_at'] = Carbon::parse((string) $values['deleted_at'])->utc()->format('Y-m-d H:i:s.u');
         }
-        $values['updated_at'] = Values::now();
+        $values['updated_at'] = now('UTC')->format('Y-m-d H:i:s.u');
 
         return DB::transaction(function () use ($itemId, $userId, $moderator, $values, $where) {
             $query = DB::table('item')->where('id', $itemId);
@@ -123,7 +126,7 @@ final class ItemWrites
                 $query->where('author_id', $userId);
             }
             foreach ($where as $column => $value) {
-                $value === null ? $query->whereNull($column) : $query->where($column, Values::stored($value));
+                $value === null ? $query->whereNull($column) : $query->where($column, Carbon::parse((string) $value)->utc()->format('Y-m-d H:i:s.u'));
             }
             if ($query->lockForUpdate()->doesntExist()) {
                 return null;
@@ -131,7 +134,7 @@ final class ItemWrites
             DB::table('item')->where('id', $itemId)->update($values);
             $row = DB::table('item')->where('id', $itemId)->first(['id', 'deleted_at']);
 
-            return ['id' => (string) $row->id, 'deleted_at' => Values::read('ts', $row->deleted_at)];
+            return ['id' => (string) $row->id, 'deleted_at' => Dates::stored($row->deleted_at)];
         });
     }
 
@@ -151,7 +154,7 @@ final class ItemWrites
         if ($featured) {
             $query->whereNull('deleted_at');
         }
-        $now = Values::now();
+        $now = now('UTC')->format('Y-m-d H:i:s.u');
 
         return $query->update([
             'featured_at' => $featured ? $now : null,

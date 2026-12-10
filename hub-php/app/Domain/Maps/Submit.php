@@ -7,6 +7,7 @@ use App\Domain\Firehose\Firehose;
 use App\Domain\Points\CommunityPoints;
 use App\Support\Values;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -116,7 +117,7 @@ final class Submit
      */
     private static function submitOne(array $submission, array $entry, ?string $submittedBy): array
     {
-        $now = Values::now();
+        $now = now('UTC')->format('Y-m-d H:i:s.u');
         $name = (string) ($entry['map_name'] ?? '');
         $hash = $entry['source_hash'] ?? null;
         $version = (int) ($entry['catalog_version'] ?? 0);
@@ -206,7 +207,7 @@ final class Submit
         if ($submittedBy === null) {
             return;
         }
-        $since = Values::stored(now('UTC')->subHour()->format('Y-m-d H:i:s.u'));
+        $since = now('UTC')->subHour()->format('Y-m-d H:i:s.u');
         if (DB::table('map')->where('submitted_by', $submittedBy)->where('created_at', '>', $since)->count() >= self::MAPS_PER_HOUR) {
             throw new TooManyMaps('Too many maps submitted in the last hour. Try again later.');
         }

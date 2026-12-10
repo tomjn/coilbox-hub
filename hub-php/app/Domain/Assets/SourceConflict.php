@@ -2,7 +2,6 @@
 
 namespace App\Domain\Assets;
 
-use App\Support\Values;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
@@ -62,7 +61,7 @@ final class SourceConflict
                 'held_source_hash' => $conflict['heldSourceHash'],
                 'reported_source_hash' => $conflict['reportedSourceHash'],
                 'reported_by' => $conflict['reportedBy'],
-                'at' => Values::now(),
+                'at' => now('UTC')->format('Y-m-d H:i:s.u'),
             ]);
 
             return true;

@@ -5,6 +5,7 @@ namespace App\Auth;
 use App\Domain\Profile\Profiles;
 use App\Support\Values;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Socialite\Contracts\User as ProviderUser;
@@ -125,7 +126,7 @@ final class HubAccounts
             if ($held !== null && $held->user_id !== $userId) {
                 return 'identity_already_exists';
             }
-            $now = Values::now();
+            $now = now('UTC')->format('Y-m-d H:i:s.u');
             self::keepIdentity($userId, $held, $profile, $now);
             self::touch($userId, null, $now, false);
 
@@ -156,7 +157,7 @@ final class HubAccounts
         return DB::transaction(function () use ($userId, $identityId) {
             $removed = DB::table('auth_identity')->where('user_id', $userId)->where('id', $identityId)->delete() > 0;
             if ($removed) {
-                self::touch($userId, null, Values::now(), false);
+                self::touch($userId, null, now('UTC')->format('Y-m-d H:i:s.u'), false);
             }
 
             return $removed;
@@ -210,11 +211,11 @@ final class HubAccounts
             return '9999-12-31 23:59:59.000000';
         }
         try {
-            $stored = Values::stored((string) $until);
+            $stored = Carbon::parse((string) $until)->utc()->format('Y-m-d H:i:s.u');
         } catch (\Throwable) {
             throw new \InvalidArgumentException('Give --until as a date, such as 2027-01-31.');
         }
-        if ($stored <= Values::now()) {
+        if ($stored <= now('UTC')->format('Y-m-d H:i:s.u')) {
             throw new \InvalidArgumentException('--until must be in the future. Use --lift to end a ban.');
         }
 
@@ -224,7 +225,7 @@ final class HubAccounts
     /** Sets or lifts a ban. A banned account's sessions end on their next request. */
     public static function ban(string $userId, ?string $until): void
     {
-        DB::table('auth_user')->where('id', $userId)->update(['banned_until' => $until, 'updated_at' => Values::now()]);
+        DB::table('auth_user')->where('id', $userId)->update(['banned_until' => $until, 'updated_at' => now('UTC')->format('Y-m-d H:i:s.u')]);
     }
 
     /** Whether an account may hold a session: it exists and is not banned. */
@@ -233,13 +234,13 @@ final class HubAccounts
         $row = DB::table('auth_user')->where('id', $userId)->first(['banned_until', 'deleted_at']);
 
         return $row !== null && $row->deleted_at === null
-            && ($row->banned_until === null || Values::stored($row->banned_until) <= Values::now());
+            && ($row->banned_until === null || Carbon::parse((string) $row->banned_until)->utc()->format('Y-m-d H:i:s.u') <= now('UTC')->format('Y-m-d H:i:s.u'));
     }
 
     /** @param array{provider: string, id: string, email: ?string, verified: bool, data: array<string, mixed>} $profile */
     private static function signInOnce(array $profile): string
     {
-        $now = Values::now();
+        $now = now('UTC')->format('Y-m-d H:i:s.u');
         $held = self::identity($profile);
         $userId = $held->user_id ?? ($profile['verified'] ? self::byEmail((string) $profile['email']) : null);
         $created = false;

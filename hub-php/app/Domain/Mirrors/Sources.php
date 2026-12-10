@@ -2,8 +2,8 @@
 
 namespace App\Domain\Mirrors;
 
-use App\Support\Values;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -123,7 +123,7 @@ final class Sources
         $out = [];
         foreach (self::maps(array_map('strval', array_keys($uploaded))) as $name => $copies) {
             $out[$name] = [
-                'uploaded_at' => Values::stored($uploaded[$name]),
+                'uploaded_at' => Carbon::parse((string) $uploaded[$name])->utc()->format('Y-m-d H:i:s.u'),
                 'urls' => array_column($copies, 'value'),
             ];
         }

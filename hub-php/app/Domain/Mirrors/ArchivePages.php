@@ -6,7 +6,7 @@ use App\Domain\Account\Caller;
 use App\Domain\Engines\Engines;
 use App\Domain\Maps\MapEdits;
 use App\Domain\Moderation\Access;
-use App\Support\Values;
+use App\Support\Dates;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -35,9 +35,9 @@ final class ArchivePages
         $rows = DB::table('archive')->where('state', '<>', 'failed')
             ->where(fn ($q) => $q->where('uploader', $user)->orWhereIn('game_id', $owned))
             ->orderByDesc('created_at')->orderBy('id')->get();
-        $ts = fn ($value) => Values::read('ts', $value);
+        $ts = fn ($value) => Dates::stored($value);
 
-        return $rows->map(fn ($a) => Values::jsonbKeys([
+        return $rows->map(fn ($a) => [
             'id' => $a->id,
             'filename' => $a->filename,
             'kind' => $a->kind,
@@ -50,7 +50,7 @@ final class ArchivePages
             'removal_reason' => $a->removal_reason,
             'mine' => $a->uploader === $user,
             'via_game' => $a->game_id !== null && in_array($a->game_id, $owned, true),
-        ]))->all();
+        ])->all();
     }
 
     /**
@@ -70,10 +70,10 @@ final class ArchivePages
         $reports = [];
         $first = [];
         foreach (DB::table('archive_mismatch')->whereNull('handled_at')->orderBy('created_at')->orderBy('id')->get() as $report) {
-            $reports[$report->archive_id][] = Values::jsonbKeys([
-                'found' => Values::read('json', $report->found),
-                'created_at' => Values::read('ts', $report->created_at),
-            ]);
+            $reports[$report->archive_id][] = [
+                'found' => json_decode((string) $report->found, true, 512, JSON_THROW_ON_ERROR),
+                'created_at' => Dates::stored($report->created_at),
+            ];
             $first[$report->archive_id] ??= $report->created_at;
         }
         $reported = DB::table('archive')->whereIn('id', array_keys($first))->where('state', 'listed')->get()->all();
@@ -93,7 +93,7 @@ final class ArchivePages
 
         return [
             'recent' => array_map(fn ($a) => $rows[$a->id], $recent),
-            'reported' => array_map(fn ($a) => Values::jsonbKeys($rows[$a->id] + ['reports' => $reports[$a->id]]), $reported),
+            'reported' => array_map(fn ($a) => $rows[$a->id] + ['reports' => $reports[$a->id]], $reported),
         ];
     }
 
@@ -122,15 +122,15 @@ final class ArchivePages
             ->whereIn('am.archive_id', $archives->pluck('id')->all())->orderBy('m.id')
             ->get(['am.archive_id', 'am.last_seen_at', 'm.name', 'm.enabled', 'm.healthy']);
         foreach ($copies as $copy) {
-            $held[$copy->archive_id][] = Values::jsonbKeys([
+            $held[$copy->archive_id][] = [
                 'name' => $copy->name,
                 'linked' => (bool) $copy->enabled && (bool) $copy->healthy,
-                'last_seen_at' => Values::read('ts', $copy->last_seen_at),
-            ]);
+                'last_seen_at' => Dates::stored($copy->last_seen_at),
+            ];
         }
-        $ts = fn ($value) => Values::read('ts', $value);
+        $ts = fn ($value) => Dates::stored($value);
 
-        return $archives->map(fn ($a) => Values::jsonbKeys([
+        return $archives->map(fn ($a) => [
             'filename' => $a->filename,
             'state' => $a->state,
             'created_at' => $ts($a->created_at),
@@ -139,7 +139,7 @@ final class ArchivePages
             'removal_reason' => $a->removal_reason,
             'mine' => $a->uploader === $user,
             'mirrors' => $held[$a->id] ?? [],
-        ]))->all();
+        ])->all();
     }
 
     /**
@@ -180,7 +180,7 @@ final class ArchivePages
                 'engine' => Engines::pagePath((string) $a->version, (string) $a->platform),
                 default => isset($shortnames[$a->game_id]) ? '/games/'.Sources::segment((string) $shortnames[$a->game_id]) : null,
             };
-            $rows[$id] = Values::jsonbKeys([
+            $rows[$id] = [
                 'id' => $a->id,
                 'sha256' => $a->sha256,
                 'filename' => $a->filename,
@@ -191,12 +191,12 @@ final class ArchivePages
                 'shortname' => $a->shortname,
                 'author' => $a->author,
                 'size' => (int) $a->size,
-                'listed_at' => Values::read('ts', $a->listed_at),
+                'listed_at' => Dates::stored($a->listed_at),
                 'page' => $page,
                 'uploader' => $a->uploader,
                 'uploader_name' => $a->uploader === null || ! array_key_exists($a->uploader, $names) ? null : (string) $names[$a->uploader],
                 'copies' => $copies[$id] ?? [],
-            ]);
+            ];
         }
 
         return $rows;

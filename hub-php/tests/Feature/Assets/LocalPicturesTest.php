@@ -13,7 +13,6 @@ use App\Domain\Assets\StagedObjectException;
 use App\Domain\Assets\StagedObjects;
 use App\Domain\Assets\StagedStorage;
 use App\Domain\Moderation\Trail;
-use App\Support\Values;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -51,7 +50,7 @@ class LocalPicturesTest extends ModerationTestCase
             'mime' => 'image/webp', 'bytes' => 40, 'width' => 128, 'height' => 128, 'map_width' => null, 'map_height' => null,
             'source_archive' => 'byar_1.2.sdz', 'seen_at' => '2026-11-01 10:00:00.000000', 'promoted_at' => null,
             'uploaded_by' => self::UPLOADER, 'moderation' => 'pending', 'approval_source' => null,
-            'created_at' => '2026-11-01 10:00:00.000000', 'updated_at' => Values::now(), 'world_height_min' => null,
+            'created_at' => '2026-11-01 10:00:00.000000', 'updated_at' => now('UTC')->format('Y-m-d H:i:s.u'), 'world_height_min' => null,
             'world_height_max' => null, 'rejection_kind' => null, 'blob_path' => null, 'blob_path_tier' => null,
             'bytes_missing_at' => null, 'faction_key' => null, ...$over,
         ];
@@ -94,7 +93,7 @@ class LocalPicturesTest extends ModerationTestCase
     {
         $this->grantCapability();
         $this->asset();
-        DB::table('asset_upload_ip')->insert(['asset_id' => self::ASSET, 'ip' => '203.0.113.7', 'at' => Values::now()]);
+        DB::table('asset_upload_ip')->insert(['asset_id' => self::ASSET, 'ip' => '203.0.113.7', 'at' => now('UTC')->format('Y-m-d H:i:s.u')]);
 
         $this->signedIn()->post('/moderation/assets/approve', ['asset' => [self::ASSET]])->assertRedirect('/moderation/assets');
 
@@ -123,7 +122,7 @@ class LocalPicturesTest extends ModerationTestCase
     {
         $this->grantCapability();
         $this->hubToken(self::UPLOADER, ['user_metadata' => ['user_name' => ' gh-name ']]);
-        DB::table('profile')->insert(['user_id' => self::UPLOADER, 'display_name' => 'Uploader', 'created_at' => Values::now(), 'updated_at' => Values::now()]);
+        DB::table('profile')->insert(['user_id' => self::UPLOADER, 'display_name' => 'Uploader', 'created_at' => now('UTC')->format('Y-m-d H:i:s.u'), 'updated_at' => now('UTC')->format('Y-m-d H:i:s.u')]);
         $this->asset(['moderation' => 'approved', 'approval_source' => 'moderator', 'tier' => 'static', 'path' => 'units/BYAR/static.webp']);
 
         $this->signedIn()->post('/moderation/assets/reject', ['asset' => self::ASSET, 'kind' => 'safety']);
@@ -162,7 +161,7 @@ class LocalPicturesTest extends ModerationTestCase
     {
         $this->grantCapability();
         $game = '00000000-0000-4000-8000-0000000000aa';
-        DB::table('game')->insert(['id' => $game, 'shortname' => 'BYAR', 'links' => '[]', 'conquest_factions' => '[]', 'created_at' => Values::now(), 'updated_at' => Values::now()]);
+        DB::table('game')->insert(['id' => $game, 'shortname' => 'BYAR', 'links' => '[]', 'conquest_factions' => '[]', 'created_at' => now('UTC')->format('Y-m-d H:i:s.u'), 'updated_at' => now('UTC')->format('Y-m-d H:i:s.u')]);
         DB::table('game_faction')->insert(['game_id' => $game, 'key' => 'arm', 'name' => 'Arm', 'logo_path' => 'factions/arm.webp', 'logo_hash' => 'h']);
         $this->asset(['unit_name' => null, 'faction_key' => 'arm', 'variant' => 'logo', 'moderation' => 'approved', 'approval_source' => 'moderator', 'tier' => 'static', 'path' => 'factions/arm.webp']);
 
@@ -178,7 +177,7 @@ class LocalPicturesTest extends ModerationTestCase
 
         $event = Trail::recent()[0];
 
-        $this->assertSame(['approved', '2026-11-02T10:00:00.5+00:00', self::ASSET, 'armsolar'], [$event['action'], $event['at'], $event['assetId'], $event['name']]);
+        $this->assertSame(['approved', '2026-11-02 10:00:00.500000', self::ASSET, 'armsolar'], [$event['action'], $event['at']->format('Y-m-d H:i:s.u'), $event['assetId'], $event['name']]);
     }
 
     public function test_a_disagreement_is_recorded_once_listed_and_cleared(): void
@@ -204,7 +203,7 @@ class LocalPicturesTest extends ModerationTestCase
     public function test_the_meters_and_the_sweep_list_read_the_disk_and_the_games(): void
     {
         $game = '00000000-0000-4000-8000-0000000000aa';
-        DB::table('game')->insert(['id' => $game, 'shortname' => 'BYAR', 'links' => '[]', 'conquest_factions' => '[]', 'logo_path' => 'games/BYAR/logo.webp', 'logo_staged_tier' => 'bucket', 'created_at' => Values::now(), 'updated_at' => Values::now()]);
+        DB::table('game')->insert(['id' => $game, 'shortname' => 'BYAR', 'links' => '[]', 'conquest_factions' => '[]', 'logo_path' => 'games/BYAR/logo.webp', 'logo_staged_tier' => 'bucket', 'created_at' => now('UTC')->format('Y-m-d H:i:s.u'), 'updated_at' => now('UTC')->format('Y-m-d H:i:s.u')]);
         $this->asset(['bytes' => 40]);
         $this->asset(['id' => 'aaaaaaaa-0000-4000-8000-000000000002', 'unit_name' => 'armmex', 'tier' => 'static', 'moderation' => 'approved', 'approval_source' => 'seed', 'bytes' => 7, 'path' => 'static.webp']);
         $this->stage($this->asset(['id' => 'aaaaaaaa-0000-4000-8000-000000000003', 'unit_name' => 'armwin', 'path' => 'units/held.webp'])['path'], 'held');
@@ -256,7 +255,7 @@ class LocalPicturesTest extends ModerationTestCase
     {
         $this->asset();
         DB::table('asset')->update(['uploaded_by' => self::MODERATOR]);
-        DB::table('profile')->insert(['user_id' => self::MODERATOR, 'display_name' => 'Mod', 'created_at' => Values::now(), 'updated_at' => Values::now()]);
+        DB::table('profile')->insert(['user_id' => self::MODERATOR, 'display_name' => 'Mod', 'created_at' => now('UTC')->format('Y-m-d H:i:s.u'), 'updated_at' => now('UTC')->format('Y-m-d H:i:s.u')]);
 
         $this->signedIn()->post('/account/delete', ['confirm' => 'Mod']);
 
