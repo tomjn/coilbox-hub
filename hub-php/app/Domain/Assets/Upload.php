@@ -3,7 +3,7 @@
 namespace App\Domain\Assets;
 
 use App\Data\Client;
-use App\Data\DataException;
+use App\Domain\Account\Capabilities;
 use App\Domain\Games\IconTypes;
 use Closure;
 use Illuminate\Database\Query\Builder;
@@ -327,10 +327,6 @@ final class Upload
 
     private static function hasCapability(Client $user, string $capability): bool
     {
-        try {
-            return $user->rpc('has_capability', ['capability' => $capability]) === true;
-        } catch (DataException) {
-            return false;
-        }
+        return Capabilities::granted($user, $capability);
     }
 }

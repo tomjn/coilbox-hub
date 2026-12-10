@@ -6,6 +6,7 @@ use App\Data\Client;
 use App\Data\Data;
 use App\Data\DataException;
 use App\Data\Profiles;
+use App\Domain\Account\Capabilities;
 
 /**
  * The signed in visitor, kept in the Laravel session: the account's id and
@@ -82,12 +83,7 @@ final class HubSession
             $name = $row['display_name'] ?? null;
         } catch (DataException) {
         }
-        $moderation = 'none';
-        try {
-            $answer = $client->rpc('capability_access', ['capability' => 'can_moderate']);
-            $moderation = in_array($answer, ['granted', 'verify', 'enrol', 'none'], true) ? $answer : 'none';
-        } catch (DataException) {
-        }
+        $moderation = Capabilities::access($client, 'can_moderate');
         session()->put('nav', ['id' => $id, 'name' => $name, 'moderation' => $moderation]);
     }
 

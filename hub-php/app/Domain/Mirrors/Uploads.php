@@ -3,8 +3,8 @@
 namespace App\Domain\Mirrors;
 
 use App\Data\Client;
-use App\Data\DataException;
 use App\Data\Values;
+use App\Domain\Account\Capabilities;
 use App\Domain\Engines\Engines;
 use App\Domain\Engines\EngineUploaders;
 use App\Domain\Replays\ReplayListing;
@@ -94,14 +94,10 @@ final class Uploads
         ]]];
     }
 
-    /** The second factor rule lives in the database function, so it is asked as the caller. */
+    /** Asked as the caller, because the second factor rule depends on their session. */
     private static function isModerator(Client $client): bool
     {
-        try {
-            return $client->rpc('is_moderator') === true;
-        } catch (DataException) {
-            return false;
-        }
+        return Capabilities::isModerator($client);
     }
 
     /**

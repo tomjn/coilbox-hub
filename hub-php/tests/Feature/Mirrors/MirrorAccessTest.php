@@ -3,7 +3,6 @@
 namespace Tests\Feature\Mirrors;
 
 use App\Data\Data;
-use App\Data\DataException;
 use App\Domain\Mirrors\ArchivePages;
 use App\Domain\Mirrors\Mismatch;
 use App\Domain\Mirrors\Registry;
@@ -175,23 +174,5 @@ class MirrorAccessTest extends ModerationTestCase
 
         $this->assertSame('rate_limited', Mismatch::record(str_repeat('a', 64), ['version' => '3'], '198.51.100.7')['outcome']);
         $this->assertSame(20, DB::table('archive_mismatch')->count());
-    }
-
-    public function test_the_data_client_no_longer_answers_the_mirror_functions(): void
-    {
-        $functions = [
-            'store_catalogue', 'catalogue_source', 'record_mirror_report', 'set_mirror_health', 'moderation_mirrors',
-            'moderation_add_mirror', 'moderation_remove_mirror', 'moderation_enable_mirror', 'begin_archive_upload',
-            'archive_upload_status', 'remove_archive', 'report_archive_mismatch', 'dismiss_archive_mismatches',
-            'moderation_archives', 'my_archives', 'map_mirror_status', 'map_mirror_sources', 'game_mirror_sources',
-        ];
-        foreach ($functions as $function) {
-            try {
-                Data::admin()->rpc($function);
-                $this->fail($function.' answered');
-            } catch (DataException $e) {
-                $this->assertSame('PGRST202', $e->errorCode, $function);
-            }
-        }
     }
 }

@@ -99,7 +99,7 @@ final class Contributions
     }
 
     /**
-     * The maps this account owns, as `can_edit_map` decides: each map a
+     * The maps this account owns, as `MapEditors` decides: each map a
      * moderator made theirs, and every map credited to an author they own.
      * A map owned both ways counts once. The newest come first.
      *

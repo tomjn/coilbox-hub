@@ -5,9 +5,8 @@ namespace Tests\Feature;
 use App\Auth\Factors;
 use App\Auth\QrCode;
 use App\Auth\Totp;
-use App\Data\Caller;
 use App\Data\Data;
-use App\Data\ItemFunctions;
+use App\Domain\Account\Capabilities;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Middleware;
@@ -527,13 +526,13 @@ class HubSignInTest extends TestCase
         $this->account(self::ALICE, 'alice@example.test', [['github', '1']]);
         DB::table('user_capability')->insert(['user_id' => self::ALICE, 'capability' => 'can_moderate', 'granted_at' => now()]);
         Http::fake();
-        $session = fn () => new Caller(Data::forUser(self::ALICE, 'aal1'));
+        $session = fn () => Data::forUser(self::ALICE, 'aal1');
 
-        $this->assertSame('granted', ItemFunctions::capabilityAccess($session(), 'can_moderate'));
+        $this->assertSame('granted', Capabilities::access($session(), 'can_moderate'));
         Factors::start(self::ALICE, 'Alice');
         DB::table('auth_factor')->update(['status' => 'verified']);
-        $this->assertSame('verify', ItemFunctions::capabilityAccess($session(), 'can_moderate'));
-        $this->assertSame('granted', ItemFunctions::capabilityAccess(new Caller(Data::forUser(self::ALICE, 'aal2')), 'can_moderate'));
+        $this->assertSame('verify', Capabilities::access($session(), 'can_moderate'));
+        $this->assertSame('granted', Capabilities::access(Data::forUser(self::ALICE, 'aal2'), 'can_moderate'));
         Http::assertNothingSent();
     }
 

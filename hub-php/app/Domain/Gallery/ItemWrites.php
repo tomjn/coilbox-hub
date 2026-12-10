@@ -2,7 +2,10 @@
 
 namespace App\Domain\Gallery;
 
+use App\Data\Client;
 use App\Data\Values;
+use App\Domain\Account\Capabilities;
+use App\Domain\Account\NotAllowed;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -137,12 +140,13 @@ final class ItemWrites
      * `set_item_featured`: a moderator puts a live item at the top of the
      * gallery, or takes any item off it. True when a row changed.
      *
-     * @throws InvalidArgumentException when the visitor is not a moderator
+     * @throws NotAllowed unless the session may moderate now
      */
-    public static function feature(string $itemId, string $userId, bool $moderator, bool $featured): bool
+    public static function feature(string $itemId, ?Client $session, bool $featured): bool
     {
-        if (! $moderator) {
-            throw new InvalidArgumentException('Featuring a gallery item needs can_moderate.');
+        $userId = $session?->knownUserId();
+        if ($userId === null || ! Capabilities::isModerator($session)) {
+            throw new NotAllowed('Featuring a gallery item needs can_moderate.');
         }
         $query = DB::table('item')->where('id', strtolower($itemId));
         if ($featured) {

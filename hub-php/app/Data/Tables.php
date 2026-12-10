@@ -13,18 +13,6 @@ namespace App\Data;
  */
 final class Tables
 {
-    public const GAME = 'game';
-
-    /**
-     * The game tables (#1001). Code reads and writes them with the query
-     * builder, so the data client refuses them. What is left of them below is
-     * what `GameFunctions` still checks and stores with, until #994 moves it.
-     */
-    public const GAMES = [
-        'game', 'game_version', 'game_faction', 'game_unit', 'game_unit_revision', 'game_download_source',
-        'game_download_offer', 'game_ownership_request',
-    ];
-
     /** The map tables (#599). */
     public const MAPS = [
         'map', 'map_point', 'map_author', 'author_name', 'author_alias', 'author_owner', 'map_pack', 'map_pack_map',
@@ -45,35 +33,6 @@ final class Tables
 
     /** @var array<string, array<string, string>> */
     public const COLUMNS = [
-        'game' => [
-            'id' => 'uuid', 'shortname' => 'text', 'display_name' => 'text', 'description' => 'text',
-            'links' => 'json', 'start_units' => 'json', 'submitted_by' => 'uuid', 'created_at' => 'ts',
-            'updated_at' => 'ts', 'owner_user_id' => 'uuid', 'logo_path' => 'text', 'logo_hash' => 'text',
-            'banner_path' => 'text', 'banner_hash' => 'text', 'hidden_at' => 'ts', 'hidden_by' => 'uuid',
-            'logo_staged_tier' => 'text', 'banner_staged_tier' => 'text', 'featured_at' => 'ts',
-            'featured_by' => 'uuid', 'card_path' => 'text', 'card_hash' => 'text', 'card_staged_tier' => 'text',
-            'conquest_factions' => 'json', 'base_game' => 'text',
-        ],
-        'game_version' => [
-            'id' => 'int', 'game_id' => 'uuid', 'version' => 'text', 'first_seen_at' => 'ts',
-            'last_seen_at' => 'ts', 'hidden_at' => 'ts', 'hidden_by' => 'uuid', 'reported_in_full' => 'bool',
-        ],
-        'game_unit' => [
-            'id' => 'int', 'game_id' => 'uuid', 'unit_name' => 'text', 'full_name' => 'text',
-            'faction_key' => 'text', 'build_options' => 'json', 'stats' => 'json', 'facts_digest' => 'text',
-            'source_version' => 'text', 'removed_at' => 'ts', 'last_seen_at' => 'ts', 'created_at' => 'ts',
-            'updated_at' => 'ts', 'snippet' => 'text', 'morph_targets' => 'json', 'icon_type' => 'text',
-        ],
-        'game_unit_revision' => [
-            'id' => 'int', 'unit_id' => 'int', 'version' => 'text', 'full_name' => 'text',
-            'faction_key' => 'text', 'build_options' => 'json', 'stats' => 'json', 'facts_digest' => 'text',
-            'recorded_at' => 'ts', 'morph_targets' => 'json',
-        ],
-        'game_download_offer' => [
-            'id' => 'int', 'game_id' => 'uuid', 'kind' => 'text', 'value' => 'text', 'asset' => 'text',
-            'filename' => 'text', 'offered_by' => 'uuid', 'state' => 'text', 'decided_by' => 'uuid',
-            'decided_at' => 'ts', 'created_at' => 'ts',
-        ],
         'map' => [
             'id' => 'uuid', 'map_name' => 'text', 'slug' => 'text', 'display_name' => 'text', 'description' => 'text',
             'map_version' => 'text', 'archive_filename' => 'text', 'width_elmos' => 'int', 'height_elmos' => 'int',
@@ -122,7 +81,6 @@ final class Tables
      * @var array<string, array{0: string, 1: string, 2: string}>
      */
     public const FOREIGN_KEYS = [
-        'game_version' => ['game_id', 'game', 'id'],
         'map_point' => ['map_id', 'map', 'id'],
         'map_author' => ['map_id', 'map', 'id'],
         'map_pack_map' => ['pack_id', 'map_pack', 'id'],
@@ -139,8 +97,6 @@ final class Tables
      * @var array<string, array<string, mixed>>
      */
     public const DEFAULTS = [
-        'game' => ['links' => '[]', 'conquest_factions' => '[]', 'created_at' => 'now', 'updated_at' => 'now'],
-        'game_version' => ['first_seen_at' => 'now', 'last_seen_at' => 'now', 'reported_in_full' => false],
         'map' => ['appearance' => '{}', 'curated_tags' => '[]', 'seen_at' => 'now', 'created_at' => 'now', 'updated_at' => 'now', 'listed' => true],
         'author_name' => ['set_at' => 'now'],
         'author_alias' => ['set_at' => 'now'],
@@ -156,19 +112,13 @@ final class Tables
     ];
 
     /** Tables whose `id` is a uuid Postgres makes with `gen_random_uuid()`. */
-    public const UUID_IDS = ['game', 'map', 'map_pack'];
+    public const UUID_IDS = ['map', 'map_pack'];
 
     /** Tables whose `updated_at` a trigger moves on every update. */
-    public const TOUCHED = ['game', 'map', 'profile'];
+    public const TOUCHED = ['map', 'profile'];
 
     /** @var array<string, list<string>> */
     public const NOT_NULL = [
-        'game' => ['id', 'shortname', 'links', 'created_at', 'updated_at', 'conquest_factions'],
-        'game_version' => ['game_id', 'version', 'first_seen_at', 'last_seen_at', 'reported_in_full'],
-        'game_faction' => ['game_id', 'key', 'name'],
-        'game_unit' => ['game_id', 'unit_name', 'build_options', 'stats', 'facts_digest', 'last_seen_at', 'created_at', 'updated_at', 'morph_targets'],
-        'game_unit_revision' => ['unit_id', 'version', 'build_options', 'stats', 'facts_digest', 'recorded_at', 'morph_targets'],
-        'game_download_offer' => ['game_id', 'kind', 'value', 'offered_by', 'state', 'created_at'],
         'map' => [
             'id', 'map_name', 'slug', 'width_elmos', 'height_elmos', 'world_height_min', 'world_height_max', 'appearance',
             'curated_tags', 'source_hash', 'source_archive', 'catalog_version', 'facts_digest', 'seen_at', 'created_at', 'updated_at', 'listed',
@@ -195,22 +145,6 @@ final class Tables
      * @var array<string, array<string, array{0: int, 1: int}>>
      */
     public const TRIMMED_LENGTH = [
-        'game' => [
-            'shortname' => [1, 64], 'display_name' => [1, 256], 'logo_path' => [1, 512], 'logo_hash' => [1, 128],
-            'banner_path' => [1, 512], 'banner_hash' => [1, 128], 'card_path' => [1, 512], 'card_hash' => [1, 128],
-            'base_game' => [1, 64],
-        ],
-        'game_version' => ['version' => [1, 64]],
-        'game_faction' => [
-            'key' => [1, 128], 'name' => [1, 256], 'logo_path' => [1, 512], 'logo_hash' => [1, 128],
-            'tagline' => [1, 256], 'description' => [1, 4000],
-        ],
-        'game_unit' => [
-            'unit_name' => [1, 128], 'full_name' => [1, 256], 'faction_key' => [1, 128], 'facts_digest' => [1, 128],
-            'source_version' => [1, 64], 'icon_type' => [1, 128],
-        ],
-        'game_unit_revision' => ['version' => [1, 64], 'full_name' => [1, 256], 'faction_key' => [1, 128], 'facts_digest' => [1, 128]],
-        'game_download_offer' => ['value' => [1, 512], 'asset' => [1, 256], 'filename' => [1, 256]],
         'map' => [
             'archive_filename' => [1, 256], 'display_name' => [1, 256], 'facts_digest' => [1, 128], 'map_name' => [1, 256],
             'map_version' => [1, 64], 'slug' => [1, 256], 'source_archive' => [1, 256], 'source_hash' => [1, 128],
@@ -230,7 +164,6 @@ final class Tables
 
     /** Untrimmed length limits, column => max. @var array<string, array<string, int>> */
     public const MAX_LENGTH = [
-        'game' => ['description' => 4000],
         'map' => ['description' => 4000],
         'author_alias' => ['note' => 2000],
         'map_pack' => ['blurb' => 2000],
@@ -240,8 +173,6 @@ final class Tables
 
     /** Columns limited to a set of values. @var array<string, array<string, list<string>>> */
     public const ONE_OF = [
-        'game' => ['logo_staged_tier' => ['blob', 'bucket'], 'banner_staged_tier' => ['blob', 'bucket'], 'card_staged_tier' => ['bucket']],
-        'game_download_offer' => ['kind' => ['rapid', 'url', 'github'], 'state' => ['held', 'accepted', 'declined']],
         'map_point' => ['kind' => ['start', 'metal', 'geo']],
         'map_download_source' => ['kind' => ['url', 'github']],
         'map_ownership_request' => ['state' => ['open', 'approved', 'declined']],
@@ -250,8 +181,6 @@ final class Tables
 
     /** Unique keys, name => columns. @var array<string, array<string, list<string>>> */
     public const UNIQUE = [
-        'game' => ['game_pkey' => ['id'], 'game_shortname_idx' => ['shortname']],
-        'game_version' => ['game_version_identity_idx' => ['game_id', 'version']],
         'map' => ['map_pkey' => ['id'], 'map_identity_idx' => ['map_name'], 'map_slug_idx' => ['slug']],
         'map_point' => ['map_point_identity_idx' => ['map_id', 'kind', 'ordinal']],
         'map_author' => ['map_author_credit_idx' => ['map_id', 'credit_index']],
@@ -270,7 +199,7 @@ final class Tables
     /** The tables the local store answers for. */
     public static function handles(string $table): bool
     {
-        return isset(self::COLUMNS[$table]) && ! in_array($table, self::GAMES, true);
+        return isset(self::COLUMNS[$table]);
     }
 
     /** Whether a table or view belongs to the maps. */
@@ -352,27 +281,8 @@ final class Tables
                 return $check($table.'_'.$column.'_check');
             }
         }
-        if ($table === 'game_download_offer') {
-            if (($row['asset'] ?? null) !== null && ($row['kind'] ?? null) !== 'github') {
-                return $check($table.'_asset_kind_check');
-            }
-            if (($row['filename'] ?? null) !== null && ($row['kind'] ?? null) !== 'url') {
-                return $check($table.'_filename_kind_check');
-            }
-        }
-        if ($table === 'game_download_offer' && array_key_exists('state', $row)
-            && (($row['state'] === 'held') !== (($row['decided_at'] ?? null) === null))) {
-            return $check('game_download_offer_decided_check');
-        }
         if ($whole && ($name = self::mapViolation($table, $row)) !== null) {
             return $check($name);
-        }
-        if ($table === 'game') {
-            foreach (['links', 'conquest_factions'] as $column) {
-                if (array_key_exists($column, $row) && ! (is_array($row[$column]) && array_is_list($row[$column]))) {
-                    return $check('game_'.$column.'_array_check');
-                }
-            }
         }
 
         return null;

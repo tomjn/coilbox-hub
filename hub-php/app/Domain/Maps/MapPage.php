@@ -81,7 +81,7 @@ final class MapPage
             'preview' => self::preview($mapName, $facts, $held, $picture),
             'played' => $played,
             'mirrors' => self::mirrorLinks($hosts, $mapName, $row['archive_filename'] ?? null),
-            // Who may be asked about, never who may edit: can_edit_map decides that per visitor.
+            // Who may be asked about, never who may edit: MapEditors decides that per visitor.
             'ownerUserId' => $row['owner_user_id'] ?? null,
             'ownedAuthorKeys' => $ownedAuthorKeys,
         ];

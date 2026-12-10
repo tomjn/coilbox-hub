@@ -1,0 +1,1437 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full antialiased">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Maps - Coilbox Hub</title>
+    <meta name="description" content="Browse the maps the hub holds facts about, by size, tag, author or name.">
+    <link rel="icon" href="/icon.svg" type="image/svg+xml">
+    <link rel="alternate" type="application/atom+xml" href="https://hub.coilbox.org/feed.xml">
+        <meta property="og:title" content="Maps - Coilbox Hub">
+    <meta property="og:description" content="Browse the maps the hub holds facts about, by size, tag, author or name.">
+    <meta property="og:type" content="website">
+    <meta property="og:image" content="https://hub.coilbox.org/opengraph-image"><meta name="twitter:card" content="summary_large_image">        <link rel="preload" as="style" href="https://hub.coilbox.org/build/assets/app-z6E7oZ99.css" /><link rel="modulepreload" as="script" href="https://hub.coilbox.org/build/assets/app-BvRk9kiK.js" /><link rel="stylesheet" href="https://hub.coilbox.org/build/assets/app-z6E7oZ99.css" /><script type="module" src="https://hub.coilbox.org/build/assets/app-BvRk9kiK.js"></script>    </head>
+<body class="min-h-full flex flex-col">
+    <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-neutral-100 focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-neutral-900">Skip to content</a>
+    <header class="flex flex-wrap items-center gap-y-2 px-6 py-4 sm:flex-nowrap sm:gap-3 md:px-8">
+        <a href="/" class="mr-auto flex items-center gap-2 text-base font-semibold text-nav transition-colors hover:text-white active:text-white">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Coilbox" class="w-6">
+    <path d="M12 3 18.62 7.39A1.3 1.3 0 0 1 19.2 8.56L18.76 15.13A1.3 1.3 0 0 1 18.03 16.21L12.68 18.79A1.3 1.3 0 0 1 11.38 18.69L6.99 15.68A1.3 1.3 0 0 1 6.44 14.5L6.84 9.82A1.3 1.3 0 0 1 7.6 8.75L11.31 7.06A1.3 1.3 0 0 1 12.61 7.2L15.39 9.24A1.3 1.3 0 0 1 15.91 10.45L15.56 13.24A1.3 1.3 0 0 1 14.75 14.28L12.72 15.09A1.3 1.3 0 0 1 11.4 14.88L10.22 13.89A1.3 1.3 0 0 1 9.79 12.61L10.04 11.47A1.09 1.09 0 0 1 10.66 10.71L11.34 10.4" />
+</svg>
+            Coilbox Hub
+        </a>
+        <nav class="order-3 -mx-6 grid w-[calc(100%+3rem)] grid-cols-5 gap-y-1 text-[11px] text-nav has-[[data-moderator]]:grid-cols-3 min-[360px]:has-[[data-moderator]]:grid-cols-6 max-sm:*:px-0 sm:order-none sm:mx-0 sm:flex sm:w-auto sm:items-center sm:gap-0 sm:text-sm">
+                                            <a href="/gallery" class="flex min-h-11 min-w-11 flex-col items-center justify-center gap-0.5 rounded-md px-2 py-1.5 transition-colors hover:text-brand active:bg-neutral-900 active:text-brand sm:min-h-0 sm:min-w-0 sm:flex-row sm:gap-2 sm:px-3 sm:font-medium " >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="w-4">
+        <rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" />
+        </svg>
+                    <span>Gallery</span>
+                </a>
+                                            <a href="/maps" class="flex min-h-11 min-w-11 flex-col items-center justify-center gap-0.5 rounded-md px-2 py-1.5 transition-colors hover:text-brand active:bg-neutral-900 active:text-brand sm:min-h-0 sm:min-w-0 sm:flex-row sm:gap-2 sm:px-3 sm:font-medium text-brand"  aria-current="page" >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="w-4">
+        <path d="M9 3 3 6v15l6-3 6 3 6-3V3l-6 3-6-3z" /><path d="M9 3v15" /><path d="M15 6v15" />
+        </svg>
+                    <span>Maps</span>
+                </a>
+                                            <a href="/games" class="flex min-h-11 min-w-11 flex-col items-center justify-center gap-0.5 rounded-md px-2 py-1.5 transition-colors hover:text-brand active:bg-neutral-900 active:text-brand sm:min-h-0 sm:min-w-0 sm:flex-row sm:gap-2 sm:px-3 sm:font-medium " >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="w-4">
+        <path d="M6 9h4" /><path d="M8 7v4" /><path d="M15 8h0.01" /><path d="M18 11h0.01" /><path d="M17.3 5H6.7a4.7 4.7 0 0 0-4.66 5.28l.72 5.76A2.94 2.94 0 0 0 7.87 18l1.63-2h5l1.63 2a2.94 2.94 0 0 0 5.11-1.96l.72-5.76A4.7 4.7 0 0 0 17.3 5z" />
+        </svg>
+                    <span>Games</span>
+                </a>
+                                            <a href="/publish" class="flex min-h-11 min-w-11 flex-col items-center justify-center gap-0.5 rounded-md px-2 py-1.5 transition-colors hover:text-brand active:bg-neutral-900 active:text-brand sm:min-h-0 sm:min-w-0 sm:flex-row sm:gap-2 sm:px-3 sm:font-medium " >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="w-4">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M17 8l-5-5-5 5" /><path d="M12 3v12" />
+        </svg>
+                    <span>Publish</span>
+                </a>
+                        
+            <a href="https://coilbox.org/" target="_blank" rel="noreferrer" class="flex min-h-11 min-w-11 flex-col items-center justify-center gap-0.5 rounded-md px-2 py-1.5 transition-colors hover:text-brand active:bg-neutral-900 active:text-brand sm:min-h-0 sm:min-w-0 sm:flex-row sm:gap-2 sm:px-3 sm:font-medium">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="w-4">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M7 10l5 5 5-5" /><path d="M12 15V3" />
+        </svg>
+                <span>Get Coilbox</span>
+            </a>
+                    </nav>
+        <div class="order-2 -mr-2 flex items-center gap-3 text-[11px] text-nav sm:order-none sm:gap-0 sm:text-sm">
+                            <form action="/auth/signin" method="post">
+                    <input type="hidden" name="_token" value="0MbPpZkpPYhessMrO5Isbi2EeEdBopTDhqr3oO90" autocomplete="off">                    <button type="submit" class="flex min-h-11 min-w-11 flex-col items-center justify-center gap-0.5 rounded-md px-2 py-1.5 transition-colors hover:text-brand active:bg-neutral-900 active:text-brand sm:min-h-0 sm:min-w-0 sm:flex-row sm:gap-2 sm:px-3 sm:font-medium">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="w-4">
+        <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" /><path d="M10 17l5-5-5-5" /><path d="M15 12H3" />
+        </svg>
+                        <span>Sign in</span>
+                    </button>
+                </form>
+                    </div>
+    </header>
+    <main id="main-content" tabindex="-1" class="relative flex-1">
+    
+    <div aria-hidden="true" class="pointer-events-none fixed inset-0 z-0 overflow-hidden" style="mask-image:linear-gradient(to top, black, transparent);-webkit-mask-image:linear-gradient(to top, black, transparent)"><svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMax slice" role="img" aria-label="Two wedges of chevrons facing each other across contoured ground" class="h-full w-full"><defs><radialGradient id="skirmish-pool0" cx="72" cy="108" r="130" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="hsl(0 14% 58%)" stop-opacity="0.16"/><stop offset="1" stop-color="hsl(0 14% 58%)" stop-opacity="0"/></radialGradient><radialGradient id="skirmish-pool1" cx="252" cy="92" r="120" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="hsl(0 14% 58%)" stop-opacity="0.14"/><stop offset="1" stop-color="hsl(0 14% 58%)" stop-opacity="0"/></radialGradient></defs><rect width="320" height="200" fill="url(#skirmish-pool0)"/><rect width="320" height="200" fill="url(#skirmish-pool1)"/><g fill="none" stroke="hsl(0 6% 54%)" stroke-width="1.5"><path d="M-10 58 Q 74 40 146 54 T 330 44" stroke-opacity="0.01"/><path d="M-10 148 Q 66 130 128 146 T 250 138 T 330 150" stroke-opacity="0.02"/><path d="M-10 178 Q 88 162 168 174 T 330 166" stroke-opacity="0.01"/></g><g fill="none" stroke="hsl(0 18% 70%)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.02"><path d="M114 95 L122 100 L114 105"/><path d="M96 79 L104 84 L96 89"/><path d="M96 111 L104 116 L96 121"/><path d="M78 63 L86 68 L78 73"/><path d="M78 95 L86 100 L78 105"/><path d="M78 127 L86 132 L78 137"/><path d="M206 95 L198 100 L206 105"/><path d="M224 79 L216 84 L224 89"/><path d="M224 111 L216 116 L224 121"/><path d="M242 63 L234 68 L242 73"/><path d="M242 95 L234 100 L242 105"/><path d="M242 127 L234 132 L242 137"/></g><g fill="none" stroke="hsl(0 0% 80%)" stroke-width="1.5" stroke-opacity="0.02" stroke-dasharray="7 9"><path d="M160 40 L160 164"/></g><circle cx="160" cy="100" r="4" fill="hsl(0 0% 80%)" fill-opacity="0.03"/></svg></div>    
+    <div class="relative z-10 flex w-full flex-col gap-8 px-6 py-12">
+        <div class="flex max-w-5xl flex-col gap-2">
+            <h1 class="text-3xl font-semibold tracking-tight">Maps</h1>
+            <p class="text-neutral-400">What the hub knows about the maps people play on, from the archives themselves. <a class="text-neutral-300 underline-offset-4 hover:underline active:underline" href="/add">Want to add your own map?</a></p>
+        </div>
+
+                                                
+        <div class="flex flex-wrap items-baseline gap-2">
+            <a href="/maps?featured=1&amp;sort=popular-6-months"  class="inline-flex min-h-9 items-center rounded-md border bg-card px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400 border-neutral-800 text-neutral-300 hover:border-neutral-600 active:border-neutral-500 hover:text-neutral-100 active:text-neutral-100">Featured</a>
+            <a href="/maps?sort=uploaded"  class="inline-flex min-h-9 items-center rounded-md border bg-card px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400 border-neutral-800 text-neutral-300 hover:border-neutral-600 active:border-neutral-500 hover:text-neutral-100 active:text-neutral-100">New uploads</a>
+            <a href="/maps?play=1v1&amp;sort=popular-6-months"  class="inline-flex min-h-9 items-center rounded-md border bg-card px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400 border-neutral-800 text-neutral-300 hover:border-neutral-600 active:border-neutral-500 hover:text-neutral-100 active:text-neutral-100">1v1</a>
+            <a href="/maps?play=team&amp;sort=popular-6-months"  class="inline-flex min-h-9 items-center rounded-md border bg-card px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400 border-neutral-800 text-neutral-300 hover:border-neutral-600 active:border-neutral-500 hover:text-neutral-100 active:text-neutral-100">Team</a>
+            <a href="/maps?tag=water+map&amp;sort=popular-6-months"  class="inline-flex min-h-9 items-center rounded-md border bg-card px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400 border-neutral-800 text-neutral-300 hover:border-neutral-600 active:border-neutral-500 hover:text-neutral-100 active:text-neutral-100">Water</a>
+            <a href="/maps?tag=tidal&amp;sort=popular-6-months"  class="inline-flex min-h-9 items-center rounded-md border bg-card px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400 border-neutral-800 text-neutral-300 hover:border-neutral-600 active:border-neutral-500 hover:text-neutral-100 active:text-neutral-100">Tidal</a>
+            <a href="/maps?tag=windy&amp;sort=popular-6-months"  class="inline-flex min-h-9 items-center rounded-md border bg-card px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400 border-neutral-800 text-neutral-300 hover:border-neutral-600 active:border-neutral-500 hover:text-neutral-100 active:text-neutral-100">Windy</a>
+    
+    
+    <form class="group flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:min-w-auto sm:flex-auto" action="/maps" data-busy-form>
+                        
+                
+        <input type="search" name="q" value="" placeholder="Search maps..." aria-label="Search maps" aria-keyshortcuts="/" class="w-full rounded-md border border-neutral-800 bg-card px-3 py-2 text-sm text-neutral-100 placeholder:text-neutral-400 focus-visible:border-neutral-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400 min-h-9 w-full min-w-0 sm:w-auto sm:min-w-48 sm:max-w-sm sm:flex-1" data-search-shortcut>
+
+        <div class="relative">
+            <select name="sort" aria-label="Sort by" class="w-full rounded-md border border-neutral-800 bg-card px-3 py-2 text-sm text-neutral-100 placeholder:text-neutral-400 focus-visible:border-neutral-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400 min-h-9 w-auto appearance-none pr-9" data-submit-on-change>
+                                    <option value="name" >Name</option>
+                                    <option value="size" >Longer edge largest first</option>
+                                    <option value="players" >Players most first</option>
+                                    <option value="added" >Recently added</option>
+                                    <option value="uploaded" >Upload date</option>
+                                    <option value="popular-month" >Popular this month</option>
+                                    <option value="popular-6-months" selected>Popular, last 6 months</option>
+                            </select><svg aria-hidden="true" viewBox="0 0 16 16" class="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-neutral-400"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"></path></svg>
+        </div>
+        
+        <noscript><button type="submit" class="rounded-md transition-colors disabled:opacity-60 group-aria-busy:cursor-progress group-aria-busy:opacity-60 px-4 py-2 text-sm border border-neutral-800 text-neutral-300 hover:border-neutral-600 active:border-neutral-500 hover:text-white active:text-white">Apply</button></noscript>
+
+        
+        <details class="open:w-full">
+            <summary class="inline-flex min-h-9 cursor-pointer items-center rounded-md px-2 text-sm text-neutral-300 hover:text-neutral-100 active:text-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400">More filters</summary>
+            
+            <div class="mt-2 grid gap-4 [contain:inline-size] border-b border-neutral-900 pb-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div class="flex flex-col gap-1.5">
+                    <label for="maps-author" class="text-sm uppercase tracking-wide text-neutral-400">Made by</label>
+                    <input id="maps-author" type="text" class="w-full rounded-md border border-neutral-800 bg-card px-3 py-2 text-sm text-neutral-100 placeholder:text-neutral-400 focus-visible:border-neutral-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400 min-h-9" name="author" value="">
+                </div>
+                
+                <div class="flex flex-col gap-1.5">
+                    <label for="maps-tag" class="text-sm uppercase tracking-wide text-neutral-400">Tag</label>
+                    <input id="maps-tag" type="text" class="w-full rounded-md border border-neutral-800 bg-card px-3 py-2 text-sm text-neutral-100 placeholder:text-neutral-400 focus-visible:border-neutral-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400 min-h-9" name="tag" value="">
+                </div>
+                <div class="flex flex-col gap-1.5">
+                    <label for="maps-size" class="text-sm uppercase tracking-wide text-neutral-400">Size</label>
+                    <div class="relative">
+                        <select id="maps-size" name="size" class="w-full rounded-md border border-neutral-800 bg-card px-3 py-2 text-sm text-neutral-100 placeholder:text-neutral-400 focus-visible:border-neutral-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400 min-h-9 appearance-none pr-9">
+                            <option value="" selected>Any size</option>
+                                                            <option value="small" >Small, up to 12 squares</option>
+                                                            <option value="medium" >Medium, up to 20 squares</option>
+                                                            <option value="large" >Large, over 20 squares</option>
+                                                    </select><svg aria-hidden="true" viewBox="0 0 16 16" class="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-neutral-400"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"></path></svg>
+                    </div>
+                </div>
+                <div class="flex flex-col gap-1.5">
+                    <label for="maps-players" class="text-sm uppercase tracking-wide text-neutral-400">Players, at least</label>
+                    <input id="maps-players" type="number" min="1" class="w-full rounded-md border border-neutral-800 bg-card px-3 py-2 text-sm text-neutral-100 placeholder:text-neutral-400 focus-visible:border-neutral-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400 min-h-9" name="players" value="">
+                </div>
+                <div class="flex items-center">
+                    <button type="submit" class="rounded-md transition-colors disabled:opacity-60 group-aria-busy:cursor-progress group-aria-busy:opacity-60 px-4 py-2 text-sm border border-neutral-800 text-neutral-300 hover:border-neutral-600 active:border-neutral-500 hover:text-white active:text-white">Apply</button>
+                </div>
+            </div>
+        </details>
+    </form>
+</div>
+
+                    <ul class="grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(200px,calc(50%_-_8px)),1fr))]">
+                                                            
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/altair-crossing-v4-1">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/931210f5bb3a49eaa47326879300057413fd52f8677d2302ee3500132c227436.webp" alt="Minimap of Altair_Crossing_V4.1"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:4096 / 4096">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="Altair_Crossing_V4.1">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/altair-crossing-v4-1">Altair_Crossing_V4.1</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">8 x 8 &middot; 6 players</p>
+                    <a class="group relative -my-1.5 -mr-1.5 flex size-8 shrink-0 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-neutral-100 active:bg-neutral-700 active:text-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="https://jj.darkstars.co.uk/maps/altair_crossing_v4.1.sd7" rel="noreferrer" data-mirror-urls="[&quot;https:\/\/jj.darkstars.co.uk\/maps\/altair_crossing_v4.1.sd7&quot;]">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="size-4">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M7 10l5 5 5-5" /><path d="M12 15V3" />
+        </svg>
+                <span class="pointer-events-none absolute bottom-full right-0 mb-1.5 whitespace-nowrap rounded border border-neutral-700 bg-neutral-950 px-2 py-1 text-xs text-neutral-100 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">Download<span class="sr-only"> Altair_Crossing_V4.1</span></span>
+            </a>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/blackstar-v2">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/03f56f7aca0eaa8559bf557a1acd247e08c0df78d6cace7b4ca3e0b98447f411.webp" alt="Minimap of BlackStar_v2"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:8192 / 8192">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="BlackStar_v2">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/blackstar-v2">BlackStar_v2</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">16 x 16 &middot; 5 players</p>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/cirolata-1-03">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/71713a0c5ed346e6138bf729e680d0353865e528cdc9d30bd9dfeb1028f627a9.webp" alt="Minimap of Cirolata 1.03"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:8192 / 8192">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="Cirolata 1.03">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/cirolata-1-03">Cirolata 1.03</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">16 x 16 &middot; 12 players</p>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/persepolis-v1-5">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://hub.coilbox.org/assets/staged/maps/minimap/a757091f043afb35b9380b1151203d1677fe33b102775d210fbbd7292e25e113.webp" alt="Minimap of Persepolis v1.5"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:7168 / 7168">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="Persepolis v1.5">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/persepolis-v1-5">Persepolis v1.5</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">14 x 14 &middot; 2 players</p>
+                    <a class="group relative -my-1.5 -mr-1.5 flex size-8 shrink-0 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-neutral-100 active:bg-neutral-700 active:text-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="https://jj.darkstars.co.uk/maps/persepolis_v1.5.sd7" rel="noreferrer" data-mirror-urls="[&quot;https:\/\/jj.darkstars.co.uk\/maps\/persepolis_v1.5.sd7&quot;]">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="size-4">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M7 10l5 5 5-5" /><path d="M12 15V3" />
+        </svg>
+                <span class="pointer-events-none absolute bottom-full right-0 mb-1.5 whitespace-nowrap rounded border border-neutral-700 bg-neutral-950 px-2 py-1 text-xs text-neutral-100 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">Download<span class="sr-only"> Persepolis v1.5</span></span>
+            </a>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/greenhaven-bar-v1-2">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/0483a6a81702fabc4ba3024e31516749927eaef5ba6e0cd267942dd8ba91cd56.webp" alt="Minimap of Greenhaven BAR v1.2"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:7168 / 7168">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="Greenhaven BAR v1.2">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/greenhaven-bar-v1-2">Greenhaven BAR v1.2</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">14 x 14 &middot; 8 players</p>
+                    <a class="group relative -my-1.5 -mr-1.5 flex size-8 shrink-0 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-neutral-100 active:bg-neutral-700 active:text-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="https://jj.darkstars.co.uk/maps/greenhaven_bar_v1.2.sd7" rel="noreferrer" data-mirror-urls="[&quot;https:\/\/jj.darkstars.co.uk\/maps\/greenhaven_bar_v1.2.sd7&quot;]">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="size-4">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M7 10l5 5 5-5" /><path d="M12 15V3" />
+        </svg>
+                <span class="pointer-events-none absolute bottom-full right-0 mb-1.5 whitespace-nowrap rounded border border-neutral-700 bg-neutral-950 px-2 py-1 text-xs text-neutral-100 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">Download<span class="sr-only"> Greenhaven BAR v1.2</span></span>
+            </a>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/hera-planum-0-9-2">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/d4ab395d5a3f0ab20d2f9db64989db42e11e92436d1c7fe07b039b48a7cb1063.webp" alt="Minimap of Hera Planum 0.9.2"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:10240 / 8192">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="Hera Planum 0.9.2">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/hera-planum-0-9-2">Hera Planum 0.9.2</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">20 x 16 &middot; 16 players</p>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/proving-grounds-v1-0">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/03554b8bd46425f499fe98adb0906484ea6075f7f553b632a1786b9f3115b82a.webp" alt="Minimap of Proving Grounds v1.0"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:14336 / 14336">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="Proving Grounds v1.0">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/proving-grounds-v1-0">Proving Grounds v1.0</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">28 x 28 &middot; 16 players</p>
+                    <a class="group relative -my-1.5 -mr-1.5 flex size-8 shrink-0 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-neutral-100 active:bg-neutral-700 active:text-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="https://jj.darkstars.co.uk/maps/proving_grounds_v1.0.sd7" rel="noreferrer" data-mirror-urls="[&quot;https:\/\/jj.darkstars.co.uk\/maps\/proving_grounds_v1.0.sd7&quot;]">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="size-4">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M7 10l5 5 5-5" /><path d="M12 15V3" />
+        </svg>
+                <span class="pointer-events-none absolute bottom-full right-0 mb-1.5 whitespace-nowrap rounded border border-neutral-700 bg-neutral-950 px-2 py-1 text-xs text-neutral-100 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">Download<span class="sr-only"> Proving Grounds v1.0</span></span>
+            </a>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/ravaged-remake-v1-2">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/ac1aac1b3af5d0b69b54f77f4c61c25dca99ba68f9d779147a4e890098b264a5.webp" alt="Minimap of Ravaged Remake v1.2"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:5120 / 5120">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="Ravaged Remake v1.2">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/ravaged-remake-v1-2">Ravaged Remake v1.2</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">10 x 10 &middot; 6 players</p>
+                    <a class="group relative -my-1.5 -mr-1.5 flex size-8 shrink-0 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-neutral-100 active:bg-neutral-700 active:text-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="https://jj.darkstars.co.uk/maps/ravaged_remake_v1.2.sd7" rel="noreferrer" data-mirror-urls="[&quot;https:\/\/jj.darkstars.co.uk\/maps\/ravaged_remake_v1.2.sd7&quot;]">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="size-4">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M7 10l5 5 5-5" /><path d="M12 15V3" />
+        </svg>
+                <span class="pointer-events-none absolute bottom-full right-0 mb-1.5 whitespace-nowrap rounded border border-neutral-700 bg-neutral-950 px-2 py-1 text-xs text-neutral-100 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">Download<span class="sr-only"> Ravaged Remake v1.2</span></span>
+            </a>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1944-liege-v2">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/923aa326f64d7bbda9460d27f56a1a7f3541fdb78a041cb22e7b526a218e1afb.webp" alt="Minimap of 1944_Liege_V2"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:15360 / 15360">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="1944_Liege_V2">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1944-liege-v2">1944_Liege_V2</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">30 x 30</p>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/adamantium-factory-v1">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/64aa52bcd9a5797dd3d7e975f195576e2ee3fd09cdd38d6bff85a0c0c7dca52a.webp" alt="Minimap of Adamantium_Factory_V1"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:12288 / 12288">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="Adamantium_Factory_V1">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/adamantium-factory-v1">Adamantium_Factory_V1</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">24 x 24 &middot; 64 players</p>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/all-that-glitters-v2-2">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/2e178e1115233191c56d0acf8463d8cd078781e1e377a609eec6e19a24e57c01.webp" alt="Minimap of All That Glitters v2.2"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:6144 / 10240">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="All That Glitters v2.2">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/all-that-glitters-v2-2">All That Glitters v2.2</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">12 x 20 &middot; 16 players</p>
+                    <a class="group relative -my-1.5 -mr-1.5 flex size-8 shrink-0 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-neutral-100 active:bg-neutral-700 active:text-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="https://jj.darkstars.co.uk/maps/all_that_glitters_v2.2.sd7" rel="noreferrer" data-mirror-urls="[&quot;https:\/\/jj.darkstars.co.uk\/maps\/all_that_glitters_v2.2.sd7&quot;]">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="size-4">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M7 10l5 5 5-5" /><path d="M12 15V3" />
+        </svg>
+                <span class="pointer-events-none absolute bottom-full right-0 mb-1.5 whitespace-nowrap rounded border border-neutral-700 bg-neutral-950 px-2 py-1 text-xs text-neutral-100 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">Download<span class="sr-only"> All That Glitters v2.2</span></span>
+            </a>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/altored-divide-bar-remake-1-6-2">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/d60fd49268751b4abcaabf9eaab3e84fc0499c75a776adbba1d464099f590e1f.webp" alt="Minimap of Altored Divide Bar Remake 1.6.2"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:8192 / 8192">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="Altored Divide Bar Remake 1.6.2">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/altored-divide-bar-remake-1-6-2">Altored Divide Bar Remake 1.6.2</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">16 x 16 &middot; 10 players</p>
+                    <a class="group relative -my-1.5 -mr-1.5 flex size-8 shrink-0 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-neutral-100 active:bg-neutral-700 active:text-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="https://jj.darkstars.co.uk/maps/altored_divide_bar_remake_1.6.2.sd7" rel="noreferrer" data-mirror-urls="[&quot;https:\/\/jj.darkstars.co.uk\/maps\/altored_divide_bar_remake_1.6.2.sd7&quot;]">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="size-4">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M7 10l5 5 5-5" /><path d="M12 15V3" />
+        </svg>
+                <span class="pointer-events-none absolute bottom-full right-0 mb-1.5 whitespace-nowrap rounded border border-neutral-700 bg-neutral-950 px-2 py-1 text-xs text-neutral-100 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">Download<span class="sr-only"> Altored Divide Bar Remake 1.6.2</span></span>
+            </a>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/deltasiegedry">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/26f2b88e6442d514a3b02654988eba5735c170aaaba335e62aa8e1c85ce5cbd3.webp" alt="Minimap of DeltaSiegeDry"  loading="lazy"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:10240 / 5120">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="DeltaSiegeDry">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/deltasiegedry">DeltaSiegeDry</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">20 x 10</p>
+                    <a class="group relative -my-1.5 -mr-1.5 flex size-8 shrink-0 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-neutral-100 active:bg-neutral-700 active:text-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="https://jj.darkstars.co.uk/maps/deltasiegedry.sd7" rel="noreferrer" data-mirror-urls="[&quot;https:\/\/jj.darkstars.co.uk\/maps\/deltasiegedry.sd7&quot;]">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="size-4">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M7 10l5 5 5-5" /><path d="M12 15V3" />
+        </svg>
+                <span class="pointer-events-none absolute bottom-full right-0 mb-1.5 whitespace-nowrap rounded border border-neutral-700 bg-neutral-950 px-2 py-1 text-xs text-neutral-100 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">Download<span class="sr-only"> DeltaSiegeDry</span></span>
+            </a>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/dworld-v4">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/bad2d99db1792006a5dd9e887a78af9ec32058b0a2941cb5353ca01b13ee8755.webp" alt="Minimap of DWorld_V4"  loading="lazy"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:14336 / 14336">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="DWorld_V4">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/dworld-v4">DWorld_V4</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">28 x 28 &middot; 16 players</p>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/isidis-crack-1-1">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/bee6c26985cce02c321e3d6666467b7ab0e01e69eec93febd15c3b976e7ba3a4.webp" alt="Minimap of Isidis crack 1.1"  loading="lazy"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:7168 / 7168">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="Isidis crack 1.1">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/isidis-crack-1-1">Isidis crack 1.1</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">14 x 14 &middot; 8 players</p>
+                    <a class="group relative -my-1.5 -mr-1.5 flex size-8 shrink-0 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-neutral-100 active:bg-neutral-700 active:text-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="https://jj.darkstars.co.uk/maps/isidis_crack_1.1.sd7" rel="noreferrer" data-mirror-urls="[&quot;https:\/\/jj.darkstars.co.uk\/maps\/isidis_crack_1.1.sd7&quot;]">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="size-4">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M7 10l5 5 5-5" /><path d="M12 15V3" />
+        </svg>
+                <span class="pointer-events-none absolute bottom-full right-0 mb-1.5 whitespace-nowrap rounded border border-neutral-700 bg-neutral-950 px-2 py-1 text-xs text-neutral-100 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">Download<span class="sr-only"> Isidis crack 1.1</span></span>
+            </a>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/persepolis-v1-6">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://hub.coilbox.org/assets/staged/maps/minimap/a757091f043afb35b9380b1151203d1677fe33b102775d210fbbd7292e25e113.webp" alt="Minimap of Persepolis v1.6"  loading="lazy"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:7168 / 7168">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="Persepolis v1.6">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/persepolis-v1-6">Persepolis v1.6</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">14 x 14 &middot; 2 players</p>
+                    <a class="group relative -my-1.5 -mr-1.5 flex size-8 shrink-0 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-neutral-100 active:bg-neutral-700 active:text-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="https://jj.darkstars.co.uk/maps/persepolis_v1.6.sd7" rel="noreferrer" data-mirror-urls="[&quot;https:\/\/jj.darkstars.co.uk\/maps\/persepolis_v1.6.sd7&quot;]">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="size-4">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M7 10l5 5 5-5" /><path d="M12 15V3" />
+        </svg>
+                <span class="pointer-events-none absolute bottom-full right-0 mb-1.5 whitespace-nowrap rounded border border-neutral-700 bg-neutral-950 px-2 py-1 text-xs text-neutral-100 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">Download<span class="sr-only"> Persepolis v1.6</span></span>
+            </a>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1-pass-greenland-redux-v3">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/a45016e546222dd0afc97c06f1dce66906765fff65b93550d18dd4facc962d45.webp" alt="Minimap of 1 Pass Greenland Redux v3"  loading="lazy"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:6144 / 10240">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="1 Pass Greenland Redux v3">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1-pass-greenland-redux-v3">1 Pass Greenland Redux v3</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">12 x 20</p>
+                    <a class="group relative -my-1.5 -mr-1.5 flex size-8 shrink-0 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-neutral-100 active:bg-neutral-700 active:text-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="https://jj.darkstars.co.uk/maps/1_pass_greenland_redux_v3.sdz" rel="noreferrer" data-mirror-urls="[&quot;https:\/\/jj.darkstars.co.uk\/maps\/1_pass_greenland_redux_v3.sdz&quot;]">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="size-4">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M7 10l5 5 5-5" /><path d="M12 15V3" />
+        </svg>
+                <span class="pointer-events-none absolute bottom-full right-0 mb-1.5 whitespace-nowrap rounded border border-neutral-700 bg-neutral-950 px-2 py-1 text-xs text-neutral-100 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">Download<span class="sr-only"> 1 Pass Greenland Redux v3</span></span>
+            </a>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1944-antwerp-alpha2">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/88f89d37c0886be604c2ab362138c724111a86d2f1581062fbd471956f59e894.webp" alt="Minimap of 1944_Antwerp_Alpha2"  loading="lazy"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:15360 / 15360">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="1944_Antwerp_Alpha2">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1944-antwerp-alpha2">1944_Antwerp_Alpha2</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">30 x 30</p>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1944-bloodbay-v1">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/bc1b25bd6d64b33c6075fe115ad598e4464ac0bacd9d642118a298f96f59442f.webp" alt="Minimap of 1944_BloodBay v1"  loading="lazy"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:4096 / 4096">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="1944_BloodBay v1">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1944-bloodbay-v1">1944_BloodBay v1</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">8 x 8 &middot; 4 players</p>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1944-bocageskirmish">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/14c8b3b84e2250d483e9c7904f1c16711ab379f56c71a0610fb245bc50cdda3b.webp" alt="Minimap of 1944_BocageSkirmish"  loading="lazy"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:4096 / 4096">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="1944_BocageSkirmish">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1944-bocageskirmish">1944_BocageSkirmish</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">8 x 8</p>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1944-bocagesmall">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/a2c608d9e533b9ed9d57d9ffe888e271ddceaa0793eb1ba4cf79a6ba68ab1187.webp" alt="Minimap of 1944_BocageSmall"  loading="lazy"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:4096 / 4096">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="1944_BocageSmall">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1944-bocagesmall">1944_BocageSmall</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">8 x 8</p>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1944-caucasus-skirmish-v4">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/ac86a1d154e3945bd9f46186d72b71c3d90e722866569f872669ded8dd38720b.webp" alt="Minimap of 1944_Caucasus_Skirmish_V4"  loading="lazy"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:3072 / 3072">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="1944_Caucasus_Skirmish_V4">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1944-caucasus-skirmish-v4">1944_Caucasus_Skirmish_V4</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">6 x 6</p>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1944-cooper-hill-v3">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/d9cc1359410488c7ebe09dbf6df8281664e40fa4cd2cda445ed249dc216f1b47.webp" alt="Minimap of 1944_Cooper_Hill_v3"  loading="lazy"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:4096 / 3072">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="1944_Cooper_Hill_v3">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1944-cooper-hill-v3">1944_Cooper_Hill_v3</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">8 x 6</p>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1944-floodbank-v0">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/041cf0671f762f55807dd3c03800de0257cd002ed6b7df7aef8fa1afffe6cc58.webp" alt="Minimap of 1944_FloodBank_v0"  loading="lazy"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:8192 / 6144">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="1944_FloodBank_v0">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1944-floodbank-v0">1944_FloodBank_v0</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">16 x 12</p>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1944-hill-128">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/53f27872480a5d365305ed9decfbdbe579bd5bbf4f0a9b51bbf187325a939555.webp" alt="Minimap of 1944_Hill_128"  loading="lazy"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:10240 / 10240">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="1944_Hill_128">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1944-hill-128">1944_Hill_128</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">20 x 20</p>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1944-keep-off-the-grass-v2">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/96db5506e0e2d5db2950c0e50b016c35996e33c86c1dcb5fba88e83c63c40e65.webp" alt="Minimap of 1944_Keep_Off_The_Grass V2"  loading="lazy"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:6144 / 5120">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="1944_Keep_Off_The_Grass V2">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1944-keep-off-the-grass-v2">1944_Keep_Off_The_Grass V2</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">12 x 10 &middot; 4 players</p>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1944-kiev-v4">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/50aa76bb19e4403a1aa21c24c7992684ce7c8e415cceea3ab4abba8a6a257753.webp" alt="Minimap of 1944_Kiev_V4"  loading="lazy"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:6144 / 9216">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="1944_Kiev_V4">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1944-kiev-v4">1944_Kiev_V4</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">12 x 18</p>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1944-moro-river-v1">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/ea6a78ab788960c92788109105a1b050e71f80426bd0b0f8c478234ad93daf32.webp" alt="Minimap of 1944_Moro_River_V1"  loading="lazy"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:10240 / 10240">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="1944_Moro_River_V1">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1944-moro-river-v1">1944_Moro_River_V1</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">20 x 20</p>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1944-plateau-v2">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/57d5e536501ac2f1fec4c159718d56535fddc05b18e1869b4b644cb250c71276.webp" alt="Minimap of 1944_Plateau V2"  loading="lazy"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:10240 / 9216">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="1944_Plateau V2">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1944-plateau-v2">1944_Plateau V2</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">20 x 18 &middot; 4 players</p>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1944-prokhorovka-tactics-v3">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/cc30e6650dbae35c1ba3dc9601036f4484e60b44f2dfd9d10a52c0924017f94e.webp" alt="Minimap of 1944_Prokhorovka_Tactics_V3"  loading="lazy"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:9216 / 9216">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="1944_Prokhorovka_Tactics_V3">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1944-prokhorovka-tactics-v3">1944_Prokhorovka_Tactics_V3</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">18 x 18</p>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1944-prokhorovka-v2">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/ccc5da85ed79169a9f0f5657012e89f3ae5fb65ccdadc2a046d17bb87b294df6.webp" alt="Minimap of 1944_Prokhorovka_V2"  loading="lazy"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:9216 / 9216">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="1944_Prokhorovka_V2">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1944-prokhorovka-v2">1944_Prokhorovka_V2</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">18 x 18</p>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1944-red-planet">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/185b0bf97794e28685f4272c589a46204db5ed5d9dc1e0e42bc54371963087fd.webp" alt="Minimap of 1944_Red_Planet"  loading="lazy"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:4096 / 4096">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="1944_Red_Planet">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1944-red-planet">1944_Red_Planet</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">8 x 8</p>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1944-red-planet-tactics">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/185b0bf97794e28685f4272c589a46204db5ed5d9dc1e0e42bc54371963087fd.webp" alt="Minimap of 1944_Red_Planet_Tactics"  loading="lazy"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:4096 / 4096">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="1944_Red_Planet_Tactics">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1944-red-planet-tactics">1944_Red_Planet_Tactics</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">8 x 8</p>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1944-river-valley-v4">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/d15038ab8350c487c3eaadc2d097e281530f2e64a3c070eb4ddfdb7e60079a44.webp" alt="Minimap of 1944_River_Valley_v4"  loading="lazy"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:15360 / 15360">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="1944_River_Valley_v4">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1944-river-valley-v4">1944_River_Valley_v4</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">30 x 30</p>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1944-road-to-rome-v3">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/da1d22ef2f2a71a9dc04386840b209e09a8c61f9965ae728ea239982a0051bd3.webp" alt="Minimap of 1944_Road_To_Rome_V3"  loading="lazy"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:9216 / 9216">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="1944_Road_To_Rome_V3">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1944-road-to-rome-v3">1944_Road_To_Rome_V3</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">18 x 18</p>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1944-sierra-tactics">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/fed7fc9936099084d5b4b2e00181b2ba67ea9754d667de40f941fbccef2402fa.webp" alt="Minimap of 1944_Sierra_Tactics"  loading="lazy"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:7168 / 7168">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="1944_Sierra_Tactics">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1944-sierra-tactics">1944_Sierra_Tactics</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">14 x 14</p>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1944-terra-firma">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/ebeb05f3a0034f7a1dac96386cb63b34bd7142e4c5ba8860662ccf5bf588df79.webp" alt="Minimap of 1944_Terra_Firma"  loading="lazy"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:6144 / 7168">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="1944_Terra_Firma">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1944-terra-firma">1944_Terra_Firma</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">12 x 14</p>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1944-titan">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/f9443992c7b83fbc992f86407f31bbc41464da9e45707ff4eaf1dcc20c260ed6.webp" alt="Minimap of 1944_Titan"  loading="lazy"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:9216 / 6144">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="1944_Titan">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1944-titan">1944_Titan</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">18 x 12</p>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1944-village-crossing-v2">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/c4836e4e4af54a0b4e7c45a6b994cf84b1854088bb1e7ab9063eb99975376c5f.webp" alt="Minimap of 1944_Village_Crossing_v2"  loading="lazy"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:4096 / 4096">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="1944_Village_Crossing_v2">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1944-village-crossing-v2">1944_Village_Crossing_v2</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">8 x 8</p>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1longpass-tiberiumland">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/7ec8dc33c3df90b94f9638322792aff33e8dfeef4da25868e0b1f1862273049a.webp" alt="Minimap of 1longpass tiberiumland"  loading="lazy"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:5120 / 20480">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="1longpass tiberiumland">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/1longpass-tiberiumland">1longpass tiberiumland</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">10 x 40</p>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/32x32-hotstepper-0-5">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/6ada0043a9414970575e90f082eec501408c441a76febfeec310e8fc93b04608.webp" alt="Minimap of 32x32 Hotstepper 0.5"  loading="lazy"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:16384 / 16384">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="32x32 Hotstepper 0.5">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/32x32-hotstepper-0-5">32x32 Hotstepper 0.5</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">32 x 32 &middot; 5 players</p>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/acidbridgev3">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/7b75b0075a7a615dbb1badb726a93fa87787befffdd13bcd89853509de9a9253.webp" alt="Minimap of acidbridgev3"  loading="lazy"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:16384 / 8192">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="acidbridgev3">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/acidbridgev3">acidbridgev3</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">32 x 16</p>
+                    <a class="group relative -my-1.5 -mr-1.5 flex size-8 shrink-0 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-neutral-100 active:bg-neutral-700 active:text-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="https://jj.darkstars.co.uk/maps/acidbridgev3.sd7" rel="noreferrer" data-mirror-urls="[&quot;https:\/\/jj.darkstars.co.uk\/maps\/acidbridgev3.sd7&quot;]">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="size-4">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M7 10l5 5 5-5" /><path d="M12 15V3" />
+        </svg>
+                <span class="pointer-events-none absolute bottom-full right-0 mb-1.5 whitespace-nowrap rounded border border-neutral-700 bg-neutral-950 px-2 py-1 text-xs text-neutral-100 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">Download<span class="sr-only"> acidbridgev3</span></span>
+            </a>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/acidicquarry-5-17">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/5114327dc45458236665ab9a72641fa6725f37e9bc54e42b0944a6c69f658299.webp" alt="Minimap of AcidicQuarry 5.17"  loading="lazy"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:6144 / 6144">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="AcidicQuarry 5.17">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/acidicquarry-5-17">AcidicQuarry 5.17</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">12 x 12 &middot; 4 players</p>
+                    <a class="group relative -my-1.5 -mr-1.5 flex size-8 shrink-0 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-neutral-100 active:bg-neutral-700 active:text-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="https://jj.darkstars.co.uk/maps/acidicquarry_5.17.sd7" rel="noreferrer" data-mirror-urls="[&quot;https:\/\/jj.darkstars.co.uk\/maps\/acidicquarry_5.17.sd7&quot;]">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="size-4">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M7 10l5 5 5-5" /><path d="M12 15V3" />
+        </svg>
+                <span class="pointer-events-none absolute bottom-full right-0 mb-1.5 whitespace-nowrap rounded border border-neutral-700 bg-neutral-950 px-2 py-1 text-xs text-neutral-100 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">Download<span class="sr-only"> AcidicQuarry 5.17</span></span>
+            </a>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/aetherian-void-1-7">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/636abb4f6330670a5b5194d61511008ef526e6f20aa65d75673e2f9f15ed100d.webp" alt="Minimap of Aetherian Void 1.7"  loading="lazy"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:10240 / 10240">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="Aetherian Void 1.7">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/aetherian-void-1-7">Aetherian Void 1.7</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">20 x 20 &middot; 10 players</p>
+                    <a class="group relative -my-1.5 -mr-1.5 flex size-8 shrink-0 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-neutral-100 active:bg-neutral-700 active:text-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="https://jj.darkstars.co.uk/maps/aetherian_void_1.7.sd7" rel="noreferrer" data-mirror-urls="[&quot;https:\/\/jj.darkstars.co.uk\/maps\/aetherian_void_1.7.sd7&quot;]">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="size-4">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M7 10l5 5 5-5" /><path d="M12 15V3" />
+        </svg>
+                <span class="pointer-events-none absolute bottom-full right-0 mb-1.5 whitespace-nowrap rounded border border-neutral-700 bg-neutral-950 px-2 py-1 text-xs text-neutral-100 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">Download<span class="sr-only"> Aetherian Void 1.7</span></span>
+            </a>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/aethermoor-creek-1-0">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/c8bd60719d5fbc37fd7a1359d1a766547613f4823c0f70b6169e74fe60e7c701.webp" alt="Minimap of Aethermoor Creek 1.0"  loading="lazy"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:9216 / 9216">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="Aethermoor Creek 1.0">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/aethermoor-creek-1-0">Aethermoor Creek 1.0</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">18 x 18 &middot; 6 players</p>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/aliendesert">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/27814f40c9f406e889a226cc1c78b878f093b4f71b763470cb0faf32fab8a0b0.webp" alt="Minimap of AlienDesert"  loading="lazy"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:6144 / 4096">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="AlienDesert">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/aliendesert">AlienDesert</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">12 x 8</p>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/all-that-glitters-extended-v1-0">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <div class="flex flex-col items-center justify-center gap-3 rounded-md border border-neutral-800 bg-black p-4 size-full">
+    <svg viewBox="0 0 100 66.66666666666667" class="w-full max-w-32 text-neutral-300" style="aspect-ratio:100 / 66.66666666666667" role="img" aria-label="No picture of All That Glitters Extended v1.0 yet, a 30 by 20 map">
+        <rect x="2" y="2" width="96" height="62.66666666666667" rx="4" fill="currentColor" fill-opacity="0.15" stroke="currentColor" stroke-opacity="0.62" stroke-width="1.25" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"></rect>
+            </svg>
+    </div>
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="All That Glitters Extended v1.0">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/all-that-glitters-extended-v1-0">All That Glitters Extended v1.0</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">30 x 20 &middot; 16 players</p>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/all-that-glitters-extended-v1-0-2">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/a4880e6601c979e7e2eb420e23d563aa2a101ca98526a2659f0d6f37f5a1112b.webp" alt="Minimap of All That Glitters Extended v1.0.2"  loading="lazy"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:15360 / 10240">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="All That Glitters Extended v1.0.2">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/all-that-glitters-extended-v1-0-2">All That Glitters Extended v1.0.2</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">30 x 20 &middot; 16 players</p>
+                    <a class="group relative -my-1.5 -mr-1.5 flex size-8 shrink-0 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-neutral-100 active:bg-neutral-700 active:text-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="https://jj.darkstars.co.uk/maps/all_that_glitters_extended_v1.0.2.sd7" rel="noreferrer" data-mirror-urls="[&quot;https:\/\/jj.darkstars.co.uk\/maps\/all_that_glitters_extended_v1.0.2.sd7&quot;]">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="size-4">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M7 10l5 5 5-5" /><path d="M12 15V3" />
+        </svg>
+                <span class="pointer-events-none absolute bottom-full right-0 mb-1.5 whitespace-nowrap rounded border border-neutral-700 bg-neutral-950 px-2 py-1 text-xs text-neutral-100 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">Download<span class="sr-only"> All That Glitters Extended v1.0.2</span></span>
+            </a>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/all-that-glitters-v2-2-3">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/0b0cd53f160dcd3274df99f797458e797607edd1805bf2486514beeba3721b3a.webp" alt="Minimap of All That Glitters v2.2.3"  loading="lazy"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:6144 / 10240">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="All That Glitters v2.2.3">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/all-that-glitters-v2-2-3">All That Glitters v2.2.3</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">12 x 20 &middot; 16 players</p>
+                    <a class="group relative -my-1.5 -mr-1.5 flex size-8 shrink-0 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-neutral-100 active:bg-neutral-700 active:text-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="https://jj.darkstars.co.uk/maps/all_that_glitters_v2.2.3.sd7" rel="noreferrer" data-mirror-urls="[&quot;https:\/\/jj.darkstars.co.uk\/maps\/all_that_glitters_v2.2.3.sd7&quot;]">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="size-4">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M7 10l5 5 5-5" /><path d="M12 15V3" />
+        </svg>
+                <span class="pointer-events-none absolute bottom-full right-0 mb-1.5 whitespace-nowrap rounded border border-neutral-700 bg-neutral-950 px-2 py-1 text-xs text-neutral-100 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">Download<span class="sr-only"> All That Glitters v2.2.3</span></span>
+            </a>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/all-that-glitters-v3-0">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <div class="flex flex-col items-center justify-center gap-3 rounded-md border border-neutral-800 bg-black p-4 size-full">
+    <svg viewBox="0 0 60 100" class="w-full max-w-32 text-neutral-300" style="aspect-ratio:60 / 100" role="img" aria-label="No picture of All That Glitters v3.0 yet, a 12 by 20 map">
+        <rect x="2" y="2" width="56" height="96" rx="4" fill="currentColor" fill-opacity="0.15" stroke="currentColor" stroke-opacity="0.62" stroke-width="1.25" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"></rect>
+            </svg>
+    </div>
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="All That Glitters v3.0">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/all-that-glitters-v3-0">All That Glitters v3.0</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">12 x 20 &middot; 16 players</p>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/all-that-simmers-v1-1-1">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/169f046f809239fda63764dc04fe78c31bc01db31624ebbc213f9760f818339e.webp" alt="Minimap of All That Simmers v1.1.1"  loading="lazy"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:7168 / 10240">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="All That Simmers v1.1.1">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/all-that-simmers-v1-1-1">All That Simmers v1.1.1</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">14 x 20 &middot; 16 players</p>
+                    <a class="group relative -my-1.5 -mr-1.5 flex size-8 shrink-0 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-neutral-100 active:bg-neutral-700 active:text-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="https://jj.darkstars.co.uk/maps/all_that_simmers_v1.1.1.sd7" rel="noreferrer" data-mirror-urls="[&quot;https:\/\/jj.darkstars.co.uk\/maps\/all_that_simmers_v1.1.1.sd7&quot;]">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="size-4">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M7 10l5 5 5-5" /><path d="M12 15V3" />
+        </svg>
+                <span class="pointer-events-none absolute bottom-full right-0 mb-1.5 whitespace-nowrap rounded border border-neutral-700 bg-neutral-950 px-2 py-1 text-xs text-neutral-100 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">Download<span class="sr-only"> All That Simmers v1.1.1</span></span>
+            </a>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/all-that-smolders-v1-2">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/e422afa2749fdb9cbf2935cb2241f7ddec06fd0ece1ee04126f86cb98e90d934.webp" alt="Minimap of All That Smolders v1.2"  loading="lazy"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:6144 / 10240">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="All That Smolders v1.2">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/all-that-smolders-v1-2">All That Smolders v1.2</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">12 x 20 &middot; 16 players</p>
+                    <a class="group relative -my-1.5 -mr-1.5 flex size-8 shrink-0 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-neutral-100 active:bg-neutral-700 active:text-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="https://jj.darkstars.co.uk/maps/all_that_smolders_v1.2.sd7" rel="noreferrer" data-mirror-urls="[&quot;https:\/\/jj.darkstars.co.uk\/maps\/all_that_smolders_v1.2.sd7&quot;]">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="size-4">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M7 10l5 5 5-5" /><path d="M12 15V3" />
+        </svg>
+                <span class="pointer-events-none absolute bottom-full right-0 mb-1.5 whitespace-nowrap rounded border border-neutral-700 bg-neutral-950 px-2 py-1 text-xs text-neutral-100 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">Download<span class="sr-only"> All That Smolders v1.2</span></span>
+            </a>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/alphasiegedry-2-2">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <div class="flex flex-col items-center justify-center gap-3 rounded-md border border-neutral-800 bg-black p-4 size-full">
+    <svg viewBox="0 0 100 50" class="w-full max-w-32 text-neutral-300" style="aspect-ratio:100 / 50" role="img" aria-label="No picture of AlphaSiegeDry 2.2 yet, a 20 by 10 map">
+        <rect x="2" y="2" width="96" height="46" rx="4" fill="currentColor" fill-opacity="0.15" stroke="currentColor" stroke-opacity="0.62" stroke-width="1.25" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"></rect>
+            </svg>
+    </div>
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="AlphaSiegeDry 2.2">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/alphasiegedry-2-2">AlphaSiegeDry 2.2</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">20 x 10 &middot; 8 players</p>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/altored-divide-remake-v3">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/578d66530fc3051f29f6ad84150cd9c76405b7d4d5222c5074ad1f02f0a2c9e2.webp" alt="Minimap of Altored Divide Remake V3"  loading="lazy"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:8192 / 8192">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="Altored Divide Remake V3">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/altored-divide-remake-v3">Altored Divide Remake V3</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">16 x 16</p>
+                    <a class="group relative -my-1.5 -mr-1.5 flex size-8 shrink-0 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-neutral-100 active:bg-neutral-700 active:text-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="https://jj.darkstars.co.uk/maps/altored_divide_remake_v3.sd7" rel="noreferrer" data-mirror-urls="[&quot;https:\/\/jj.darkstars.co.uk\/maps\/altored_divide_remake_v3.sd7&quot;]">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="size-4">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M7 10l5 5 5-5" /><path d="M12 15V3" />
+        </svg>
+                <span class="pointer-events-none absolute bottom-full right-0 mb-1.5 whitespace-nowrap rounded border border-neutral-700 bg-neutral-950 px-2 py-1 text-xs text-neutral-100 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">Download<span class="sr-only"> Altored Divide Remake V3</span></span>
+            </a>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/altored-arctic">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/87082474459285bf74d55380b20ffa26c62b34256493301b7e19fb4cf9fbd916.webp" alt="Minimap of Altored_Arctic"  loading="lazy"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:8192 / 8192">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="Altored_Arctic">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/altored-arctic">Altored_Arctic</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">16 x 16</p>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/amarante-v3">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/25cb64418e3c910eee25c54f2ca68b8ea085aaa4e3b584d317a53f6483b5b58f.webp" alt="Minimap of Amarante v3"  loading="lazy"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:10240 / 5120">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="Amarante v3">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/amarante-v3">Amarante v3</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">20 x 10</p>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/ancient-bastion">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/a924262523397f9fcd2deed6a35f3f9ae2451ff75c7683512ba12ff6c01f9caf.webp" alt="Minimap of Ancient Bastion"  loading="lazy"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:16384 / 8192">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="Ancient Bastion">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/ancient-bastion">Ancient Bastion</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">32 x 16</p>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/ancient-bastion-0-4">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/ffae919befdb91686153a4997e9afb582a2b3b545124d5f98c57bff968e8bfa9.webp" alt="Minimap of Ancient Bastion 0.4"  loading="lazy"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:16384 / 8192">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="Ancient Bastion 0.4">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/ancient-bastion-0-4">Ancient Bastion 0.4</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">32 x 16 &middot; 6 players</p>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/ancient-bastion-remake-0-5">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/ba15c83dc292b2a3086183e6c9f6a3cb6ec7289d8a4284df782f0c3d280a0588.webp" alt="Minimap of Ancient Bastion Remake 0.5"  loading="lazy"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:16384 / 8192">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="Ancient Bastion Remake 0.5">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/ancient-bastion-remake-0-5">Ancient Bastion Remake 0.5</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">32 x 16 &middot; 6 players</p>
+                    <a class="group relative -my-1.5 -mr-1.5 flex size-8 shrink-0 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-neutral-100 active:bg-neutral-700 active:text-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="https://jj.darkstars.co.uk/maps/ancient_bastion_remake_0.5.sd7" rel="noreferrer" data-mirror-urls="[&quot;https:\/\/jj.darkstars.co.uk\/maps\/ancient_bastion_remake_0.5.sd7&quot;]">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="size-4">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M7 10l5 5 5-5" /><path d="M12 15V3" />
+        </svg>
+                <span class="pointer-events-none absolute bottom-full right-0 mb-1.5 whitespace-nowrap rounded border border-neutral-700 bg-neutral-950 px-2 py-1 text-xs text-neutral-100 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">Download<span class="sr-only"> Ancient Bastion Remake 0.5</span></span>
+            </a>
+            </div>
+</article>
+</li>
+                                                                                
+                        <li><article class="flex h-full flex-col gap-2 rounded-md border border-neutral-800 bg-card p-3">
+    <a class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/ancient-vault-v1-4">
+        <div class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-black">
+                            <img src="https://tomjn.github.io/coilbox-assets/maps/minimap/8aea662336a4c973fbdba31a00b8b74bc3660fd0de99bd0f44b28b05d6f81b51.webp" alt="Minimap of Ancient Vault v1.4"  loading="lazy"  decoding="async" class="max-h-full max-w-full object-fill" style="aspect-ratio:10240 / 15360">
+                    </div>
+            </a>
+
+    
+    <h2 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="Ancient Vault v1.4">
+        <a class="hover:underline active:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/map/ancient-vault-v1-4">Ancient Vault v1.4</a>
+    </h2>
+
+    
+    <div class="flex items-center gap-2">
+        <p class="min-w-0 flex-1 truncate text-sm text-neutral-400">20 x 30 &middot; 16 players</p>
+            </div>
+</article>
+</li>
+                                                </ul>
+
+            <nav aria-label="Pages" class="flex flex-col items-center gap-3 text-sm text-neutral-400">
+                <ul class="flex flex-wrap items-center justify-center gap-1.5">
+                                                                                            <li><span aria-current="page" class="flex min-h-9 min-w-9 items-center justify-center rounded-md border border-neutral-800 px-2 transition-colors hover:border-neutral-600 active:border-neutral-500 hover:text-neutral-200 active:text-neutral-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400 border-neutral-600 bg-neutral-900 text-neutral-100">1</span></li>
+                                                                                                <li><a class="flex min-h-9 min-w-9 items-center justify-center rounded-md border border-neutral-800 px-2 transition-colors hover:border-neutral-600 active:border-neutral-500 hover:text-neutral-200 active:text-neutral-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/maps?sort=popular-6-months&amp;page=2"><span class="transition-opacity">2</span></a></li>
+                                                                                                <li><a class="flex min-h-9 min-w-9 items-center justify-center rounded-md border border-neutral-800 px-2 transition-colors hover:border-neutral-600 active:border-neutral-500 hover:text-neutral-200 active:text-neutral-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/maps?sort=popular-6-months&amp;page=3"><span class="transition-opacity">3</span></a></li>
+                                                                                                
+                            <li aria-hidden="true" class="px-1">&hellip;</li>
+                                                                                                <li><a class="flex min-h-9 min-w-9 items-center justify-center rounded-md border border-neutral-800 px-2 transition-colors hover:border-neutral-600 active:border-neutral-500 hover:text-neutral-200 active:text-neutral-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/maps?sort=popular-6-months&amp;page=6"><span class="transition-opacity">6</span></a></li>
+                                                                                        <li><a class="flex min-h-9 min-w-9 items-center justify-center rounded-md border border-neutral-800 px-2 transition-colors hover:border-neutral-600 active:border-neutral-500 hover:text-neutral-200 active:text-neutral-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400" href="/maps?sort=popular-6-months&amp;page=2"><span class="transition-opacity">Next</span></a></li>
+                                    </ul>
+                <p>Page 1 of 6, 344 maps</p>
+            </nav>
+            </div>
+</main>
+    <footer class="flex flex-wrap gap-x-6 px-6 py-6 text-sm text-neutral-400">
+        <a href="/developers" class="py-2 transition-colors hover:text-white active:text-white">API</a>
+        <a href="/feed.xml" class="py-2 transition-colors hover:text-white active:text-white">Atom feed</a>
+    </footer>
+        <link rel="modulepreload" as="script" href="https://hub.coilbox.org/build/assets/listing-CHGEM4HH.js" /><script type="module" src="https://hub.coilbox.org/build/assets/listing-CHGEM4HH.js"></script></body>
+</html>

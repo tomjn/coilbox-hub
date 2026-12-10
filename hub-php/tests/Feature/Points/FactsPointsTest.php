@@ -3,6 +3,9 @@
 namespace Tests\Feature\Points;
 
 use App\Data\Data;
+use App\Domain\Games\FactsWriter;
+use App\Domain\Maps\Submit;
+use App\Domain\Moderation\MapModeration;
 use App\Domain\Points\CommunityPoints;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -21,10 +24,10 @@ class FactsPointsTest extends ModerationTestCase
 
     private function facts(string $by, string $release, string $digest = 'd1'): void
     {
-        Data::admin()->rpc('submit_game_facts', ['p_submitted_by' => $by, 'p_submission' => [
+        FactsWriter::write([
             'shortname' => 'BA', 'release' => $release,
             'units' => [['unit' => ['name' => 'armcom', 'full_name' => 'Commander', 'faction_key' => null, 'build_options' => [], 'stats' => (object) [], 'morph_targets' => []], 'facts_digest' => $digest]],
-        ]]);
+        ], $by);
     }
 
     /** @return array<string, mixed> */
@@ -38,7 +41,7 @@ class FactsPointsTest extends ModerationTestCase
 
     private function submitMap(string $by, array $map): void
     {
-        Data::admin()->rpc('submit_map_facts', ['p_submitted_by' => $by, 'p_maps' => [$map]]);
+        Submit::submit([$map], $by);
     }
 
     public function test_the_first_facts_for_a_game_give_5(): void
@@ -99,7 +102,7 @@ class FactsPointsTest extends ModerationTestCase
         $id = (string) DB::table('map')->value('id');
         DB::table('map_source_conflict')->insert(['map_id' => $id, 'source_archive' => 'a', 'held_source_hash' => 'h', 'reported_source_hash' => 'x', 'at' => '2026-10-01 10:00:00.000000']);
 
-        $this->assertTrue(Data::admin()->rpc('clear_map_facts', ['p_map_id' => $id]));
+        $this->assertTrue(MapModeration::clearFacts(Data::admin(), $id));
 
         $this->assertSame(0, CommunityPoints::total(self::FIRST));
         $this->assertSame(0, DB::table('community_point')->where('kind', CommunityPoints::MAP)->count());

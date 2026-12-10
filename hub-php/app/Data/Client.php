@@ -4,9 +4,9 @@ namespace App\Data;
 
 /**
  * One caller's way into the hub's data in MariaDB. The hub's code was ported
- * from supabase-js, so it still asks in that shape: {@see from()} for tables
- * and {@see rpc()} for functions. {@see Rest} and the function classes answer
- * them, applying the row level security the caller would have met in Postgres.
+ * from supabase-js, so it still asks in that shape: {@see from()} for tables.
+ * {@see Rest} answers, applying the row level security the caller would have
+ * met in Postgres.
  *
  * - {@see Data::anon()}: nobody signed in. Use it for anything cached and shared.
  * - {@see Data::forUser()}: a signed in account.
@@ -45,23 +45,6 @@ class Client
     public function from(string $table): Query
     {
         return new Query($this, $table);
-    }
-
-    /**
-     * Call one of the hub's functions, as supabase-js's `.rpc()`. Returns
-     * whatever the function returns: a list of rows, one row, a scalar or null.
-     *
-     * @param  array<string, mixed>  $args
-     */
-    public function rpc(string $function, array $args = []): mixed
-    {
-        foreach ([GameFunctions::class, MapFunctions::class, ItemFunctions::class] as $functions) {
-            if ($functions::handles($function)) {
-                return $functions::call($this, $function, $args);
-            }
-        }
-
-        throw new LocalException('Could not find the function public.'.$function, 404, 'PGRST202');
     }
 
     /**

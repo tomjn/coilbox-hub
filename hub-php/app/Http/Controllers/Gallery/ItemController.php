@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Gallery;
 
 use App\Auth\HubSession;
 use App\Data\Data;
+use App\Domain\Account\NotAllowed;
 use App\Domain\Downloads\Downloads;
 use App\Domain\Gallery\Art\ItemArt;
 use App\Domain\Gallery\ItemPage;
@@ -113,19 +114,17 @@ class ItemController extends Controller
         }
         $featured = $request->input('featured') === 'true';
         $client = HubSession::client();
-        $userId = HubSession::userId();
-        if ($client === null || $userId === null) {
+        if ($client === null) {
             return $back->with('featureState', ['ok' => false, 'message' => 'You are signed out. Sign in, then try again.']);
-        }
-        if (! Access::isModerator($client)) {
-            return $back->with('featureState', ['ok' => false, 'message' => 'Only a moderator can feature a gallery item.']);
         }
         $notSaved = fn () => $back->with('featureState', ['ok' => false, 'message' => 'That could not be saved. Try again in a few minutes.']);
         if (! Str::isUuid($target)) {
             return $notSaved();
         }
         try {
-            $changed = ItemWrites::feature($target, $userId, true, $featured);
+            $changed = ItemWrites::feature($target, $client, $featured);
+        } catch (NotAllowed) {
+            return $back->with('featureState', ['ok' => false, 'message' => 'Only a moderator can feature a gallery item.']);
         } catch (QueryException $e) {
             report($e);
 

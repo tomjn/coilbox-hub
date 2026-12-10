@@ -5,6 +5,7 @@ namespace App\Domain\Moderation;
 use App\Data\Client;
 use App\Data\DataException;
 use App\Domain\Maps\MapTags;
+use App\Domain\Points\CommunityPoints;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
@@ -107,14 +108,30 @@ final class MapModeration
     }
 
     /**
-     * Forget everything held about one map. `clear_map_facts` refuses a map
-     * nobody has disagreed about, so this is not a way to delete a map.
+     * Forget everything held about one map, so the next client to submit it
+     * starts it afresh. It refuses a map nobody has disagreed about, so this
+     * is not a way to delete a map. Only the admin client may, as only the
+     * secret key could call `clear_map_facts` before #994.
      */
     public static function clearFacts(Client $admin, string $mapId): bool
     {
+        if ($admin->role() !== 'service_role') {
+            return false;
+        }
         try {
-            return $admin->rpc('clear_map_facts', ['p_map_id' => $mapId]) === true;
-        } catch (DataException) {
+            return DB::transaction(function () use ($mapId) {
+                if (! DB::table('map_source_conflict')->where('map_id', $mapId)->lockForUpdate()->exists()) {
+                    return false;
+                }
+                DB::table('map_source_conflict')->where('map_id', $mapId)->delete();
+                DB::table('map')->where('id', $mapId)->delete();
+                CommunityPoints::revoke(CommunityPoints::MAP, $mapId);
+
+                return true;
+            });
+        } catch (QueryException $e) {
+            report($e);
+
             return false;
         }
     }

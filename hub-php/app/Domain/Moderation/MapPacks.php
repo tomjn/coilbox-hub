@@ -3,8 +3,11 @@
 namespace App\Domain\Moderation;
 
 use App\Data\Client;
-use App\Data\DataException;
+use App\Data\Tables;
 use App\Domain\Maps\Packs;
+use App\Support\TextOrder;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The map pack moderation pages' half of `lib/maps/packs.ts`
@@ -85,25 +88,83 @@ final class MapPacks
     }
 
     /**
-     * Add pasted names through `add_maps_to_pack`, which does the matching.
+     * Add pasted names to the end of a pack. Only the admin client may, as
+     * only the secret key could call `add_maps_to_pack` before #994.
      *
      * @param  list<string>  $names
      * @return array{ok: bool, message: string}
      */
     public static function addMaps(Client $admin, string $id, array $names): array
     {
+        if ($admin->role() !== 'service_role') {
+            return ['ok' => false, 'message' => self::MESSAGES['notSaved']];
+        }
         try {
-            $rows = $admin->rpc('add_maps_to_pack', ['p_pack_id' => $id, 'p_names' => $names]);
-        } catch (DataException $e) {
-            // 23503 is the foreign key: the pack was deleted under the form.
-            if ($e->errorCode === '23503') {
-                return ['ok' => false, 'message' => self::MESSAGES['notFound']];
-            }
+            $rows = self::addToPack($id, $names);
+        } catch (QueryException $e) {
             report($e);
 
             return ['ok' => false, 'message' => self::MESSAGES['notSaved']];
         }
+        if ($rows === null) {
+            // The pack was deleted under the form.
+            return ['ok' => false, 'message' => self::MESSAGES['notFound']];
+        }
 
-        return ['ok' => true, 'message' => self::addedMessage(is_array($rows) ? $rows : [])];
+        return ['ok' => true, 'message' => self::addedMessage($rows)];
+    }
+
+    /**
+     * Each pasted line matched to a map by name or by archive file name,
+     * ignoring case, and the matches added at the end of the pack in one
+     * transaction. Answers every line with the map it found, or null. Null
+     * when the pack does not exist.
+     *
+     * @param  list<string>  $names
+     * @return list<array{wanted: string, map_name: string|null}>|null
+     */
+    public static function addToPack(string $packId, array $names): ?array
+    {
+        return DB::transaction(function () use ($packId, $names) {
+            $wanted = [];
+            foreach ($names as $line) {
+                $trimmed = Tables::btrim($line);
+                if ($trimmed !== '' && ! in_array($trimmed, $wanted, true)) {
+                    $wanted[] = $trimmed;
+                }
+            }
+            $maps = DB::table('map')->select('map_name', 'archive_filename')->get()->all();
+            $resolved = [];
+            foreach ($wanted as $line) {
+                $lower = mb_strtolower($line);
+                $best = null;
+                foreach ($maps as $map) {
+                    $exact = mb_strtolower((string) $map->map_name) === $lower;
+                    if (! $exact && ($map->archive_filename === null || mb_strtolower((string) $map->archive_filename) !== $lower)) {
+                        continue;
+                    }
+                    if ($best === null || ($exact && ! $best[1])
+                        || ($exact === $best[1] && TextOrder::compare((string) $map->map_name, $best[0]) < 0)) {
+                        $best = [(string) $map->map_name, $exact];
+                    }
+                }
+                $resolved[] = ['wanted' => $line, 'map_name' => $best[0] ?? null];
+            }
+
+            if (! DB::table('map_pack')->where('id', $packId)->lockForUpdate()->exists()) {
+                return null;
+            }
+            $next = DB::table('map_pack_map')->where('pack_id', $packId)->max('position');
+            $next = $next === null ? 0 : (int) $next + 1;
+            $slot = 0;
+            foreach (array_values(array_unique(array_filter(array_column($resolved, 'map_name')))) as $mapName) {
+                $position = $next + $slot++;
+                if (! DB::table('map_pack_map')->where('pack_id', $packId)->where('map_name', $mapName)->exists()) {
+                    DB::table('map_pack_map')->insert(['pack_id' => $packId, 'map_name' => $mapName, 'position' => $position]);
+                }
+            }
+
+            return $resolved;
+        });
     }
 }

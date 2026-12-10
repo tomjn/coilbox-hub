@@ -4,17 +4,17 @@ namespace App\Domain\Moderation;
 
 use App\Auth\HubSession;
 use App\Data\Client;
-use App\Data\DataException;
+use App\Domain\Account\Capabilities;
 use App\Http\Controllers\Auth\AccountController;
 use Illuminate\Http\RedirectResponse;
 
 /**
  * Who may open a moderation page, `lib/access/secondFactor.ts` in the Next app.
  *
- * The database is the authority. `is_moderator()` says yes or no for this
- * session, and `capability_access()` says why not: `granted`, `verify` (a
- * second factor exists and this session has not entered a code), `enrol`
- * (everybody must have one and this account has none) or `none`.
+ * {@see Capabilities} is the authority. `isModerator()` says yes or no for
+ * this session, and `access()` says why not: `granted`, `verify` (a second
+ * factor exists and this session has not entered a code), `enrol` (everybody
+ * must have one and this account has none) or `none`.
  */
 final class Access
 {
@@ -23,7 +23,7 @@ final class Access
     /** Where an account sets up a second factor. */
     public const ENROL_PATH = '/account#second-factor';
 
-    /** Anything the database did not say in so many words is `none`. */
+    /** Anything that is not one of the answers is `none`. */
     public static function toCapabilityAccess(mixed $value): string
     {
         return in_array($value, self::ANSWERS, true) ? $value : 'none';
@@ -32,14 +32,7 @@ final class Access
     /** Whether this client's session may moderate. An error is a no. */
     public static function isModerator(?Client $client): bool
     {
-        if ($client === null) {
-            return false;
-        }
-        try {
-            return $client->rpc('is_moderator') === true;
-        } catch (DataException) {
-            return false;
-        }
+        return Capabilities::isModerator($client);
     }
 
     /**
@@ -56,15 +49,7 @@ final class Access
     /** What the visitor may do with one capability. Signed out, or an error, is `none`. */
     public static function capabilityAccess(string $capability): string
     {
-        $client = HubSession::client();
-        if ($client === null) {
-            return 'none';
-        }
-        try {
-            return self::toCapabilityAccess($client->rpc('capability_access', ['capability' => $capability]));
-        } catch (DataException) {
-            return 'none';
-        }
+        return Capabilities::access(HubSession::client(), $capability);
     }
 
     /**
