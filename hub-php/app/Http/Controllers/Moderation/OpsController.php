@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Moderation;
 
-use App\Data\Data;
 use App\Domain\Moderation\Access;
 use App\Domain\Moderation\Meters;
 use App\Domain\Moderation\Orphans;
@@ -14,8 +13,8 @@ use Illuminate\View\View;
 
 /**
  * `/ops`, the allowances page, from `app/ops/page.tsx` (issue #113). Behind
- * `is_moderator()` because no other capability fits. The numbers are read
- * with the secret key, because they count rows browser roles cannot see.
+ * `is_moderator()` because no other capability fits. The numbers count
+ * pictures in every moderation state.
  */
 class OpsController extends ModerationController
 {
@@ -24,10 +23,9 @@ class OpsController extends ModerationController
         if (Access::moderatorClient() === null) {
             return Access::refuse('/ops');
         }
-        $admin = Data::admin();
         $now = new DateTimeImmutable;
-        $report = Meters::fetch($admin, $now);
-        $unclaimed = Orphans::unclaimed($admin, Orphans::CLEANUP_BATCH);
+        $report = Meters::fetch($now);
+        $unclaimed = Orphans::unclaimed(Orphans::CLEANUP_BATCH);
         $since = null;
         foreach ($unclaimed as $object) {
             if ($since === null || $object['created_at'] < $since) {
@@ -37,8 +35,8 @@ class OpsController extends ModerationController
 
         return view('moderation.ops', [
             'report' => $report,
-            'promotion' => Promotion::status($admin, $now),
-            'stuckDeletions' => count(Orphans::abandonedDeletions($admin, $now)),
+            'promotion' => Promotion::status($now),
+            'stuckDeletions' => count(Orphans::abandonedDeletions($now)),
             'swept' => ['objects' => count($unclaimed), 'bytes' => array_sum(array_column($unclaimed, 'bytes')), 'since' => $since],
             'usage' => [
                 'weekUsers' => Usage::users('week', 26),

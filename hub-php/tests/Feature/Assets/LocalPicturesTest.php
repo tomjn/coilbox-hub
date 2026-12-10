@@ -6,7 +6,14 @@ use App\Data\Data;
 use App\Data\DataException;
 use App\Data\StagedObjects;
 use App\Data\Values;
+use App\Domain\Assets\AssetWrites;
+use App\Domain\Assets\ModeratorRequired;
+use App\Domain\Assets\PictureModeration;
+use App\Domain\Assets\SafetyRejectionIsFinal;
 use App\Domain\Assets\SourceConflict;
+use App\Domain\Assets\StagedStorage;
+use App\Domain\Moderation\Trail;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -103,10 +110,10 @@ class LocalPicturesTest extends ModerationTestCase
         $this->asset();
 
         try {
-            Data::forUser(self::MODERATOR, 'aal1')->rpc('approve_assets', ['ids' => [self::ASSET]]);
+            PictureModeration::approve(Data::forUser(self::MODERATOR, 'aal1'), [self::ASSET]);
             $this->fail('Expected a refusal');
-        } catch (DataException $e) {
-            $this->assertSame('42501', $e->errorCode);
+        } catch (ModeratorRequired) {
+            // Refused.
         }
         $this->assertSame('pending', DB::table('asset')->value('moderation'));
     }
@@ -125,12 +132,12 @@ class LocalPicturesTest extends ModerationTestCase
         $this->assertSame('units/BYAR/static.webp', DB::table('asset_withdrawal')->where('asset_id', self::ASSET)->value('path'));
 
         try {
-            Data::admin()->from('asset')->update(['path' => 'elsewhere.webp'])->eq('id', self::ASSET)->execute();
+            AssetWrites::change(fn (Builder $q) => $q->where('id', self::ASSET), ['path' => 'elsewhere.webp'], null);
             $this->fail('Expected the safety rejection to hold');
-        } catch (DataException $e) {
-            $this->assertSame('23514', $e->errorCode);
+        } catch (SafetyRejectionIsFinal) {
+            // Refused.
         }
-        $this->assertFalse(Data::forUser(self::MODERATOR, 'aal1')->rpc('return_asset', ['asset_id' => self::ASSET]));
+        $this->assertFalse(PictureModeration::return(Data::forUser(self::MODERATOR, 'aal1'), self::ASSET));
     }
 
     public function test_returning_works_until_an_editorial_rejection_lets_go_of_its_staged_bytes(): void
@@ -139,7 +146,7 @@ class LocalPicturesTest extends ModerationTestCase
         $this->asset(['moderation' => 'rejected', 'rejection_kind' => 'editorial']);
         $moderator = Data::forUser(self::MODERATOR, 'aal1');
 
-        $this->assertTrue($moderator->rpc('return_asset', ['asset_id' => self::ASSET]));
+        $this->assertTrue(PictureModeration::return($moderator, self::ASSET));
         $row = DB::table('asset')->find(self::ASSET);
         $this->assertSame(['pending', null], [$row->moderation, $row->rejection_kind]);
         $this->assertSame('returned', DB::table('asset_event')->value('action'));
@@ -147,7 +154,7 @@ class LocalPicturesTest extends ModerationTestCase
         DB::table('asset')->where('id', self::ASSET)->update([
             'moderation' => 'rejected', 'rejection_kind' => 'editorial', 'updated_at' => now('UTC')->subDays(15)->format('Y-m-d H:i:s.u'),
         ]);
-        $this->assertFalse($moderator->rpc('return_asset', ['asset_id' => self::ASSET]));
+        $this->assertFalse(PictureModeration::return($moderator, self::ASSET));
     }
 
     public function test_rejecting_a_live_side_logo_clears_it_from_the_side(): void
@@ -158,24 +165,21 @@ class LocalPicturesTest extends ModerationTestCase
         DB::table('game_faction')->insert(['game_id' => $game, 'key' => 'arm', 'name' => 'Arm', 'logo_path' => 'factions/arm.webp', 'logo_hash' => 'h']);
         $this->asset(['unit_name' => null, 'faction_key' => 'arm', 'variant' => 'logo', 'moderation' => 'approved', 'approval_source' => 'moderator', 'tier' => 'static', 'path' => 'factions/arm.webp']);
 
-        $this->assertTrue(Data::forUser(self::MODERATOR, 'aal1')->rpc('reject_asset', ['asset_id' => self::ASSET, 'kind' => 'editorial']));
+        $this->assertTrue(PictureModeration::reject(Data::forUser(self::MODERATOR, 'aal1'), self::ASSET, 'editorial'));
 
         $this->assertNull(DB::table('game_faction')->value('logo_path'));
     }
 
-    public function test_anon_sees_approved_pictures_only_and_none_of_the_moderation_tables(): void
+    public function test_the_data_client_refuses_the_picture_tables(): void
     {
-        $this->asset();
-        $this->asset(['id' => 'aaaaaaaa-0000-4000-8000-000000000002', 'unit_name' => 'armmex', 'moderation' => 'approved', 'approval_source' => 'seed', 'world_height_min' => null]);
-
-        $this->assertSame([['unit_name' => 'armmex', 'bytes' => 40]], Data::anon()->from('asset')->select('unit_name,bytes')->get());
-        try {
-            Data::anon()->from('asset_event')->select('id')->get();
-            $this->fail('Expected permission denied');
-        } catch (DataException $e) {
-            $this->assertSame('42501', $e->errorCode);
+        foreach (['asset', 'asset_event', 'asset_licence', 'asset_source_conflict', 'asset_upload_ip', 'asset_withdrawal', 'staged_object_deletion'] as $table) {
+            try {
+                Data::admin()->from($table)->select('*')->get();
+                $this->fail('Expected '.$table.' to be refused');
+            } catch (DataException $e) {
+                $this->assertSame('PGRST205', $e->errorCode, $table);
+            }
         }
-        $this->assertCount(2, Data::admin()->from('asset')->select('id')->get());
     }
 
     public function test_the_trail_reads_events_with_their_picture(): void
@@ -183,9 +187,9 @@ class LocalPicturesTest extends ModerationTestCase
         $this->asset();
         DB::table('asset_event')->insert(['asset_id' => self::ASSET, 'action' => 'approved', 'actor' => self::MODERATOR, 'uploader' => self::UPLOADER, 'at' => '2026-11-02 10:00:00.5']);
 
-        $rows = Data::admin()->from('asset_event')->select('action,at,asset(id,unit_name)')->order('at', ascending: false)->get();
+        $event = Trail::recent(Data::admin())[0];
 
-        $this->assertSame([['action' => 'approved', 'at' => '2026-11-02T10:00:00.5+00:00', 'asset' => ['id' => self::ASSET, 'unit_name' => 'armsolar']]], $rows);
+        $this->assertSame(['approved', '2026-11-02T10:00:00.5+00:00', self::ASSET, 'armsolar'], [$event['action'], $event['at'], $event['assetId'], $event['name']]);
     }
 
     public function test_a_disagreement_is_recorded_once_listed_and_cleared(): void
@@ -194,17 +198,17 @@ class LocalPicturesTest extends ModerationTestCase
         $this->asset(['moderation' => 'approved', 'approval_source' => 'moderator']);
         $conflict = ['assetId' => self::ASSET, 'sourceArchive' => 'byar_1.3.sdz', 'heldSourceHash' => 'raw-abc', 'reportedSourceHash' => 'raw-def', 'reportedBy' => self::UPLOADER];
 
-        $this->assertTrue(SourceConflict::record(Data::admin(), $conflict));
-        $this->assertTrue(SourceConflict::record(Data::admin(), $conflict));
+        $this->assertTrue(SourceConflict::record($conflict));
+        $this->assertTrue(SourceConflict::record($conflict));
         $this->assertSame(1, DB::table('asset_source_conflict')->count());
 
         $moderator = Data::forUser(self::MODERATOR, 'aal1');
-        $listed = $moderator->rpc('approved_source_conflicts', ['p_limit' => 10]);
+        $listed = PictureModeration::approvedSourceConflicts($moderator, 10);
         $this->assertSame([self::ASSET, 'raw-def', 1], [$listed[0]['asset_id'], $listed[0]['reported_source_hash'], $listed[0]['total']]);
 
-        $this->assertTrue($moderator->rpc('acknowledge_source_conflict', ['p_conflict_id' => $listed[0]['conflict_id']]));
-        $this->assertFalse($moderator->rpc('acknowledge_source_conflict', ['p_conflict_id' => $listed[0]['conflict_id']]));
-        $this->assertSame([], $moderator->rpc('approved_source_conflicts', ['p_limit' => 10]));
+        $this->assertTrue(PictureModeration::acknowledgeSourceConflict($moderator, $listed[0]['conflict_id']));
+        $this->assertFalse(PictureModeration::acknowledgeSourceConflict($moderator, $listed[0]['conflict_id']));
+        $this->assertSame([], PictureModeration::approvedSourceConflicts($moderator, 10));
         $this->assertSame('conflict_acknowledged', DB::table('asset_event')->value('action'));
     }
 
@@ -217,14 +221,12 @@ class LocalPicturesTest extends ModerationTestCase
         $this->stage($this->asset(['id' => 'aaaaaaaa-0000-4000-8000-000000000003', 'unit_name' => 'armwin', 'path' => 'units/held.webp'])['path'], 'held');
         $this->stage('units/orphan.webp', 'orphan!');
         $this->stage('games/BYAR/logo.webp', 'logo');
-        $admin = Data::admin();
-
-        $this->assertSame(15, $admin->rpc('staged_pictures_bucket_bytes'));
+        $this->assertSame(15, StagedStorage::stagedBytes());
         $this->assertSame([
             ['tier' => 'bucket', 'variant' => 'buildpic', 'objects' => 2, 'bytes' => 80],
             ['tier' => 'static', 'variant' => 'buildpic', 'objects' => 1, 'bytes' => 7],
-        ], $admin->rpc('asset_storage_usage'));
-        $unclaimed = $admin->rpc('unclaimed_staged_objects', ['max_objects' => 10]);
+        ], StagedStorage::usage());
+        $unclaimed = StagedStorage::unclaimed(10);
         $this->assertSame(['units/orphan.webp'], array_column($unclaimed, 'object_path'));
         $this->assertSame(7, $unclaimed[0]['bytes']);
     }

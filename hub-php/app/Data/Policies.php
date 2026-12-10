@@ -6,12 +6,11 @@ use App\Domain\Maps\MapEditors;
 use Illuminate\Database\Query\Builder;
 
 /**
- * The grants and row level security policies Supabase had on the picture tables (`asset_read_approved` and the grants), the
- * map tables and the item, report, profile and capability
- * tables, as of 19 November 2026, for anon and authenticated callers. The
- * service role bypasses row level
+ * The grants and row level security policies Supabase had on the map tables
+ * and the item, report, profile and capability tables, as of 19 November 2026,
+ * for anon and authenticated callers. The service role bypasses row level
  * security, as it does in Postgres, but holds only the privileges granted on
- * the picture and map tables.
+ * the map tables.
  */
 final class Policies
 {
@@ -38,7 +37,6 @@ final class Policies
 
     /** Tables anon and authenticated may read at all. */
     private const READABLE = [
-        'asset',
         'map', 'map_point', 'map_author', 'author_name', 'author_alias', 'map_pack', 'map_pack_map', 'map_download_source',
         'map_mirror_host',
         'item', 'item_facet', 'report', 'profile',
@@ -48,19 +46,11 @@ final class Policies
     private const PROFILE_READABLE = ['user_id', 'display_name'];
 
     /**
-     * What the service role may do on each picture and map table. Of the
-     * picture tables anon and authenticated may only read `asset`.
+     * What the service role may do on each map, mirror and item table.
      *
      * @var array<string, list<string>>
      */
     private const SERVICE_GRANTS = [
-        'asset' => ['select', 'insert', 'update'],
-        'asset_event' => ['select'],
-        'asset_licence' => ['select'],
-        'asset_source_conflict' => ['select', 'insert'],
-        'asset_upload_ip' => ['insert'],
-        'asset_withdrawal' => ['select'],
-        'staged_object_deletion' => ['select'],
         'map' => ['select', 'insert', 'update'],
         'map_point' => ['select', 'insert', 'update', 'delete'],
         'map_author' => ['select', 'insert', 'update', 'delete'],
@@ -90,8 +80,6 @@ final class Policies
         if (Tables::isMap($table)) {
             $allowed = $caller->isService() || ! (in_array($table, self::UNREADABLE, true)
                 || ($table === 'map_ownership_request' && $caller->role() !== 'authenticated'));
-        } elseif (Tables::isPicture($table)) {
-            $allowed = $caller->isService() ? in_array('select', self::SERVICE_GRANTS[$table], true) : $table === 'asset';
         } elseif (Tables::isItem($table)) {
             $allowed = $caller->isService() ? in_array('select', self::SERVICE_GRANTS[$table], true)
                 : in_array($table, ['item', 'item_facet', 'profile'], true) || ($table === 'report' && $caller->role() === 'authenticated');
@@ -163,7 +151,6 @@ final class Policies
             return;
         }
         match ($table) {
-            'asset' => $query->where($alias.'.moderation', 'approved'),
             'item' => self::visibleItem($caller, $query, $alias),
             'report' => $caller->isModerator() ? null : $query->whereRaw('1 = 0'),
             default => null,

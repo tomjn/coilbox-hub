@@ -3,22 +3,24 @@
 namespace App\Domain\Moderation;
 
 use App\Data\Client;
-use App\Data\DataException;
 use App\Domain\Assets\AssetResolver;
+use App\Domain\Assets\AssetRows;
+use App\Domain\Assets\PictureModeration;
 use App\Domain\Assets\Staging;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
+use RuntimeException;
 
 /**
  * The picture moderation queue, `lib/assets/queue.ts` (issue #114).
  *
- * Reads use the secret key, because `asset_read_approved` shows browser roles
- * approved rows only. They never select `path`: a pending row's path names an
+ * Reads see every moderation state. They never select `path`: a pending row's path names an
  * object nobody has reviewed, so it stays on the server and the browser gets
  * `/moderation/assets/<id>` instead, which checks `is_moderator()` per request.
  *
- * The three writes go the other way, through the moderator's own session.
- * `public.asset_event` records `auth.uid()`, which is null on a secret key
- * write, so a write as `service_role` would log the decision and not the
- * decider. The database functions ask `is_moderator()` themselves.
+ * The three writes take the moderator's own session, so the trail names the
+ * decider, and {@see PictureModeration} checks it may moderate.
  */
 final class Queue
 {
@@ -62,18 +64,20 @@ final class Queue
      *
      * @return array{waiting: list<array<string, mixed>>, total: int, error: bool}
      */
-    public static function fetch(Client $admin, int $limit = self::PAGE_SIZE): array
+    public static function fetch(int $limit = self::PAGE_SIZE): array
     {
         try {
-            $result = $admin->from('asset')->select(self::TILE_COLUMNS, 'exact')
-                ->eq('moderation', 'pending')->order('seen_at')->limit($limit)->getWithCount();
+            $pending = fn () => DB::table('asset')->where('moderation', 'pending');
+            $rows = $pending()->orderBy('seen_at')->limit($limit)->get(AssetRows::columns(self::TILE_COLUMNS))
+                ->map(AssetRows::read(...))->all();
+            $result = ['rows' => $rows, 'count' => $pending()->count()];
             $error = false;
-        } catch (DataException) {
+        } catch (QueryException) {
             $result = ['rows' => [], 'count' => null];
             $error = true;
         }
         $rows = $result['rows'];
-        $flagged = self::sourceConflicts($admin, array_column($rows, 'id'));
+        $flagged = self::sourceConflicts(array_column($rows, 'id'));
 
         return [
             'waiting' => array_map(fn (array $row) => ['id' => $row['id']] + self::caption($row) + [
@@ -97,19 +101,19 @@ final class Queue
      * @param  list<string>  $assetIds
      * @return array<string, true>
      */
-    public static function sourceConflicts(Client $admin, array $assetIds): array
+    public static function sourceConflicts(array $assetIds): array
     {
         if ($assetIds === []) {
             return [];
         }
         try {
-            $rows = $admin->from('asset_source_conflict')->select('asset_id')->in('asset_id', $assetIds)->get();
-        } catch (DataException) {
+            $rows = DB::table('asset_source_conflict')->whereIn('asset_id', $assetIds)->pluck('asset_id')->all();
+        } catch (QueryException) {
             return [];
         }
         $out = [];
-        foreach ($rows as $row) {
-            $out[(string) $row['asset_id']] = true;
+        foreach ($rows as $assetId) {
+            $out[(string) $assetId] = true;
         }
 
         return $out;
@@ -124,7 +128,8 @@ final class Queue
      */
     public static function fetchObject(Client $admin, string $id): ?array
     {
-        $row = $admin->from('asset')->select('path, tier, mime')->eq('id', $id)->maybeSingle();
+        $row = DB::table('asset')->where('id', $id)->first(['path', 'tier', 'mime']);
+        $row = $row === null ? null : (array) $row;
         if ($row === null) {
             return null;
         }
@@ -141,13 +146,14 @@ final class Queue
      * One picture's caption, for saying what was just decided. Null when the
      * row cannot be read. Deliberately not `path`, as for the tiles.
      */
-    public static function name(Client $admin, string $id): ?string
+    public static function name(string $id): ?string
     {
         try {
-            $row = $admin->from('asset')->select(self::TILE_COLUMNS)->eq('id', $id)->maybeSingle();
-        } catch (DataException) {
+            $row = DB::table('asset')->where('id', $id)->first(AssetRows::columns(self::TILE_COLUMNS));
+        } catch (QueryException) {
             return null;
         }
+        $row = $row === null ? null : (array) $row;
         if ($row === null) {
             return null;
         }
@@ -174,8 +180,8 @@ final class Queue
     }
 
     /**
-     * Approve pictures and return how many moved. The function only moves rows
-     * still pending, so a stale tab cannot undo another moderator's rejection.
+     * Approve pictures and return how many moved. Only rows still pending move,
+     * so a stale tab cannot undo another moderator's rejection.
      *
      * @param  list<string>  $ids
      */
@@ -185,30 +191,28 @@ final class Queue
             return 0;
         }
         try {
-            $moved = $session->rpc('approve_assets', ['ids' => $ids]);
-        } catch (DataException) {
+            return PictureModeration::approve($session, $ids);
+        } catch (RuntimeException) {
             return 0;
         }
-
-        return is_int($moved) ? $moved : 0;
     }
 
     /** Reject one picture as `editorial` or `safety`. Nothing deletes the row. */
     public static function reject(Client $session, string $id, string $kind): bool
     {
         try {
-            return $session->rpc('reject_asset', ['asset_id' => $id, 'kind' => $kind]) === true;
-        } catch (DataException) {
+            return PictureModeration::reject($session, $id, $kind);
+        } catch (RuntimeException|InvalidArgumentException) {
             return false;
         }
     }
 
-    /** Put an editorial rejection back. The database refuses a safety one. */
+    /** Put an editorial rejection back. A safety one stays. */
     public static function return(Client $session, string $id): bool
     {
         try {
-            return $session->rpc('return_asset', ['asset_id' => $id]) === true;
-        } catch (DataException) {
+            return PictureModeration::return($session, $id);
+        } catch (RuntimeException) {
             return false;
         }
     }

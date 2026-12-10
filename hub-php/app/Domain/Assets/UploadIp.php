@@ -2,13 +2,15 @@
 
 namespace App\Domain\Assets;
 
-use App\Data\Client;
-use App\Data\DataException;
+use App\Data\Values;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Where an upload came from, `lib/assets/uploadIp.ts` in the Next app. Kept
- * while a picture is pending or rejected and purged by a trigger on approval.
+ * while a picture is pending or rejected, and forgotten on approval by
+ * {@see AssetWrites}.
  */
 final class UploadIp
 {
@@ -28,7 +30,7 @@ final class UploadIp
         return $ip !== '' && self::isIpAddress($ip) ? $ip : null;
     }
 
-    /** Loose on purpose. Postgres `inet` is the real parser, and this keeps junk away from it. */
+    /** Loose on purpose. It keeps junk out of the column. */
     public static function isIpAddress(string $value): bool
     {
         if (preg_match('/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/D', $value, $m)) {
@@ -39,16 +41,16 @@ final class UploadIp
     }
 
     /** Best effort. The row and the object are already written by the time this runs. */
-    public static function record(Client $admin, string $assetId, ?string $ip): bool
+    public static function record(string $assetId, ?string $ip): bool
     {
         if ($ip === null || $ip === '') {
             return false;
         }
         try {
-            $admin->from('asset_upload_ip')->insert(['asset_id' => $assetId, 'ip' => $ip])->execute();
+            DB::table('asset_upload_ip')->insert(['asset_id' => $assetId, 'ip' => $ip, 'at' => Values::now()]);
 
             return true;
-        } catch (DataException) {
+        } catch (QueryException) {
             return false;
         }
     }

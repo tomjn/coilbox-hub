@@ -109,7 +109,7 @@ final class GameWrites
      * Sets a game's logo, banner or card to a staged copy in the bucket, or
      * clears it when `$path` is null. The caller has checked who may. A path
      * the promotion job has reserved for deletion is refused, with the lock
-     * `reserve_staged_deletions` takes, so the picture is not deleted under
+     * `StagedStorage::reserveDeletions` takes, so the picture is not deleted under
      * the row that names it.
      *
      * @throws ArtPathReserved when the promotion job has the path reserved

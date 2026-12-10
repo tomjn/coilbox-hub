@@ -37,8 +37,8 @@ class PicturesController extends ModerationController
         }
 
         return view('moderation.pictures', [
-            'queue' => Queue::fetch(Data::admin()),
-            // The moderator's own session: the function asks is_moderator() itself.
+            'queue' => Queue::fetch(),
+            // The moderator's own session, which the list checks may moderate.
             'disagreements' => ApprovedConflicts::fetch($client),
         ]);
     }
@@ -84,7 +84,7 @@ class PicturesController extends ModerationController
         }
         HubCache::invalidate([HubCache::ASSETS]);
         Waiting::forget();
-        $name = Queue::name(Data::admin(), $ids[0]) ?? 'the picture';
+        $name = Queue::name($ids[0]) ?? 'the picture';
 
         return $this->back('/moderation/assets')->with('picturesState', $kind === 'safety'
             ? ['ok' => true, 'message' => "Marked {$name} as unsafe. This is final."]

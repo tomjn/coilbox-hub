@@ -2,10 +2,10 @@
 
 namespace App\Domain\Moderation;
 
-use App\Data\Client;
-use App\Data\DataException;
 use App\Data\StagedObjects;
 use App\Domain\Assets\Asset;
+use App\Domain\Assets\StagedStorage;
+use Illuminate\Database\QueryException;
 use RuntimeException;
 
 /**
@@ -67,26 +67,24 @@ final class Meters
     }
 
     /**
-     * Every meter, read now, with the secret key: both functions are granted
-     * to nothing else, and the counts include rows `asset_read_approved` hides.
+     * Every meter, read now. The counts include pictures in every moderation state.
      *
      * @return array{at: string, durable: list<array<string, mixed>>, meters: list<array<string, mixed>>}
      */
-    public static function fetch(Client $admin, \DateTimeInterface $now): array
+    public static function fetch(\DateTimeInterface $now): array
     {
         try {
-            $rows = $admin->rpc('asset_storage_usage');
-        } catch (DataException $e) {
+            $rows = StagedStorage::usage();
+        } catch (QueryException $e) {
             throw new RuntimeException('Could not read what the stores hold: '.$e->getMessage(), 0, $e);
         }
         // Null is not zero. A broken query read as an empty store would report
         // full headroom at the moment nobody can check.
         try {
-            $bucketBytes = (int) ($admin->rpc('staged_pictures_bucket_bytes') ?? 0);
-        } catch (DataException) {
+            $bucketBytes = StagedStorage::stagedBytes();
+        } catch (QueryException) {
             $bucketBytes = null;
         }
-        $rows = is_array($rows) ? $rows : [];
         $static = 0;
         foreach ($rows as $row) {
             if ($row['tier'] === 'static') {

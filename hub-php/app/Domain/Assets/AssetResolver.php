@@ -2,11 +2,7 @@
 
 namespace App\Domain\Assets;
 
-use App\Data\Client;
-use App\Data\Data;
-use App\Data\DataException;
 use App\Data\Values;
-use App\Domain\Games\ReadAll;
 use App\Support\HubCache;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -131,28 +127,27 @@ final class AssetResolver
         // A failed read is not cached, so the next view tries again.
         try {
             return HubCache::remember('faction-logos:v1:'.sha1(json_encode(array_keys($wanted))), [HubCache::ASSETS, HubCache::GAMES], HubCache::HOURS, function () use ($wanted) {
-                $rows = Data::anon()->from('asset')
-                    ->select('game,faction_key,path')
-                    ->in('game', array_values(array_unique(array_column($wanted, 'game'))))
-                    ->in('faction_key', array_values(array_unique(array_column($wanted, 'key'))))
-                    ->eq('variant', Asset::factionLogoVariant())
-                    ->eq('moderation', 'approved')
-                    ->eq('tier', 'static')
-                    ->is('bytes_missing_at', null)
-                    ->order('updated_at', ascending: false)
-                    ->order('id')
-                    ->get();
+                $rows = DB::table('asset')
+                    ->whereIn('game', array_values(array_unique(array_column($wanted, 'game'))))
+                    ->whereIn('faction_key', array_values(array_unique(array_column($wanted, 'key'))))
+                    ->where('variant', Asset::factionLogoVariant())
+                    ->where('moderation', 'approved')
+                    ->where('tier', 'static')
+                    ->whereNull('bytes_missing_at')
+                    ->orderByDesc('updated_at')
+                    ->orderBy('id')
+                    ->get(['game', 'faction_key', 'path']);
                 $urls = [];
                 foreach ($rows as $row) {
-                    $key = self::factionLogoKey((string) $row['game'], (string) $row['faction_key']);
+                    $key = self::factionLogoKey((string) $row->game, (string) $row->faction_key);
                     if (isset($wanted[$key])) {
-                        $urls[$key] ??= Cdn::staticTierUrl((string) $row['path']);
+                        $urls[$key] ??= Cdn::staticTierUrl((string) $row->path);
                     }
                 }
 
                 return $urls;
             });
-        } catch (DataException) {
+        } catch (QueryException) {
             return [];
         }
     }
@@ -248,7 +243,7 @@ final class AssetResolver
 
     /**
      * What the hub holds for these identities and their substitutes, ready for
-     * {@see resolveAsset()}. Pass `Data::anon()` or a session client.
+     * {@see resolveAsset()}.
      *
      * A chunk that errors is dropped rather than thrown, so a failed lookup
      * draws placeholders rather than taking a page down over a thumbnail.
@@ -256,35 +251,27 @@ final class AssetResolver
      * @param  list<array<string, string>>  $identities
      * @return array<string, array{tier: string, path: string, width: int, height: int, moderation: string, world_height_min: int|float|null, world_height_max: int|float|null}>
      */
-    public static function fetchHeldAssets(Client $client, array $identities): array
+    public static function fetchHeldAssets(array $identities): array
     {
         $wanted = self::ladderIdentities($identities);
         $held = [];
 
         foreach (Have::queryChunks($wanted) as $chunk) {
             try {
-                $rows = $client->from('asset')
-                    ->select(self::SERVE_COLUMNS)
-                    ->eq('moderation', 'approved')
-                    ->or(implode(',', array_map(Have::identityFilter(...), $chunk)))
-                    ->get();
-            } catch (DataException) {
+                $rows = AssetRows::whereIdentities(DB::table('asset')->where('moderation', 'approved'), $chunk)
+                    ->get(AssetRows::columns(self::SERVE_COLUMNS))->map(AssetRows::read(...))->all();
+            } catch (QueryException) {
                 continue;
             }
 
             $held = array_merge($held, self::heldRows($rows));
         }
 
-        $admin = Data::admin();
         foreach (Have::queryChunks($wanted) as $chunk) {
             try {
-                $pending = $admin->from('asset')
-                    ->select(self::PENDING_COLUMNS)
-                    ->eq('moderation', 'pending')
-                    ->is('bytes_missing_at', null)
-                    ->or(implode(',', array_map(Have::identityFilter(...), $chunk)))
-                    ->get();
-            } catch (DataException) {
+                $pending = AssetRows::whereIdentities(DB::table('asset')->where('moderation', 'pending')->whereNull('bytes_missing_at'), $chunk)
+                    ->get(AssetRows::columns(self::PENDING_COLUMNS))->map(AssetRows::read(...))->all();
+            } catch (QueryException) {
                 continue;
             }
             $held = self::withPending($held, $pending);
@@ -351,37 +338,33 @@ final class AssetResolver
      *
      * @return array<string, array<string, mixed>>|null
      */
-    public static function fetchGameUnitPictures(Client $client, string $game): ?array
+    public static function fetchGameUnitPictures(string $game): ?array
     {
         $variants = [
             Asset::unitBuildpicVariant(),
             ...array_map(fn (string $angle) => Asset::unitRenderVariantPrefix().$angle, Asset::unitRenderAngles()),
         ];
-        $rows = ReadAll::rows(fn () => $client->from('asset')
-            ->select(self::SERVE_COLUMNS)
-            ->eq('moderation', 'approved')
-            ->eq('game', $game)
-            ->not('unit_name', 'is', null)
-            ->in('variant', $variants)
-            ->is('bytes_missing_at', null)
-            ->order('id'));
-
-        if ($rows === null) {
+        $pictures = fn (string $moderation) => DB::table('asset')
+            ->where('moderation', $moderation)
+            ->where('game', $game)
+            ->whereNotNull('unit_name')
+            ->whereIn('variant', $variants)
+            ->whereNull('bytes_missing_at')
+            ->orderBy('id');
+        try {
+            $rows = $pictures('approved')->get(AssetRows::columns(self::SERVE_COLUMNS))->map(AssetRows::read(...))->all();
+        } catch (QueryException) {
             return null;
         }
         $held = self::heldRows($rows);
 
-        $admin = Data::admin();
-        $pending = ReadAll::rows(fn () => $admin->from('asset')
-            ->select(self::PENDING_COLUMNS)
-            ->eq('moderation', 'pending')
-            ->eq('game', $game)
-            ->not('unit_name', 'is', null)
-            ->in('variant', $variants)
-            ->is('bytes_missing_at', null)
-            ->order('id'));
+        try {
+            $pending = $pictures('pending')->get(AssetRows::columns(self::PENDING_COLUMNS))->map(AssetRows::read(...))->all();
+        } catch (QueryException) {
+            return $held;
+        }
 
-        return $pending === null ? $held : self::withPending($held, $pending);
+        return self::withPending($held, $pending);
     }
 
     /**

@@ -2,8 +2,8 @@
 
 namespace Tests\Feature\Replays;
 
-use App\Data\PictureFunctions;
 use App\Data\StagedObjects;
+use App\Domain\Assets\StagedStorage;
 use App\Domain\Replays\LobbyServers;
 use Illuminate\Database\Connection;
 use Illuminate\Database\QueryException;
@@ -322,7 +322,7 @@ class LobbyServerPagesTest extends ModerationTestCase
         $this->get('/assets/lobby-servers/'.$id.'/banner/'.$row->icon_hash)->assertNotFound();
 
         // The daily sweep keeps what a server names.
-        $unclaimed = (new \ReflectionMethod(PictureFunctions::class, 'unclaimed'))->invoke(null, 100);
+        $unclaimed = StagedStorage::unclaimed(100);
         $this->assertSame([], $unclaimed);
 
         $this->signedIn()->post($path.'/remove', ['kind' => 'logo'])->assertSessionHas('lobbyServersState.ok', true);

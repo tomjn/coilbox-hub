@@ -2,7 +2,6 @@
 
 namespace App\Domain\Maps;
 
-use App\Data\Data;
 use App\Data\DataException;
 use App\Data\Values;
 use App\Domain\Assets\AssetPicturesApi;
@@ -158,7 +157,7 @@ final class MapIndex
         $people = AuthorNames::ofMaps(array_map(fn (object $row) => (string) $row->id, $rows));
         $names = AuthorNames::displayNames(array_merge([], ...array_values($people)));
         $identities = array_map(fn (object $row) => AssetResolver::map((string) $row->map_name), $rows);
-        $held = AssetResolver::fetchHeldAssets(Data::anon(), $identities);
+        $held = AssetResolver::fetchHeldAssets($identities);
 
         $maps = [];
         foreach ($rows as $index => $row) {

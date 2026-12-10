@@ -3,7 +3,7 @@
 namespace App\Data;
 
 /**
- * The picture, map and item tables as Postgres declares them: columns in table order
+ * The map and item tables as Postgres declares them: columns in table order
  * with their types, defaults, foreign keys and check constraints. The local
  * store reads this to answer in PostgREST's shapes and to refuse what Postgres
  * would refuse.
@@ -13,12 +13,6 @@ namespace App\Data;
  */
 final class Tables
 {
-    /** The picture tables (#598). */
-    public const PICTURES = [
-        'asset', 'asset_event', 'asset_licence', 'asset_source_conflict', 'asset_upload_ip', 'asset_withdrawal',
-        'staged_object_deletion',
-    ];
-
     /** The map tables (#599). */
     public const MAPS = [
         'map', 'map_point', 'map_author', 'author_name', 'author_alias', 'author_owner', 'map_pack', 'map_pack_map',
@@ -36,34 +30,6 @@ final class Tables
 
     /** @var array<string, array<string, string>> */
     public const COLUMNS = [
-        'asset' => [
-            'id' => 'uuid', 'game' => 'text', 'unit_name' => 'text', 'map_name' => 'text', 'variant' => 'text',
-            'source_hash' => 'text', 'hash' => 'text', 'encode_profile' => 'text', 'path' => 'text', 'origin' => 'text',
-            'tier' => 'text', 'mime' => 'text', 'bytes' => 'int', 'width' => 'int', 'height' => 'int',
-            'map_width' => 'int', 'map_height' => 'int', 'source_archive' => 'text', 'seen_at' => 'ts',
-            'promoted_at' => 'ts', 'uploaded_by' => 'uuid', 'moderation' => 'text', 'approval_source' => 'text',
-            'created_at' => 'ts', 'updated_at' => 'ts', 'world_height_min' => 'float', 'world_height_max' => 'float',
-            'rejection_kind' => 'text', 'blob_path' => 'text', 'blob_path_tier' => 'text', 'bytes_missing_at' => 'ts',
-            'faction_key' => 'text', 'icon_type' => 'text',
-        ],
-        'asset_event' => [
-            'id' => 'int', 'asset_id' => 'uuid', 'action' => 'text', 'rejection_kind' => 'text', 'actor' => 'uuid',
-            'uploader' => 'uuid', 'at' => 'ts', 'uploader_display_name' => 'text', 'uploader_provider_name' => 'text',
-        ],
-        'asset_licence' => [
-            'id' => 'uuid', 'game' => 'text', 'map_name' => 'text', 'licence' => 'text', 'licence_url' => 'text',
-            'notes' => 'text', 'checked_at' => 'ts', 'checked_by' => 'text', 'redistribute_extracted' => 'text',
-            'redistribute_rendered' => 'text', 'created_at' => 'ts', 'updated_at' => 'ts', 'decision' => 'text',
-            'decided_at' => 'ts', 'all_maps' => 'bool',
-        ],
-        'asset_source_conflict' => [
-            'id' => 'int', 'asset_id' => 'uuid', 'source_archive' => 'text', 'held_source_hash' => 'text',
-            'reported_source_hash' => 'text', 'reported_by' => 'uuid', 'at' => 'ts', 'acknowledged_at' => 'ts',
-            'acknowledged_by' => 'uuid',
-        ],
-        'asset_upload_ip' => ['id' => 'int', 'asset_id' => 'uuid', 'ip' => 'text', 'at' => 'ts'],
-        'asset_withdrawal' => ['id' => 'int', 'asset_id' => 'uuid', 'path' => 'text', 'at' => 'ts', 'withdrawn_at' => 'ts'],
-        'staged_object_deletion' => ['path' => 'text', 'reserved_at' => 'ts'],
         'map' => [
             'id' => 'uuid', 'map_name' => 'text', 'slug' => 'text', 'display_name' => 'text', 'description' => 'text',
             'map_version' => 'text', 'archive_filename' => 'text', 'width_elmos' => 'int', 'height_elmos' => 'int',
@@ -135,10 +101,6 @@ final class Tables
      * @var array<string, array{0: string, 1: string, 2: string}>
      */
     public const FOREIGN_KEYS = [
-        'asset_event' => ['asset_id', 'asset', 'id'],
-        'asset_source_conflict' => ['asset_id', 'asset', 'id'],
-        'asset_upload_ip' => ['asset_id', 'asset', 'id'],
-        'asset_withdrawal' => ['asset_id', 'asset', 'id'],
         'map_point' => ['map_id', 'map', 'id'],
         'map_author' => ['map_id', 'map', 'id'],
         'map_pack_map' => ['pack_id', 'map_pack', 'id'],
@@ -156,16 +118,6 @@ final class Tables
      * @var array<string, array<string, mixed>>
      */
     public const DEFAULTS = [
-        'asset' => ['tier' => 'bucket', 'seen_at' => 'now', 'moderation' => 'pending', 'created_at' => 'now', 'updated_at' => 'now'],
-        'asset_event' => ['at' => 'now'],
-        'asset_licence' => [
-            'checked_at' => 'now', 'redistribute_extracted' => 'unknown', 'redistribute_rendered' => 'unknown',
-            'created_at' => 'now', 'updated_at' => 'now',
-        ],
-        'asset_source_conflict' => ['at' => 'now'],
-        'asset_upload_ip' => ['at' => 'now'],
-        'asset_withdrawal' => ['at' => 'now'],
-        'staged_object_deletion' => ['reserved_at' => 'now'],
         'map' => ['appearance' => '{}', 'curated_tags' => '[]', 'seen_at' => 'now', 'created_at' => 'now', 'updated_at' => 'now', 'listed' => true],
         'author_name' => ['set_at' => 'now'],
         'author_alias' => ['set_at' => 'now'],
@@ -183,23 +135,13 @@ final class Tables
     ];
 
     /** Tables whose `id` is a uuid Postgres makes with `gen_random_uuid()`. */
-    public const UUID_IDS = ['asset', 'asset_licence', 'map', 'map_pack', 'item', 'report'];
+    public const UUID_IDS = ['map', 'map_pack', 'item', 'report'];
 
     /** Tables whose `updated_at` a trigger moves on every update. */
-    public const TOUCHED = ['asset', 'asset_licence', 'map', 'item', 'profile'];
+    public const TOUCHED = ['map', 'item', 'profile'];
 
     /** @var array<string, list<string>> */
     public const NOT_NULL = [
-        'asset' => [
-            'id', 'variant', 'source_hash', 'hash', 'encode_profile', 'path', 'origin', 'tier', 'mime', 'bytes', 'width',
-            'height', 'source_archive', 'seen_at', 'moderation', 'created_at', 'updated_at',
-        ],
-        'asset_event' => ['asset_id', 'action', 'at'],
-        'asset_licence' => ['id', 'checked_at', 'checked_by', 'redistribute_extracted', 'redistribute_rendered', 'created_at', 'updated_at'],
-        'asset_source_conflict' => ['asset_id', 'source_archive', 'held_source_hash', 'reported_source_hash', 'at'],
-        'asset_upload_ip' => ['asset_id', 'ip', 'at'],
-        'asset_withdrawal' => ['asset_id', 'path', 'at'],
-        'staged_object_deletion' => ['path', 'reserved_at'],
         'map' => [
             'id', 'map_name', 'slug', 'width_elmos', 'height_elmos', 'world_height_min', 'world_height_max', 'appearance',
             'curated_tags', 'source_hash', 'source_archive', 'catalog_version', 'facts_digest', 'seen_at', 'created_at', 'updated_at', 'listed',
@@ -231,18 +173,6 @@ final class Tables
      * @var array<string, array<string, array{0: int, 1: int}>>
      */
     public const TRIMMED_LENGTH = [
-        'asset' => [
-            'blob_path' => [1, 512], 'encode_profile' => [1, 64], 'faction_key' => [1, 128], 'game' => [1, 64],
-            'hash' => [1, 128], 'map_name' => [1, 256], 'mime' => [1, 128], 'path' => [1, 512], 'source_archive' => [1, 256],
-            'source_hash' => [1, 128], 'unit_name' => [1, 128], 'variant' => [1, 64], 'icon_type' => [1, 128],
-        ],
-        'asset_licence' => [
-            'checked_by' => [1, 128], 'decision' => [1, 4096], 'game' => [1, 64], 'licence' => [1, 128],
-            'licence_url' => [1, 512], 'map_name' => [1, 256], 'notes' => [1, 4096],
-        ],
-        'asset_source_conflict' => ['held_source_hash' => [1, 128], 'reported_source_hash' => [1, 128], 'source_archive' => [1, 256]],
-        'asset_withdrawal' => ['path' => [1, 512]],
-        'staged_object_deletion' => ['path' => [1, 512]],
         'map' => [
             'archive_filename' => [1, 256], 'display_name' => [1, 256], 'facts_digest' => [1, 128], 'map_name' => [1, 256],
             'map_version' => [1, 64], 'slug' => [1, 256], 'source_archive' => [1, 256], 'source_hash' => [1, 128],
@@ -274,16 +204,6 @@ final class Tables
 
     /** Columns limited to a set of values. @var array<string, array<string, list<string>>> */
     public const ONE_OF = [
-        'asset' => [
-            'approval_source' => ['seed', 'bypass', 'moderator'], 'blob_path_tier' => ['bucket'],
-            'moderation' => ['pending', 'approved', 'rejected'], 'origin' => ['extracted', 'rendered', 'uploaded'],
-            'rejection_kind' => ['safety', 'editorial', 'unrecorded'], 'tier' => ['bucket', 'static'],
-        ],
-        'asset_event' => [
-            'action' => ['seeded', 'bypassed', 'approved', 'rejected', 'returned', 'conflict_acknowledged', 'replaced'],
-            'rejection_kind' => ['safety', 'editorial', 'unrecorded'],
-        ],
-        'asset_licence' => ['redistribute_extracted' => ['unknown', 'allowed', 'denied'], 'redistribute_rendered' => ['unknown', 'allowed', 'denied']],
         'map_point' => ['kind' => ['start', 'metal', 'geo']],
         'map_download_source' => ['kind' => ['url', 'github']],
         'map_ownership_request' => ['state' => ['open', 'approved', 'declined']],
@@ -294,16 +214,6 @@ final class Tables
 
     /** Unique keys, name => columns. @var array<string, array<string, list<string>>> */
     public const UNIQUE = [
-        // Partial in Postgres, each for rows whose own identity column is set.
-        // A null in any column skips the check, which matches.
-        'asset' => [
-            'asset_pkey' => ['id'], 'asset_unit_identity_idx' => ['game', 'unit_name', 'variant'],
-            'asset_faction_identity_idx' => ['game', 'faction_key', 'variant'], 'asset_map_identity_idx' => ['map_name', 'variant'],
-            'asset_icon_identity_idx' => ['game', 'icon_type', 'variant'],
-        ],
-        'asset_source_conflict' => ['asset_source_conflict_report_idx' => ['asset_id', 'reported_source_hash']],
-        'asset_withdrawal' => ['asset_withdrawal_asset_idx' => ['asset_id']],
-        'asset_licence' => ['asset_licence_game_idx' => ['game'], 'asset_licence_map_idx' => ['map_name'], 'asset_licence_all_maps_idx' => ['all_maps']],
         'map' => ['map_pkey' => ['id'], 'map_identity_idx' => ['map_name'], 'map_slug_idx' => ['slug']],
         'map_point' => ['map_point_identity_idx' => ['map_id', 'kind', 'ordinal']],
         'map_author' => ['map_author_credit_idx' => ['map_id', 'credit_index']],
@@ -325,12 +235,6 @@ final class Tables
     public static function handles(string $table): bool
     {
         return isset(self::COLUMNS[$table]);
-    }
-
-    /** Whether a table belongs to the pictures. */
-    public static function isPicture(string $table): bool
-    {
-        return in_array($table, self::PICTURES, true);
     }
 
     /** Whether a table or view belongs to the maps. */
@@ -374,8 +278,8 @@ final class Tables
      * The constraint a row breaks, as Postgres words it, or null when it
      * keeps them all. Not null, trimmed lengths, plain lengths, value sets and
      * the cross column rules the tables declare. `$whole` is false for the
-     * changes alone, before they meet the row: the picture tables' cross
-     * column rules wait for the whole row.
+     * changes alone, before they meet the row: cross column rules wait for
+     * the whole row.
      *
      * @param  array<string, mixed>  $row
      */
@@ -412,85 +316,11 @@ final class Tables
                 return $check($table.'_'.$column.'_check');
             }
         }
-        if ($whole && $table === 'asset' && ($name = self::assetViolation($row)) !== null) {
-            return $check($name);
-        }
-        if ($whole && $table === 'asset_event' && ($name = self::eventViolation($row)) !== null) {
-            return $check($name);
-        }
-        if ($whole && $table === 'asset_source_conflict') {
-            if (array_key_exists('acknowledged_at', $row) && (($row['acknowledged_at'] ?? null) === null) !== (($row['acknowledged_by'] ?? null) === null)) {
-                return $check('asset_source_conflict_acknowledged_check');
-            }
-            if (isset($row['held_source_hash'], $row['reported_source_hash']) && $row['held_source_hash'] === $row['reported_source_hash']) {
-                return $check('asset_source_conflict_differs_check');
-            }
-        }
         if ($whole && ($name = self::mapViolation($table, $row)) !== null) {
             return $check($name);
         }
         if ($whole && ($name = ItemRules::violation($table, $row)) !== null) {
             return $check($name);
-        }
-
-        return null;
-    }
-
-    /**
-     * `asset`'s cross column checks. A check whose expression is null passes,
-     * as in Postgres, so a column left out of an insert breaks none of them.
-     *
-     * @param  array<string, mixed>  $row
-     */
-    private static function assetViolation(array $row): ?string
-    {
-        $v = fn (string $column) => $row[$column] ?? null;
-        $set = fn (string ...$columns) => count(array_filter($columns, fn ($c) => $v($c) !== null));
-        $moderation = $v('moderation');
-        if (($moderation === 'approved' && $v('approval_source') === null) || ($moderation === 'pending' && $v('approval_source') !== null)) {
-            return 'asset_approval_state_check';
-        }
-        if ($v('blob_path_tier') !== null && $v('blob_path') === null) {
-            return 'asset_blob_path_tier_needs_path';
-        }
-        foreach (['bytes', 'height', 'map_height', 'map_width', 'width'] as $column) {
-            if ($v($column) !== null && (int) $v($column) <= 0) {
-                return 'asset_'.$column.'_check';
-            }
-        }
-        if ($v('bytes_missing_at') !== null && $v('tier') !== 'bucket') {
-            return 'asset_bytes_missing_needs_bucket';
-        }
-        if ($v('faction_key') !== null && $v('variant') !== 'logo') {
-            return 'asset_faction_variant_check';
-        }
-        if ($v('icon_type') !== null && $v('variant') !== 'icon') {
-            return 'asset_icon_variant_check';
-        }
-        if (($v('game') === null) !== ($v('map_name') !== null)) {
-            return 'asset_game_scope_check';
-        }
-        if ($set('world_height_min', 'world_height_max') !== ($v('variant') === 'overlay:height' ? 2 : 0)) {
-            return 'asset_height_range_check';
-        }
-        if ($v('world_height_min') !== null && $v('world_height_max') !== null && (float) $v('world_height_max') < (float) $v('world_height_min')) {
-            return 'asset_height_range_order_check';
-        }
-        if ($set('unit_name', 'map_name', 'faction_key', 'icon_type') !== 1) {
-            return 'asset_identity_check';
-        }
-        if ($set('map_width', 'map_height') !== ($v('map_name') === null ? 0 : 2)) {
-            return 'asset_map_size_check';
-        }
-        if ($v('map_name') !== null && ! in_array($v('variant'), ['minimap', 'overlay:metal', 'overlay:type', 'overlay:height'], true)) {
-            return 'asset_map_variant_check';
-        }
-        if ($moderation !== null && (($v('rejection_kind') !== null) !== ($moderation === 'rejected'))) {
-            return 'asset_rejection_state_check';
-        }
-        $variant = (string) $v('variant');
-        if ($v('unit_name') !== null && $variant !== 'buildpic' && ! str_starts_with($variant, 'render:')) {
-            return 'asset_unit_variant_check';
         }
 
         return null;
@@ -546,21 +376,6 @@ final class Tables
             case 'map_source_conflict':
                 return $v('held_source_hash') !== null && $v('held_source_hash') === $v('reported_source_hash')
                     ? 'map_source_conflict_differs_check' : null;
-        }
-
-        return null;
-    }
-
-    /** @param array<string, mixed> $row */
-    private static function eventViolation(array $row): ?string
-    {
-        $action = $row['action'] ?? null;
-        if ((($row['rejection_kind'] ?? null) !== null) !== ($action === 'rejected')) {
-            return 'asset_event_kind_check';
-        }
-        $named = ($row['uploader_display_name'] ?? null) !== null || ($row['uploader_provider_name'] ?? null) !== null;
-        if ($named && ! ($action === 'rejected' && ($row['rejection_kind'] ?? null) === 'safety')) {
-            return 'asset_event_uploader_name_check';
         }
 
         return null;
