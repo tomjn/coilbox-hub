@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Auth\HubSession;
 use App\Auth\LocalSignIn;
 use App\Data\Data;
-use App\Data\DataException;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -115,14 +114,8 @@ class LocalHubTest extends TestCase
         foreach ($others as $role => $clients) {
             foreach ($clients as $client) {
                 $this->assertSame($role, $client->role());
-                $this->assertThrows(
-                    fn () => $client->from('map_source_conflict')->select('*')->get(),
-                    DataException::class,
-                    'permission denied for table map_source_conflict',
-                );
             }
         }
-        $this->assertIsArray($admin->from('map_source_conflict')->select('*')->get());
     }
 
     public function test_the_seeder_refuses_production(): void

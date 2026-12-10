@@ -226,7 +226,7 @@ final class Submit
         self::check('map', $after);
         $stored = [];
         foreach ($changes as $column => $value) {
-            $stored[$column] = Values::write(Tables::COLUMNS['map'][$column], $value);
+            $stored[$column] = Values::write(MapTables::COLUMNS['map'][$column], $value);
         }
         DB::table('map')->where('id', $held['id'])->update($stored);
     }
@@ -286,7 +286,7 @@ final class Submit
     private static function insertRow(string $table, array $row): int|string
     {
         self::check($table, json_decode(json_encode($row), true));
-        foreach (Tables::UNIQUE[$table] ?? [] as $index => $columns) {
+        foreach (MapTables::UNIQUE[$table] ?? [] as $index => $columns) {
             $query = DB::table($table);
             foreach ($columns as $column) {
                 $query->where($column, $row[$column] ?? null);
@@ -311,7 +311,7 @@ final class Submit
      */
     private static function stored(string $table, array $row): array
     {
-        $types = Tables::COLUMNS[$table];
+        $types = MapTables::COLUMNS[$table];
         $stored = [];
         foreach ($row as $column => $value) {
             $stored[$column] = Values::write($types[$column], $value);
@@ -328,8 +328,8 @@ final class Submit
      */
     private static function check(string $table, array $row): void
     {
-        if (($violation = Tables::violation($table, $row)) !== null) {
-            throw new Refused($violation->getMessage());
+        if (($violation = MapTables::violation($table, $row)) !== null) {
+            throw new Refused($violation);
         }
     }
 }

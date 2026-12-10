@@ -187,7 +187,7 @@ class LocalPicturesTest extends ModerationTestCase
         $this->asset();
         DB::table('asset_event')->insert(['asset_id' => self::ASSET, 'action' => 'approved', 'actor' => self::MODERATOR, 'uploader' => self::UPLOADER, 'at' => '2026-11-02 10:00:00.5']);
 
-        $event = Trail::recent(Data::admin())[0];
+        $event = Trail::recent()[0];
 
         $this->assertSame(['approved', '2026-11-02T10:00:00.5+00:00', self::ASSET, 'armsolar'], [$event['action'], $event['at'], $event['assetId'], $event['name']]);
     }

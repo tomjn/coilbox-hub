@@ -9,6 +9,7 @@ use App\Domain\Maps\Authors;
 use App\Domain\Maps\Lookup;
 use App\Domain\Maps\MapEditors;
 use App\Domain\Maps\MapEdits;
+use App\Domain\Maps\MapTables;
 use App\Domain\Maps\Packs;
 use App\Domain\Maps\Submit;
 use App\Domain\Moderation\AuthorMerge;
@@ -247,36 +248,90 @@ class LocalMapsTest extends ModerationTestCase
         $this->seedCredits(self::COMET, [['Beh', 'beh']]);
         DB::table('author_alias')->insert(['from_key' => 'beh', 'to_key' => 'beherith', 'set_at' => '2026-10-01 10:00:00.000000']);
         DB::table('author_owner')->insert(['key' => 'beherith', 'user_id' => self::USER, 'created_at' => '2026-10-01 10:00:00.000000']);
+        $this->grantCapability('can_moderate', self::MODERATOR);
         $owner = Data::forUser(self::USER, 'aal1');
         $stranger = Data::forUser(self::STRANGER, 'aal1');
+        $moderator = Data::forUser(self::MODERATOR, 'aal1');
+        $values = fn () => DB::table('map_download_source')->orderBy('sort_order')->pluck('value')->all();
+        $source = fn (string $value) => json_encode([['kind' => 'url', 'value' => $value, 'asset' => '', 'filename' => 'c.sd7']]);
 
         $this->assertTrue(MapEdits::canEdit($owner, self::COMET));
         $this->assertFalse(MapEdits::canEdit($stranger, self::COMET));
-        $owner->from('map_download_source')->insert([['map_id' => self::COMET, 'kind' => 'url', 'value' => 'https://owner.test/c.sd7', 'filename' => 'c.sd7', 'sort_order' => 0]])->execute();
-        try {
-            $stranger->from('map_download_source')->insert([['map_id' => self::COMET, 'kind' => 'url', 'value' => 'https://x.test/c.sd7']])->execute();
-            $this->fail('A stranger added a source.');
-        } catch (DataException $e) {
-            $this->assertSame('42501', $e->errorCode);
+        $this->assertTrue(MapEdits::editDownloadSources($owner, self::USER, 'comet', $source('https://owner.test/c.sd7'))['ok']);
+        $this->assertSame(['https://owner.test/c.sd7'], $values());
+
+        // A stranger neither replaces nor adds a source, and the list stays as it was.
+        $this->assertSame(MapEdits::DOWNLOADS_MESSAGES['notAllowed'], MapEdits::editDownloadSources($stranger, self::STRANGER, 'comet', '[]')['message']);
+        $this->assertSame(403, MapEdits::addDownloadSource($stranger, 'Comet 1.0', 'url', 'https://x.test/c.sd7', 'c.sd7')['status']);
+        foreach ([Data::anon(), Data::admin()] as $nobody) {
+            $this->assertSame(403, MapEdits::addDownloadSource($nobody, 'Comet 1.0', 'url', 'https://x.test/c.sd7', 'c.sd7')['status']);
         }
-        try {
-            $owner->from('map_download_source')->insert([['map_id' => self::COMET, 'kind' => 'url', 'value' => 'https://x.test/c.sd7', 'asset' => 'a']])->execute();
-            $this->fail('An asset on a url source was kept.');
-        } catch (DataException $e) {
-            $this->assertSame('23514', $e->errorCode);
+        $this->assertSame(['https://owner.test/c.sd7'], $values());
+
+        // The owner and a moderator add one after the others, and a moderator replaces the list.
+        $this->assertSame('added', MapEdits::addDownloadSource($owner, 'Comet 1.0', 'url', 'https://owner.test/2.sd7', 'c.sd7')['outcome']);
+        $this->assertSame('added', MapEdits::addDownloadSource($moderator, 'Comet 1.0', 'url', 'https://mod.test/3.sd7', 'c.sd7')['outcome']);
+        $this->assertSame(['https://owner.test/c.sd7', 'https://owner.test/2.sd7', 'https://mod.test/3.sd7'], $values());
+        $this->assertTrue(MapEdits::editDownloadSources($moderator, self::MODERATOR, 'comet', $source('https://mod.test/c.sd7'))['ok']);
+        $this->assertSame(['https://mod.test/c.sd7'], $values());
+
+        // The checks Postgres had on the table still hold.
+        $this->assertSame('new row for relation "map_download_source" violates check constraint "map_download_source_asset_kind_check"',
+            MapTables::violation('map_download_source', ['map_id' => self::COMET, 'kind' => 'url', 'value' => 'https://x.test/c.sd7', 'asset' => 'a']));
+        $this->assertSame('new row for relation "map_download_source" violates check constraint "map_download_source_filename_kind_check"',
+            MapTables::violation('map_download_source', ['map_id' => self::COMET, 'kind' => 'github', 'value' => 'a/b', 'filename' => 'c.sd7']));
+        $this->assertSame('new row for relation "map_download_source" violates check constraint "map_download_source_kind_check"',
+            MapTables::violation('map_download_source', ['map_id' => self::COMET, 'kind' => 'rapid', 'value' => 'x']));
+        $this->assertSame('new row for relation "map_download_source" violates check constraint "map_download_source_value_check"',
+            MapTables::violation('map_download_source', ['map_id' => self::COMET, 'kind' => 'url', 'value' => '   ']));
+        $this->assertSame('new row for relation "map" violates check constraint "map_description_check"',
+            MapTables::violation('map', ['description' => str_repeat('a', 4001)]));
+        $this->assertSame('new row for relation "map" violates check constraint "map_wind_range_check"',
+            MapTables::violation('map', ['min_wind' => 10, 'max_wind' => 5]));
+        $this->assertNull(MapTables::violation('map_download_source', ['map_id' => self::COMET, 'kind' => 'url', 'value' => 'https://x.test/c.sd7', 'filename' => 'c.sd7']));
+    }
+
+    public function test_the_data_client_refuses_the_map_tables(): void
+    {
+        $this->grantCapability('can_moderate', self::MODERATOR);
+        foreach (['map', 'map_point', 'map_author', 'author_name', 'map_download_source', 'map_mirror_host', 'map_source_conflict'] as $table) {
+            foreach ([Data::anon(), Data::forUser(self::MODERATOR, 'aal1'), Data::admin()] as $client) {
+                try {
+                    $client->from($table)->select('*')->get();
+                    $this->fail($client->role().' read '.$table);
+                } catch (DataException $e) {
+                    $this->assertSame('PGRST205', $e->errorCode);
+                }
+            }
         }
-        // A stranger's delete touches nothing, as row level security does.
-        $stranger->from('map_download_source')->delete()->eq('map_id', self::COMET)->execute();
-        $this->assertSame(1, DB::table('map_download_source')->count());
-        $owner->from('map_download_source')->delete()->eq('map_id', self::COMET)->execute();
-        $this->assertSame(0, DB::table('map_download_source')->count());
-        // Anon may not read the conflicts at all.
-        try {
-            Data::anon()->from('map_source_conflict')->select('*')->get();
-            $this->fail('Anon read map_source_conflict');
-        } catch (DataException $e) {
-            $this->assertSame('42501', $e->errorCode);
+    }
+
+    public function test_the_map_moderation_writes_refuse_a_session_that_may_not_moderate_and_take_a_moderators(): void
+    {
+        $this->grantCapability('can_moderate', self::MODERATOR);
+        $this->seedMap(self::COMET, 'Comet 1.0', 'comet');
+        $this->seedCredits(self::COMET, [['Beh', 'beherith']]);
+        DB::table('author_owner')->insert(['key' => 'beherith', 'user_id' => self::USER, 'created_at' => '2026-10-01 10:00:00.000000']);
+        $before = (array) DB::table('map')->where('id', self::COMET)->first(['curated_tags', 'featured_at', 'featured_by', 'updated_at']);
+
+        foreach ([null, Data::anon(), Data::forUser(self::STRANGER, 'aal1'), Data::forUser(self::USER, 'aal1'), Data::admin()] as $session) {
+            $this->assertFalse(MapModeration::setCuratedTags($session, self::COMET, ['chokepoint']));
+            $this->assertSame('notAllowed', MapModeration::setFeatured($session, self::COMET, true, self::STRANGER));
         }
+        $this->assertSame($before, (array) DB::table('map')->where('id', self::COMET)->first(['curated_tags', 'featured_at', 'featured_by', 'updated_at']));
+
+        $moderator = Data::forUser(self::MODERATOR, 'aal1');
+        $this->assertTrue(MapModeration::setCuratedTags($moderator, self::COMET, ['chokepoint']));
+        $this->assertSame('changed', MapModeration::setFeatured($moderator, self::COMET, true, self::MODERATOR));
+        $after = DB::table('map')->where('id', self::COMET)->first(['curated_tags', 'featured_by', 'featured_at', 'updated_at']);
+        $this->assertSame(['chokepoint'], json_decode($after->curated_tags, true));
+        $this->assertSame(self::MODERATOR, $after->featured_by);
+        $this->assertNotNull($after->featured_at);
+        $this->assertNotSame($before['updated_at'], $after->updated_at);
+        // Setting the same tags again still counts as saved, and a map that has gone does not.
+        $this->assertTrue(MapModeration::setCuratedTags($moderator, self::COMET, ['chokepoint']));
+        $this->assertFalse(MapModeration::setCuratedTags($moderator, self::DUNE, ['chokepoint']));
+        $this->assertSame('notFound', MapModeration::setFeatured($moderator, self::DUNE, true, self::MODERATOR));
     }
 
     public function test_ownership_requests(): void

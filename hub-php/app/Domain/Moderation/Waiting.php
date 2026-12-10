@@ -3,7 +3,6 @@
 namespace App\Domain\Moderation;
 
 use App\Data\Client;
-use App\Data\Data;
 use App\Data\DataException;
 use App\Domain\Mirrors\MirrorRequests;
 use App\Domain\Replays\LobbyServerOwnership;
@@ -77,8 +76,7 @@ final class Waiting
             ]),
             // One card per map on the maps page, read as that page reads them.
             'maps' => fn () => count(array_unique(array_column(
-                Data::admin()->from('map_source_conflict')->select('map_id')
-                    ->order('at', ascending: false)->limit(MapModeration::CONFLICT_PAGE_SIZE)->get(), 'map_id'))),
+                MapModeration::conflictRows(MapModeration::CONFLICT_PAGE_SIZE), 'map_id'))),
             'mirrors' => fn () => count(MirrorRequests::pending()),
             // Replays whose senders named different lobby servers (#789).
             'lobbyServers' => fn () => DB::table('replay')->where('lobby_conflict', true)->count(),

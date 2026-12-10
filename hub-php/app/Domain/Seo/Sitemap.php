@@ -2,10 +2,8 @@
 
 namespace App\Domain\Seo;
 
-use App\Data\Data;
 use App\Domain\Gallery\Feed;
 use App\Domain\Gallery\Items;
-use App\Domain\Games\ReadAll;
 use App\Domain\Games\Viewer;
 use App\Domain\Replays\LobbyServerPages;
 use App\Support\HubCache;
@@ -132,10 +130,13 @@ final class Sitemap
     public static function maps(): array
     {
         return HubCache::remember('sitemap:maps', [HubCache::MAPS], HubCache::WEEKS, function () {
-            $client = Data::anon();
-            $rows = self::all(ReadAll::rows(fn () => $client->from('map')->select('slug')->eq('listed', true)->order('slug')), 'the maps');
+            try {
+                $slugs = TextOrder::orderBy(DB::table('map')->where('listed', true), 'slug')->pluck('slug')->all();
+            } catch (QueryException $e) {
+                throw new RuntimeException('Could not read the maps for the sitemap.', 0, $e);
+            }
 
-            return array_map(fn ($row) => ['slug' => (string) $row['slug']], $rows);
+            return array_map(fn ($slug) => ['slug' => (string) $slug], $slugs);
         });
     }
 
@@ -184,18 +185,5 @@ final class Sitemap
     private static function part(string $value): string
     {
         return strtr(rawurlencode($value), ['%21' => '!', '%27' => "'", '%28' => '(', '%29' => ')', '%2A' => '*']);
-    }
-
-    /**
-     * @param  list<array<string, mixed>>|null  $rows
-     * @return list<array<string, mixed>>
-     */
-    private static function all(?array $rows, string $what): array
-    {
-        if ($rows === null) {
-            throw new RuntimeException("Could not read {$what} for the sitemap.");
-        }
-
-        return $rows;
     }
 }

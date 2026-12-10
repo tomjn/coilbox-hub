@@ -2,12 +2,11 @@
 
 namespace App\Data;
 
-use App\Domain\Maps\MapEditors;
 use Illuminate\Database\Query\Builder;
 
 /**
- * The grants and row level security policies Supabase had on the map tables
- * and the profile and capability tables, as of 19 November 2026,
+ * The grants and row level security policies Supabase had on the map tables,
+ * as of 19 November 2026,
  * for anon and authenticated callers. The service role bypasses row level
  * security, as it does in Postgres, but holds only the privileges granted on
  * the map tables.
@@ -20,70 +19,30 @@ final class Policies
      *
      * @var array<string, array<string, list<string>>>
      */
-    private const GRANTS = [
-        'map_download_source' => ['insert' => ['*'], 'delete' => ['*']],
-        'profile' => ['update' => ['display_name']],
-    ];
+    private const GRANTS = [];
 
     /** Tables anon and authenticated may read at all. */
-    private const READABLE = [
-        'map', 'map_point', 'map_author', 'author_name', 'map_download_source',
-        'map_mirror_host',
-        'profile',
-    ];
-
-    /** The only `profile` columns anon and authenticated may read. */
-    private const PROFILE_READABLE = ['user_id', 'display_name'];
+    private const READABLE = [];
 
     /**
-     * What the service role may do on each map, mirror and item table.
+     * What the service role may do on each map table.
      *
      * @var array<string, list<string>>
      */
-    private const SERVICE_GRANTS = [
-        'map' => ['select', 'insert', 'update'],
-        'map_point' => ['select', 'insert', 'update', 'delete'],
-        'map_author' => ['select', 'insert', 'update', 'delete'],
-        'author_name' => ['select', 'insert', 'update'],
-        'map_download_source' => ['select', 'insert', 'update', 'delete'],
-        'map_mirror_host' => ['select', 'insert', 'update'],
-        'map_source_conflict' => ['select', 'insert'],
-        // Read only, granted for the copy by 20261124120000_item_tables_service_read.sql.
-        'profile' => ['select'],
-        'user_capability' => ['select'],
-    ];
+    private const SERVICE_GRANTS = [];
 
     /** Map tables anon and authenticated may not read at all. */
-    private const UNREADABLE = ['map_source_conflict'];
+    private const UNREADABLE = [];
 
     /** Refuses a read the caller holds no privilege for, before any policy. */
     public static function readGrant(Caller $caller, string $table): void
     {
-        if (Tables::isMap($table)) {
-            $allowed = $caller->isService() || ! in_array($table, self::UNREADABLE, true);
-        } elseif (Tables::isAccount($table)) {
-            $allowed = $caller->isService() ? in_array('select', self::SERVICE_GRANTS[$table], true) : $table === 'profile';
-        } else {
+        if (! Tables::isMap($table)) {
             return;
         }
+        $allowed = $caller->isService() || ! in_array($table, self::UNREADABLE, true);
         if (! $allowed) {
             throw new LocalException('permission denied for table '.$table, 403, '42501');
-        }
-    }
-
-    /**
-     * Refuses a read of a column the caller holds no privilege for. Of
-     * `profile`, anon and authenticated may read only the id and the name.
-     *
-     * @param  list<string>  $columns  every column the request names, `*` for all
-     */
-    public static function readColumns(Caller $caller, string $table, array $columns): void
-    {
-        if ($table !== 'profile' || $caller->isService()) {
-            return;
-        }
-        if (in_array('*', $columns, true) || array_diff($columns, self::PROFILE_READABLE) !== []) {
-            throw new LocalException('permission denied for table profile', 403, '42501');
         }
     }
 
@@ -133,11 +92,7 @@ final class Policies
         }
         // Writes see only what reads see, then the command's own policy.
         self::read($caller, $query, $table, $alias);
-        match ($table) {
-            'map_download_source' => self::mapEditor($caller, $query, $alias.'.map_id'),
-            'profile' => $query->where($alias.'.user_id', $caller->userId()),
-            default => $query->whereRaw('1 = 0'),
-        };
+        $query->whereRaw('1 = 0');
     }
 
     /**
@@ -145,30 +100,13 @@ final class Policies
      * statement fails.
      *
      * @param  array<string, mixed>  $row  the row as it will be stored
-     * @param  'insert'|'update'  $command
      */
-    public static function check(Caller $caller, string $table, array $row, string $command = 'insert'): void
+    public static function check(Caller $caller, string $table, array $row): void
     {
         if ($caller->isService()) {
             return;
         }
-        $passes = match ($table) {
-            'profile' => $command === 'update' && $caller->userId() !== null && ($row['user_id'] ?? null) === $caller->userId(),
-            'map_download_source' => MapEditors::canEdit($caller->userId(), $caller->isModerator(), (string) $row['map_id']),
-            default => false,
-        };
-        if (! $passes) {
-            throw new LocalException('new row violates row-level security policy for table "'.$table.'"', 403, '42501');
-        }
-    }
-
-    /** {@see MapEditors} as a `using` rule: the maps this caller may edit. */
-    private static function mapEditor(Caller $caller, Builder $query, string $mapId): void
-    {
-        $editable = MapEditors::editableMapIds($caller->userId(), $caller->isModerator());
-        if ($editable === null) {
-            return;
-        }
-        $editable === [] ? $query->whereRaw('1 = 0') : $query->whereIn($mapId, $editable);
+        // No table the client still knows has a policy that lets anon or authenticated write.
+        throw new LocalException('new row violates row-level security policy for table "'.$table.'"', 403, '42501');
     }
 }

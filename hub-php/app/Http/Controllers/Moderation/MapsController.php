@@ -4,13 +4,12 @@ namespace App\Http\Controllers\Moderation;
 
 use App\Auth\HubSession;
 use App\Data\Data;
-use App\Data\DataException;
 use App\Domain\Moderation\Access;
-use App\Domain\Moderation\GameDecisions;
 use App\Domain\Moderation\MapModeration;
 use App\Domain\Moderation\Queue;
 use App\Domain\Moderation\Waiting;
 use App\Support\HubCache;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -21,10 +20,9 @@ use Illuminate\View\View;
  * `app/moderation/maps` (issues #193 and #394). Ownership requests are on
  * `/moderation/ownership` (#732).
  *
- * Each write asks `is_moderator()` of the caller's own session, then writes
- * with the secret key: there is no map equivalent of `asset_event`, so there
- * is no `auth.uid()` worth recording, and `authenticated` holds no write on
- * `public.map`.
+ * Each write passes the caller's own session to {@see MapModeration}, which
+ * refuses one that may not moderate. Clearing a map still takes the secret
+ * key, as only it could call `clear_map_facts`.
  */
 class MapsController extends ModerationController
 {
@@ -36,18 +34,12 @@ class MapsController extends ModerationController
         }
         $q = $request->query('q');
         $term = is_string($q) ? $q : '';
-        try {
-            $featured = $client->from('map')->select('id,slug,map_name,display_name,featured_at')
-                ->not('featured_at', 'is', 'null')->order('featured_at', ascending: false)->get();
-        } catch (DataException) {
-            $featured = [];
-        }
 
         return view('moderation.maps', [
             'term' => $term,
-            'conflicts' => MapModeration::conflicts(Data::admin()),
-            'matches' => MapModeration::search($client, $term),
-            'featured' => $featured,
+            'conflicts' => MapModeration::conflicts(),
+            'matches' => MapModeration::search($term),
+            'featured' => MapModeration::featured(),
         ]);
     }
 
@@ -57,7 +49,7 @@ class MapsController extends ModerationController
         if ($client === null) {
             return Access::refuse('/moderation/maps/'.rawurlencode($slug));
         }
-        $map = MapModeration::moderatedMap($client, $slug);
+        $map = MapModeration::moderatedMap($slug);
         if ($map === null) {
             abort(404);
         }
@@ -88,11 +80,12 @@ class MapsController extends ModerationController
     {
         $id = (string) $request->input('map', '');
         $slug = (string) $request->input('slug', '');
-        if (Access::moderatorClient() === null || ! Queue::isUuid($id)) {
+        $client = Access::moderatorClient();
+        if ($client === null || ! Queue::isUuid($id)) {
             return $this->back('/moderation/maps/'.rawurlencode($slug))->with('tagsState', ['ok' => false, 'message' => 'The tags were not saved. Reload the page and try again.']);
         }
         $tags = MapModeration::parseCuratedTags((string) $request->input('tags', ''));
-        $saved = MapModeration::setCuratedTags(Data::admin(), $id, $tags);
+        $saved = MapModeration::setCuratedTags($client, $id, $tags);
         HubCache::invalidate([HubCache::map($slug), HubCache::MAPS]);
 
         return $this->back('/moderation/maps/'.rawurlencode($slug))->with('tagsState', match (true) {
@@ -123,15 +116,14 @@ class MapsController extends ModerationController
             return $answer('notAllowed');
         }
         try {
-            $rows = Data::admin()->from('map')->update(GameDecisions::who('featured', $featured, $userId))
-                ->eq('id', $id)->select('id')->get();
-        } catch (DataException $e) {
+            $outcome = MapModeration::setFeatured($session, $id, $featured, $userId);
+        } catch (QueryException $e) {
             Log::error("setMapFeatured: {$id} was not updated", ['error' => $e->getMessage()]);
 
             return $answer('notSaved');
         }
-        if ($rows === []) {
-            return $answer('notFound');
+        if ($outcome !== 'changed') {
+            return $answer($outcome);
         }
         HubCache::invalidate($slug !== '' ? [HubCache::MAPS, HubCache::map($slug)] : [HubCache::MAPS]);
 

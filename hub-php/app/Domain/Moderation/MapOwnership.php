@@ -3,9 +3,9 @@
 namespace App\Domain\Moderation;
 
 use App\Data\Client;
-use App\Data\Tables;
 use App\Data\Values;
 use App\Domain\Account\Capabilities;
+use App\Domain\Maps\MapTables;
 use App\Domain\Profile\Author;
 use App\Support\HubCache;
 use Illuminate\Database\Query\Builder;
@@ -48,7 +48,7 @@ final class MapOwnership
             'note' => $note,
             'state' => 'open',
         ];
-        if (! self::keepsTheChecks($row)) {
+        if (MapTables::violation('map_ownership_request', $row) !== null) {
             return 'notSaved';
         }
         try {
@@ -70,21 +70,6 @@ final class MapOwnership
 
             return 'notSaved';
         }
-    }
-
-    /**
-     * The table's checks from Postgres: a map or an author but not both, the
-     * trimmed lengths and a note of at most 2000 characters.
-     *
-     * @param  array<string, string|null>  $row
-     */
-    private static function keepsTheChecks(array $row): bool
-    {
-        $trimmed = fn (?string $value) => $value === null || (($length = mb_strlen(Tables::btrim($value))) >= 1 && $length <= 256);
-
-        return ($row['map_id'] === null) !== ($row['author_key'] === null)
-            && $trimmed($row['author_key']) && $trimmed($row['requested_by_name'])
-            && ($row['note'] === null || mb_strlen($row['note']) <= 2000);
     }
 
     /**

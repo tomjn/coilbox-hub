@@ -3,22 +3,23 @@
 namespace App\Domain\Maps;
 
 use App\Data\Client;
-use App\Data\DataException;
 use App\Domain\Account\Capabilities;
 use App\Domain\Games\Download;
 use App\Domain\Mirrors\ArchivePages;
 use App\Domain\Moderation\MapOwnership;
 use App\Support\HubCache;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
  * The writes a map's owner, an owner of one of its authors, or a moderator
  * makes from the map's edit page, plus asking to own a map or an author.
  *
- * The rule is {@see MapEditors}, which the download source policies call
- * too. Each write asks it first for the visitor, so a refusal says so before
- * anything is tried.
+ * The rule is {@see MapEditors}. Anybody may read a map's download sources,
+ * and only a visitor it says may edit the map may add or remove them. Each
+ * write asks it first for the visitor, so a refusal says so before anything
+ * is tried.
  */
 final class MapEdits
 {
@@ -52,13 +53,13 @@ final class MapEdits
             return null;
         }
         try {
-            $map = $session->from('map')->select('id, map_name')->eq('slug', $slug)->maybeSingle();
+            $map = DB::table('map')->where('slug', $slug)->first(['id', 'map_name']);
             if ($map === null) {
                 return null;
             }
 
-            return self::canEdit($session, (string) $map['id']) ? $map : null;
-        } catch (DataException) {
+            return self::canEdit($session, (string) $map->id) ? ['id' => (string) $map->id, 'map_name' => (string) $map->map_name] : null;
+        } catch (QueryException) {
             return null;
         }
     }
@@ -81,12 +82,12 @@ final class MapEdits
      *
      * @return list<array<string, mixed>>
      */
-    public static function downloads(Client $session, string $mapId): array
+    public static function downloads(string $mapId): array
     {
         try {
-            return Download::readDownloads($session->from('map_download_source')->select('kind, value, asset, filename')
-                ->eq('map_id', $mapId)->order('sort_order')->order('id')->get());
-        } catch (DataException) {
+            return Download::readDownloads(DB::table('map_download_source')->where('map_id', $mapId)->orderBy('sort_order')->orderBy('id')
+                ->get(['kind', 'value', 'asset', 'filename'])->map(fn (object $row) => (array) $row)->all());
+        } catch (QueryException) {
             return [];
         }
     }
@@ -132,44 +133,33 @@ final class MapEdits
             return self::no($messages['notAllowed']);
         }
 
+        $rows = [];
+        foreach ($parsed['downloads'] as $index => $download) {
+            $rows[] = [
+                'map_id' => $map['id'],
+                'kind' => $download['kind'],
+                'value' => $download['value'],
+                'asset' => $download['asset'] ?? null,
+                'filename' => $download['filename'] ?? null,
+                'sort_order' => $index,
+            ];
+        }
         try {
-            $held = $session->from('map_download_source')->select('id')->eq('map_id', $map['id'])->get();
-        } catch (DataException $e) {
-            Log::error("editMapDownloadSources: {$slug} could not be read", ['error' => $e->getMessage()]);
+            self::checkSources($rows);
+            // The new list and the old one's removal in one transaction, so a failure leaves the list the editor had.
+            DB::transaction(function () use ($map, $rows) {
+                $held = DB::table('map_download_source')->where('map_id', $map['id'])->lockForUpdate()->pluck('id')->all();
+                if ($rows !== []) {
+                    DB::table('map_download_source')->insert($rows);
+                }
+                if ($held !== []) {
+                    DB::table('map_download_source')->whereIn('id', $held)->delete();
+                }
+            });
+        } catch (QueryException|Refused $e) {
+            Log::error("editMapDownloadSources: {$slug} was not saved", ['error' => $e->getMessage()]);
 
             return self::no($messages['notSaved']);
-        }
-
-        if ($parsed['downloads'] !== []) {
-            $rows = [];
-            foreach ($parsed['downloads'] as $index => $download) {
-                $rows[] = [
-                    'map_id' => $map['id'],
-                    'kind' => $download['kind'],
-                    'value' => $download['value'],
-                    'asset' => $download['asset'] ?? null,
-                    'filename' => $download['filename'] ?? null,
-                    'sort_order' => $index,
-                ];
-            }
-            try {
-                $session->from('map_download_source')->insert($rows)->execute();
-            } catch (DataException $e) {
-                Log::error("editMapDownloadSources: {$slug} was not saved", ['error' => $e->getMessage()]);
-
-                return self::no($messages['notSaved']);
-            }
-        }
-
-        $replaced = array_map(fn (array $row) => $row['id'], $held);
-        if ($replaced !== []) {
-            try {
-                $session->from('map_download_source')->delete()->in('id', $replaced)->execute();
-            } catch (DataException $e) {
-                Log::error("editMapDownloadSources: {$slug} kept its old sources", ['error' => $e->getMessage()]);
-
-                return self::no($messages['notSaved']);
-            }
         }
 
         HubCache::invalidate([HubCache::map($slug)]);
@@ -200,8 +190,8 @@ final class MapEdits
         $download = $parsed['download'];
 
         try {
-            $map = $session->from('map')->select('id, slug')->eq('map_name', $mapName)->maybeSingle();
-        } catch (DataException $e) {
+            $map = DB::table('map')->where('map_name', $mapName)->first(['id', 'slug']);
+        } catch (QueryException $e) {
             Log::error("addDownloadSource: {$mapName} could not be read", ['error' => $e->getMessage()]);
 
             return self::refused('The map catalog could not be read just now.', 503);
@@ -209,14 +199,14 @@ final class MapEdits
         if ($map === null) {
             return self::refused('The hub has no facts for that map. Send them to POST /api/v1/maps, then try again.', 404);
         }
-        $slug = (string) $map['slug'];
-        if (! self::canEdit($session, (string) $map['id'])) {
+        $slug = (string) $map->slug;
+        if (! self::canEdit($session, (string) $map->id)) {
             return self::refused('Only the map\'s owner, an owner of its author, or a moderator can add its downloads.', 403);
         }
 
         try {
-            $held = $session->from('map_download_source')->select('value, sort_order')->eq('map_id', $map['id'])->get();
-        } catch (DataException $e) {
+            $held = DB::table('map_download_source')->where('map_id', $map->id)->get(['value', 'sort_order'])->map(fn (object $row) => (array) $row)->all();
+        } catch (QueryException $e) {
             Log::error("addDownloadSource: {$slug} sources could not be read", ['error' => $e->getMessage()]);
 
             return self::refused('The map catalog could not be read just now.', 503);
@@ -229,15 +219,17 @@ final class MapEdits
         }
 
         $last = array_map('intval', array_column($held, 'sort_order'));
+        $row = [
+            'map_id' => (string) $map->id,
+            'kind' => $download['kind'],
+            'value' => $download['value'],
+            'filename' => $download['filename'],
+            'sort_order' => $last === [] ? 0 : max($last) + 1,
+        ];
         try {
-            $session->from('map_download_source')->insert([[
-                'map_id' => $map['id'],
-                'kind' => $download['kind'],
-                'value' => $download['value'],
-                'filename' => $download['filename'],
-                'sort_order' => $last === [] ? 0 : max($last) + 1,
-            ]])->execute();
-        } catch (DataException $e) {
+            self::checkSources([$row]);
+            DB::table('map_download_source')->insert($row);
+        } catch (QueryException|Refused $e) {
             Log::error("addDownloadSource: {$slug} was not saved", ['error' => $e->getMessage()]);
 
             return self::refused('The download could not be saved just now.', 503);
@@ -285,6 +277,22 @@ final class MapEdits
         $isMap = $target === 'map';
 
         return MapOwnership::ask($session, $userId, $isMap ? $page['mapId'] : null, $isMap ? null : substr($target, strlen('author:')), $note !== '' ? $note : null);
+    }
+
+    /**
+     * The checks Postgres had on `map_download_source`, which MariaDB does not hold.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     *
+     * @throws Refused
+     */
+    private static function checkSources(array $rows): void
+    {
+        foreach ($rows as $row) {
+            if (($violation = MapTables::violation('map_download_source', $row)) !== null) {
+                throw new Refused($violation);
+            }
+        }
     }
 
     private static function no(string $message): array

@@ -76,21 +76,13 @@ class LookupTest extends TestCase
         $this->assertNull(Lookup::facts(Data::admin(), [self::COMET]));
     }
 
-    public function test_a_name_filter_is_an_equality_on_the_quoted_name(): void
-    {
-        $this->assertSame('map_name.eq."Comet Catcher Remake 1.8"', Have::nameFilter(self::COMET));
-        $this->assertSame('map_name.eq."a,b.c(d):e\"f\\\\g"', Have::nameFilter('a,b.c(d):e"f\\g'));
-        $names = array_map(fn (int $i) => 'A Long Enough Map Name To Be Realistic '.$i, range(0, 99));
-        $this->assertLessThan(8000, strlen(rawurlencode(implode(',', array_map(Have::nameFilter(...), $names)))));
-    }
-
     public function test_have_reads_the_two_columns_that_decide_a_status(): void
     {
         $this->map(self::COMET, ['source_hash' => 'src-a', 'catalog_version' => 3]);
-        $this->assertSame([self::COMET => ['sourceHash' => 'src-a', 'catalogVersion' => 3]], Have::fetch(Data::admin(), [self::COMET, 'Other']));
+        $this->assertSame([self::COMET => ['sourceHash' => 'src-a', 'catalogVersion' => 3]], Have::fetch([self::COMET, 'Other']));
 
         $this->failQueriesOn('map');
-        $this->assertNull(Have::fetch(Data::admin(), [self::COMET]));
+        $this->assertNull(Have::fetch([self::COMET]));
     }
 
     private function pack(string $id, string $title, ?string $featuredAt = null, ?string $blurb = null): void

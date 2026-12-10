@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Moderation;
 
 use App\Auth\HubSession;
-use App\Data\DataException;
 use App\Domain\Gallery\Items;
 use App\Domain\Gallery\ItemWrites;
 use App\Domain\Moderation\Access;
@@ -13,6 +12,7 @@ use App\Domain\Moderation\ReportQueue;
 use App\Domain\Moderation\Reports;
 use App\Domain\Moderation\Waiting;
 use App\Domain\Points\CommunityPoints;
+use App\Domain\Profile\Profiles;
 use App\Domain\Replays\ReplayModeration;
 use App\Domain\Skins\SkinModeration;
 use App\Support\HubCache;
@@ -48,8 +48,8 @@ class ReportsController extends ModerationController
         // Who reported, so a moderator can tell one person reporting twice from two people.
         $reporterIds = array_values(array_unique(array_filter(array_column($reports, 'reporter_id'))));
         try {
-            $reporters = $reporterIds === [] ? [] : array_column($client->from('profile')->select('user_id,display_name')->in('user_id', $reporterIds)->get(), 'display_name', 'user_id');
-        } catch (DataException) {
+            $reporters = $reporterIds === [] ? [] : Profiles::names($reporterIds);
+        } catch (QueryException) {
             $reporters = [];
         }
         // Featuring happens on an item's own page. This is the way back to one.

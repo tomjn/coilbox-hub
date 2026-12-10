@@ -3,7 +3,6 @@
 namespace App\Domain\Maps;
 
 use App\Data\Client;
-use App\Data\DataException;
 use App\Data\Values;
 use App\Domain\Mirrors\Sources;
 use Illuminate\Database\QueryException;
@@ -129,15 +128,15 @@ final class Lookup
     public static function bySlug(Client $client, string $slug): ?array
     {
         try {
-            $row = $client->from('map')->select('map_name')->eq('slug', $slug)->maybeSingle();
-        } catch (DataException) {
+            $name = DB::table('map')->where('slug', $slug)->value('map_name');
+        } catch (QueryException) {
             return null;
         }
-        if ($row === null) {
+        if ($name === null) {
             return ['map_name' => null, 'map' => null];
         }
 
-        $name = (string) $row['map_name'];
+        $name = (string) $name;
         $facts = self::facts($client, [$name]);
         if ($facts === null) {
             return null;

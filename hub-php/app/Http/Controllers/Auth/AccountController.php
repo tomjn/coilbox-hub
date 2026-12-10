@@ -8,12 +8,12 @@ use App\Auth\HubSession;
 use App\Auth\HubSignIn;
 use App\Auth\QrCode;
 use App\Data\Client;
-use App\Data\DataException;
 use App\Data\Values;
 use App\Domain\Account\AccountRows;
 use App\Domain\Account\AccountRules;
 use App\Domain\Account\Capabilities;
 use App\Domain\Points\CommunityPoints;
+use App\Domain\Profile\Profiles;
 use App\Domain\Replays\RunnerKeys;
 use App\Domain\Replays\RunnerLogins;
 use App\Domain\Replays\RunnerWork;
@@ -48,7 +48,7 @@ class AccountController
             return redirect('/publish');
         }
         $published = DB::table('item')->where('author_id', $userId)->count();
-        $name = $client->from('profile')->select('display_name')->eq('user_id', $userId)->maybeSingle()['display_name'] ?? null;
+        $name = Profiles::name($userId);
         if ($name === null) {
             abort(500, 'Could not read your display name. Reload the page to try again.');
         }
@@ -91,14 +91,9 @@ class AccountController
         if (isset($checked['error'])) {
             return redirect('/account')->with('rename', ['error' => $checked['error'], 'typed' => $typed]);
         }
-        try {
-            $rows = $client->from('profile')->update(['display_name' => $checked['name']])
-                ->eq('user_id', (string) HubSession::userId())->select('display_name')->get();
-        } catch (DataException $e) {
-            return redirect('/account')->with('rename', ['error' => AccountRules::renameErrorMessage($e->errorCode), 'typed' => $typed]);
-        }
-        if ($rows === []) {
-            return redirect('/account')->with('rename', ['error' => AccountRules::renameErrorMessage(null), 'typed' => $typed]);
+        $refused = Profiles::rename($client, (string) HubSession::userId(), $checked['name']);
+        if ($refused !== null) {
+            return redirect('/account')->with('rename', ['error' => AccountRules::renameErrorMessage($refused), 'typed' => $typed]);
         }
         HubCache::invalidate([HubCache::ITEMS]);
         HubSession::refreshNav();
@@ -108,9 +103,9 @@ class AccountController
 
     public function delete(Request $request): RedirectResponse
     {
-        $client = HubSession::client() ?? abort(redirect('/'));
+        HubSession::signedIn() || abort(redirect('/'));
         $userId = (string) HubSession::userId();
-        $name = $client->from('profile')->select('display_name')->eq('user_id', $userId)->maybeSingle()['display_name'] ?? null;
+        $name = Profiles::name($userId);
         if ($name === null) {
             return redirect('/account')->with('delete', ['error' => 'Could not read your display name, so nothing was deleted. Try again.']);
         }
