@@ -2,9 +2,9 @@
 
 namespace App\Domain\Engines;
 
-use App\Data\MirrorFunctions;
-use App\Data\MirrorSources;
 use App\Data\Values;
+use App\Domain\Mirrors\CatalogueChanges;
+use App\Domain\Mirrors\Sources;
 use App\Support\Site;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
@@ -96,8 +96,8 @@ final class Engines
             if ($note === '' || mb_strlen($note) > self::NOTE_MAX) {
                 return 'bad_note';
             }
-            MirrorFunctions::touch(DB::table('archive')->where('id', $archiveId), ['description' => $note], Values::now());
-            MirrorFunctions::bump();
+            CatalogueChanges::touch(DB::table('archive')->where('id', $archiveId), ['description' => $note], Values::now());
+            CatalogueChanges::bump();
 
             return 'saved';
         });
@@ -128,7 +128,7 @@ final class Engines
         }
         foreach ($held as $copy) {
             $row = $byId[(string) $copy->archive_id];
-            $sources[(string) $copy->archive_id][] = $copy->base_url.'/engines/'.MirrorSources::segment((string) $row->filename);
+            $sources[(string) $copy->archive_id][] = $copy->base_url.'/engines/'.Sources::segment((string) $row->filename);
         }
 
         return array_map(fn ($row) => [

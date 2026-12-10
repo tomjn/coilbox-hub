@@ -2,9 +2,9 @@
 
 namespace App\Domain\Replays;
 
-use App\Data\MirrorFunctions;
 use App\Data\Values;
 use App\Domain\Firehose\Firehose;
+use App\Domain\Mirrors\CatalogueChanges;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -31,7 +31,7 @@ final class ReplayListing
                 Players::refresh($gameId);
                 Firehose::replay($gameId);
             }
-            MirrorFunctions::bump($listed);
+            CatalogueChanges::bump($listed);
 
             return $listed === 1;
         });
@@ -65,7 +65,7 @@ final class ReplayListing
                 self::record($sha256, $gameId, 'track', $reason, $now);
             }
             $tracks->update(['state' => 'removed', 'updated_at' => $now]);
-            MirrorFunctions::bump();
+            CatalogueChanges::bump();
 
             return true;
         });
@@ -94,7 +94,7 @@ final class ReplayListing
             }
             $tracks()->where('state', 'checking')
                 ->update(['state' => 'listed', 'replacing' => false, 'recorder_version' => $recorderVersion, 'checked_at' => $now, 'updated_at' => $now]);
-            MirrorFunctions::bump();
+            CatalogueChanges::bump();
 
             return true;
         });
@@ -115,7 +115,7 @@ final class ReplayListing
             }
             $query->delete();
             self::record($track->sha256, $gameId, 'track', 'refused', Values::now());
-            MirrorFunctions::bump();
+            CatalogueChanges::bump();
 
             return true;
         });
@@ -128,7 +128,7 @@ final class ReplayListing
     public static function holdersChanged(string ...$sha256): void
     {
         if (DB::table('replay_removal')->whereIn('sha256', $sha256)->exists()) {
-            MirrorFunctions::bump();
+            CatalogueChanges::bump();
         }
     }
 
@@ -173,7 +173,7 @@ final class ReplayListing
             ->orderBy('removed_at')->orderBy('sha256')->get()
             ->map(fn ($r) => [
                 'sha256' => $r->sha256, 'filename' => ($r->kind === 'track' ? Tracks::filename($r->game_id) : $r->game_id.'.sdfz').'.removed',
-                'reason' => $r->reason, 'removed_at' => (int) floor((float) MirrorFunctions::epoch((string) $r->removed_at)),
+                'reason' => $r->reason, 'removed_at' => (int) floor((float) CatalogueChanges::epoch((string) $r->removed_at)),
             ])->all();
     }
 

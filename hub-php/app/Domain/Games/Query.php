@@ -2,7 +2,7 @@
 
 namespace App\Domain\Games;
 
-use App\Data\MirrorSources;
+use App\Domain\Mirrors\Sources;
 use App\Support\TextOrder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -142,7 +142,7 @@ final class Query
                 fn ($value) => $value !== null,
             );
         }
-        foreach (MirrorSources::games($ids) as $id => $copies) {
+        foreach (Sources::games($ids) as $id => $copies) {
             $out[$id] = [...$out[$id], ...(is_array($copies) ? $copies : [])];
         }
 

@@ -3,9 +3,10 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Auth\HubSession;
-use App\Data\DataException;
+use App\Domain\Mirrors\ArchivePages;
 use App\Domain\Mirrors\Removal;
 use App\Http\Controllers\Controller;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -24,9 +25,9 @@ class UploadsController extends Controller
         }
 
         try {
-            $archives = $client->rpc('my_archives');
-            $error = ! is_array($archives);
-        } catch (DataException) {
+            $archives = ArchivePages::mine($client);
+            $error = false;
+        } catch (QueryException) {
             $archives = null;
             $error = true;
         }

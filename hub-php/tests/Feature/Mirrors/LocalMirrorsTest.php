@@ -4,10 +4,12 @@ namespace Tests\Feature\Mirrors;
 
 use App\Data\Data;
 use App\Data\DataException;
-use App\Data\MapArchives;
 use App\Data\Values;
 use App\Domain\Games\Query;
+use App\Domain\Mirrors\ArchivePages;
 use App\Domain\Mirrors\Catalogue;
+use App\Domain\Mirrors\CatalogueStore;
+use App\Domain\Mirrors\Sources;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -148,7 +150,7 @@ class LocalMirrorsTest extends ModerationTestCase
             'internal_name' => 'Gone', 'state' => 'removed', 'removal_reason' => 'rights', 'removed_at' => '2026-11-18 11:00:00.900000',
         ]);
 
-        $source = Data::admin()->rpc('catalogue_source');
+        $source = CatalogueStore::source();
         $body = Catalogue::encode($source, 1794787200, null);
 
         $this->assertSame(
@@ -160,7 +162,7 @@ class LocalMirrorsTest extends ModerationTestCase
             $body,
         );
         $this->assertSame(2, (int) DB::table('catalogue_state')->value('next_seq'));
-        $this->assertSame(2, Data::admin()->rpc('catalogue_source')['seq']);
+        $this->assertSame(2, CatalogueStore::source()['seq']);
     }
 
     public function test_the_catalogue_endpoint_signs_once_and_rebuilds_after_a_change(): void
@@ -315,16 +317,16 @@ class LocalMirrorsTest extends ModerationTestCase
         $this->held('dddddddd-0000-4000-8000-000000000002');
         $copy = ['kind' => 'url', 'value' => 'https://mirror.test/maps/Comet%20Catcher%201.8.sd7', 'sha256' => self::HELD, 'filename' => 'Comet Catcher 1.8.sd7'];
 
-        $this->assertSame([$copy], Data::anon()->rpc('map_mirror_sources', ['p_map_name' => 'Comet Catcher 1.8']));
+        $this->assertSame([$copy], Sources::maps(['Comet Catcher 1.8'])['Comet Catcher 1.8']);
         $this->assertSame($copy, Data::admin()->rpc('map_facts', ['p_names' => ['Comet Catcher 1.8']])[0]['facts']['downloads'][0]);
-        $listed = MapArchives::listed(null);
+        $listed = Sources::listedMaps(null);
         $this->assertSame(['Comet Catcher 1.8'], array_keys($listed));
         $this->assertSame(['2026-11-18T10:00:00+00:00', [$copy['value']]], [Values::read('ts', $listed['Comet Catcher 1.8']['uploaded_at']), $listed['Comet Catcher 1.8']['urls']]);
         $game = Query::fetchGames()['games'];
         $this->assertSame('https://mirror.test/games/bar-1.sdz', $game[0]['downloads'][0]['value']);
 
         DB::table('mirror')->update(['healthy' => false]);
-        $this->assertSame([], Data::anon()->rpc('map_mirror_sources', ['p_map_name' => 'Comet Catcher 1.8']));
+        $this->assertSame([], Sources::maps(['Comet Catcher 1.8'])['Comet Catcher 1.8']);
     }
 
     public function test_a_game_page_offers_its_newest_upload_from_each_mirror_and_lists_older_ones(): void
@@ -367,29 +369,27 @@ class LocalMirrorsTest extends ModerationTestCase
         $this->held();
         $session = Data::forUser(self::USER, 'aal1');
 
-        $status = $session->rpc('map_mirror_status', ['p_map_id' => self::MAP]);
+        $status = ArchivePages::forMap($session, self::MAP);
         $this->assertSame([[
             'mine' => true, 'state' => 'listed',
             'mirrors' => [['name' => 'jj.darkstars.co.uk', 'linked' => true, 'last_seen_at' => '2026-11-18T10:00:00+00:00']],
             'filename' => 'Comet Catcher 1.8.sd7', 'listed_at' => '2026-11-18T10:00:00+00:00', 'created_at' => '2026-11-18T09:00:00+00:00',
             'removed_at' => null, 'removal_reason' => null,
         ]], $status);
-        $this->assertNull(Data::forUser(self::MODERATOR, 'aal1')->rpc('map_mirror_status', ['p_map_id' => self::MAP]));
+        $this->assertNull(ArchivePages::forMap(Data::forUser(self::MODERATOR, 'aal1'), self::MAP));
     }
 
-    public function test_the_mirror_tables_are_closed_to_browsers(): void
+    public function test_the_data_client_refuses_the_mirror_tables(): void
     {
-
-        foreach (['mirror', 'archive', 'catalogue_state'] as $table) {
-            try {
-                Data::anon()->from($table)->select('*')->get();
-                $this->fail('anon read '.$table);
-            } catch (DataException $e) {
-                $this->assertSame('42501', $e->errorCode);
+        foreach (['mirror', 'archive', 'archive_mirror', 'archive_mismatch', 'catalogue_state'] as $table) {
+            foreach ([Data::anon(), Data::forUser(self::USER, 'aal1'), Data::admin()] as $client) {
+                try {
+                    $client->from($table)->select('*')->get();
+                    $this->fail($client->role().' read '.$table);
+                } catch (DataException $e) {
+                    $this->assertSame('PGRST205', $e->errorCode);
+                }
             }
         }
-        $this->assertCount(1, Data::admin()->from('mirror')->select('id')->get());
-        $this->expectException(DataException::class);
-        Data::admin()->from('archive')->select('id')->get();
     }
 }
