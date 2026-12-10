@@ -2,7 +2,6 @@
 
 namespace App\Domain\Moderation;
 
-use App\Data\DataException;
 use App\Domain\Account\Caller;
 use App\Domain\Mirrors\MirrorRequests;
 use App\Domain\Replays\LobbyServerOwnership;
@@ -86,7 +85,7 @@ final class Waiting
         foreach ($reads as $section => $read) {
             try {
                 $count = $read();
-            } catch (DataException|QueryException) {
+            } catch (QueryException) {
                 $count = null;
             }
             // Left out when unknown, so the bar shows no number rather than a wrong one.

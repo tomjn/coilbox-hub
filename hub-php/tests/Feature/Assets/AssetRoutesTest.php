@@ -2,8 +2,8 @@
 
 namespace Tests\Feature\Assets;
 
-use App\Data\StagedObjects;
 use App\Data\Values;
+use App\Domain\Assets\StagedObjects;
 use App\Domain\Assets\Upload;
 use App\Support\HubCache;
 use Illuminate\Database\QueryException;

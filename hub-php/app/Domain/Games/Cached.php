@@ -2,7 +2,6 @@
 
 namespace App\Domain\Games;
 
-use App\Data\DataException;
 use App\Domain\Assets\Asset;
 use App\Domain\Assets\AssetResolver;
 use App\Domain\Assets\UnitArt;
@@ -316,8 +315,8 @@ final class Cached
     private static function rememberRead(string $key, array $tags, \Closure $load): ?array
     {
         try {
-            return self::remember($key, $tags, fn () => $load() ?? throw new DataException('Not kept: the read failed.'));
-        } catch (DataException) {
+            return self::remember($key, $tags, fn () => $load() ?? throw new NotKept);
+        } catch (NotKept) {
             return null;
         }
     }

@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Replays;
 
-use App\Data\StagedObjects;
+use App\Domain\Assets\StagedObjects;
 use App\Domain\Assets\StagedStorage;
 use App\Domain\Replays\LobbyServers;
 use Illuminate\Database\Connection;

@@ -2,9 +2,6 @@
 
 namespace Tests\Feature\Assets;
 
-use App\Data\Data;
-use App\Data\DataException;
-use App\Data\StagedObjects;
 use App\Data\Values;
 use App\Domain\Account\Caller;
 use App\Domain\Assets\AssetWrites;
@@ -12,6 +9,9 @@ use App\Domain\Assets\ModeratorRequired;
 use App\Domain\Assets\PictureModeration;
 use App\Domain\Assets\SafetyRejectionIsFinal;
 use App\Domain\Assets\SourceConflict;
+use App\Domain\Assets\StagedAssetExistsException;
+use App\Domain\Assets\StagedObjectException;
+use App\Domain\Assets\StagedObjects;
 use App\Domain\Assets\StagedStorage;
 use App\Domain\Moderation\Trail;
 use Illuminate\Database\Query\Builder;
@@ -171,18 +171,6 @@ class LocalPicturesTest extends ModerationTestCase
         $this->assertNull(DB::table('game_faction')->value('logo_path'));
     }
 
-    public function test_the_data_client_refuses_the_picture_tables(): void
-    {
-        foreach (['asset', 'asset_event', 'asset_licence', 'asset_source_conflict', 'asset_upload_ip', 'asset_withdrawal', 'staged_object_deletion'] as $table) {
-            try {
-                Data::admin()->from($table)->select('*')->get();
-                $this->fail('Expected '.$table.' to be refused');
-            } catch (DataException $e) {
-                $this->assertSame('PGRST205', $e->errorCode, $table);
-            }
-        }
-    }
-
     public function test_the_trail_reads_events_with_their_picture(): void
     {
         $this->asset();
@@ -253,14 +241,14 @@ class LocalPicturesTest extends ModerationTestCase
         $this->stage('units/a.webp', 'one');
         try {
             $this->stage('units/a.webp', 'two');
-            $this->fail('Expected a 409');
-        } catch (DataException $e) {
-            $this->assertSame(409, $e->status);
+            $this->fail('Expected the path to be taken');
+        } catch (StagedAssetExistsException $e) {
+            $this->assertSame('units/a.webp', $e->path);
         }
         StagedObjects::upload('units/a.webp', 'three', 'image/webp', true);
         $this->assertSame('three', StagedObjects::download('units/a.webp'));
         $this->assertNull(StagedObjects::download('../secret'));
-        $this->expectException(DataException::class);
+        $this->expectException(StagedObjectException::class);
         StagedObjects::upload('units/../../escape', 'x', 'image/webp', true);
     }
 

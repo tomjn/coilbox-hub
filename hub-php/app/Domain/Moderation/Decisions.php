@@ -2,7 +2,6 @@
 
 namespace App\Domain\Moderation;
 
-use App\Data\DataException;
 use App\Domain\Account\Caller;
 use App\Domain\Maps\Labels;
 use App\Domain\Profile\Profiles;
@@ -32,7 +31,7 @@ final class Decisions
         $failed = [];
         try {
             $reports = self::reports($limit);
-        } catch (DataException|QueryException) {
+        } catch (QueryException) {
             $reports = [];
             $failed[] = 'Reports';
         }

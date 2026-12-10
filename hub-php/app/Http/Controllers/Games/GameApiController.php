@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers\Games;
 
-use App\Data\DataException;
 use App\Domain\Account\Caller;
 use App\Domain\Assets\ImageHeader;
+use App\Domain\Assets\StagedObjectException;
 use App\Domain\Assets\Staging;
 use App\Domain\Downloads\Downloads;
 use App\Domain\Games\Cached;
@@ -97,7 +97,7 @@ class GameApiController extends Controller
     {
         try {
             $body = IconTypes::load($shortname);
-        } catch (DataException $e) {
+        } catch (QueryException $e) {
             Log::error("GET /api/v1/games/{$shortname}/icons: the icons could not be read", ['error' => $e->getMessage()]);
 
             return Api::error('The icons could not be read just now.', 503);
@@ -260,7 +260,7 @@ class GameApiController extends Controller
 
         try {
             Staging::putGameImage($admin, $path, $bytes, $image['mime']);
-        } catch (DataException) {
+        } catch (StagedObjectException) {
             return Api::error('The asset store would not accept that upload just now.', 502);
         }
 

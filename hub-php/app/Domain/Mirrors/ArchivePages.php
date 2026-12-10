@@ -2,7 +2,6 @@
 
 namespace App\Domain\Mirrors;
 
-use App\Data\Tables;
 use App\Data\Values;
 use App\Domain\Account\Caller;
 use App\Domain\Engines\Engines;
@@ -66,7 +65,7 @@ final class ArchivePages
         if ($client?->userId() === null || ! Access::isModerator($client)) {
             return null;
         }
-        $query = mb_strtolower(Tables::btrim($query ?? ''));
+        $query = mb_strtolower(trim($query ?? '', ' '));
 
         $reports = [];
         $first = [];

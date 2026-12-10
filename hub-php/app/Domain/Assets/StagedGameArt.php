@@ -2,7 +2,6 @@
 
 namespace App\Domain\Assets;
 
-use App\Data\DataException;
 use App\Domain\Account\Caller;
 use App\Domain\Games\GameArt;
 use App\Domain\Games\Viewer;
@@ -25,20 +24,16 @@ final class StagedGameArt
      * `['bytes' => string, 'mime' => string]`, `['promoted' => url]` when the
      * row names this hash and has no staged copy, or null.
      *
-     * Throws {@see DataException} on any other failure.
+     * Throws {@see QueryException} when the read fails.
      *
      * @return array{bytes: string, mime: string}|array{promoted: string}|null
      */
     public static function fetch(Caller $admin, string $shortname, string $kind, string $hash): ?array
     {
-        try {
-            $row = Viewer::anyone()->games(DB::table('game as g'))
-                ->where('g.shortname', $shortname)
-                ->where('g.'.$kind.'_hash', $hash)
-                ->first(['g.'.$kind.'_path', 'g.'.$kind.'_staged_tier']);
-        } catch (QueryException $e) {
-            throw new DataException($e->getMessage());
-        }
+        $row = Viewer::anyone()->games(DB::table('game as g'))
+            ->where('g.shortname', $shortname)
+            ->where('g.'.$kind.'_hash', $hash)
+            ->first(['g.'.$kind.'_path', 'g.'.$kind.'_staged_tier']);
         $row = $row === null ? null : (array) $row;
 
         $path = $row[$kind.'_path'] ?? null;

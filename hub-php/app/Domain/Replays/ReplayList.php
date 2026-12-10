@@ -2,7 +2,6 @@
 
 namespace App\Domain\Replays;
 
-use App\Data\DataException;
 use App\Domain\Assets\AssetResolver;
 use App\Domain\Gallery\GalleryQuery;
 use App\Domain\Games\Factions;
@@ -413,7 +412,7 @@ final class ReplayList
 
                 return $maps;
             });
-        } catch (DataException|QueryException) {
+        } catch (QueryException) {
             return [];
         }
     }

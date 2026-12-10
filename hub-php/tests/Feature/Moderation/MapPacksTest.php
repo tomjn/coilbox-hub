@@ -2,8 +2,6 @@
 
 namespace Tests\Feature\Moderation;
 
-use App\Data\Data;
-use App\Data\DataException;
 use App\Domain\Account\Caller;
 use App\Domain\Moderation\MapPacks;
 use Illuminate\Support\Facades\DB;
@@ -102,20 +100,6 @@ class MapPacksTest extends ModerationTestCase
         $this->assertTrue(MapPacks::delete($moderator, self::PACK_ID));
         $this->assertSame(['New'], DB::table('map_pack')->pluck('title')->all());
         $this->assertSame(0, DB::table('map_pack_map')->count());
-    }
-
-    public function test_the_data_client_refuses_the_map_pack_tables(): void
-    {
-        foreach (['map_pack', 'map_pack_map'] as $table) {
-            foreach ([Data::anon(), Data::forUser(self::MODERATOR, 'aal1'), Data::admin()] as $client) {
-                try {
-                    $client->from($table)->select('*')->get();
-                    $this->fail($client->role().' read '.$table);
-                } catch (DataException $e) {
-                    $this->assertSame('PGRST205', $e->errorCode);
-                }
-            }
-        }
     }
 
     public function test_a_signed_out_visitor_is_asked_to_sign_in(): void

@@ -2,7 +2,6 @@
 
 namespace App\Domain\Maps;
 
-use App\Data\DataException;
 use App\Domain\Assets\AssetResolver;
 use App\Domain\Gallery\GalleryQuery;
 use App\Domain\Replays\MapTotals;
@@ -260,7 +259,7 @@ final class Listing
             $key = self::cacheKey('page:'.json_encode($filters));
             $tags = [HubCache::MAPS, HubCache::ASSETS];
             $load = function () use ($filters, $windows) {
-                $page = self::queried(fn () => Browse::page($filters, self::resolveAuthorKey($filters['author']), $windows, self::PAGE_SIZE));
+                $page = Browse::page($filters, self::resolveAuthorKey($filters['author']), $windows, self::PAGE_SIZE);
 
                 return ['maps' => $page['maps'], 'count' => $page['count'], 'error' => null, 'pictures' => self::pictures($page['maps'])];
             };
@@ -269,29 +268,10 @@ final class Listing
             return $windows !== [] || $filters['played'] !== null
                 ? HubCache::flexible($key, $tags, HubCache::DOWNLOAD_COUNTS_FRESH, HubCache::DOWNLOAD_COUNTS_STALE, $load)
                 : HubCache::remember($key, $tags, HubCache::WEEKS, $load);
-        } catch (DataException $e) {
-            return ['maps' => [], 'count' => 0, 'error' => $e->getMessage(), 'pictures' => []];
-        }
-    }
-
-    /**
-     * A read from MariaDB, failing the way a catalog read does.
-     *
-     * @template T
-     *
-     * @param  callable(): T  $read
-     * @return T
-     *
-     * @throws DataException
-     */
-    private static function queried(callable $read): mixed
-    {
-        try {
-            return $read();
         } catch (QueryException $e) {
             report($e);
 
-            throw new DataException('The map catalog could not be read.');
+            return ['maps' => [], 'count' => 0, 'error' => 'The map catalog could not be read.', 'pictures' => []];
         }
     }
 
@@ -309,11 +289,13 @@ final class Listing
         try {
             // A failed read throws out of the loader, so the empty answer below is never cached.
             return HubCache::remember(self::cacheKey('section:'.$which), [HubCache::MAPS, HubCache::ASSETS], HubCache::WEEKS, function () use ($which) {
-                $maps = self::queried(fn () => Browse::newest($which, self::SECTION_SIZE));
+                $maps = Browse::newest($which, self::SECTION_SIZE);
 
                 return ['maps' => $maps, 'pictures' => self::pictures($maps)];
             });
-        } catch (DataException) {
+        } catch (QueryException $e) {
+            report($e);
+
             return ['maps' => [], 'pictures' => []];
         }
     }

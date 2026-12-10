@@ -2,7 +2,6 @@
 
 namespace App\Domain\Moderation;
 
-use App\Data\DataException;
 use App\Domain\Account\Caller;
 use App\Domain\Games\Stored;
 use App\Domain\Profile\Profiles;
@@ -112,7 +111,7 @@ final class OwnershipRequests
                     'server' => self::servers($state, $latest),
                     'player' => self::players($state, $latest),
                 });
-            } catch (DataException|QueryException) {
+            } catch (QueryException) {
                 $failed[] = $each;
             }
         }
@@ -181,7 +180,7 @@ final class OwnershipRequests
                 'player' => DB::table('player_claim')->where('id', (int) $id)->value('state'),
                 default => 'missing',
             };
-        } catch (DataException|QueryException) {
+        } catch (QueryException) {
             return null;
         }
 

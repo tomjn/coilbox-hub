@@ -2,9 +2,9 @@
 
 namespace App\Domain\Widgets;
 
-use App\Data\LocalException;
-use App\Data\StagedObjects;
 use App\Domain\Assets\ImageHeader;
+use App\Domain\Assets\StagedObjectException;
+use App\Domain\Assets\StagedObjects;
 use App\Domain\Games\ImageUpload;
 use App\Support\HubCache;
 use Carbon\CarbonImmutable;
@@ -98,7 +98,7 @@ final class WidgetEdit
         $before = DB::table('widget')->where('id', $id)->value('image_path');
         try {
             StagedObjects::upload($path, $bytes, $header['mime'], true);
-        } catch (LocalException $e) {
+        } catch (StagedObjectException $e) {
             Log::error("widgetImage: {$path} was not stored", ['error' => $e->getMessage()]);
 
             return ['ok' => false, 'message' => self::MESSAGES['imageNotSaved']];

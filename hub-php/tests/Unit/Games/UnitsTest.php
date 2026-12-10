@@ -2,7 +2,6 @@
 
 namespace Tests\Unit\Games;
 
-use App\Data\Rest;
 use App\Domain\Assets\Asset;
 use App\Domain\Games\Changes;
 use App\Domain\Games\Units;
@@ -306,20 +305,6 @@ class UnitsTest extends TestCase
         ]);
 
         $this->assertSame(['armcom3'], Units::morphedAwayUnits('BA'));
-    }
-
-    public function test_a_chain_split_across_the_row_cap_is_still_one_chain(): void
-    {
-        // Fillers sort before the chain, so its base is the last row of the first
-        // response and its next level is the first row of the second.
-        $filler = array_map(fn ($i) => ['unit_name' => sprintf('aaa%04d', $i), 'morph_targets' => [], 'removed_at' => null], range(1, Rest::MAX_ROWS - 1));
-        $this->hold([
-            ['unit_name' => 'armcom1', 'morph_targets' => [['into' => 'armcom2']], 'removed_at' => null],
-            ['unit_name' => 'armcom2', 'morph_targets' => [], 'removed_at' => null],
-            ...$filler,
-        ]);
-
-        $this->assertSame(['armcom2'], Units::morphedAwayUnits('BA'));
     }
 
     public function test_a_failed_morph_read_hides_nothing(): void

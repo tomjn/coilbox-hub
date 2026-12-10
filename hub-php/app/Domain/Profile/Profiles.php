@@ -2,7 +2,6 @@
 
 namespace App\Domain\Profile;
 
-use App\Data\Tables;
 use App\Data\Values;
 use App\Domain\Account\Caller;
 use App\Domain\Account\NotAllowed;
@@ -87,7 +86,7 @@ final class Profiles
         if ($session?->userId() !== $userId) {
             throw new NotAllowed('Only the account itself may change its display name.');
         }
-        if (! self::fits(Tables::btrim($name))) {
+        if (! self::fits(trim($name, ' '))) {
             return self::OUT_OF_RANGE;
         }
         // An update that changes nothing counts no rows in MariaDB, so the
@@ -160,11 +159,11 @@ final class Profiles
     {
         foreach (self::NAME_FIELDS as $field) {
             $value = $metadata[$field] ?? null;
-            if (is_string($value) && self::fits($name = Tables::btrim($value))) {
+            if (is_string($value) && self::fits($name = trim($value, ' '))) {
                 return $name;
             }
         }
-        if ($email !== null && self::fits($local = Tables::btrim(explode('@', $email)[0]))) {
+        if ($email !== null && self::fits($local = trim(explode('@', $email)[0], ' '))) {
             return $local;
         }
 

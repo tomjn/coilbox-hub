@@ -2,7 +2,6 @@
 
 namespace App\Domain\Moderation;
 
-use App\Data\Tables;
 use App\Data\Values;
 use App\Domain\Account\Caller;
 use App\Domain\Account\Capabilities;
@@ -188,10 +187,10 @@ final class AuthorMerge
         if (! Capabilities::isModerator($session)) {
             return 'refused';
         }
-        $into = Tables::btrim($into);
-        $name = Tables::btrim(trim($name));
+        $into = trim($into, ' ');
+        $name = trim($name);
         $name = $name === '' ? null : $name;
-        $note = Tables::btrim(trim($note));
+        $note = trim($note);
         $note = $note === '' ? null : $note;
         if ($into === '') {
             return 'refused';
@@ -204,7 +203,7 @@ final class AuthorMerge
                     return 'chained';
                 }
                 $from = array_values(array_unique(array_filter(
-                    array_map(Tables::btrim(...), $keys),
+                    array_map(fn (string $key) => trim($key, ' '), $keys),
                     fn (string $key) => $key !== '' && $key !== $into,
                 )));
                 if ($from === [] && $name === null) {

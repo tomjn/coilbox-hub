@@ -2,11 +2,11 @@
 
 namespace Tests\Unit\Assets;
 
-use App\Data\DataException;
-use App\Data\StagedObjects;
 use App\Domain\Account\Caller;
 use App\Domain\Assets\Bucket;
 use App\Domain\Assets\Cdn;
+use App\Domain\Assets\StagedObjects;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -97,7 +97,7 @@ class BucketTest extends TestCase
 
     public function test_a_failed_row_read_throws(): void
     {
-        $this->expectException(DataException::class);
+        $this->expectException(QueryException::class);
         $this->withBrokenDatabase(fn () => $this->fetch());
     }
 }

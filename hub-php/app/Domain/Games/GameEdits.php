@@ -2,10 +2,10 @@
 
 namespace App\Domain\Games;
 
-use App\Data\DataException;
 use App\Data\Values;
 use App\Domain\Account\Caller;
 use App\Domain\Assets\ImageHeader;
+use App\Domain\Assets\StagedObjectException;
 use App\Domain\Assets\Staging;
 use App\Domain\Moderation\Access;
 use App\Domain\Moderation\GameDecisions;
@@ -375,7 +375,7 @@ final class GameEdits
         $admin = Caller::server();
         try {
             Staging::putGameImage($admin, $path, $bytes, $header['mime']);
-        } catch (DataException|ConnectionException $e) {
+        } catch (StagedObjectException|ConnectionException $e) {
             Log::error("uploadGameImage: the bucket refused {$path}", ['error' => $e->getMessage()]);
 
             return self::no($messages['notSaved']);

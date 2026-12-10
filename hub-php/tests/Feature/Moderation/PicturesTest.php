@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Moderation;
 
-use App\Data\StagedObjects;
+use App\Domain\Assets\StagedObjects;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;

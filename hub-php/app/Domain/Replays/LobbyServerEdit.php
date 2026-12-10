@@ -2,9 +2,9 @@
 
 namespace App\Domain\Replays;
 
-use App\Data\LocalException;
-use App\Data\StagedObjects;
 use App\Domain\Assets\ImageHeader;
+use App\Domain\Assets\StagedObjectException;
+use App\Domain\Assets\StagedObjects;
 use App\Domain\Games\ImageUpload;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -117,7 +117,7 @@ final class LobbyServerEdit
         $path = 'lobby-servers/'.$id.'/'.$column.'.'.($header['mime'] === 'image/png' ? 'png' : 'webp');
         try {
             StagedObjects::upload($path, $bytes, $header['mime'], true);
-        } catch (LocalException $e) {
+        } catch (StagedObjectException $e) {
             Log::error("lobbyServerPicture: {$path} was not stored", ['error' => $e->getMessage()]);
 
             return self::no(ImageUpload::UPLOAD_MESSAGES['notSaved']);

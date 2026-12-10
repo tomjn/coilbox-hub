@@ -2,7 +2,6 @@
 
 namespace App\Domain\Games;
 
-use App\Data\DataException;
 use App\Domain\Mirrors\Sources;
 use App\Support\TextOrder;
 use Illuminate\Database\QueryException;
@@ -149,7 +148,7 @@ final class Page
         }
         try {
             $copies = Sources::gameUploads($gameId);
-        } catch (DataException|QueryException) {
+        } catch (QueryException) {
             return [];
         }
 

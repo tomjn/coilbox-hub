@@ -2,8 +2,6 @@
 
 namespace App\Domain\Assets;
 
-use App\Data\DataException;
-use App\Data\StagedObjects;
 use App\Domain\Account\Caller;
 use App\Domain\Account\NotAllowed;
 
@@ -25,15 +23,7 @@ final class Staging
     public static function put(Caller $server, string $path, string $bytes, string $contentType): void
     {
         self::mustBeServer($server);
-        $key = ltrim($path, '/');
-        try {
-            StagedObjects::upload($key, $bytes, $contentType, false);
-        } catch (DataException $e) {
-            if ($e->status === 409) {
-                throw new StagedAssetExistsException($key);
-            }
-            throw $e;
-        }
+        StagedObjects::upload(ltrim($path, '/'), $bytes, $contentType, false);
     }
 
     /** Write a game's logo or banner, replacing what was at that fixed path. */

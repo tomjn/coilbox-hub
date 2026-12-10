@@ -2,7 +2,6 @@
 
 namespace App\Domain\Maps;
 
-use App\Data\DataException;
 use App\Data\Values;
 use App\Domain\Assets\AssetPicturesApi;
 use App\Domain\Assets\AssetResolver;
@@ -103,7 +102,7 @@ final class MapIndex
                 'total' => $total,
                 'maps' => self::rows($rows),
             ];
-        } catch (QueryException|DataException) {
+        } catch (QueryException) {
             return null;
         }
     }

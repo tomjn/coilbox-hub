@@ -2,10 +2,10 @@
 
 namespace Tests\Feature\Promotion;
 
-use App\Data\StagedObjects;
 use App\Data\Values;
 use App\Domain\Assets\AssetWrites;
 use App\Domain\Assets\PicturePathReserved;
+use App\Domain\Assets\StagedObjects;
 use App\Domain\Assets\StagedStorage;
 use App\Domain\Games\ArtPathReserved;
 use App\Domain\Games\GameWrites;

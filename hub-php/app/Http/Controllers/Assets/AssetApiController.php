@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Assets;
 
-use App\Data\DataException;
 use App\Domain\Account\Caller;
 use App\Domain\Assets\AssetHaveApi;
 use App\Domain\Assets\AssetPicturesApi;
@@ -14,6 +13,7 @@ use App\Domain\Assets\ImageHeader;
 use App\Domain\Assets\Js;
 use App\Domain\Assets\SourceConflict;
 use App\Domain\Assets\StagedAssetExistsException;
+use App\Domain\Assets\StagedObjectException;
 use App\Domain\Assets\Staging;
 use App\Domain\Assets\Upload;
 use App\Domain\Assets\UploadIp;
@@ -163,7 +163,7 @@ class AssetApiController extends Controller
             Staging::put(Caller::server(), $check['path'], $bytes, $declaration['mime']);
         } catch (StagedAssetExistsException) {
             // Kept as it is.
-        } catch (DataException) {
+        } catch (StagedObjectException) {
             return Api::error('The asset store would not accept that upload just now.', 502);
         }
 

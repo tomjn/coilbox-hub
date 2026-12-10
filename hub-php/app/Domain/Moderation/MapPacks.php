@@ -2,7 +2,6 @@
 
 namespace App\Domain\Moderation;
 
-use App\Data\Tables;
 use App\Data\Values;
 use App\Domain\Account\Caller;
 use App\Domain\Account\Capabilities;
@@ -207,7 +206,7 @@ final class MapPacks
         return DB::transaction(function () use ($packId, $names) {
             $wanted = [];
             foreach ($names as $line) {
-                $trimmed = Tables::btrim($line);
+                $trimmed = trim($line, ' ');
                 if ($trimmed !== '' && ! in_array($trimmed, $wanted, true)) {
                     $wanted[] = $trimmed;
                 }

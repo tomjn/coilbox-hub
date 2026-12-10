@@ -2,10 +2,8 @@
 
 namespace App\Domain\Assets;
 
-use RuntimeException;
-
-/** {@see Staging::put()} refused because an object already sits at that path. */
-class StagedAssetExistsException extends RuntimeException
+/** {@see StagedObjects::upload()} refused because an object already sits at that path. */
+class StagedAssetExistsException extends StagedObjectException
 {
     public function __construct(public readonly string $path)
     {

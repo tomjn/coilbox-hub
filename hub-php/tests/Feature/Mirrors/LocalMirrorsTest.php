@@ -2,8 +2,6 @@
 
 namespace Tests\Feature\Mirrors;
 
-use App\Data\Data;
-use App\Data\DataException;
 use App\Data\Values;
 use App\Domain\Account\Caller;
 use App\Domain\Games\Query;
@@ -379,19 +377,5 @@ class LocalMirrorsTest extends ModerationTestCase
             'removed_at' => null, 'removal_reason' => null,
         ]], $status);
         $this->assertNull(ArchivePages::forMap(Caller::account(self::MODERATOR, 'aal1'), self::MAP));
-    }
-
-    public function test_the_data_client_refuses_the_mirror_tables(): void
-    {
-        foreach (['mirror', 'archive', 'archive_mirror', 'archive_mismatch', 'catalogue_state'] as $table) {
-            foreach ([Data::anon(), Data::forUser(self::USER, 'aal1'), Data::admin()] as $client) {
-                try {
-                    $client->from($table)->select('*')->get();
-                    $this->fail($client->role().' read '.$table);
-                } catch (DataException $e) {
-                    $this->assertSame('PGRST205', $e->errorCode);
-                }
-            }
-        }
     }
 }

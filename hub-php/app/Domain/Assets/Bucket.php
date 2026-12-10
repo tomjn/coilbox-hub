@@ -2,7 +2,6 @@
 
 namespace App\Domain\Assets;
 
-use App\Data\DataException;
 use App\Domain\Account\Caller;
 use App\Support\Site;
 use Illuminate\Database\QueryException;
@@ -37,23 +36,19 @@ final class Bucket
      * approved row there has moved to the durable tier. Null otherwise, and null
      * too when the row exists but the object does not.
      *
-     * Throws {@see DataException} on any other failure.
+     * Throws {@see QueryException} when the read fails.
      *
      * @return array{bytes: string, mime: string}|array{promoted: string}|null
      */
     public static function fetchApprovedStagedPicture(Caller $admin, string $path): ?array
     {
         // `static` sorts after `bucket`, so descending puts a promoted row first.
-        try {
-            $row = DB::table('asset')
-                ->where('path', $path)
-                ->whereIn('tier', ['bucket', 'static'])
-                ->where('moderation', 'approved')
-                ->orderByDesc('tier')
-                ->first(['mime', 'tier']);
-        } catch (QueryException $e) {
-            throw new DataException($e->getMessage());
-        }
+        $row = DB::table('asset')
+            ->where('path', $path)
+            ->whereIn('tier', ['bucket', 'static'])
+            ->where('moderation', 'approved')
+            ->orderByDesc('tier')
+            ->first(['mime', 'tier']);
         $row = $row === null ? null : (array) $row;
         if ($row === null) {
             return null;

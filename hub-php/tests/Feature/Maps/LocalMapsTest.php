@@ -2,8 +2,6 @@
 
 namespace Tests\Feature\Maps;
 
-use App\Data\Data;
-use App\Data\DataException;
 use App\Domain\Account\Caller;
 use App\Domain\Maps\AuthorNames;
 use App\Domain\Maps\Authors;
@@ -290,21 +288,6 @@ class LocalMapsTest extends ModerationTestCase
         $this->assertSame('new row for relation "map" violates check constraint "map_wind_range_check"',
             MapTables::violation('map', ['min_wind' => 10, 'max_wind' => 5]));
         $this->assertNull(MapTables::violation('map_download_source', ['map_id' => self::COMET, 'kind' => 'url', 'value' => 'https://x.test/c.sd7', 'filename' => 'c.sd7']));
-    }
-
-    public function test_the_data_client_refuses_the_map_tables(): void
-    {
-        $this->grantCapability('can_moderate', self::MODERATOR);
-        foreach (['map', 'map_point', 'map_author', 'author_name', 'map_download_source', 'map_mirror_host', 'map_source_conflict'] as $table) {
-            foreach ([Data::anon(), Data::forUser(self::MODERATOR, 'aal1'), Data::admin()] as $client) {
-                try {
-                    $client->from($table)->select('*')->get();
-                    $this->fail($client->role().' read '.$table);
-                } catch (DataException $e) {
-                    $this->assertSame('PGRST205', $e->errorCode);
-                }
-            }
-        }
     }
 
     public function test_the_map_moderation_writes_refuse_a_session_that_may_not_moderate_and_take_a_moderators(): void

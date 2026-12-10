@@ -2,13 +2,13 @@
 
 namespace App\Domain\Replays;
 
-use App\Data\DataException;
 use App\Domain\Games\Cached;
 use App\Domain\Games\IconTypes;
 use App\Domain\Replays\Stream\ChatMessage;
 use App\Domain\Replays\Stream\Event;
 use App\Domain\Replays\Stream\Stream;
 use App\Support\HubCache;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -207,7 +207,7 @@ final class ReplayPage
     {
         try {
             $icons = IconTypes::load($shortname);
-        } catch (DataException) {
+        } catch (QueryException) {
             return null;
         }
         $types = [];

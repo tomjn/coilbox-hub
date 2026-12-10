@@ -2,7 +2,6 @@
 
 namespace App\Domain\Maps;
 
-use App\Data\Tables;
 use App\Data\Values;
 use App\Domain\Account\Caller;
 use App\Domain\Firehose\Firehose;
@@ -263,7 +262,7 @@ final class Submit
         $authors = [];
         foreach ($credits as $raw) {
             $key = Authors::resolve(Authors::key($raw), $aliases);
-            if (Tables::btrim($key) === '') {
+            if (trim($key, ' ') === '') {
                 // A clan tag with no name behind it.
                 continue;
             }

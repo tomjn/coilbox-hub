@@ -2,7 +2,6 @@
 
 namespace App\Domain\Maps;
 
-use App\Data\Tables;
 use App\Data\Values;
 
 /**
@@ -131,7 +130,7 @@ final class MapTables
         foreach (self::TRIMMED_LENGTH[$table] ?? [] as $column => [$min, $max]) {
             $value = $row[$column] ?? null;
             if (is_string($value)) {
-                $length = mb_strlen(Tables::btrim($value));
+                $length = mb_strlen(trim($value, ' '));
                 if ($length < $min || $length > $max) {
                     return $table.'_'.$column.'_check';
                 }
