@@ -264,7 +264,7 @@ final class Listing
                 $client = Data::anon();
                 $page = self::queried(fn () => Browse::page($filters, self::resolveAuthorKey($client, $filters['author']), $windows, self::PAGE_SIZE));
 
-                return ['maps' => $page['maps'], 'count' => $page['count'], 'error' => null, 'pictures' => self::pictures($client, $page['maps'])];
+                return ['maps' => $page['maps'], 'count' => $page['count'], 'error' => null, 'pictures' => self::pictures($page['maps'])];
             };
 
             // Downloads and replays never clear the MAPS tag, so a listing that counts them expires on the count timer.
@@ -313,7 +313,7 @@ final class Listing
             return HubCache::remember(self::cacheKey('section:'.$which), [HubCache::MAPS, HubCache::ASSETS], HubCache::WEEKS, function () use ($which) {
                 $maps = self::queried(fn () => Browse::newest($which, self::SECTION_SIZE));
 
-                return ['maps' => $maps, 'pictures' => self::pictures(Data::anon(), $maps)];
+                return ['maps' => $maps, 'pictures' => self::pictures($maps)];
             });
         } catch (DataException) {
             return ['maps' => [], 'pictures' => []];
@@ -327,10 +327,10 @@ final class Listing
      * @param  list<array<string, mixed>>  $maps
      * @return array<string, array<string, mixed>>
      */
-    public static function pictures(Client $client, array $maps): array
+    public static function pictures(array $maps): array
     {
         $identities = array_map(fn (array $map) => AssetResolver::map($map['map_name']), $maps);
-        $held = AssetResolver::fetchHeldAssets($client, $identities);
+        $held = AssetResolver::fetchHeldAssets($identities);
         $pictures = [];
         foreach ($maps as $index => $map) {
             $pictures[$map['map_name']] = AssetResolver::resolveAsset($identities[$index], $held, Labels::footprint($map['width_elmos'], $map['height_elmos']));

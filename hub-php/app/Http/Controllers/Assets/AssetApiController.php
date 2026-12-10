@@ -52,15 +52,15 @@ class AssetApiController extends Controller
             return Api::error($parsed['error'], $parsed['status']);
         }
 
-        $held = AssetResolver::fetchHeldAssets(Data::anon(), $parsed['keys']);
+        $held = AssetResolver::fetchHeldAssets($parsed['keys']);
 
         return Api::json(AssetPicturesApi::body($parsed['keys'], $held), 200, self::NO_STORE);
     }
 
     /**
      * The batch have check. Needs a token, because the useful answer covers
-     * pending and rejected rows the public cannot see, read with the secret
-     * key. The answer never says which state a row is in.
+     * pending and rejected rows the public cannot see. The answer never says
+     * which state a row is in.
      */
     public function have(Request $request): JsonResponse
     {
@@ -77,9 +77,7 @@ class AssetApiController extends Controller
             return Api::error($parsed['error'], $parsed['status']);
         }
 
-        $admin = Data::admin();
-
-        $hashes = Have::fetchSourceHashes($admin, array_map(fn (array $key) => $key['identity'], $parsed['keys']));
+        $hashes = Have::fetchSourceHashes(array_map(fn (array $key) => $key['identity'], $parsed['keys']));
         if ($hashes === null) {
             return Api::error('The asset index could not be read just now.', 503);
         }
@@ -150,13 +148,11 @@ class AssetApiController extends Controller
         // The hub's own hash of the bytes. A declared one would let an uploader pick which picture to overwrite.
         $hash = hash('sha256', $bytes);
 
-        $admin = Data::admin();
-
-        $check = Upload::check($admin, $auth->userId, $declaration, $hash, fn () => Upload::mayReplaceAnyAsset($auth->client));
+        $check = Upload::check($auth->userId, $declaration, $hash, fn () => Upload::mayReplaceAnyAsset($auth->client));
 
         // Before the answer either way: the 409 for another account's row is where this case lands.
         if (($check['conflict'] ?? null) !== null) {
-            SourceConflict::record($admin, $check['conflict']);
+            SourceConflict::record($check['conflict']);
         }
         if (! $check['ok']) {
             return Api::error($check['error'], $check['status']);
@@ -164,21 +160,16 @@ class AssetApiController extends Controller
 
         // An object already at a content addressed path holds these exact bytes, so a collision is a reuse.
         try {
-            Staging::put($admin, $check['path'], $bytes, $declaration['mime']);
+            Staging::put(Data::admin(), $check['path'], $bytes, $declaration['mime']);
         } catch (StagedAssetExistsException) {
             // Kept as it is.
-        } catch (DataException $e) {
-            if ($e->errorCode === 'HUB_FROZEN') {
-                // The pictures area is frozen. Coilbox tries again later.
-                return Api::error($e->getMessage(), 503);
-            }
-
+        } catch (DataException) {
             return Api::error('The asset store would not accept that upload just now.', 502);
         }
 
         $skipQueue = Upload::skipsQueue($auth->client) || Upload::ownsGame($auth->userId, $declaration['identity']);
 
-        $assetId = Upload::write($admin, $auth->userId, $declaration, $hash, $check['path'], $image, $check['replacing'], $skipQueue);
+        $assetId = Upload::write($auth->userId, $declaration, $hash, $check['path'], $image, $check['replacing'], $skipQueue);
         if ($assetId === null) {
             // The object stays. Another row may name it, and the sweep clears it if nothing ever does.
             return Api::error('The asset was uploaded but its record could not be written.', 503);
@@ -186,7 +177,7 @@ class AssetApiController extends Controller
 
         // Not on an upload that skipped the queue: the purge trigger only fires on the way into approved.
         if (! $skipQueue) {
-            UploadIp::record($admin, $assetId, UploadIp::clientIp($request));
+            UploadIp::record($assetId, UploadIp::clientIp($request));
         }
 
         // Every upload changes the cached pages that draw it: an approved one

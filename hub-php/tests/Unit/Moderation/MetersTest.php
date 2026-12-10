@@ -2,7 +2,6 @@
 
 namespace Tests\Unit\Moderation;
 
-use App\Data\Data;
 use App\Domain\Moderation\Meters;
 use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
@@ -39,7 +38,7 @@ class MetersTest extends ModerationTestCase
                 'created_at' => '2026-08-01 00:00:00.000000', 'updated_at' => '2026-08-01 00:00:00.000000']);
         }
 
-        return Meters::fetch(Data::admin(), new DateTimeImmutable('2026-08-14T12:00:00Z'));
+        return Meters::fetch(new DateTimeImmutable('2026-08-14T12:00:00Z'));
     }
 
     private static function meter(array $report, string $name): array

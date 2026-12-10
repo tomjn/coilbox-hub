@@ -65,7 +65,7 @@ final class Cards
     public static function forPage(Client $client, array $items): array
     {
         return [
-            'pictures' => self::mapPictures($client, $items),
+            'pictures' => self::mapPictures($items),
             'shapes' => self::shapes($client, $items),
             'counts' => self::counts($client, $items),
             'titles' => self::titles($items),
@@ -113,7 +113,7 @@ final class Cards
         if ($identities === []) {
             return [];
         }
-        $held = AssetResolver::fetchHeldAssets($client, $identities);
+        $held = AssetResolver::fetchHeldAssets($identities);
 
         $units = [];
         foreach ($wanted as $id => $own) {
@@ -166,14 +166,14 @@ final class Cards
      * @param  list<array<string, mixed>>  $items
      * @return array<string, array<string, mixed>>
      */
-    public static function mapPictures(Client $client, array $items): array
+    public static function mapPictures(array $items): array
     {
         $names = array_values(array_unique(array_map(fn ($item) => $item['map_name'], array_filter($items, self::namesItsMap(...)))));
         if ($names === []) {
             return [];
         }
         $identities = array_map(fn (string $name) => AssetResolver::map($name), $names);
-        $held = AssetResolver::fetchHeldAssets($client, $identities);
+        $held = AssetResolver::fetchHeldAssets($identities);
 
         $pictures = [];
         foreach ($identities as $i => $identity) {

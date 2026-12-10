@@ -8,8 +8,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * Inserts and updates on the local tables with what Postgres adds around
  * them: defaults, the `updated_at` triggers, check constraints, unique keys
- * (the two partial ones included), foreign keys, the `with check` policies,
- * the triggers on `asset` ({@see AssetTriggers}) and `item` ({@see ItemRules}).
+ * (the two partial ones included), foreign keys, the `with check` policies
+ * and the triggers on `item` ({@see ItemRules}).
  *
  * Callers run these inside a transaction.
  */
@@ -68,9 +68,6 @@ final class Writes
             }
         }
 
-        if ($table === 'asset') {
-            AssetTriggers::before(null, $stored, array_keys($stored));
-        }
         if ($table === Tables::GAME) {
             self::refuseReservedGameArt($stored, array_keys($stored));
         }
@@ -84,9 +81,6 @@ final class Writes
         } elseif (array_key_exists('id', $stored) && $stored['id'] !== null) {
             DB::table($table)->insert($stored);
             $id = $stored['id'];
-            if ($table === 'asset') {
-                AssetTriggers::after($caller, null, $stored);
-            }
         } else {
             unset($stored['id']);
             $id = DB::table($table)->insertGetId($stored);
@@ -168,20 +162,12 @@ final class Writes
             }
             self::refuse($table, $after, self::keyOf($table, $target));
             Policies::check($caller, $table, $after, 'update');
-            if ($table === 'asset') {
-                AssetTriggers::before($target, $after, array_keys($values));
-            }
             if ($table === Tables::GAME) {
                 self::refuseReservedGameArt($after, array_keys($values));
             }
         }
         $ids = array_map(fn (array $target) => self::keyOf($table, $target), $targets);
         self::whereKeys(DB::table($table), $table, $ids)->update($changes);
-        if ($table === 'asset') {
-            foreach ($targets as $target) {
-                AssetTriggers::after($caller, $target, array_merge($target, $changes));
-            }
-        }
 
         return $ids;
     }
@@ -264,7 +250,7 @@ final class Writes
     /**
      * `game_refuse_reserved_staged_path`: a game picture may not claim a bucket
      * path while the promotion job has it reserved for deletion. The lock on
-     * the reservation row is the one `reserve_staged_deletions` takes. Postgres
+     * the reservation row is the one `StagedStorage::reserveDeletions` takes. Postgres
      * checked the logo and banner only, so the card is added here.
      *
      * @param  array<string, mixed>  $row

@@ -2,8 +2,8 @@
 
 namespace App\Domain\Assets;
 
-use App\Data\Client;
-use App\Data\DataException;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Identity keys and the batch have check, `lib/assets/have.ts` in the Next app.
@@ -17,12 +17,11 @@ final class Have
      * Not `hash`, which is over the encoded bytes and differs between encoder
      * builds. `moderation` and `bytes_missing_at` decide whether a row counts.
      */
-    private const HAVE_COLUMNS = 'game, unit_name, map_name, faction_key, icon_type, variant, source_hash, moderation, bytes_missing_at';
+    private const HAVE_COLUMNS = ['game', 'unit_name', 'map_name', 'faction_key', 'icon_type', 'variant', 'source_hash', 'moderation', 'bytes_missing_at'];
 
     /**
-     * How many identities go into one PostgREST request. The filter travels in
-     * the query string, so the ceiling is URL length: 50 groups is near 5 kB,
-     * under the 8 kB request line most proxies allow.
+     * How many identities go into one query, which keeps each statement and
+     * its bound values small.
      */
     public const KEYS_PER_QUERY = 50;
 
@@ -51,33 +50,6 @@ final class Have
             'faction' => implode("\0", ['faction', $identity['game'], $identity['factionKey'], $identity['variant']]),
             'icon' => implode("\0", ['icon', $identity['game'], $identity['iconType'], $identity['variant']]),
             'map' => implode("\0", ['map', $identity['mapName'], $identity['variant']]),
-        };
-    }
-
-    /**
-     * A value as a PostgREST filter operand. Always quoted, with backslashes
-     * and quotes escaped, because a map name is free text and a bare comma or
-     * bracket would end the filter early.
-     */
-    public static function operand(string $value): string
-    {
-        return '"'.str_replace(['\\', '"'], ['\\\\', '\\"'], $value).'"';
-    }
-
-    /**
-     * The filter for one identity, as a PostgREST `and(...)` group. One group
-     * per key rather than three `in` lists, which would ask for the cross
-     * product of everything named.
-     *
-     * @param  array<string, string>  $identity
-     */
-    public static function identityFilter(array $identity): string
-    {
-        return match ($identity['keyedOn']) {
-            'unit' => 'and(game.eq.'.self::operand($identity['game']).',unit_name.eq.'.self::operand($identity['unitName']).',variant.eq.'.self::operand($identity['variant']).')',
-            'faction' => 'and(game.eq.'.self::operand($identity['game']).',faction_key.eq.'.self::operand($identity['factionKey']).',variant.eq.'.self::operand($identity['variant']).')',
-            'icon' => 'and(game.eq.'.self::operand($identity['game']).',icon_type.eq.'.self::operand($identity['iconType']).',variant.eq.'.self::operand($identity['variant']).')',
-            'map' => 'and(map_name.eq.'.self::operand($identity['mapName']).',variant.eq.'.self::operand($identity['variant']).')',
         };
     }
 
@@ -135,21 +107,18 @@ final class Have
      * The `source_hash` held for each identity, keyed by {@see identityKey()},
      * or null when a chunk failed. An identity with no row is absent.
      *
-     * Every moderation state counts, so this wants the admin client.
+     * Every moderation state counts.
      *
      * @param  list<array<string, string>>  $identities
      * @return array<string, string>|null
      */
-    public static function fetchSourceHashes(Client $client, array $identities): ?array
+    public static function fetchSourceHashes(array $identities): ?array
     {
         $hashes = [];
         foreach (self::queryChunks($identities) as $chunk) {
             try {
-                $rows = $client->from('asset')
-                    ->select(self::HAVE_COLUMNS)
-                    ->or(implode(',', array_map(self::identityFilter(...), $chunk)))
-                    ->get();
-            } catch (DataException) {
+                $rows = AssetRows::whereIdentities(DB::table('asset'), $chunk)->get(self::HAVE_COLUMNS)->map(fn (object $row) => (array) $row)->all();
+            } catch (QueryException) {
                 return null;
             }
             foreach ($rows as $row) {

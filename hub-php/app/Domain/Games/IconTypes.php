@@ -2,7 +2,6 @@
 
 namespace App\Domain\Games;
 
-use App\Data\Client;
 use App\Data\DataException;
 use App\Domain\Assets\Asset;
 use App\Domain\Assets\AssetResolver;
@@ -46,7 +45,7 @@ final class IconTypes
      *
      * @throws DataException when a read fails
      */
-    public static function load(Client $client, string $shortname): ?array
+    public static function load(string $shortname): ?array
     {
         try {
             $game = Viewer::anyone()->games(DB::table('game as g'))->where('g.shortname', $shortname)->first(['g.id', 'g.shortname']);
@@ -57,11 +56,10 @@ final class IconTypes
             $types = DB::table('game_icon_type')->where('game_id', $game['id'])->orderBy('name')->get(['name', 'size']);
             $units = DB::table('game_unit')->where('game_id', $game['id'])->whereNull('removed_at')->whereNotNull('icon_type')
                 ->orderBy('unit_name')->pluck('icon_type', 'unit_name')->all();
+            $pictures = self::pictures((string) $game['shortname']);
         } catch (QueryException $e) {
             throw new DataException($e->getMessage());
         }
-
-        $pictures = self::pictures($client, (string) $game['shortname']);
 
         return [
             'format' => self::FORMAT,
@@ -82,26 +80,23 @@ final class IconTypes
      * whose bytes the store lost is left out, as the resolver leaves it out.
      *
      * @return array<string, array{url: string, width: int, height: int}>
-     *
-     * @throws DataException when the read fails
      */
-    private static function pictures(Client $client, string $shortname): array
+    private static function pictures(string $shortname): array
     {
-        $rows = $client->from('asset')
-            ->select('icon_type,tier,path,width,height')
-            ->eq('game', $shortname)
-            ->not('icon_type', 'is', null)
-            ->eq('variant', Asset::ICON_VARIANT)
-            ->eq('moderation', 'approved')
-            ->is('bytes_missing_at', null)
-            ->get();
+        $rows = DB::table('asset')
+            ->where('game', $shortname)
+            ->whereNotNull('icon_type')
+            ->where('variant', Asset::ICON_VARIANT)
+            ->where('moderation', 'approved')
+            ->whereNull('bytes_missing_at')
+            ->get(['icon_type', 'tier', 'path', 'width', 'height']);
 
         $pictures = [];
         foreach ($rows as $row) {
-            $pictures[(string) $row['icon_type']] = [
-                'url' => AssetResolver::assetTierUrl((string) $row['tier'], (string) $row['path']),
-                'width' => (int) $row['width'],
-                'height' => (int) $row['height'],
+            $pictures[(string) $row->icon_type] = [
+                'url' => AssetResolver::assetTierUrl((string) $row->tier, (string) $row->path),
+                'width' => (int) $row->width,
+                'height' => (int) $row->height,
             ];
         }
 

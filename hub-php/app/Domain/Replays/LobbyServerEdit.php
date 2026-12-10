@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Log;
  * The icon and banner are kept as game art and widget images are: in the
  * staging store on the droplet's disk, at a fixed path each upload replaces,
  * with no moderation queue. A new picture column here must also be named in
- * `PictureFunctions::unclaimed`, or the daily sweep deletes its files.
+ * `StagedStorage::unclaimed`, or the daily sweep deletes its files.
  */
 final class LobbyServerEdit
 {

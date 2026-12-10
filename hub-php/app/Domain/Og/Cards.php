@@ -107,7 +107,7 @@ final class Cards
         try {
             $staged = Bucket::tierUrl('');
             if ($picture['from'] === 'bucket' && str_starts_with($url, $staged)) {
-                $art = Bucket::fetchApprovedStagedPicture(Data::anon(), Data::admin(), substr($url, strlen($staged)));
+                $art = Bucket::fetchApprovedStagedPicture(Data::admin(), substr($url, strlen($staged)));
                 if (isset($art['bytes'])) {
                     return $art['bytes'];
                 }

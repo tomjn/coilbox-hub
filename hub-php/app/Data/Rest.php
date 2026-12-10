@@ -246,7 +246,7 @@ final class Rest
         if ($order === []) {
             // Postgres answers an unordered read in storage order, which is
             // close to the order rows arrived.
-            if ($table === Tables::GAME || $table === 'asset' || $table === 'map') {
+            if ($table === Tables::GAME || $table === 'map') {
                 $query->orderBy($alias.'.created_at');
             }
             foreach (Tables::primaryKey($table) as $column) {

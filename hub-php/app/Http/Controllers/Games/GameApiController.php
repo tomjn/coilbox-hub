@@ -96,7 +96,7 @@ class GameApiController extends Controller
     public function icons(string $shortname): JsonResponse
     {
         try {
-            $body = IconTypes::load(Data::anon(), $shortname);
+            $body = IconTypes::load($shortname);
         } catch (DataException $e) {
             Log::error("GET /api/v1/games/{$shortname}/icons: the icons could not be read", ['error' => $e->getMessage()]);
 

@@ -5,7 +5,7 @@
 ## Drawing pictures on a page
 
 1. Build an identity for each picture with `AssetResolver::unit()`, `::map()` or `::faction()`. Identities are plain arrays.
-2. Call `AssetResolver::fetchHeldAssets(Data::anon(), $identities)` once for the whole page. It adds the substitute identities itself (a unit's buildpic behind a render, and the renders behind a buildpic), batches 50 to a request, and returns an empty result rather than throwing when the read fails.
+2. Call `AssetResolver::fetchHeldAssets($identities)` once for the whole page. It adds the substitute identities itself (a unit's buildpic behind a render, and the renders behind a buildpic), batches 50 to a request, and returns an empty result rather than throwing when the read fails.
 3. Call `AssetResolver::resolveAsset($identity, $held, $footprint)` per picture. It never fails.
 4. Switch on `from`. `static` or `bucket` means draw an `<img>` from `url`, `width` and `height`. `placeholder` means draw `<x-assets.placeholder :of="$picture" />`.
 
@@ -20,7 +20,7 @@ $ids = [
 ];
 
 // Inside a HubCache::remember() loader if the page caches its data.
-$held = AssetResolver::fetchHeldAssets(Data::anon(), $ids);
+$held = AssetResolver::fetchHeldAssets($ids);
 
 $picture = AssetResolver::resolveAsset($ids[0], $held, ['width' => 4, 'height' => 4]);
 ```

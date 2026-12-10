@@ -2,7 +2,6 @@
 
 namespace App\Domain\Games;
 
-use App\Data\Client;
 use App\Domain\Assets\Asset;
 use App\Domain\Assets\AssetResolver;
 use App\Support\TextOrder;
@@ -665,11 +664,11 @@ final class Units
      * @param  array<string, array<string, mixed>>|null  $held
      * @return array<string, array<string, mixed>>
      */
-    public static function unitBuildpics(Client $client, string $shortname, array $units, ?array $held = null): array
+    public static function unitBuildpics(string $shortname, array $units, ?array $held = null): array
     {
         $identities = array_map(fn (array $unit) => AssetResolver::unit($shortname, $unit['unit_name']), $units);
 
-        $held ??= AssetResolver::fetchHeldAssets($client, $identities);
+        $held ??= AssetResolver::fetchHeldAssets($identities);
         $pictures = [];
         foreach ($identities as $index => $identity) {
             $pictures[$units[$index]['unit_name']] = AssetResolver::resolveAsset($identity, $held, null);
@@ -689,14 +688,14 @@ final class Units
      * @param  array<string, array<string, mixed>>|null  $held  as {@see unitBuildpics()}
      * @return list<array{angle: string, asset: array<string, mixed>}>
      */
-    public static function unitRenders(Client $client, string $shortname, string $unitName, ?array $held = null): array
+    public static function unitRenders(string $shortname, string $unitName, ?array $held = null): array
     {
         $angles = Asset::unitRenderAngles();
         $identities = array_map(
             fn (string $angle) => AssetResolver::unit($shortname, $unitName, Asset::unitRenderVariantPrefix().$angle),
             $angles,
         );
-        $held ??= AssetResolver::fetchHeldAssets($client, $identities);
+        $held ??= AssetResolver::fetchHeldAssets($identities);
 
         $renders = [];
         foreach ($angles as $index => $angle) {
@@ -715,10 +714,10 @@ final class Units
      * @param  array<string, array<string, mixed>>|null  $held  as {@see unitBuildpics()}
      * @return array<string, mixed>
      */
-    public static function unitBuildpic(Client $client, string $shortname, string $unitName, ?array $held = null): array
+    public static function unitBuildpic(string $shortname, string $unitName, ?array $held = null): array
     {
         $identity = AssetResolver::unit($shortname, $unitName);
-        $held ??= AssetResolver::fetchHeldAssets($client, [$identity]);
+        $held ??= AssetResolver::fetchHeldAssets([$identity]);
 
         return AssetResolver::resolveAsset($identity, $held, null);
     }

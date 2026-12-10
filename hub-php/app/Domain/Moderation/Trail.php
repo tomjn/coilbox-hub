@@ -4,6 +4,11 @@ namespace App\Domain\Moderation;
 
 use App\Data\Client;
 use App\Data\DataException;
+use App\Data\Values;
+use App\Domain\Assets\AssetRows;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 /**
@@ -11,15 +16,17 @@ use RuntimeException;
  *
  * Unwinding an account gone bad needs two lists: what it uploaded, off
  * `asset.uploaded_by`, and what it did, off `asset_event.actor`. Neither
- * contains the other. Everything reads with the secret key, because
- * `asset_event` grants browser roles nothing.
+ * contains the other. Only moderators reach these.
  */
 final class Trail
 {
     /** A day of moderation in one look, and bounded because the table only grows. */
     public const PAGE_SIZE = 200;
 
-    private const EVENT_COLUMNS = 'id, action, rejection_kind, actor, uploader, uploader_display_name, uploader_provider_name, at, asset(id, game, unit_name, map_name, faction_key, icon_type, variant)';
+    private const EVENT_COLUMNS = ['id', 'action', 'rejection_kind', 'actor', 'uploader', 'uploader_display_name', 'uploader_provider_name', 'at'];
+
+    /** The picture each event is about. */
+    private const EVENT_ASSET_COLUMNS = ['id', 'game', 'unit_name', 'map_name', 'faction_key', 'icon_type', 'variant'];
 
     private const ACCOUNT_ASSET_COLUMNS = 'id, game, unit_name, map_name, faction_key, icon_type, variant, moderation, rejection_kind, approval_source, origin, created_at';
 
@@ -31,8 +38,8 @@ final class Trail
     public static function recent(Client $admin, int $limit = self::PAGE_SIZE): array
     {
         try {
-            $rows = $admin->from('asset_event')->select(self::EVENT_COLUMNS)->order('at', ascending: false)->limit($limit)->get();
-        } catch (DataException) {
+            $rows = self::events(fn (Builder $q) => $q, $limit);
+        } catch (QueryException) {
             $rows = [];
         }
 
@@ -40,9 +47,8 @@ final class Trail
     }
 
     /**
-     * Everything one account is behind, as decider or uploader. The account
-     * goes into a PostgREST `or` filter, which is a grammar rather than a
-     * bound parameter, so it is held to the shape of a uuid here too.
+     * Everything one account is behind, as decider or uploader. Anything but
+     * a uuid names nobody.
      *
      * @return list<array<string, mixed>>
      */
@@ -52,10 +58,8 @@ final class Trail
             return [];
         }
         try {
-            $rows = $admin->from('asset_event')->select(self::EVENT_COLUMNS)
-                ->or("actor.eq.{$account},uploader.eq.{$account}")
-                ->order('at', ascending: false)->limit($limit)->get();
-        } catch (DataException) {
+            $rows = self::events(fn (Builder $q) => $q->where(fn (Builder $either) => $either->where('e.actor', $account)->orWhere('e.uploader', $account)), $limit);
+        } catch (QueryException) {
             $rows = [];
         }
 
@@ -71,9 +75,13 @@ final class Trail
     public static function account(Client $admin, string $account, int $limit = self::PAGE_SIZE): array
     {
         try {
-            $assets = $admin->from('asset')->select(self::ACCOUNT_ASSET_COLUMNS, 'exact')
-                ->eq('uploaded_by', $account)->order('created_at', ascending: false)->limit($limit)->getWithCount();
-        } catch (DataException) {
+            $mine = fn () => DB::table('asset')->where('uploaded_by', $account);
+            $assets = [
+                'rows' => $mine()->orderByDesc('created_at')->limit($limit)->get(AssetRows::columns(self::ACCOUNT_ASSET_COLUMNS))
+                    ->map(AssetRows::read(...))->all(),
+                'count' => $mine()->count(),
+            ];
+        } catch (QueryException) {
             $assets = ['rows' => [], 'count' => null];
         }
         $rows = $assets['rows'];
@@ -89,6 +97,35 @@ final class Trail
             'uploadedTotal' => $assets['count'] ?? count($rows),
             'events' => self::accountEvents($admin, $account, $limit),
         ];
+    }
+
+    /**
+     * Events, newest first, each with the picture it is about under `asset`,
+     * or null when the picture is gone.
+     *
+     * @param  \Closure(Builder): mixed  $where
+     * @return list<array<string, mixed>>
+     */
+    private static function events(\Closure $where, int $limit): array
+    {
+        $query = DB::table('asset_event as e')->leftJoin('asset as a', 'a.id', '=', 'e.asset_id')
+            ->select(array_map(fn (string $c) => 'e.'.$c, self::EVENT_COLUMNS))
+            ->addSelect(array_map(fn (string $c) => 'a.'.$c.' as asset_'.$c, self::EVENT_ASSET_COLUMNS));
+        $where($query);
+
+        return $query->orderByDesc('e.at')->limit($limit)->get()->map(function (object $row) {
+            $row = (array) $row;
+            $asset = null;
+            foreach (self::EVENT_ASSET_COLUMNS as $column) {
+                $asset[$column] = $row['asset_'.$column];
+                unset($row['asset_'.$column]);
+            }
+            $row['id'] = (int) $row['id'];
+            $row['at'] = Values::timestamp((string) $row['at']);
+            $row['asset'] = $asset['id'] === null ? null : $asset;
+
+            return $row;
+        })->all();
     }
 
     /**

@@ -2,7 +2,6 @@
 
 namespace App\Domain\Games;
 
-use App\Data\Data;
 use App\Data\DataException;
 use App\Domain\Assets\Asset;
 use App\Domain\Assets\AssetResolver;
@@ -71,7 +70,7 @@ final class Cached
         return self::remember('games:grid:'.$shortname.':'.json_encode($filters), [HubCache::GAMES, HubCache::ASSETS], function () use ($shortname, $filters) {
             $exclude = [...Units::unbuildableUnits($shortname), ...Units::morphedAwayUnits($shortname)];
             $grid = Units::loadUnitGrid($shortname, $filters, $exclude);
-            $pictures = Units::unitBuildpics(Data::anon(), $shortname, $grid['units']);
+            $pictures = Units::unitBuildpics($shortname, $grid['units']);
 
             return [
                 'units' => array_map(fn (array $unit) => [
@@ -104,7 +103,6 @@ final class Cached
         $key = 'games:unit:'.$shortname.':'.$unitName.':'.($version ?? '');
 
         return self::remember($key, [HubCache::GAMES, HubCache::ASSETS, HubCache::unit($shortname, $unitName)], function () use ($shortname, $unitName, $version) {
-            $client = Data::anon();
             $page = Units::loadUnitPage(
                 $shortname,
                 $unitName,
@@ -131,9 +129,9 @@ final class Cached
 
             return [
                 'page' => $page,
-                'renders' => Units::unitRenders($client, $shortname, $unitName, $pictures),
-                'buildpic' => Units::unitBuildpic($client, $shortname, $unitName, $pictures),
-                'buildPictures' => Units::unitBuildpics($client, $shortname, array_values($cells), $pictures),
+                'renders' => Units::unitRenders($shortname, $unitName, $pictures),
+                'buildpic' => Units::unitBuildpic($shortname, $unitName, $pictures),
+                'buildPictures' => Units::unitBuildpics($shortname, array_values($cells), $pictures),
             ];
         });
     }
@@ -166,7 +164,7 @@ final class Cached
     public static function unitPictures(string $shortname): ?array
     {
         return self::rememberRead('games:unit-pictures:'.$shortname, [HubCache::GAMES, HubCache::ASSETS], function () use ($shortname) {
-            return AssetResolver::fetchGameUnitPictures(Data::anon(), $shortname);
+            return AssetResolver::fetchGameUnitPictures($shortname);
         });
     }
 
@@ -191,7 +189,7 @@ final class Cached
             if ($units === null) {
                 return null;
             }
-            $pictures = Units::unitBuildpics(Data::anon(), $shortname, array_map(
+            $pictures = Units::unitBuildpics($shortname, array_map(
                 fn (array $unit) => ['unit_name' => $unit['unit_name'], 'full_name' => $unit['full_name'], 'faction_key' => null],
                 $units,
             ));
@@ -247,7 +245,7 @@ final class Cached
     public static function treeUnitPictures(string $shortname, array $unitNames): array
     {
         return self::remember('games:treepics:'.$shortname.':'.sha1(json_encode($unitNames)), [HubCache::GAMES, HubCache::ASSETS], function () use ($shortname, $unitNames) {
-            return Units::unitBuildpics(Data::anon(), $shortname, array_map(
+            return Units::unitBuildpics($shortname, array_map(
                 fn (string $name) => ['unit_name' => $name, 'full_name' => null, 'faction_key' => null],
                 $unitNames,
             ));
