@@ -27,7 +27,7 @@ class ReplaysController extends ModerationController
      */
     public function remove(Request $request): RedirectResponse
     {
-        $client = Access::moderatorClient();
+        $client = Access::moderatorCaller();
         $userId = HubSession::userId();
         if ($client === null || $userId === null) {
             return $this->back('/moderation');
@@ -62,7 +62,7 @@ class ReplaysController extends ModerationController
     public function hideChat(Request $request): RedirectResponse
     {
         $userId = HubSession::userId();
-        if (Access::moderatorClient() === null || $userId === null) {
+        if (Access::moderatorCaller() === null || $userId === null) {
             return $this->back('/moderation');
         }
         $gameId = (string) $request->input('game_id', '');
@@ -79,7 +79,7 @@ class ReplaysController extends ModerationController
     public function hideLabel(Request $request): RedirectResponse
     {
         $userId = HubSession::userId();
-        if (Access::moderatorClient() === null || $userId === null) {
+        if (Access::moderatorCaller() === null || $userId === null) {
             return $this->back('/moderation');
         }
         $gameId = (string) $request->input('game_id', '');

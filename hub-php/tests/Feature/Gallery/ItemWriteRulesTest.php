@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Gallery;
 
-use App\Data\Data;
+use App\Domain\Account\Caller;
 use App\Domain\Account\NotAllowed;
 use App\Domain\Container\Container;
 use App\Domain\Gallery\ItemWrites;
@@ -140,7 +140,7 @@ class ItemWriteRulesTest extends TestCase
 
     public function test_only_a_moderator_session_features(): void
     {
-        foreach ([null, Data::anon(), Data::forUser(self::STRANGER, 'aal1'), Data::forUser(self::OWNER, 'aal1'), Data::admin()] as $session) {
+        foreach ([null, Caller::nobody(), Caller::account(self::STRANGER, 'aal1'), Caller::account(self::OWNER, 'aal1'), Caller::server()] as $session) {
             try {
                 ItemWrites::feature(self::ITEM, $session, true);
                 $this->fail('featured without moderating');
@@ -148,7 +148,7 @@ class ItemWriteRulesTest extends TestCase
                 $this->assertNull(DB::table('item')->where('id', self::ITEM)->value('featured_at'));
             }
         }
-        $this->assertTrue(ItemWrites::feature(self::ITEM, Data::forUser(self::MODERATOR, 'aal1'), true));
+        $this->assertTrue(ItemWrites::feature(self::ITEM, Caller::account(self::MODERATOR, 'aal1'), true));
     }
 
     public function test_anybody_may_report_and_a_second_open_report_is_dropped(): void

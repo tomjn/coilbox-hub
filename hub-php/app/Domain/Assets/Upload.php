@@ -2,7 +2,7 @@
 
 namespace App\Domain\Assets;
 
-use App\Data\Client;
+use App\Domain\Account\Caller;
 use App\Domain\Account\Capabilities;
 use App\Domain\Games\IconTypes;
 use Closure;
@@ -173,7 +173,7 @@ final class Upload
      * `can_moderate`. Asked with the uploader's own client, because
      * `has_capability()` answers for the caller. False when unanswerable.
      */
-    public static function skipsQueue(Client $user): bool
+    public static function skipsQueue(Caller $user): bool
     {
         foreach (['can_publish_unreviewed', 'can_moderate'] as $capability) {
             if (self::hasCapability($user, $capability)) {
@@ -205,7 +205,7 @@ final class Upload
     }
 
     /** `can_replace_any_asset` alone. A moderator does not get it by being one. */
-    public static function mayReplaceAnyAsset(Client $user): bool
+    public static function mayReplaceAnyAsset(Caller $user): bool
     {
         return self::hasCapability($user, 'can_replace_any_asset');
     }
@@ -325,7 +325,7 @@ final class Upload
         }
     }
 
-    private static function hasCapability(Client $user, string $capability): bool
+    private static function hasCapability(Caller $user, string $capability): bool
     {
         return Capabilities::granted($user, $capability);
     }

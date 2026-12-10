@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers\Moderation;
 
-use App\Data\Data;
+use App\Domain\Account\Caller;
 use App\Domain\Assets\Asset;
 use App\Domain\Assets\AssetPath;
 use App\Domain\Moderation\Access;
@@ -31,7 +31,7 @@ class PicturesController extends ModerationController
 
     public function index(): View|RedirectResponse
     {
-        $client = Access::moderatorClient();
+        $client = Access::moderatorCaller();
         if ($client === null) {
             return Access::refuse('/moderation/assets');
         }
@@ -46,7 +46,7 @@ class PicturesController extends ModerationController
     /** Approve everything ticked, in one write, as the moderator. */
     public function approve(Request $request): RedirectResponse
     {
-        $client = Access::moderatorClient();
+        $client = Access::moderatorCaller();
         if ($client === null) {
             return $this->back('/moderation/assets');
         }
@@ -73,7 +73,7 @@ class PicturesController extends ModerationController
      */
     public function reject(Request $request): RedirectResponse
     {
-        $client = Access::moderatorClient();
+        $client = Access::moderatorCaller();
         $ids = Queue::pictureIds((array) $request->input('asset', []));
         $kind = (string) $request->input('kind', '');
         if ($client === null || $ids === [] || ! in_array($kind, Asset::MODERATOR_REJECTION_KINDS, true)) {
@@ -95,7 +95,7 @@ class PicturesController extends ModerationController
     /** Take a disagreement off the list. The picture is untouched, so no cache moves. */
     public function acknowledge(Request $request): RedirectResponse
     {
-        $client = Access::moderatorClient();
+        $client = Access::moderatorCaller();
         $id = ApprovedConflicts::conflictId($request->input('conflict'));
         if ($client !== null && $id !== null) {
             ApprovedConflicts::acknowledge($client, $id);
@@ -112,11 +112,11 @@ class PicturesController extends ModerationController
      */
     public function picture(string $id): Response
     {
-        if (Access::moderatorClient() === null) {
+        if (Access::moderatorCaller() === null) {
             return new Response('', 404);
         }
         try {
-            $object = Queue::fetchObject(Data::admin(), $id);
+            $object = Queue::fetchObject(Caller::server(), $id);
         } catch (Throwable) {
             // A broken store gets a clean 502, never the raw storage error.
             return new Response('', 502);

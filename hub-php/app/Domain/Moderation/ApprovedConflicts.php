@@ -2,7 +2,7 @@
 
 namespace App\Domain\Moderation;
 
-use App\Data\Client;
+use App\Domain\Account\Caller;
 use App\Domain\Assets\PictureModeration;
 use RuntimeException;
 
@@ -21,7 +21,7 @@ final class ApprovedConflicts
      *
      * @return array{conflicts: list<array<string, mixed>>, total: int, error: string|null}
      */
-    public static function fetch(Client $session, int $limit = Queue::PAGE_SIZE): array
+    public static function fetch(Caller $session, int $limit = Queue::PAGE_SIZE): array
     {
         try {
             $rows = PictureModeration::approvedSourceConflicts($session, $limit);
@@ -47,7 +47,7 @@ final class ApprovedConflicts
     }
 
     /** Mark one as looked at. False when nothing was cleared or the call was refused. */
-    public static function acknowledge(Client $session, int $id): bool
+    public static function acknowledge(Caller $session, int $id): bool
     {
         try {
             return PictureModeration::acknowledgeSourceConflict($session, $id);

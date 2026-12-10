@@ -78,7 +78,7 @@ class SkinEditController extends Controller
         }
         $skin = Skins::find($id) ?? abort(404);
 
-        return Skins::mayManage($skin, $userId, fn () => Access::isModerator(HubSession::client())) ? $skin : abort(403);
+        return Skins::mayManage($skin, $userId, fn () => Access::isModerator(HubSession::caller())) ? $skin : abort(403);
     }
 
     private static function editPath(string $id): string

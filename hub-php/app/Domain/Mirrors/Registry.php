@@ -2,9 +2,9 @@
 
 namespace App\Domain\Mirrors;
 
-use App\Data\Client;
 use App\Data\Tables;
 use App\Data\Values;
+use App\Domain\Account\Caller;
 use App\Domain\Moderation\Access;
 use App\Support\HubCache;
 use Illuminate\Database\QueryException;
@@ -34,7 +34,7 @@ final class Registry
     ];
 
     /** The page's data, or null when it could not be read or the visitor does not moderate. */
-    public static function list(Client $client): ?array
+    public static function list(Caller $client): ?array
     {
         try {
             return self::mirrors($client);
@@ -44,7 +44,7 @@ final class Registry
     }
 
     /** @return array{ok: bool, message: string} */
-    public static function add(Client $client, string $id, string $name, string $baseUrl, string $publicKey): array
+    public static function add(Caller $client, string $id, string $name, string $baseUrl, string $publicKey): array
     {
         // The table wants no trailing slash. A pasted address often has one.
         return self::answer(fn () => self::addMirror($client, trim($id), trim($name), rtrim(trim($baseUrl), '/'), trim($publicKey)),
@@ -52,13 +52,13 @@ final class Registry
     }
 
     /** @return array{ok: bool, message: string} */
-    public static function remove(Client $client, string $id): array
+    public static function remove(Caller $client, string $id): array
     {
         return self::answer(fn () => self::removeMirror($client, $id), ['removed', 'switched_off'], 'It could not be removed just now. Try again.');
     }
 
     /** @return array{ok: bool, message: string} */
-    public static function enable(Client $client, string $id): array
+    public static function enable(Caller $client, string $id): array
     {
         return self::answer(fn () => self::enableMirror($client, $id), 'switched_on', 'It could not be switched on just now. Try again.');
     }
@@ -69,7 +69,7 @@ final class Registry
      *
      * @return array{seq: int|null, mirrors: list<array<string, mixed>>}|null
      */
-    public static function mirrors(?Client $client): ?array
+    public static function mirrors(?Caller $client): ?array
     {
         if (! self::moderates($client)) {
             return null;
@@ -97,7 +97,7 @@ final class Registry
     }
 
     /** Adds a mirror for a moderator. Answers `added` or why not. */
-    public static function addMirror(?Client $client, string $id, string $name, string $url, string $key): string
+    public static function addMirror(?Caller $client, string $id, string $name, string $url, string $key): string
     {
         $id = Tables::btrim($id);
         $name = Tables::btrim($name);
@@ -138,7 +138,7 @@ final class Registry
      * Removes a mirror for a moderator. A mirror uploads went through stays
      * as a row, switched off, because each of those archives names it.
      */
-    public static function removeMirror(?Client $client, string $id): string
+    public static function removeMirror(?Caller $client, string $id): string
     {
         if (! self::moderates($client)) {
             return 'not_allowed';
@@ -164,7 +164,7 @@ final class Registry
     }
 
     /** Switches a mirror on for a moderator. It stays unhealthy until its next report passes the hub's check. */
-    public static function enableMirror(?Client $client, string $id): string
+    public static function enableMirror(?Caller $client, string $id): string
     {
         if (! self::moderates($client)) {
             return 'not_allowed';
@@ -183,9 +183,9 @@ final class Registry
     }
 
     /** A signed in visitor who moderates now, with their second factor if they have one. */
-    private static function moderates(?Client $client): bool
+    private static function moderates(?Caller $client): bool
     {
-        return $client?->knownUserId() !== null && Access::isModerator($client);
+        return $client?->userId() !== null && Access::isModerator($client);
     }
 
     /**

@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Mirrors;
 
-use App\Data\Data;
+use App\Domain\Account\Caller;
 use App\Domain\Mirrors\ArchivePages;
 use App\Domain\Mirrors\Mismatch;
 use App\Domain\Mirrors\Registry;
@@ -64,9 +64,9 @@ class MirrorAccessTest extends ModerationTestCase
 
         return [
             'nobody' => null,
-            'uploader' => Data::forUser(self::UPLOADER, 'aal1'),
-            'stranger' => Data::forUser(self::STRANGER, 'aal1'),
-            'moderator without their code' => Data::forUser(self::MODERATOR, 'aal1'),
+            'uploader' => Caller::account(self::UPLOADER, 'aal1'),
+            'stranger' => Caller::account(self::STRANGER, 'aal1'),
+            'moderator without their code' => Caller::account(self::MODERATOR, 'aal1'),
         ];
     }
 
@@ -87,7 +87,7 @@ class MirrorAccessTest extends ModerationTestCase
         $this->assertSame($before, $this->rowCounts());
         $this->assertSame($mirror, (array) DB::table('mirror')->first());
         $this->assertSame(0, (int) DB::table('catalogue_state')->value('changes'));
-        $this->assertCount(1, Registry::mirrors(Data::forUser(self::MODERATOR, 'aal2'))['mirrors']);
+        $this->assertCount(1, Registry::mirrors(Caller::account(self::MODERATOR, 'aal2'))['mirrors']);
     }
 
     public function test_only_a_moderator_removes_an_archive_for_a_reason_other_than_withdrawing_it(): void
@@ -97,16 +97,16 @@ class MirrorAccessTest extends ModerationTestCase
         }
         $this->assertSame('listed', DB::table('archive')->where('id', self::ARCHIVE)->value('state'));
 
-        $this->assertSame('removed', Removal::removeArchive(Data::forUser(self::MODERATOR, 'aal2'), self::ARCHIVE, 'broken', null));
+        $this->assertSame('removed', Removal::removeArchive(Caller::account(self::MODERATOR, 'aal2'), self::ARCHIVE, 'broken', null));
     }
 
     public function test_only_the_uploader_or_the_games_owner_withdraws_an_archive(): void
     {
         $this->assertSame('not_allowed', Removal::removeArchive(null, self::ARCHIVE, 'withdrawn', null));
-        $this->assertSame('not_allowed', Removal::removeArchive(Data::forUser(self::STRANGER, 'aal1'), self::ARCHIVE, 'withdrawn', null));
+        $this->assertSame('not_allowed', Removal::removeArchive(Caller::account(self::STRANGER, 'aal1'), self::ARCHIVE, 'withdrawn', null));
         $this->assertSame('listed', DB::table('archive')->where('id', self::ARCHIVE)->value('state'));
 
-        $this->assertSame('removed', Removal::removeArchive(Data::forUser(self::UPLOADER, 'aal1'), strtoupper(self::ARCHIVE), 'withdrawn', 'ignored'));
+        $this->assertSame('removed', Removal::removeArchive(Caller::account(self::UPLOADER, 'aal1'), strtoupper(self::ARCHIVE), 'withdrawn', 'ignored'));
         $archive = DB::table('archive')->where('id', self::ARCHIVE)->first();
         $this->assertSame([self::UPLOADER, null], [$archive->removed_by, $archive->removal_note]);
     }
@@ -118,7 +118,7 @@ class MirrorAccessTest extends ModerationTestCase
         }
         $this->assertNull(DB::table('archive_mismatch')->value('handled_at'));
 
-        $this->assertSame(1, Removal::dismissMismatches(Data::forUser(self::MODERATOR, 'aal2'), self::ARCHIVE));
+        $this->assertSame(1, Removal::dismissMismatches(Caller::account(self::MODERATOR, 'aal2'), self::ARCHIVE));
     }
 
     public function test_only_a_moderator_sees_the_archive_moderation_list(): void
@@ -127,25 +127,25 @@ class MirrorAccessTest extends ModerationTestCase
             $this->assertNull(ArchivePages::moderation($client, ''), $who);
         }
 
-        $this->assertCount(1, ArchivePages::moderation(Data::forUser(self::MODERATOR, 'aal2'), '')['reported']);
+        $this->assertCount(1, ArchivePages::moderation(Caller::account(self::MODERATOR, 'aal2'), '')['reported']);
     }
 
     public function test_an_account_sees_only_its_own_uploads(): void
     {
         $this->assertSame([], ArchivePages::mine(null));
-        $this->assertSame([], ArchivePages::mine(Data::forUser(self::STRANGER, 'aal1')));
-        $this->assertSame([], ArchivePages::mine(Data::admin()));
+        $this->assertSame([], ArchivePages::mine(Caller::account(self::STRANGER, 'aal1')));
+        $this->assertSame([], ArchivePages::mine(Caller::server()));
 
-        $this->assertSame([self::ARCHIVE], array_column(ArchivePages::mine(Data::forUser(self::UPLOADER, 'aal1')), 'id'));
+        $this->assertSame([self::ARCHIVE], array_column(ArchivePages::mine(Caller::account(self::UPLOADER, 'aal1')), 'id'));
     }
 
     public function test_only_a_maps_editors_see_its_mirror_status(): void
     {
         $this->assertNull(ArchivePages::forMap(null, self::MAP));
-        $this->assertNull(ArchivePages::forMap(Data::forUser(self::STRANGER, 'aal1'), self::MAP));
+        $this->assertNull(ArchivePages::forMap(Caller::account(self::STRANGER, 'aal1'), self::MAP));
 
-        $this->assertCount(1, ArchivePages::forMap(Data::forUser(self::UPLOADER, 'aal1'), self::MAP));
-        $this->assertCount(1, ArchivePages::forMap(Data::forUser(self::MODERATOR, 'aal2'), self::MAP));
+        $this->assertCount(1, ArchivePages::forMap(Caller::account(self::UPLOADER, 'aal1'), self::MAP));
+        $this->assertCount(1, ArchivePages::forMap(Caller::account(self::MODERATOR, 'aal2'), self::MAP));
     }
 
     public function test_an_upload_reservation_is_only_its_uploaders(): void

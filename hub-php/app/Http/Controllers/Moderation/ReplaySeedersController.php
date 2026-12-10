@@ -18,7 +18,7 @@ class ReplaySeedersController extends ModerationController
 {
     public function index(Request $request): View|RedirectResponse
     {
-        $client = Access::moderatorClient();
+        $client = Access::moderatorCaller();
         if ($client === null) {
             return Access::refuse('/moderation/replay-seeders');
         }
@@ -47,7 +47,7 @@ class ReplaySeedersController extends ModerationController
 
     public function grant(Request $request): RedirectResponse
     {
-        if (Access::moderatorClient() === null) {
+        if (Access::moderatorCaller() === null) {
             return $this->back('/moderation/replay-seeders');
         }
         $userId = trim((string) $request->input('user_id', ''));
@@ -64,7 +64,7 @@ class ReplaySeedersController extends ModerationController
 
     public function revoke(Request $request): RedirectResponse
     {
-        if (Access::moderatorClient() === null) {
+        if (Access::moderatorCaller() === null) {
             return $this->back('/moderation/replay-seeders');
         }
         $state = ReplaySeeders::revoke(trim((string) $request->input('user_id', '')))
@@ -77,7 +77,7 @@ class ReplaySeedersController extends ModerationController
     /** A key for an autohost to send replays as a seeder (#751). It is shown once. */
     public function createKey(Request $request): RedirectResponse
     {
-        if (Access::moderatorClient() === null) {
+        if (Access::moderatorCaller() === null) {
             return $this->back('/moderation/replay-seeders');
         }
         $userId = trim((string) $request->input('user_id', ''));
@@ -96,7 +96,7 @@ class ReplaySeedersController extends ModerationController
 
     public function revokeKey(Request $request): RedirectResponse
     {
-        if (Access::moderatorClient() === null) {
+        if (Access::moderatorCaller() === null) {
             return $this->back('/moderation/replay-seeders');
         }
         $state = AutohostKeys::revoke(trim((string) $request->input('id', '')))

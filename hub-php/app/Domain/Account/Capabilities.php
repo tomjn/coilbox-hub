@@ -3,7 +3,6 @@
 namespace App\Domain\Account;
 
 use App\Auth\Factors;
-use App\Data\Client;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
@@ -13,7 +12,7 @@ use Illuminate\Support\Facades\DB;
  *
  * An account holds a capability in `user_capability`. A session uses it only
  * when it has entered a code from one of the account's authenticator apps, or
- * when the account has none. Nobody signed in, and the admin client, hold
+ * when the account has none. Nobody signed in, and the server, hold
  * nothing. A database error is a no.
  */
 final class Capabilities
@@ -27,10 +26,10 @@ final class Capabilities
      * would follow from a rule that every holder must have a second factor,
      * which the hub does not have.
      */
-    public static function access(?Client $session, string $capability): string
+    public static function access(?Caller $session, string $capability): string
     {
-        $userId = $session?->knownUserId();
-        if ($userId === null || $session->role() !== 'authenticated') {
+        $userId = $session?->userId();
+        if ($userId === null) {
             return 'none';
         }
         try {
@@ -48,13 +47,13 @@ final class Capabilities
     }
 
     /** Whether this session may use the capability now. */
-    public static function granted(?Client $session, string $capability): bool
+    public static function granted(?Caller $session, string $capability): bool
     {
         return self::access($session, $capability) === 'granted';
     }
 
     /** Whether this session may moderate now. */
-    public static function isModerator(?Client $session): bool
+    public static function isModerator(?Caller $session): bool
     {
         return self::granted($session, 'can_moderate');
     }

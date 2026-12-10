@@ -4,6 +4,7 @@ namespace Tests\Feature\Moderation;
 
 use App\Data\Data;
 use App\Data\DataException;
+use App\Domain\Account\Caller;
 use App\Domain\Moderation\AuthorMerge;
 use App\Domain\Moderation\MapOwnership;
 use Illuminate\Support\Facades\DB;
@@ -54,14 +55,14 @@ class MapOwnershipTest extends ModerationTestCase
 
     public function test_an_account_asks_only_for_itself(): void
     {
-        $this->assertSame('notSaved', MapOwnership::ask(Data::forUser(self::STRANGER, 'aal1'), self::ASKER, self::COMET, null, null));
-        $this->assertSame('notSaved', MapOwnership::ask(Data::anon(), self::ASKER, self::COMET, null, null));
-        $this->assertSame('notSaved', MapOwnership::ask(Data::admin(), self::ASKER, self::COMET, null, null));
+        $this->assertSame('notSaved', MapOwnership::ask(Caller::account(self::STRANGER, 'aal1'), self::ASKER, self::COMET, null, null));
+        $this->assertSame('notSaved', MapOwnership::ask(Caller::nobody(), self::ASKER, self::COMET, null, null));
+        $this->assertSame('notSaved', MapOwnership::ask(Caller::server(), self::ASKER, self::COMET, null, null));
         $this->assertSame('notSaved', MapOwnership::ask(null, self::ASKER, self::COMET, null, null));
         $this->assertSame(0, DB::table('map_ownership_request')->count());
 
-        $this->assertSame('sent', MapOwnership::ask(Data::forUser(self::ASKER, 'aal1'), self::ASKER, self::COMET, null, null));
-        $this->assertSame('sent', MapOwnership::ask(Data::forUser(self::MODERATOR, 'aal1'), self::MODERATOR, self::COMET, null, null));
+        $this->assertSame('sent', MapOwnership::ask(Caller::account(self::ASKER, 'aal1'), self::ASKER, self::COMET, null, null));
+        $this->assertSame('sent', MapOwnership::ask(Caller::account(self::MODERATOR, 'aal1'), self::MODERATOR, self::COMET, null, null));
 
         $this->assertSame([[self::ASKER, 'open', 'Unknown'], [self::MODERATOR, 'open', 'Unknown']], DB::table('map_ownership_request')->orderBy('id')
             ->get()->map(fn ($r) => [$r->requested_by, $r->state, $r->requested_by_name])->all());
@@ -69,12 +70,12 @@ class MapOwnershipTest extends ModerationTestCase
 
     public function test_one_open_request_per_account_per_map_and_per_author(): void
     {
-        $asker = Data::forUser(self::ASKER, 'aal1');
+        $asker = Caller::account(self::ASKER, 'aal1');
 
         $this->assertSame('sent', MapOwnership::ask($asker, self::ASKER, null, 'beherith', null));
         $this->assertSame('already', MapOwnership::ask($asker, self::ASKER, null, 'beherith', 'again'));
         // Somebody else may ask for the same author.
-        $this->assertSame('sent', MapOwnership::ask(Data::forUser(self::STRANGER, 'aal1'), self::STRANGER, null, 'beherith', null));
+        $this->assertSame('sent', MapOwnership::ask(Caller::account(self::STRANGER, 'aal1'), self::STRANGER, null, 'beherith', null));
         // Once decided, the asker may ask again.
         DB::table('map_ownership_request')->where('requested_by', self::ASKER)->update(['state' => 'declined']);
         $this->assertSame('sent', MapOwnership::ask($asker, self::ASKER, null, 'beherith', null));
@@ -83,7 +84,7 @@ class MapOwnershipTest extends ModerationTestCase
 
     public function test_a_request_keeps_the_table_checks(): void
     {
-        $asker = Data::forUser(self::ASKER, 'aal1');
+        $asker = Caller::account(self::ASKER, 'aal1');
 
         $this->assertSame('notSaved', MapOwnership::ask($asker, self::ASKER, null, null, null));
         $this->assertSame('notSaved', MapOwnership::ask($asker, self::ASKER, null, '   ', null));
@@ -99,22 +100,22 @@ class MapOwnershipTest extends ModerationTestCase
         $this->openRequest(self::STRANGER, ['author_key' => 'beherith']);
 
         $this->assertSame([], MapOwnership::requests(null)->pluck('r.requested_by')->all());
-        $this->assertSame([], MapOwnership::requests(Data::anon())->pluck('r.requested_by')->all());
-        $this->assertSame([self::ASKER], MapOwnership::requests(Data::forUser(self::ASKER, 'aal1'))->pluck('r.requested_by')->all());
-        $this->assertSame([self::ASKER, self::STRANGER], MapOwnership::requests(Data::forUser(self::MODERATOR, 'aal1'))->orderBy('r.id')->pluck('r.requested_by')->all());
+        $this->assertSame([], MapOwnership::requests(Caller::nobody())->pluck('r.requested_by')->all());
+        $this->assertSame([self::ASKER], MapOwnership::requests(Caller::account(self::ASKER, 'aal1'))->pluck('r.requested_by')->all());
+        $this->assertSame([self::ASKER, self::STRANGER], MapOwnership::requests(Caller::account(self::MODERATOR, 'aal1'))->orderBy('r.id')->pluck('r.requested_by')->all());
     }
 
     public function test_only_a_moderator_decides(): void
     {
         $id = $this->openRequest(self::ASKER, ['map_id' => self::COMET]);
 
-        foreach ([Data::forUser(self::STRANGER, 'aal1'), Data::forUser(self::ASKER, 'aal1'), Data::anon(), Data::admin(), null] as $session) {
+        foreach ([Caller::account(self::STRANGER, 'aal1'), Caller::account(self::ASKER, 'aal1'), Caller::nobody(), Caller::server(), null] as $session) {
             $this->assertTrue(MapOwnership::decideRequest($session, self::ASKER, $id, true));
         }
         $this->assertSame('open', DB::table('map_ownership_request')->value('state'));
         $this->assertNull(DB::table('map')->value('owner_user_id'));
 
-        $this->assertTrue(MapOwnership::decideRequest(Data::forUser(self::MODERATOR, 'aal1'), self::MODERATOR, $id, true));
+        $this->assertTrue(MapOwnership::decideRequest(Caller::account(self::MODERATOR, 'aal1'), self::MODERATOR, $id, true));
         $request = DB::table('map_ownership_request')->first();
         $this->assertSame(['approved', self::MODERATOR], [$request->state, $request->decided_by]);
         $this->assertNotNull($request->decided_at);
@@ -124,7 +125,7 @@ class MapOwnershipTest extends ModerationTestCase
     public function test_a_decided_request_is_not_decided_again(): void
     {
         $id = $this->openRequest(self::ASKER, ['author_key' => 'beherith']);
-        $moderator = Data::forUser(self::MODERATOR, 'aal1');
+        $moderator = Caller::account(self::MODERATOR, 'aal1');
 
         $this->assertTrue(MapOwnership::decideRequest($moderator, self::MODERATOR, $id, false));
         $this->assertTrue(MapOwnership::decideRequest($moderator, self::MODERATOR, $id, true));
@@ -138,13 +139,13 @@ class MapOwnershipTest extends ModerationTestCase
         $this->seedCredits(self::COMET, [['Beherith', 'beherith'], ['Bherith', 'bherith']]);
         DB::table('author_alias')->insert(['from_key' => 'old', 'to_key' => 'beherith', 'set_at' => '2026-10-01 10:00:00.000000']);
 
-        foreach ([Data::forUser(self::STRANGER, 'aal1'), Data::anon(), Data::admin(), null] as $session) {
+        foreach ([Caller::account(self::STRANGER, 'aal1'), Caller::nobody(), Caller::server(), null] as $session) {
             $this->assertSame('refused', AuthorMerge::merge($session, 'beherith', ['bherith'], '', ''));
             $this->assertFalse(AuthorMerge::unmerge($session, 'old'));
         }
         $this->assertSame(['old'], DB::table('author_alias')->pluck('from_key')->all());
 
-        $moderator = Data::forUser(self::MODERATOR, 'aal1');
+        $moderator = Caller::account(self::MODERATOR, 'aal1');
         $this->assertSame('merged', AuthorMerge::merge($moderator, 'beherith', ['bherith'], '', ''));
         $this->assertTrue(AuthorMerge::unmerge($moderator, 'old'));
         $this->assertSame(['bherith'], DB::table('author_alias')->pluck('from_key')->all());
@@ -152,7 +153,7 @@ class MapOwnershipTest extends ModerationTestCase
 
     public function test_a_merge_keeps_the_alias_checks(): void
     {
-        $moderator = Data::forUser(self::MODERATOR, 'aal1');
+        $moderator = Caller::account(self::MODERATOR, 'aal1');
 
         $this->assertSame('refused', AuthorMerge::merge($moderator, 'beherith', [str_repeat('k', 257)], '', ''));
         $this->assertSame('refused', AuthorMerge::merge($moderator, str_repeat('k', 257), ['bherith'], '', ''));

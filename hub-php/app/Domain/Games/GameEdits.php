@@ -2,10 +2,9 @@
 
 namespace App\Domain\Games;
 
-use App\Data\Client;
-use App\Data\Data;
 use App\Data\DataException;
 use App\Data\Values;
+use App\Domain\Account\Caller;
 use App\Domain\Assets\ImageHeader;
 use App\Domain\Assets\Staging;
 use App\Domain\Moderation\Access;
@@ -90,7 +89,7 @@ final class GameEdits
      *
      * @return array{ok: bool, message: string}
      */
-    public static function editFactionText(?Client $session, ?string $userId, string $shortname, string $key, string $tagline, string $description): array
+    public static function editFactionText(?Caller $session, ?string $userId, string $shortname, string $key, string $tagline, string $description): array
     {
         $messages = self::FACTION_TEXT_MESSAGES;
         if ($shortname === '' || $key === '') {
@@ -175,7 +174,7 @@ final class GameEdits
      * the same account comes back as `already`. Answers which of
      * {@see OWNERSHIP_MESSAGES} to show.
      */
-    public static function requestOwnership(Client $session, string $userId, string $shortname, string $note): string
+    public static function requestOwnership(Caller $session, string $userId, string $shortname, string $note): string
     {
         $note = mb_substr(trim($note), 0, self::OWNERSHIP_NOTE_MAX);
         try {
@@ -244,7 +243,7 @@ final class GameEdits
      * @param  list<mixed>  $urls
      * @return array{ok: bool, message: string}
      */
-    public static function editGameDetails(?Client $session, ?string $userId, string $shortname, string $displayName, string $description, array $labels, array $urls): array
+    public static function editGameDetails(?Caller $session, ?string $userId, string $shortname, string $displayName, string $description, array $labels, array $urls): array
     {
         $messages = self::EDIT_MESSAGES;
 
@@ -256,7 +255,7 @@ final class GameEdits
     }
 
     /** @return array{ok: bool, message: string} */
-    public static function editConquestFactions(?Client $session, ?string $userId, string $shortname, string $factions): array
+    public static function editConquestFactions(?Caller $session, ?string $userId, string $shortname, string $factions): array
     {
         return self::updateGame(self::CONQUEST_FACTIONS_MESSAGES, $session, $userId, $shortname, [
             'conquest_factions' => self::conquestFactionsFromForm($factions),
@@ -269,7 +268,7 @@ final class GameEdits
      *
      * @return array{ok: bool, message: string}
      */
-    public static function editDownloadSources(?Client $session, ?string $userId, string $shortname, string $payload): array
+    public static function editDownloadSources(?Caller $session, ?string $userId, string $shortname, string $payload): array
     {
         $messages = self::DOWNLOADS_MESSAGES;
         if ($shortname === '') {
@@ -311,7 +310,7 @@ final class GameEdits
      *
      * @return array{ok: bool, message: string}
      */
-    public static function setSnippet(?Client $session, ?string $userId, string $shortname, string $unitName, string $snippet): array
+    public static function setSnippet(?Caller $session, ?string $userId, string $shortname, string $unitName, string $snippet): array
     {
         $messages = self::SNIPPET_MESSAGES;
         if ($shortname === '' || $unitName === '') {
@@ -348,7 +347,7 @@ final class GameEdits
      *
      * @return array{ok: bool, message: string}
      */
-    public static function uploadGameImage(?Client $session, ?string $userId, string $shortname, string $kind, mixed $file, string $note = ''): array
+    public static function uploadGameImage(?Caller $session, ?string $userId, string $shortname, string $kind, mixed $file, string $note = ''): array
     {
         $messages = ImageUpload::UPLOAD_MESSAGES;
         if ($shortname === '' || ! in_array($kind, GameArt::KINDS, true)) {
@@ -373,7 +372,7 @@ final class GameEdits
         }
         $path = 'games/'.$shortname.'/'.$kind.'.'.($header['mime'] === 'image/png' ? 'png' : 'webp');
 
-        $admin = Data::admin();
+        $admin = Caller::server();
         try {
             Staging::putGameImage($admin, $path, $bytes, $header['mime']);
         } catch (DataException|ConnectionException $e) {
@@ -405,7 +404,7 @@ final class GameEdits
      *
      * @return array{ok: bool, message: string}
      */
-    public static function removeGameImage(?Client $session, ?string $userId, string $shortname, string $kind): array
+    public static function removeGameImage(?Caller $session, ?string $userId, string $shortname, string $kind): array
     {
         $messages = ImageUpload::REMOVE_MESSAGES;
         if ($shortname === '' || ! in_array($kind, GameArt::KINDS, true)) {
@@ -476,7 +475,7 @@ final class GameEdits
      * @param  array<string, mixed>  $values
      * @return array{ok: bool, message: string}
      */
-    private static function updateGame(array $messages, ?Client $session, ?string $userId, string $shortname, array $values, string $action): array
+    private static function updateGame(array $messages, ?Caller $session, ?string $userId, string $shortname, array $values, string $action): array
     {
         if ($shortname === '') {
             return self::no($messages['notSent']);

@@ -2,7 +2,7 @@
 
 namespace Tests\Unit\Moderation;
 
-use App\Data\Data;
+use App\Domain\Account\Caller;
 use App\Domain\Assets\Asset;
 use App\Domain\Moderation\ApprovedConflicts;
 use App\Domain\Moderation\Queue;
@@ -142,7 +142,7 @@ class QueueAndTrailTest extends ModerationTestCase
         $this->grantCapability();
         $this->disagreements(3);
 
-        $result = ApprovedConflicts::fetch(Data::forUser(self::MODERATOR, 'aal1'));
+        $result = ApprovedConflicts::fetch(Caller::account(self::MODERATOR, 'aal1'));
 
         $this->assertSame(3, $result['total']);
         $this->assertNull($result['error']);
@@ -159,7 +159,7 @@ class QueueAndTrailTest extends ModerationTestCase
         $this->grantCapability();
         $this->disagreements(3);
 
-        $result = ApprovedConflicts::fetch(Data::forUser(self::MODERATOR, 'aal1'), 2);
+        $result = ApprovedConflicts::fetch(Caller::account(self::MODERATOR, 'aal1'), 2);
 
         $this->assertSame([7, 8], array_column($result['conflicts'], 'conflictId'));
         $this->assertSame(3, $result['total']);
@@ -169,25 +169,25 @@ class QueueAndTrailTest extends ModerationTestCase
     {
         $this->disagreements(1);
 
-        $this->assertSame(['conflicts' => [], 'total' => 0, 'error' => 'the list is for moderators'], ApprovedConflicts::fetch(Data::forUser(self::MODERATOR, 'aal1')));
+        $this->assertSame(['conflicts' => [], 'total' => 0, 'error' => 'the list is for moderators'], ApprovedConflicts::fetch(Caller::account(self::MODERATOR, 'aal1')));
     }
 
     public function test_an_empty_disagreement_list_has_a_total_of_nothing(): void
     {
         $this->grantCapability();
 
-        $this->assertSame(['conflicts' => [], 'total' => 0, 'error' => null], ApprovedConflicts::fetch(Data::forUser(self::MODERATOR, 'aal1')));
+        $this->assertSame(['conflicts' => [], 'total' => 0, 'error' => null], ApprovedConflicts::fetch(Caller::account(self::MODERATOR, 'aal1')));
     }
 
     public function test_acknowledging_reports_whether_anything_was_cleared(): void
     {
         $this->grantCapability();
         $this->disagreements(1);
-        $client = Data::forUser(self::MODERATOR, 'aal1');
+        $client = Caller::account(self::MODERATOR, 'aal1');
 
         $this->assertTrue(ApprovedConflicts::acknowledge($client, 7));
         $this->assertFalse(ApprovedConflicts::acknowledge($client, 7), 'already cleared');
-        $this->assertFalse(ApprovedConflicts::acknowledge(Data::forUser('33333333-3333-3333-3333-333333333333', 'aal1'), 7), 'somebody who does not moderate');
+        $this->assertFalse(ApprovedConflicts::acknowledge(Caller::account('33333333-3333-3333-3333-333333333333', 'aal1'), 7), 'somebody who does not moderate');
     }
 
     public function test_only_a_plain_positive_whole_number_is_an_entry_id(): void

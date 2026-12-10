@@ -2,14 +2,16 @@
 
 namespace App\Domain\Assets;
 
-use App\Data\Client;
 use App\Data\DataException;
+use App\Data\StagedObjects;
+use App\Domain\Account\Caller;
+use App\Domain\Account\NotAllowed;
 
 /**
  * The staging tier, the private `staged-pictures` bucket, kept on the hub's
- * `staged` disk. Only the admin client can read or
- * write it. Every path here is the content addressed one {@see AssetPath}
- * builds, except a game's logo and banner.
+ * `staged` disk. Only the server caller can read or write it. Every path here
+ * is the content addressed one {@see AssetPath} builds, except a game's logo
+ * and banner.
  */
 final class Staging
 {
@@ -20,11 +22,12 @@ final class Staging
      * {@see StagedAssetExistsException} when an object is already there, which
      * for a content addressed path means nothing needs uploading.
      */
-    public static function put(Client $admin, string $path, string $bytes, string $contentType): void
+    public static function put(Caller $server, string $path, string $bytes, string $contentType): void
     {
+        self::mustBeServer($server);
         $key = ltrim($path, '/');
         try {
-            $admin->uploadObject(self::BUCKET, $key, $bytes, $contentType, false);
+            StagedObjects::upload($key, $bytes, $contentType, false);
         } catch (DataException $e) {
             if ($e->status === 409) {
                 throw new StagedAssetExistsException($key);
@@ -34,20 +37,34 @@ final class Staging
     }
 
     /** Write a game's logo or banner, replacing what was at that fixed path. */
-    public static function putGameImage(Client $admin, string $path, string $bytes, string $contentType): void
+    public static function putGameImage(Caller $server, string $path, string $bytes, string $contentType): void
     {
-        $admin->uploadObject(self::BUCKET, ltrim($path, '/'), $bytes, $contentType, true);
+        self::mustBeServer($server);
+        StagedObjects::upload(ltrim($path, '/'), $bytes, $contentType, true);
     }
 
     /** One object's bytes, or null when nothing is at the path. */
-    public static function download(Client $admin, string $path): ?string
+    public static function download(Caller $server, string $path): ?string
     {
-        return $admin->downloadObject(self::BUCKET, ltrim($path, '/'));
+        self::mustBeServer($server);
+
+        return StagedObjects::download(ltrim($path, '/'));
     }
 
     /** @param list<string> $paths */
-    public static function remove(Client $admin, array $paths): void
+    public static function remove(Caller $server, array $paths): void
     {
-        $admin->removeObjects(self::BUCKET, array_map(fn (string $p) => ltrim($p, '/'), $paths));
+        if ($paths === []) {
+            return;
+        }
+        self::mustBeServer($server);
+        StagedObjects::remove(array_map(fn (string $p) => ltrim($p, '/'), $paths));
+    }
+
+    private static function mustBeServer(Caller $caller): void
+    {
+        if (! $caller->isServer()) {
+            throw new NotAllowed('Only the hub reads and writes staged pictures.');
+        }
     }
 }

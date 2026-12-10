@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Games;
 
-use App\Data\Data;
+use App\Domain\Account\Caller;
 use App\Domain\Games\GameEdits;
 use App\Domain\Games\GameFacts;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -27,7 +27,7 @@ class FactionTextTest extends TestCase
 
     private function edit(string $userId, string $key, string $tagline, string $description): array
     {
-        return GameEdits::editFactionText(Data::forUser($userId, 'aal1'), $userId, 'BA', $key, $tagline, $description);
+        return GameEdits::editFactionText(Caller::account($userId, 'aal1'), $userId, 'BA', $key, $tagline, $description);
     }
 
     private function arm(): object

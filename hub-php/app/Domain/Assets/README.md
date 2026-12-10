@@ -11,7 +11,6 @@
 
 ```php
 use App\Domain\Assets\AssetResolver;
-use App\Data\Data;
 
 $ids = [
     AssetResolver::unit('BYAR', 'armsolar'),                  // buildpic

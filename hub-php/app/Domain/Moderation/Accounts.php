@@ -2,8 +2,8 @@
 
 namespace App\Domain\Moderation;
 
-use App\Data\Client;
 use App\Data\Values;
+use App\Domain\Account\Caller;
 use App\Domain\Account\Capabilities;
 use App\Domain\Account\NotAllowed;
 use Illuminate\Database\QueryException;
@@ -33,7 +33,7 @@ final class Accounts
      *
      * @return array{accounts: list<array{id: string, display_name: string, created_at: string, capabilities: list<string>}>, error: string|null}
      */
-    public static function fetch(Client $session, ?string $search, int $offset): array
+    public static function fetch(Caller $session, ?string $search, int $offset): array
     {
         try {
             return ['accounts' => self::page($session, $search, $offset), 'error' => null];
@@ -51,7 +51,7 @@ final class Accounts
      *
      * @throws NotAllowed when the session may not moderate
      */
-    public static function page(?Client $session, ?string $search, ?int $offset): array
+    public static function page(?Caller $session, ?string $search, ?int $offset): array
     {
         if (! Capabilities::isModerator($session)) {
             throw new NotAllowed('The account directory is for moderators.');

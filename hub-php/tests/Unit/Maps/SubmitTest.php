@@ -2,7 +2,7 @@
 
 namespace Tests\Unit\Maps;
 
-use App\Data\Data;
+use App\Domain\Account\Caller;
 use App\Domain\Maps\Submit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -55,7 +55,7 @@ class SubmitTest extends TestCase
     {
         DB::enableQueryLog();
 
-        Submit::write(Data::admin(), self::submissions('Zed 1.0', 'Alpha 1.0', 'Middle 1.0'), self::USER);
+        Submit::write(Caller::server(), self::submissions('Zed 1.0', 'Alpha 1.0', 'Middle 1.0'), self::USER);
 
         $looked = array_values(array_map(
             fn (array $query) => $query['bindings'][0],
@@ -72,7 +72,7 @@ class SubmitTest extends TestCase
         // Zed is held under other bytes, so what is sent for it is a conflict.
         $this->seedMap('aaaaaaaa-0000-4000-8000-000000000001', 'Zed 1.0', 'zed-1-0', ['source_hash' => 'held']);
 
-        $written = Submit::write(Data::admin(), self::submissions('Zed 1.0', 'Alpha 1.0'), self::USER);
+        $written = Submit::write(Caller::server(), self::submissions('Zed 1.0', 'Alpha 1.0'), self::USER);
 
         $this->assertTrue($written['ok']);
         $this->assertSame(['outcome' => 'stored', 'said' => null], $written['outcomes']['Alpha 1.0']);

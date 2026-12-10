@@ -2,8 +2,7 @@
 
 namespace App\Domain\Profile;
 
-use App\Data\Client;
-use App\Data\Data;
+use App\Domain\Account\Caller;
 use App\Domain\Gallery\Cards;
 use App\Domain\Gallery\GalleryQuery;
 use App\Domain\Gallery\Items;
@@ -45,7 +44,7 @@ final class Contributions
     {
         // v3 lists owned maps and games and carries gallery card data, including unit pictures. An older entry lacks them.
         return HubCache::remember('profile:v3:'.$userId, [HubCache::ITEMS, HubCache::MAPS, HubCache::GAMES, HubCache::ASSETS], HubCache::HOURS, function () use ($userId) {
-            return self::load(Data::anon(), $userId);
+            return self::load(Caller::nobody(), $userId);
         });
     }
 
@@ -54,7 +53,7 @@ final class Contributions
      *
      * @return array{name: string, maps: array{count: int, recent: list<array{slug: string, label: string}>}, pictures: array{count: int}, games: array{count: int, recent: list<array{shortname: string, label: string}>}, items: array{count: int, recent: list<array<string, mixed>>, cards: array<string, mixed>}}|null
      */
-    public static function load(Client $anon, string $userId): ?array
+    public static function load(Caller $anon, string $userId): ?array
     {
         $name = Profiles::name($userId);
         if ($name === null || $name === '') {

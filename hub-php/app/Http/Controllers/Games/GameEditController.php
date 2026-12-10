@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Games;
 
 use App\Auth\HubSession;
-use App\Data\Client;
+use App\Domain\Account\Caller;
 use App\Domain\Games\Cached;
 use App\Domain\Games\Editor;
 use App\Domain\Games\GameEdits;
@@ -35,7 +35,7 @@ class GameEditController extends ModerationController
 {
     public function edit(Request $request, string $shortname): View|RedirectResponse
     {
-        $session = HubSession::client();
+        $session = HubSession::caller();
         $userId = HubSession::userId();
         // The Next page sent a stranger to /auth/sign-in, which never existed.
         if ($session === null || $userId === null) {
@@ -101,7 +101,7 @@ class GameEditController extends ModerationController
     public function details(Request $request, string $shortname): RedirectResponse
     {
         return $this->answerAt($request, GameEdits::editGameDetails(
-            HubSession::client(), HubSession::userId(), $shortname,
+            HubSession::caller(), HubSession::userId(), $shortname,
             self::text($request, 'display_name'), self::text($request, 'description'),
             self::list($request, 'label'), self::list($request, 'url'),
         ), $shortname, 'details');
@@ -110,14 +110,14 @@ class GameEditController extends ModerationController
     public function factions(Request $request, string $shortname): RedirectResponse
     {
         return $this->answerAt($request, GameEdits::editConquestFactions(
-            HubSession::client(), HubSession::userId(), $shortname, self::text($request, 'factions'),
+            HubSession::caller(), HubSession::userId(), $shortname, self::text($request, 'factions'),
         ), $shortname, 'factions');
     }
 
     public function factionText(Request $request, string $shortname): RedirectResponse
     {
         return $this->answerAt($request, GameEdits::editFactionText(
-            HubSession::client(), HubSession::userId(), $shortname,
+            HubSession::caller(), HubSession::userId(), $shortname,
             self::text($request, 'faction_key'), self::text($request, 'faction_tagline'), self::text($request, 'faction_description'),
         ), $shortname, 'faction-'.self::text($request, 'faction_key'));
     }
@@ -125,14 +125,14 @@ class GameEditController extends ModerationController
     public function downloads(Request $request, string $shortname): RedirectResponse
     {
         return $this->answerAt($request, GameEdits::editDownloadSources(
-            HubSession::client(), HubSession::userId(), $shortname, self::text($request, 'downloads'),
+            HubSession::caller(), HubSession::userId(), $shortname, self::text($request, 'downloads'),
         ), $shortname, 'downloads');
     }
 
     public function image(Request $request, string $shortname): RedirectResponse
     {
         return $this->answerAt($request, GameEdits::uploadGameImage(
-            HubSession::client(), HubSession::userId(), $shortname, self::text($request, 'kind'),
+            HubSession::caller(), HubSession::userId(), $shortname, self::text($request, 'kind'),
             $request->file('image'), self::text($request, 'note'),
         ), $shortname, 'picture-'.self::text($request, 'kind'));
     }
@@ -140,42 +140,42 @@ class GameEditController extends ModerationController
     public function removeImage(Request $request, string $shortname): RedirectResponse
     {
         return $this->answerAt($request, GameEdits::removeGameImage(
-            HubSession::client(), HubSession::userId(), $shortname, self::text($request, 'kind'),
+            HubSession::caller(), HubSession::userId(), $shortname, self::text($request, 'kind'),
         ), $shortname, 'picture-'.self::text($request, 'kind'));
     }
 
     public function snippet(Request $request, string $shortname): RedirectResponse
     {
         return $this->answer($request, GameEdits::setSnippet(
-            HubSession::client(), HubSession::userId(), $shortname, self::text($request, 'unit_name'), self::text($request, 'snippet'),
+            HubSession::caller(), HubSession::userId(), $shortname, self::text($request, 'unit_name'), self::text($request, 'snippet'),
         ), '/games/'.$shortname);
     }
 
     public function addMilestone(Request $request, string $shortname): RedirectResponse
     {
         return $this->answerAt($request, Milestones::add(
-            HubSession::client(), HubSession::userId(), $shortname, self::text($request, 'unit_name'), self::text($request, 'milestone_label'),
+            HubSession::caller(), HubSession::userId(), $shortname, self::text($request, 'unit_name'), self::text($request, 'milestone_label'),
         ), $shortname, 'milestones');
     }
 
     public function renameMilestone(Request $request, string $shortname): RedirectResponse
     {
         return $this->answerAt($request, Milestones::rename(
-            HubSession::client(), HubSession::userId(), $shortname, self::text($request, 'unit_name'), self::text($request, 'milestone_label'),
+            HubSession::caller(), HubSession::userId(), $shortname, self::text($request, 'unit_name'), self::text($request, 'milestone_label'),
         ), $shortname, 'milestones');
     }
 
     public function removeMilestone(Request $request, string $shortname): RedirectResponse
     {
         return $this->answerAt($request, Milestones::remove(
-            HubSession::client(), HubSession::userId(), $shortname, self::text($request, 'unit_name'),
+            HubSession::caller(), HubSession::userId(), $shortname, self::text($request, 'unit_name'),
         ), $shortname, 'milestones');
     }
 
     /** The game page says what happened. A signed out visitor is sent to sign in. */
     public function requestOwnership(Request $request, string $shortname): RedirectResponse
     {
-        $session = HubSession::client();
+        $session = HubSession::caller();
         $userId = HubSession::userId();
         if ($session === null || $userId === null) {
             return redirect('/sign-in?next='.rawurlencode('/games/'.$shortname));
@@ -215,7 +215,7 @@ class GameEditController extends ModerationController
     public function offer(Request $request, string $shortname): RedirectResponse
     {
         $offerId = GameDecisions::offerId($request->input('offer'));
-        $session = HubSession::client();
+        $session = HubSession::caller();
         $state = match (true) {
             $offerId === null => ['ok' => false, 'message' => GameDecisions::OFFER_MESSAGES['notSent']],
             $session === null => ['ok' => false, 'message' => GameDecisions::OFFER_MESSAGES['signedOut']],
@@ -225,11 +225,11 @@ class GameEditController extends ModerationController
         return $this->answerAt($request, $state, $shortname, 'downloads');
     }
 
-    /** @param callable(Client, string): array{ok: bool, message: string, flash?: string} $write */
+    /** @param callable(Caller, string): array{ok: bool, message: string, flash?: string} $write */
     private function hideOrShow(Request $request, string $shortname, callable $write): RedirectResponse
     {
         $messages = GameDecisions::VISIBILITY_MESSAGES;
-        $session = HubSession::client();
+        $session = HubSession::caller();
         $userId = HubSession::userId();
         if ($session === null || $userId === null) {
             return $this->answerAt($request, ['ok' => false, 'message' => $messages['signedOut']], $shortname, 'visibility');

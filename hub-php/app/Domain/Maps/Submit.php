@@ -2,9 +2,9 @@
 
 namespace App\Domain\Maps;
 
-use App\Data\Client;
 use App\Data\Tables;
 use App\Data\Values;
+use App\Domain\Account\Caller;
 use App\Domain\Firehose\Firehose;
 use App\Domain\Points\CommunityPoints;
 use Illuminate\Database\QueryException;
@@ -43,10 +43,10 @@ final class Submit
      * @param  list<array{entry: array<string, mixed>, slug: string, slug_alternative: string, facts_digest: string}>  $submissions
      * @return array{ok: true, outcomes: array<string, array{outcome: string, said: string|null}>}|array{ok: false, rateLimited: bool}
      */
-    public static function write(Client $client, array $submissions, string $submittedBy): array
+    public static function write(Caller $client, array $submissions, string $submittedBy): array
     {
         // Only the hub's own server code writes the catalogue, after it has checked the token.
-        if ($client->role() !== 'service_role') {
+        if (! $client->isServer()) {
             return ['ok' => false, 'rateLimited' => false];
         }
         $ordered = $submissions;

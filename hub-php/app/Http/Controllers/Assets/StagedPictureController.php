@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers\Assets;
 
-use App\Data\Data;
 use App\Data\DataException;
+use App\Domain\Account\Caller;
 use App\Domain\Assets\AssetPath;
 use App\Domain\Assets\Bucket;
 use App\Domain\Assets\StagedGameArt;
@@ -34,7 +34,7 @@ class StagedPictureController extends Controller
     public function staged(string $path): Response
     {
         try {
-            $picture = Bucket::fetchApprovedStagedPicture(Data::admin(), $path);
+            $picture = Bucket::fetchApprovedStagedPicture(Caller::server(), $path);
         } catch (DataException) {
             return self::refused(502);
         }
@@ -87,7 +87,7 @@ class StagedPictureController extends Controller
         }
 
         try {
-            $art = StagedGameArt::fetch(Data::admin(), $shortname, $kind, $hash);
+            $art = StagedGameArt::fetch(Caller::server(), $shortname, $kind, $hash);
         } catch (DataException) {
             return self::refused(502);
         }

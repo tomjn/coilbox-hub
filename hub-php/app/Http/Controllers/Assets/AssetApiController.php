@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers\Assets;
 
-use App\Data\Data;
 use App\Data\DataException;
+use App\Domain\Account\Caller;
 use App\Domain\Assets\AssetHaveApi;
 use App\Domain\Assets\AssetPicturesApi;
 use App\Domain\Assets\AssetResolver;
@@ -148,7 +148,7 @@ class AssetApiController extends Controller
         // The hub's own hash of the bytes. A declared one would let an uploader pick which picture to overwrite.
         $hash = hash('sha256', $bytes);
 
-        $check = Upload::check($auth->userId, $declaration, $hash, fn () => Upload::mayReplaceAnyAsset($auth->client));
+        $check = Upload::check($auth->userId, $declaration, $hash, fn () => Upload::mayReplaceAnyAsset($auth->caller));
 
         // Before the answer either way: the 409 for another account's row is where this case lands.
         if (($check['conflict'] ?? null) !== null) {
@@ -160,14 +160,14 @@ class AssetApiController extends Controller
 
         // An object already at a content addressed path holds these exact bytes, so a collision is a reuse.
         try {
-            Staging::put(Data::admin(), $check['path'], $bytes, $declaration['mime']);
+            Staging::put(Caller::server(), $check['path'], $bytes, $declaration['mime']);
         } catch (StagedAssetExistsException) {
             // Kept as it is.
         } catch (DataException) {
             return Api::error('The asset store would not accept that upload just now.', 502);
         }
 
-        $skipQueue = Upload::skipsQueue($auth->client) || Upload::ownsGame($auth->userId, $declaration['identity']);
+        $skipQueue = Upload::skipsQueue($auth->caller) || Upload::ownsGame($auth->userId, $declaration['identity']);
 
         $assetId = Upload::write($auth->userId, $declaration, $hash, $check['path'], $image, $check['replacing'], $skipQueue);
         if ($assetId === null) {

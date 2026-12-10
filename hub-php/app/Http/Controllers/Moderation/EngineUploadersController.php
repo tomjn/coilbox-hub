@@ -17,7 +17,7 @@ class EngineUploadersController extends ModerationController
 {
     public function index(Request $request): View|RedirectResponse
     {
-        $client = Access::moderatorClient();
+        $client = Access::moderatorCaller();
         if ($client === null) {
             return Access::refuse('/moderation/engines');
         }
@@ -43,7 +43,7 @@ class EngineUploadersController extends ModerationController
 
     public function grant(Request $request): RedirectResponse
     {
-        if (Access::moderatorClient() === null) {
+        if (Access::moderatorCaller() === null) {
             return $this->back('/moderation/engines');
         }
         $userId = trim((string) $request->input('user_id', ''));
@@ -60,7 +60,7 @@ class EngineUploadersController extends ModerationController
 
     public function revoke(Request $request): RedirectResponse
     {
-        if (Access::moderatorClient() === null) {
+        if (Access::moderatorCaller() === null) {
             return $this->back('/moderation/engines');
         }
         $state = EngineUploaders::revoke(trim((string) $request->input('user_id', '')))

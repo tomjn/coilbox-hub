@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Gallery;
 
 use App\Auth\HubSession;
-use App\Data\Data;
+use App\Domain\Account\Caller;
 use App\Domain\Account\NotAllowed;
 use App\Domain\Downloads\Downloads;
 use App\Domain\Gallery\Art\ItemArt;
@@ -57,7 +57,7 @@ class ItemController extends Controller
      */
     public function withdrawn(string $id): Response|RedirectResponse
     {
-        $client = HubSession::client();
+        $client = HubSession::caller();
         $userId = HubSession::userId();
         if ($client === null || $userId === null) {
             return $this->notFound($id);
@@ -69,7 +69,7 @@ class ItemController extends Controller
         if (($item['deleted_at'] ?? null) === null) {
             return redirect('/item/'.$id);
         }
-        $pictures = ItemPage::pictures(Data::admin(), $item);
+        $pictures = ItemPage::pictures(Caller::server(), $item);
 
         $moderator = (Nav::current()['moderation'] ?? null) === 'granted';
 
@@ -113,7 +113,7 @@ class ItemController extends Controller
             return $back->with('featureState', ['ok' => false, 'message' => 'The form did not reach the hub. Reload the page and try again.']);
         }
         $featured = $request->input('featured') === 'true';
-        $client = HubSession::client();
+        $client = HubSession::caller();
         if ($client === null) {
             return $back->with('featureState', ['ok' => false, 'message' => 'You are signed out. Sign in, then try again.']);
         }

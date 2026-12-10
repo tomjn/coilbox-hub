@@ -2,8 +2,8 @@
 
 namespace App\Domain\Moderation;
 
-use App\Data\Client;
 use App\Data\Values;
+use App\Domain\Account\Caller;
 use App\Domain\Account\Capabilities;
 use App\Domain\Maps\MapTables;
 use App\Domain\Profile\Author;
@@ -34,9 +34,9 @@ final class MapOwnership
      * an open request for it, or `notSaved`, which is also the answer for a
      * session that is not `$userId`'s own.
      */
-    public static function ask(?Client $session, string $userId, ?string $mapId, ?string $authorKey, ?string $note): string
+    public static function ask(?Caller $session, string $userId, ?string $mapId, ?string $authorKey, ?string $note): string
     {
-        if ($session?->role() !== 'authenticated' || $session->knownUserId() !== $userId) {
+        if ($session?->userId() !== $userId) {
             return 'notSaved';
         }
         $row = [
@@ -76,10 +76,10 @@ final class MapOwnership
      * The requests this visitor may read, as `r`: none signed out, their own
      * signed in, and every one for a moderator.
      */
-    public static function requests(?Client $viewer): Builder
+    public static function requests(?Caller $viewer): Builder
     {
         $query = DB::table('map_ownership_request as r');
-        $userId = $viewer?->role() === 'authenticated' ? $viewer->knownUserId() : null;
+        $userId = $viewer?->userId();
         if ($userId === null) {
             return $query->whereRaw('1 = 0');
         }
@@ -110,7 +110,7 @@ final class MapOwnership
      * approved and ownership still did not move. A session that may not
      * moderate changes nothing.
      */
-    public static function decideRequest(?Client $session, string $userId, string $id, bool $approve): bool
+    public static function decideRequest(?Caller $session, string $userId, string $id, bool $approve): bool
     {
         if ($id === '' || ! ctype_digit($id) || ! Capabilities::isModerator($session)) {
             return true;

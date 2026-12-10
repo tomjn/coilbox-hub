@@ -4,6 +4,7 @@ namespace Tests\Feature\Profile;
 
 use App\Data\Data;
 use App\Data\DataException;
+use App\Domain\Account\Caller;
 use App\Domain\Account\NotAllowed;
 use App\Domain\Profile\Profiles;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
@@ -36,13 +37,13 @@ class ProfilesTest extends TestCase
 
     public function test_an_account_changes_its_own_name(): void
     {
-        $this->assertNull(Profiles::rename(Data::forUser(self::OWNER, 'aal1'), self::OWNER, 'Owner the Second'));
+        $this->assertNull(Profiles::rename(Caller::account(self::OWNER, 'aal1'), self::OWNER, 'Owner the Second'));
         $this->assertSame('Owner the Second', $this->nameOf(self::OWNER));
     }
 
     public function test_nobody_changes_somebody_elses_name(): void
     {
-        foreach (['a stranger' => Data::forUser(self::STRANGER, 'aal2'), 'a signed out visitor' => Data::anon(), 'the admin client' => Data::admin(), 'no session' => null] as $who => $session) {
+        foreach (['a stranger' => Caller::account(self::STRANGER, 'aal2'), 'a signed out visitor' => Caller::nobody(), 'the admin client' => Caller::server(), 'no session' => null] as $who => $session) {
             try {
                 Profiles::rename($session, self::OWNER, 'Taken over');
                 $this->fail($who.' changed the name');
@@ -54,7 +55,7 @@ class ProfilesTest extends TestCase
 
     public function test_a_name_held_in_any_case_is_taken(): void
     {
-        $this->assertSame(Profiles::TAKEN, Profiles::rename(Data::forUser(self::OWNER, 'aal1'), self::OWNER, 'sTrAnGeR'));
+        $this->assertSame(Profiles::TAKEN, Profiles::rename(Caller::account(self::OWNER, 'aal1'), self::OWNER, 'sTrAnGeR'));
         $this->assertSame('Owner', $this->nameOf(self::OWNER));
     }
 
@@ -67,7 +68,7 @@ class ProfilesTest extends TestCase
 
     public function test_a_name_outside_2_to_40_characters_once_trimmed_is_refused(): void
     {
-        $session = Data::forUser(self::OWNER, 'aal1');
+        $session = Caller::account(self::OWNER, 'aal1');
         $this->assertSame(Profiles::OUT_OF_RANGE, Profiles::rename($session, self::OWNER, ' x '));
         $this->assertSame(Profiles::OUT_OF_RANGE, Profiles::rename($session, self::OWNER, str_repeat('x', 41)));
         $this->signedInAs(self::OWNER)->post('/account/rename', ['displayName' => 'x'])
@@ -78,7 +79,7 @@ class ProfilesTest extends TestCase
     public function test_an_account_with_no_profile_saves_nothing(): void
     {
         $fresh = 'cccccccc-0000-4000-8000-00000000000c';
-        $this->assertSame(Profiles::MISSING, Profiles::rename(Data::forUser($fresh, 'aal1'), $fresh, 'Newcomer'));
+        $this->assertSame(Profiles::MISSING, Profiles::rename(Caller::account($fresh, 'aal1'), $fresh, 'Newcomer'));
         $this->assertSame(0, DB::table('profile')->where('user_id', $fresh)->count());
     }
 

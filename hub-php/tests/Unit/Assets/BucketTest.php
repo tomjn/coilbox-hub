@@ -2,9 +2,9 @@
 
 namespace Tests\Unit\Assets;
 
-use App\Data\Data;
 use App\Data\DataException;
 use App\Data\StagedObjects;
+use App\Domain\Account\Caller;
 use App\Domain\Assets\Bucket;
 use App\Domain\Assets\Cdn;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -53,7 +53,7 @@ class BucketTest extends TestCase
 
     private function fetch(): ?array
     {
-        return Bucket::fetchApprovedStagedPicture(Data::admin(), self::PATH);
+        return Bucket::fetchApprovedStagedPicture(Caller::server(), self::PATH);
     }
 
     public function test_an_approved_bucket_rows_bytes_are_read_from_the_bucket_at_its_path(): void
@@ -67,7 +67,7 @@ class BucketTest extends TestCase
     {
         $this->stage(moderation: 'pending');
         $this->assertNull($this->fetch());
-        $this->assertNull(Bucket::fetchApprovedStagedPicture(Data::admin(), 'units/bar/buildpic/other.webp'));
+        $this->assertNull(Bucket::fetchApprovedStagedPicture(Caller::server(), 'units/bar/buildpic/other.webp'));
     }
 
     public function test_a_promoted_row_answers_with_its_durable_url_and_needs_no_object(): void

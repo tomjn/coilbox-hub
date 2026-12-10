@@ -84,7 +84,7 @@ class ServerEditController extends Controller
     {
         $userId = HubSession::userId();
 
-        return $userId !== null && (LobbyServerOwnership::owns($userId, $server) || Access::isModerator(HubSession::client()));
+        return $userId !== null && (LobbyServerOwnership::owns($userId, $server) || Access::isModerator(HubSession::caller()));
     }
 
     private static function editable(string $slug): object

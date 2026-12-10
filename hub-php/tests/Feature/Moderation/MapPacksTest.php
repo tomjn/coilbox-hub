@@ -4,6 +4,7 @@ namespace Tests\Feature\Moderation;
 
 use App\Data\Data;
 use App\Data\DataException;
+use App\Domain\Account\Caller;
 use App\Domain\Moderation\MapPacks;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
@@ -86,7 +87,7 @@ class MapPacksTest extends ModerationTestCase
         DB::table('map_pack_map')->insert(['pack_id' => self::PACK_ID, 'map_name' => 'Isis 1.3', 'position' => 0]);
         $text = ['title' => 'New', 'blurb' => null];
 
-        foreach ([null, Data::anon(), Data::forUser('dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'aal1'), Data::admin()] as $session) {
+        foreach ([null, Caller::nobody(), Caller::account('dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'aal1'), Caller::server()] as $session) {
             $this->assertNull(MapPacks::create($session, $text));
             $this->assertSame('notAllowed', MapPacks::change($session, self::PACK_ID, $text));
             $this->assertFalse(MapPacks::removeMap($session, self::PACK_ID, 'Isis 1.3'));
@@ -94,7 +95,7 @@ class MapPacksTest extends ModerationTestCase
         }
         $this->assertSame([1, 'BAR maps', ['Isis 1.3']], [DB::table('map_pack')->count(), DB::table('map_pack')->value('title'), DB::table('map_pack_map')->pluck('map_name')->all()]);
 
-        $moderator = Data::forUser(self::MODERATOR, 'aal1');
+        $moderator = Caller::account(self::MODERATOR, 'aal1');
         $this->assertNotNull(MapPacks::create($moderator, $text));
         $this->assertSame('changed', MapPacks::change($moderator, self::PACK_ID, $text));
         $this->assertTrue(MapPacks::removeMap($moderator, self::PACK_ID, 'Isis 1.3'));

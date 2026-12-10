@@ -2,8 +2,8 @@
 
 namespace App\Domain\Assets;
 
-use App\Data\Client;
 use App\Data\Values;
+use App\Domain\Account\Caller;
 use App\Domain\Moderation\Access;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
@@ -31,7 +31,7 @@ final class PictureModeration
      *
      * @throws ModeratorRequired
      */
-    public static function approve(Client $session, array $ids): int
+    public static function approve(Caller $session, array $ids): int
     {
         $moderator = self::moderator($session, 'approving pictures needs can_moderate');
 
@@ -46,7 +46,7 @@ final class PictureModeration
      * @throws ModeratorRequired
      * @throws InvalidArgumentException for any other kind
      */
-    public static function reject(Client $session, string $id, string $kind): bool
+    public static function reject(Caller $session, string $id, string $kind): bool
     {
         $moderator = self::moderator($session, 'rejecting a picture needs can_moderate');
         if (! in_array($kind, ['safety', 'editorial'], true)) {
@@ -63,7 +63,7 @@ final class PictureModeration
      *
      * @throws ModeratorRequired
      */
-    public static function return(Client $session, string $id): bool
+    public static function return(Caller $session, string $id): bool
     {
         $moderator = self::moderator($session, 'returning a picture to the queue needs can_moderate');
         $releasedBefore = self::holdEnds();
@@ -82,7 +82,7 @@ final class PictureModeration
      *
      * @throws ModeratorRequired
      */
-    public static function approvedSourceConflicts(Client $session, int $limit): array
+    public static function approvedSourceConflicts(Caller $session, int $limit): array
     {
         self::moderator($session, 'the list is for moderators');
         $open = fn () => DB::table('asset_source_conflict as c')->join('asset as a', 'a.id', '=', 'c.asset_id')
@@ -116,7 +116,7 @@ final class PictureModeration
      *
      * @throws ModeratorRequired
      */
-    public static function acknowledgeSourceConflict(Client $session, int $conflictId): bool
+    public static function acknowledgeSourceConflict(Caller $session, int $conflictId): bool
     {
         $moderator = self::moderator($session, 'clearing a disagreement needs can_moderate');
 
@@ -157,9 +157,9 @@ final class PictureModeration
     }
 
     /** The moderator's account id. */
-    private static function moderator(Client $session, string $refusal): string
+    private static function moderator(Caller $session, string $refusal): string
     {
-        $userId = $session->knownUserId();
+        $userId = $session->userId();
         if ($userId === null || ! Access::isModerator($session)) {
             throw new ModeratorRequired($refusal);
         }

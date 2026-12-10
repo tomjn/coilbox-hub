@@ -152,7 +152,7 @@ class ReplaysController extends Controller
             'unitNames' => ReplayPage::unitNames($replay, $tiled),
             'signedIn' => HubSession::userId() !== null,
             // A moderator sees the forms that hide chat and take the replay down.
-            'moderator' => Access::isModerator(HubSession::client()),
+            'moderator' => Access::isModerator(HubSession::caller()),
         ]);
     }
 

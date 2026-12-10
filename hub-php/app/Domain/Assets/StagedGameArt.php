@@ -2,8 +2,8 @@
 
 namespace App\Domain\Assets;
 
-use App\Data\Client;
 use App\Data\DataException;
+use App\Domain\Account\Caller;
 use App\Domain\Games\GameArt;
 use App\Domain\Games\Viewer;
 use Illuminate\Database\QueryException;
@@ -29,7 +29,7 @@ final class StagedGameArt
      *
      * @return array{bytes: string, mime: string}|array{promoted: string}|null
      */
-    public static function fetch(Client $admin, string $shortname, string $kind, string $hash): ?array
+    public static function fetch(Caller $admin, string $shortname, string $kind, string $hash): ?array
     {
         try {
             $row = Viewer::anyone()->games(DB::table('game as g'))

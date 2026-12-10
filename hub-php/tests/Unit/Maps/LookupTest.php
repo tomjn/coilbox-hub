@@ -2,7 +2,7 @@
 
 namespace Tests\Unit\Maps;
 
-use App\Data\Data;
+use App\Domain\Account\Caller;
 use App\Domain\Maps\Have;
 use App\Domain\Maps\Lookup;
 use App\Domain\Maps\Packs;
@@ -33,7 +33,7 @@ class LookupTest extends TestCase
     {
         $this->map(self::COMET, ['slug' => 'comet']);
 
-        $facts = Lookup::facts(Data::admin(), [self::COMET, 'Never 1.0']);
+        $facts = Lookup::facts(Caller::server(), [self::COMET, 'Never 1.0']);
 
         $this->assertSame([self::COMET], array_keys($facts));
         $this->assertSame('comet', $facts[self::COMET]['slug']);
@@ -49,14 +49,14 @@ class LookupTest extends TestCase
         }
         $this->map(self::TAKEN_DOWN, ['listed' => false]);
 
-        $this->assertSame([self::COMET, 'Rendered 1.0'], array_keys(Lookup::facts(Data::admin(), [self::COMET, self::TAKEN_DOWN, 'Rendered 1.0'])));
+        $this->assertSame([self::COMET, 'Rendered 1.0'], array_keys(Lookup::facts(Caller::server(), [self::COMET, self::TAKEN_DOWN, 'Rendered 1.0'])));
     }
 
     public function test_a_map_is_listed_with_no_licence_row_at_all(): void
     {
         $this->map(self::COMET);
 
-        $this->assertSame([self::COMET], array_keys(Lookup::facts(Data::admin(), [self::COMET])));
+        $this->assertSame([self::COMET], array_keys(Lookup::facts(Caller::server(), [self::COMET])));
     }
 
     public function test_by_slug_answers_nothing_for_a_map_that_is_not_listed(): void
@@ -64,8 +64,8 @@ class LookupTest extends TestCase
         $this->map(self::COMET, ['slug' => 'comet']);
         $this->map(self::TAKEN_DOWN, ['slug' => 'gone', 'listed' => false]);
 
-        $this->assertSame(self::COMET, Lookup::bySlug(Data::admin(), 'comet')['map_name']);
-        $this->assertSame(['map_name' => null, 'map' => null], Lookup::bySlug(Data::admin(), 'gone'));
+        $this->assertSame(self::COMET, Lookup::bySlug(Caller::server(), 'comet')['map_name']);
+        $this->assertSame(['map_name' => null, 'map' => null], Lookup::bySlug(Caller::server(), 'gone'));
     }
 
     public function test_a_read_that_fails_says_so(): void
@@ -73,7 +73,7 @@ class LookupTest extends TestCase
         $this->map(self::COMET);
 
         $this->failQueriesOn('map');
-        $this->assertNull(Lookup::facts(Data::admin(), [self::COMET]));
+        $this->assertNull(Lookup::facts(Caller::server(), [self::COMET]));
     }
 
     public function test_have_reads_the_two_columns_that_decide_a_status(): void

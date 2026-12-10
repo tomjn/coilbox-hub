@@ -20,7 +20,7 @@ class OpsController extends ModerationController
 {
     public function show(): View|RedirectResponse
     {
-        if (Access::moderatorClient() === null) {
+        if (Access::moderatorCaller() === null) {
             return Access::refuse('/ops');
         }
         $now = new DateTimeImmutable;

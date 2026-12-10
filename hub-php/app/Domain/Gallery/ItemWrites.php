@@ -2,8 +2,8 @@
 
 namespace App\Domain\Gallery;
 
-use App\Data\Client;
 use App\Data\Values;
+use App\Domain\Account\Caller;
 use App\Domain\Account\Capabilities;
 use App\Domain\Account\NotAllowed;
 use Illuminate\Support\Facades\DB;
@@ -142,9 +142,9 @@ final class ItemWrites
      *
      * @throws NotAllowed unless the session may moderate now
      */
-    public static function feature(string $itemId, ?Client $session, bool $featured): bool
+    public static function feature(string $itemId, ?Caller $session, bool $featured): bool
     {
-        $userId = $session?->knownUserId();
+        $userId = $session?->userId();
         if ($userId === null || ! Capabilities::isModerator($session)) {
             throw new NotAllowed('Featuring a gallery item needs can_moderate.');
         }

@@ -2,7 +2,7 @@
 
 namespace App\Domain\Mirrors;
 
-use App\Data\Client;
+use App\Domain\Account\Caller;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -151,7 +151,7 @@ final class MirrorRequests
     }
 
     /** @return array{ok: bool, message: string} */
-    public static function approve(Client $moderator, string $moderatorId, string $key, Identity $identity): array
+    public static function approve(Caller $moderator, string $moderatorId, string $key, Identity $identity): array
     {
         $request = self::waiting($key)->first();
         if ($request === null) {

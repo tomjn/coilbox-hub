@@ -31,7 +31,7 @@ class ProfileApiController extends Controller
             return $auth;
         }
 
-        $moderator = Access::isModerator($auth->client);
+        $moderator = Access::isModerator($auth->caller);
 
         return Api::json([
             'display_name' => Profiles::name($auth->userId),

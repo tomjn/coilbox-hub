@@ -117,7 +117,7 @@ class WidgetEditController extends Controller
         }
         $widget = Widgets::find($id) ?? abort(404);
 
-        return WidgetEdit::mayEdit($widget, $userId, fn () => Access::isModerator(HubSession::client())) ? $widget : abort(403);
+        return WidgetEdit::mayEdit($widget, $userId, fn () => Access::isModerator(HubSession::caller())) ? $widget : abort(403);
     }
 
     private static function editPath(string $id): string

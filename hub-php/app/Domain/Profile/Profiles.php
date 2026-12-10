@@ -2,9 +2,9 @@
 
 namespace App\Domain\Profile;
 
-use App\Data\Client;
 use App\Data\Tables;
 use App\Data\Values;
+use App\Domain\Account\Caller;
 use App\Domain\Account\NotAllowed;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -82,9 +82,9 @@ final class Profiles
      *
      * @throws NotAllowed for anybody else, signed out visitors included
      */
-    public static function rename(?Client $session, string $userId, string $name): ?string
+    public static function rename(?Caller $session, string $userId, string $name): ?string
     {
-        if ($session?->role() !== 'authenticated' || $session->knownUserId() !== $userId) {
+        if ($session?->userId() !== $userId) {
             throw new NotAllowed('Only the account itself may change its display name.');
         }
         if (! self::fits(Tables::btrim($name))) {

@@ -2,7 +2,7 @@
 
 namespace App\Domain\Og;
 
-use App\Data\Data;
+use App\Domain\Account\Caller;
 use App\Domain\Assets\Bucket;
 use App\Domain\Assets\StagedGameArt;
 use App\Domain\Gallery\ItemPage;
@@ -107,7 +107,7 @@ final class Cards
         try {
             $staged = Bucket::tierUrl('');
             if ($picture['from'] === 'bucket' && str_starts_with($url, $staged)) {
-                $art = Bucket::fetchApprovedStagedPicture(Data::admin(), substr($url, strlen($staged)));
+                $art = Bucket::fetchApprovedStagedPicture(Caller::server(), substr($url, strlen($staged)));
                 if (isset($art['bytes'])) {
                     return $art['bytes'];
                 }
@@ -201,7 +201,7 @@ final class Cards
     {
         try {
             if (($page['logo_staged_tier'] ?? null) === 'bucket' && ($page['logo_hash'] ?? null)) {
-                $art = StagedGameArt::fetch(Data::admin(), $page['shortname'], 'logo', $page['logo_hash']);
+                $art = StagedGameArt::fetch(Caller::server(), $page['shortname'], 'logo', $page['logo_hash']);
 
                 return isset($art['bytes']) && in_array($art['mime'], self::LOGO_TYPES, true) ? $art['bytes'] : null;
             }

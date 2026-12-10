@@ -38,7 +38,7 @@ class EnginesController extends Controller
     public function show(string $version, string $platform): View
     {
         $engine = Engines::find($version, $platform) ?? abort(404);
-        $client = HubSession::client();
+        $client = HubSession::caller();
         $user = HubSession::userId();
 
         return view('engines.show', [
@@ -54,7 +54,7 @@ class EnginesController extends Controller
     public function note(Request $request, string $version, string $platform): RedirectResponse
     {
         $engine = Engines::find($version, $platform) ?? abort(404);
-        $client = HubSession::client();
+        $client = HubSession::caller();
         $user = HubSession::userId();
         if ($client === null || $user === null) {
             return redirect('/publish');
@@ -71,7 +71,7 @@ class EnginesController extends Controller
     public function withdraw(string $version, string $platform): RedirectResponse
     {
         $engine = Engines::find($version, $platform) ?? abort(404);
-        $client = HubSession::client();
+        $client = HubSession::caller();
         if ($client === null || HubSession::userId() === null) {
             return redirect('/publish');
         }

@@ -2,8 +2,8 @@
 
 namespace App\Domain\Moderation;
 
-use App\Data\Client;
 use App\Data\DataException;
+use App\Domain\Account\Caller;
 use App\Domain\Mirrors\MirrorRequests;
 use App\Domain\Replays\LobbyServerOwnership;
 use App\Domain\Replays\PlayerClaims;
@@ -35,7 +35,7 @@ final class Waiting
      *
      * @return array<string, int>
      */
-    public static function counts(Client $moderator): array
+    public static function counts(Caller $moderator): array
     {
         $kept = Cache::get(self::KEY);
         if (is_array($kept)) {
@@ -61,7 +61,7 @@ final class Waiting
      *
      * @return array{counts: array<string, int>, complete: bool}
      */
-    private static function read(Client $moderator): array
+    private static function read(Caller $moderator): array
     {
         $reads = [
             'reports' => fn () => DB::table('report')->whereNull('handled_at')->count(),

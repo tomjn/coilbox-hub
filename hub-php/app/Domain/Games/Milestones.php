@@ -2,7 +2,7 @@
 
 namespace App\Domain\Games;
 
-use App\Data\Client;
+use App\Domain\Account\Caller;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -163,7 +163,7 @@ final class Milestones
     }
 
     /** @return array{ok: bool, message: string} */
-    public static function add(?Client $session, ?string $userId, string $shortname, string $unitName, string $label): array
+    public static function add(?Caller $session, ?string $userId, string $shortname, string $unitName, string $label): array
     {
         return self::write($session, $userId, $shortname, $unitName, $label, function (string $gameId, string $unitName, string $label) {
             if (! DB::table('game_unit')->where('game_id', $gameId)->where('unit_name', $unitName)->whereNull('removed_at')->exists()) {
@@ -182,7 +182,7 @@ final class Milestones
     }
 
     /** @return array{ok: bool, message: string} */
-    public static function rename(?Client $session, ?string $userId, string $shortname, string $unitName, string $label): array
+    public static function rename(?Caller $session, ?string $userId, string $shortname, string $unitName, string $label): array
     {
         return self::write($session, $userId, $shortname, $unitName, $label, function (string $gameId, string $unitName, string $label) {
             $changed = DB::table('game_milestone_unit')->where('game_id', $gameId)->where('unit_name', $unitName)->exists();
@@ -197,7 +197,7 @@ final class Milestones
     }
 
     /** @return array{ok: bool, message: string} */
-    public static function remove(?Client $session, ?string $userId, string $shortname, string $unitName): array
+    public static function remove(?Caller $session, ?string $userId, string $shortname, string $unitName): array
     {
         return self::write($session, $userId, $shortname, $unitName, null, function (string $gameId, string $unitName) {
             $removed = DB::table('game_milestone_unit')->where('game_id', $gameId)->where('unit_name', $unitName)->delete();
@@ -214,7 +214,7 @@ final class Milestones
      * @param  callable(string, string, string): array{ok: bool, message: string}  $change
      * @return array{ok: bool, message: string}
      */
-    private static function write(?Client $session, ?string $userId, string $shortname, string $unitName, ?string $label, callable $change): array
+    private static function write(?Caller $session, ?string $userId, string $shortname, string $unitName, ?string $label, callable $change): array
     {
         if ($shortname === '' || $unitName === '') {
             return self::no('notSent');

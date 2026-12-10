@@ -18,7 +18,7 @@ class UsersController extends ModerationController
 {
     public function index(Request $request): View|RedirectResponse
     {
-        $client = Access::moderatorClient();
+        $client = Access::moderatorCaller();
         if ($client === null) {
             return Access::refuse('/moderation/users');
         }

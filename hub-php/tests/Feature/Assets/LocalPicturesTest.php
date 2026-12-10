@@ -6,6 +6,7 @@ use App\Data\Data;
 use App\Data\DataException;
 use App\Data\StagedObjects;
 use App\Data\Values;
+use App\Domain\Account\Caller;
 use App\Domain\Assets\AssetWrites;
 use App\Domain\Assets\ModeratorRequired;
 use App\Domain\Assets\PictureModeration;
@@ -110,7 +111,7 @@ class LocalPicturesTest extends ModerationTestCase
         $this->asset();
 
         try {
-            PictureModeration::approve(Data::forUser(self::MODERATOR, 'aal1'), [self::ASSET]);
+            PictureModeration::approve(Caller::account(self::MODERATOR, 'aal1'), [self::ASSET]);
             $this->fail('Expected a refusal');
         } catch (ModeratorRequired) {
             // Refused.
@@ -137,14 +138,14 @@ class LocalPicturesTest extends ModerationTestCase
         } catch (SafetyRejectionIsFinal) {
             // Refused.
         }
-        $this->assertFalse(PictureModeration::return(Data::forUser(self::MODERATOR, 'aal1'), self::ASSET));
+        $this->assertFalse(PictureModeration::return(Caller::account(self::MODERATOR, 'aal1'), self::ASSET));
     }
 
     public function test_returning_works_until_an_editorial_rejection_lets_go_of_its_staged_bytes(): void
     {
         $this->grantCapability();
         $this->asset(['moderation' => 'rejected', 'rejection_kind' => 'editorial']);
-        $moderator = Data::forUser(self::MODERATOR, 'aal1');
+        $moderator = Caller::account(self::MODERATOR, 'aal1');
 
         $this->assertTrue(PictureModeration::return($moderator, self::ASSET));
         $row = DB::table('asset')->find(self::ASSET);
@@ -165,7 +166,7 @@ class LocalPicturesTest extends ModerationTestCase
         DB::table('game_faction')->insert(['game_id' => $game, 'key' => 'arm', 'name' => 'Arm', 'logo_path' => 'factions/arm.webp', 'logo_hash' => 'h']);
         $this->asset(['unit_name' => null, 'faction_key' => 'arm', 'variant' => 'logo', 'moderation' => 'approved', 'approval_source' => 'moderator', 'tier' => 'static', 'path' => 'factions/arm.webp']);
 
-        $this->assertTrue(PictureModeration::reject(Data::forUser(self::MODERATOR, 'aal1'), self::ASSET, 'editorial'));
+        $this->assertTrue(PictureModeration::reject(Caller::account(self::MODERATOR, 'aal1'), self::ASSET, 'editorial'));
 
         $this->assertNull(DB::table('game_faction')->value('logo_path'));
     }
@@ -202,7 +203,7 @@ class LocalPicturesTest extends ModerationTestCase
         $this->assertTrue(SourceConflict::record($conflict));
         $this->assertSame(1, DB::table('asset_source_conflict')->count());
 
-        $moderator = Data::forUser(self::MODERATOR, 'aal1');
+        $moderator = Caller::account(self::MODERATOR, 'aal1');
         $listed = PictureModeration::approvedSourceConflicts($moderator, 10);
         $this->assertSame([self::ASSET, 'raw-def', 1], [$listed[0]['asset_id'], $listed[0]['reported_source_hash'], $listed[0]['total']]);
 

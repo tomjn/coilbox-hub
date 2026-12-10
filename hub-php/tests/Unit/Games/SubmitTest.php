@@ -2,7 +2,7 @@
 
 namespace Tests\Unit\Games;
 
-use App\Data\Data;
+use App\Domain\Account\Caller;
 use App\Domain\Games\Js;
 use App\Domain\Games\Submit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -114,12 +114,12 @@ class SubmitTest extends TestCase
 
     public function test_one_request_carries_the_whole_batch_and_answers_in_request_order(): void
     {
-        $first = Submit::submitGameFacts(Data::admin(), $this->submission([$this->unit('armcom')]), self::USER);
+        $first = Submit::submitGameFacts(Caller::server(), $this->submission([$this->unit('armcom')]), self::USER);
         $this->assertSame(['faction:accepted', 'unit:accepted'], array_map(fn ($r) => $r['kind'].':'.$r['outcome'], $first['results']));
 
         // armcom is as held. armmex is refused for a name no column takes, and costs only itself.
         $built = $this->submission([$this->unit('armcom'), $this->unit('armmex', ['full_name' => str_repeat('x', 300)])]);
-        $written = Submit::submitGameFacts(Data::admin(), $built, self::USER);
+        $written = Submit::submitGameFacts(Caller::server(), $built, self::USER);
 
         $this->assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $built['units'][0]['facts_digest']);
         $this->assertTrue($written['ok']);
@@ -137,7 +137,7 @@ class SubmitTest extends TestCase
     {
         $submission = $this->submission([], ['complete' => false, 'start_units' => null, 'factions' => null, 'display_name' => null, 'base_game' => null]);
 
-        $written = $this->withBrokenDatabase(fn () => Submit::submitGameFacts(Data::admin(), $submission, self::USER));
+        $written = $this->withBrokenDatabase(fn () => Submit::submitGameFacts(Caller::server(), $submission, self::USER));
 
         $this->assertFalse($written['ok']);
     }

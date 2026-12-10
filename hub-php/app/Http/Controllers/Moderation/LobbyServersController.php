@@ -20,7 +20,7 @@ class LobbyServersController extends ModerationController
 
     public function index(): View|RedirectResponse
     {
-        if (Access::moderatorClient() === null) {
+        if (Access::moderatorCaller() === null) {
             return Access::refuse(self::PAGE);
         }
 
@@ -34,7 +34,7 @@ class LobbyServersController extends ModerationController
 
     public function create(Request $request): RedirectResponse
     {
-        if (Access::moderatorClient() === null) {
+        if (Access::moderatorCaller() === null) {
             return $this->back(self::PAGE);
         }
         $fields = array_map(fn ($v) => is_string($v) ? $v : '', $request->only(['label', 'host', 'slug']));
@@ -56,7 +56,7 @@ class LobbyServersController extends ModerationController
 
     public function nameTheUnnamed(): RedirectResponse
     {
-        if (Access::moderatorClient() === null) {
+        if (Access::moderatorCaller() === null) {
             return $this->back(self::PAGE);
         }
         $named = LobbyServers::nameTheUnnamed();
@@ -66,7 +66,7 @@ class LobbyServersController extends ModerationController
 
     public function delete(Request $request): RedirectResponse
     {
-        if (Access::moderatorClient() === null) {
+        if (Access::moderatorCaller() === null) {
             return $this->back(self::PAGE);
         }
         $done = LobbyServers::delete((int) $request->input('id', 0));
@@ -76,7 +76,7 @@ class LobbyServersController extends ModerationController
 
     public function setSlug(Request $request): RedirectResponse
     {
-        if (Access::moderatorClient() === null) {
+        if (Access::moderatorCaller() === null) {
             return $this->back(self::PAGE);
         }
         $slug = trim((string) $request->input('slug', ''));
@@ -87,7 +87,7 @@ class LobbyServersController extends ModerationController
 
     public function addAddress(Request $request): RedirectResponse
     {
-        if (Access::moderatorClient() === null) {
+        if (Access::moderatorCaller() === null) {
             return $this->back(self::PAGE);
         }
         $error = LobbyServers::addAddress((int) $request->input('id', 0), (string) $request->input('host', ''), self::port($request), self::connection($request));
@@ -97,7 +97,7 @@ class LobbyServersController extends ModerationController
 
     public function setConnection(Request $request): RedirectResponse
     {
-        if (Access::moderatorClient() === null) {
+        if (Access::moderatorCaller() === null) {
             return $this->back(self::PAGE);
         }
         $error = LobbyServers::setConnection((int) $request->input('id', 0), self::connection($request));
@@ -107,7 +107,7 @@ class LobbyServersController extends ModerationController
 
     public function removeAddress(Request $request): RedirectResponse
     {
-        if (Access::moderatorClient() === null) {
+        if (Access::moderatorCaller() === null) {
             return $this->back(self::PAGE);
         }
         $done = LobbyServers::removeAddress((int) $request->input('id', 0));
@@ -117,7 +117,7 @@ class LobbyServersController extends ModerationController
 
     public function edit(string $id): View|RedirectResponse
     {
-        if (Access::moderatorClient() === null) {
+        if (Access::moderatorCaller() === null) {
             return Access::refuse(self::PAGE.'/'.$id);
         }
         $server = DB::table('lobby_server')->where('id', $id)->first() ?? abort(404);
@@ -127,7 +127,7 @@ class LobbyServersController extends ModerationController
 
     public function save(Request $request, string $id): RedirectResponse
     {
-        if (Access::moderatorClient() === null) {
+        if (Access::moderatorCaller() === null) {
             return $this->back(self::PAGE);
         }
         $input = $request->only(['label', 'description', 'website', 'discord', 'listed']);
@@ -139,7 +139,7 @@ class LobbyServersController extends ModerationController
 
     public function uploadPicture(Request $request, string $id): RedirectResponse
     {
-        if (Access::moderatorClient() === null) {
+        if (Access::moderatorCaller() === null) {
             return $this->back(self::PAGE);
         }
 
@@ -149,7 +149,7 @@ class LobbyServersController extends ModerationController
 
     public function removePicture(Request $request, string $id): RedirectResponse
     {
-        if (Access::moderatorClient() === null) {
+        if (Access::moderatorCaller() === null) {
             return $this->back(self::PAGE);
         }
 

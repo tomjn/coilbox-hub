@@ -73,7 +73,7 @@ class PublishController extends Controller
 
         // The hub checked who this is when it signed them in.
         $userId = HubSession::userId();
-        if (HubSession::client() === null || ! is_string($userId) || $userId === '') {
+        if (HubSession::caller() === null || ! is_string($userId) || $userId === '') {
             return $fail(['form' => 'Sign in before publishing.']);
         }
 

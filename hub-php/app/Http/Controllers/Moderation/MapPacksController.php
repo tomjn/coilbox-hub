@@ -28,7 +28,7 @@ class MapPacksController extends ModerationController
 
     public function index(): View|RedirectResponse
     {
-        $client = Access::moderatorClient();
+        $client = Access::moderatorCaller();
         if ($client === null) {
             return Access::refuse(self::LIST);
         }
@@ -38,7 +38,7 @@ class MapPacksController extends ModerationController
 
     public function show(string $id): View|RedirectResponse
     {
-        $client = Access::moderatorClient();
+        $client = Access::moderatorCaller();
         if ($client === null) {
             return Access::refuse(self::LIST.'/'.rawurlencode($id));
         }
@@ -61,7 +61,7 @@ class MapPacksController extends ModerationController
             return $refused;
         }
         try {
-            $id = MapPacks::create(HubSession::client(), $text);
+            $id = MapPacks::create(HubSession::caller(), $text);
         } catch (QueryException $e) {
             Log::error('createMapPack: the pack was not created', ['error' => $e->getMessage()]);
             $id = null;
@@ -121,7 +121,7 @@ class MapPacksController extends ModerationController
             return $refused;
         }
 
-        return $this->answer($request, MapPacks::addMaps(HubSession::client(), $id, $names), self::LIST.'/'.$id);
+        return $this->answer($request, MapPacks::addMaps(HubSession::caller(), $id, $names), self::LIST.'/'.$id);
     }
 
     public function remove(Request $request): RedirectResponse
@@ -135,7 +135,7 @@ class MapPacksController extends ModerationController
             return $refused;
         }
         try {
-            $removed = MapPacks::removeMap(HubSession::client(), $id, $mapName);
+            $removed = MapPacks::removeMap(HubSession::caller(), $id, $mapName);
         } catch (QueryException $e) {
             Log::error("removeMapFromPack: {$mapName} was not removed from {$id}", ['error' => $e->getMessage()]);
             $removed = false;
@@ -155,7 +155,7 @@ class MapPacksController extends ModerationController
             return $refused;
         }
         try {
-            $deleted = MapPacks::delete(HubSession::client(), $id);
+            $deleted = MapPacks::delete(HubSession::caller(), $id);
         } catch (QueryException $e) {
             Log::error("deleteMapPack: {$id} was not deleted", ['error' => $e->getMessage()]);
             $deleted = false;
@@ -168,7 +168,7 @@ class MapPacksController extends ModerationController
     private function update(Request $request, string $id, array $values, string $done): RedirectResponse
     {
         try {
-            $outcome = MapPacks::change(HubSession::client(), $id, $values);
+            $outcome = MapPacks::change(HubSession::caller(), $id, $values);
         } catch (QueryException $e) {
             Log::error("map pack {$id} was not updated", ['error' => $e->getMessage()]);
             $outcome = 'notSaved';
@@ -180,7 +180,7 @@ class MapPacksController extends ModerationController
     /** Signed out or not a moderator, answered as such. Null when the caller may write. */
     private function refused(Request $request): ?RedirectResponse
     {
-        $session = HubSession::client();
+        $session = HubSession::caller();
         if ($session === null || HubSession::userId() === null) {
             return $this->say($request, 'signedOut');
         }

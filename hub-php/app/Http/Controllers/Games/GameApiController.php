@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers\Games;
 
-use App\Data\Data;
 use App\Data\DataException;
+use App\Domain\Account\Caller;
 use App\Domain\Assets\ImageHeader;
 use App\Domain\Assets\Staging;
 use App\Domain\Downloads\Downloads;
@@ -163,7 +163,7 @@ class GameApiController extends Controller
 
         $submission = Submit::buildGameSubmission($facts);
 
-        $admin = Data::admin();
+        $admin = Caller::server();
 
         $written = Submit::submitGameFacts($admin, $submission, $auth->userId);
         if (! $written['ok']) {
@@ -234,11 +234,11 @@ class GameApiController extends Controller
         $kind = $parsed['kind'];
         $path = 'games/'.$shortname.'/'.$kind.'.'.($image['mime'] === 'image/png' ? 'png' : 'webp');
 
-        $admin = Data::admin();
+        $admin = Caller::server();
 
         // Asked through the visitor's own client. The picture is stored only
         // after this finds the game.
-        $owned = Editor::editableGame($auth->client, $auth->userId, $shortname);
+        $owned = Editor::editableGame($auth->caller, $auth->userId, $shortname);
         if ($owned === null) {
             return Api::error("Only the game's owner or a moderator may send its art.", 403);
         }

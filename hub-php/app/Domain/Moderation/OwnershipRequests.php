@@ -2,8 +2,8 @@
 
 namespace App\Domain\Moderation;
 
-use App\Data\Client;
 use App\Data\DataException;
+use App\Domain\Account\Caller;
 use App\Domain\Games\Stored;
 use App\Domain\Profile\Profiles;
 use App\Domain\Replays\LobbyServerOwnership;
@@ -94,7 +94,7 @@ final class OwnershipRequests
      *
      * @return array{rows: list<array{kind: string, id: string, what: string, href: ?string, state: string, requested_by: string, requested_by_name: string, created_at: string, note: ?string, decided_by: ?string, decided_by_name: ?string, decided_at: ?string, owner: ?string, replaces: bool}>, failed: list<string>}
      */
-    public static function list(Client $client, ?string $kind, string|array $state, ?int $latest = null): array
+    public static function list(Caller $client, ?string $kind, string|array $state, ?int $latest = null): array
     {
         $rows = [];
         $failed = [];
@@ -128,7 +128,7 @@ final class OwnershipRequests
      *
      * @return array{rows: list<array<string, mixed>>, failed: list<string>}
      */
-    public static function decided(Client $client, int $limit): array
+    public static function decided(Caller $client, int $limit): array
     {
         // Each kind's newest `$limit` are enough, because the newest `$limit` overall come from them.
         $all = self::list($client, null, ['approved', 'declined'], $limit);
@@ -143,7 +143,7 @@ final class OwnershipRequests
      * caller is a moderator. False only when an approval left the queue but
      * ownership did not move.
      */
-    public static function decide(Client $session, string $userId, string $kind, string $id, bool $approve): bool
+    public static function decide(Caller $session, string $userId, string $kind, string $id, bool $approve): bool
     {
         // Every kind's ids are whole numbers, and a cast would read "5abc" as request 5.
         if (! array_key_exists($kind, self::KINDS) || ! ctype_digit($id)) {
@@ -227,7 +227,7 @@ final class OwnershipRequests
      *
      * @return list<array<string, mixed>>
      */
-    private static function mapRequests(?Client $client, string $column, string|array $state, ?int $latest, array $extra): array
+    private static function mapRequests(?Caller $client, string $column, string|array $state, ?int $latest, array $extra): array
     {
         $query = MapOwnership::requests($client)->whereNotNull('r.'.$column);
         if ($column === 'map_id') {
@@ -246,7 +246,7 @@ final class OwnershipRequests
     }
 
     /** @return list<array<string, mixed>> */
-    private static function maps(?Client $client, string|array $state, ?int $latest): array
+    private static function maps(?Caller $client, string|array $state, ?int $latest): array
     {
         // Left joined, as the embed was, so a request whose map is gone still shows.
         $found = self::mapRequests($client, 'map_id', $state, $latest, ['m.slug', 'm.map_name', 'm.owner_user_id']);
@@ -256,7 +256,7 @@ final class OwnershipRequests
     }
 
     /** @return list<array<string, mixed>> */
-    private static function authors(?Client $client, string|array $state, ?int $latest): array
+    private static function authors(?Caller $client, string|array $state, ?int $latest): array
     {
         $found = self::mapRequests($client, 'author_key', $state, $latest, ['r.author_key']);
         $owners = MapOwnership::authorOwners(array_values(array_unique(array_column($found, 'author_key'))));

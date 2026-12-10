@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers\Promotion;
 
-use App\Data\Data;
+use App\Domain\Account\Caller;
 use App\Domain\Moderation\Meters;
 use App\Domain\Moderation\Orphans;
 use App\Domain\Promotion\PromotionJob;
@@ -23,7 +23,7 @@ class PromotionApiController extends Controller
 {
     private function job(): PromotionJob
     {
-        return new PromotionJob(Data::admin());
+        return new PromotionJob(Caller::server());
     }
 
     private static function ok(mixed $body): JsonResponse

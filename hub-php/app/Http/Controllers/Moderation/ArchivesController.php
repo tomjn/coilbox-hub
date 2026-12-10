@@ -18,7 +18,7 @@ class ArchivesController extends ModerationController
 {
     public function index(Request $request): View|RedirectResponse
     {
-        $client = Access::moderatorClient();
+        $client = Access::moderatorCaller();
         if ($client === null) {
             return Access::refuse('/moderation/archives');
         }
@@ -41,7 +41,7 @@ class ArchivesController extends ModerationController
 
     public function remove(Request $request): RedirectResponse
     {
-        $client = Access::moderatorClient();
+        $client = Access::moderatorCaller();
         if ($client === null) {
             return $this->back('/moderation/archives');
         }
@@ -67,7 +67,7 @@ class ArchivesController extends ModerationController
 
     public function dismiss(Request $request): RedirectResponse
     {
-        $client = Access::moderatorClient();
+        $client = Access::moderatorCaller();
         if ($client === null) {
             return $this->back('/moderation/archives');
         }

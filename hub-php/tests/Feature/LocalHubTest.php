@@ -4,7 +4,7 @@ namespace Tests\Feature;
 
 use App\Auth\HubSession;
 use App\Auth\LocalSignIn;
-use App\Data\Data;
+use App\Domain\Account\Caller;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -101,20 +101,20 @@ class LocalHubTest extends TestCase
         $this->followingRedirects()->get('/profile/'.$userId)->assertOk()->assertSee('Dev');
     }
 
-    public function test_only_the_admin_client_is_the_service_role(): void
+    public function test_only_the_server_caller_is_the_server(): void
     {
         $userId = '11111111-1111-4111-8111-111111111111';
 
-        $admin = Data::admin();
-        $this->assertSame('service_role', $admin->role());
-        $others = [
-            'anon' => [Data::anon()],
-            'authenticated' => [Data::forUser($userId, 'aal1'), Data::forUser($userId, 'aal2')],
-        ];
-        foreach ($others as $role => $clients) {
-            foreach ($clients as $client) {
-                $this->assertSame($role, $client->role());
-            }
+        $server = Caller::server();
+        $this->assertTrue($server->isServer());
+        $this->assertNull($server->userId());
+        $this->assertFalse(Caller::nobody()->isServer());
+        $this->assertNull(Caller::nobody()->userId());
+        foreach (['aal1', 'aal2'] as $aal) {
+            $account = Caller::account($userId, $aal);
+            $this->assertFalse($account->isServer());
+            $this->assertSame($userId, $account->userId());
+            $this->assertSame($aal, $account->aal());
         }
     }
 

@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Games;
 
-use App\Data\Data;
+use App\Domain\Account\Caller;
 use App\Domain\Account\NotAllowed;
 use App\Domain\Games\DownloadOffers;
 use App\Domain\Games\FactsWriter;
@@ -145,13 +145,13 @@ class LocalGameFactsTest extends TestCase
             }
         }
         $notAllowed = ['ok' => false, 'message' => GameDecisions::OFFER_MESSAGES['notAllowed']];
-        $this->assertSame($notAllowed, GameDecisions::decideOffer(Data::forUser(self::STRANGER, 'aal1'), 7, true));
-        $this->assertSame($notAllowed, GameDecisions::decideOffer(Data::anon(), 7, true));
-        $this->assertSame($notAllowed, GameDecisions::decideOffer(Data::admin(), 7, true));
+        $this->assertSame($notAllowed, GameDecisions::decideOffer(Caller::account(self::STRANGER, 'aal1'), 7, true));
+        $this->assertSame($notAllowed, GameDecisions::decideOffer(Caller::nobody(), 7, true));
+        $this->assertSame($notAllowed, GameDecisions::decideOffer(Caller::server(), 7, true));
         $this->assertSame('held', DB::table('game_download_offer')->where('id', 7)->value('state'));
 
         // Only the hub's own server code, with the admin client, writes facts and offers.
-        foreach ([Data::anon(), Data::forUser(self::OWNER, 'aal1')] as $client) {
+        foreach ([Caller::nobody(), Caller::account(self::OWNER, 'aal1')] as $client) {
             $this->assertSame(['ok' => false], Submit::submitGameFacts($client, ['shortname' => 'X', 'release' => '1', 'units' => []], self::OWNER));
             $this->assertNull(Submit::offerGameDownloadSources($client, 'BA', [['kind' => 'rapid', 'value' => 'x:z']], self::OWNER));
         }

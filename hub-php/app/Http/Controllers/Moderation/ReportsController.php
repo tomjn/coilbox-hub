@@ -33,7 +33,7 @@ class ReportsController extends ModerationController
 
     public function index(): View|RedirectResponse
     {
-        $client = Access::moderatorClient();
+        $client = Access::moderatorCaller();
         if ($client === null) {
             return Access::refuse('/moderation');
         }
@@ -73,7 +73,7 @@ class ReportsController extends ModerationController
     {
         // Row level security refuses a stranger too. This refuses them before
         // any write is sent, as every other moderation action does.
-        $client = Access::moderatorClient();
+        $client = Access::moderatorCaller();
         $userId = HubSession::userId();
         if ($client === null || $userId === null) {
             return $this->back('/moderation');
@@ -156,7 +156,7 @@ class ReportsController extends ModerationController
      */
     public function restore(Request $request): RedirectResponse
     {
-        $client = Access::moderatorClient();
+        $client = Access::moderatorCaller();
         $userId = HubSession::userId();
         if ($client === null || $userId === null) {
             $access = Access::capabilityAccess('can_moderate');
@@ -199,7 +199,7 @@ class ReportsController extends ModerationController
      */
     public function reopen(Request $request): RedirectResponse
     {
-        $client = Access::moderatorClient();
+        $client = Access::moderatorCaller();
         $ids = ReportQueue::ids($request->input('report_id'));
         if ($client === null || $ids === []) {
             return $this->back('/moderation');

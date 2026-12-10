@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Points;
 
-use App\Data\Data;
+use App\Domain\Account\Caller;
 use App\Domain\Games\GameEdits;
 use App\Domain\Points\CommunityPoints;
 use Illuminate\Database\QueryException;
@@ -28,12 +28,12 @@ class FirstTextPointsTest extends TestCase
 
     private function details(string $userId, string $description): array
     {
-        return GameEdits::editGameDetails(Data::forUser($userId, 'aal1'), $userId, 'BA', 'Balanced Annihilation', $description, [], []);
+        return GameEdits::editGameDetails(Caller::account($userId, 'aal1'), $userId, 'BA', 'Balanced Annihilation', $description, [], []);
     }
 
     private function faction(string $userId, string $tagline, string $description, string $key = 'arm'): array
     {
-        return GameEdits::editFactionText(Data::forUser($userId, 'aal1'), $userId, 'BA', $key, $tagline, $description);
+        return GameEdits::editFactionText(Caller::account($userId, 'aal1'), $userId, 'BA', $key, $tagline, $description);
     }
 
     public function test_filling_an_empty_description_gives_5(): void
@@ -128,11 +128,11 @@ class FirstTextPointsTest extends TestCase
     public function test_details_saved_with_the_description_unchanged_give_nothing(): void
     {
         DB::table('game')->where('id', self::GAME)->update(['description' => 'Held']);
-        GameEdits::editGameDetails(Data::forUser(self::OWNER, 'aal1'), self::OWNER, 'BA', 'New name', 'Held', [], []);
+        GameEdits::editGameDetails(Caller::account(self::OWNER, 'aal1'), self::OWNER, 'BA', 'New name', 'Held', [], []);
         $this->assertSame(0, DB::table('community_point')->count());
 
         DB::table('game')->where('id', self::GAME)->update(['description' => null]);
-        GameEdits::editGameDetails(Data::forUser(self::OWNER, 'aal1'), self::OWNER, 'BA', 'Newer name', '', [], []);
+        GameEdits::editGameDetails(Caller::account(self::OWNER, 'aal1'), self::OWNER, 'BA', 'Newer name', '', [], []);
         $this->assertSame(0, DB::table('community_point')->count());
     }
 
@@ -149,7 +149,7 @@ class FirstTextPointsTest extends TestCase
                 throw new QueryException(DB::getDefaultConnection(), $sql, [], new RuntimeException('read refused'));
             }
         });
-        $client = Data::forUser(self::OWNER, 'aal1');
+        $client = Caller::account(self::OWNER, 'aal1');
 
         $this->assertTrue(GameEdits::editGameDetails($client, self::OWNER, 'BA', 'Balanced Annihilation', 'Changed', [], [])['ok']);
         $this->assertTrue(GameEdits::editFactionText($client, self::OWNER, 'BA', 'arm', 'Tag', 'Words')['ok']);
