@@ -27,8 +27,15 @@ final class HubCache
     /** The Next app's `cacheLife("weeks")`. */
     public const WEEKS = 604800;
 
-    /** How long a map listing that counts downloads or replays is held. Neither invalidates it, so this is how stale it can be. */
-    public const DOWNLOAD_COUNTS = 600;
+    /**
+     * How long a map listing that counts downloads or replays is served as it
+     * is. Neither invalidates it. With {@see DOWNLOAD_COUNTS_STALE} it adds up
+     * to the 10 minutes these listings could be out of date before #996.
+     */
+    public const DOWNLOAD_COUNTS_FRESH = 300;
+
+    /** How much longer such a listing is served while the hub rebuilds it after the response. */
+    public const DOWNLOAD_COUNTS_STALE = 300;
 
     public const ITEMS = 'items';
 
@@ -86,6 +93,32 @@ final class HubCache
 
             return ['value' => $load()];
         });
+        app(RequestTiming::class)->cache($hit);
+
+        return $entry['value'];
+    }
+
+    /**
+     * As {@see remember()}, but an entry older than `$fresh` seconds is still
+     * served for `$stale` seconds more, while `Cache::flexible` rebuilds it
+     * after the response. A stale read counts as a hit. Invalidating a tag
+     * changes the key, so an invalidated entry is rebuilt before it is served.
+     *
+     * @template T
+     *
+     * @param  list<string>  $tags
+     * @param  Closure(): T  $load
+     * @return T
+     */
+    public static function flexible(string $key, array $tags, int $fresh, int $stale, Closure $load): mixed
+    {
+        $hit = true;
+        // The rebuild lock lasts the stale period. Memcached keeps a lock with no time on it forever, so a rebuild that died holding one would stop every later rebuild.
+        $entry = Cache::flexible(self::versionedKey($key, $tags), [$fresh, $fresh + $stale], function () use ($load, &$hit) {
+            $hit = false;
+
+            return ['value' => $load()];
+        }, ['seconds' => $stale]);
         app(RequestTiming::class)->cache($hit);
 
         return $entry['value'];

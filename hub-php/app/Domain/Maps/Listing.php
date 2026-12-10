@@ -254,19 +254,23 @@ final class Listing
     {
         try {
             // A failed read throws out of the loader, so an error answer is never cached.
-            // Downloads and replays never clear the MAPS tag, so a listing that counts them expires on the count timer.
             $windows = array_filter([
                 'popular' => self::POPULAR_DAYS[$filters['sort']] ?? null,
                 'played' => self::PLAYED_DAYS[$filters['sort']] ?? null,
             ], fn (?int $days) => $days !== null);
-            $lifetime = $windows !== [] || $filters['played'] !== null ? HubCache::DOWNLOAD_COUNTS : HubCache::WEEKS;
-
-            return HubCache::remember(self::cacheKey('page:'.json_encode($filters)), [HubCache::MAPS, HubCache::ASSETS], $lifetime, function () use ($filters, $windows) {
+            $key = self::cacheKey('page:'.json_encode($filters));
+            $tags = [HubCache::MAPS, HubCache::ASSETS];
+            $load = function () use ($filters, $windows) {
                 $client = Data::anon();
                 $page = self::queried(fn () => Browse::page($filters, self::resolveAuthorKey($client, $filters['author']), $windows, self::PAGE_SIZE));
 
                 return ['maps' => $page['maps'], 'count' => $page['count'], 'error' => null, 'pictures' => self::pictures($page['maps'])];
-            });
+            };
+
+            // Downloads and replays never clear the MAPS tag, so a listing that counts them expires on the count timer.
+            return $windows !== [] || $filters['played'] !== null
+                ? HubCache::flexible($key, $tags, HubCache::DOWNLOAD_COUNTS_FRESH, HubCache::DOWNLOAD_COUNTS_STALE, $load)
+                : HubCache::remember($key, $tags, HubCache::WEEKS, $load);
         } catch (DataException $e) {
             return ['maps' => [], 'count' => 0, 'error' => $e->getMessage(), 'pictures' => []];
         }
