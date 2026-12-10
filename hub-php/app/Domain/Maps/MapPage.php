@@ -4,11 +4,11 @@ namespace App\Domain\Maps;
 
 use App\Data\Client;
 use App\Data\Data;
-use App\Data\DataException;
 use App\Domain\Assets\Asset;
 use App\Domain\Assets\AssetResolver;
 use App\Domain\Gallery\GalleryQuery;
 use App\Domain\Gallery\Items;
+use App\Domain\Moderation\MapOwnership;
 use App\Support\HubCache;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -70,7 +70,7 @@ final class MapPage
         $held = AssetResolver::fetchHeldAssets([$identity, $overlay]);
         $played = self::playedHere($mapName);
         $hosts = self::mirrorHosts();
-        $ownedAuthorKeys = self::ownedAuthorKeys($admin, array_column($facts['authors'] ?? [], 'key'));
+        $ownedAuthorKeys = self::ownedAuthorKeys(array_column($facts['authors'] ?? [], 'key'));
 
         // The catalog's own size, so a 12 x 20 with no picture is drawn as a 12 x 20.
         $picture = AssetResolver::resolveAsset($identity, $held, Labels::footprint($facts['width_elmos'], $facts['height_elmos']));
@@ -114,20 +114,17 @@ final class MapPage
     }
 
     /**
-     * Which of these credited authors somebody already owns. Read with the
-     * secret key, since a browser cannot read author_owner. An error is none.
+     * Which of these credited authors somebody already owns. An error is none.
      *
      * @param  list<string>  $keys
      * @return list<string>
      */
-    private static function ownedAuthorKeys(Client $admin, array $keys): array
+    private static function ownedAuthorKeys(array $keys): array
     {
-        if ($keys === []) {
-            return [];
-        }
         try {
-            return array_column($admin->from('author_owner')->select('key')->in('key', $keys)->get(), 'key');
-        } catch (DataException) {
+            // A key of digits comes back from array_keys as an int.
+            return array_map('strval', array_keys(MapOwnership::authorOwners($keys)));
+        } catch (QueryException) {
             return [];
         }
     }

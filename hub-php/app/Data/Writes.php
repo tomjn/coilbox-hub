@@ -2,7 +2,6 @@
 
 namespace App\Data;
 
-use App\Domain\Profile\Author;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -32,10 +31,6 @@ final class Writes
         if (in_array($table, Tables::UUID_IDS, true) && ! isset($row['id'])) {
             $row['id'] = Rest::uuid();
         }
-        if ($table === 'map_ownership_request' && ! array_key_exists('requested_by_name', $row)) {
-            // The column's default in Postgres was `current_author_name()`.
-            $row['requested_by_name'] = Author::currentName($caller->userId());
-        }
 
         return $row;
     }
@@ -51,14 +46,6 @@ final class Writes
         $stored = self::stored($table, $row);
         self::refuse($table, $stored, null);
         Policies::check($caller, $table, $stored);
-        if ($table === 'map_ownership_request' && ($stored['state'] ?? null) === 'open') {
-            foreach (['map_id' => 'map_ownership_request_open_map_idx', 'author_key' => 'map_ownership_request_open_author_idx'] as $target => $index) {
-                if (($stored[$target] ?? null) !== null && DB::table($table)->where($target, $stored[$target])
-                    ->where('requested_by', $stored['requested_by'])->where('state', 'open')->lockForUpdate()->exists()) {
-                    throw self::duplicate($index, $table);
-                }
-            }
-        }
 
         if (isset(Tables::PRIMARY_KEYS[$table])) {
             DB::table($table)->insert($stored);

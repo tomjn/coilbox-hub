@@ -2,14 +2,13 @@
 
 namespace App\Domain\Maps;
 
-use App\Data\Client;
-use App\Data\Data;
 use App\Data\DataException;
 use App\Domain\Assets\AssetResolver;
 use App\Domain\Gallery\GalleryQuery;
 use App\Domain\Replays\MapTotals;
 use App\Support\HubCache;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 
 /**
  * How a reader narrows the catalog down, `lib/maps/query.ts` and the listing
@@ -106,7 +105,7 @@ final class Listing
      * recorded. A credit that folds to nothing gives an empty key, which
      * matches no maps. An unreadable merge leaves the folded key.
      */
-    public static function resolveAuthorKey(Client $client, ?string $author): ?string
+    public static function resolveAuthorKey(?string $author): ?string
     {
         if ($author === null) {
             return null;
@@ -116,12 +115,12 @@ final class Listing
             return $key;
         }
         try {
-            $alias = $client->from('author_alias')->select('to_key')->eq('from_key', $key)->maybeSingle();
-        } catch (DataException) {
-            $alias = null;
+            $toKey = DB::table('author_alias')->where('from_key', $key)->value('to_key');
+        } catch (QueryException) {
+            $toKey = null;
         }
 
-        return is_string($alias['to_key'] ?? null) ? $alias['to_key'] : $key;
+        return $toKey !== null ? (string) $toKey : $key;
     }
 
     /**
@@ -261,8 +260,7 @@ final class Listing
             $key = self::cacheKey('page:'.json_encode($filters));
             $tags = [HubCache::MAPS, HubCache::ASSETS];
             $load = function () use ($filters, $windows) {
-                $client = Data::anon();
-                $page = self::queried(fn () => Browse::page($filters, self::resolveAuthorKey($client, $filters['author']), $windows, self::PAGE_SIZE));
+                $page = self::queried(fn () => Browse::page($filters, self::resolveAuthorKey($filters['author']), $windows, self::PAGE_SIZE));
 
                 return ['maps' => $page['maps'], 'count' => $page['count'], 'error' => null, 'pictures' => self::pictures($page['maps'])];
             };

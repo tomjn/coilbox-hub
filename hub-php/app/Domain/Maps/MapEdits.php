@@ -3,10 +3,10 @@
 namespace App\Domain\Maps;
 
 use App\Data\Client;
-use App\Data\DataException;
 use App\Domain\Account\Capabilities;
 use App\Domain\Games\Download;
 use App\Domain\Mirrors\ArchivePages;
+use App\Domain\Moderation\MapOwnership;
 use App\Support\HubCache;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -274,16 +274,9 @@ final class MapEdits
             return 'notSent';
         }
         $note = mb_substr(trim($note), 0, 2000);
-        $row = ['requested_by' => $userId, 'note' => $note !== '' ? $note : null];
-        $row += $target === 'map' ? ['map_id' => $page['mapId']] : ['author_key' => substr($target, strlen('author:'))];
-        try {
-            $session->from('map_ownership_request')->insert([$row])->execute();
-        } catch (DataException $e) {
-            // The open request index: this person is already asking for this.
-            return $e->errorCode === '23505' ? 'already' : 'notSaved';
-        }
+        $isMap = $target === 'map';
 
-        return 'sent';
+        return MapOwnership::ask($session, $userId, $isMap ? $page['mapId'] : null, $isMap ? null : substr($target, strlen('author:')), $note !== '' ? $note : null);
     }
 
     /**

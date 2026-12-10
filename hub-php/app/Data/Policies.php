@@ -19,26 +19,20 @@ final class Policies
      *
      * @var array<string, array<string, list<string>>>
      */
-    private const GRANTS = [
-        'map_ownership_request' => ['insert' => ['*'], 'update' => ['state', 'decided_by', 'decided_at']],
-    ];
+    private const GRANTS = [];
 
     /** Tables anon and authenticated may read at all. */
-    private const READABLE = ['author_alias'];
+    private const READABLE = [];
 
     /**
      * What the service role may do on each map table.
      *
      * @var array<string, list<string>>
      */
-    private const SERVICE_GRANTS = [
-        'author_alias' => ['select', 'insert', 'update', 'delete'],
-        'author_owner' => ['select', 'insert', 'delete'],
-        'map_ownership_request' => ['select', 'update'],
-    ];
+    private const SERVICE_GRANTS = [];
 
-    /** Map tables anon and authenticated may not read at all. Requests are for the signed in only. */
-    private const UNREADABLE = ['author_owner'];
+    /** Map tables anon and authenticated may not read at all. */
+    private const UNREADABLE = [];
 
     /** Refuses a read the caller holds no privilege for, before any policy. */
     public static function readGrant(Caller $caller, string $table): void
@@ -46,8 +40,7 @@ final class Policies
         if (! Tables::isMap($table)) {
             return;
         }
-        $allowed = $caller->isService() || ! (in_array($table, self::UNREADABLE, true)
-            || ($table === 'map_ownership_request' && $caller->role() !== 'authenticated'));
+        $allowed = $caller->isService() || ! in_array($table, self::UNREADABLE, true);
         if (! $allowed) {
             throw new LocalException('permission denied for table '.$table, 403, '42501');
         }
@@ -83,11 +76,6 @@ final class Policies
         if ($caller->isService()) {
             return;
         }
-        if ($table === 'map_ownership_request') {
-            self::ownRequests($caller, $query, $alias);
-
-            return;
-        }
         if (! in_array($table, self::READABLE, true)) {
             $query->whereRaw('1 = 0');
         }
@@ -104,10 +92,7 @@ final class Policies
         }
         // Writes see only what reads see, then the command's own policy.
         self::read($caller, $query, $table, $alias);
-        match ($table) {
-            'map_ownership_request' => $caller->isModerator() ? null : $query->whereRaw('1 = 0'),
-            default => $query->whereRaw('1 = 0'),
-        };
+        $query->whereRaw('1 = 0');
     }
 
     /**
@@ -121,26 +106,7 @@ final class Policies
         if ($caller->isService()) {
             return;
         }
-        $passes = match ($table) {
-            'map_ownership_request' => array_key_exists('id', $row) && $row['id'] !== null
-                ? $caller->isModerator()
-                : ($row['requested_by'] ?? null) === $caller->userId() && ($row['state'] ?? null) === 'open',
-            default => false,
-        };
-        if (! $passes) {
-            throw new LocalException('new row violates row-level security policy for table "'.$table.'"', 403, '42501');
-        }
-    }
-
-    private static function ownRequests(Caller $caller, Builder $query, string $alias): void
-    {
-        if ($caller->role() !== 'authenticated') {
-            $query->whereRaw('1 = 0');
-
-            return;
-        }
-        if (! $caller->isModerator()) {
-            $query->where($alias.'.requested_by', $caller->userId());
-        }
+        // No table the client still knows has a policy that lets anon or authenticated write.
+        throw new LocalException('new row violates row-level security policy for table "'.$table.'"', 403, '42501');
     }
 }

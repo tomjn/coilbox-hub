@@ -32,6 +32,12 @@ final class MapTables
         ],
         'map_author' => ['id' => 'int', 'map_id' => 'uuid', 'credit_index' => 'int', 'raw' => 'text', 'key' => 'text'],
         'author_name' => ['key' => 'text', 'name' => 'text', 'set_at' => 'ts'],
+        'author_alias' => ['from_key' => 'text', 'to_key' => 'text', 'note' => 'text', 'set_by' => 'uuid', 'set_at' => 'ts'],
+        'author_owner' => ['key' => 'text', 'user_id' => 'uuid', 'created_at' => 'ts'],
+        'map_ownership_request' => [
+            'id' => 'int', 'map_id' => 'uuid', 'author_key' => 'text', 'requested_by' => 'uuid', 'requested_by_name' => 'text',
+            'note' => 'text', 'state' => 'text', 'decided_by' => 'uuid', 'decided_at' => 'ts', 'created_at' => 'ts',
+        ],
         'map_download_source' => [
             'id' => 'int', 'map_id' => 'uuid', 'kind' => 'text', 'value' => 'text', 'asset' => 'text', 'filename' => 'text',
             'sort_order' => 'int',
@@ -51,6 +57,9 @@ final class MapTables
         'map_point' => ['map_id', 'kind', 'ordinal', 'x', 'z'],
         'map_author' => ['map_id', 'credit_index', 'raw', 'key'],
         'author_name' => ['key', 'name', 'set_at'],
+        'author_alias' => ['from_key', 'to_key', 'set_at'],
+        'author_owner' => ['key', 'user_id', 'created_at'],
+        'map_ownership_request' => ['requested_by', 'requested_by_name', 'state', 'created_at'],
         'map_download_source' => ['map_id', 'kind', 'value', 'sort_order'],
         'map_source_conflict' => ['map_id', 'source_archive', 'held_source_hash', 'reported_source_hash', 'at'],
     ];
@@ -68,6 +77,9 @@ final class MapTables
         ],
         'map_author' => ['key' => [1, 256], 'raw' => [1, 256]],
         'author_name' => ['key' => [1, 256], 'name' => [1, 256]],
+        'author_alias' => ['from_key' => [1, 256], 'to_key' => [1, 256]],
+        'author_owner' => ['key' => [1, 256]],
+        'map_ownership_request' => ['author_key' => [1, 256], 'requested_by_name' => [1, 256]],
         'map_download_source' => ['asset' => [1, 256], 'filename' => [1, 256], 'value' => [1, 512]],
         'map_source_conflict' => ['held_source_hash' => [1, 128], 'reported_source_hash' => [1, 128], 'source_archive' => [1, 256]],
     ];
@@ -75,12 +87,15 @@ final class MapTables
     /** Untrimmed length limits, column => max. @var array<string, array<string, int>> */
     private const MAX_LENGTH = [
         'map' => ['description' => 4000],
+        'author_alias' => ['note' => 2000],
+        'map_ownership_request' => ['note' => 2000],
     ];
 
     /** Columns limited to a set of values. @var array<string, array<string, list<string>>> */
     private const ONE_OF = [
         'map_point' => ['kind' => ['start', 'metal', 'geo']],
         'map_download_source' => ['kind' => ['url', 'github']],
+        'map_ownership_request' => ['state' => ['open', 'approved', 'declined']],
     ];
 
     /** Unique keys, name => columns. @var array<string, array<string, list<string>>> */
@@ -168,6 +183,10 @@ final class MapTables
                 }
 
                 return $v('filename') !== null && $v('kind') !== 'url' ? 'map_download_source_filename_kind_check' : null;
+            case 'author_alias':
+                return $v('from_key') !== null && $v('from_key') === $v('to_key') ? 'author_alias_not_self_check' : null;
+            case 'map_ownership_request':
+                return ($v('map_id') === null) === ($v('author_key') === null) ? 'map_ownership_request_target_check' : null;
             case 'map_source_conflict':
                 return $v('held_source_hash') !== null && $v('held_source_hash') === $v('reported_source_hash')
                     ? 'map_source_conflict_differs_check' : null;

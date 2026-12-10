@@ -27,7 +27,7 @@ final class Decisions
      *
      * @return array{rows: list<array{kind: string, what: string, href: ?string, verdict: string, at: string, by: ?string, by_name: ?string, count: int}>, failed: list<string>}
      */
-    public static function recent(Client $client, Client $admin, int $limit = Trail::PAGE_SIZE): array
+    public static function recent(Client $client, int $limit = Trail::PAGE_SIZE): array
     {
         $failed = [];
         try {
@@ -36,7 +36,7 @@ final class Decisions
             $reports = [];
             $failed[] = 'Reports';
         }
-        $requests = OwnershipRequests::decided($client, $admin, $limit);
+        $requests = OwnershipRequests::decided($client, $limit);
         foreach ($requests['failed'] as $kind) {
             $failed[] = OwnershipRequests::KINDS[$kind];
         }

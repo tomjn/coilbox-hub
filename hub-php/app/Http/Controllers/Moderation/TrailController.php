@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Moderation;
 
-use App\Data\Data;
 use App\Domain\Moderation\Access;
 use App\Domain\Moderation\Decisions;
 use App\Domain\Moderation\Queue;
@@ -29,7 +28,6 @@ class TrailController extends ModerationController
         }
         $account = $request->query('account');
         $focus = Queue::isUuid($account) ? $account : null;
-        $admin = Data::admin();
         $trail = $focus !== null ? Trail::account($focus) : null;
 
         return view('moderation.trail', [
@@ -37,7 +35,7 @@ class TrailController extends ModerationController
             'trail' => $trail,
             'recent' => $trail !== null ? [] : Trail::recent(),
             // Only on the everything view. An account's trail stays about pictures.
-            'decisions' => $trail !== null ? null : Decisions::recent($client, $admin),
+            'decisions' => $trail !== null ? null : Decisions::recent($client),
         ]);
     }
 

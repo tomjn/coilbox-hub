@@ -190,11 +190,12 @@ class LocalMapsTest extends ModerationTestCase
         $this->seedMap(self::DUNE, 'Dune 1.0', 'dune');
         $this->seedCredits(self::COMET, [['Beherith', 'beherith'], ['IceXuick', 'icexuick']]);
         $this->seedCredits(self::DUNE, [['[teh]Beherith', 'teh beherith'], ['Beherith', 'beherith']]);
-        $admin = Data::admin();
+        $this->grantCapability();
+        $moderator = Data::forUser(self::MODERATOR, 'aal1');
 
-        $this->assertSame('refused', AuthorMerge::merge($admin, ' ', ['x'], '', ''));
-        $this->assertSame('merged', AuthorMerge::merge($admin, 'beherith', ['teh beherith', 'beherith', ''], '', 'same person'));
-        $this->assertSame('chained', AuthorMerge::merge($admin, 'teh beherith', ['icexuick'], '', ''));
+        $this->assertSame('refused', AuthorMerge::merge($moderator, ' ', ['x'], '', ''));
+        $this->assertSame('merged', AuthorMerge::merge($moderator, 'beherith', ['teh beherith', 'beherith', ''], '', 'same person'));
+        $this->assertSame('chained', AuthorMerge::merge($moderator, 'teh beherith', ['icexuick'], '', ''));
         $this->assertSame('beherith', Authors::resolve('teh beherith', AuthorNames::aliases(['teh beherith'])));
         $this->assertSame('teh beherith', Authors::key('  {X} Teh   Beherith.'));
 
@@ -204,7 +205,7 @@ class LocalMapsTest extends ModerationTestCase
         usort($spellings, fn (array $a, array $b) => TextOrder::compare($a['raw'], $b['raw']));
         $this->assertSame([['raw' => '[teh]Beherith', 'credits' => 1], ['raw' => 'Beherith', 'credits' => 2]], array_map(fn (array $row) => ['raw' => $row['raw'], 'credits' => $row['credits']], $spellings));
 
-        $this->assertSame('merged', AuthorMerge::merge($admin, 'beherith', [], 'The Beherith', ''));
+        $this->assertSame('merged', AuthorMerge::merge($moderator, 'beherith', [], 'The Beherith', ''));
         $this->assertSame('The Beherith', AuthorNames::mapCounts(null, ['beherith'], 1)[0]['name']);
         $this->assertSame(['beherith'], array_column(AuthorNames::mapCounts('%BEH%', null, 10), 'key'));
     }
@@ -234,7 +235,7 @@ class LocalMapsTest extends ModerationTestCase
         DB::table('author_alias')->insert(['from_key' => 'beh', 'to_key' => 'beherith', 'set_at' => '2026-10-01 10:00:00.000000']);
         DB::table('author_owner')->insert(['key' => 'beherith', 'user_id' => self::USER, 'created_at' => '2026-10-01 10:00:00.000000']);
 
-        $profile = Contributions::load(Data::anon(), Data::admin(), self::USER);
+        $profile = Contributions::load(Data::anon(), self::USER);
 
         $this->assertSame(3, $profile['maps']['count']);
         $this->assertSame(['comet', 'dune', 'both'], array_column($profile['maps']['recent'], 'slug'));
@@ -288,13 +289,6 @@ class LocalMapsTest extends ModerationTestCase
         $this->assertSame('new row for relation "map" violates check constraint "map_wind_range_check"',
             MapTables::violation('map', ['min_wind' => 10, 'max_wind' => 5]));
         $this->assertNull(MapTables::violation('map_download_source', ['map_id' => self::COMET, 'kind' => 'url', 'value' => 'https://x.test/c.sd7', 'filename' => 'c.sd7']));
-        // Anon may not read the owners at all.
-        try {
-            Data::anon()->from('author_owner')->select('*')->get();
-            $this->fail('Anon read author_owner');
-        } catch (DataException $e) {
-            $this->assertSame('42501', $e->errorCode);
-        }
     }
 
     public function test_the_data_client_refuses_the_map_tables(): void
@@ -346,34 +340,14 @@ class LocalMapsTest extends ModerationTestCase
         $this->seedMap(self::COMET, 'Comet 1.0', 'comet');
         $user = Data::forUser(self::USER, 'aal1');
 
-        $user->from('map_ownership_request')->insert([['requested_by' => self::USER, 'note' => 'mine', 'map_id' => self::COMET]])->execute();
+        $this->assertSame('sent', MapOwnership::ask($user, self::USER, self::COMET, null, 'mine'));
         $this->assertSame(['Requester', 'open'], [DB::table('map_ownership_request')->value('requested_by_name'), DB::table('map_ownership_request')->value('state')]);
-        try {
-            $user->from('map_ownership_request')->insert([['requested_by' => self::USER, 'map_id' => self::COMET]])->execute();
-            $this->fail('Two open requests for one map.');
-        } catch (DataException $e) {
-            $this->assertSame('23505', $e->errorCode);
-        }
-        $user->from('map_ownership_request')->insert([['requested_by' => self::USER, 'author_key' => 'beherith']])->execute();
-        try {
-            $user->from('map_ownership_request')->insert([['requested_by' => self::USER, 'author_key' => 'x', 'map_id' => self::COMET]])->execute();
-            $this->fail('A request naming a map and an author.');
-        } catch (DataException $e) {
-            $this->assertSame('23514', $e->errorCode);
-        }
-        $this->assertCount(2, $user->from('map_ownership_request')->select('id')->get());
-
-        // The service role reads them and decides.
-        $admin = Data::admin();
-        $request = $admin->from('map_ownership_request')->select('map_id,state')->not('map_id', 'is', 'null')->maybeSingle();
-        $this->assertSame(['map_id' => self::COMET, 'state' => 'open'], $request);
-        // Production grants the service role no update on `author_owner`, so an upsert there is refused as it is in Postgres. MapOwnership deletes and inserts instead.
-        try {
-            $admin->from('author_owner')->upsert([['key' => 'beherith', 'user_id' => self::USER]], 'key')->execute();
-            $this->fail('An upsert without the update grant.');
-        } catch (DataException $e) {
-            $this->assertSame('42501', $e->errorCode);
-        }
+        // Two open requests for one map.
+        $this->assertSame('already', MapOwnership::ask($user, self::USER, self::COMET, null, null));
+        $this->assertSame('sent', MapOwnership::ask($user, self::USER, null, 'beherith', null));
+        // A request naming a map and an author.
+        $this->assertSame('notSaved', MapOwnership::ask($user, self::USER, self::COMET, 'x', null));
+        $this->assertCount(2, MapOwnership::requests($user)->get());
     }
 
     public function test_approving_an_author_request_makes_the_requester_the_owner_and_lets_them_edit(): void
@@ -386,7 +360,7 @@ class LocalMapsTest extends ModerationTestCase
         DB::table('map_ownership_request')->insert(['requested_by' => self::USER, 'requested_by_name' => 'Mapper', 'author_key' => 'beherith', 'state' => 'open', 'created_at' => '2026-10-01 10:00:00.000000']);
         $id = (string) DB::table('map_ownership_request')->value('id');
 
-        $this->assertTrue(MapOwnership::decideRequest(Data::forUser(self::STRANGER, 'aal1'), Data::admin(), self::STRANGER, $id, true));
+        $this->assertTrue(MapOwnership::decideRequest(Data::forUser(self::STRANGER, 'aal1'), self::STRANGER, $id, true));
 
         $this->assertSame([self::USER], DB::table('author_owner')->where('key', 'beherith')->pluck('user_id')->all());
         $this->assertSame('approved', DB::table('map_ownership_request')->value('state'));
@@ -400,7 +374,7 @@ class LocalMapsTest extends ModerationTestCase
         DB::table('map_ownership_request')->insert(['requested_by' => self::USER, 'requested_by_name' => 'Mapper', 'author_key' => 'beherith', 'state' => 'open', 'created_at' => '2026-10-01 10:00:00.000000']);
         $id = (string) DB::table('map_ownership_request')->value('id');
 
-        $this->assertTrue(MapOwnership::decideRequest(Data::forUser(self::STRANGER, 'aal1'), Data::admin(), self::STRANGER, $id, true));
+        $this->assertTrue(MapOwnership::decideRequest(Data::forUser(self::STRANGER, 'aal1'), self::STRANGER, $id, true));
 
         $this->assertSame([self::USER], DB::table('author_owner')->where('key', 'beherith')->pluck('user_id')->all());
     }

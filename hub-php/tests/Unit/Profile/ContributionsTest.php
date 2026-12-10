@@ -35,7 +35,7 @@ class ContributionsTest extends TestCase
 
     private function load(): ?array
     {
-        return Contributions::load(Data::anon(), Data::admin(), self::ACCOUNT);
+        return Contributions::load(Data::anon(), self::ACCOUNT);
     }
 
     /** A map id the test can name in a word. */

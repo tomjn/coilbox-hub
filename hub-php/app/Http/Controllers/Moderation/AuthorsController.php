@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Moderation;
 
-use App\Data\Data;
 use App\Domain\Moderation\Access;
 use App\Domain\Moderation\AuthorMerge;
 use App\Support\HubCache;
@@ -15,9 +14,8 @@ use Illuminate\View\View;
  * `app/moderation/authors` (issues #193 and #442).
  *
  * Search, tick the keys, press "Merge selected" (a GET back here with the
- * ticked keys), then pick the key to keep and the name. Reads use the
- * moderator's own session, because the views are public. The two writes use
- * the secret key after asking `is_moderator()`.
+ * ticked keys), then pick the key to keep and the name. The two writes take
+ * the moderator's own session, and {@see AuthorMerge} checks it may moderate.
  */
 class AuthorsController extends ModerationController
 {
@@ -36,7 +34,7 @@ class AuthorsController extends ModerationController
         $outcome = self::first($request->query('outcome'));
         $search = trim(self::first($request->query('q')));
         $ticked = AuthorMerge::selectedKeys(self::all($request, 'merge'));
-        $aliases = AuthorMerge::aliases($client);
+        $aliases = AuthorMerge::aliases();
 
         return view('moderation.authors', [
             'answer' => self::ANSWERS[$outcome] ?? null,
@@ -57,13 +55,14 @@ class AuthorsController extends ModerationController
      */
     public function merge(Request $request): RedirectResponse
     {
-        if (Access::moderatorClient() === null) {
+        $session = Access::moderatorClient();
+        if ($session === null) {
             return $this->back('/moderation/authors');
         }
         $keys = array_map('strval', (array) $request->input('key', []));
         $typedName = trim((string) $request->input('typed_name', ''));
         $outcome = AuthorMerge::merge(
-            Data::admin(),
+            $session,
             (string) $request->input('into', ''),
             $keys,
             $typedName === '' ? (string) $request->input('name', '') : $typedName,
@@ -93,8 +92,9 @@ class AuthorsController extends ModerationController
     public function unmerge(Request $request): RedirectResponse
     {
         $fromKey = (string) $request->input('from', '');
-        if (Access::moderatorClient() !== null && $fromKey !== '') {
-            AuthorMerge::unmerge(Data::admin(), $fromKey);
+        $session = Access::moderatorClient();
+        if ($session !== null && $fromKey !== '') {
+            AuthorMerge::unmerge($session, $fromKey);
             HubCache::invalidate([HubCache::MAPS]);
         }
 
