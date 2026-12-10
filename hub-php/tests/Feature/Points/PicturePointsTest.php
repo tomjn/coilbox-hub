@@ -2,9 +2,9 @@
 
 namespace Tests\Feature\Points;
 
-use App\Data\Data;
 use App\Data\Values;
 use App\Domain\Assets\AssetResolver;
+use App\Domain\Assets\AssetWrites;
 use App\Domain\Assets\Upload;
 use App\Domain\Points\CommunityPoints;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -56,7 +56,7 @@ class PicturePointsTest extends ModerationTestCase
             'sourceArchive' => 'byar_1.2.sdz', 'identity' => AssetResolver::faction('BYAR', 'armada'),
         ];
 
-        $id = Upload::write(Data::admin(), self::UPLOADER, $declaration, str_repeat('b', 64), 'p.webp', ['width' => 64, 'height' => 64], null, true);
+        $id = Upload::write(self::UPLOADER, $declaration, str_repeat('b', 64), 'p.webp', ['width' => 64, 'height' => 64], null, true);
 
         $this->assertNotNull($id);
         $this->assertSame('approved', DB::table('asset')->value('moderation'));
@@ -67,7 +67,7 @@ class PicturePointsTest extends ModerationTestCase
     {
         $this->grantCapability();
         $this->asset();
-        Data::admin()->from('asset')->update(['bytes' => 41])->eq('id', self::ASSET)->execute();
+        AssetWrites::change(fn ($q) => $q->where('id', self::ASSET), ['bytes' => 41], null);
         $this->assertSame(0, CommunityPoints::total(self::UPLOADER));
 
         $this->signedIn()->post('/moderation/assets/approve', ['asset' => [self::ASSET]]);
@@ -104,7 +104,7 @@ class PicturePointsTest extends ModerationTestCase
         $this->asset(['moderation' => 'approved', 'approval_source' => 'moderator']);
         CommunityPoints::award(self::UPLOADER, CommunityPoints::PICTURE, self::ASSET);
 
-        Data::admin()->from('asset')->update(['uploaded_by' => self::REPLACER, 'moderation' => 'pending', 'approval_source' => null])->eq('id', self::ASSET)->execute();
+        AssetWrites::change(fn ($q) => $q->where('id', self::ASSET), ['uploaded_by' => self::REPLACER, 'moderation' => 'pending', 'approval_source' => null], null);
         $this->assertSame([0, 0], [CommunityPoints::total(self::UPLOADER), CommunityPoints::total(self::REPLACER)]);
 
         $this->signedIn()->post('/moderation/assets/approve', ['asset' => [self::ASSET]]);

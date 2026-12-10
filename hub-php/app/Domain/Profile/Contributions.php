@@ -64,7 +64,8 @@ final class Contributions
         $maps = self::ownedMaps($anon, $admin, $userId);
         $cards = $maps['recent'];
 
-        $pictures = $anon->from('asset')->select('id', 'exact', head: true)->eq('uploaded_by', $userId)->getWithCount();
+        // Approved only, as anybody may see them.
+        $pictures = DB::table('asset')->where('uploaded_by', $userId)->where('moderation', 'approved')->count();
 
         // Read as anybody, so a hidden game stays off the public profile.
         $games = Viewer::anyone()->games(DB::table('game as g'))->where('g.owner_user_id', $userId)
@@ -82,9 +83,9 @@ final class Contributions
             'maps' => [
                 'count' => $maps['count'],
                 'recent' => $cards,
-                'pictures' => Listing::pictures($anon, $cards),
+                'pictures' => Listing::pictures($cards),
             ],
-            'pictures' => ['count' => $pictures['count'] ?? 0],
+            'pictures' => ['count' => $pictures],
             'games' => [
                 'count' => $games === [] ? 0 : (int) $games[0]['listing_total'],
                 'recent' => array_map(fn ($row) => ['shortname' => $row['shortname'], 'label' => $row['display_name'] ?? $row['shortname'], 'logo' => GameArt::fromRow($row, 'logo')], $games),

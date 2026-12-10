@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Skins;
 
-use App\Data\Data;
 use App\Domain\Moderation\Orphans;
 use App\Support\HubCache;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -156,7 +155,7 @@ class SkinOwnershipTest extends ModerationTestCase
         $this->get('/assets/skins/'.self::SKIN.'/'.str_repeat('0', 64))->assertNotFound();
         $this->assertNotSame($plain, $this->get('/skin/'.self::SKIN.'/opengraph-image')->getContent());
         // The daily sweep leaves a skin's picture alone.
-        $this->assertSame([], Orphans::unclaimed(Data::admin()));
+        $this->assertSame([], Orphans::unclaimed());
     }
 
     public function test_replacing_then_removing_the_picture_leaves_no_file(): void

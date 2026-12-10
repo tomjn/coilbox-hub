@@ -68,7 +68,7 @@ class ItemController extends Controller
         if (($item['deleted_at'] ?? null) === null) {
             return redirect('/item/'.$id);
         }
-        $pictures = ItemPage::pictures($client, Data::admin(), $item);
+        $pictures = ItemPage::pictures(Data::admin(), $item);
 
         $moderator = (Nav::current()['moderation'] ?? null) === 'granted';
 

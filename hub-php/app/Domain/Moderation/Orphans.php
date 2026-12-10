@@ -2,10 +2,11 @@
 
 namespace App\Domain\Moderation;
 
-use App\Data\Client;
-use App\Data\DataException;
+use App\Domain\Assets\StagedStorage;
 use DateTimeImmutable;
 use DateTimeInterface;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 /**
@@ -23,15 +24,15 @@ final class Orphans
     public const ABANDONED_RESERVATION_MINUTES = 60;
 
     /**
-     * Bucket objects nothing claims, oldest first. Wants the secret key.
+     * Bucket objects nothing claims, oldest first.
      *
      * @return list<array{path: string, bytes: int, created_at: string}>
      */
-    public static function unclaimed(Client $admin, int $limit = self::CLEANUP_BATCH): array
+    public static function unclaimed(int $limit = self::CLEANUP_BATCH): array
     {
         try {
-            $rows = $admin->rpc('unclaimed_staged_objects', ['max_objects' => $limit]);
-        } catch (DataException $e) {
+            $rows = StagedStorage::unclaimed($limit);
+        } catch (QueryException $e) {
             throw new RuntimeException('Could not list what nothing claims in the bucket: '.$e->getMessage(), 0, $e);
         }
 
@@ -39,19 +40,20 @@ final class Orphans
             'path' => (string) $row['object_path'],
             'bytes' => (int) $row['bytes'],
             'created_at' => (string) $row['created_at'],
-        ], is_array($rows) ? $rows : []);
+        ], $rows);
     }
 
     /** @return list<string> */
-    public static function abandonedDeletions(Client $admin, DateTimeInterface $now): array
+    public static function abandonedDeletions(DateTimeInterface $now): array
     {
-        $before = Meters::iso(DateTimeImmutable::createFromInterface($now)->modify('-'.(self::ABANDONED_RESERVATION_MINUTES * 60).' seconds'));
+        $before = DateTimeImmutable::createFromInterface($now)->modify('-'.(self::ABANDONED_RESERVATION_MINUTES * 60).' seconds')
+            ->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s.u');
         try {
-            $rows = $admin->from('staged_object_deletion')->select('path')->lt('reserved_at', $before)->order('reserved_at')->get();
-        } catch (DataException $e) {
+            $paths = DB::table('staged_object_deletion')->where('reserved_at', '<', $before)->orderBy('reserved_at')->pluck('path')->all();
+        } catch (QueryException $e) {
             throw new RuntimeException('Could not read the reserved bucket deletions: '.$e->getMessage(), 0, $e);
         }
 
-        return array_map(fn (array $row) => (string) $row['path'], $rows);
+        return array_map('strval', $paths);
     }
 }

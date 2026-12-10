@@ -4,11 +4,12 @@ namespace App\Domain\Assets;
 
 use App\Data\Client;
 use App\Data\DataException;
-use App\Data\Query;
 use App\Domain\Games\IconTypes;
 use Closure;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use RuntimeException;
 
 /**
  * Everything an upload is refused for, and the row it writes when it is not,
@@ -39,7 +40,7 @@ final class Upload
      */
     public const SUBJECT_UPLOADS_PER_HOUR = 5000;
 
-    private const EXISTING_COLUMNS = 'id, source_hash, source_archive, uploaded_by, moderation, tier, bytes, bytes_missing_at';
+    private const EXISTING_COLUMNS = ['id', 'source_hash', 'source_archive', 'uploaded_by', 'moderation', 'tier', 'bytes', 'bytes_missing_at'];
 
     private const ICON_TYPES_UNAVAILABLE = ['ok' => false, 'error' => "The game's icon types could not be read just now. Try again shortly.", 'status' => 503];
 
@@ -49,8 +50,7 @@ final class Upload
 
     /**
      * Everything that has to be true before a byte is written, and the path
-     * the bytes go to. `$admin` must be the secret key client, because every
-     * question here is about rows the read policy hides. `$hash` is the hub's
+     * the bytes go to. Every moderation state counts. `$hash` is the hub's
      * own. `$mayReplaceAnyAsset` is asked only when the identity belongs to
      * another account.
      *
@@ -61,7 +61,7 @@ final class Upload
      * @param  (Closure(): bool)|null  $mayReplaceAnyAsset
      * @return array<string, mixed>
      */
-    public static function check(Client $admin, string $userId, array $declaration, string $hash, ?Closure $mayReplaceAnyAsset = null): array
+    public static function check(string $userId, array $declaration, string $hash, ?Closure $mayReplaceAnyAsset = null): array
     {
         $identity = $declaration['identity'];
         $mime = $declaration['mime'];
@@ -109,18 +109,17 @@ final class Upload
             }
         }
 
-        $since = now()->utc()->subHour()->format('Y-m-d\TH:i:s.v\Z');
+        $since = now()->utc()->subHour()->format('Y-m-d H:i:s.u');
 
-        $existing = self::fetchExisting($admin, $identity);
+        $existing = self::fetchExisting($identity);
         $isRender = $identity['keyedOn'] === 'unit' && str_starts_with($identity['variant'], Asset::unitRenderVariantPrefix());
         $unitRenders = $isRender
-            ? self::count(fn () => $admin->from('asset')
-                ->select('id', 'exact')
-                ->eq('game', $identity['game'])
-                ->eq('unit_name', $identity['unitName'])
-                ->like('variant', Asset::unitRenderVariantPrefix().'%'))
+            ? self::count(fn () => DB::table('asset')
+                ->where('game', $identity['game'])
+                ->where('unit_name', $identity['unitName'])
+                ->where('variant', 'like', Asset::unitRenderVariantPrefix().'%'))
             : 0;
-        $recent = self::count(fn () => self::recentUploads($admin, $userId, $identity, $since));
+        $recent = self::count(fn () => self::recentUploads($userId, $identity, $since));
 
         if ($existing === false) {
             return self::QUOTA_UNAVAILABLE;
@@ -216,11 +215,12 @@ final class Upload
      * changed the bytes. A replacement goes back to pending, back to the
      * bucket tier and loses its approval source, unless the uploader skips the
      * queue. Answers the row's id, or null when nothing was written.
+     * {@see AssetWrites} refuses a reserved path and an unauthorised takeover.
      *
      * @param  array<string, mixed>  $declaration
      * @param  array{width: int, height: int}  $measured
      */
-    public static function write(Client $admin, string $userId, array $declaration, string $hash, string $path, array $measured, ?string $replacing, bool $skipQueue): ?string
+    public static function write(string $userId, array $declaration, string $hash, string $path, array $measured, ?string $replacing, bool $skipQueue): ?string
     {
         $identity = $declaration['identity'];
         $columns = [
@@ -246,20 +246,20 @@ final class Upload
 
         try {
             if ($replacing !== null) {
-                $admin->from('asset')->update([
+                AssetWrites::change(fn (Builder $q) => $q->where('id', $replacing), [
                     ...$columns,
                     // Not defaulted the way an insert's is, so the hourly limit counts this write.
-                    'seen_at' => now()->utc()->format('Y-m-d\TH:i:s.v\Z'),
+                    'seen_at' => now()->utc()->format('Y-m-d H:i:s.u'),
                     'promoted_at' => null,
                     'bytes_missing_at' => null,
                     ...$moderation,
                     'uploaded_by' => $userId,
-                ])->eq('id', $replacing)->execute();
+                ], null);
 
                 return $replacing;
             }
 
-            $rows = $admin->from('asset')->insert([
+            return AssetWrites::insert([
                 'game' => $identity['keyedOn'] === 'map' ? null : $identity['game'],
                 'unit_name' => $identity['keyedOn'] === 'unit' ? $identity['unitName'] : null,
                 'map_name' => $identity['keyedOn'] === 'map' ? $identity['mapName'] : null,
@@ -269,10 +269,8 @@ final class Upload
                 ...$columns,
                 ...$moderation,
                 'uploaded_by' => $userId,
-            ])->select('id')->get();
-
-            return count($rows) === 1 && isset($rows[0]['id']) ? (string) $rows[0]['id'] : null;
-        } catch (DataException) {
+            ], null);
+        } catch (RuntimeException) {
             return null;
         }
     }
@@ -284,40 +282,45 @@ final class Upload
      * @param  array<string, string>  $identity
      * @return array<string, mixed>|null|false
      */
-    private static function fetchExisting(Client $admin, array $identity): array|null|false
+    private static function fetchExisting(array $identity): array|null|false
     {
         try {
-            return $admin->from('asset')->select(self::EXISTING_COLUMNS)->or(Have::identityFilter($identity))->maybeSingle();
-        } catch (DataException) {
+            $rows = AssetRows::whereIdentities(DB::table('asset'), [$identity])->limit(2)->get(self::EXISTING_COLUMNS);
+        } catch (QueryException) {
             return false;
         }
+
+        return match (count($rows)) {
+            0 => null,
+            1 => AssetRows::read($rows[0]),
+            default => false,
+        };
     }
 
     /** @param array<string, string> $identity */
-    private static function recentUploads(Client $admin, string $userId, array $identity, string $since): Query
+    private static function recentUploads(string $userId, array $identity, string $since): Builder
     {
-        $mine = $admin->from('asset')->select('id', 'exact')->eq('uploaded_by', $userId);
+        $mine = DB::table('asset')->where('uploaded_by', $userId)->where('seen_at', '>=', $since);
 
         return match ($identity['keyedOn']) {
-            'unit' => $mine->eq('game', $identity['game'])->gte('seen_at', $since),
-            'faction' => $mine->eq('game', $identity['game'])->not('faction_key', 'is', null)->gte('seen_at', $since),
-            'icon' => $mine->eq('game', $identity['game'])->not('icon_type', 'is', null)->gte('seen_at', $since),
-            'map' => $mine->not('map_name', 'is', null)->gte('seen_at', $since),
+            'unit' => $mine->where('game', $identity['game']),
+            'faction' => $mine->where('game', $identity['game'])->whereNotNull('faction_key'),
+            'icon' => $mine->where('game', $identity['game'])->whereNotNull('icon_type'),
+            'map' => $mine->whereNotNull('map_name'),
         };
     }
 
     /**
      * A count, or null when the query failed. Null is not zero: a failed quota
-     * read must not let every limit through. One row is fetched, since only the
-     * total in the `Content-Range` header is wanted.
+     * read must not let every limit through.
      *
-     * @param  Closure(): Query  $query
+     * @param  Closure(): Builder  $query
      */
     private static function count(Closure $query): ?int
     {
         try {
-            return $query()->limit(1)->getWithCount()['count'] ?? 0;
-        } catch (DataException) {
+            return $query()->count();
+        } catch (QueryException) {
             return null;
         }
     }

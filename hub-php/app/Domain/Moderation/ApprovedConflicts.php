@@ -3,14 +3,15 @@
 namespace App\Domain\Moderation;
 
 use App\Data\Client;
-use App\Data\DataException;
+use App\Domain\Assets\PictureModeration;
+use RuntimeException;
 
 /**
  * Source disagreements on pictures already approved, `lib/assets/approvedConflicts.ts`
  * (issue #149). A list for a moderator, never a state change: moving an
  * approved picture on a stranger's report would let any account de-publish
- * pictures. Both calls use the moderator's own session, and the database
- * functions ask `is_moderator()` themselves.
+ * pictures. Both calls use the moderator's own session, and
+ * {@see PictureModeration} checks it may moderate.
  */
 final class ApprovedConflicts
 {
@@ -23,11 +24,10 @@ final class ApprovedConflicts
     public static function fetch(Client $session, int $limit = Queue::PAGE_SIZE): array
     {
         try {
-            $rows = $session->rpc('approved_source_conflicts', ['p_limit' => $limit]);
-        } catch (DataException $e) {
+            $rows = PictureModeration::approvedSourceConflicts($session, $limit);
+        } catch (RuntimeException $e) {
             return ['conflicts' => [], 'total' => 0, 'error' => $e->getMessage()];
         }
-        $rows = is_array($rows) ? $rows : [];
 
         return [
             'conflicts' => array_map(fn (array $row) => [
@@ -50,8 +50,8 @@ final class ApprovedConflicts
     public static function acknowledge(Client $session, int $id): bool
     {
         try {
-            return $session->rpc('acknowledge_source_conflict', ['p_conflict_id' => $id]) === true;
-        } catch (DataException) {
+            return PictureModeration::acknowledgeSourceConflict($session, $id);
+        } catch (RuntimeException) {
             return false;
         }
     }

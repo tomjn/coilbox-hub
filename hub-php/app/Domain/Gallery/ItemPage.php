@@ -51,7 +51,7 @@ final class ItemPage
                 return null;
             }
             $item = self::decode($row);
-            $pictures = self::pictures($client, Data::admin(), $item);
+            $pictures = self::pictures(Data::admin(), $item);
             // The cache will not unserialize objects, so the object form is
             // rebuilt from the text on the way out.
             unset($item['payload']);
@@ -116,7 +116,7 @@ final class ItemPage
      * @param  array<string, mixed>  $item
      * @return array{map: array<string, mixed>|null, units: array<string, array<string, mixed>>, packMaps: array<string, array<string, mixed>>, catalog: array<string, array<string, mixed>>}
      */
-    public static function pictures(Client $client, ?Client $admin, array $item): array
+    public static function pictures(?Client $admin, array $item): array
     {
         $mapIdentity = ($item['map_name'] ?? '') !== '' ? AssetResolver::map($item['map_name']) : null;
         $packNames = $item['kind'] === 'setup-pack' ? Previews::setupPackMaps($item['container']) : [];
@@ -129,7 +129,7 @@ final class ItemPage
         $mapIdentities = [...($mapIdentity !== null ? [$mapIdentity] : []), ...$packIdentities];
         $mapNames = array_values(array_unique(array_map(fn ($identity) => $identity['mapName'], $mapIdentities)));
 
-        $held = AssetResolver::fetchHeldAssets($client, [...$mapIdentities, ...$unitIdentities]);
+        $held = AssetResolver::fetchHeldAssets([...$mapIdentities, ...$unitIdentities]);
         $catalog = $admin !== null && $mapNames !== [] ? (Lookup::facts($admin, $mapNames) ?? []) : [];
 
         $footprint = function (string $mapName) use ($catalog): ?array {

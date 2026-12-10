@@ -64,7 +64,7 @@ final class MapPage
         if ($facts === null) {
             return null;
         }
-        $held = AssetResolver::fetchHeldAssets($client, [$identity, $overlay]);
+        $held = AssetResolver::fetchHeldAssets([$identity, $overlay]);
         $played = self::playedHere($mapName);
         $hosts = self::mirrorHosts($client);
         $ownedAuthorKeys = self::ownedAuthorKeys($admin, array_column($facts['authors'] ?? [], 'key'));

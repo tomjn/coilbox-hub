@@ -1,50 +1,136 @@
 <?php
 
-namespace App\Data;
+namespace App\Domain\Assets;
 
 use App\Auth\HubAccounts;
+use App\Data\Values;
 use App\Domain\Points\PicturePoints;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
- * The triggers Supabase had on `public.asset`, run around the local store's
- * inserts and updates (#598). Each method names the trigger and function it
- * stands for. They run in Postgres's order: before triggers, then after
- * triggers, each set by name.
+ * Every insert and update of an `asset` row (#992), with what Postgres's
+ * triggers on the table did around it, in the same transaction:
  *
- * Rows are in stored form, `$old` null on an insert.
+ * - A bucket picture may not claim a path the promotion job has reserved
+ *   (`asset_refuse_reserved_staged_path`).
+ * - Taking over another account's picture needs `can_replace_any_asset`
+ *   (`asset_refuse_unauthorised_takeover`).
+ * - A safety rejection is final (`asset_safety_rejection_is_final`).
+ * - Approval forgets the upload address (`asset_purge_upload_ip`).
+ * - A change of moderation state or uploader is kept in `asset_event`
+ *   (`record_asset_event`).
+ * - A promoted picture rejected on safety grounds goes on the takedown list
+ *   (`record_asset_withdrawal`).
+ * - A side's logo follows its approved, promoted picture (`sync_faction_logo`).
+ * - Community points follow approval ({@see PicturePoints}).
+ *
+ * `$actor` is the account making the change, or null for the hub itself, in
+ * which case events name the uploader.
  */
-final class AssetTriggers
+final class AssetWrites
 {
+    /** Defaults the table had on insert. */
+    private const DEFAULTS = ['tier' => 'bucket', 'moderation' => 'pending'];
+
     /**
-     * @param  array<string, mixed>|null  $old
-     * @param  array<string, mixed>  $new
-     * @param  list<string>  $set  the columns the statement sets, for `update of`
+     * Inserts one picture and answers its id.
+     *
+     * @param  array<string, mixed>  $row
      */
-    public static function before(?array $old, array $new, array $set): void
+    public static function insert(array $row, ?string $actor): string
     {
-        // asset_refuse_reserved_staged_path: before insert or update of path,
-        // tier, when the row is in the bucket tier.
-        if (($old === null || array_intersect($set, ['path', 'tier']) !== []) && ($new['tier'] ?? null) === 'bucket') {
-            if (DB::table('staged_object_deletion')->where('path', $new['path'])->lockForUpdate()->exists()) {
-                throw new LocalException('staged object '.$new['path'].' is being deleted, so it cannot be claimed until that finishes', 409, '55006');
-            }
+        $now = Values::now();
+        $row = AssetRows::write($row) + self::DEFAULTS + ['seen_at' => $now, 'created_at' => $now, 'updated_at' => $now];
+        $row['id'] ??= (string) Str::uuid();
+
+        return DB::transaction(function () use ($row, $actor) {
+            self::refuseReservedPath($row);
+            DB::table('asset')->insert($row);
+            self::after($actor, null, $row);
+
+            return $row['id'];
+        });
+    }
+
+    /**
+     * Applies one change to the rows `$where` picks, locked in one
+     * transaction, and answers how many there were.
+     *
+     * @param  \Closure(Builder): mixed  $where
+     * @param  array<string, mixed>  $values
+     */
+    public static function change(\Closure $where, array $values, ?string $actor): int
+    {
+        return DB::transaction(function () use ($where, $values, $actor) {
+            $query = DB::table('asset');
+            $where($query);
+            $targets = array_map(fn ($row) => (array) $row, $query->orderBy('id')->lockForUpdate()->get()->all());
+
+            return self::update($targets, $values, $actor);
+        });
+    }
+
+    /**
+     * Applies one change to rows the caller has chosen and locked, inside its
+     * transaction, and answers how many there were.
+     *
+     * @param  list<array<string, mixed>>  $targets  whole stored rows
+     * @param  array<string, mixed>  $values
+     */
+    public static function update(array $targets, array $values, ?string $actor): int
+    {
+        if ($targets === []) {
+            return 0;
         }
-        if ($old === null) {
-            return;
+        $changes = AssetRows::write($values);
+        $changes['updated_at'] = Values::now();
+        foreach ($targets as $target) {
+            self::before($target, array_merge($target, $changes), array_keys($values));
         }
-        // asset_refuse_unauthorised_takeover: before update of uploaded_by.
+        DB::table('asset')->whereIn('id', array_column($targets, 'id'))->update($changes);
+        foreach ($targets as $target) {
+            self::after($actor, $target, array_merge($target, $changes));
+        }
+
+        return count($targets);
+    }
+
+    /**
+     * @param  array<string, mixed>  $old
+     * @param  array<string, mixed>  $new
+     * @param  list<string>  $set  the columns the change sets
+     */
+    private static function before(array $old, array $new, array $set): void
+    {
+        if (array_intersect($set, ['path', 'tier']) !== []) {
+            self::refuseReservedPath($new);
+        }
         if (in_array('uploaded_by', $set, true) && ($new['uploaded_by'] ?? null) !== null
             && $new['uploaded_by'] !== ($old['uploaded_by'] ?? null) && ! self::mayReplaceAnyAsset((string) $new['uploaded_by'])) {
-            throw new LocalException("replacing another account's picture needs can_replace_any_asset", 403, '42501');
+            throw new PictureTakeoverRefused;
         }
-        // asset_safety_rejection_is_final.
         if ($old['moderation'] === 'rejected' && $old['rejection_kind'] === 'safety') {
             foreach (['moderation', 'rejection_kind', 'path', 'tier', 'hash', 'source_hash'] as $column) {
                 if (self::distinct($old[$column] ?? null, $new[$column] ?? null)) {
-                    throw new LocalException('asset '.$old['id'].' was rejected on safety grounds, which is final', 400, '23514');
+                    throw new SafetyRejectionIsFinal((string) $old['id']);
                 }
             }
+        }
+    }
+
+    /**
+     * The lock on the reservation row is the one {@see StagedStorage::reserveDeletions()}
+     * takes, so whichever commits first wins.
+     *
+     * @param  array<string, mixed>  $row
+     */
+    private static function refuseReservedPath(array $row): void
+    {
+        if (($row['tier'] ?? null) === 'bucket'
+            && DB::table('staged_object_deletion')->where('path', $row['path'])->lockForUpdate()->exists()) {
+            throw new PicturePathReserved((string) $row['path']);
         }
     }
 
@@ -52,13 +138,12 @@ final class AssetTriggers
      * @param  array<string, mixed>|null  $old
      * @param  array<string, mixed>  $new
      */
-    public static function after(Caller $caller, ?array $old, array $new): void
+    private static function after(?string $actor, ?array $old, array $new): void
     {
-        // asset_purge_upload_ip: after update, once approved.
         if ($old !== null && $new['moderation'] === 'approved' && $old['moderation'] !== 'approved') {
             DB::table('asset_upload_ip')->where('asset_id', $new['id'])->delete();
         }
-        self::recordEvent($caller, $old, $new);
+        self::recordEvent($actor, $old, $new);
         if ($old !== null) {
             self::recordWithdrawal($old, $new);
         }
@@ -67,13 +152,13 @@ final class AssetTriggers
     }
 
     /**
-     * `public.record_asset_event()`: a replacement by another account, and
-     * every change of moderation state worth a row.
+     * A replacement by another account, and every change of moderation state
+     * worth a row.
      *
      * @param  array<string, mixed>|null  $old
      * @param  array<string, mixed>  $new
      */
-    private static function recordEvent(Caller $caller, ?array $old, array $new): void
+    private static function recordEvent(?string $actor, ?array $old, array $new): void
     {
         $now = Values::now();
         if ($old !== null && ($new['uploaded_by'] ?? null) !== null && self::distinct($new['uploaded_by'], $old['uploaded_by'] ?? null)) {
@@ -110,7 +195,7 @@ final class AssetTriggers
             'asset_id' => $new['id'],
             'action' => $recorded,
             'rejection_kind' => $new['rejection_kind'] ?? null,
-            'actor' => $caller->userId() ?? ($new['uploaded_by'] ?? null),
+            'actor' => $actor ?? ($new['uploaded_by'] ?? null),
             'uploader' => $new['uploaded_by'] ?? null,
             'at' => $now,
             'uploader_display_name' => $displayName,
@@ -119,8 +204,8 @@ final class AssetTriggers
     }
 
     /**
-     * `public.record_asset_withdrawal()`: a promoted picture rejected on
-     * safety grounds goes on the takedown list, once.
+     * A promoted picture rejected on safety grounds goes on the takedown list,
+     * once.
      *
      * @param  array<string, mixed>  $old
      * @param  array<string, mixed>  $new
@@ -142,9 +227,8 @@ final class AssetTriggers
     }
 
     /**
-     * `public.sync_faction_logo()`: a side's logo follows its approved,
-     * promoted picture and is cleared when that picture is rejected. The sides
-     * are wherever the game catalogue is, so this goes through the client.
+     * A side's logo follows its approved, promoted picture and is cleared when
+     * that picture is rejected.
      *
      * @param  array<string, mixed>|null  $old
      * @param  array<string, mixed>  $new
@@ -176,33 +260,30 @@ final class AssetTriggers
         $update->update($values);
     }
 
-    /** The trigger's check, asked of whichever database holds `user_capability`. */
     private static function mayReplaceAnyAsset(string $userId): bool
     {
-        return Data::admin()->from('user_capability')->select('user_id')
-            ->eq('user_id', $userId)->eq('capability', 'can_replace_any_asset')->limit(1)->get() !== [];
+        return DB::table('user_capability')->where('user_id', $userId)->where('capability', 'can_replace_any_asset')->exists();
     }
 
     /**
-     * The uploader's display name, from whichever database holds profiles,
-     * and the name their sign in provider gave.
+     * The uploader's display name, and the name their sign in provider gave.
      *
      * @return array{0: ?string, 1: ?string}
      */
     private static function uploaderNames(string $userId): array
     {
-        $profile = Data::admin()->from('profile')->select('display_name')->eq('user_id', $userId)->maybeSingle();
+        $displayName = DB::table('profile')->where('user_id', $userId)->value('display_name');
         $metadata = HubAccounts::user(strtolower($userId))['user_metadata'] ?? [];
         $provider = null;
         foreach (['preferred_username', 'user_name', 'full_name', 'name'] as $key) {
             $value = $metadata[$key] ?? null;
-            if (is_string($value) && Tables::btrim($value) !== '') {
-                $provider = Tables::btrim($value);
+            if (is_string($value) && trim($value, ' ') !== '') {
+                $provider = trim($value, ' ');
                 break;
             }
         }
 
-        return [$profile['display_name'] ?? null, $provider];
+        return [$displayName, $provider];
     }
 
     /** `is distinct from` on stored values. */

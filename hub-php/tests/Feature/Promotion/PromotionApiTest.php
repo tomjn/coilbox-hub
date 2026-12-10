@@ -2,10 +2,11 @@
 
 namespace Tests\Feature\Promotion;
 
-use App\Data\Data;
-use App\Data\DataException;
 use App\Data\StagedObjects;
 use App\Data\Values;
+use App\Domain\Assets\AssetWrites;
+use App\Domain\Assets\PicturePathReserved;
+use App\Domain\Assets\StagedStorage;
 use App\Domain\Games\ArtPathReserved;
 use App\Domain\Games\GameWrites;
 use App\Domain\Promotion\JobToken;
@@ -201,8 +202,8 @@ class PromotionApiTest extends ModerationTestCase
         $this->job()->postJson('/api/v1/promotion/promote', ['ids' => [self::ASSET], 'paths' => ['units/x.webp']])->assertExactJson([]);
         $this->job()->postJson('/api/v1/promotion/promote', ['ids' => [self::ASSET], 'paths' => []])->assertStatus(400);
         $this->assertSame('bucket', DB::table('asset')->value('tier'));
-        $this->expectException(DataException::class);
-        Data::admin()->rpc('promote_assets', ['ids' => [self::ASSET], 'paths' => []]);
+        $this->expectException(\InvalidArgumentException::class);
+        StagedStorage::promote([self::ASSET], []);
     }
 
     public function test_only_reserved_paths_can_be_deleted(): void
@@ -252,10 +253,10 @@ class PromotionApiTest extends ModerationTestCase
             $this->assertSame('games/BYAR/card.webp', $e->path);
         }
         try {
-            DB::transaction(fn () => Data::admin()->from('asset')->insert([$this->assetRequestRow('units/x.webp')])->execute());
+            AssetWrites::insert($this->assetRequestRow('units/x.webp'), null);
             $this->fail('a picture claimed a reserved path');
-        } catch (DataException $e) {
-            $this->assertSame('55006', $e->errorCode);
+        } catch (PicturePathReserved $e) {
+            $this->assertSame('units/x.webp', $e->path);
         }
         $this->assertNull(DB::table('game')->value('card_path'));
     }

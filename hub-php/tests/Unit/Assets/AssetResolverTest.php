@@ -2,7 +2,6 @@
 
 namespace Tests\Unit\Assets;
 
-use App\Data\Data;
 use App\Domain\Assets\AssetResolver;
 use App\Domain\Assets\Cdn;
 use App\Domain\Assets\Have;
@@ -231,7 +230,7 @@ class AssetResolverTest extends TestCase
     public function test_the_query_asks_for_approved_rows_and_keys_the_answer_by_identity(): void
     {
         $this->seedRows([$this->unitRow(), $this->mapRow(), $this->unitRow(['unit_name' => 'armwin', 'path' => 'units/bar/buildpic/other.webp'])]);
-        $held = AssetResolver::fetchHeldAssets(Data::anon(), [$this->buildpic(), $this->minimap()]);
+        $held = AssetResolver::fetchHeldAssets([$this->buildpic(), $this->minimap()]);
 
         // Only the pictures asked for come back.
         $this->assertCount(2, $held);
@@ -245,7 +244,7 @@ class AssetResolverTest extends TestCase
     public function test_a_queued_picture_of_another_identity_is_not_reported(): void
     {
         $this->seedRows([$this->unitRow(['unit_name' => 'armwin', 'moderation' => 'pending'])]);
-        $this->assertSame([], AssetResolver::fetchHeldAssets(Data::anon(), [$this->buildpic()]));
+        $this->assertSame([], AssetResolver::fetchHeldAssets([$this->buildpic()]));
     }
 
     public function test_a_row_whose_bytes_are_lost_is_never_served(): void
@@ -256,7 +255,7 @@ class AssetResolverTest extends TestCase
             $this->unitRow(),
             $this->mapRow(['bytes_missing_at' => $lost]),
         ]);
-        $held = AssetResolver::fetchHeldAssets(Data::anon(), [$this->render(), $this->minimap()]);
+        $held = AssetResolver::fetchHeldAssets([$this->render(), $this->minimap()]);
 
         $render = AssetResolver::resolveAsset($this->render(), $held);
         $this->assertSame('static', $render['from']);
@@ -271,7 +270,7 @@ class AssetResolverTest extends TestCase
             $this->mapRow(['variant' => 'overlay:height', 'path' => 'maps/overlay/height/def.webp', 'world_height_min' => -120.5, 'world_height_max' => 890]),
             $this->mapRow(),
         ]);
-        $held = AssetResolver::fetchHeldAssets(Data::anon(), [$overlay, $this->minimap()]);
+        $held = AssetResolver::fetchHeldAssets([$overlay, $this->minimap()]);
 
         $this->assertSame(-120.5, AssetResolver::servable($held, $overlay)['world_height_min']);
         $this->assertSame(890, AssetResolver::servable($held, $overlay)['world_height_max']);
@@ -281,7 +280,7 @@ class AssetResolverTest extends TestCase
     public function test_a_pending_row_comes_back_as_pending_and_nothing_else(): void
     {
         $this->seedRows([$this->unitRow(['moderation' => 'pending'])]);
-        $held = AssetResolver::fetchHeldAssets(Data::anon(), [$this->buildpic()]);
+        $held = AssetResolver::fetchHeldAssets([$this->buildpic()]);
         $this->assertSame([Have::identityKey($this->buildpic()) => ['moderation' => 'pending']], $held);
 
         $resolved = AssetResolver::resolveAsset($this->buildpic(), $held);
@@ -296,7 +295,7 @@ class AssetResolverTest extends TestCase
     public function test_a_games_pending_unit_pictures_are_marked(): void
     {
         $this->seedRows([$this->unitRow(), $this->unitRow(['variant' => 'render:angled', 'moderation' => 'pending'])]);
-        $held = AssetResolver::fetchGameUnitPictures(Data::anon(), 'bar');
+        $held = AssetResolver::fetchGameUnitPictures('bar');
 
         $this->assertSame('approved', $held[Have::identityKey($this->buildpic())]['moderation']);
         $this->assertSame(['moderation' => 'pending'], $held[Have::identityKey($this->render('angled'))]);
@@ -304,7 +303,7 @@ class AssetResolverTest extends TestCase
 
     public function test_asking_for_nothing_costs_no_query(): void
     {
-        $this->assertSame([], AssetResolver::fetchHeldAssets(Data::anon(), []));
+        $this->assertSame([], AssetResolver::fetchHeldAssets([]));
         $this->assertSame([], $this->queries);
     }
 
@@ -313,7 +312,7 @@ class AssetResolverTest extends TestCase
         $identities = array_map(fn ($i) => AssetResolver::map('Map '.$i), range(0, 119));
         $this->seedRows(array_map(fn ($i) => $this->mapRow(['map_name' => 'Map '.$i, 'path' => 'maps/'.$i.'.webp']), range(0, 119)));
 
-        $this->assertCount(120, AssetResolver::fetchHeldAssets(Data::anon(), $identities));
+        $this->assertCount(120, AssetResolver::fetchHeldAssets($identities));
     }
 
     public function test_the_unit_read_answers_as_the_general_read_in_two_queries(): void
@@ -328,7 +327,7 @@ class AssetResolverTest extends TestCase
             $this->unitRow(['game' => 'zk', 'unit_name' => 'corcom', 'bytes_missing_at' => '2026-09-14 12:00:00.000000']),
         ]);
         $identities = [$this->buildpic(), AssetResolver::unit('zk', 'armwin'), AssetResolver::unit('zk', 'armsolar'), AssetResolver::unit('zk', 'corcom')];
-        $general = AssetResolver::fetchHeldAssets(Data::anon(), $identities);
+        $general = AssetResolver::fetchHeldAssets($identities);
         $this->queries = [];
 
         $held = AssetResolver::fetchHeldUnitAssets($identities);
@@ -344,7 +343,7 @@ class AssetResolverTest extends TestCase
     public function test_a_query_that_errors_draws_placeholders(): void
     {
         $this->seedRows([$this->unitRow()]);
-        $held = $this->withBrokenDatabase(fn () => AssetResolver::fetchHeldAssets(Data::anon(), [$this->buildpic()]));
+        $held = $this->withBrokenDatabase(fn () => AssetResolver::fetchHeldAssets([$this->buildpic()]));
         $this->assertSame([], $held);
         $resolved = AssetResolver::resolveAsset($this->buildpic(), $held, ['width' => 4, 'height' => 4]);
         $this->assertSame('placeholder', $resolved['from']);

@@ -2,8 +2,9 @@
 
 namespace App\Domain\Assets;
 
-use App\Data\Client;
-use App\Data\DataException;
+use App\Data\Values;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 
 /**
  * A second set of source bytes from the same archive, `lib/assets/sourceConflict.ts`
@@ -48,24 +49,25 @@ final class SourceConflict
     }
 
     /**
-     * Record one, best effort. An upsert that ignores duplicates, so a client
-     * looping on the same refused upload leaves one row.
+     * Record one, best effort. A duplicate is ignored, so a client looping on
+     * the same refused upload leaves one row.
      *
      * @param  array{assetId: string, sourceArchive: string, heldSourceHash: string, reportedSourceHash: string, reportedBy: string}  $conflict
      */
-    public static function record(Client $admin, array $conflict): bool
+    public static function record(array $conflict): bool
     {
         try {
-            $admin->from('asset_source_conflict')->upsert([
+            DB::table('asset_source_conflict')->insertOrIgnore([
                 'asset_id' => $conflict['assetId'],
                 'source_archive' => $conflict['sourceArchive'],
                 'held_source_hash' => $conflict['heldSourceHash'],
                 'reported_source_hash' => $conflict['reportedSourceHash'],
                 'reported_by' => $conflict['reportedBy'],
-            ], 'asset_id,reported_source_hash', true)->execute();
+                'at' => Values::now(),
+            ]);
 
             return true;
-        } catch (DataException) {
+        } catch (QueryException) {
             return false;
         }
     }
