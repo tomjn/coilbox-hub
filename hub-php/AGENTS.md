@@ -8,7 +8,7 @@ The hub keeps every table in MariaDB and signs people in itself. It used Supabas
 
 New tables, columns, views and functions go in MariaDB, as Laravel migrations in `database/migrations`. MariaDB is the default database connection. Each deploy runs `php artisan migrate --force` before the new release goes live, so a migration must keep working with the release that is still live.
 
-Tests run on SQLite in memory locally and on MariaDB in CI, so write queries both accept.
+Tests run on SQLite in memory locally and on MariaDB 11.8 in CI, so write queries both accept. A test that matches SQL with a regex must accept both `"` and backtick quoting. On MariaDB an update that changes nothing reports 0 affected rows, so check the row exists before treating 0 as not found.
 
 ## Running the hub on your machine
 
@@ -36,12 +36,12 @@ The `/api/v1` responses are a contract with the Coilbox desktop app. A field ren
 - Run `vendor/bin/pint` only on your own files, with their paths or `--dirty`. Over the whole folder it reformats dozens of unrelated files.
 - Migration names are dated ahead of today. Check the latest name in `database/migrations` and date a new one after it.
 - Inside `hub-php`, a git-safe hook can reject `scripts/local-services.sh` by relative path. Call it by its absolute path.
-- To run a worktree's own dev server beside the main checkout's, set `APP_URL` in the worktree's `.env` to a free port, such as `http://localhost:8101`. Then, from the worktree root, run `HUB_PORT=8101 scripts/local-services.sh up dev`, and stop it with the same `HUB_PORT` and `down dev`. Without the `APP_URL` change, links and sign in callbacks go to the main checkout. It shares the main checkout's MariaDB. Only the lead session does this.
+- To run a worktree's own dev server beside the main checkout's, set `APP_URL` in the worktree's `.env` to a free port, such as `http://localhost:8101`. Then, from the worktree root, run `HUB_PORT=8101 scripts/local-services.sh up dev`, and stop it with the same `HUB_PORT` and `down dev`. Without the `APP_URL` change, links and sign in callbacks go to the main checkout. It shares the main checkout's MariaDB, so a worktree that runs migrations copies the database into one of its own and points its `.env` at it. Only the lead session does this. With more than one database on the local MariaDB, `UsageApiTest::test_no_table_holds_the_address` fails, because it sees the other databases' tables. CI has one database and passes.
 - A fresh worktree needs `composer install`, an `APP_KEY` (an env var, or a `.env` made from `deploy/env.example` plus `php artisan key:generate`, never committed) and `public/build` copied from the main checkout. Without them many tests fail.
 
 ## Deploys
 
-Agents have no SSH access to the droplet. Deploys run only through the "Deploy the PHP hub" GitHub Actions workflow, which runs `deploy/release.sh`. A deploy does not install files outside the release, such as systemd units and cron files. Anything the owner must do on the droplet by hand goes in `deploy/README.md` as steps, and the pull request says which steps they must run. A backfill command gets a `--dry-run` the owner runs first.
+Agents may SSH to the droplet with `ssh hub.coilbox.org` for read-only checks. The hub is in `/srv/www/hub.coilbox.org`, with the live release at `current/`. Anything that changes production, and any command run as `www-data` with `sudo`, goes to the owner. Deploys run only through the "Deploy the PHP hub" GitHub Actions workflow, which runs `deploy/release.sh`. A deploy does not install files outside the release, such as systemd units and cron files. Anything the owner must do on the droplet by hand goes in `deploy/README.md` as steps, and the pull request says which steps they must run. A backfill command gets a `--dry-run` the owner runs first.
 
 ## Replay notes
 
@@ -70,6 +70,7 @@ Tests come first. Then compare the running app with a reference:
 
 1. For a read route, compare the local app with production at `https://hub.coilbox.org` using `curl` and `diff`. Use read requests only. A POST that only reads, such as `/api/v1/maps/lookup`, `/api/v1/maps/have`, `/api/v1/assets/have` or `/api/v1/assets/pictures`, is fine when the controller writes nothing.
 2. Never send a write (publish, submit facts, upload, moderate) to production, or to a local app pointed at production data.
+3. To compare with real data, copy the public tables a page reads from production into a local database, read-only, with `mysqldump` over SSH. Never copy account, session, email, token or report tables, or ownership requests, which hold people's private notes. Delete the dump file when done.
 
 `php artisan serve` does not pass environment variables to the server. To point the app at a database without editing `.env`, run `php -S 127.0.0.1:8100` from `public/` with the `DB_*` variables set.
 
