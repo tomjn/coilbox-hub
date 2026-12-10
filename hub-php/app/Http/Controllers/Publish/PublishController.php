@@ -18,8 +18,8 @@ use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
- * `/publish`, from `app/publish` in the Next app. The form posts back here and
- * the result is flashed under `publish`, in place of `useActionState`.
+ * `/publish`. The form posts back here and the result is flashed under
+ * `publish`.
  */
 class PublishController extends Controller
 {

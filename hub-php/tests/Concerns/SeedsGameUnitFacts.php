@@ -2,7 +2,7 @@
 
 namespace Tests\Concerns;
 
-use App\Data\Values;
+use App\Support\Values;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use stdClass;

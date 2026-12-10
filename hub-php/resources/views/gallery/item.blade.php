@@ -1,7 +1,6 @@
 @extends('layouts.app')
 
-{{-- app/item/[id]/ItemBody.tsx. Drawn from the cached public row for
-     everybody, and from the visitor's own read on the withdrawn page. The
+{{-- Drawn from the cached public row for everybody, and from the visitor's own read on the withdrawn page. The
      owner note and the feature switch are only for the people they name. --}}
 @php
     use App\Domain\Gallery\Labels;

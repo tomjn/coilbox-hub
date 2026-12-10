@@ -24,8 +24,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 /**
- * `/moderation`, the report queue and what is featured, from
- * `app/moderation/page.tsx` and `actOnReport` in `app/moderation/actions.ts`.
+ * `/moderation`, the report queue and what is featured.
  */
 class ReportsController extends ModerationController
 {

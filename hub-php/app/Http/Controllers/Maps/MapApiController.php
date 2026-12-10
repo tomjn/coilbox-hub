@@ -26,8 +26,8 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Log;
 
 /**
- * The desktop app's map routes: `app/api/v1/maps`, `maps/have`, `maps/lookup`
- * and `map-packs` in the Next app.
+ * The desktop app's map routes: `/api/v1/maps`, `maps/have`, `maps/lookup`
+ * and `map-packs`.
  *
  * The three POST answers are functions of the request body, so they carry
  * `no-store`: anything holding them by URL would serve one caller's answer to

@@ -31,9 +31,8 @@ use RuntimeException;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * The desktop app's games API: `app/api/v1/games/route.ts`,
- * `app/api/v1/games/facts/route.ts` and `app/api/v1/games/branding/route.ts`
- * in the Next app.
+ * The desktop app's games API: `/api/v1/games`, `/api/v1/games/facts` and
+ * `/api/v1/games/branding`.
  */
 class GameApiController extends Controller
 {

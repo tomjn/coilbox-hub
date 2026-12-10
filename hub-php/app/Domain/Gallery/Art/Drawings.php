@@ -3,7 +3,7 @@
 namespace App\Domain\Gallery\Art;
 
 /**
- * Ported from `components/art/drawings.ts`. Each drawing is an array with
+ * Each drawing is an array with
  * `id`, `ariaLabel`, `viewHeight`, `pools` and a `paint(palette, strength)`
  * closure that returns the subject's markup. Strength scales every opacity
  * down from Coilbox's card tuning so a drawing can sit behind running text.

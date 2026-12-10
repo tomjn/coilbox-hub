@@ -7,7 +7,6 @@ use App\Auth\HubAccounts;
 use App\Auth\HubSession;
 use App\Auth\HubSignIn;
 use App\Auth\QrCode;
-use App\Data\Values;
 use App\Domain\Account\AccountRows;
 use App\Domain\Account\AccountRules;
 use App\Domain\Account\Caller;
@@ -19,16 +18,17 @@ use App\Domain\Replays\RunnerLogins;
 use App\Domain\Replays\RunnerWork;
 use App\Support\HubCache;
 use App\Support\Nav;
+use App\Support\Values;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 /**
- * `/account` and `/account/verify`, with the actions from app/account/*.ts.
+ * `/account` and `/account/verify`, with their actions.
  *
  * Each action is a plain form post that redirects back with its result
- * flashed under the form's own key, in place of `useActionState`.
+ * flashed under the form's own key.
  */
 class AccountController
 {
@@ -127,7 +127,7 @@ class AccountController
         return redirect('/?deleted=1');
     }
 
-    /** Starts linking another provider, `app/auth/link/route.ts`. */
+    /** Starts linking another provider. */
     public function link(Request $request): RedirectResponse
     {
         HubSession::signedIn() || abort(redirect('/publish'));

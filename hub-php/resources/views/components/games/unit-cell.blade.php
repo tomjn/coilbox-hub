@@ -1,4 +1,4 @@
-{{-- components/UnitCard.tsx. One unit as a buildpic and a name. `unit` is
+{{-- One unit as a buildpic and a name. `unit` is
      ['unit_name', 'full_name'], `picture` a resolved picture. The first cells
      of a page are `eager`, and the rest load lazily. --}}
 @props(['game', 'unit', 'picture', 'eager' => false])

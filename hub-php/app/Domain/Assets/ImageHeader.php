@@ -3,8 +3,7 @@
 namespace App\Domain\Assets;
 
 /**
- * What the bytes of an upload are, read out of the first few kilobytes,
- * `lib/assets/imageHeader.ts` in the Next app.
+ * What the bytes of an upload are, read out of the first few kilobytes.
  *
  * Format only, and shallow on purpose: the dimensions are in the first header
  * of both PNG and WebP, so no decoder ever sees untrusted bytes. A file that
@@ -15,7 +14,7 @@ final class ImageHeader
     /**
      * How much of the file to read. The margin is for extended WebP, where a
      * browser encoder can put an alpha chunk before the image chunk. One was
-     * measured at byte 4128 in the Next app, past the old 4096 bound.
+     * measured at byte 4128, past the old 4096 bound.
      */
     public const BYTES = 65536;
 

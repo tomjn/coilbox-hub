@@ -7,8 +7,8 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 /**
- * What the moderation controllers share: answering a form post the way
- * `useActionState` did. The answer is flashed under `toggle` with the key of
+ * What the moderation controllers share: answering a form post. The answer
+ * is flashed under `toggle` with the key of
  * the form that sent it, so `<x-moderation.toggle-form>` shows it under that
  * form and no other. A refusal keeps what was typed.
  */

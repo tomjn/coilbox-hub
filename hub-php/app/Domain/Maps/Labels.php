@@ -3,7 +3,7 @@
 namespace App\Domain\Maps;
 
 /**
- * What a map's row says, in the words a page prints, `lib/maps/labels.ts`.
+ * What a map's row says, in the words a page prints.
  * The listing and the map's own page print the same sentences from here, so a
  * map is not described one way in a list and another one click later.
  */

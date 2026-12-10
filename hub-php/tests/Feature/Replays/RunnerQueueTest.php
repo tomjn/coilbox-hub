@@ -2,10 +2,10 @@
 
 namespace Tests\Feature\Replays;
 
-use App\Data\Values;
 use App\Domain\Replays\MatchStats;
 use App\Domain\Replays\RunnerQueue;
 use App\Domain\Replays\RunnerRequest;
+use App\Support\Values;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\SeedsRunnerReplays;

@@ -2,7 +2,7 @@
 
 namespace App\Auth;
 
-use App\Data\Values;
+use App\Support\Values;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;

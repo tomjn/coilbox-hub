@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
  * A map's tags: the ones worked out from its facts and the ones curators gave
  * it, as the old `map_listing.tags` column held them. {@see of} works them out
  * for a row read, and {@see has} asks the same question in SQL. Both use
- * Postgres `real` arithmetic, as the old view did.
+ * single precision arithmetic.
  */
 final class MapTags
 {
@@ -90,13 +90,13 @@ final class MapTags
         return [$derived === null ? $curated : "(($derived) or $curated)", [$tag]];
     }
 
-    /** A value rounded to a Postgres `real`, single precision, in SQL. SQLite has no such type. */
+    /** A value rounded to single precision in SQL. SQLite has no such type. */
     private static function real(string $sql): string
     {
         return DB::connection()->getDriverName() === 'sqlite' ? "($sql)" : "cast($sql as float)";
     }
 
-    /** A Postgres `real` in PHP: single precision. */
+    /** A value rounded to single precision in PHP. */
     private static function single(float $value): float
     {
         return unpack('g', pack('g', $value))[1];

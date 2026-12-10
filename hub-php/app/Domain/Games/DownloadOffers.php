@@ -2,14 +2,13 @@
 
 namespace App\Domain\Games;
 
-use App\Data\Values;
 use App\Domain\Account\NotAllowed;
+use App\Support\Values;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Download sources Coilbox offers for a game, held until the game's owner or
- * a moderator decides (#408). These were the Postgres functions
- * `offer_game_download_sources` and `decide_game_download_offer` until #994.
+ * a moderator decides (#408).
  */
 final class DownloadOffers
 {
@@ -50,7 +49,7 @@ final class DownloadOffers
                         $held++;
                     }
                 } catch (Refused) {
-                    // A source the table refuses is dropped, as Postgres did.
+                    // A source the table refuses is dropped.
                 }
             }
 

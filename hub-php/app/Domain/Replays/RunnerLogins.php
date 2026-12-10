@@ -3,8 +3,8 @@
 namespace App\Domain\Replays;
 
 use App\Auth\HubAccounts;
-use App\Data\Values;
 use App\Support\Site;
+use App\Support\Values;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;

@@ -5,8 +5,7 @@ namespace App\Domain\Assets;
 use stdClass;
 
 /**
- * The wire shape of the batch have check, `lib/api/assetHave.ts` in the Next
- * app. Coilbox sends identities with the `source_hash` it holds for each and
+ * The wire shape of the batch have check. Coilbox sends identities with the `source_hash` it holds for each and
  * learns which of them the hub still wants.
  */
 final class AssetHaveApi

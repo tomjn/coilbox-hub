@@ -2,20 +2,19 @@
 
 namespace App\Domain\Maps;
 
-use App\Data\Values;
 use App\Domain\Account\Caller;
 use App\Domain\Mirrors\Sources;
+use App\Support\Values;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The facts the hub holds and may publish for each map, `lib/maps/lookup.ts`.
+ * The facts the hub holds and may publish for each map.
  *
  * {@see held()} answers what the hub holds, and says whether each map is
  * `listed` (#986). A map that is not listed is taken down whole, pictures and
- * facts together, and answers as a map the hub never heard of. It was the
- * Postgres function `map_facts` until #994, which only the secret key could
- * call, so these still take the admin client and refuse any other.
+ * facts together, and answers as a map the hub never heard of. Only the
+ * hub's own server code may call these.
  */
 final class Lookup
 {

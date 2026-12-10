@@ -2,9 +2,9 @@
 
 namespace App\Console\Commands;
 
-use App\Data\Values;
 use App\Domain\Replays\RunnerQueue;
 use App\Domain\Replays\RunnerWork;
+use App\Support\Values;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\Console\Formatter\OutputFormatter;

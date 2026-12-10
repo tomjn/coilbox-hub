@@ -3,7 +3,7 @@
 namespace App\Domain\Games;
 
 /**
- * The wire shape of a game branding submission, `lib/api/gameBranding.ts`.
+ * The wire shape of a game branding submission.
  * One picture per request, from the game's owner or a moderator. The envelope
  * is `coilbox-hub-games`, the same as the facts route, because it is the same
  * conversation with the same client.

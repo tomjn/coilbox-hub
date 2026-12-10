@@ -3,8 +3,7 @@
 namespace App\Domain\Gallery\Art;
 
 /**
- * Ported from `lib/gallery/itemArt.ts`: which backdrop an item page shows, and
- * how strong. A kind this gallery does not carry yet falls back to downloads.
+ * Which backdrop an item page shows, and how strong. A kind this gallery does not carry yet falls back to downloads.
  */
 class ItemArt
 {

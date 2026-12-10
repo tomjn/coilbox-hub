@@ -3,7 +3,7 @@
 namespace App\Domain\Games;
 
 /**
- * What a unit turns into, grouped, as `lib/games/morph.ts` (#295).
+ * What a unit turns into, grouped (#295).
  *
  * A commander that upgrades through tech levels is one unit at five stages of
  * its life, and the catalog holds five unrelated rows. This turns the morph

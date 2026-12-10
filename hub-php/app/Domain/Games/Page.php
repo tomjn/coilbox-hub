@@ -136,7 +136,7 @@ final class Page
 
     /**
      * The game's uploads on the healthy hub mirrors, newest upload first.
-     * Supabase's function knew only the newest upload. A failed read leaves
+     * A failed read leaves
      * the page without them rather than without the page.
      *
      * @return list<array<string, mixed>>

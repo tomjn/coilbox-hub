@@ -5,12 +5,12 @@ namespace App\Domain\Games;
 use stdClass;
 
 /**
- * The wire shape of a game facts submission, `lib/api/gameFacts.ts`. A client
+ * The wire shape of a game facts submission. A client
  * with the game archive mounted sends what it read out of it, one game at one
  * release per request, and the hub answers what it did with each entry.
  *
  * Parse the body with `json_decode($raw)` (objects as `stdClass`), so an empty
- * `stats` object stays an object and digests the way the Next app's did.
+ * `stats` object stays an object and its digest matches the stored one.
  *
  * An unknown field anywhere is refused naming the field, because a client
  * that misspelled one and had it dropped would resubmit forever. A client

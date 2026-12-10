@@ -10,10 +10,6 @@ use App\Http\Controllers\Games\UnitsController;
 use App\Http\Middleware\NoRobots;
 use Illuminate\Support\Facades\Route;
 
-// The Next app split each listing into a page that reads no query (served
-// from the CDN) and a `filtered` page it rewrote to when a filter key was
-// present. Here one controller reads the query either way.
-
 Route::get('/games', [GamesController::class, 'index']);
 Route::get('/games/{shortname}', [GamesController::class, 'show']);
 Route::get('/games/{shortname}/download/{n}', [DownloadRedirectController::class, 'game'])->whereNumber('n')->middleware(NoRobots::class);
@@ -25,8 +21,8 @@ Route::get('/games/{shortname}/unit-suggestions', [UnitController::class, 'sugge
 Route::get('/games/{shortname}/tree', [TreeController::class, 'show']);
 Route::get('/games/{shortname}/changes', [ChangesController::class, 'show']);
 
-// The owner's and moderators' writes, server actions in the Next app. Each
-// asks who is posting before it writes.
+// The owner's and moderators' writes. Each asks who is posting before it
+// writes.
 Route::get('/games/{shortname}/edit', [GameEditController::class, 'edit']);
 Route::post('/games/{shortname}/edit/details', [GameEditController::class, 'details']);
 Route::post('/games/{shortname}/edit/factions', [GameEditController::class, 'factions']);

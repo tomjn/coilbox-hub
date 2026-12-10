@@ -13,8 +13,8 @@ use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
- * `/moderation/trail`, what has been done to the pictures and by whom, from
- * `app/moderation/trail` (issue #115). No thumbnails and no paths: every
+ * `/moderation/trail`, what has been done to the pictures and by whom
+ * (issue #115). No thumbnails and no paths: every
  * picture is a link to `/moderation/assets/<id>`. The everything view also
  * lists decisions on reports and ownership requests (#783).
  */

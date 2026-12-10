@@ -1,4 +1,4 @@
-{{-- UnitRenders in components/UnitPictures.tsx. Every angle the hub holds, or
+{{-- Every angle the hub holds, or
      nothing when it holds none. A substituted render is the buildpic, which the
      portrait already shows. Two across on a phone and up to four across from
      sm, inside the page column, so all four angles fit on one screen. --}}

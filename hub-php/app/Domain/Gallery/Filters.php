@@ -3,8 +3,7 @@
 namespace App\Domain\Gallery;
 
 /**
- * What a gallery listing is filtered by, read from the query string. The PHP
- * side of `Filters` in the Next app's `lib/gallery/query.ts`.
+ * What a gallery listing is filtered by, read from the query string.
  */
 final class Filters
 {

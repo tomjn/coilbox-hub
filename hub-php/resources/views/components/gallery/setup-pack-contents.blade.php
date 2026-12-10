@@ -1,5 +1,5 @@
 @props(['item', 'maps' => [], 'units' => [], 'roles' => []])
-{{-- components/SetupPackContents.tsx: what a pack installs, shown rather
+{{-- What a pack installs, shown rather
      than listed (#176). The layouts it carries are drawn by
      resources/js/gallery, which knows which of them parse. --}}
 @php

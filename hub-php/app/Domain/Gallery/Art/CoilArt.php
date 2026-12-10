@@ -2,7 +2,7 @@
 
 namespace App\Domain\Gallery\Art;
 
-/** Ported from `components/art/CoilArt.tsx`: one drawing as a full-bleed backdrop SVG. */
+/** One drawing as a full-bleed backdrop SVG. */
 class CoilArt
 {
     /** The full authored canvas height. Pool rects fill this even where viewHeight crops it. */

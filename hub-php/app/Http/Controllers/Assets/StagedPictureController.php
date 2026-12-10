@@ -15,9 +15,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\Response;
 
 /**
- * Pictures served out of the private staging bucket:
- * `app/assets/staged/[...path]/route.ts` and
- * `app/assets/games/[shortname]/[kind]/[hash]/route.ts` in the Next app.
+ * Pictures served out of the private staging bucket.
  *
  * Every refusal is an empty 404 with `no-store`, so a stranger holding a
  * picture's bytes cannot learn whether somebody uploaded them, and a picture

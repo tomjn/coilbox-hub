@@ -2,9 +2,9 @@
 
 namespace App\Domain\Replays;
 
-use App\Data\Values;
 use App\Jobs\CheckReplayAnalysis;
 use App\Support\Bearer;
+use App\Support\Values;
 use Illuminate\Support\Facades\DB;
 
 /**

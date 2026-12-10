@@ -5,8 +5,8 @@ namespace App\Domain\Gallery\Workshop;
 use stdClass;
 
 /**
- * Turning a published project into the Lua a game reads, ported from
- * `lib/workshop/compile.ts`, which is the chunk half of coilbox's `compile.rs`.
+ * Turning a published project into the Lua a game reads, the chunk half of
+ * coilbox's `compile.rs`.
  * The hub writes no mutator archive, only the lines a host pastes into a lobby.
  *
  * A chunk is {form: 'table'|'block', title, reason, lua, unit: ?string}. Blocks

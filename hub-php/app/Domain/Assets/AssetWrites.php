@@ -3,27 +3,23 @@
 namespace App\Domain\Assets;
 
 use App\Auth\HubAccounts;
-use App\Data\Values;
 use App\Domain\Points\PicturePoints;
+use App\Support\Values;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * Every insert and update of an `asset` row (#992), with what Postgres's
- * triggers on the table did around it, in the same transaction:
+ * Every insert and update of an `asset` row (#992), with the rules and the
+ * writes around it, in the same transaction:
  *
- * - A bucket picture may not claim a path the promotion job has reserved
- *   (`asset_refuse_reserved_staged_path`).
- * - Taking over another account's picture needs `can_replace_any_asset`
- *   (`asset_refuse_unauthorised_takeover`).
- * - A safety rejection is final (`asset_safety_rejection_is_final`).
- * - Approval forgets the upload address (`asset_purge_upload_ip`).
- * - A change of moderation state or uploader is kept in `asset_event`
- *   (`record_asset_event`).
- * - A promoted picture rejected on safety grounds goes on the takedown list
- *   (`record_asset_withdrawal`).
- * - A side's logo follows its approved, promoted picture (`sync_faction_logo`).
+ * - A bucket picture may not claim a path the promotion job has reserved.
+ * - Taking over another account's picture needs `can_replace_any_asset`.
+ * - A safety rejection is final.
+ * - Approval forgets the upload address.
+ * - A change of moderation state or uploader is kept in `asset_event`.
+ * - A promoted picture rejected on safety grounds goes on the takedown list.
+ * - A side's logo follows its approved, promoted picture.
  * - Community points follow approval ({@see PicturePoints}).
  *
  * `$actor` is the account making the change, or null for the hub itself, in

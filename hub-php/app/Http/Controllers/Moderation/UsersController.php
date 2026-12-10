@@ -10,8 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
- * `/moderation/users`, the account directory, from `app/moderation/users`
- * (issue #385). A full page may have a next one and a short page cannot, so
+ * `/moderation/users`, the account directory (issue #385). A full page may have a next one and a short page cannot, so
  * no count is asked for.
  */
 class UsersController extends ModerationController

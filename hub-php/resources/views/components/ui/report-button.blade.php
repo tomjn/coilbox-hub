@@ -1,5 +1,5 @@
 @props(['itemId'])
-{{-- components/ReportButton.tsx. "Report this" opens a short form. Anyone can
+{{-- "Report this" opens a short form. Anyone can
      report, signed in or not. After sending, the page comes back saying so. --}}
 @if (session('reported') === $itemId)
     <p class="text-sm text-neutral-400">Reported. Thank you.</p>

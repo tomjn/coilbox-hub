@@ -2,7 +2,6 @@
 
 namespace App\Domain\Moderation;
 
-use App\Data\Values;
 use App\Domain\Account\Caller;
 use App\Domain\Account\Capabilities;
 use App\Domain\Games\Stored;
@@ -10,12 +9,12 @@ use App\Domain\Maps\AuthorNames;
 use App\Domain\Maps\MapTables;
 use App\Domain\Maps\Refused;
 use App\Support\TextOrder;
+use App\Support\Values;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Saying that several author keys are one person, `lib/maps/authorMerge.ts`
- * (issues #193 and #442).
+ * Saying that several author keys are one person (issues #193 and #442).
  *
  * `public.author_key` folds case and clan tags. What no rule can know is that
  * `bherith` is a typo or that `original from Beherith` is Beherith, and

@@ -3,7 +3,7 @@
 namespace App\Domain\Maps;
 
 /**
- * The wire shape of the map lookup, `lib/api/mapLookup.ts`: given canonical
+ * The wire shape of the map lookup: given canonical
  * map names, what the hub knows about each. A name the hub does not know is
  * null in a 200, the ordinary answer while the catalog fills up.
  *

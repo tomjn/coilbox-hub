@@ -2,11 +2,11 @@
 
 namespace Tests\Feature\Points;
 
-use App\Data\Values;
 use App\Domain\Assets\AssetResolver;
 use App\Domain\Assets\AssetWrites;
 use App\Domain\Assets\Upload;
 use App\Domain\Points\CommunityPoints;
+use App\Support\Values;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;

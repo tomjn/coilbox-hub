@@ -1,5 +1,5 @@
 @props(['item', 'filters', 'origin', 'picture' => null, 'shape' => null, 'counts' => null, 'title' => null, 'units' => null])
-{{-- components/ItemCard.tsx. `origin` is absolute, because Coilbox only
+{{-- `origin` is absolute, because Coilbox only
      fetches an https URL. --}}
 @php
     use App\Domain\Gallery\Cards;

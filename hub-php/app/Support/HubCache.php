@@ -6,25 +6,20 @@ use Closure;
 use Illuminate\Support\Facades\Cache;
 
 /**
- * The PHP side of the Next app's `"use cache"` loaders and `lib/cache/tags.ts`.
- *
  * A loader caches what it read under a key and the tags it depends on. A write
  * calls {@see invalidate()} with the tags it touched. Each tag has a version
  * number, and the version of every tag is part of the cache key, so bumping a
  * tag makes every entry that named it unreachable. That works on any cache
  * store, including the file store, which has no tag support of its own.
  *
- * Tag names match `lib/cache/tags.ts`: `items`, `item:<id>`, `maps`,
- * `map:<slug>`, `games`, `unit:<shortname>/<unit>`, `assets`. The hub's own are
- * `downloads`, for game entries that carry download lists, `widget:<id>` and
- * `skin:<id>`.
+ * The tags are `items`, `item:<id>`, `maps`, `map:<slug>`, `games`,
+ * `unit:<shortname>/<unit>`, `assets`, `downloads` for game entries that carry
+ * download lists, `widget:<id>` and `skin:<id>`.
  */
 final class HubCache
 {
-    /** The Next app's `cacheLife("hours")`. */
     public const HOURS = 3600;
 
-    /** The Next app's `cacheLife("weeks")`. */
     public const WEEKS = 604800;
 
     /**

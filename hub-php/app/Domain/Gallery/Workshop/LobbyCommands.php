@@ -5,7 +5,7 @@ namespace App\Domain\Gallery\Workshop;
 /**
  * What a published project's page offers somebody who does not have coilbox:
  * the `!bset` lines to paste into a lobby, and the Lua behind them (issue
- * #418). Ported from `lib/workshop/lobbyCommands.ts`.
+ * #418).
  *
  * Whether a particular game reads tweak slots is coilbox's to know. This
  * answers only for the project. Lines are withheld whole when any part of the

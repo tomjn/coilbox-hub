@@ -1,4 +1,4 @@
-{{-- One start unit's buildpic, components/CommanderPicture.tsx. With no
+{{-- One start unit's buildpic. With no
      picture held it draws the dashed outline at icon size, without the
      placeholder's caption, which would not fit. --}}
 @props(['commander', 'class' => ''])

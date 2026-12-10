@@ -1,5 +1,5 @@
 {{--
-    The report control for a map page. components/MapReportButton.tsx.
+    The report control for a map page.
 
     A button that opens the form. The form is in the page from the start and
     hidden, and resources/js/maps/page.js swaps it in and posts it. After a post

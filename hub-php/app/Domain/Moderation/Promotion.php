@@ -2,15 +2,14 @@
 
 namespace App\Domain\Moderation;
 
-use App\Data\Values;
+use App\Support\Values;
 use DateTimeImmutable;
 use DateTimeInterface;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Where the staging tier stands, the status block from the Next app's `lib/assets/promote.ts`
- * that the allowances page shows. The promotion job itself runs elsewhere.
+ * Where the staging tier stands, as the allowances page shows it. The promotion job itself runs elsewhere.
  * Every count comes from the hub's database, which is where the job decides from.
  */
 final class Promotion

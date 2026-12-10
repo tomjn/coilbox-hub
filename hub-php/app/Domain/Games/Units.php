@@ -12,7 +12,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The encyclopedia's reads, as `lib/games/units.ts` (#227): a grid of a game's
+ * The encyclopedia's reads (#227): a grid of a game's
  * units, one unit's page, and the two versions a compare view puts side by side.
  *
  * Everything here reads what anybody may see, by {@see Viewer::anyone()}: no
@@ -389,8 +389,7 @@ final class Units
 
     /**
      * Every side a game has, as `['key', 'name']`, in the order the game first
-     * reported them. Postgres gave them in whatever order its storage held,
-     * which MariaDB cannot copy, so the order is now stated. The Random side
+     * reported them. The Random side
      * is left out. A failed read gives an empty list.
      *
      * @return list<array{key: string, name: string}>
@@ -831,7 +830,7 @@ final class Units
         return array_map(fn (array $unit) => ['unit_name' => $unit['unit_name'], 'morph_targets' => $targets[$unit['unit_name']] ?? []], $units);
     }
 
-    /** The widget's `M.category`, as `lib/blueprint/role.ts` reads it from the selected stats. */
+    /** The widget's `M.category`, read from the selected stats. */
     private static function buildingRole(array $row): string
     {
         $declared = fn (string $key): int|float => is_int($row[$key] ?? null) || is_float($row[$key] ?? null) ? $row[$key] : 0;
@@ -903,8 +902,7 @@ final class Units
     }
 
     /**
-     * The highest page whose first row number is still a safe integer, from
-     * `maxPage` in `lib/gallery/query.ts`.
+     * The highest page whose first row number is still a safe integer.
      */
     private static function maxPage(int $pageSize): int
     {

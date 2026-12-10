@@ -12,8 +12,7 @@ use App\Support\HubCache;
 use Illuminate\Database\QueryException;
 
 /**
- * What an item page shows, from the Next app's `lib/gallery/itemCached.ts`
- * and `lib/gallery/itemPictures.ts`.
+ * What an item page shows.
  *
  * The public reading is cached and reads only a live item, so a null answer
  * means "nothing here for the public", not "no such item". The author and

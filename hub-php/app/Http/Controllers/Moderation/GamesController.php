@@ -17,8 +17,7 @@ use Illuminate\View\View;
 
 /**
  * `/moderation/games`: offered downloads, hidden games and releases, and
- * featured games, from `app/moderation/games/page.tsx`. The
- * writes are the ones `app/games/actions.ts` makes, see {@see GameDecisions}.
+ * featured games. The writes are in {@see GameDecisions}.
  */
 class GamesController extends ModerationController
 {

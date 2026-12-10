@@ -9,7 +9,7 @@ use App\Http\Controllers\Auth\AccountController;
 use Illuminate\Http\RedirectResponse;
 
 /**
- * Who may open a moderation page, `lib/access/secondFactor.ts` in the Next app.
+ * Who may open a moderation page.
  *
  * {@see Capabilities} is the authority. `isModerator()` says yes or no for
  * this session, and `access()` says why not: `granted`, `verify` (a second

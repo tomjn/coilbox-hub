@@ -2,17 +2,16 @@
 
 namespace App\Domain\Moderation;
 
-use App\Data\Values;
 use App\Domain\Account\Caller;
 use App\Domain\Account\Capabilities;
 use App\Domain\Account\NotAllowed;
+use App\Support\Values;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The account directory behind `/moderation/users`, `lib/moderation/accounts.ts`
- * (issue #385). It was the Postgres function `moderator_accounts` until #994,
- * and refuses a non-moderator itself.
+ * The account directory behind `/moderation/users` (issue #385). It refuses a
+ * non-moderator itself.
  */
 final class Accounts
 {

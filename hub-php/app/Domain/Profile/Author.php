@@ -2,13 +2,13 @@
 
 namespace App\Domain\Profile;
 
-/** An account's name as other people see it, from the Next app's `lib/author.ts`. */
+/** An account's name as other people see it. */
 final class Author
 {
     /**
      * The name to keep beside something an account asks for or publishes, as it
      * stands now: its display name, or `Unknown` when it has none or nobody is
-     * signed in. It was the Postgres function `current_author_name` until #994.
+     * signed in.
      */
     public static function currentName(?string $userId): string
     {

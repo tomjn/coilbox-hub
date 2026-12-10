@@ -2,9 +2,9 @@
 
 namespace Tests\Feature;
 
-use App\Data\Values;
 use App\Domain\Assets\UnitArt;
 use App\Support\HubCache;
+use App\Support\Values;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\DB;

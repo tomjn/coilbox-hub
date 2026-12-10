@@ -1,15 +1,14 @@
 <?php
 
-namespace App\Data;
+namespace App\Support;
 
 use Carbon\CarbonImmutable;
 use stdClass;
 
 /**
- * Values between PostgREST's JSON and MariaDB columns. Reads come back the way
- * PostgREST writes them, so code and pages cannot tell which database
- * answered: timestamps as `2026-11-19T10:00:00.123+00:00`, jsonb with its keys
- * in Postgres order, booleans and integers as themselves.
+ * Values between the API's JSON and MariaDB columns. Timestamps go out as
+ * `2026-11-19T10:00:00.123+00:00` and JSON objects keep their keys shortest
+ * first, the forms Coilbox was built against.
  */
 final class Values
 {

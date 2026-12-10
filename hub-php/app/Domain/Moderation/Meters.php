@@ -9,8 +9,8 @@ use Illuminate\Database\QueryException;
 use RuntimeException;
 
 /**
- * What the hub is spending against the allowances that can end it,
- * ported from the Next app's `lib/assets/meters.ts` (issue #113). The daily
+ * What the hub is spending against the allowances that can end it
+ * (issue #113). The daily
  * job in tomjn/coilbox-assets reads them and fails when one is past the alert
  * fraction.
  *

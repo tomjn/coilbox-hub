@@ -3,7 +3,7 @@
 namespace App\Domain\Games;
 
 /**
- * The wire shape of `GET /api/v1/games`, `lib/api/gameList.ts`. Every game the
+ * The wire shape of `GET /api/v1/games`. Every game the
  * hub holds, with enough on each to draw a card and fetch the game.
  *
  * The envelope is `coilbox-hub-games`, the string both submission routes

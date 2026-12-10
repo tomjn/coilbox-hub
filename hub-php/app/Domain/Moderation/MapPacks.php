@@ -2,18 +2,17 @@
 
 namespace App\Domain\Moderation;
 
-use App\Data\Values;
 use App\Domain\Account\Caller;
 use App\Domain\Account\Capabilities;
 use App\Domain\Maps\Packs;
 use App\Support\TextOrder;
+use App\Support\Values;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * The map pack moderation pages' half of `lib/maps/packs.ts`
- * (tomjn/coilbox#3206): reading one pack, the writes, the form rules and the
+ * What the map pack moderation pages need (tomjn/coilbox#3206): reading one pack, the writes, the form rules and the
  * words the forms answer with. The listing read is {@see Packs::fetch()}.
  *
  * Anybody may read packs. Only a moderator may change them, so every write

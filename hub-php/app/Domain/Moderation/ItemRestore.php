@@ -2,10 +2,10 @@
 
 namespace App\Domain\Moderation;
 
-use App\Data\Values;
 use App\Domain\Gallery\ItemWrites;
 use App\Domain\Points\CommunityPoints;
 use App\Support\HubCache;
+use App\Support\Values;
 use Closure;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;

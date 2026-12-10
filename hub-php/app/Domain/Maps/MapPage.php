@@ -13,14 +13,13 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Everything one map's page shows, `lib/maps/page.ts`, `lib/maps/mirrors.ts`
- * and `lib/maps/preview.ts`.
+ * Everything one map's page shows.
  *
- * The facts come from `public.map_facts`, as the lookup route's do, because the
+ * The facts come from {@see Lookup::facts()}, as the lookup route's do, because the
  * author alias hop and the name a merged author is shown under only exist in
  * the database. The map's `listed` flag decides whether the page exists at all
- * and only the secret key may call the function, so this reads facts as
- * `service_role`. The map row and the mirror hosts are public, read with the
+ * and only the server may read them, so this reads facts as
+ * {@see Caller::server()}. The map row and the mirror hosts are public, read with the
  * query builder (#1010).
  */
 final class MapPage

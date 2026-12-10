@@ -1,5 +1,5 @@
 @props(['payload', 'units' => [], 'names' => []])
-{{-- components/ProjectChanges.tsx: what a project does, unit by unit, capped at
+{{-- What a project does, unit by unit, capped at
      the row limit with the remainder said as a count. $units maps a lower case
      unit name to a resolved picture, $names a lower case def to label and href. --}}
 @php

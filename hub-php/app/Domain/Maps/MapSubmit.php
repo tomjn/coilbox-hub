@@ -5,7 +5,7 @@ namespace App\Domain\Maps;
 use stdClass;
 
 /**
- * The wire shape of a map submission, `lib/api/mapSubmit.ts`. A client sends
+ * The wire shape of a map submission. A client sends
  * what it read out of its archives and the hub answers what it did with each.
  *
  * A malformed entry is a `refused` result rather than a 400 for the batch, so

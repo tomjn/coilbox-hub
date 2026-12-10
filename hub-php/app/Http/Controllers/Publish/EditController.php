@@ -18,8 +18,7 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 
 /**
- * `/item/<id>/edit` and its two actions, from `app/item/[id]/edit` in the
- * Next app.
+ * `/item/<id>/edit` and its two actions.
  *
  * Editing covers the words around an item, not the item. A changed payload is
  * a republish, so a link people already have keeps meaning what it meant.

@@ -1,5 +1,4 @@
-{{-- One heading's groups on the release changes page, ChangesView.tsx
-     Groups. A lone group opens, because there is nothing else to choose
+{{-- One heading's groups on the release changes page. A lone group opens, because there is nothing else to choose
      between. `mode` is 'ref' for a plain link per unit, laid out in columns,
      or 'changed' for the full diff of each. `pictures` is keyed by unit name. --}}
 @props(['groups', 'game', 'mode' => 'ref', 'from' => null, 'to' => null, 'labels' => [], 'factionNames' => [], 'pictures' => []])

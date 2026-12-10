@@ -2,9 +2,9 @@
 
 namespace App\Domain\Replays;
 
-use App\Data\Values;
 use App\Domain\Firehose\Firehose;
 use App\Domain\Mirrors\CatalogueChanges;
+use App\Support\Values;
 use Illuminate\Support\Facades\DB;
 
 /**

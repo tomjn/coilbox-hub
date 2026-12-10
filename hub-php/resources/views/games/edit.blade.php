@@ -6,7 +6,7 @@
 @use('App\Domain\Games\Milestones')
 @use('App\Support\Ui')
 
-{{-- app/games/[shortname]/edit/page.tsx. One form per kind of write, so a
+{{-- One form per kind of write, so a
      failed upload never takes the description with it. Every form is a plain
      post, and its answer comes back to its own section's anchor, shown under
      the section heading. The two ordered lists and the picture uploads need
@@ -21,7 +21,7 @@
     $links = old('label') !== null
         ? array_map(fn ($l, $u) => ['label' => (string) $l, 'url' => (string) $u], (array) old('label'), (array) old('url'))
         : $page['links'];
-    // A refused save keeps the list as it was sent, as useActionState did.
+    // A refused save keeps the list as it was sent.
     $downloads = old('downloads', json_encode(array_map(fn ($d) => [
         'kind' => $d['kind'], 'value' => $d['value'], 'asset' => $d['asset'] ?? '', 'filename' => $d['filename'] ?? '',
     ], $page['downloads'])));

@@ -19,7 +19,7 @@ use Throwable;
 
 /**
  * `/moderation/assets`, the contact sheet, its three writes and the
- * moderator only picture route, from `app/moderation/assets`.
+ * moderator only picture route.
  */
 class PicturesController extends ModerationController
 {

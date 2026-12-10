@@ -6,7 +6,7 @@ use stdClass;
 
 /**
  * One map's facts as the hub holds them, and the digest that says two
- * submissions are the same facts. `lib/maps/facts.ts`.
+ * submissions are the same facts.
  *
  * An entry is an array with the keys of `public.map` a client can measure, in
  * the wire's snake case. `appearance` and each point's `meta` are `stdClass`,
@@ -14,7 +14,7 @@ use stdClass;
  * still an object. Every optional field is present and null rather than absent,
  * so an omitted field and an explicit null reach one digest.
  *
- * The digest must equal the one the Next app computed for the same facts, so
+ * The digest must equal the one already stored for the same facts, so
  * {@see canonicalJson()} writes strings and numbers exactly as `JSON.stringify` does.
  */
 final class Facts

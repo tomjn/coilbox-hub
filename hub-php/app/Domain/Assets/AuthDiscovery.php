@@ -5,9 +5,7 @@ namespace App\Domain\Assets;
 use App\Auth\HubSignIn;
 
 /**
- * The body of `GET /api/v1/auth`, `lib/api/auth.ts` with
- * `lib/assets/vocabularyDigest.ts` and `lib/maps/catalogDigest.ts` in the Next
- * app.
+ * The body of `GET /api/v1/auth`.
  *
  * Tells the desktop app where the hub's sign in endpoints are, and carries
  * digests of the two vendored files so a shipped build can tell it is behind.
@@ -23,13 +21,13 @@ final class AuthDiscovery
 
     public const VERSION = 1;
 
-    /** The hub has no email and password sign in, as Supabase did not here. */
+    /** The hub has no email and password sign in. */
     public const EMAIL_PASSWORD_ENABLED = false;
 
     /**
      * The sha256 of the vendored file's bytes, the definition both sides agree
-     * on with no canonical form needed. The Next app stored it in `source.json`.
-     * The file here is a byte copy, so it is computed.
+     * on with no canonical form needed. The file here is a byte copy, so it is
+     * computed.
      */
     public static function digest(string $vendorFile): string
     {

@@ -29,8 +29,8 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Str;
 
 /**
- * `/item/<id>` and `/item/<id>/withdrawn`, from `app/item/[id]` in the Next
- * app, plus the two forms on the page: reporting and featuring.
+ * `/item/<id>` and `/item/<id>/withdrawn`, plus the two forms on the page:
+ * reporting and featuring.
  */
 class ItemController extends Controller
 {

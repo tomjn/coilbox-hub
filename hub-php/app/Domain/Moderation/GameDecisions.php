@@ -2,7 +2,6 @@
 
 namespace App\Domain\Moderation;
 
-use App\Data\Values;
 use App\Domain\Account\Caller;
 use App\Domain\Account\Capabilities;
 use App\Domain\Account\NotAllowed;
@@ -10,17 +9,15 @@ use App\Domain\Games\DownloadOffers;
 use App\Domain\Games\Editor;
 use App\Domain\Points\CommunityPoints;
 use App\Support\HubCache;
+use App\Support\Values;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * The writes `/moderation/games` makes, from `app/games/actions.ts`:
- * deciding an ownership request, hiding or showing a game or a release,
- * featuring a game, and deciding an offered download.
- *
- * The game edit page in the Next app shares these actions. When it is
- * ported it should call these rather than copy them.
+ * The writes `/moderation/games` makes: deciding an ownership request,
+ * hiding or showing a game or a release, featuring a game, and deciding an
+ * offered download.
  */
 final class GameDecisions
 {

@@ -2,12 +2,12 @@
 
 namespace App\Domain\Maps;
 
-use App\Data\Values;
 use App\Domain\Assets\AssetPicturesApi;
 use App\Domain\Assets\AssetResolver;
 use App\Domain\Gallery\GalleryQuery;
 use App\Domain\Gallery\SearchParams;
 use App\Support\TextOrder;
+use App\Support\Values;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;

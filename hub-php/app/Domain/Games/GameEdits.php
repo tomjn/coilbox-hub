@@ -2,7 +2,6 @@
 
 namespace App\Domain\Games;
 
-use App\Data\Values;
 use App\Domain\Account\Caller;
 use App\Domain\Assets\ImageHeader;
 use App\Domain\Assets\StagedObjectException;
@@ -12,6 +11,7 @@ use App\Domain\Moderation\GameDecisions;
 use App\Domain\Points\CommunityPoints;
 use App\Domain\Profile\Author;
 use App\Support\HubCache;
+use App\Support\Values;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\DB;
@@ -20,7 +20,7 @@ use RuntimeException;
 
 /**
  * The writes an owner or a moderator makes from a game's edit page and its
- * unit pages, from `app/games/actions.ts`: the words, the conquest factions,
+ * unit pages: the words, the conquest factions,
  * the download sources, the pictures and a unit's snippet, plus asking to own
  * a game. Hiding, featuring and deciding offers are {@see GameDecisions}.
  *
@@ -29,8 +29,8 @@ use RuntimeException;
  * through {@see GameWrites}, which holds who may change what. The art is
  * written only after that check found the game.
  *
- * Every method answers `['ok' => bool, 'message' => string]`, the shape
- * `useActionState` showed beside the form. A null session means signed out.
+ * Every method answers `['ok' => bool, 'message' => string]`, shown beside
+ * the form. A null session means signed out.
  */
 final class GameEdits
 {

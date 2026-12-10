@@ -5,8 +5,7 @@ namespace App\Domain\Assets;
 use stdClass;
 
 /**
- * The upload declaration, the JSON part of `POST /api/v1/assets/upload`,
- * `lib/api/assetUpload.ts` in the Next app.
+ * The upload declaration, the JSON part of `POST /api/v1/assets/upload`.
  *
  * `width`, `height` and `hash` are absent on purpose. The hub measures the
  * header and hashes the bytes itself, and the unknown field rule turns a client

@@ -7,8 +7,7 @@ use App\Domain\Assets\PictureModeration;
 use RuntimeException;
 
 /**
- * Source disagreements on pictures already approved, `lib/assets/approvedConflicts.ts`
- * (issue #149). A list for a moderator, never a state change: moving an
+ * Source disagreements on pictures already approved (issue #149). A list for a moderator, never a state change: moving an
  * approved picture on a stranger's report would let any account de-publish
  * pictures. Both calls use the moderator's own session, and
  * {@see PictureModeration} checks it may moderate.

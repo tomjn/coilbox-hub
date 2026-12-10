@@ -1,11 +1,11 @@
 <?php
 
 use App\Auth\HubAccounts;
-use App\Data\Values;
 use App\Domain\Mirrors\CatalogueStore;
 use App\Domain\Mirrors\HubKeys;
 use App\Domain\Promotion\JobToken;
 use App\Domain\Replays\RunnerLogins;
+use App\Support\Values;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;

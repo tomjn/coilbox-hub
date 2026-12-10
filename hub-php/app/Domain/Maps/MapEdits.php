@@ -280,7 +280,7 @@ final class MapEdits
     }
 
     /**
-     * The checks Postgres had on `map_download_source`, which MariaDB does not hold.
+     * The checks on `map_download_source`, which MariaDB does not hold.
      *
      * @param  list<array<string, mixed>>  $rows
      *

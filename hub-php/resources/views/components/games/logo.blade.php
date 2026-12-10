@@ -1,4 +1,4 @@
-{{-- A game's logo in a fixed 3:2 tile, components/GameLogo.tsx. A game with
+{{-- A game's logo in a fixed 3:2 tile. A game with
      no logo gets the same tile with the games icon, so names still line up. --}}
 @props(['src', 'alt' => '', 'eager' => false])
 @if (! $src)

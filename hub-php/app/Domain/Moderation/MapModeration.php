@@ -2,18 +2,17 @@
 
 namespace App\Domain\Moderation;
 
-use App\Data\Values;
 use App\Domain\Account\Caller;
 use App\Domain\Account\Capabilities;
 use App\Domain\Maps\MapTags;
 use App\Domain\Points\CommunityPoints;
 use App\Support\TextOrder;
+use App\Support\Values;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The two things a person does to one map by hand, `lib/maps/moderation.ts`
- * (issue #193): read the disagreements clients reported about it, and put on
+ * The two things a person does to one map by hand (issue #193): read the disagreements clients reported about it, and put on
  * the tags no measurement produces.
  *
  * Only the hub's own code reads `map_source_conflict`, behind the moderation
@@ -35,7 +34,7 @@ final class MapModeration
     /** How many maps a search offers. This reaches one map, it is not a listing. */
     public const SEARCH_LIMIT = 20;
 
-    /** What the map feature control says, `lib/maps/featured.ts` (#394). */
+    /** What the map feature control says (#394). */
     public const FEATURED_MESSAGES = [
         'featured' => 'Map featured.',
         'unfeatured' => 'Map no longer featured.',
@@ -133,8 +132,7 @@ final class MapModeration
     /**
      * Forget everything held about one map, so the next client to submit it
      * starts it afresh. It refuses a map nobody has disagreed about, so this
-     * is not a way to delete a map. Only the admin client may, as only the
-     * secret key could call `clear_map_facts` before #994.
+     * is not a way to delete a map. Only the hub's own server code may.
      */
     public static function clearFacts(Caller $admin, string $mapId): bool
     {
@@ -225,8 +223,8 @@ final class MapModeration
     }
 
     /**
-     * One map's columns changed, with `updated_at` moved as Postgres's
-     * trigger did. `notFound` or `changed`.
+     * One map's columns changed, with `updated_at` moved. `notFound` or
+     * `changed`.
      *
      * @param  array<string, mixed>  $values  as stored
      */

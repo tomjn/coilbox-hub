@@ -2,7 +2,7 @@
 
 namespace App\Domain\Games;
 
-use App\Data\Values;
+use App\Support\Values;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -10,7 +10,7 @@ use RuntimeException;
 
 /**
  * Writes an owner or a moderator makes to a game and the rows under it
- * (#1001). These are the rules Postgres's policies and column grants held:
+ * (#1001), and the rules on them:
  *
  * - Only the game's owner or a moderator changes a game, its sides, its units
  *   and its download sources. {@see Editor::editable()} says which of the two

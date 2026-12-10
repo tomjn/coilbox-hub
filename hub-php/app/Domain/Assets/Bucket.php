@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * How an approved picture in the private staging bucket reaches a browser
- * before promotion, `lib/assets/bucket.ts` in the Next app.
+ * before promotion.
  *
  * The bucket has no public URL, so the hub serves the bytes at
  * `/assets/staged/<path>`. A route rather than a signed URL, because a signed

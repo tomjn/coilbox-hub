@@ -12,8 +12,7 @@ use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 /**
- * Everything an upload is refused for, and the row it writes when it is not,
- * `lib/assets/upload.ts` in the Next app.
+ * Everything an upload is refused for, and the row it writes when it is not.
  *
  * A rejected upload must cost nothing, so every check runs before the write,
  * cheapest first. The database checks are read in a fixed order so a request

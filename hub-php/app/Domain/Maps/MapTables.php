@@ -2,10 +2,10 @@
 
 namespace App\Domain\Maps;
 
-use App\Data\Values;
+use App\Support\Values;
 
 /**
- * The map tables' columns and checks as Postgres declared them, for the code
+ * The map tables' columns and checks, for the code
  * that writes them with the query builder (#1010). MariaDB holds none of
  * these checks, so every insert and update of these tables asks
  * {@see violation()} first.
@@ -108,7 +108,7 @@ final class MapTables
 
     /**
      * The check a row breaks, in Postgres's words, or null when it keeps them
-     * all. As in Postgres, a check whose columns are null passes.
+     * all. A check whose columns are null passes.
      *
      * @param  array<string, mixed>  $row
      */

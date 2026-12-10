@@ -17,8 +17,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * What an account has given the hub, for `/profile/<id>`, from the Next app's
- * `lib/profile/contributions.ts` and `lib/profile/cached.ts`.
+ * What an account has given the hub, for `/profile/<id>`.
  *
  * Everything is a public reading, so it is cached. Maps go through the same
  * licence gate as the catalog, so a profile never lists a map the catalog

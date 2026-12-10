@@ -3,7 +3,7 @@
 namespace App\Domain\Games;
 
 /**
- * The hub's small rich text, `lib/text/richText.ts`: paragraphs split on blank
+ * The hub's small rich text: paragraphs split on blank
  * lines, line breaks kept, `**bold**`, `*italic*` and `_italic_`. Nothing else
  * is markup, so stored text can never become HTML.
  *

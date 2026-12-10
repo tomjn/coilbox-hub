@@ -47,7 +47,7 @@ final class Bearer
     }
 
     /**
-     * The caller, or the 401 the Next app answered with. An autohost key
+     * The caller, or a 401 response. An autohost key
      * (#751) is taken only where `$autohost` says the route allows one. A
      * runner key is taken only where `$runner` is set, and there an autohost
      * key is taken too.

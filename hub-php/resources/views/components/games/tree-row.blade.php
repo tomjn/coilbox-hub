@@ -1,4 +1,4 @@
-{{-- One unit's chip in the build tree, components/GameTree.tsx UnitRow. The
+{{-- One unit's chip in the build tree. The
      border says what the unit is: yellow dashed builds, red only shoots. --}}
 @props(['game', 'node', 'picture' => null, 'muted' => false, 'fit' => false])
 @php

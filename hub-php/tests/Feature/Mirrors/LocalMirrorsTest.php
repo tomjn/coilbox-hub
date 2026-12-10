@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Mirrors;
 
-use App\Data\Values;
 use App\Domain\Account\Caller;
 use App\Domain\Games\Query;
 use App\Domain\Maps\Lookup;
@@ -10,6 +9,7 @@ use App\Domain\Mirrors\ArchivePages;
 use App\Domain\Mirrors\Catalogue;
 use App\Domain\Mirrors\CatalogueStore;
 use App\Domain\Mirrors\Sources;
+use App\Support\Values;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;

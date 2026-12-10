@@ -2,9 +2,9 @@
 
 namespace App\Domain\Replays;
 
-use App\Data\Values;
 use App\Domain\Replays\Stream\Event;
 use App\Domain\Replays\Stream\MapDrawing;
+use App\Support\Values;
 use Illuminate\Support\Facades\DB;
 
 /**

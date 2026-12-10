@@ -8,8 +8,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Counts changes to the catalogue, so the next catalogue request knows to
- * sign a new one. Postgres triggers did this and moved `archive.updated_at`.
- * Every write to `archive` or `mirror` that changes what the catalogue lists
+ * sign a new one. Every write to `archive` or `mirror` that changes what the catalogue lists
  * goes through {@see touch()} or calls {@see bump()} (#993).
  */
 final class CatalogueChanges

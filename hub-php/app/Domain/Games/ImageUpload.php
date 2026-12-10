@@ -5,8 +5,8 @@ namespace App\Domain\Games;
 use Illuminate\Http\UploadedFile;
 
 /**
- * What the logo, banner and card forms on a game's edit page say,
- * `lib/games/imageUpload.ts`. Every refusal says why, because a form that
+ * What the logo, banner and card forms on a game's edit page say. Every
+ * refusal says why, because a form that
  * silently did nothing is how an owner lost track of which pictures had saved.
  *
  * Shrinking or converting a picture happens in the browser first

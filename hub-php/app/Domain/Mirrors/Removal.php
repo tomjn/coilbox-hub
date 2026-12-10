@@ -2,11 +2,11 @@
 
 namespace App\Domain\Mirrors;
 
-use App\Data\Values;
 use App\Domain\Account\Caller;
 use App\Domain\Moderation\Access;
 use App\Domain\Points\CommunityPoints;
 use App\Support\HubCache;
+use App\Support\Values;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 

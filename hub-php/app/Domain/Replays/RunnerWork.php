@@ -2,9 +2,9 @@
 
 namespace App\Domain\Replays;
 
-use App\Data\Values;
 use App\Support\Bearer;
 use App\Support\Site;
+use App\Support\Values;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\ConcurrencyErrorDetector;
 use Illuminate\Database\QueryException;

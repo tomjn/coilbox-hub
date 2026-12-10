@@ -1,5 +1,5 @@
 {{--
-    Where to look for a map's archive. components/MapMirrors.tsx.
+    Where to look for a map's archive.
 
     Nothing at all when there are no links. "Look for it on", never "download":
     nothing has asked the host whether it holds this map.

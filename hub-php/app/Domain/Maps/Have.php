@@ -6,7 +6,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The database half of the map have check, `lib/maps/have.ts`: what facts the
+ * The database half of the map have check: what facts the
  * hub already holds under each name. Only `source_hash` and `catalog_version`
  * decide a status, so only those are read.
  */

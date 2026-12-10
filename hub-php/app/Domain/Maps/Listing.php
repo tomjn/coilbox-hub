@@ -10,8 +10,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /**
- * How a reader narrows the catalog down, `lib/maps/query.ts` and the listing
- * half of `lib/maps/cached.ts`.
+ * How a reader narrows the catalog down.
  *
  * Filters come out of the query string, turn into one query on `map` through
  * {@see Browse}, and turn back into a link that keeps them. An unknown
@@ -37,7 +36,7 @@ final class Listing
     /** The play types a map can be marked with, the values of `play_types` on the view. */
     public const PLAY_TYPES = ['1v1', 'team'];
 
-    /** The query keys that make a listing filtered, `MAP_FILTER_KEYS` in `lib/filterKeys.ts`. */
+    /** The query keys that make a listing filtered. */
     public const FILTER_KEYS = ['q', 'tag', 'author', 'size', 'players', 'play', 'played', 'featured', 'sort', 'page'];
 
     /**

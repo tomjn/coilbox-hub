@@ -12,7 +12,7 @@ use App\Support\Site;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
-/** The landing page and `/gallery`, from `app/page.tsx` and `app/gallery`. */
+/** The landing page and `/gallery`. */
 class GalleryController extends Controller
 {
     public function home(Request $request): View
@@ -47,9 +47,7 @@ class GalleryController extends Controller
     }
 
     /**
-     * The Next app served the bare gallery from the CDN and rewrote a request
-     * carrying a filter to `/gallery/filtered`. Here one action reads the query
-     * either way. Parsing is forgiving: a typo in a shared link shows the
+     * One action reads the query, filtered or not. Parsing is forgiving: a typo in a shared link shows the
      * unfiltered gallery rather than an error.
      */
     public function index(Request $request): View

@@ -2,9 +2,9 @@
 
 namespace App\Domain\Profile;
 
-use App\Data\Values;
 use App\Domain\Account\Caller;
 use App\Domain\Account\NotAllowed;
+use App\Support\Values;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -15,8 +15,7 @@ use Illuminate\Support\Facades\DB;
  * name. The unique key on `name_key`, the lower cased name, keeps two
  * accounts from holding the same name, even when both save at once.
  *
- * Supabase had a `profile_on_sign_up` trigger that gave every new account a
- * profile through `seed_profile`. MariaDB has no such trigger, so the hub
+ * MariaDB has no trigger that gives a new account a profile, so the hub
  * calls {@see seed()} whenever it sees an account sign in or use an access
  * token (#601).
  */

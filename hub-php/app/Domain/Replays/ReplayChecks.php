@@ -2,10 +2,10 @@
 
 namespace App\Domain\Replays;
 
-use App\Data\Values;
 use App\Domain\Replays\Lua\Awards;
 use App\Domain\Replays\Stream\ChatMessage;
 use App\Domain\Replays\Stream\Event;
+use App\Support\Values;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;

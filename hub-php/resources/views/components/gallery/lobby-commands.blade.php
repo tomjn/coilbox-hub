@@ -1,5 +1,5 @@
 @props(['commands'])
-{{-- components/LobbyCommands.tsx. The way to use an item without coilbox
+{{-- The way to use an item without coilbox
      (issue #418): the autohost commands, copied from one block. A project's
      lines each set one option, so their order is only for reading. A preset's
      rebuild a game setup step by step, and the map has to come first. --}}

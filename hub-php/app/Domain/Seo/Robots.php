@@ -3,9 +3,7 @@
 namespace App\Domain\Seo;
 
 /**
- * What `robots.txt` says, from `lib/robots.ts`. The Next app disallowed
- * everything on a preview deployment. There are none here, so that branch
- * is gone.
+ * What `robots.txt` says.
  */
 final class Robots
 {
@@ -54,7 +52,6 @@ final class Robots
         'PerplexityBot',
     ];
 
-    /** The file as Next's `MetadataRoute.Robots` serialiser writes it. */
     public static function text(string $origin): string
     {
         $lines = ['User-Agent: *', 'Allow: /'];

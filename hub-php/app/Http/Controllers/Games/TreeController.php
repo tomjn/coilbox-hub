@@ -10,10 +10,8 @@ use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
- * The build tree, `app/games/[shortname]/tree`. The Next app split it into a
- * static page and a `filtered` one reached by a rewrite when the query carried
- * `v` or `faction`. Here one action reads those two keys, and only when one of
- * them is present, so a stray query on the plain URL changes nothing.
+ * The build tree. One action reads the `v` and `faction` keys, and only when
+ * one of them is present, so a stray query on the plain URL changes nothing.
  */
 class TreeController extends Controller
 {

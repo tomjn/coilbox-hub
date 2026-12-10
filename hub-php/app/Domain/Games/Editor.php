@@ -8,7 +8,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Whether a signed in account may change a game, `lib/games/editor.ts`. The
+ * Whether a signed in account may change a game. The
  * owner may, and so may a moderator, on any game. The client must be the
  * visitor's own, never the secret key, because it answers whether they
  * moderate. Null for a game that does not exist, which callers treat the

@@ -2,14 +2,14 @@
 
 namespace App\Domain\Assets;
 
-use App\Data\Values;
 use App\Support\HubCache;
+use App\Support\Values;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The one place that turns an asset into something a page can render,
- * `lib/assets/resolve.ts` in the Next app. Read `README.md` beside this file
+ * The one place that turns an asset into something a page can render. Read
+ * `README.md` beside this file
  * for how a page uses it.
  *
  * ## Shapes
@@ -67,7 +67,7 @@ final class AssetResolver
      * The columns serving needs. Narrow on purpose, since every column here is
      * one a page may disclose. `bytes_missing_at` is read to drop a row.
      *
-     * `faction_key` is not here, as in the Next app, so a faction row reads
+     * `faction_key` is not here, so a faction row reads
      * back as a unit identity and a faction logo always resolves to a
      * placeholder through this class.
      */

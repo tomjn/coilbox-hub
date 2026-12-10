@@ -2,7 +2,7 @@
 
 namespace App\Domain\Assets;
 
-use App\Data\Values;
+use App\Support\Values;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;

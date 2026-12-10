@@ -1,4 +1,4 @@
-{{-- One builder and everything beneath it, components/GameTree.tsx Node.
+{{-- One builder and everything beneath it.
      `claims` says which children this unit unfolds. The rest are links. --}}
 @props(['game', 'node', 'byName', 'pictures', 'claims'])
 @php

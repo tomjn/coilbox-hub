@@ -1,6 +1,6 @@
 @props(['offers', 'action', 'showGame' => false])
 @use('App\Support\Ui')
-{{-- components/DownloadOffers.tsx: the download sources coilbox has offered
+{{-- The download sources coilbox has offered
      and nobody has decided. An offer is a stranger's suggestion, so it is named
      as one and held apart from the game's own list. `showGame` draws the
      shortname on each row, for the queue that spans every game. --}}

@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Assets;
 
-use App\Data\Values;
 use App\Domain\Account\Caller;
 use App\Domain\Assets\AssetWrites;
 use App\Domain\Assets\ModeratorRequired;
@@ -14,6 +13,7 @@ use App\Domain\Assets\StagedObjectException;
 use App\Domain\Assets\StagedObjects;
 use App\Domain\Assets\StagedStorage;
 use App\Domain\Moderation\Trail;
+use App\Support\Values;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;

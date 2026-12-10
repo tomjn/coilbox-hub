@@ -1,5 +1,5 @@
 @props(['lines'])
-{{-- components/CopyCommands.tsx. Every autohost command in one block, with one
+{{-- Every autohost command in one block, with one
      button that copies the lot. The button sits in a bar above the commands,
      not beside or over them, because a tweakdef line is thousands of
      characters wide and a phone has no room to spare. The pre has select-all

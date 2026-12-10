@@ -5,8 +5,8 @@ namespace App\Domain\Games;
 use Collator;
 
 /**
- * The few JavaScript string and number rules the Next app's games code leans
- * on, so a port gives the same answer. PHP's own `trim`, `strlen` and `sort`
+ * The few JavaScript string and number rules the games code was defined
+ * against. PHP's own `trim`, `strlen` and `sort`
  * differ from JavaScript's in ways a digest or a length check notices.
  */
 final class Js
@@ -125,10 +125,10 @@ final class Js
     }
 
     /**
-     * `canonicalJson` from `lib/maps/facts.ts`: keys sorted by code unit at
-     * every level, numbers as JavaScript writes them, null never absent. The
-     * unit facts digest is a hash of this string, so it has to match the Next
-     * app byte for byte or every unit reads as changed.
+     * Canonical JSON: keys sorted by code unit at every level, numbers as
+     * JavaScript writes them, null never absent. The unit facts digest is a
+     * hash of this string, so it has to match the stored digests byte for byte
+     * or every unit reads as changed.
      *
      * Objects arrive as `stdClass` (from `json_decode` without the assoc flag)
      * or as associative arrays. A list array is a JSON array.

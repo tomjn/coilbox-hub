@@ -18,7 +18,7 @@ use Illuminate\Http\Response;
 use Illuminate\View\View;
 
 /**
- * One unit's page and its comparisons, `app/games/[shortname]/units/[unit]`.
+ * One unit's page and its comparisons.
  */
 class UnitController extends Controller
 {

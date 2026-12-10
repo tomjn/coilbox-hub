@@ -14,8 +14,7 @@ use Illuminate\Http\Request;
 
 /**
  * The signed in account's display name (#439), for the desktop app to show in
- * place of a name built from provider metadata. Ported from
- * `app/api/v1/profile/route.ts`.
+ * place of a name built from provider metadata.
  */
 class ProfileApiController extends Controller
 {

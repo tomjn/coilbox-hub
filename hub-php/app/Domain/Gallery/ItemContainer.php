@@ -2,26 +2,25 @@
 
 namespace App\Domain\Gallery;
 
-use App\Data\Values;
+use App\Support\Values;
 use stdClass;
 
 /**
- * The rules Postgres held on an item's container, which stay in PHP because
- * they read its JSON (#991): its size, that it is a Coilbox frame, that a
- * module holds no game geometry, the `mode` column and `clone_count`. Each
- * answers as the Postgres expression did, nulls and all.
+ * The rules on an item's container, which stay in PHP because they read its
+ * JSON (#991): its size, that it is a Coilbox frame, that a module holds no
+ * game geometry, the `mode` column and `clone_count`.
  */
 final class ItemContainer
 {
     /** `item_container_check`: the container's jsonb text, in bytes. */
     public const MAX_BYTES = 524288;
 
-    /** Postgres's `E' \t\n\r\f\v'`, what `clone_count` trims a key of. */
+    /** What `clone_count` trims a key of. */
     private const SPACE = " \t\n\r\f\v";
 
     /**
-     * The check the container breaks, by its Postgres name, or null. A check
-     * whose expression is null passes, as in Postgres.
+     * The check the container breaks, by its check name, or null. A check
+     * whose expression is null passes.
      */
     public static function violation(string $kind, mixed $container): ?string
     {

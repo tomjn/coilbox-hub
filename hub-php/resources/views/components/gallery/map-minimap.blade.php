@@ -1,5 +1,5 @@
 @props(['name', 'picture', 'note' => null, 'catalog' => null])
-{{-- components/MapMinimap.tsx: the map an item names, linked to its catalog
+{{-- The map an item names, linked to its catalog
      page when the hub lists it, with its size and player count. --}}
 @php
     use App\Domain\Maps\Labels as MapLabels;

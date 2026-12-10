@@ -94,7 +94,7 @@ final class CatalogueStore
     /**
      * What the next catalogue lists, with the next sequence number. Taken
      * under the state row's lock, so the stored change count never runs
-     * ahead of the data it was built from. Was `catalogue_source`.
+     * ahead of the data it was built from.
      *
      * @return array<string, mixed>
      *

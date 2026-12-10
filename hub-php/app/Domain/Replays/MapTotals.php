@@ -2,7 +2,7 @@
 
 namespace App\Domain\Replays;
 
-use App\Data\Values;
+use App\Support\Values;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;

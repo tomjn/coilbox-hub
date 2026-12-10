@@ -3,8 +3,7 @@
 namespace App\Domain\Gallery\Workshop;
 
 /**
- * A sparse patch, as a tree rather than as a JSON value, ported from
- * `PatchTree` in `lib/workshop/lua.ts`.
+ * A sparse patch, as a tree rather than as a JSON value.
  *
  * JSON cannot say "the fourth element of this array and nothing else". A patch
  * against `weapons.3.name` has to come out as `weapons = { [4] = { name = ... } }`

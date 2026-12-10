@@ -1,5 +1,5 @@
 {{--
-    The map's terrain, standing in for its minimap. components/MapPreview.tsx.
+    The map's terrain, standing in for its minimap.
 
     The flat figure is in the slot and is what the page is served as. The
     scene's frame is in the page from the start and hidden. resources/js/maps/page.js

@@ -6,7 +6,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Identity keys and the batch have check, `lib/assets/have.ts` in the Next app.
+ * Identity keys and the batch have check.
  *
  * Given a list of identities, what `source_hash` the hub holds for each.
  * Answered entirely from `public.asset`.

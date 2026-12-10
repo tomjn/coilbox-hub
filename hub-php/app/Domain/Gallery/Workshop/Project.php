@@ -6,8 +6,8 @@ use RuntimeException;
 use stdClass;
 
 /**
- * A published project, read as strictly as coilbox's compiler reads one,
- * ported from `lib/workshop/project.ts`. Anything serde would reject comes back
+ * A published project, read as strictly as coilbox's compiler reads one.
+ * Anything serde would reject comes back
  * as null, because the hub offers no commands for a project it cannot read in
  * full.
  *

@@ -1,4 +1,4 @@
-{{-- ReleaseLinks in compare/page.tsx. The releases that hold both units, the
+{{-- The releases that hold both units, the
      current one marked and not linked. --}}
 @props(['shortname', 'unit', 'other', 'releases', 'current' => null])
 @use('App\Domain\Games\Js')

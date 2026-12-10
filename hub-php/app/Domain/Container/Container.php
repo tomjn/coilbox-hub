@@ -5,9 +5,8 @@ namespace App\Domain\Container;
 use stdClass;
 
 /**
- * The server side of the Coilbox container format, ported from the Next app's
- * `lib/container`, which is vendored from `src/container/container.ts` in the
- * Coilbox repository. Only what the hub needs to accept a share code: decode,
+ * The server side of the Coilbox container format, from
+ * `src/container/container.ts` in the Coilbox repository. Only what the hub needs to accept a share code: decode,
  * recognise, identify and the module geometry rule.
  *
  * The hub must read exactly what the app writes. Change the format in Coilbox

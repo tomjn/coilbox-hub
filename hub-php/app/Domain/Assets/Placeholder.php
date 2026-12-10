@@ -4,7 +4,7 @@ namespace App\Domain\Assets;
 
 /**
  * The last rung of the serving ladder, what to draw when the hub holds no
- * picture, `lib/assets/placeholder.ts` in the Next app.
+ * picture.
  *
  * It answers with a description rather than a URL, and
  * `<x-assets.placeholder>` draws it as markup in the page, so a missing picture

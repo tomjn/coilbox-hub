@@ -10,7 +10,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The games catalog's reads, held between requests, `lib/games/cached.ts`.
+ * The games catalog's reads, held between requests.
  * Every write clears them by tag straight away, so the long life only bounds
  * an edit made straight in the database. Long, because a crawler walks every
  * unit page. Reads that draw pictures carry the assets tag too, because an

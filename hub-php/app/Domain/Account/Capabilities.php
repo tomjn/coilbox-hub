@@ -7,8 +7,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /**
- * What a signed in session may do with a capability (#994). These were the
- * Postgres functions `capability_access`, `has_capability` and `is_moderator`.
+ * What a signed in session may do with a capability (#994).
  *
  * An account holds a capability in `user_capability`. A session uses it only
  * when it has entered a code from one of the account's authenticator apps, or

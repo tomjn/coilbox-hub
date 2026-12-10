@@ -5,8 +5,7 @@ namespace App\Domain\Assets;
 use stdClass;
 
 /**
- * The wire shape of the batch picture lookup, `lib/api/assetPictures.ts` in
- * the Next app: given an identity, what picture the hub holds and where.
+ * The wire shape of the batch picture lookup: given an identity, what picture the hub holds and where.
  *
  * Units and maps only. A faction logo is shown from `game_faction` once
  * promotion has written it there. No `source_hash` on a key, because the

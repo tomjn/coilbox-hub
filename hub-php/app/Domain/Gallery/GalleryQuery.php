@@ -9,8 +9,7 @@ use App\Support\TextOrder;
 use Illuminate\Database\Query\Builder;
 
 /**
- * How a gallery listing reads the database, the PHP side of the Next app's
- * `lib/gallery/query.ts`. The `/gallery` page and `GET /api/v1/items` both
+ * How a gallery listing reads the database. The `/gallery` page and `GET /api/v1/items` both
  * build their query through {@see applyFilters()} and {@see applyOrder()} so
  * the two never filter or sort differently.
  */
@@ -25,7 +24,7 @@ final class GalleryQuery
     /** How many pages either side of the current one a pager always offers. */
     private const AROUND = 2;
 
-    /** JavaScript's `Number.MAX_SAFE_INTEGER`, the bound the Next app pages within. */
+    /** JavaScript's `Number.MAX_SAFE_INTEGER`, the bound pages stay within. */
     private const MAX_SAFE_INTEGER = 9007199254740991;
 
     /** The container is left out on purpose: it is the largest column and no card reads it. */
@@ -37,7 +36,7 @@ final class GalleryQuery
 
     /**
      * The highest page whose first row number is still a safe integer in
-     * JavaScript, so a page number the Next app refused is refused here too.
+     * JavaScript.
      */
     public static function maxPage(int $pageSize): int
     {
@@ -133,8 +132,7 @@ final class GalleryQuery
             map: self::one($params['map'] ?? null),
             tag: array_map(mb_strtolower(...), self::many($params['tag'] ?? null)),
             author: self::many($params['author'] ?? null),
-            // Anything that is not a uuid is dropped. Postgres would reject it
-            // for a uuid column and fail the whole page.
+            // Anything that is not a uuid is dropped.
             account: array_values(array_filter(
                 array_map(strtolower(...), self::many($params['account'] ?? null)),
                 fn ($id) => preg_match(self::UUID, $id) === 1,

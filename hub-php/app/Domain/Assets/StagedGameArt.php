@@ -9,9 +9,8 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The bytes behind `/assets/games/<shortname>/<kind>/<hash>`, the fetching
- * half of `lib/games/art.ts` in the Next app. The URL half is
- * {@see GameArt}.
+ * The bytes behind `/assets/games/<shortname>/<kind>/<hash>`. The URL comes
+ * from {@see GameArt}.
  *
  * Game art has no moderation queue, because only the owner or a moderator can
  * upload it. The row is read as anybody, so a hidden game's art is refused

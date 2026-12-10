@@ -6,7 +6,7 @@ use RuntimeException;
 
 /**
  * What each class of picture may be, checked against the bytes rather than
- * the declaration, `lib/assets/caps.ts` in the Next app.
+ * the declaration.
  *
  * Read from the vendored vocabulary. `render` covers every `render:<angle>`.
  * `maxBytes` is derived from `maxEdge` as four bytes a pixel, so no honest

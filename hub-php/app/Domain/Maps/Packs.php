@@ -2,14 +2,14 @@
 
 namespace App\Domain\Maps;
 
-use App\Data\Values;
+use App\Support\Values;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Map packs, named bundles of maps a moderator puts together for coilbox's Map
- * packs menu, `lib/maps/packs.ts`.
+ * packs menu.
  */
 final class Packs
 {

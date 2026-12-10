@@ -26,8 +26,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 
 /**
- * `/api/v1/assets/pictures`, `/have` and `/upload`, the three routes under
- * `app/api/v1/assets/` in the Next app.
+ * `/api/v1/assets/pictures`, `/have` and `/upload`.
  *
  * None of the three answers may be cached: each goes stale the moment
  * anything is uploaded, approved or promoted.

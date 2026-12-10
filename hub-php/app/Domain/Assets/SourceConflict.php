@@ -2,13 +2,12 @@
 
 namespace App\Domain\Assets;
 
-use App\Data\Values;
+use App\Support\Values;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /**
- * A second set of source bytes from the same archive, `lib/assets/sourceConflict.ts`
- * in the Next app.
+ * A second set of source bytes from the same archive.
  *
  * Extraction is deterministic, so a different `source_hash` from the same
  * archive is odd: a modified client or a corrupted install. It is a signal for

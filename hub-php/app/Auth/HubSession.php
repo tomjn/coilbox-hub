@@ -63,8 +63,7 @@ final class HubSession
 
     /**
      * Rewrites the header's view of the visitor: their display name and their
-     * access to moderation, `writeNav` in the Next app. Call it after anything
-     * that changes either.
+     * access to moderation. Call it after anything that changes either.
      */
     public static function refreshNav(): void
     {

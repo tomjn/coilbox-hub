@@ -2,11 +2,11 @@
 
 namespace Tests\Unit\Games;
 
-use App\Data\Values;
 use App\Domain\Games\Page;
 use App\Domain\Games\Query;
 use App\Domain\Games\Sides;
 use App\Domain\Games\Viewer;
+use App\Support\Values;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\SeedsGameUnitFacts;

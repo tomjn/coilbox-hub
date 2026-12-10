@@ -7,8 +7,7 @@ use App\Domain\Moderation\Reports;
 use Illuminate\Database\QueryException;
 
 /**
- * Reporting a broken map, `lib/maps/report.ts` and `reportMap` in
- * `app/moderation/actions.ts`. The kinds are those {@see Reports::KINDS}
+ * Reporting a broken map. The kinds are those {@see Reports::KINDS}
  * allows, so a kind it does not know is never sent.
  */
 final class Report

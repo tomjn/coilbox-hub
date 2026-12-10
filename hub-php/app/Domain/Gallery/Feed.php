@@ -10,9 +10,7 @@ use DateTimeZone;
 use InvalidArgumentException;
 
 /**
- * The gallery's Atom feed, from the Next app's `lib/feed/atom.ts`,
- * `lib/feed/gallery.ts` and `lib/feed/cached.ts`. Strings are built by hand
- * so the document is exactly what the Next app wrote.
+ * The gallery's Atom feed. Strings are built by hand.
  */
 final class Feed
 {

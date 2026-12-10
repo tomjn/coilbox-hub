@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-{{-- app/developers/page.tsx. The page documents the desktop API, so the example bodies come from the controller. --}}
+{{-- The page documents the desktop API, so the example bodies come from the controller. --}}
 @section('content')
 <main id="main-content" tabindex="-1" class="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-10 px-6 py-12">
     <header class="flex flex-col gap-3">
