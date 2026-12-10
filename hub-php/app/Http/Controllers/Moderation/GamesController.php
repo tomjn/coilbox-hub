@@ -4,13 +4,15 @@ namespace App\Http\Controllers\Moderation;
 
 use App\Auth\HubSession;
 use App\Data\Client;
-use App\Data\Data;
-use App\Data\DataException;
 use App\Domain\Games\Offers;
+use App\Domain\Games\Stored;
 use App\Domain\Moderation\Access;
 use App\Domain\Moderation\GameDecisions;
+use App\Support\TextOrder;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 /**
@@ -35,34 +37,36 @@ class GamesController extends ModerationController
         $read = function (callable $query): array {
             try {
                 return $query();
-            } catch (DataException) {
+            } catch (QueryException) {
                 return [];
             }
         };
 
+        // Only moderators reach this page, and they see every game and release.
         return view('moderation.games', [
             'flash' => $flash,
-            // The secret key, because offers grant a browser session nothing.
-            'offers' => Offers::fetchDownloadOffers(Data::admin()),
-            'hiddenGames' => $read(fn () => $client->from('game')->select('shortname,hidden_at')->not('hidden_at', 'is', 'null')->get()),
-            'hiddenVersions' => $read(fn () => $client->from('game_version')->select('version,hidden_at,game(shortname)')
-                ->not('hidden_at', 'is', 'null')->order('hidden_at', ascending: false)->get()),
-            'featured' => $read(fn () => $client->from('game')->select('shortname,featured_at')
-                ->not('featured_at', 'is', 'null')->order('shortname')->get()),
+            'offers' => Offers::fetchDownloadOffers(),
+            'hiddenGames' => $read(fn () => DB::table('game')->whereNotNull('hidden_at')->orderBy('created_at')->orderBy('id')->get(['shortname', 'hidden_at'])
+                ->map(fn (object $row) => Stored::row($row, times: ['hidden_at']))->all()),
+            'hiddenVersions' => $read(fn () => DB::table('game_version as v')->leftJoin('game as g', 'g.id', '=', 'v.game_id')
+                ->whereNotNull('v.hidden_at')->orderByDesc('v.hidden_at')->get(['v.version', 'v.hidden_at', 'g.shortname'])
+                ->map(fn (object $row) => ['version' => $row->version, 'hidden_at' => Stored::row($row, times: ['hidden_at'])['hidden_at'], 'game' => ['shortname' => $row->shortname]])->all()),
+            'featured' => $read(fn () => TextOrder::orderBy(DB::table('game')->whereNotNull('featured_at'), 'shortname')->get(['shortname', 'featured_at'])
+                ->map(fn (object $row) => Stored::row($row, times: ['featured_at']))->all()),
         ]);
     }
 
     public function visibility(Request $request): RedirectResponse
     {
-        return $this->hideOrShow($request, fn ($session, $admin, $userId) => GameDecisions::setGameVisibility(
-            $session, $admin, $userId, (string) $request->input('shortname', ''), $request->input('hidden') === 'true',
+        return $this->hideOrShow($request, fn ($session, $userId) => GameDecisions::setGameVisibility(
+            $session, $userId, (string) $request->input('shortname', ''), $request->input('hidden') === 'true',
         ), (string) $request->input('shortname', '') !== '');
     }
 
     public function versionVisibility(Request $request): RedirectResponse
     {
-        return $this->hideOrShow($request, fn ($session, $admin, $userId) => GameDecisions::setVersionVisibility(
-            $session, $admin, $userId, (string) $request->input('shortname', ''), (string) $request->input('version', ''), $request->input('hidden') === 'true',
+        return $this->hideOrShow($request, fn ($session, $userId) => GameDecisions::setVersionVisibility(
+            $session, $userId, (string) $request->input('shortname', ''), (string) $request->input('version', ''), $request->input('hidden') === 'true',
         ), (string) $request->input('shortname', '') !== '' && (string) $request->input('version', '') !== '');
     }
 
@@ -77,10 +81,9 @@ class GamesController extends ModerationController
         if ($session === null || $userId === null) {
             return $this->answer($request, ['ok' => false, 'message' => $messages['signedOut']], self::PAGE);
         }
-        $admin = Data::admin();
 
         return $this->answer($request, GameDecisions::setGameFeatured(
-            $session, $admin, $userId, (string) $request->input('shortname'), $request->input('featured') === 'true',
+            $session, $userId, (string) $request->input('shortname'), $request->input('featured') === 'true',
         ), self::PAGE);
     }
 
@@ -102,7 +105,7 @@ class GamesController extends ModerationController
      * session, then the secret key. The unhide buttons lose their row on
      * success, so they redirect with the confirmation's key instead.
      *
-     * @param  callable(Client, Client, string): array{ok: bool, message: string, flash?: string}  $write
+     * @param  callable(Client, string): array{ok: bool, message: string, flash?: string}  $write
      */
     private function hideOrShow(Request $request, callable $write, bool $sent): RedirectResponse
     {
@@ -115,8 +118,7 @@ class GamesController extends ModerationController
         if ($session === null || $userId === null) {
             return $this->answer($request, ['ok' => false, 'message' => $messages['signedOut']], self::PAGE);
         }
-        $admin = Data::admin();
-        $state = $write($session, $admin, $userId);
+        $state = $write($session, $userId);
         if ($state['ok'] && $request->input('onSuccess') === 'moderation') {
             return redirect(self::PAGE.'?visibility='.$state['flash']);
         }

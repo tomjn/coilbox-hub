@@ -39,9 +39,8 @@ final class IconTypes
 
     /**
      * One game's icons in the shape `GET /api/v1/games/{shortname}/icons`
-     * answers, or null for a game nobody holds or one hidden from `$client`.
-     * The game is found through `$client`, so the row rules decide what is
-     * hidden. The rest is read once the game is known to be visible.
+     * answers, or null for a game nobody holds or a hidden one. The rest is
+     * read once the game is known to be visible.
      *
      * @return array<string, mixed>|null
      *
@@ -49,12 +48,12 @@ final class IconTypes
      */
     public static function load(Client $client, string $shortname): ?array
     {
-        $game = $client->from('game')->select('id,shortname')->eq('shortname', $shortname)->maybeSingle();
-        if ($game === null) {
-            return null;
-        }
-
         try {
+            $game = Viewer::anyone()->games(DB::table('game as g'))->where('g.shortname', $shortname)->first(['g.id', 'g.shortname']);
+            if ($game === null) {
+                return null;
+            }
+            $game = (array) $game;
             $types = DB::table('game_icon_type')->where('game_id', $game['id'])->orderBy('name')->get(['name', 'size']);
             $units = DB::table('game_unit')->where('game_id', $game['id'])->whereNull('removed_at')->whereNotNull('icon_type')
                 ->orderBy('unit_name')->pluck('icon_type', 'unit_name')->all();

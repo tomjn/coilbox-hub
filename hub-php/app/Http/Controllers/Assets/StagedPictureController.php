@@ -87,7 +87,7 @@ class StagedPictureController extends Controller
         }
 
         try {
-            $art = StagedGameArt::fetch(Data::anon(), Data::admin(), $shortname, $kind, $hash);
+            $art = StagedGameArt::fetch(Data::admin(), $shortname, $kind, $hash);
         } catch (DataException) {
             return self::refused(502);
         }

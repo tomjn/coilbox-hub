@@ -15,7 +15,7 @@
     $ok = $known && in_array($answer, ['sent', 'already'], true);
     $session = HubSession::client();
     $userId = HubSession::userId();
-    $asked = ! $ok && $session !== null && $userId !== null && is_string($gameId) && GameEdits::askedToOwn($session, $userId, $gameId);
+    $asked = ! $ok && $session !== null && $userId !== null && is_string($gameId) && GameEdits::askedToOwn($userId, $gameId);
 @endphp
 <div id="ownership" {{ $attributes->class('flex scroll-mt-6 flex-col gap-3') }}>
     @if ($known)

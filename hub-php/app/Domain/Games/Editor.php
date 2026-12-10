@@ -3,36 +3,47 @@
 namespace App\Domain\Games;
 
 use App\Data\Client;
-use App\Data\DataException;
+use App\Domain\Moderation\Access;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Whether a signed in account may change a game, `lib/games/editor.ts`. The
  * owner may, and so may a moderator, on any game. The client must be the
- * visitor's own, never the secret key, because row level security answers
- * both questions. Null for a game that does not exist, which callers treat
- * the same as one the visitor may not change.
+ * visitor's own, never the secret key, because it answers whether they
+ * moderate. Null for a game that does not exist, which callers treat the
+ * same as one the visitor may not change.
  */
 final class Editor
 {
     /** @return array{id: string}|null */
     public static function editableGame(Client $client, string $userId, string $shortname): ?array
     {
+        $editor = self::editable($client, $userId, $shortname);
+
+        return $editor === null ? null : ['id' => $editor['id']];
+    }
+
+    /**
+     * As {@see editableGame()}, with whether the visitor may change it as a
+     * moderator rather than as its owner. {@see GameWrites} takes this.
+     *
+     * @return array{id: string, moderator: bool}|null
+     */
+    public static function editable(Client $client, string $userId, string $shortname): ?array
+    {
+        // An error asking whether they moderate still leaves the owner check below.
+        $moderator = Access::isModerator($client);
         try {
-            // An error asking is_moderator still leaves the owner check below.
-            try {
-                $moderator = $client->rpc('is_moderator') === true;
-            } catch (DataException) {
-                $moderator = false;
-            }
-            $query = $client->from('game')->select('id')->eq('shortname', $shortname);
+            $query = DB::table('game')->where('shortname', $shortname);
             if (! $moderator) {
-                $query->eq('owner_user_id', $userId);
+                $query->where('owner_user_id', $userId);
             }
-            $row = $query->maybeSingle();
-        } catch (DataException) {
+            $id = $query->value('id');
+        } catch (QueryException) {
             return null;
         }
 
-        return $row !== null ? ['id' => (string) $row['id']] : null;
+        return $id !== null ? ['id' => (string) $id, 'moderator' => $moderator] : null;
     }
 }

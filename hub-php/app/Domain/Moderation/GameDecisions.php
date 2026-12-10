@@ -4,9 +4,12 @@ namespace App\Domain\Moderation;
 
 use App\Data\Client;
 use App\Data\DataException;
+use App\Data\Values;
 use App\Domain\Games\Editor;
 use App\Domain\Points\CommunityPoints;
 use App\Support\HubCache;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -65,34 +68,35 @@ final class GameDecisions
      * except that this returns false when the request was approved and
      * ownership still did not move.
      */
-    public static function decideRequest(Client $session, Client $admin, string $userId, string $id, bool $approve): bool
+    public static function decideRequest(Client $session, string $userId, string $id, bool $approve): bool
     {
         if ($id === '' || ! Access::isModerator($session)) {
             return true;
         }
         try {
-            $request = $admin->from('game_ownership_request')->select('game_id,state,requested_by,game(shortname)')
-                ->eq('id', (int) $id)->maybeSingle();
-            if ($request === null || $request['state'] !== 'open') {
+            $request = DB::table('game_ownership_request')->where('id', (int) $id)->first(['game_id', 'state', 'requested_by']);
+            if ($request === null || $request->state !== 'open') {
                 return true;
             }
-            $admin->from('game_ownership_request')->update([
+            DB::table('game_ownership_request')->where('id', (int) $id)->update([
                 'state' => $approve ? 'approved' : 'declined',
                 'decided_by' => $userId,
-                'decided_at' => Meters::iso(new \DateTimeImmutable),
-            ])->eq('id', (int) $id)->execute();
-        } catch (DataException) {
+                'decided_at' => Values::now(),
+            ]);
+        } catch (QueryException) {
             return true;
         }
         if (! $approve) {
             return true;
         }
+        $request = (array) $request;
         try {
-            $moved = $admin->from('game')->update(['owner_user_id' => $request['requested_by']])->eq('id', $request['game_id'])->select('id')->get();
-        } catch (DataException) {
+            $moved = DB::table('game')->where('id', $request['game_id'])
+                ->update(['owner_user_id' => $request['requested_by'], 'updated_at' => Values::now()]);
+        } catch (QueryException) {
             return false;
         }
-        if ($moved === []) {
+        if ($moved === 0) {
             return false;
         }
         // The cached game page holds the owner, which decides who sees the edit controls.
@@ -110,7 +114,7 @@ final class GameDecisions
      *
      * @return array{ok: bool, message: string, flash?: string}
      */
-    public static function setGameVisibility(Client $session, Client $admin, string $userId, string $shortname, bool $hidden): array
+    public static function setGameVisibility(Client $session, string $userId, string $shortname, bool $hidden): array
     {
         if ($shortname === '') {
             return ['ok' => false, 'message' => self::VISIBILITY_MESSAGES['notSent']];
@@ -120,8 +124,8 @@ final class GameDecisions
             return ['ok' => false, 'message' => self::VISIBILITY_MESSAGES['notAllowed']];
         }
         try {
-            $admin->from('game')->update(self::who('hidden', $hidden, $userId))->eq('id', $game['id'])->execute();
-        } catch (DataException $e) {
+            DB::table('game')->where('id', $game['id'])->update(self::stored(self::who('hidden', $hidden, $userId)) + ['updated_at' => Values::now()]);
+        } catch (QueryException $e) {
             Log::error("setGameVisibility: {$shortname} was not updated", ['error' => $e->getMessage()]);
 
             return ['ok' => false, 'message' => self::VISIBILITY_MESSAGES['notSaved']];
@@ -133,7 +137,7 @@ final class GameDecisions
     }
 
     /** @return array{ok: bool, message: string, flash?: string} */
-    public static function setVersionVisibility(Client $session, Client $admin, string $userId, string $shortname, string $version, bool $hidden): array
+    public static function setVersionVisibility(Client $session, string $userId, string $shortname, string $version, bool $hidden): array
     {
         $version = mb_substr($version, 0, 64);
         if ($shortname === '' || $version === '') {
@@ -144,9 +148,9 @@ final class GameDecisions
             return ['ok' => false, 'message' => self::VISIBILITY_MESSAGES['notAllowed']];
         }
         try {
-            $admin->from('game_version')->update(self::who('hidden', $hidden, $userId))
-                ->eq('game_id', $game['id'])->eq('version', $version)->execute();
-        } catch (DataException $e) {
+            DB::table('game_version')->where('game_id', $game['id'])->where('version', $version)
+                ->update(self::stored(self::who('hidden', $hidden, $userId)));
+        } catch (QueryException $e) {
             Log::error("setVersionVisibility: {$shortname} {$version} was not updated", ['error' => $e->getMessage()]);
 
             return ['ok' => false, 'message' => self::VISIBILITY_MESSAGES['notSaved']];
@@ -163,7 +167,7 @@ final class GameDecisions
      *
      * @return array{ok: bool, message: string}
      */
-    public static function setGameFeatured(Client $session, Client $admin, string $userId, string $shortname, bool $featured): array
+    public static function setGameFeatured(Client $session, string $userId, string $shortname, bool $featured): array
     {
         $shortname = trim($shortname);
         if ($shortname === '') {
@@ -173,15 +177,16 @@ final class GameDecisions
             return ['ok' => false, 'message' => self::FEATURED_MESSAGES['notAllowed']];
         }
         try {
-            $rows = $admin->from('game')->update(self::who('featured', $featured, $userId))
-                ->eq('shortname', $shortname)->select('shortname')->get();
-        } catch (DataException $e) {
+            // The updated time always changes, so a matched row always counts.
+            $rows = DB::table('game')->where('shortname', $shortname)
+                ->update(self::stored(self::who('featured', $featured, $userId)) + ['updated_at' => Values::now()]);
+        } catch (QueryException $e) {
             Log::error("setGameFeatured: {$shortname} was not updated", ['error' => $e->getMessage()]);
 
             return ['ok' => false, 'message' => self::FEATURED_MESSAGES['notSaved']];
         }
         // The form takes a shortname by hand, so a typo is the ordinary way here.
-        if ($rows === []) {
+        if ($rows === 0) {
             return ['ok' => false, 'message' => self::FEATURED_MESSAGES['notFound']];
         }
         HubCache::invalidate([HubCache::GAMES]);
@@ -234,5 +239,22 @@ final class GameDecisions
         return $on
             ? ["{$column}_at" => Meters::iso(new \DateTimeImmutable), "{$column}_by" => $userId]
             : ["{$column}_at" => null, "{$column}_by" => null];
+    }
+
+    /**
+     * {@see who()}'s values as stored.
+     *
+     * @param  array<string, string|null>  $values
+     * @return array<string, string|null>
+     */
+    private static function stored(array $values): array
+    {
+        foreach ($values as $column => $value) {
+            if ($value !== null && str_ends_with($column, '_at')) {
+                $values[$column] = Values::stored($value);
+            }
+        }
+
+        return $values;
     }
 }

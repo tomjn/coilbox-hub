@@ -5,8 +5,12 @@ namespace App\Domain\Seo;
 use App\Data\Data;
 use App\Domain\Gallery\Feed;
 use App\Domain\Games\ReadAll;
+use App\Domain\Games\Viewer;
 use App\Domain\Replays\LobbyServerPages;
 use App\Support\HubCache;
+use App\Support\TextOrder;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 /**
@@ -133,7 +137,8 @@ final class Sitemap
 
     /**
      * Games that are not hidden, with their live units and how many releases
-     * each holds. Row level security leaves out a hidden game and its units.
+     * each holds, as anybody may see them: a hidden game, its units and a
+     * hidden release are left out.
      * A unit a release retired is left out, as it is from the units grid.
      *
      * @return list<array{shortname: string, units: list<string>, releases: int}>
@@ -141,29 +146,30 @@ final class Sitemap
     public static function games(): array
     {
         return HubCache::remember('sitemap:games', [HubCache::GAMES], HubCache::WEEKS, function () {
-            $client = Data::anon();
-            $games = self::all(ReadAll::rows(fn () => $client->from('game')->select('shortname')->order('shortname')), 'the games');
-            $units = self::all(ReadAll::rows(fn () => $client->from('game_unit')->select('unit_name,game!inner(shortname)')->is('removed_at', null)->order('game_id')->order('unit_name')), 'the units');
-            $versions = self::all(ReadAll::rows(fn () => $client->from('game_version')->select('game!inner(shortname)')->order('game_id')->order('id')), 'the releases');
-
-            $releases = [];
-            foreach ($versions as $version) {
-                $name = $version['game']['shortname'];
-                $releases[$name] = ($releases[$name] ?? 0) + 1;
+            $viewer = Viewer::anyone();
+            try {
+                $games = TextOrder::orderBy($viewer->games(DB::table('game as g')), 'g.shortname')->pluck('g.shortname')->all();
+                $units = TextOrder::orderBy($viewer->games(DB::table('game_unit as u')->join('game as g', 'g.id', '=', 'u.game_id'))
+                    ->whereNull('u.removed_at')->orderBy('u.game_id'), 'u.unit_name')->get(['u.unit_name', 'g.shortname']);
+                $releases = $viewer->versions(DB::table('game_version as v')->join('game as g', 'g.id', '=', 'v.game_id'))
+                    ->groupBy('g.shortname')->selectRaw('g.shortname, count(*) as n')->pluck('n', 'shortname')->all();
+            } catch (QueryException $e) {
+                throw new RuntimeException('Could not read the games for the sitemap.', 0, $e);
             }
+
             $byGame = [];
             foreach ($games as $game) {
-                $byGame[$game['shortname']] = [];
+                $byGame[$game] = [];
             }
             foreach ($units as $unit) {
-                $name = $unit['game']['shortname'];
+                $name = $unit->shortname;
                 if (isset($byGame[$name])) {
-                    $byGame[$name][] = (string) $unit['unit_name'];
+                    $byGame[$name][] = (string) $unit->unit_name;
                 }
             }
             $out = [];
             foreach ($byGame as $shortname => $held) {
-                $out[] = ['shortname' => (string) $shortname, 'units' => $held, 'releases' => $releases[$shortname] ?? 0];
+                $out[] = ['shortname' => (string) $shortname, 'units' => $held, 'releases' => (int) ($releases[$shortname] ?? 0)];
             }
 
             return $out;

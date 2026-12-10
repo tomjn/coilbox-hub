@@ -5,13 +5,18 @@ namespace App\Domain\Games;
 use App\Data\Client;
 use App\Data\Data;
 use App\Data\DataException;
+use App\Data\Values;
 use App\Domain\Assets\ImageHeader;
 use App\Domain\Assets\Staging;
+use App\Domain\Moderation\Access;
 use App\Domain\Moderation\GameDecisions;
 use App\Domain\Points\CommunityPoints;
 use App\Support\HubCache;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use RuntimeException;
 
 /**
  * The writes an owner or a moderator makes from a game's edit page and its
@@ -19,10 +24,10 @@ use Illuminate\Support\Facades\Log;
  * the download sources, the pictures and a unit's snippet, plus asking to own
  * a game. Hiding, featuring and deciding offers are {@see GameDecisions}.
  *
- * The rules live in the database: policies and column grants refuse anything
- * a caller may not write. Each edit also asks {@see Editor::editableGame()}
- * first, with the visitor's own client, so a refusal says so before any write
- * is tried. The secret key is spent only after that check found the game.
+ * Each edit asks {@see Editor::editable()} first, with the visitor's own
+ * client, so a refusal says so before any write is tried. The writes go
+ * through {@see GameWrites}, which holds who may change what. The art is
+ * written only after that check found the game.
  *
  * Every method answers `['ok' => bool, 'message' => string]`, the shape
  * `useActionState` showed beside the form. A null session means signed out.
@@ -93,7 +98,7 @@ final class GameEdits
         if ($session === null || $userId === null) {
             return self::no($messages['signedOut']);
         }
-        $game = Editor::editableGame($session, $userId, $shortname);
+        $game = Editor::editable($session, $userId, $shortname);
         if ($game === null) {
             return self::no($messages['notAllowed']);
         }
@@ -103,16 +108,16 @@ final class GameEdits
             'tagline' => self::orNull(mb_substr($tagline, 0, self::TAGLINE_MAX)),
             'description' => self::orNull(trim(mb_substr($description, 0, self::FACTION_DESCRIPTION_MAX))),
         ];
-        $held = self::heldRow(fn () => $session->from('game_faction')->select('tagline,description')->eq('game_id', $game['id'])->eq('key', $key)->maybeSingle());
+        $held = self::heldRow(fn () => DB::table('game_faction')->where('game_id', $game['id'])->where('key', $key)->first(['tagline', 'description']));
         try {
-            $rows = $session->from('game_faction')->update($values)->eq('game_id', $game['id'])->eq('key', $key)->select('key')->get();
-        } catch (DataException $e) {
+            $rows = GameWrites::update('game_faction', $game, $userId, ['key' => $key], $values);
+        } catch (QueryException $e) {
             Log::error("editFactionText: {$shortname} {$key} was not updated", ['error' => $e->getMessage()]);
 
             return self::no($messages['notSaved']);
         }
-        // No row: the faction is gone, or a policy filtered it out.
-        if ($rows === []) {
+        // No row: the faction is gone, or the visitor may no longer change the game.
+        if ($rows === 0) {
             return self::no($messages['notAllowed']);
         }
         if ($held !== null) {
@@ -129,14 +134,16 @@ final class GameEdits
      * The text held before an edit. A failed or empty read gives null, which
      * skips the award, because points must never fail the save they follow.
      *
-     * @param  callable(): ?array<string, mixed>  $read
+     * @param  callable(): ?object  $read
      * @return ?array<string, mixed>
      */
     private static function heldRow(callable $read): ?array
     {
         try {
-            return $read();
-        } catch (DataException $e) {
+            $row = $read();
+
+            return $row === null ? null : (array) $row;
+        } catch (QueryException $e) {
             report($e);
 
             return null;
@@ -163,32 +170,55 @@ final class GameEdits
     public const OWNERSHIP_NOTE_MAX = 2000;
 
     /**
-     * Ask to own a game. The policy refuses a forged requester, and the open
-     * request index refuses a second open ask, which comes back as `already`.
-     * Answers which of {@see OWNERSHIP_MESSAGES} to show.
+     * Ask to own a game, for the visitor themselves. A second open ask from
+     * the same account comes back as `already`. Answers which of
+     * {@see OWNERSHIP_MESSAGES} to show.
      */
     public static function requestOwnership(Client $session, string $userId, string $shortname, string $note): string
     {
         $note = mb_substr(trim($note), 0, self::OWNERSHIP_NOTE_MAX);
         try {
-            $game = $session->from('game')->select('id')->eq('shortname', $shortname)->maybeSingle();
-        } catch (DataException) {
+            // Somebody may ask to own only a game they can see.
+            $gameId = (new Viewer($userId, Access::isModerator($session)))->games(DB::table('game as g'))
+                ->where('g.shortname', $shortname)->value('g.id');
+        } catch (QueryException) {
             return 'notSaved';
         }
-        if ($game === null) {
+        if ($gameId === null) {
             return 'notSent';
         }
         try {
-            $session->from('game_ownership_request')->insert([
-                'game_id' => $game['id'],
-                'requested_by' => $userId,
-                'note' => $note !== '' ? $note : null,
-            ])->execute();
-        } catch (DataException $e) {
-            return $e->errorCode === '23505' ? 'already' : 'notSaved';
+            // The name moderators see beside the ask, as it stood when asked.
+            $name = $session->rpc('current_author_name');
+        } catch (DataException) {
+            return 'notSaved';
+        }
+        if (! is_string($name) || trim($name) === '') {
+            return 'notSaved';
+        }
+        try {
+            $sent = DB::transaction(function () use ($gameId, $userId, $name, $note) {
+                $open = DB::table('game_ownership_request')->where('game_id', $gameId)->where('requested_by', $userId)
+                    ->where('state', 'open')->lockForUpdate()->exists();
+                if ($open) {
+                    return false;
+                }
+                DB::table('game_ownership_request')->insert([
+                    'game_id' => $gameId,
+                    'requested_by' => $userId,
+                    'requested_by_name' => mb_substr($name, 0, 256),
+                    'note' => $note !== '' ? $note : null,
+                    'state' => 'open',
+                    'created_at' => Values::now(),
+                ]);
+
+                return true;
+            });
+        } catch (QueryException) {
+            return 'notSaved';
         }
 
-        return 'sent';
+        return $sent ? 'sent' : 'already';
     }
 
     /**
@@ -196,12 +226,12 @@ final class GameEdits
      * say so in place of offering the form again. A failed read says no, and
      * a second ask is then answered as `already`.
      */
-    public static function askedToOwn(Client $session, string $userId, string $gameId): bool
+    public static function askedToOwn(string $userId, string $gameId): bool
     {
         try {
-            return $session->from('game_ownership_request')->select('id')
-                ->eq('game_id', $gameId)->eq('requested_by', $userId)->eq('state', 'open')->limit(1)->get() !== [];
-        } catch (DataException) {
+            return DB::table('game_ownership_request')
+                ->where('game_id', $gameId)->where('requested_by', $userId)->where('state', 'open')->exists();
+        } catch (QueryException) {
             return false;
         }
     }
@@ -233,12 +263,8 @@ final class GameEdits
     }
 
     /**
-     * The ordered download sources, replaced whole on every save. The new
-     * list goes in before the old one comes out, and the old rows are named by
-     * the ids read a moment ago. Two writes cannot be one transaction from
-     * here, so this picks the safer half-done state: a failed insert leaves
-     * the list the owner had, a failed delete leaves it twice over, which they
-     * can see and save away.
+     * The ordered download sources, replaced whole on every save, in one
+     * transaction.
      *
      * @return array{ok: bool, message: string}
      */
@@ -258,49 +284,19 @@ final class GameEdits
         }
         // Asked first, because a stranger's delete and an emptied list both
         // touch no row, and only this tells them apart.
-        $game = Editor::editableGame($session, $userId, $shortname);
+        $game = Editor::editable($session, $userId, $shortname);
         if ($game === null) {
             return self::no($messages['notAllowed']);
         }
-
         try {
-            $held = $session->from('game_download_source')->select('id')->eq('game_id', $game['id'])->get();
-        } catch (DataException $e) {
-            Log::error("editDownloadSources: {$shortname} could not be read", ['error' => $e->getMessage()]);
+            $saved = GameWrites::replaceDownloadSources($game, $userId, $parsed['downloads']);
+        } catch (QueryException $e) {
+            Log::error("editDownloadSources: {$shortname} was not saved", ['error' => $e->getMessage()]);
 
             return self::no($messages['notSaved']);
         }
-
-        if ($parsed['downloads'] !== []) {
-            $rows = [];
-            foreach ($parsed['downloads'] as $index => $download) {
-                $rows[] = [
-                    'game_id' => $game['id'],
-                    'kind' => $download['kind'],
-                    'value' => $download['value'],
-                    'asset' => $download['asset'] ?? null,
-                    'filename' => $download['filename'] ?? null,
-                    'sort_order' => $index,
-                ];
-            }
-            try {
-                $session->from('game_download_source')->insert($rows)->execute();
-            } catch (DataException $e) {
-                Log::error("editDownloadSources: {$shortname} was not saved", ['error' => $e->getMessage()]);
-
-                return self::no($messages['notSaved']);
-            }
-        }
-
-        $replaced = array_map(fn (array $row) => $row['id'], $held);
-        if ($replaced !== []) {
-            try {
-                $session->from('game_download_source')->delete()->in('id', $replaced)->execute();
-            } catch (DataException $e) {
-                Log::error("editDownloadSources: {$shortname} kept its old sources", ['error' => $e->getMessage()]);
-
-                return self::no($messages['notSaved']);
-            }
+        if (! $saved) {
+            return self::no($messages['notAllowed']);
         }
 
         HubCache::invalidate([HubCache::GAMES]);
@@ -323,20 +319,19 @@ final class GameEdits
         if ($session === null || $userId === null) {
             return self::no($messages['signedOut']);
         }
-        $game = Editor::editableGame($session, $userId, $shortname);
+        $game = Editor::editable($session, $userId, $shortname);
         if ($game === null) {
             return self::no($messages['notAllowed']);
         }
         $snippet = mb_substr(trim($snippet), 0, 2000);
         try {
-            $rows = $session->from('game_unit')->update(['snippet' => self::orNull($snippet)])
-                ->eq('game_id', $game['id'])->eq('unit_name', $unitName)->select('unit_name')->get();
-        } catch (DataException $e) {
+            $rows = GameWrites::update('game_unit', $game, $userId, ['unit_name' => $unitName], ['snippet' => self::orNull($snippet)]);
+        } catch (QueryException $e) {
             Log::error("setSnippet: {$shortname}/{$unitName} was not updated", ['error' => $e->getMessage()]);
 
             return self::no($messages['notSaved']);
         }
-        if ($rows === []) {
+        if ($rows === 0) {
             return self::no($messages['notAllowed']);
         }
         HubCache::invalidate([HubCache::unit($shortname, $unitName)]);
@@ -345,9 +340,10 @@ final class GameEdits
     }
 
     /**
-     * A logo, banner or card from the edit page. The art columns are not in
-     * the signed in grant, so the row write needs the secret key, and it earns
-     * that only after the visitor's own client finds the game editable.
+     * A logo, banner or card from the edit page. The art columns are not ones
+     * {@see GameWrites::update()} lets an owner set, so the picture is stored
+     * and the row written only after the visitor's own client finds the game
+     * editable.
      *
      * @return array{ok: bool, message: string}
      */
@@ -387,13 +383,8 @@ final class GameEdits
         // The hash is over the bytes, so a re-upload of the same picture is
         // visible as no change and a cache can key on it.
         try {
-            $admin->from('game')->update([
-                $kind.'_path' => $path,
-                $kind.'_hash' => hash('sha256', $bytes),
-                // Which store holds the staged copy, so promotion reads the bucket.
-                $kind.'_staged_tier' => 'bucket',
-            ])->eq('id', $owned['id'])->execute();
-        } catch (DataException $e) {
+            GameWrites::setArt($owned['id'], $kind, $path, hash('sha256', $bytes));
+        } catch (RuntimeException $e) {
             Log::error("uploadGameImage: stored {$path} but the game row was not updated", ['error' => $e->getMessage()]);
 
             return self::no($messages['notSaved']);
@@ -426,11 +417,9 @@ final class GameEdits
         if ($owned === null) {
             return self::no($messages['notAllowed']);
         }
-        $admin = Data::admin();
         try {
-            $admin->from('game')->update([$kind.'_path' => null, $kind.'_hash' => null, $kind.'_staged_tier' => null])
-                ->eq('id', $owned['id'])->execute();
-        } catch (DataException $e) {
+            GameWrites::setArt($owned['id'], $kind, null);
+        } catch (RuntimeException $e) {
             Log::error("removeGameImage: the game row for {$shortname} would not clear its {$kind}", ['error' => $e->getMessage()]);
 
             return self::no($messages['notSaved']);
@@ -479,8 +468,7 @@ final class GameEdits
     }
 
     /**
-     * An update of columns the signed in grant allows, with the visitor's own
-     * client. The policies filter out a row a stranger may not touch, so an
+     * An update of columns an owner may change, through {@see GameWrites}. An
      * update over no row is a refusal too.
      *
      * @param  array<string, string>  $messages
@@ -495,22 +483,22 @@ final class GameEdits
         if ($session === null || $userId === null) {
             return self::no($messages['signedOut']);
         }
-        $game = Editor::editableGame($session, $userId, $shortname);
+        $game = Editor::editable($session, $userId, $shortname);
         if ($game === null) {
             return self::no($messages['notAllowed']);
         }
         // Only the words form carries a description, and only it can earn first text points.
         $held = array_key_exists('description', $values)
-            ? self::heldRow(fn () => $session->from('game')->select('description')->eq('shortname', $shortname)->maybeSingle())
+            ? self::heldRow(fn () => DB::table('game')->where('id', $game['id'])->first(['description']))
             : null;
         try {
-            $rows = $session->from('game')->update($values)->eq('shortname', $shortname)->select('shortname')->get();
-        } catch (DataException $e) {
+            $rows = GameWrites::update('game', $game, $userId, [], $values);
+        } catch (QueryException $e) {
             Log::error("{$action}: {$shortname} was not updated", ['error' => $e->getMessage()]);
 
             return self::no($messages['notSaved']);
         }
-        if ($rows === []) {
+        if ($rows === 0) {
             return self::no($messages['notAllowed']);
         }
         if ($held !== null) {

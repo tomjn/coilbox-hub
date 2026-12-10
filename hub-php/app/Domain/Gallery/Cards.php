@@ -214,7 +214,7 @@ final class Cards
             unset($part['id']);
             $roles = [];
             if ($item['kind'] === 'blueprint' && ($item['game_key'] ?? null) !== null) {
-                $rolesByGame[$item['game_key']] ??= self::rolesFor($client, $item['game_key']);
+                $rolesByGame[$item['game_key']] ??= self::rolesFor($item['game_key']);
                 $roles = self::ownRoles($rolesByGame[$item['game_key']], $part['buildings'] ?? null);
             }
             $shapes[$item['id']] = ['kind' => $item['kind'], 'mode' => $item['mode'], 'parts' => $part, 'roles' => $roles];
@@ -322,13 +322,9 @@ final class Cards
     }
 
     /** @return array<string, string> */
-    private static function rolesFor(Client $client, string $game): array
+    private static function rolesFor(string $game): array
     {
-        try {
-            return Units::unitRoles($client, $game) ?? [];
-        } catch (DataException) {
-            return [];
-        }
+        return Units::unitRoles($game) ?? [];
     }
 
     /**

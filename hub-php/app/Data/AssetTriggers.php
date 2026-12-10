@@ -165,16 +165,15 @@ final class AssetTriggers
         } else {
             return;
         }
-        $admin = Data::admin();
-        $game = $admin->from('game')->select('id')->eq('shortname', $new['game'])->maybeSingle();
-        if ($game === null) {
+        $gameId = DB::table('game')->where('shortname', $new['game'])->value('id');
+        if ($gameId === null) {
             return;
         }
-        $update = $admin->from('game_faction')->update($values)->eq('game_id', $game['id'])->eq('key', $new['faction_key']);
+        $update = DB::table('game_faction')->where('game_id', $gameId)->where('key', $new['faction_key']);
         if ($samePath !== null) {
-            $update->eq('logo_path', $samePath);
+            $update->where('logo_path', $samePath);
         }
-        $update->execute();
+        $update->update($values);
     }
 
     /** The trigger's check, asked of whichever database holds `user_capability`. */

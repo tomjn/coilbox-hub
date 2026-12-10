@@ -3,21 +3,22 @@
 namespace App\Domain\Games;
 
 use App\Data\Client;
-use App\Data\DataException;
-use App\Data\Query;
 use App\Domain\Assets\Asset;
 use App\Domain\Assets\AssetResolver;
+use App\Support\TextOrder;
 use Closure;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The encyclopedia's reads, as `lib/games/units.ts` (#227): a grid of a game's
  * units, one unit's page, and the two versions a compare view puts side by side.
  *
- * Everything here reads through row level security with an anonymous client.
- * Every read narrows to one game by filtering on `game.shortname`, and PostgREST
- * refuses such a filter unless the request also embeds `game` in its select
- * (#250). That embedded column is never read here. Dropping it brings back the
- * PGRST108 these reads used to answer.
+ * Everything here reads what anybody may see, by {@see Viewer::anyone()}: no
+ * unit of a hidden game and no revision of a hidden release. The pages are
+ * cached for everybody alike.
  *
  * Maps keyed by a lower cased def are plain arrays. PHP turns a numeric string
  * key into an integer, so read them with `isset` or `[$key]`, and cast keys back
@@ -29,9 +30,6 @@ final class Units
 
     /** `Number.MAX_SAFE_INTEGER`. */
     private const MAX_SAFE_INTEGER = 9007199254740991;
-
-    /** `fetchPage`'s code for an offset past the last matching row. */
-    private const OFFSET_PAST_END = 'PGRST103';
 
     /**
      * The grid's own shape of the query string, parsed and bounded. Values may
@@ -81,45 +79,46 @@ final class Units
      * @param  list<string>  $exclude
      * @return array{units: list<array<string, mixed>>, count: int, error: ?string}
      */
-    public static function loadUnitGrid(Client $client, string $shortname, array $filters, array $exclude = []): array
+    public static function loadUnitGrid(string $shortname, array $filters, array $exclude = []): array
     {
         // A game with no sides lists unassigned units despite exclusions.
-        $excluding = $exclude !== [] && self::gameFactions($client, $shortname) !== [];
+        $excluding = $exclude !== [] && self::gameFactions($shortname) !== [];
 
-        $listing = function () use ($client, $shortname, $filters, $exclude, $excluding): Query {
-            $query = $client->from('game_unit')
-                ->select('unit_name,full_name,faction_key,removed_at,game!inner(shortname)', count: 'exact')
-                ->eq('game.shortname', $shortname);
-
-            // `is`, not `eq`: PostgREST refuses `removed_at=eq.null` outright (#255).
+        try {
+            $query = self::query($shortname);
             if (! $filters['retired']) {
-                $query->is('removed_at', null);
+                $query->whereNull('u.removed_at');
             }
             if ($filters['faction'] !== null) {
-                $query->eq('faction_key', $filters['faction']);
+                $query->where('u.faction_key', $filters['faction']);
             }
             if ($filters['q'] !== null) {
                 // Either name is a name. A visitor who typed "commander" is
                 // looking for armcom, whose def key does not say Commander.
-                $query->or("unit_name.ilike.%{$filters['q']}%,full_name.ilike.%{$filters['q']}%");
+                // `%` and `_` match as they did in the old `ilike` filter, and
+                // `*` is `%`.
+                $pattern = '%'.str_replace('*', '%', $filters['q']).'%';
+                $like = 'lower(%s) like lower(?)'.(DB::connection()->getDriverName() === 'sqlite' ? " escape '\\'" : '');
+                $query->where(fn (Builder $named) => $named->whereRaw(sprintf($like, 'u.unit_name'), [$pattern])
+                    ->orWhereRaw(sprintf($like, 'u.full_name'), [$pattern]));
             }
             if ($excluding) {
-                // Def keys are lowercased words, so no list here needs CSV quoting.
-                $query->not('unit_name', 'in', '('.implode(',', $exclude).')');
+                $query->whereNotIn('u.unit_name', $exclude);
             }
-
-            return $query->order('unit_name')->range(
-                ($filters['page'] - 1) * self::UNIT_PAGE_SIZE,
-                $filters['page'] * self::UNIT_PAGE_SIZE - 1,
-            );
-        };
-
-        $page = self::fetchPage($listing, fn () => $listing()->range(0, 0));
-        if ($page['error'] !== null) {
-            return ['units' => [], 'count' => 0, 'error' => $page['error']];
+            $count = (clone $query)->count();
+            $rows = self::byName($query)
+                ->offset(($filters['page'] - 1) * self::UNIT_PAGE_SIZE)
+                ->limit(self::UNIT_PAGE_SIZE)
+                ->get(['u.unit_name', 'u.full_name', 'u.faction_key', 'u.removed_at']);
+        } catch (QueryException $e) {
+            return ['units' => [], 'count' => 0, 'error' => $e->getMessage()];
         }
 
-        return ['units' => $page['data'], 'count' => $page['count'], 'error' => null];
+        return [
+            'units' => $rows->map(fn (object $row) => Stored::row($row, times: ['removed_at']) + ['game' => ['shortname' => $shortname]])->all(),
+            'count' => $count,
+            'error' => null,
+        ];
     }
 
     /**
@@ -132,27 +131,21 @@ final class Units
      *
      * @return list<string>
      */
-    public static function unbuildableUnits(Client $client, string $shortname): array
+    public static function unbuildableUnits(string $shortname): array
     {
-        // Paged, because a truncated read would call every unit past the cap a
-        // ghost and empty half the shelf.
-        $rows = ReadAll::rows(fn () => $client->from('game_unit')
-            ->select('unit_name,build_options,game!inner(shortname)')
-            ->eq('game.shortname', $shortname)
-            ->is('removed_at', null)
-            ->order('unit_name'));
-
         try {
-            $game = $client->from('game')->select('start_units')->eq('shortname', $shortname)->maybeSingle();
-        } catch (DataException) {
+            $rows = self::byName(self::query($shortname)->whereNull('u.removed_at'))
+                ->get(['u.unit_name', 'u.build_options'])->map(fn (object $row) => Stored::row($row, ['build_options']))->all();
+            $startUnits = self::startUnits($shortname);
+        } catch (QueryException) {
             return [];
         }
-        if ($rows === null || $game === null) {
+        if ($startUnits === null) {
             return [];
         }
 
         $starts = [];
-        foreach ($game['start_units'] ?? [] as $name) {
+        foreach ($startUnits as $name) {
             $starts[Js::lower((string) $name)] = true;
         }
         $referenced = [];
@@ -183,20 +176,13 @@ final class Units
      * Whether this game has ever retired a unit. True on a failed read, so a
      * toggle the reader may need stays where it is.
      */
-    public static function hasRetiredUnits(Client $client, string $shortname): bool
+    public static function hasRetiredUnits(string $shortname): bool
     {
         try {
-            $held = $client->from('game_unit')
-                ->select('unit_name,game!inner(shortname)', count: 'exact')
-                ->eq('game.shortname', $shortname)
-                ->not('removed_at', 'is', null)
-                ->limit(1)
-                ->getWithCount();
-        } catch (DataException) {
+            return self::query($shortname)->whereNotNull('u.removed_at')->exists();
+        } catch (QueryException) {
             return true;
         }
-
-        return ($held['count'] ?? 0) > 0;
     }
 
     /**
@@ -207,9 +193,9 @@ final class Units
      *
      * @return list<string>
      */
-    public static function morphedAwayUnits(Client $client, string $shortname): array
+    public static function morphedAwayUnits(string $shortname): array
     {
-        $rows = self::morphRows($client, $shortname);
+        $rows = self::morphRows($shortname);
         if ($rows === null) {
             return [];
         }
@@ -246,7 +232,7 @@ final class Units
      * @param  list<array<string, mixed>>|null  $release
      * @return array{stages: list<array<string, mixed>>, stage_stats: list<array<string, mixed>>}
      */
-    public static function loadUnitStages(Client $client, string $shortname, string $unitName, ?string $version, ?array $units, ?array $release = null): array
+    public static function loadUnitStages(string $shortname, string $unitName, ?string $version, ?array $units, ?array $release = null): array
     {
         $none = ['stages' => [], 'stage_stats' => []];
         $version = self::present($version) ? $version : null;
@@ -272,28 +258,24 @@ final class Units
 
         $names = array_map(fn (array $stage) => $stage['unit_name'], $group['stages']);
         try {
-            $query = $client->from('game_unit');
-            if ($version !== null) {
-                $query->select(
-                    'unit_name,full_name,build_options,stats,removed_at,game!inner(shortname),'
-                    .'game_unit_revision(version,full_name,build_options,stats)'
-                )
-                    ->eq('game.shortname', $shortname)
-                    ->in('unit_name', $names)
-                    ->eq('game_unit_revision.version', $version);
-            } else {
-                $query->select('unit_name,full_name,build_options,stats,removed_at,game!inner(shortname)')
-                    ->eq('game.shortname', $shortname)
-                    ->in('unit_name', $names);
-            }
-            $held = $query->get();
-        } catch (DataException) {
+            $held = self::query($shortname)->whereIn('u.unit_name', $names)
+                ->get(['u.unit_name', 'u.full_name', 'u.build_options', 'u.stats', 'u.removed_at']);
+            $revisions = $version === null ? collect() : self::joinRevisions(self::query($shortname)->whereIn('u.unit_name', $names))
+                ->where('r.version', $version)->get(['u.unit_name', 'r.full_name', 'r.build_options', 'r.stats']);
+        } catch (QueryException) {
             return $none;
         }
 
+        // Each stage's facts, with its revision at the release beside them
+        // when the page shows one.
+        $atRelease = [];
+        foreach ($revisions as $revision) {
+            $atRelease[$revision->unit_name] = Stored::row($revision, ['build_options', 'stats']);
+        }
         $facts = [];
         foreach ($held as $row) {
-            $facts[Js::lower($row['unit_name'])] = $row;
+            $facts[Js::lower($row->unit_name)] = Stored::row($row, ['build_options', 'stats'], ['removed_at'])
+                + ['revision' => $atRelease[$row->unit_name] ?? null];
         }
 
         // What one stage builds, lowercased and deduplicated, from whichever
@@ -301,7 +283,7 @@ final class Units
         $optionsOf = function (array $stage) use ($facts, $version): array {
             $row = $facts[$stage['name']] ?? null;
             $reported = $version !== null
-                ? ($row['game_unit_revision'][0]['build_options'] ?? null)
+                ? ($row['revision']['build_options'] ?? null)
                 : ($row['build_options'] ?? null);
             $options = [];
             foreach ($reported ?? [] as $option) {
@@ -347,7 +329,7 @@ final class Units
         $stages = [];
         foreach ($group['stages'] as $stage) {
             $row = $facts[$stage['name']] ?? null;
-            $revision = $version !== null ? ($row['game_unit_revision'][0] ?? null) : null;
+            $revision = $version !== null ? ($row['revision'] ?? null) : null;
             $found = $version !== null ? $revision !== null : $row !== null;
             // A stage nothing leads to unlocks nothing, rather than claiming its
             // whole build list is new.
@@ -414,15 +396,14 @@ final class Units
      *
      * @return list<array{key: string, name: string}>
      */
-    public static function gameFactions(Client $client, string $shortname): array
+    public static function gameFactions(string $shortname): array
     {
         try {
-            $rows = $client->from('game_faction')
-                ->select('key,name,game!inner(shortname)')
-                ->eq('game.shortname', $shortname)
-                ->order('id')
-                ->get();
-        } catch (DataException) {
+            $rows = Viewer::anyone()->games(DB::table('game_faction as f')->join('game as g', 'g.id', '=', 'f.game_id'))
+                ->where('g.shortname', $shortname)
+                ->orderBy('f.id')
+                ->get(['f.key', 'f.name'])->map(fn (object $row) => (array) $row);
+        } catch (QueryException) {
             return [];
         }
 
@@ -444,15 +425,9 @@ final class Units
      *
      * @return array<string, array{name: string, label: string}>|null
      */
-    public static function unitNameLabels(Client $client, string $shortname): ?array
+    public static function unitNameLabels(string $shortname): ?array
     {
-        // Paged, because a name this misses is a blueprint entry that quietly
-        // loses its link.
-        $rows = ReadAll::rows(fn () => $client->from('game_unit')
-            ->select('unit_name,full_name,game!inner(shortname)')
-            ->eq('game.shortname', $shortname)
-            ->order('unit_name'));
-
+        $rows = self::rows(fn () => self::byName(self::query($shortname))->get(['u.unit_name', 'u.full_name']));
         if ($rows === null) {
             return null;
         }
@@ -480,19 +455,20 @@ final class Units
      *
      * @return array<string, string>|null
      */
-    public static function unitRoles(Client $client, string $shortname): ?array
+    public static function unitRoles(string $shortname): ?array
     {
-        $rows = ReadAll::rows(fn () => $client->from('game_unit')
-            ->select(
-                'unit_name,build_options,'
-                .'builder:stats->builder,weapon:stats->weapons->0,'
-                .'energyMake:stats->energyMake,windGenerator:stats->windGenerator,'
-                .'tidalGenerator:stats->tidalGenerator,energyUpkeep:stats->energyUpkeep,'
-                .'game!inner(shortname)'
-            )
-            ->eq('game.shortname', $shortname)
-            ->order('unit_name'));
+        $paths = [
+            'builder' => '$.builder', 'weapon' => '$.weapons[0]', 'energyMake' => '$.energyMake',
+            'windGenerator' => '$.windGenerator', 'tidalGenerator' => '$.tidalGenerator', 'energyUpkeep' => '$.energyUpkeep',
+        ];
+        $rows = self::rows(function () use ($shortname, $paths) {
+            $query = self::byName(self::query($shortname))->select(['u.unit_name', 'u.build_options']);
+            foreach ($paths as $name => $path) {
+                $query->selectRaw(Stored::jsonAt('u.stats', $path).' as '.$name);
+            }
 
+            return $query->get();
+        }, ['build_options', ...array_keys($paths)]);
         if ($rows === null) {
             return null;
         }
@@ -516,12 +492,10 @@ final class Units
      *
      * @return list<array{unit_name: string, full_name: ?string, build_options: list<string>, morph_targets: mixed, removed: bool}>|null
      */
-    public static function unitCatalog(Client $client, string $shortname): ?array
+    public static function unitCatalog(string $shortname): ?array
     {
-        $rows = ReadAll::rows(fn () => $client->from('game_unit')
-            ->select('unit_name,full_name,build_options,morph_targets,removed_at,game!inner(shortname)')
-            ->eq('game.shortname', $shortname)
-            ->order('unit_name'));
+        $rows = self::rows(fn () => self::byName(self::query($shortname))
+            ->get(['u.unit_name', 'u.full_name', 'u.build_options', 'u.morph_targets', 'u.removed_at']), ['build_options', 'morph_targets']);
         if ($rows === null) {
             return null;
         }
@@ -543,22 +517,19 @@ final class Units
      *
      * @return list<array{unit_name: string, full_name: ?string, build_options: list<string>, morph_targets: mixed}>|null
      */
-    public static function releaseCatalog(Client $client, string $shortname, string $version): ?array
+    public static function releaseCatalog(string $shortname, string $version): ?array
     {
-        $rows = ReadAll::rows(fn () => $client->from('game_unit')
-            ->select('unit_name,game!inner(shortname),game_unit_revision!inner(full_name,build_options,morph_targets)')
-            ->eq('game.shortname', $shortname)
-            ->eq('game_unit_revision.version', $version)
-            ->order('unit_name'));
+        $rows = self::rows(fn () => self::byName(self::joinRevisions(self::query($shortname))->where('r.version', $version))
+            ->get(['u.unit_name', 'r.full_name', 'r.build_options', 'r.morph_targets']), ['build_options', 'morph_targets']);
         if ($rows === null) {
             return null;
         }
 
         return array_map(fn (array $row) => [
             'unit_name' => $row['unit_name'],
-            'full_name' => $row['game_unit_revision'][0]['full_name'] ?? null,
-            'build_options' => $row['game_unit_revision'][0]['build_options'] ?? [],
-            'morph_targets' => $row['game_unit_revision'][0]['morph_targets'] ?? null,
+            'full_name' => $row['full_name'] ?? null,
+            'build_options' => $row['build_options'] ?? [],
+            'morph_targets' => $row['morph_targets'] ?? null,
         ], $rows);
     }
 
@@ -618,31 +589,25 @@ final class Units
      * @param  list<string>  $versions
      * @return array<string, mixed>|null
      */
-    public static function loadUnitPage(Client $client, string $shortname, string $unitName, ?string $version, ?array $units, Closure $release, array $factions, array $versions): ?array
+    public static function loadUnitPage(string $shortname, string $unitName, ?string $version, ?array $units, Closure $release, array $factions, array $versions): ?array
     {
-        // The revision the reader asked for is narrowed by the server rather
-        // than searched for in whatever the embed carried. It is filtered, not
-        // inner joined, because a release with no revision for this unit still
-        // has to render: the parent row survives with an empty embed. With no
-        // version asked for there is no embed, since nothing reads it.
+        // The revision is read on its own, because a release with no revision
+        // for this unit still has to render with the current facts.
         $asked = self::present($version) ? $version : null;
-        $columns = 'id,unit_name,full_name,faction_key,build_options,stats,snippet,source_version,removed_at,'
-            .'game!inner(shortname)';
         try {
-            $query = $client->from('game_unit');
-            if ($asked !== null) {
-                $query->select($columns.',game_unit_revision(version,full_name,faction_key,build_options,stats)')
-                    ->eq('game_unit_revision.version', $asked);
-            } else {
-                $query->select($columns);
-            }
-            $row = $query->eq('game.shortname', $shortname)->eq('unit_name', $unitName)->maybeSingle();
-        } catch (DataException) {
+            $row = self::query($shortname)->where('u.unit_name', $unitName)->first([
+                'u.id', 'u.unit_name', 'u.full_name', 'u.faction_key', 'u.build_options', 'u.stats', 'u.snippet', 'u.source_version', 'u.removed_at',
+            ]);
+            $revision = $row === null || $asked === null ? null : self::joinRevisions(self::query($shortname)->where('u.id', $row->id))
+                ->where('r.version', $asked)->first(['r.full_name', 'r.faction_key', 'r.build_options', 'r.stats']);
+        } catch (QueryException) {
             return null;
         }
         if ($row === null) {
             return null;
         }
+        $row = Stored::row($row, ['build_options', 'stats'], ['removed_at']);
+        $revision = $revision === null ? null : Stored::row($revision, ['build_options', 'stats']);
 
         $factionNames = [];
         foreach ($factions as $faction) {
@@ -652,8 +617,6 @@ final class Units
         // An older version means the revision, when one exists. When it does not
         // the page still renders with the current facts, because a unit that
         // exists today and not in some old release is an ordinary answer.
-        $revision = $asked !== null ? ($row['game_unit_revision'][0] ?? null) : null;
-
         $fullName = $revision !== null ? $revision['full_name'] : $row['full_name'];
         $factionKey = $revision !== null ? $revision['faction_key'] : $row['faction_key'];
         $buildOptions = $revision !== null ? $revision['build_options'] : $row['build_options'];
@@ -670,7 +633,7 @@ final class Units
 
         $shown = $revision !== null ? $asked : null;
         $released = $shown !== null ? $release($shown) : null;
-        $staged = self::loadUnitStages($client, $shortname, $row['unit_name'], $shown, $units, $released);
+        $staged = self::loadUnitStages($shortname, $row['unit_name'], $shown, $units, $released);
 
         return [
             'unit_name' => $row['unit_name'],
@@ -771,28 +734,23 @@ final class Units
      *
      * @return array<string, mixed>|null
      */
-    public static function loadUnitComparison(Client $client, string $shortname, string $unitName, string $leftVersion, string $rightVersion): ?array
+    public static function loadUnitComparison(string $shortname, string $unitName, string $leftVersion, string $rightVersion): ?array
     {
         try {
-            $row = $client->from('game_unit')
-                ->select(
-                    'unit_name,'
-                    .'game!inner(shortname),'
-                    .'game_unit_revision(version,full_name,faction_key,build_options,stats)'
-                )
-                ->eq('game.shortname', $shortname)
-                ->eq('unit_name', $unitName)
-                ->order('version', ascending: false, foreignTable: 'game_unit_revision')
-                ->maybeSingle();
-        } catch (DataException) {
+            $row = self::query($shortname)->where('u.unit_name', $unitName)->first(['u.id', 'u.unit_name']);
+            $revisions = $row === null ? [] : self::joinRevisions(self::query($shortname)->where('u.id', $row->id))
+                ->whereIn('r.version', [$leftVersion, $rightVersion])
+                ->get(['r.version', 'r.full_name', 'r.faction_key', 'r.build_options', 'r.stats'])
+                ->map(fn (object $revision) => Stored::row($revision, ['build_options', 'stats']))->all();
+        } catch (QueryException) {
             return null;
         }
         if ($row === null) {
             return null;
         }
 
-        $side = function (string $version) use ($row): array {
-            foreach ($row['game_unit_revision'] ?? [] as $revision) {
+        $side = function (string $version) use ($revisions): array {
+            foreach ($revisions as $revision) {
                 if ($revision['version'] === $version) {
                     return [
                         'version' => $version,
@@ -819,7 +777,7 @@ final class Units
         $right = $side($rightVersion);
 
         return [
-            'unit_name' => $row['unit_name'],
+            'unit_name' => $row->unit_name,
             'left' => $left,
             'right' => $right,
             // The union of both sides' keys, so a stat one release introduced is
@@ -829,20 +787,14 @@ final class Units
     }
 
     /**
-     * Every live unit of a game beside what it turns into. Grouping is the
-     * read a truncated answer makes wrong rather than short, so it goes
-     * through {@see ReadAll}.
+     * Every live unit of a game beside what it turns into.
      *
      * @return list<array{unit_name: string, morph_targets: mixed}>|null
      */
-    private static function morphRows(Client $client, string $shortname): ?array
+    private static function morphRows(string $shortname): ?array
     {
-        $rows = ReadAll::rows(fn () => $client->from('game_unit')
-            ->select('unit_name,morph_targets,game!inner(shortname)')
-            ->eq('game.shortname', $shortname)
-            // `is`, not `eq`: PostgREST refuses `removed_at=eq.null` (#255).
-            ->is('removed_at', null)
-            ->order('unit_name'));
+        $rows = self::rows(fn () => self::byName(self::query($shortname)->whereNull('u.removed_at'))
+            ->get(['u.unit_name', 'u.morph_targets']), ['morph_targets']);
         if ($rows === null) {
             return null;
         }
@@ -900,33 +852,55 @@ final class Units
     }
 
     /**
-     * `fetchPage` from `lib/gallery/query.ts`: runs a ranged, counted query and
-     * turns "the offset is past the last row" into the empty page it should
-     * have been. Only then does `$count` run, to learn the real total.
-     *
-     * @param  Closure(): Query  $run
-     * @param  Closure(): Query  $count
-     * @return array{data: list<array<string, mixed>>, count: int, error: ?string}
+     * The units of one game anybody may see, as `u`, with the game as `g`.
+     * {@see Tree}, {@see Changes} and {@see CompareUnits} read through it too.
      */
-    private static function fetchPage(Closure $run, Closure $count): array
+    public static function query(string $shortname): Builder
+    {
+        return Viewer::anyone()->games(DB::table('game_unit as u')->join('game as g', 'g.id', '=', 'u.game_id'))
+            ->where('g.shortname', $shortname);
+    }
+
+    /** Joins each unit's revisions as `r`, leaving out those of a release hidden from anybody. */
+    public static function joinRevisions(Builder $units): Builder
+    {
+        return Viewer::anyone()->revisions($units->join('game_unit_revision as r', 'r.unit_id', '=', 'u.id'));
+    }
+
+    /**
+     * The start units of a game anybody may see. Null when there is no such
+     * game.
+     *
+     * @return list<string>|null
+     *
+     * @throws QueryException when the read fails
+     */
+    public static function startUnits(string $shortname): ?array
+    {
+        $game = Viewer::anyone()->games(DB::table('game as g'))->where('g.shortname', $shortname)->first(['g.start_units']);
+
+        return $game === null ? null : (Stored::row($game, ['start_units'])['start_units'] ?? []);
+    }
+
+    private static function byName(Builder $units): Builder
+    {
+        return TextOrder::orderBy($units, 'u.unit_name');
+    }
+
+    /**
+     * Rows from a read, with their JSON decoded. Null when the read fails.
+     *
+     * @param  Closure(): Collection<int, object>  $read
+     * @param  list<string>  $json
+     * @return list<array<string, mixed>>|null
+     */
+    private static function rows(Closure $read, array $json = []): ?array
     {
         try {
-            $held = $run()->getWithCount();
-
-            return ['data' => $held['rows'], 'count' => $held['count'] ?? 0, 'error' => null];
-        } catch (DataException $e) {
-            if ($e->errorCode !== self::OFFSET_PAST_END) {
-                return ['data' => [], 'count' => 0, 'error' => $e->getMessage()];
-            }
+            return $read()->map(fn (object $row) => Stored::row($row, $json, ['removed_at']))->all();
+        } catch (QueryException) {
+            return null;
         }
-
-        try {
-            $total = $count()->getWithCount();
-        } catch (DataException $e) {
-            return ['data' => [], 'count' => 0, 'error' => $e->getMessage()];
-        }
-
-        return ['data' => [], 'count' => $total['count'] ?? 0, 'error' => null];
     }
 
     /**

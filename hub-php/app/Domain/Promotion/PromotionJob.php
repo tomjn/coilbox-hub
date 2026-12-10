@@ -4,8 +4,11 @@ namespace App\Domain\Promotion;
 
 use App\Data\Client;
 use App\Data\StagedObjects;
+use App\Data\Values;
 use App\Domain\Moderation\Promotion;
+use App\Support\TextOrder;
 use DateTimeInterface;
+use Illuminate\Support\Facades\DB;
 
 /**
  * What the daily promotion job asks of the hub (#616), one method per
@@ -166,7 +169,7 @@ final class PromotionJob
             array_push($columns, $kind.'_path', $kind.'_hash', $kind.'_staged_tier');
         }
 
-        return $this->admin->from('game')->select(implode(',', $columns))->order('shortname')->get();
+        return TextOrder::orderBy(DB::table('game'), 'shortname')->get($columns)->map(fn (object $row) => (array) $row)->all();
     }
 
     /**
@@ -176,9 +179,9 @@ final class PromotionJob
      */
     public function clearGameStagedTier(string $shortname, string $kind, string $path, string $hash): bool
     {
-        return $this->admin->from('game')->update([$kind.'_staged_tier' => null])
-            ->eq('shortname', $shortname)->eq($kind.'_path', $path)->eq($kind.'_hash', $hash)->eq($kind.'_staged_tier', 'bucket')
-            ->select('shortname')->get() !== [];
+        return DB::table('game')
+            ->where('shortname', $shortname)->where($kind.'_path', $path)->where($kind.'_hash', $hash)->where($kind.'_staged_tier', 'bucket')
+            ->update([$kind.'_staged_tier' => null, 'updated_at' => Values::now()]) > 0;
     }
 
     /** @return list<string> */

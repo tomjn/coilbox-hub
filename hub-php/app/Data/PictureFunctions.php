@@ -298,8 +298,7 @@ final class PictureFunctions
     }
 
     /**
-     * The paths a game's logo, banner or card holds in the bucket. Read
-     * through the client, from whichever database holds games. Postgres's
+     * The paths a game's logo, banner or card holds in the bucket. Postgres's
      * functions left the card out, which let the sweep delete a staged card.
      *
      * @return list<string>
@@ -307,9 +306,12 @@ final class PictureFunctions
     private static function stagedGameArt(): array
     {
         $kinds = ['logo', 'banner', 'card'];
-        $columns = implode(',', array_merge(...array_map(fn ($kind) => [$kind.'_path', $kind.'_staged_tier'], $kinds)));
-        $games = Data::admin()->from('game')->select($columns)
-            ->or(implode(',', array_map(fn ($kind) => $kind.'_staged_tier.eq.bucket', $kinds)))->get();
+        $columns = array_merge(...array_map(fn ($kind) => [$kind.'_path', $kind.'_staged_tier'], $kinds));
+        $games = DB::table('game')->where(function (Builder $staged) use ($kinds) {
+            foreach ($kinds as $kind) {
+                $staged->orWhere($kind.'_staged_tier', 'bucket');
+            }
+        })->get($columns)->map(fn (object $row) => (array) $row);
         $paths = [];
         foreach ($games as $game) {
             foreach ($kinds as $kind) {

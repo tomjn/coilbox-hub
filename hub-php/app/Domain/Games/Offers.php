@@ -2,19 +2,17 @@
 
 namespace App\Domain\Games;
 
-use App\Data\Client;
-use App\Data\DataException;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
  * The queue of download sources coilbox has offered and nobody has decided yet
  * (#408).
  *
- * `public.game_download_offer` grants `anon` and `authenticated` nothing and
- * carries no policy, so a browser session reads no offer at all, a
- * moderator's included. The read is made with the secret key, so the page asks
- * who is looking before it asks what is waiting (`editableGame` answers the
- * first question through row level security).
+ * Nobody may read offers but the game's owner and moderators, so the page
+ * asks who is looking (`editableGame`, or the moderation check) before it
+ * asks what is waiting.
  *
  * Deciding an offer writes, and is ported with the editing pages.
  */
@@ -28,31 +26,31 @@ final class Offers
      * `['id', 'shortname', 'kind', 'value', 'asset', 'filename', 'created_at']`.
      * Empty when the read fails.
      *
-     * @param  Client  $admin  the secret key client
      * @return list<array<string, mixed>>
      */
-    public static function fetchDownloadOffers(Client $admin, ?string $gameId = null): array
+    public static function fetchDownloadOffers(?string $gameId = null): array
     {
-        $query = $admin
-            ->from('game_download_offer')
-            ->select('id,kind,value,asset,filename,created_at,game(shortname)')
-            ->eq('state', 'held')
-            ->order('created_at', ascending: true);
+        $query = DB::table('game_download_offer as o')
+            ->leftJoin('game as g', 'g.id', '=', 'o.game_id')
+            ->where('o.state', 'held')
+            ->orderBy('o.created_at')
+            ->orderBy('o.id');
         if ($gameId !== null && $gameId !== '') {
-            $query = $query->eq('game_id', $gameId);
+            $query->where('o.game_id', $gameId);
         }
 
         try {
-            $rows = $query->get();
-        } catch (DataException $error) {
+            $rows = $query->get(['o.id', 'o.kind', 'o.value', 'o.asset', 'o.filename', 'o.created_at', 'g.shortname'])
+                ->map(fn (object $row) => Stored::row($row, times: ['created_at']))->all();
+        } catch (QueryException $error) {
             Log::error('fetchDownloadOffers: the queue could not be read', ['error' => $error->getMessage()]);
 
             return [];
         }
 
         return array_map(fn (array $row) => [
-            'id' => $row['id'],
-            'shortname' => $row['game']['shortname'] ?? '',
+            'id' => (int) $row['id'],
+            'shortname' => $row['shortname'] ?? '',
             'kind' => $row['kind'],
             'value' => $row['value'],
             'asset' => $row['asset'] ?? null,

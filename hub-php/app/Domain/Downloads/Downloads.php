@@ -4,6 +4,7 @@ namespace App\Domain\Downloads;
 
 use App\Data\Data;
 use App\Data\DataException;
+use App\Domain\Games\Viewer;
 use App\Domain\Moderation\Queue;
 use App\Domain\Seo\Crawlers;
 use Illuminate\Database\Query\Builder;
@@ -149,13 +150,17 @@ final class Downloads
             return null;
         }
         try {
+            if ($kind === 'game') {
+                $id = Viewer::anyone()->games(DB::table('game as g'))->where('g.shortname', $target)->value('g.id');
+
+                return $id === null ? null : (string) $id;
+            }
             $query = match ($kind) {
                 'map' => Data::admin()->from('map')->select('id')->eq('map_name', $target),
-                'game' => Data::admin()->from('game')->select('id')->eq('shortname', $target)->is('hidden_at', null),
                 'item' => Data::admin()->from('item')->select('id')->eq('id', $target)->is('deleted_at', null),
             };
             $rows = $query->limit(1)->get();
-        } catch (DataException) {
+        } catch (DataException|QueryException) {
             return null;
         }
 
