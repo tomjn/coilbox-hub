@@ -6,7 +6,11 @@ use App\Data\Data;
 use App\Data\DataException;
 use App\Data\ItemRules;
 use App\Data\Profiles;
+use App\Domain\Account\Capabilities;
+use App\Domain\Account\NotAllowed;
 use App\Domain\Container\Container;
+use App\Domain\Moderation\Accounts;
+use App\Domain\Profile\Author;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Feature\Moderation\ModerationTestCase;
@@ -289,17 +293,28 @@ class LocalItemsTest extends ModerationTestCase
         DB::table('auth_factor')->insert(['id' => 'f', 'user_id' => self::MODERATOR, 'friendly_name' => 'Phone', 'secret' => 'x', 'status' => 'verified', 'created_at' => '2026-10-01 10:00:00.000000', 'updated_at' => '2026-10-01 10:00:00.000000']);
 
         $aal1 = Data::forUser(self::MODERATOR, 'aal1');
-        $this->assertSame('verify', $aal1->rpc('capability_access', ['capability' => 'can_moderate']));
-        $this->assertFalse($aal1->rpc('is_moderator'));
-        $this->assertFalse($aal1->rpc('has_capability', ['capability' => 'can_moderate']));
+        $this->assertSame('verify', Capabilities::access($aal1, 'can_moderate'));
+        $this->assertFalse(Capabilities::isModerator($aal1));
+        $this->assertFalse(Capabilities::granted($aal1, 'can_moderate'));
 
         $aal2 = Data::forUser(self::MODERATOR, 'aal2');
-        $this->assertSame('granted', $aal2->rpc('capability_access', ['capability' => 'can_moderate']));
-        $this->assertTrue($aal2->rpc('is_moderator'));
-        $this->assertSame('none', $aal2->rpc('capability_access', ['capability' => 'can_seed_unit_assets']));
+        $this->assertSame('granted', Capabilities::access($aal2, 'can_moderate'));
+        $this->assertTrue(Capabilities::isModerator($aal2));
+        $this->assertSame('none', Capabilities::access($aal2, 'can_seed_unit_assets'));
 
-        $this->assertSame('none', Data::forUser(self::STRANGER, 'aal1')->rpc('capability_access', ['capability' => 'can_moderate']));
-        $this->assertFalse(Data::anon()->rpc('is_moderator'));
+        $this->assertSame('none', Capabilities::access(Data::forUser(self::STRANGER, 'aal1'), 'can_moderate'));
+        $this->assertFalse(Capabilities::isModerator(Data::anon()));
+        $this->assertSame('none', Capabilities::access(Data::admin(), 'can_moderate'));
+    }
+
+    public function test_the_current_author_name_is_the_display_name_or_unknown(): void
+    {
+        $this->hubToken(self::MODERATOR);
+
+        $this->assertSame('Moddy', Author::currentName(self::MODERATOR));
+        $this->assertSame('Stranger', Author::currentName(self::STRANGER));
+        $this->assertSame('Unknown', Author::currentName('99999999-9999-4999-8999-999999999999'));
+        $this->assertSame('Unknown', Author::currentName(null));
     }
 
     public function test_the_account_directory_lists_accounts_with_names_and_capabilities(): void
@@ -309,20 +324,21 @@ class LocalItemsTest extends ModerationTestCase
             DB::table('auth_user')->where('id', $id)->update(['created_at' => $created]);
         }
         $moderator = Data::forUser(self::MODERATOR, 'aal1');
-        $rows = $moderator->rpc('moderator_accounts', ['p_search' => null, 'p_offset' => 0]);
+        $rows = Accounts::page($moderator, null, 0);
         $this->assertSame([self::MODERATOR, self::OWNER, self::STRANGER], array_column($rows, 'id'));
         $this->assertSame(['id' => self::MODERATOR, 'display_name' => 'Moddy', 'created_at' => '2026-10-03T10:00:00+00:00', 'capabilities' => ['can_moderate']], $rows[0]);
         $this->assertSame('2026-10-02T10:00:00.5+00:00', $rows[1]['created_at']);
-        $this->assertSame([self::STRANGER], array_column($moderator->rpc('moderator_accounts', ['p_search' => 'STRAN', 'p_offset' => 0]), 'id'));
-        $this->assertSame([self::OWNER], array_column($moderator->rpc('moderator_accounts', ['p_search' => self::OWNER, 'p_offset' => 0]), 'id'));
+        $this->assertSame([self::STRANGER], array_column(Accounts::page($moderator, 'STRAN', 0), 'id'));
+        $this->assertSame([self::OWNER], array_column(Accounts::page($moderator, self::OWNER, 0), 'id'));
 
         $this->as(self::MODERATOR)->get('/moderation/users')->assertOk()->assertSee('Moddy')->assertSee('Stranger');
 
-        try {
-            Data::forUser(self::STRANGER, 'aal1')->rpc('moderator_accounts', ['p_search' => null, 'p_offset' => 0]);
-            $this->fail('a stranger listed the accounts');
-        } catch (DataException $e) {
-            $this->assertSame('42501', $e->errorCode);
+        foreach ([Data::forUser(self::STRANGER, 'aal1'), Data::anon(), Data::admin()] as $refused) {
+            try {
+                Accounts::page($refused, null, 0);
+                $this->fail('a caller who does not moderate listed the accounts');
+            } catch (NotAllowed) {
+            }
         }
     }
 

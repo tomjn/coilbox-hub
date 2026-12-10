@@ -2,7 +2,8 @@
 
 namespace Tests\Feature\Firehose;
 
-use App\Data\Data;
+use App\Domain\Games\FactsWriter;
+use App\Domain\Maps\Submit;
 use App\Domain\Replays\ReplayListing;
 use App\Jobs\PostToDiscord;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -52,15 +53,15 @@ class FirehoseTest extends TestCase
     /** @param list<array<string, mixed>> $maps */
     private function submitMaps(?string $by, array $maps): void
     {
-        Data::admin()->rpc('submit_map_facts', ['p_submitted_by' => $by, 'p_maps' => $maps]);
+        Submit::submit($maps, $by);
     }
 
     private function facts(string $by, string $release, string $digest = 'd1'): void
     {
-        Data::admin()->rpc('submit_game_facts', ['p_submitted_by' => $by, 'p_submission' => [
+        FactsWriter::write([
             'shortname' => 'BA', 'display_name' => 'Balanced Annihilation', 'release' => $release,
             'units' => [['unit' => ['name' => 'armcom', 'full_name' => 'Commander', 'faction_key' => null, 'build_options' => [], 'stats' => (object) [], 'morph_targets' => []], 'facts_digest' => $digest]],
-        ]]);
+        ], $by);
     }
 
     /** @return list<array<string, mixed>> Each embed sent, in order. */

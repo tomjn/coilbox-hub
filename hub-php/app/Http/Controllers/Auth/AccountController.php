@@ -12,6 +12,7 @@ use App\Data\DataException;
 use App\Data\ItemRules;
 use App\Data\Values;
 use App\Domain\Account\AccountRules;
+use App\Domain\Account\Capabilities;
 use App\Domain\Points\CommunityPoints;
 use App\Domain\Replays\RunnerKeys;
 use App\Domain\Replays\RunnerLogins;
@@ -315,12 +316,6 @@ class AccountController
 
     private static function capabilityAccess(Client $client, string $capability): string
     {
-        try {
-            $answer = $client->rpc('capability_access', ['capability' => $capability]);
-        } catch (DataException) {
-            return 'none';
-        }
-
-        return in_array($answer, ['granted', 'verify', 'enrol', 'none'], true) ? $answer : 'none';
+        return Capabilities::access($client, $capability);
     }
 }

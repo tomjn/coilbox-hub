@@ -211,7 +211,7 @@ class GameEditController extends ModerationController
         ));
     }
 
-    /** An offered download, decided from the edit page. The database checks who may. */
+    /** An offered download, decided from the edit page. `DownloadOffers` checks who may. */
     public function offer(Request $request, string $shortname): RedirectResponse
     {
         $offerId = GameDecisions::offerId($request->input('offer'));

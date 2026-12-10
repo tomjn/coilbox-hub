@@ -2,6 +2,7 @@
 
 namespace App\Data;
 
+use App\Domain\Maps\MapEditors;
 use Illuminate\Database\Query\Builder;
 
 /**
@@ -213,7 +214,7 @@ final class Policies
             'map_ownership_request' => array_key_exists('id', $row) && $row['id'] !== null
                 ? $caller->isModerator()
                 : ($row['requested_by'] ?? null) === $caller->userId() && ($row['state'] ?? null) === 'open',
-            'map_download_source' => MapFunctions::canEditMap($caller, (string) $row['map_id']),
+            'map_download_source' => MapEditors::canEdit($caller->userId(), $caller->isModerator(), (string) $row['map_id']),
             default => false,
         };
         if (! $passes) {
@@ -233,10 +234,10 @@ final class Policies
         }
     }
 
-    /** `public.can_edit_map(map_id)` as a `using` rule: the maps this caller may edit. */
+    /** {@see MapEditors} as a `using` rule: the maps this caller may edit. */
     private static function mapEditor(Caller $caller, Builder $query, string $mapId): void
     {
-        $editable = MapFunctions::editableMapIds($caller);
+        $editable = MapEditors::editableMapIds($caller->userId(), $caller->isModerator());
         if ($editable === null) {
             return;
         }

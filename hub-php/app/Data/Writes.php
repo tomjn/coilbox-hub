@@ -2,6 +2,7 @@
 
 namespace App\Data;
 
+use App\Domain\Profile\Author;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -33,13 +34,12 @@ final class Writes
             $row['id'] = Rest::uuid();
         }
         if ($table === 'map_ownership_request' && ! array_key_exists('requested_by_name', $row)) {
-            // `public.current_author_name()`, the column's default, asked as the
-            // same caller of whichever database holds the profiles.
-            $row['requested_by_name'] = $caller->client->rpc('current_author_name');
+            // The column's default in Postgres was `current_author_name()`.
+            $row['requested_by_name'] = Author::currentName($caller->userId());
         }
         if ($table === 'item') {
             if (! array_key_exists('author_name', $row)) {
-                $row['author_name'] = ItemFunctions::currentAuthorName($caller);
+                $row['author_name'] = Author::currentName($caller->userId());
             }
             // Generated in Postgres from the container.
             $row['mode'] = ItemRules::mode($row['container'] ?? null);
@@ -68,9 +68,6 @@ final class Writes
             }
         }
 
-        if ($table === Tables::GAME) {
-            self::refuseReservedGameArt($stored, array_keys($stored));
-        }
         if ($table === 'item') {
             ItemRules::refuseTooMany((string) $stored['author_id']);
         }
@@ -162,9 +159,6 @@ final class Writes
             }
             self::refuse($table, $after, self::keyOf($table, $target));
             Policies::check($caller, $table, $after, 'update');
-            if ($table === Tables::GAME) {
-                self::refuseReservedGameArt($after, array_keys($values));
-            }
         }
         $ids = array_map(fn (array $target) => self::keyOf($table, $target), $targets);
         self::whereKeys(DB::table($table), $table, $ids)->update($changes);
@@ -243,28 +237,6 @@ final class Writes
                 throw new LocalException(
                     'insert or update on table "'.$table.'" violates foreign key constraint "'.$table.'_'.$foreign[0].'_fkey"', 409, '23503',
                 );
-            }
-        }
-    }
-
-    /**
-     * `game_refuse_reserved_staged_path`: a game picture may not claim a bucket
-     * path while the promotion job has it reserved for deletion. The lock on
-     * the reservation row is the one `StagedStorage::reserveDeletions` takes. Postgres
-     * checked the logo and banner only, so the card is added here.
-     *
-     * @param  array<string, mixed>  $row
-     * @param  list<string>  $set  the columns the statement sets
-     */
-    private static function refuseReservedGameArt(array $row, array $set): void
-    {
-        foreach (['logo', 'banner', 'card'] as $kind) {
-            if (array_intersect($set, [$kind.'_path', $kind.'_staged_tier']) === [] || ($row[$kind.'_staged_tier'] ?? null) !== 'bucket'
-                || ($row[$kind.'_path'] ?? null) === null) {
-                continue;
-            }
-            if (DB::table('staged_object_deletion')->where('path', $row[$kind.'_path'])->lockForUpdate()->exists()) {
-                throw new LocalException('staged object '.$row[$kind.'_path'].' is being deleted, so it cannot be claimed until that finishes', 409, '55006');
             }
         }
     }

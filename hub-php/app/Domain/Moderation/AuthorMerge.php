@@ -4,8 +4,12 @@ namespace App\Domain\Moderation;
 
 use App\Data\Client;
 use App\Data\DataException;
+use App\Data\Tables;
+use App\Data\Values;
 use App\Domain\Maps\AuthorNames;
+use App\Domain\Maps\Refused;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Saying that several author keys are one person, `lib/maps/authorMerge.ts`
@@ -163,25 +167,72 @@ final class AuthorMerge
     }
 
     /**
-     * Merge every key into `$into`, naming the person if a name is given. One
-     * call, so the merge is one transaction. Anything but a known answer is a refusal.
+     * Merge every key into `$into`, naming the person if a name is given, in
+     * one transaction. Every given key is filed under `$into`, aliases that
+     * pointed at them move with them, and the shown name is set. `refused`
+     * when there is nothing to do, `chained` when `$into` is itself an alias.
+     * Only the admin client may, as only the secret key could call
+     * `merge_author_keys` before #994.
      *
      * @param  list<string>  $keys
      */
     public static function merge(Client $admin, string $into, array $keys, string $name, string $note): string
     {
-        try {
-            $answer = $admin->rpc('merge_author_keys', [
-                'p_into' => $into,
-                'p_keys' => $keys,
-                'p_name' => trim($name) === '' ? null : trim($name),
-                'p_note' => trim($note) === '' ? null : trim($note),
-            ]);
-        } catch (DataException) {
+        if ($admin->role() !== 'service_role') {
             return 'refused';
         }
+        $into = Tables::btrim($into);
+        $name = Tables::btrim(trim($name));
+        $name = $name === '' ? null : $name;
+        $note = Tables::btrim(trim($note));
+        $note = $note === '' ? null : $note;
+        if ($into === '') {
+            return 'refused';
+        }
+        $keys = array_values(array_map('strval', array_filter($keys, fn ($key) => $key !== null)));
 
-        return in_array($answer, self::OUTCOMES, true) ? $answer : 'refused';
+        try {
+            return DB::transaction(function () use ($into, $keys, $name, $note) {
+                if (DB::table('author_alias')->where('from_key', $into)->exists()) {
+                    return 'chained';
+                }
+                $from = array_values(array_unique(array_filter(
+                    array_map(Tables::btrim(...), $keys),
+                    fn (string $key) => $key !== '' && $key !== $into,
+                )));
+                if ($from === [] && $name === null) {
+                    return 'refused';
+                }
+                $now = Values::now();
+                if ($from !== []) {
+                    DB::table('author_alias')->whereIn('to_key', $from)->update(['to_key' => $into]);
+                }
+                foreach ($from as $key) {
+                    $row = ['from_key' => $key, 'to_key' => $into, 'note' => $note, 'set_at' => $now];
+                    if (($violation = Tables::violation('author_alias', $row)) !== null) {
+                        throw new Refused($violation->getMessage());
+                    }
+                    if (DB::table('author_alias')->where('from_key', $key)->exists()) {
+                        DB::table('author_alias')->where('from_key', $key)->update(['to_key' => $into, 'note' => $note, 'set_at' => $now]);
+                    } else {
+                        DB::table('author_alias')->insert($row);
+                    }
+                }
+                if ($name !== null) {
+                    $row = ['key' => $into, 'name' => $name, 'set_at' => $now];
+                    if (($violation = Tables::violation('author_name', $row)) !== null) {
+                        throw new Refused($violation->getMessage());
+                    }
+                    DB::table('author_name')->updateOrInsert(['key' => $into], ['name' => $name, 'set_at' => $now]);
+                }
+
+                return 'merged';
+            });
+        } catch (QueryException|Refused $e) {
+            report($e);
+
+            return 'refused';
+        }
     }
 
     /** Withdraw a merge. The evidence, `map_author.raw`, was never touched. */

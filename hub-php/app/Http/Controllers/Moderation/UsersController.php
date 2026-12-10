@@ -26,7 +26,7 @@ class UsersController extends ModerationController
         $term = is_string($q) ? trim($q) : '';
         $page = $request->query('page');
         $current = GalleryQuery::parsePage(is_string($page) ? $page : null, Accounts::PAGE_SIZE) ?? 1;
-        // The database function takes the offset as a 32 bit integer.
+        // The offset stays a 32 bit integer, as the database function took it.
         $current = min($current, intdiv(2147483647, Accounts::PAGE_SIZE));
         $result = Accounts::fetch($client, $term === '' ? null : $term, ($current - 1) * Accounts::PAGE_SIZE);
 

@@ -3,15 +3,20 @@
 namespace App\Domain\Moderation;
 
 use App\Data\Client;
-use App\Data\DataException;
+use App\Data\Values;
+use App\Domain\Account\Capabilities;
+use App\Domain\Account\NotAllowed;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The account directory behind `/moderation/users`, `lib/moderation/accounts.ts`
- * (issue #385). The database function refuses a non-moderator itself.
+ * (issue #385). It was the Postgres function `moderator_accounts` until #994,
+ * and refuses a non-moderator itself.
  */
 final class Accounts
 {
-    /** The database function caps every answer at this. */
+    /** Every answer holds at most this many. */
     public const PAGE_SIZE = 50;
 
     /** Labels for the capability chips. An unknown capability shows as itself. */
@@ -31,11 +36,71 @@ final class Accounts
     public static function fetch(Client $session, ?string $search, int $offset): array
     {
         try {
-            $rows = $session->rpc('moderator_accounts', ['p_search' => $search, 'p_offset' => $offset]);
-        } catch (DataException $e) {
+            return ['accounts' => self::page($session, $search, $offset), 'error' => null];
+        } catch (NotAllowed|QueryException $e) {
             return ['accounts' => [], 'error' => $e->getMessage()];
         }
+    }
 
-        return ['accounts' => is_array($rows) ? $rows : [], 'error' => null];
+    /**
+     * Fifty accounts, newest first, each with its display name and
+     * capabilities. A search matches an exact id or part of a display name,
+     * ignoring case.
+     *
+     * @return list<array{id: string, display_name: string, created_at: string, capabilities: list<string>}>
+     *
+     * @throws NotAllowed when the session may not moderate
+     */
+    public static function page(?Client $session, ?string $search, ?int $offset): array
+    {
+        if (! Capabilities::isModerator($session)) {
+            throw new NotAllowed('The account directory is for moderators.');
+        }
+        $users = DB::table('auth_user')->get(['id', 'created_at'])->map(fn ($row) => ['id' => $row->id, 'created_at' => (string) $row->created_at])->all();
+        $names = DB::table('profile')->pluck('display_name', 'user_id')->all();
+        $capabilities = [];
+        foreach (DB::table('user_capability')->orderBy('capability')->get() as $row) {
+            $capabilities[$row->user_id][] = (string) $row->capability;
+        }
+        $pattern = $search === null ? null : self::ilike('%'.$search.'%');
+
+        $rows = [];
+        foreach ($users as $user) {
+            $id = strtolower((string) ($user['id'] ?? ''));
+            $name = $names[$id] ?? null;
+            if ($search !== null && $id !== $search && ($name === null || preg_match($pattern, $name) !== 1)) {
+                continue;
+            }
+            $rows[] = [
+                'id' => $id,
+                'display_name' => $name ?? '',
+                'created_at' => Values::timestamp(Values::stored((string) ($user['created_at'] ?? 'now'))),
+                'capabilities' => $capabilities[$id] ?? [],
+            ];
+        }
+        usort($rows, fn (array $a, array $b) => strcmp(Values::stored($b['created_at']), Values::stored($a['created_at'])) ?: strcmp($a['id'], $b['id']));
+
+        return array_slice($rows, max($offset ?? 0, 0), self::PAGE_SIZE);
+    }
+
+    /** A Postgres `ilike` pattern as a regular expression: `%` any run, `_` one character, `\` escapes. */
+    private static function ilike(string $pattern): string
+    {
+        $out = '';
+        $length = mb_strlen($pattern);
+        for ($i = 0; $i < $length; $i++) {
+            $char = mb_substr($pattern, $i, 1);
+            if ($char === '\\' && $i + 1 < $length) {
+                $out .= preg_quote(mb_substr($pattern, ++$i, 1), '/');
+            } elseif ($char === '%') {
+                $out .= '.*';
+            } elseif ($char === '_') {
+                $out .= '.';
+            } else {
+                $out .= preg_quote($char, '/');
+            }
+        }
+
+        return '/\A'.$out.'\z/isu';
     }
 }

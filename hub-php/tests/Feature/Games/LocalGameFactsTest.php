@@ -3,8 +3,12 @@
 namespace Tests\Feature\Games;
 
 use App\Data\Data;
-use App\Data\DataException;
+use App\Domain\Account\NotAllowed;
+use App\Domain\Games\DownloadOffers;
+use App\Domain\Games\FactsWriter;
 use App\Domain\Games\GameFacts;
+use App\Domain\Games\Submit;
+use App\Domain\Moderation\GameDecisions;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
@@ -73,13 +77,13 @@ class LocalGameFactsTest extends TestCase
 
     public function test_a_unit_the_table_refuses_costs_only_itself(): void
     {
-        $results = Data::admin()->rpc('submit_game_facts', ['p_submitted_by' => self::OWNER, 'p_submission' => [
+        $results = FactsWriter::write([
             'shortname' => 'BA', 'release' => '2.0', 'complete' => true,
             'units' => [
                 ['unit' => ['name' => 'armcom', 'full_name' => str_repeat('x', 257), 'faction_key' => null, 'build_options' => [], 'stats' => (object) [], 'morph_targets' => []], 'facts_digest' => 'new'],
                 ['unit' => ['name' => 'armsolar', 'full_name' => 'Solar', 'faction_key' => 'arm', 'build_options' => [], 'stats' => (object) [], 'morph_targets' => []], 'facts_digest' => 'newer'],
             ],
-        ]]);
+        ], self::OWNER);
 
         $this->assertSame([
             ['kind' => 'unit', 'name' => 'armcom', 'outcome' => 'refused', 'said' => 'new row for relation "game_unit" violates check constraint "game_unit_full_name_check"'],
@@ -123,27 +127,35 @@ class LocalGameFactsTest extends TestCase
         $this->assertCount(1, $offers);
         $this->assertSame('ba:test', $offers[0]->value);
 
-        $this->assertTrue(Data::forUser(self::OWNER, 'aal1')->rpc('decide_game_download_offer', ['p_offer_id' => $offers[0]->id, 'p_accept' => true]));
+        $this->assertTrue(DownloadOffers::decide(self::OWNER, false, (int) $offers[0]->id, true));
         $this->assertSame(['ba:stable', 'ba:test'], DB::table('game_download_source')->orderBy('sort_order')->pluck('value')->all());
         $this->assertSame('accepted', DB::table('game_download_offer')->value('state'));
-        $this->assertFalse(Data::forUser(self::OWNER, 'aal1')->rpc('decide_game_download_offer', ['p_offer_id' => $offers[0]->id, 'p_accept' => true]));
+        $this->assertFalse(DownloadOffers::decide(self::OWNER, false, (int) $offers[0]->id, true));
     }
 
     public function test_a_stranger_cannot_decide_an_offer_and_anon_cannot_submit(): void
     {
         DB::table('game_download_offer')->insert(['id' => 7, 'game_id' => self::GAME, 'kind' => 'rapid', 'value' => 'x:y', 'offered_by' => self::OWNER, 'state' => 'held', 'created_at' => '2026-11-01 00:00:00.000000']);
 
-        try {
-            Data::forUser(self::STRANGER, 'aal1')->rpc('decide_game_download_offer', ['p_offer_id' => 7, 'p_accept' => true]);
-            $this->fail('Expected a refusal');
-        } catch (DataException $e) {
-            $this->assertSame('42501', $e->errorCode);
+        foreach ([self::STRANGER, null] as $userId) {
+            try {
+                DownloadOffers::decide($userId, false, 7, true);
+                $this->fail('Expected a refusal');
+            } catch (NotAllowed) {
+            }
         }
-        try {
-            Data::anon()->rpc('submit_game_facts', ['p_submission' => ['shortname' => 'X'], 'p_submitted_by' => self::OWNER]);
-            $this->fail('Expected a refusal');
-        } catch (DataException $e) {
-            $this->assertSame('42501', $e->errorCode);
+        $notAllowed = ['ok' => false, 'message' => GameDecisions::OFFER_MESSAGES['notAllowed']];
+        $this->assertSame($notAllowed, GameDecisions::decideOffer(Data::forUser(self::STRANGER, 'aal1'), 7, true));
+        $this->assertSame($notAllowed, GameDecisions::decideOffer(Data::anon(), 7, true));
+        $this->assertSame($notAllowed, GameDecisions::decideOffer(Data::admin(), 7, true));
+        $this->assertSame('held', DB::table('game_download_offer')->where('id', 7)->value('state'));
+
+        // Only the hub's own server code, with the admin client, writes facts and offers.
+        foreach ([Data::anon(), Data::forUser(self::OWNER, 'aal1')] as $client) {
+            $this->assertSame(['ok' => false], Submit::submitGameFacts($client, ['shortname' => 'X', 'release' => '1', 'units' => []], self::OWNER));
+            $this->assertNull(Submit::offerGameDownloadSources($client, 'BA', [['kind' => 'rapid', 'value' => 'x:z']], self::OWNER));
         }
+        $this->assertFalse(DB::table('game')->where('shortname', 'X')->exists());
+        $this->assertSame(1, DB::table('game_download_offer')->count());
     }
 }

@@ -11,6 +11,7 @@ use App\Domain\Assets\Staging;
 use App\Domain\Moderation\Access;
 use App\Domain\Moderation\GameDecisions;
 use App\Domain\Points\CommunityPoints;
+use App\Domain\Profile\Author;
 use App\Support\HubCache;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Client\ConnectionException;
@@ -189,11 +190,11 @@ final class GameEdits
         }
         try {
             // The name moderators see beside the ask, as it stood when asked.
-            $name = $session->rpc('current_author_name');
-        } catch (DataException) {
+            $name = Author::currentName($userId);
+        } catch (QueryException) {
             return 'notSaved';
         }
-        if (! is_string($name) || trim($name) === '') {
+        if (trim($name) === '') {
             return 'notSaved';
         }
         try {
