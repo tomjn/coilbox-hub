@@ -32,7 +32,7 @@ final class Writes
         if (in_array($table, Tables::UUID_IDS, true) && ! isset($row['id'])) {
             $row['id'] = Rest::uuid();
         }
-        if (in_array($table, ['game_ownership_request', 'map_ownership_request'], true) && ! array_key_exists('requested_by_name', $row)) {
+        if ($table === 'map_ownership_request' && ! array_key_exists('requested_by_name', $row)) {
             // `public.current_author_name()`, the column's default, asked as the
             // same caller of whichever database holds the profiles.
             $row['requested_by_name'] = $caller->client->rpc('current_author_name');
@@ -59,10 +59,6 @@ final class Writes
         $stored = self::stored($table, $row);
         self::refuse($table, $stored, null);
         Policies::check($caller, $table, $stored);
-        if ($table === 'game_ownership_request' && ($stored['state'] ?? null) === 'open'
-            && DB::table($table)->where('game_id', $stored['game_id'])->where('requested_by', $stored['requested_by'])->where('state', 'open')->lockForUpdate()->exists()) {
-            throw self::duplicate('game_ownership_request_open_idx', $table);
-        }
         if ($table === 'map_ownership_request' && ($stored['state'] ?? null) === 'open') {
             foreach (['map_id' => 'map_ownership_request_open_map_idx', 'author_key' => 'map_ownership_request_open_author_idx'] as $target => $index) {
                 if (($stored[$target] ?? null) !== null && DB::table($table)->where($target, $stored[$target])
@@ -70,10 +66,6 @@ final class Writes
                     throw self::duplicate($index, $table);
                 }
             }
-        }
-        if ($table === 'game_download_offer' && ($stored['state'] ?? null) === 'held'
-            && DB::table($table)->where('game_id', $stored['game_id'])->where('kind', $stored['kind'])->where('value', $stored['value'])->where('state', 'held')->lockForUpdate()->exists()) {
-            throw self::duplicate('game_download_offer_held_idx', $table);
         }
 
         if ($table === 'asset') {

@@ -3,11 +3,9 @@
 namespace App\Data;
 
 use Illuminate\Database\Query\Builder;
-use Illuminate\Support\Facades\DB;
 
 /**
- * The grants and row level security policies Supabase had on the game
- * catalogue, the picture tables (`asset_read_approved` and the grants), the
+ * The grants and row level security policies Supabase had on the picture tables (`asset_read_approved` and the grants), the
  * map tables, the mirror tables and the item, report, profile and capability
  * tables, as of 19 November 2026, for anon and authenticated callers. The
  * service role bypasses row level
@@ -23,14 +21,6 @@ final class Policies
      * @var array<string, array<string, list<string>>>
      */
     private const GRANTS = [
-        'game' => ['update' => ['display_name', 'description', 'links', 'conquest_factions']],
-        'game_faction' => ['update' => ['tagline', 'description']],
-        'game_unit' => ['update' => ['snippet']],
-        'game_download_source' => ['insert' => ['*'], 'delete' => ['*']],
-        'game_ownership_request' => [
-            'insert' => ['game_id', 'requested_by', 'note', 'state', 'decided_by', 'decided_at', 'created_at'],
-            'update' => ['state', 'decided_by', 'decided_at'],
-        ],
         'map_download_source' => ['insert' => ['*'], 'delete' => ['*']],
         'map_ownership_request' => ['insert' => ['*'], 'update' => ['state', 'decided_by', 'decided_at']],
         'item' => [
@@ -47,7 +37,6 @@ final class Policies
 
     /** Tables anon and authenticated may read at all. */
     private const READABLE = [
-        'game', 'game_version', 'game_faction', 'game_unit', 'game_unit_revision', 'game_download_source',
         'asset',
         'map', 'map_point', 'map_author', 'author_name', 'author_alias', 'map_pack', 'map_pack_map', 'map_download_source',
         'map_mirror_host',
@@ -171,7 +160,7 @@ final class Policies
         if ($caller->isService()) {
             return;
         }
-        if ($table === 'game_ownership_request' || $table === 'map_ownership_request') {
+        if ($table === 'map_ownership_request') {
             self::ownRequests($caller, $query, $alias);
 
             return;
@@ -182,10 +171,6 @@ final class Policies
             return;
         }
         match ($table) {
-            'game' => self::visibleGame($caller, $query, $alias.'.id'),
-            'game_faction', 'game_unit' => self::visibleGame($caller, $query, $alias.'.game_id'),
-            'game_version' => self::visibleVersion($caller, $query, $alias.'.game_id', $alias.'.version'),
-            'game_unit_revision' => self::visibleRevision($caller, $query, $alias),
             'asset' => $query->where($alias.'.moderation', 'approved'),
             'item' => self::visibleItem($caller, $query, $alias),
             'report' => $caller->isModerator() ? null : $query->whereRaw('1 = 0'),
@@ -220,9 +205,7 @@ final class Policies
         // Writes see only what reads see, then the command's own policy.
         self::read($caller, $query, $table, $alias);
         match ($table) {
-            'game' => self::ownerOrModerator($caller, $query, $alias.'.id'),
-            'game_faction', 'game_unit', 'game_download_source' => self::ownerOrModerator($caller, $query, $alias.'.game_id'),
-            'game_ownership_request', 'map_ownership_request' => $caller->isModerator() ? null : $query->whereRaw('1 = 0'),
+            'map_ownership_request' => $caller->isModerator() ? null : $query->whereRaw('1 = 0'),
             'map_download_source' => self::mapEditor($caller, $query, $alias.'.map_id'),
             // `item_update_own` and `item_withdraw_moderators`. Only the author deletes.
             'item' => $command === 'update' && $caller->isModerator() ? null : $query->where($alias.'.author_id', $caller->userId()),
@@ -249,9 +232,7 @@ final class Policies
                 || ($command === 'update' && $caller->isModerator()),
             'report' => $command === 'insert' || $caller->isModerator(),
             'profile' => $command === 'update' && $caller->userId() !== null && ($row['user_id'] ?? null) === $caller->userId(),
-            'game' => self::ownsGame($caller, (string) $row['id']) || $caller->isModerator(),
-            'game_faction', 'game_unit', 'game_download_source' => self::ownsGame($caller, (string) $row['game_id']) || $caller->isModerator(),
-            'game_ownership_request', 'map_ownership_request' => array_key_exists('id', $row) && $row['id'] !== null
+            'map_ownership_request' => array_key_exists('id', $row) && $row['id'] !== null
                 ? $caller->isModerator()
                 : ($row['requested_by'] ?? null) === $caller->userId() && ($row['state'] ?? null) === 'open',
             'map_download_source' => MapFunctions::canEditMap($caller, (string) $row['map_id']),
@@ -260,69 +241,6 @@ final class Policies
         if (! $passes) {
             throw new LocalException('new row violates row-level security policy for table "'.$table.'"', 403, '42501');
         }
-    }
-
-    /** `public.game_row_visible`: not hidden, or the caller owns it or moderates. */
-    private static function visibleGame(Caller $caller, Builder $query, string $gameId): void
-    {
-        if (! self::anyHidden() || $caller->isModerator()) {
-            return;
-        }
-        $userId = $caller->userId();
-        $query->whereExists(function (Builder $game) use ($gameId, $userId) {
-            $game->from('game as vg')->whereColumn('vg.id', $gameId)->where(function (Builder $visible) use ($userId) {
-                $visible->whereNull('vg.hidden_at');
-                if ($userId !== null) {
-                    $visible->orWhere('vg.owner_user_id', $userId);
-                }
-            });
-        });
-    }
-
-    /** `game_row_visible` and `game_version_visible` together. */
-    private static function visibleVersion(Caller $caller, Builder $query, string $gameId, string $version): void
-    {
-        if (! self::anyHidden() || $caller->isModerator()) {
-            return;
-        }
-        $userId = $caller->userId();
-        $query->whereExists(function (Builder $game) use ($gameId, $version, $userId) {
-            $game->from('game as vg')->whereColumn('vg.id', $gameId)->where(function (Builder $visible) use ($gameId, $version, $userId) {
-                $visible->where(function (Builder $shown) use ($gameId, $version) {
-                    $shown->whereNull('vg.hidden_at')->whereNotExists(function (Builder $hidden) use ($gameId, $version) {
-                        $hidden->from('game_version as vv')->whereColumn('vv.game_id', $gameId)
-                            ->whereColumn('vv.version', $version)->whereNotNull('vv.hidden_at');
-                    });
-                });
-                if ($userId !== null) {
-                    $visible->orWhere('vg.owner_user_id', $userId);
-                }
-            });
-        });
-    }
-
-    /** `public.game_unit_revision_visible`. */
-    private static function visibleRevision(Caller $caller, Builder $query, string $alias): void
-    {
-        if (! self::anyHidden() || $caller->isModerator()) {
-            return;
-        }
-        $userId = $caller->userId();
-        $query->whereExists(function (Builder $unit) use ($alias, $userId) {
-            $unit->from('game_unit as vu')->join('game as vg', 'vg.id', '=', 'vu.game_id')
-                ->whereColumn('vu.id', $alias.'.unit_id')
-                ->where(function (Builder $visible) use ($alias, $userId) {
-                    $visible->where(function (Builder $shown) use ($alias) {
-                        $shown->whereNull('vg.hidden_at')->whereNotExists(function (Builder $hidden) use ($alias) {
-                            $hidden->from('game_version as vv')->whereColumn('vv.game_id', 'vu.game_id')
-                                ->whereColumn('vv.version', $alias.'.version')->whereNotNull('vv.hidden_at');
-                        });
-                    });
-                    if ($userId !== null) {
-                        $visible->orWhere('vg.owner_user_id', $userId);
-                    }
-                });
-        });
     }
 
     private static function ownRequests(Caller $caller, Builder $query, string $alias): void
@@ -337,15 +255,6 @@ final class Policies
         }
     }
 
-    private static function ownerOrModerator(Caller $caller, Builder $query, string $gameId): void
-    {
-        if ($caller->isModerator()) {
-            return;
-        }
-        $userId = $caller->userId();
-        $query->whereExists(fn (Builder $game) => $game->from('game as og')->whereColumn('og.id', $gameId)->where('og.owner_user_id', $userId));
-    }
-
     /** `public.can_edit_map(map_id)` as a `using` rule: the maps this caller may edit. */
     private static function mapEditor(Caller $caller, Builder $query, string $mapId): void
     {
@@ -354,22 +263,5 @@ final class Policies
             return;
         }
         $editable === [] ? $query->whereRaw('1 = 0') : $query->whereIn($mapId, $editable);
-    }
-
-    private static function ownsGame(Caller $caller, string $gameId): bool
-    {
-        $userId = $caller->userId();
-
-        return $userId !== null && DB::table('game')->where('id', $gameId)->where('owner_user_id', $userId)->exists();
-    }
-
-    /**
-     * Whether anything is hidden. While nothing is, visibility needs no
-     * question about who moderates.
-     */
-    private static function anyHidden(): bool
-    {
-        return DB::table('game')->whereNotNull('hidden_at')->exists()
-            || DB::table('game_version')->whereNotNull('hidden_at')->exists();
     }
 }

@@ -3,7 +3,7 @@
 namespace App\Data;
 
 /**
- * The game catalogue, picture, map, mirror and item tables as Postgres declares them: columns in table order
+ * The picture, map, mirror and item tables as Postgres declares them: columns in table order
  * with their types, defaults, foreign keys and check constraints. The local
  * store reads this to answer in PostgREST's shapes and to refuse what Postgres
  * would refuse.
@@ -15,7 +15,17 @@ final class Tables
 {
     public const GAME = 'game';
 
-    /** The picture tables (#598). The rest belong to the game catalogue. */
+    /**
+     * The game tables (#1001). Code reads and writes them with the query
+     * builder, so the data client refuses them. What is left of them below is
+     * what `GameFunctions` still checks and stores with, until #994 moves it.
+     */
+    public const GAMES = [
+        'game', 'game_version', 'game_faction', 'game_unit', 'game_unit_revision', 'game_download_source',
+        'game_download_offer', 'game_ownership_request',
+    ];
+
+    /** The picture tables (#598). */
     public const PICTURES = [
         'asset', 'asset_event', 'asset_licence', 'asset_source_conflict', 'asset_upload_ip', 'asset_withdrawal',
         'staged_object_deletion',
@@ -55,10 +65,6 @@ final class Tables
             'id' => 'int', 'game_id' => 'uuid', 'version' => 'text', 'first_seen_at' => 'ts',
             'last_seen_at' => 'ts', 'hidden_at' => 'ts', 'hidden_by' => 'uuid', 'reported_in_full' => 'bool',
         ],
-        'game_faction' => [
-            'id' => 'int', 'game_id' => 'uuid', 'key' => 'text', 'name' => 'text', 'logo_path' => 'text',
-            'logo_hash' => 'text', 'tagline' => 'text', 'description' => 'text',
-        ],
         'game_unit' => [
             'id' => 'int', 'game_id' => 'uuid', 'unit_name' => 'text', 'full_name' => 'text',
             'faction_key' => 'text', 'build_options' => 'json', 'stats' => 'json', 'facts_digest' => 'text',
@@ -70,18 +76,10 @@ final class Tables
             'faction_key' => 'text', 'build_options' => 'json', 'stats' => 'json', 'facts_digest' => 'text',
             'recorded_at' => 'ts', 'morph_targets' => 'json',
         ],
-        'game_download_source' => [
-            'id' => 'int', 'game_id' => 'uuid', 'kind' => 'text', 'value' => 'text', 'asset' => 'text',
-            'filename' => 'text', 'sort_order' => 'int',
-        ],
         'game_download_offer' => [
             'id' => 'int', 'game_id' => 'uuid', 'kind' => 'text', 'value' => 'text', 'asset' => 'text',
             'filename' => 'text', 'offered_by' => 'uuid', 'state' => 'text', 'decided_by' => 'uuid',
             'decided_at' => 'ts', 'created_at' => 'ts',
-        ],
-        'game_ownership_request' => [
-            'id' => 'int', 'game_id' => 'uuid', 'requested_by' => 'uuid', 'requested_by_name' => 'text',
-            'note' => 'text', 'state' => 'text', 'decided_by' => 'uuid', 'decided_at' => 'ts', 'created_at' => 'ts',
         ],
         'asset' => [
             'id' => 'uuid', 'game' => 'text', 'unit_name' => 'text', 'map_name' => 'text', 'variant' => 'text',
@@ -205,12 +203,6 @@ final class Tables
      */
     public const FOREIGN_KEYS = [
         'game_version' => ['game_id', 'game', 'id'],
-        'game_faction' => ['game_id', 'game', 'id'],
-        'game_unit' => ['game_id', 'game', 'id'],
-        'game_unit_revision' => ['unit_id', 'game_unit', 'id'],
-        'game_download_source' => ['game_id', 'game', 'id'],
-        'game_download_offer' => ['game_id', 'game', 'id'],
-        'game_ownership_request' => ['game_id', 'game', 'id'],
         'asset_event' => ['asset_id', 'asset', 'id'],
         'asset_source_conflict' => ['asset_id', 'asset', 'id'],
         'asset_upload_ip' => ['asset_id', 'asset', 'id'],
@@ -234,15 +226,6 @@ final class Tables
     public const DEFAULTS = [
         'game' => ['links' => '[]', 'conquest_factions' => '[]', 'created_at' => 'now', 'updated_at' => 'now'],
         'game_version' => ['first_seen_at' => 'now', 'last_seen_at' => 'now', 'reported_in_full' => false],
-        'game_faction' => [],
-        'game_unit' => [
-            'build_options' => '[]', 'stats' => '{}', 'morph_targets' => '[]',
-            'last_seen_at' => 'now', 'created_at' => 'now', 'updated_at' => 'now',
-        ],
-        'game_unit_revision' => ['build_options' => '[]', 'stats' => '{}', 'morph_targets' => '[]', 'recorded_at' => 'now'],
-        'game_download_source' => ['sort_order' => 0],
-        'game_download_offer' => ['state' => 'held', 'created_at' => 'now'],
-        'game_ownership_request' => ['state' => 'open', 'created_at' => 'now'],
         'asset' => ['tier' => 'bucket', 'seen_at' => 'now', 'moderation' => 'pending', 'created_at' => 'now', 'updated_at' => 'now'],
         'asset_event' => ['at' => 'now'],
         'asset_licence' => [
@@ -273,7 +256,7 @@ final class Tables
     public const UUID_IDS = ['game', 'asset', 'asset_licence', 'map', 'map_pack', 'item', 'report'];
 
     /** Tables whose `updated_at` a trigger moves on every update. */
-    public const TOUCHED = ['game', 'game_unit', 'asset', 'asset_licence', 'map', 'item', 'profile'];
+    public const TOUCHED = ['game', 'asset', 'asset_licence', 'map', 'item', 'profile'];
 
     /** @var array<string, list<string>> */
     public const NOT_NULL = [
@@ -282,9 +265,7 @@ final class Tables
         'game_faction' => ['game_id', 'key', 'name'],
         'game_unit' => ['game_id', 'unit_name', 'build_options', 'stats', 'facts_digest', 'last_seen_at', 'created_at', 'updated_at', 'morph_targets'],
         'game_unit_revision' => ['unit_id', 'version', 'build_options', 'stats', 'facts_digest', 'recorded_at', 'morph_targets'],
-        'game_download_source' => ['game_id', 'kind', 'value', 'sort_order'],
         'game_download_offer' => ['game_id', 'kind', 'value', 'offered_by', 'state', 'created_at'],
-        'game_ownership_request' => ['game_id', 'requested_by', 'requested_by_name', 'state', 'created_at'],
         'asset' => [
             'id', 'variant', 'source_hash', 'hash', 'encode_profile', 'path', 'origin', 'tier', 'mime', 'bytes', 'width',
             'height', 'source_archive', 'seen_at', 'moderation', 'created_at', 'updated_at',
@@ -341,9 +322,7 @@ final class Tables
             'source_version' => [1, 64], 'icon_type' => [1, 128],
         ],
         'game_unit_revision' => ['version' => [1, 64], 'full_name' => [1, 256], 'faction_key' => [1, 128], 'facts_digest' => [1, 128]],
-        'game_download_source' => ['value' => [1, 512], 'asset' => [1, 256], 'filename' => [1, 256]],
         'game_download_offer' => ['value' => [1, 512], 'asset' => [1, 256], 'filename' => [1, 256]],
-        'game_ownership_request' => ['requested_by_name' => [1, 256]],
         'asset' => [
             'blob_path' => [1, 512], 'encode_profile' => [1, 64], 'faction_key' => [1, 128], 'game' => [1, 64],
             'hash' => [1, 128], 'map_name' => [1, 256], 'mime' => [1, 128], 'path' => [1, 512], 'source_archive' => [1, 256],
@@ -378,8 +357,6 @@ final class Tables
     /** Untrimmed length limits, column => max. @var array<string, array<string, int>> */
     public const MAX_LENGTH = [
         'game' => ['description' => 4000],
-        'game_unit' => ['snippet' => 2000],
-        'game_ownership_request' => ['note' => 2000],
         'map' => ['description' => 4000],
         'author_alias' => ['note' => 2000],
         'map_pack' => ['blurb' => 2000],
@@ -391,9 +368,7 @@ final class Tables
     /** Columns limited to a set of values. @var array<string, array<string, list<string>>> */
     public const ONE_OF = [
         'game' => ['logo_staged_tier' => ['blob', 'bucket'], 'banner_staged_tier' => ['blob', 'bucket'], 'card_staged_tier' => ['bucket']],
-        'game_download_source' => ['kind' => ['rapid', 'url', 'github']],
         'game_download_offer' => ['kind' => ['rapid', 'url', 'github'], 'state' => ['held', 'accepted', 'declined']],
-        'game_ownership_request' => ['state' => ['open', 'approved', 'declined']],
         'asset' => [
             'approval_source' => ['seed', 'bypass', 'moderator'], 'blob_path_tier' => ['bucket'],
             'moderation' => ['pending', 'approved', 'rejected'], 'origin' => ['extracted', 'rendered', 'uploaded'],
@@ -416,9 +391,6 @@ final class Tables
     public const UNIQUE = [
         'game' => ['game_pkey' => ['id'], 'game_shortname_idx' => ['shortname']],
         'game_version' => ['game_version_identity_idx' => ['game_id', 'version']],
-        'game_faction' => ['game_faction_identity_idx' => ['game_id', 'key']],
-        'game_unit' => ['game_unit_identity_idx' => ['game_id', 'unit_name']],
-        'game_unit_revision' => ['game_unit_revision_identity_idx' => ['unit_id', 'version']],
         // Partial in Postgres, each for rows whose own identity column is set.
         // A null in any column skips the check, which matches.
         'asset' => [
@@ -449,7 +421,7 @@ final class Tables
     /** The tables the local store answers for. */
     public static function handles(string $table): bool
     {
-        return isset(self::COLUMNS[$table]);
+        return isset(self::COLUMNS[$table]) && ! in_array($table, self::GAMES, true);
     }
 
     /** Whether a table belongs to the pictures. */
@@ -543,7 +515,7 @@ final class Tables
                 return $check($table.'_'.$column.'_check');
             }
         }
-        if (in_array($table, ['game_download_source', 'game_download_offer'], true)) {
+        if ($table === 'game_download_offer') {
             if (($row['asset'] ?? null) !== null && ($row['kind'] ?? null) !== 'github') {
                 return $check($table.'_asset_kind_check');
             }
