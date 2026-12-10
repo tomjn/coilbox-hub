@@ -72,13 +72,12 @@ class PublishController extends Controller
         $fail = fn (array $problems) => redirect('/publish')->with('publish', ['problems' => $problems, 'values' => $values]);
 
         // The hub checked who this is when it signed them in.
-        $client = HubSession::client();
         $userId = HubSession::userId();
-        if ($client === null || ! is_string($userId) || $userId === '') {
+        if (HubSession::client() === null || ! is_string($userId) || $userId === '') {
             return $fail(['form' => 'Sign in before publishing.']);
         }
 
-        $outcome = Publisher::publish($client, $userId, [
+        $outcome = Publisher::publish($userId, [
             'code' => $values['code'],
             'title' => $values['title'],
             'description' => $values['description'],

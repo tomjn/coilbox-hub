@@ -9,8 +9,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Inserts and updates on the local tables with what Postgres adds around
  * them: defaults, the `updated_at` triggers, check constraints, unique keys
- * (the two partial ones included), foreign keys, the `with check` policies
- * and the triggers on `item` ({@see ItemRules}).
+ * (the two partial ones included), foreign keys and the `with check` policies.
  *
  * Callers run these inside a transaction.
  */
@@ -37,13 +36,6 @@ final class Writes
             // The column's default in Postgres was `current_author_name()`.
             $row['requested_by_name'] = Author::currentName($caller->userId());
         }
-        if ($table === 'item') {
-            if (! array_key_exists('author_name', $row)) {
-                $row['author_name'] = Author::currentName($caller->userId());
-            }
-            // Generated in Postgres from the container.
-            $row['mode'] = ItemRules::mode($row['container'] ?? null);
-        }
 
         return $row;
     }
@@ -66,10 +58,6 @@ final class Writes
                     throw self::duplicate($index, $table);
                 }
             }
-        }
-
-        if ($table === 'item') {
-            ItemRules::refuseTooMany((string) $stored['author_id']);
         }
 
         if (isset(Tables::PRIMARY_KEYS[$table])) {
@@ -186,10 +174,6 @@ final class Writes
         }
         if (($violation = Tables::violation($table, $decoded, $whole)) !== null) {
             throw $violation;
-        }
-        if ($whole && $table === 'item' && array_key_exists('container', $row)
-            && ($name = ItemRules::containerViolation((string) ($row['kind'] ?? ''), $row['container'])) !== null) {
-            throw new LocalException('new row for relation "item" violates check constraint "'.$name.'"', 400, '23514');
         }
         $stored = [];
         foreach ($row as $column => $value) {

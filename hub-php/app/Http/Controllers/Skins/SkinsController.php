@@ -77,7 +77,7 @@ class SkinsController extends Controller
             return redirect('/sign-in?next='.rawurlencode($path));
         }
         $skin = Skins::find($id) ?? abort(404);
-        $state = SkinModeration::report($client, $userId, $skin['id'], $request->input('reason'));
+        $state = SkinModeration::report($userId, $skin['id'], $request->input('reason'));
 
         return redirect($path.'#skin-report')->with('skinReport', $state)
             ->withInput($state['ok'] ? [] : $request->only('reason'));

@@ -2,15 +2,14 @@
 
 namespace Tests\Unit\Gallery;
 
-use App\Data\Data;
-use App\Data\DataException;
-use App\Data\Query;
 use App\Domain\Container\Container;
 use App\Domain\Gallery\ApiItems;
 use App\Domain\Gallery\Filters;
 use App\Domain\Gallery\GalleryQuery;
 use App\Domain\Gallery\SearchParams;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\Concerns\SeedsGalleryRows;
 use Tests\TestCase;
 
@@ -30,20 +29,15 @@ class GalleryQueryTest extends TestCase
      * Build a real query, let the callback add to it, run it against the
      * items in the database, and answer the titles it returned in order.
      *
-     * @param  callable(Query): mixed  $build
+     * @param  callable(Builder): mixed  $build
      * @return list<string>
      */
     private function titles(callable $build): array
     {
-        $query = Data::anon()->from('item')->select('title');
+        $query = DB::table('item')->whereNull('item.deleted_at')->select('item.title');
         $build($query);
 
-        return array_column($query->get(), 'title');
-    }
-
-    private function tablePage(array $rows, int $from, int $to): array
-    {
-        return ['rows' => array_slice($rows, $from, $to - $from + 1), 'count' => count($rows)];
+        return $query->pluck('title')->all();
     }
 
     public function test_filters_come_out_of_the_query_string(): void
@@ -140,7 +134,7 @@ class GalleryQueryTest extends TestCase
         $this->galleryItem(['title' => 'By key', 'game_key' => 'BA', 'game_name' => 'Balanced Annihilation v9.0']);
         $this->galleryItem(['title' => 'By name only', 'game_key' => 'BAR', 'game_name' => 'BA']);
 
-        $titles = $this->titles(fn (Query $q) => GalleryQuery::applyFilters($q, GalleryQuery::parseFilters(['game' => 'BA'])));
+        $titles = $this->titles(fn (Builder $q) => GalleryQuery::applyFilters($q, GalleryQuery::parseFilters(['game' => 'BA'])));
 
         $this->assertSame(['By key'], $titles);
     }
@@ -152,7 +146,7 @@ class GalleryQueryTest extends TestCase
         $this->galleryItem(['title' => 'Alice scenario', 'kind' => 'scenario', 'author_name' => 'Alice']);
         $this->galleryItem(['title' => 'Bob preset', 'kind' => 'preset', 'author_name' => 'Bob']);
 
-        $titles = $this->titles(fn (Query $q) => GalleryQuery::applyFilters(
+        $titles = $this->titles(fn (Builder $q) => GalleryQuery::applyFilters(
             $q,
             GalleryQuery::parseFilters(['kind' => ['preset', 'blueprint'], 'author' => 'Alice']),
         ));
@@ -167,7 +161,7 @@ class GalleryQueryTest extends TestCase
         $this->galleryItem(['title' => 'Water', 'tags' => ['water']]);
         $this->galleryItem(['title' => 'None', 'tags' => []]);
 
-        $titles = $this->titles(fn (Query $q) => GalleryQuery::applyFilters($q, GalleryQuery::parseFilters(['tag' => ['eco', 'pvp']])));
+        $titles = $this->titles(fn (Builder $q) => GalleryQuery::applyFilters($q, GalleryQuery::parseFilters(['tag' => ['eco', 'pvp']])));
 
         $this->assertEqualsCanonicalizing(['Eco', 'Both'], $titles);
     }
@@ -178,7 +172,7 @@ class GalleryQueryTest extends TestCase
         $this->galleryItem(['title' => 'Older', 'created_at' => '2026-03-01 00:00:00.000000']);
         $this->galleryItem(['title' => 'Newest', 'created_at' => '2026-04-01 00:00:00.000000']);
 
-        $titles = $this->titles(fn (Query $q) => GalleryQuery::applyOrder($q, 'newest'));
+        $titles = $this->titles(fn (Builder $q) => GalleryQuery::applyOrder($q, 'newest'));
 
         $this->assertSame(['Old featured', 'Newest', 'Older'], $titles);
     }
@@ -191,7 +185,7 @@ class GalleryQueryTest extends TestCase
         $this->galleryItem(['title' => 'Beta']);
         $this->galleryItem(['title' => 'Zulu', 'featured_at' => '2026-02-01 00:00:00.000000']);
 
-        $titles = $this->titles(fn (Query $q) => GalleryQuery::applyOrder($q, 'title'));
+        $titles = $this->titles(fn (Builder $q) => GalleryQuery::applyOrder($q, 'title'));
 
         $this->assertSame(['Zulu', 'Alpha', 'Beta'], $titles);
     }
@@ -231,7 +225,7 @@ class GalleryQueryTest extends TestCase
         $this->galleryItem(['title' => 'By id', 'author_id' => self::ADA, 'author_name' => 'Renamed']);
         $this->galleryItem(['title' => 'By name only', 'author_id' => self::BOB, 'author_name' => self::ADA]);
 
-        $titles = $this->titles(fn (Query $q) => GalleryQuery::applyFilters($q, GalleryQuery::parseFilters(['account' => self::ADA])));
+        $titles = $this->titles(fn (Builder $q) => GalleryQuery::applyFilters($q, GalleryQuery::parseFilters(['account' => self::ADA])));
 
         $this->assertSame(['By id'], $titles);
     }
@@ -241,7 +235,7 @@ class GalleryQueryTest extends TestCase
         $this->galleryItem(['title' => 'By name', 'author_id' => self::ADA, 'author_name' => 'Alice']);
         $this->galleryItem(['title' => 'By id only', 'author_id' => 'Alice', 'author_name' => 'Bob']);
 
-        $titles = $this->titles(fn (Query $q) => GalleryQuery::applyFilters($q, GalleryQuery::parseFilters(['author' => 'Alice'])));
+        $titles = $this->titles(fn (Builder $q) => GalleryQuery::applyFilters($q, GalleryQuery::parseFilters(['author' => 'Alice'])));
 
         $this->assertSame(['By name'], $titles);
     }
@@ -252,128 +246,6 @@ class GalleryQueryTest extends TestCase
 
         $this->assertSame('/gallery?kind=preset&account='.self::ADA.'&page=2', GalleryQuery::filterHref($current, ['page' => 2]));
         $this->assertSame('/gallery?kind=preset', GalleryQuery::filterHref($current, ['account' => []]));
-    }
-
-    public function test_a_result_set_smaller_than_one_page_comes_back_whole(): void
-    {
-        $rows = [1, 2, 3];
-        $result = GalleryQuery::fetchAllPages(fn (int $from, int $to) => $this->tablePage($rows, $from, $to), 24);
-
-        $this->assertNull($result['error']);
-        $this->assertSame($rows, $result['data']);
-    }
-
-    public function test_a_result_set_larger_than_one_page_comes_back_whole(): void
-    {
-        $rows = range(0, 44);
-        $result = GalleryQuery::fetchAllPages(fn (int $from, int $to) => $this->tablePage($rows, $from, $to), 24);
-
-        $this->assertNull($result['error']);
-        $this->assertSame($rows, $result['data']);
-    }
-
-    public function test_a_cap_that_shrinks_a_page_below_what_was_asked_for_still_ends_up_with_everything(): void
-    {
-        // A stand in for max_rows: whatever range is asked for, at most 10 rows
-        // come back. Fewer than asked for used to be read as the last page.
-        $rows = range(0, 32);
-        $cap = 10;
-        $result = GalleryQuery::fetchAllPages(
-            fn (int $from, int $to) => $this->tablePage($rows, $from, min($to, $from + $cap - 1)),
-            24,
-        );
-
-        $this->assertNull($result['error']);
-        $this->assertSame($rows, $result['data']);
-    }
-
-    public function test_an_empty_table_comes_back_as_an_empty_array_not_an_extra_request(): void
-    {
-        $calls = 0;
-        $result = GalleryQuery::fetchAllPages(function (int $from, int $to) use (&$calls) {
-            $calls++;
-
-            return $this->tablePage([], $from, $to);
-        }, 24);
-
-        $this->assertNull($result['error']);
-        $this->assertSame([], $result['data']);
-        $this->assertSame(1, $calls);
-    }
-
-    public function test_an_error_partway_through_is_surfaced_rather_than_swallowed(): void
-    {
-        $rows = range(0, 44);
-        $calls = 0;
-
-        $result = GalleryQuery::fetchAllPages(function (int $from, int $to) use (&$calls, $rows) {
-            $calls++;
-            if ($calls === 2) {
-                throw new DataException('boom', 500);
-            }
-
-            return $this->tablePage($rows, $from, $to);
-        }, 24);
-
-        $this->assertSame('boom', $result['error']);
-    }
-
-    public function test_a_page_inside_the_table_comes_back_whole_no_count_query_needed(): void
-    {
-        $countCalls = 0;
-        $result = GalleryQuery::fetchPage(
-            fn () => ['rows' => [1, 2, 3], 'count' => 3],
-            function () use (&$countCalls) {
-                $countCalls++;
-
-                return ['rows' => [], 'count' => 3];
-            },
-        );
-
-        $this->assertNull($result['error']);
-        $this->assertSame([1, 2, 3], $result['data']);
-        $this->assertSame(3, $result['count']);
-        $this->assertSame(0, $countCalls);
-    }
-
-    public function test_an_offset_past_the_last_row_comes_back_as_an_empty_page_against_the_real_total_not_an_error(): void
-    {
-        $result = GalleryQuery::fetchPage(
-            fn () => throw new DataException('Requested range not satisfiable', 416, 'PGRST103'),
-            fn () => ['rows' => [], 'count' => 4],
-        );
-
-        $this->assertNull($result['error']);
-        $this->assertSame([], $result['data']);
-        $this->assertSame(4, $result['count']);
-    }
-
-    public function test_a_failed_follow_up_count_still_surfaces_an_error_rather_than_a_false_empty_page(): void
-    {
-        $result = GalleryQuery::fetchPage(
-            fn () => throw new DataException('Requested range not satisfiable', 416, 'PGRST103'),
-            fn () => throw new DataException('boom', 500),
-        );
-
-        $this->assertSame('boom', $result['error']);
-        $this->assertSame([], $result['data']);
-    }
-
-    public function test_an_error_that_is_not_the_offset_past_end_code_is_passed_straight_through(): void
-    {
-        $countCalls = 0;
-        $result = GalleryQuery::fetchPage(
-            fn () => throw new DataException('connection refused', 503, 'PGRST000'),
-            function () use (&$countCalls) {
-                $countCalls++;
-
-                return ['rows' => [], 'count' => 0];
-            },
-        );
-
-        $this->assertSame('connection refused', $result['error']);
-        $this->assertSame([], $result['data']);
-        $this->assertSame(0, $countCalls);
     }
 
     public function test_a_short_listing_offers_every_page_and_no_gap(): void

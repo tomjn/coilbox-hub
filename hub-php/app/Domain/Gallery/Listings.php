@@ -3,12 +3,12 @@
 namespace App\Domain\Gallery;
 
 use App\Data\Data;
-use App\Data\DataException;
 use App\Domain\Profile\Author;
 use App\Domain\Skins\Skins;
 use App\Domain\Widgets\Widgets;
 use App\Support\HubCache;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\QueryException;
 
 /**
  * The gallery's cached reads, from the Next app's `lib/gallery/cached.ts`.
@@ -50,15 +50,13 @@ final class Listings
     private static function newestItems(): array
     {
         return HubCache::remember('gallery:newest:v2', [HubCache::ITEMS, HubCache::ASSETS], HubCache::HOURS, function () {
-            $client = Data::anon();
             try {
-                $items = $client->from('item')->select(GalleryQuery::ITEM_SUMMARY_COLUMNS)
-                    ->order('created_at', ascending: false)->limit(self::NEWEST)->get();
-            } catch (DataException) {
+                $items = Items::summaries(Items::live()->orderByDesc('item.created_at')->orderBy('item.id')->limit(self::NEWEST));
+            } catch (QueryException) {
                 $items = [];
             }
 
-            return ['items' => $items, ...Cards::forPage($client, $items)];
+            return ['items' => $items, ...Cards::forPage($items)];
         });
     }
 
@@ -66,16 +64,14 @@ final class Listings
     public static function featured(): array
     {
         $items = HubCache::remember('gallery:featured:v2', [HubCache::ITEMS, HubCache::ASSETS], HubCache::HOURS, function () {
-            $client = Data::anon();
             try {
-                $items = $client->from('item')->select(GalleryQuery::ITEM_SUMMARY_COLUMNS)
-                    ->not('featured_at', 'is', 'null')
-                    ->order('featured_at', ascending: false)->limit(3)->get();
-            } catch (DataException) {
+                $items = Items::summaries(Items::live()->whereNotNull('item.featured_at')
+                    ->orderByDesc('item.featured_at')->orderBy('item.id')->limit(3));
+            } catch (QueryException) {
                 $items = [];
             }
 
-            return ['items' => $items, ...Cards::forPage($client, $items)];
+            return ['items' => $items, ...Cards::forPage($items)];
         });
 
         return [...$items, 'cards' => array_map(fn (array $item) => ['item' => $item], $items['items'])];
@@ -222,28 +218,31 @@ final class Listings
         $key = 'gallery:page:v2:'.json_encode($filters->toArray()).':'.$start.':'.$size;
 
         return HubCache::remember($key, [HubCache::ITEMS, HubCache::ASSETS], HubCache::HOURS, function () use ($filters, $start, $size) {
-            $client = Data::anon();
-            $page = GalleryQuery::fetchPage(
-                fn () => GalleryQuery::applyFilters(
-                    GalleryQuery::applyOrder($client->from('item')->select(GalleryQuery::ITEM_SUMMARY_COLUMNS, 'exact'), $filters->sort)
-                        ->range($start, $start + $size - 1),
-                    $filters,
-                )->getWithCount(),
-                fn () => GalleryQuery::applyFilters(
-                    $client->from('item')->select(GalleryQuery::ITEM_SUMMARY_COLUMNS, 'exact')->range(0, 0),
-                    $filters,
-                )->getWithCount(),
-            );
-            $items = $page['data'];
+            $page = self::readPage($filters, $start, $size);
 
             // Titles are worked out per page, because twins only matter side by side.
-            return ['items' => $items, 'count' => $page['count'], 'error' => $page['error'], ...Cards::forPage($client, $items)];
+            return [...$page, ...Cards::forPage($page['items'])];
         });
     }
 
     /**
+     * Item rows from row `$start` on and the count, or none with the error
+     * when the database could not be read.
+     *
+     * @return array{items: list<array<string, mixed>>, count: int, error: string|null}
+     */
+    public static function readPage(Filters $filters, int $start, int $size): array
+    {
+        try {
+            return [...Items::page($filters, $start, $size), 'error' => null];
+        } catch (QueryException $e) {
+            return ['items' => [], 'count' => 0, 'error' => $e->getMessage()];
+        }
+    }
+
+    /**
      * The chips above the gallery: every game, map and kind a visible item carries,
-     * from `public.item_facet`. Game chips use `game_key`, never an archive name.
+     * from {@see Items::facets()}. Game chips use `game_key`, never an archive name.
      *
      * @return array{games: list<string>, maps: list<string>, kinds: list<string>}
      */
@@ -268,10 +267,8 @@ final class Listings
         // The key carries a version so a cached value from before `kinds` existed is never served.
         return HubCache::remember('gallery:facets:v2', [HubCache::ITEMS], HubCache::HOURS, function () {
             try {
-                // One request holds at most 1000 rows. Ordering by facet first means a long list of maps, the facet
-                // that can grow without limit, is the part cut off, never the kinds or games.
-                $rows = Data::anon()->from('item_facet')->select('facet,value')->order('facet')->order('value')->get();
-            } catch (DataException) {
+                $rows = Items::facets();
+            } catch (QueryException) {
                 $rows = null;
             }
 

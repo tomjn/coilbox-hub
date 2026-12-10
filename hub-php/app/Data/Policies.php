@@ -7,7 +7,7 @@ use Illuminate\Database\Query\Builder;
 
 /**
  * The grants and row level security policies Supabase had on the map tables
- * and the item, report, profile and capability tables, as of 19 November 2026,
+ * and the profile and capability tables, as of 19 November 2026,
  * for anon and authenticated callers. The service role bypasses row level
  * security, as it does in Postgres, but holds only the privileges granted on
  * the map tables.
@@ -23,23 +23,14 @@ final class Policies
     private const GRANTS = [
         'map_download_source' => ['insert' => ['*'], 'delete' => ['*']],
         'map_ownership_request' => ['insert' => ['*'], 'update' => ['state', 'decided_by', 'decided_at']],
-        'item' => [
-            'insert' => ['kind', 'kind_version', 'title', 'description', 'game_name', 'map_name', 'tags', 'container', 'author_id', 'game_key'],
-            'update' => ['title', 'description', 'tags', 'deleted_at'],
-            'delete' => ['*'],
-        ],
-        'report' => ['insert' => ['*'], 'update' => ['*']],
         'profile' => ['update' => ['display_name']],
     ];
-
-    /** What anon may write. Anybody may report. */
-    private const ANON_GRANTS = ['report' => ['insert' => ['*']]];
 
     /** Tables anon and authenticated may read at all. */
     private const READABLE = [
         'map', 'map_point', 'map_author', 'author_name', 'author_alias', 'map_pack', 'map_pack_map', 'map_download_source',
         'map_mirror_host',
-        'item', 'item_facet', 'report', 'profile',
+        'profile',
     ];
 
     /** The only `profile` columns anon and authenticated may read. */
@@ -64,9 +55,6 @@ final class Policies
         'map_ownership_request' => ['select', 'update'],
         'map_source_conflict' => ['select', 'insert'],
         // Read only, granted for the copy by 20261124120000_item_tables_service_read.sql.
-        'item' => ['select'],
-        'item_facet' => ['select'],
-        'report' => ['select'],
         'profile' => ['select'],
         'user_capability' => ['select'],
     ];
@@ -80,9 +68,8 @@ final class Policies
         if (Tables::isMap($table)) {
             $allowed = $caller->isService() || ! (in_array($table, self::UNREADABLE, true)
                 || ($table === 'map_ownership_request' && $caller->role() !== 'authenticated'));
-        } elseif (Tables::isItem($table)) {
-            $allowed = $caller->isService() ? in_array('select', self::SERVICE_GRANTS[$table], true)
-                : in_array($table, ['item', 'item_facet', 'profile'], true) || ($table === 'report' && $caller->role() === 'authenticated');
+        } elseif (Tables::isAccount($table)) {
+            $allowed = $caller->isService() ? in_array('select', self::SERVICE_GRANTS[$table], true) : $table === 'profile';
         } else {
             return;
         }
@@ -122,11 +109,8 @@ final class Policies
 
             return;
         }
-        $allowed = match ($caller->role()) {
-            'authenticated' => self::GRANTS[$table][$command] ?? null,
-            'anon' => self::ANON_GRANTS[$table][$command] ?? null,
-            default => null,
-        };
+        // Anon may write nothing.
+        $allowed = $caller->role() === 'authenticated' ? self::GRANTS[$table][$command] ?? null : null;
         if ($allowed !== null && ($allowed === ['*'] || array_diff($columns, $allowed) === [])) {
             return;
         }
@@ -147,29 +131,7 @@ final class Policies
         }
         if (! in_array($table, self::READABLE, true)) {
             $query->whereRaw('1 = 0');
-
-            return;
         }
-        match ($table) {
-            'item' => self::visibleItem($caller, $query, $alias),
-            'report' => $caller->isModerator() ? null : $query->whereRaw('1 = 0'),
-            default => null,
-        };
-    }
-
-    /** `item_read_live` and `item_read_moderators`: live items, your own, or all of them for a moderator. */
-    private static function visibleItem(Caller $caller, Builder $query, string $alias): void
-    {
-        $userId = $caller->userId();
-        if ($userId !== null && $caller->isModerator()) {
-            return;
-        }
-        $query->where(function (Builder $visible) use ($alias, $userId) {
-            $visible->whereNull($alias.'.deleted_at');
-            if ($userId !== null) {
-                $visible->orWhere($alias.'.author_id', $userId);
-            }
-        });
     }
 
     /**
@@ -186,9 +148,6 @@ final class Policies
         match ($table) {
             'map_ownership_request' => $caller->isModerator() ? null : $query->whereRaw('1 = 0'),
             'map_download_source' => self::mapEditor($caller, $query, $alias.'.map_id'),
-            // `item_update_own` and `item_withdraw_moderators`. Only the author deletes.
-            'item' => $command === 'update' && $caller->isModerator() ? null : $query->where($alias.'.author_id', $caller->userId()),
-            'report' => $caller->isModerator() ? null : $query->whereRaw('1 = 0'),
             'profile' => $query->where($alias.'.user_id', $caller->userId()),
             default => $query->whereRaw('1 = 0'),
         };
@@ -207,9 +166,6 @@ final class Policies
             return;
         }
         $passes = match ($table) {
-            'item' => ($caller->userId() !== null && ($row['author_id'] ?? null) === $caller->userId())
-                || ($command === 'update' && $caller->isModerator()),
-            'report' => $command === 'insert' || $caller->isModerator(),
             'profile' => $command === 'update' && $caller->userId() !== null && ($row['user_id'] ?? null) === $caller->userId(),
             'map_ownership_request' => array_key_exists('id', $row) && $row['id'] !== null
                 ? $caller->isModerator()

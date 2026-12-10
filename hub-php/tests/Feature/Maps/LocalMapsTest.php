@@ -401,25 +401,6 @@ class LocalMapsTest extends ModerationTestCase
         $this->assertSame($before, $counts());
     }
 
-    public function test_the_data_client_no_longer_answers_the_game_map_and_account_functions(): void
-    {
-        $functions = [
-            'submit_game_facts', 'offer_game_download_sources', 'decide_game_download_offer', 'submit_map_facts',
-            'clear_map_facts', 'map_facts', 'can_edit_map', 'merge_author_keys', 'current_author_name', 'add_maps_to_pack',
-            'author_key', 'resolved_author_key', 'is_moderator', 'has_capability', 'capability_access', 'moderator_accounts',
-        ];
-        foreach ([Data::admin(), Data::forUser(self::USER, 'aal1')] as $client) {
-            foreach ($functions as $function) {
-                try {
-                    $client->rpc($function);
-                    $this->fail($function.' answered');
-                } catch (DataException $e) {
-                    $this->assertSame('PGRST202', $e->errorCode, $function);
-                }
-            }
-        }
-    }
-
     public function test_an_author_owner_edits_maps_credited_under_an_alias(): void
     {
         $this->seedMap(self::COMET, 'Comet 1.0', 'comet');

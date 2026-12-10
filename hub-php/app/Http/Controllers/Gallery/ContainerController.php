@@ -2,12 +2,11 @@
 
 namespace App\Http\Controllers\Gallery;
 
-use App\Data\Data;
-use App\Data\DataException;
 use App\Domain\Container\Json;
-use App\Domain\Gallery\GalleryQuery;
+use App\Domain\Gallery\Items;
 use App\Http\Controllers\Controller;
 use App\Support\Api;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 
@@ -15,27 +14,23 @@ use Illuminate\Http\Response;
  * The raw container at `/i/<id>` and the whole public gallery at `/export`,
  * ported from `app/i/[id]/route.ts` and `app/export/route.ts`.
  *
- * Containers are read as `container::text` and decoded here into objects, so a
- * `{}` inside one is served as `{}` and not turned into `[]` on the way through.
+ * Containers are read as jsonb text and decoded here into objects, so a `{}`
+ * inside one is served as `{}` and not turned into `[]` on the way through.
  */
 class ContainerController extends Controller
 {
-    /** Read per page. `max_rows` can cap a response below it, which {@see GalleryQuery::fetchAllPages()} survives. */
-    private const EXPORT_PAGE_SIZE = 1000;
-
-    private const EXPORT_COLUMNS = 'id,kind,mode,title,description,game_name,game_key,map_name,tags,container:container::text,author_name,created_at,updated_at';
+    private const EXPORT_COLUMNS = ['id', 'kind', 'mode', 'title', 'description', 'game_name', 'game_key', 'map_name', 'tags', 'container', 'author_name', 'created_at', 'updated_at'];
 
     /**
      * What an Import button points Coilbox at. These URLs get pasted into
      * Discord and outlive the site's look, so this stays apart from the item
-     * page. A withdrawn item is invisible to the read policy, so it is "not
-     * found" without this route knowing about moderation.
+     * page. Only a live item is read, so a withdrawn one is "not found".
      */
     public function show(string $id): Response|JsonResponse
     {
         try {
-            $row = Data::anon()->from('item')->select('container:container::text')->eq('id', $id)->maybeSingle();
-        } catch (DataException) {
+            $row = Items::first(Items::live()->where('item.id', $id)->select('item.container'));
+        } catch (QueryException) {
             $row = null;
         }
         if ($row === null) {
@@ -52,29 +47,24 @@ class ContainerController extends Controller
 
     /**
      * The exit: the backup, and what lets the community rehost everything if
-     * the hub is ever abandoned. Withdrawn items are invisible to the read
-     * policy, so there is no filtering here to get wrong.
+     * the hub is ever abandoned. Live items only.
      */
     public function export(): Response|JsonResponse
     {
-        $client = Data::anon();
-        $result = GalleryQuery::fetchAllPages(
-            fn (int $from, int $to) => $client->from('item')
-                ->select(self::EXPORT_COLUMNS, 'exact')
-                ->order('created_at', ascending: false)
-                ->range($from, $to)
-                ->getWithCount(),
-            self::EXPORT_PAGE_SIZE,
-        );
-        if ($result['error'] !== null) {
-            return new JsonResponse(['error' => $result['error']], 503, Api::CORS_HEADERS);
+        try {
+            $rows = Items::rows(Items::live()->select(array_map(fn (string $column) => 'item.'.$column, self::EXPORT_COLUMNS))
+                ->orderByDesc('item.created_at')->orderBy('item.id'));
+        } catch (QueryException $e) {
+            report($e);
+
+            return new JsonResponse(['error' => 'The gallery could not be read just now.'], 503, Api::CORS_HEADERS);
         }
 
         $items = array_map(function (array $row) {
             $row['container'] = Json::decode((string) $row['container']);
 
             return (object) $row;
-        }, $result['data']);
+        }, $rows);
 
         $body = Json::encode((object) [
             'format' => 'coilbox-hub-export',

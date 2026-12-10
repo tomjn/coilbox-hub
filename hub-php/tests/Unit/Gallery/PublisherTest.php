@@ -2,13 +2,13 @@
 
 namespace Tests\Unit\Gallery;
 
-use App\Data\Data;
-use App\Data\ItemRules;
 use App\Domain\Container\Container;
 use App\Domain\Container\Json;
+use App\Domain\Gallery\ItemWrites;
 use App\Domain\Gallery\Publisher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 use stdClass;
 use Tests\Concerns\SeedsGalleryRows;
 use Tests\TestCase;
@@ -142,7 +142,7 @@ class PublisherTest extends TestCase
 
     private function publish(array $fields): array
     {
-        return Publisher::publish(Data::forUser(self::AUTHOR, 'aal1'), self::AUTHOR, $fields);
+        return Publisher::publish(self::AUTHOR, $fields);
     }
 
     public function test_a_preset_code_is_accepted_and_describes_itself(): void
@@ -607,8 +607,9 @@ class PublisherTest extends TestCase
     public function test_publish_maps_the_rate_limit_triggers_errcode_to_a_rate_limited_status(): void
     {
         $now = now('UTC')->format('Y-m-d H:i:s.u');
-        for ($i = 0; $i < ItemRules::PUBLISH_PER_HOUR; $i++) {
+        for ($i = 0; $i < ItemWrites::PUBLISH_PER_HOUR; $i++) {
             $this->galleryItem(['author_id' => self::AUTHOR, 'created_at' => $now]);
+            RateLimiter::hit(ItemWrites::publishKey(self::AUTHOR), 3600);
         }
 
         $outcome = $this->publish(['code' => $this->presetCode(), 'title' => 'Title', 'description' => '', 'tags' => []]);
@@ -616,7 +617,7 @@ class PublisherTest extends TestCase
         $this->assertFalse($outcome['ok']);
         $this->assertSame('rate_limited', $outcome['status']);
         $this->assertSame('Could not publish it: Too many published in the last hour. Try again later.', $outcome['reason']);
-        $this->assertSame(ItemRules::PUBLISH_PER_HOUR, DB::table('item')->count());
+        $this->assertSame(ItemWrites::PUBLISH_PER_HOUR, DB::table('item')->count());
     }
 
     public function test_publish_maps_any_other_database_error_to_a_storage_error_status(): void

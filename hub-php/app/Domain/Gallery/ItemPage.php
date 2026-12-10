@@ -4,22 +4,21 @@ namespace App\Domain\Gallery;
 
 use App\Data\Client;
 use App\Data\Data;
-use App\Data\DataException;
 use App\Domain\Assets\Asset;
 use App\Domain\Assets\AssetResolver;
 use App\Domain\Container\Json;
 use App\Domain\Maps\Labels as MapLabels;
 use App\Domain\Maps\Lookup;
 use App\Support\HubCache;
+use Illuminate\Database\QueryException;
 
 /**
  * What an item page shows, from the Next app's `lib/gallery/itemCached.ts`
  * and `lib/gallery/itemPictures.ts`.
  *
- * The public reading is cached: the anonymous client sees a live item and
- * nothing for a withdrawn one, so a null answer means "nothing here for the
- * public", not "no such item". The author and moderators read a withdrawn
- * item with their own client, outside the cache.
+ * The public reading is cached and reads only a live item, so a null answer
+ * means "nothing here for the public", not "no such item". The author and
+ * moderators read a withdrawn item as themselves, outside the cache.
  *
  * The container is read as text and decoded twice: as associative arrays for
  * the page, and as objects (`payload`) for the code that writes Lua and the
@@ -27,7 +26,10 @@ use App\Support\HubCache;
  */
 final class ItemPage
 {
-    public const DETAIL_COLUMNS = 'id,kind,mode,container:container::text,title,description,game_name,game_key,map_name,tags,author_name,author_id,created_at,updated_at,import_count,featured_at';
+    public const DETAIL_COLUMNS = [
+        'id', 'kind', 'mode', 'container', 'title', 'description', 'game_name', 'game_key', 'map_name', 'tags', 'author_name',
+        'author_id', 'created_at', 'updated_at', 'import_count', 'featured_at',
+    ];
 
     /**
      * The item as the public sees it, with its pictures, or null. Tagged with
@@ -41,8 +43,8 @@ final class ItemPage
         $view = HubCache::remember('item:'.$id, [HubCache::ITEMS, HubCache::item($id), HubCache::ASSETS, HubCache::MAPS], HubCache::HOURS, function () use ($id) {
             $client = Data::anon();
             try {
-                $row = $client->from('item')->select(self::DETAIL_COLUMNS)->eq('id', $id)->maybeSingle();
-            } catch (DataException) {
+                $row = Items::first(Items::live()->where('item.id', $id)->select(self::columns()));
+            } catch (QueryException) {
                 return null;
             }
             if ($row === null) {
@@ -64,20 +66,26 @@ final class ItemPage
     }
 
     /**
-     * The item as a signed in visitor's own client sees it, withdrawn or not,
-     * with `deleted_at`. Never cached.
+     * The item as a signed in visitor may see it, withdrawn or not, with
+     * `deleted_at`. Never cached.
      *
      * @return array<string, mixed>|null
      */
-    public static function forVisitor(Client $client, string $id): ?array
+    public static function forVisitor(string $userId, bool $moderator, string $id): ?array
     {
         try {
-            $row = $client->from('item')->select(self::DETAIL_COLUMNS.',deleted_at')->eq('id', $id)->maybeSingle();
-        } catch (DataException) {
+            $row = Items::first(Items::visibleTo($userId, $moderator)->where('item.id', $id)->select([...self::columns(), 'item.deleted_at']));
+        } catch (QueryException) {
             return null;
         }
 
         return $row === null ? null : self::decode($row);
+    }
+
+    /** @return list<string> */
+    private static function columns(): array
+    {
+        return array_map(fn (string $column) => 'item.'.$column, self::DETAIL_COLUMNS);
     }
 
     /** @param array<string, mixed> $row @return array<string, mixed> */

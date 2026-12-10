@@ -284,18 +284,16 @@ class PageLogicTest extends TestCase
     {
         $id = 'aaaaaaaa-0000-4000-8000-000000000001';
         $this->seedMap($id, self::COMET, 'comet');
-        $anon = Data::anon();
-
-        $this->assertSame(['ok' => false, 'message' => Report::MESSAGES['notSent']], Report::file($anon, null, '', 'other', 'x'));
-        $this->assertSame(['ok' => false, 'message' => Report::MESSAGES['noKind']], Report::file($anon, null, $id, 'boring', 'x'));
-        $this->assertSame(['ok' => false, 'message' => Report::MESSAGES['noReason']], Report::file($anon, null, $id, 'other', '   '));
+        $this->assertSame(['ok' => false, 'message' => Report::MESSAGES['notSent']], Report::file(null, '', 'other', 'x'));
+        $this->assertSame(['ok' => false, 'message' => Report::MESSAGES['noKind']], Report::file(null, $id, 'boring', 'x'));
+        $this->assertSame(['ok' => false, 'message' => Report::MESSAGES['noReason']], Report::file(null, $id, 'other', '   '));
         $this->assertSame(0, DB::table('report')->count());
 
-        $this->assertSame(['ok' => true, 'message' => 'Reported. Thank you.'], Report::file($anon, 'user-1', $id, 'wrong_map', ' '.str_repeat('a', 1200).' '));
+        $this->assertSame(['ok' => true, 'message' => 'Reported. Thank you.'], Report::file('user-1', $id, 'wrong_map', ' '.str_repeat('a', 1200).' '));
         $report = DB::table('report')->first();
         $this->assertSame([$id, 'wrong_map', 1000, 'user-1'], [$report->map_id, $report->kind, strlen($report->reason), $report->reporter_id]);
 
-        $this->assertSame(['ok' => false, 'message' => Report::MESSAGES['notSaved']], $this->withBrokenDatabase(fn () => Report::file($anon, null, $id, 'other', 'x')));
+        $this->assertSame(['ok' => false, 'message' => Report::MESSAGES['notSaved']], $this->withBrokenDatabase(fn () => Report::file(null, $id, 'other', 'x')));
     }
 
     public function test_listing_cache_keys_change_with_the_columns_read(): void

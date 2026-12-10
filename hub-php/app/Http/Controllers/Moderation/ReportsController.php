@@ -4,18 +4,23 @@ namespace App\Http\Controllers\Moderation;
 
 use App\Auth\HubSession;
 use App\Data\DataException;
+use App\Domain\Gallery\Items;
+use App\Domain\Gallery\ItemWrites;
 use App\Domain\Moderation\Access;
 use App\Domain\Moderation\ItemRestore;
 use App\Domain\Moderation\Meters;
 use App\Domain\Moderation\ReportQueue;
+use App\Domain\Moderation\Reports;
 use App\Domain\Moderation\Waiting;
 use App\Domain\Points\CommunityPoints;
 use App\Domain\Replays\ReplayModeration;
 use App\Domain\Skins\SkinModeration;
 use App\Support\HubCache;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 /**
@@ -34,10 +39,8 @@ class ReportsController extends ModerationController
         }
 
         try {
-            $reports = $client->from('report')
-                ->select('id,item_id,map_id,kind,reason,created_at,reporter_id,replay_id,skin_id,item(id,title,kind,deleted_at,author_name),map(slug,map_name,display_name,map_version)')
-                ->is('handled_at', null)->order('created_at', ascending: false)->limit(100)->get();
-        } catch (DataException) {
+            $reports = ReportQueue::open(100);
+        } catch (QueryException) {
             $reports = [];
         }
         $replays = ReplayModeration::reported(array_values(array_filter(array_column($reports, 'replay_id'))));
@@ -51,9 +54,9 @@ class ReportsController extends ModerationController
         }
         // Featuring happens on an item's own page. This is the way back to one.
         try {
-            $featured = $client->from('item')->select('id,title,featured_at')
-                ->not('featured_at', 'is', 'null')->order('featured_at', ascending: false)->get();
-        } catch (DataException) {
+            $featured = Items::rows(DB::table('item')->whereNotNull('featured_at')
+                ->orderByDesc('featured_at')->orderBy('id')->select(['id', 'title', 'featured_at']));
+        } catch (QueryException) {
             $featured = [];
         }
 
@@ -88,17 +91,17 @@ class ReportsController extends ModerationController
             try {
                 // Only a live item, so a stale form cannot restamp an item somebody withdrew already.
                 // Putting an item back finds a moderator's withdrawal by this exact instant.
-                $changed = $client->from('item')->update(['deleted_at' => $now])->eq('id', $itemId)->is('deleted_at', null)->select('id')->get();
-                if ($changed !== []) {
+                $changed = ItemWrites::update($itemId, $userId, true, ['deleted_at' => $now], ['deleted_at' => null]);
+                if ($changed !== null) {
                     CommunityPoints::revoke(CommunityPoints::ITEM, $itemId);
                 }
-            } catch (DataException $e) {
+            } catch (QueryException $e) {
                 report($e);
 
                 return redirect('/moderation')->with('reportsState', ['ok' => false, 'message' => self::NOT_SAVED]);
             }
             // Nothing was withdrawn here, so nothing was upheld either. The reports stay open to dismiss.
-            if ($changed === []) {
+            if ($changed === null) {
                 HubCache::invalidate([HubCache::item($itemId), HubCache::ITEMS]);
 
                 return redirect('/moderation')->with('reportsState', ['ok' => false, 'message' => 'Nothing changed. That item was already withdrawn or no longer exists, so its reports are still open.']);
@@ -108,15 +111,14 @@ class ReportsController extends ModerationController
         $outcome = $withdraw || $request->input('outcome') === 'upheld' ? 'upheld' : 'dismissed';
         try {
             // Open reports only, so a stale page cannot overwrite a decision already made.
-            $handled = $client->from('report')->update(['handled_at' => $now, 'handled_by' => $userId, 'outcome' => $outcome])
-                ->in('id', $ids)->is('handled_at', null)->select('id,reporter_id')->get();
+            $handled = Reports::close(fn (Builder $report) => $report->whereIn('id', $ids), $userId, $outcome, $now);
             foreach ($outcome === 'upheld' ? $handled : [] as $row) {
                 // A moderator does not earn points for upholding their own report.
                 if ($row['reporter_id'] !== $userId) {
                     CommunityPoints::award($row['reporter_id'], CommunityPoints::REPORT, (string) $row['id']);
                 }
             }
-        } catch (DataException $e) {
+        } catch (QueryException $e) {
             report($e);
             $handled = null;
         }
@@ -155,7 +157,8 @@ class ReportsController extends ModerationController
     public function restore(Request $request): RedirectResponse
     {
         $client = Access::moderatorClient();
-        if ($client === null) {
+        $userId = HubSession::userId();
+        if ($client === null || $userId === null) {
             $access = Access::capabilityAccess('can_moderate');
             abort_if(! in_array($access, ['verify', 'enrol'], true), 403);
 
@@ -173,8 +176,8 @@ class ReportsController extends ModerationController
             : redirect('/item/'.$itemId.($page === 'withdrawn' ? '/withdrawn' : ''))->with('featureState', ['ok' => $ok, 'message' => $message]);
 
         try {
-            $result = ItemRestore::restore($client, $itemId);
-        } catch (DataException|QueryException $e) {
+            $result = ItemRestore::restore($itemId, $userId);
+        } catch (QueryException $e) {
             report($e);
             HubCache::invalidate([HubCache::item($itemId), HubCache::ITEMS]);
 
@@ -202,9 +205,8 @@ class ReportsController extends ModerationController
             return $this->back('/moderation');
         }
         try {
-            $reopened = $client->from('report')->update(['handled_at' => null, 'handled_by' => null, 'outcome' => null])
-                ->in('id', $ids)->eq('outcome', 'dismissed')->select('id')->get();
-        } catch (DataException $e) {
+            $reopened = Reports::reopen(fn (Builder $report) => $report->whereIn('id', $ids)->where('outcome', 'dismissed'));
+        } catch (QueryException $e) {
             report($e);
 
             return redirect('/moderation')->with('reportsState', ['ok' => false, 'message' => self::NOT_SAVED]);

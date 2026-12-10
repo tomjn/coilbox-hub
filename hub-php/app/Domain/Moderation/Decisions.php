@@ -9,6 +9,7 @@ use App\Domain\Replays\ReplayModeration;
 use App\Domain\Skins\SkinModeration;
 use App\Domain\Skins\Skins;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Past decisions on reports and ownership requests, for `/moderation/trail`
@@ -29,7 +30,7 @@ final class Decisions
     {
         $failed = [];
         try {
-            $reports = self::reports($client, $limit);
+            $reports = self::reports($limit);
         } catch (DataException|QueryException) {
             $reports = [];
             $failed[] = 'Reports';
@@ -75,15 +76,16 @@ final class Decisions
      *
      * @return list<array<string, mixed>>
      */
-    private static function reports(Client $client, int $limit): array
+    private static function reports(int $limit): array
     {
         // The limit counts decisions, not reports, so read pages of reports until enough decisions have formed.
         $groups = [];
         for ($from = 0; ; $from += $limit) {
-            $page = $client->from('report')
-                ->select('id,item_id,map_id,handled_at,handled_by,replay_id,skin_id,outcome,item(id,title,deleted_at),map(slug,map_name,display_name,map_version)')
-                ->not('handled_at', 'is', 'null')->order('handled_at', ascending: false)->order('id', ascending: false)
-                ->range($from, $from + $limit - 1)->get();
+            $page = Reports::withTargets(
+                DB::table('report as r')->whereNotNull('r.handled_at')->orderByDesc('r.handled_at')->orderByDesc('r.id')->offset($from)->limit($limit),
+                ['id', 'item_id', 'map_id', 'handled_at', 'handled_by', 'replay_id', 'skin_id', 'outcome'],
+                ['id', 'title', 'deleted_at'],
+            );
             foreach ($page as $report) {
                 $key = implode('|', [self::target($report), $report['handled_at'], $report['handled_by'], $report['outcome'] ?? '']);
                 $groups[$key] ??= ['report' => $report, 'count' => 0];

@@ -2,11 +2,10 @@
 
 namespace App\Domain\Gallery;
 
-use App\Data\Client;
-use App\Data\DataException;
 use App\Domain\Assets\Asset;
 use App\Domain\Assets\AssetResolver;
 use App\Domain\Games\Units;
+use Illuminate\Database\QueryException;
 
 /**
  * What a page of gallery cards needs beyond the listing rows, each in one
@@ -25,9 +24,17 @@ final class Cards
     /** The challenge modes the hub can rebuild. */
     private const DRAWN_MODES = ['conquest', 'warpath'];
 
-    private const SHAPE_COLUMNS = 'id,settings:container->payload->settings,name:container->payload->>name,ordered:container->payload->ordered,buildings:container->payload->buildings,terrain:container->payload->terrain,footprints:container->payload->footprints';
+    /** The parts of a container a card's drawing is rebuilt from. `name` is read as text. */
+    private const SHAPE_PATHS = [
+        'settings' => '$.payload.settings', 'name' => '$.payload.name', 'ordered' => '$.payload.ordered',
+        'buildings' => '$.payload.buildings', 'terrain' => '$.payload.terrain', 'footprints' => '$.payload.footprints',
+    ];
 
-    private const COUNT_COLUMNS = 'id,overrides:container->payload->edits->overrides,clone_count,menus:container->payload->edits->menus,text:container->payload->edits->text,disabled:container->payload->edits->disabled';
+    /** The parts of a project's edits its counts come from. */
+    private const COUNT_PATHS = [
+        'overrides' => '$.payload.edits.overrides', 'menus' => '$.payload.edits.menus',
+        'text' => '$.payload.edits.text', 'disabled' => '$.payload.edits.disabled', 'clones' => '$.payload.edits.clones',
+    ];
 
     /** Kinds whose card shows the units it changes or is built from. */
     private const KINDS_WITH_UNIT_ART = ['mod-project', 'module'];
@@ -35,7 +42,7 @@ final class Cards
     /** Pictures on a card. */
     private const UNIT_PICTURES = 4;
 
-    private const UNIT_COLUMNS = 'id,edits:container->payload->edits,pieces:container->payload->pieces';
+    private const UNIT_PATHS = ['edits' => '$.payload.edits', 'pieces' => '$.payload.pieces'];
 
     /** Six characters of the id, six hex digits, enough to tell twins apart on one page. */
     private const TAIL_LENGTH = 6;
@@ -62,14 +69,14 @@ final class Cards
      * @param  list<array<string, mixed>>  $items
      * @return array{pictures: array<string, array<string, mixed>>, shapes: array<string, array<string, mixed>>, counts: array<string, array<string, int>>, titles: array<string, array{title: string, tail: string|null}>, units: array<string, list<array<string, mixed>>>}
      */
-    public static function forPage(Client $client, array $items): array
+    public static function forPage(array $items): array
     {
         return [
             'pictures' => self::mapPictures($items),
-            'shapes' => self::shapes($client, $items),
-            'counts' => self::counts($client, $items),
+            'shapes' => self::shapes($items),
+            'counts' => self::counts($items),
             'titles' => self::titles($items),
-            'units' => self::unitPictures($client, $items),
+            'units' => self::unitPictures($items),
         ];
     }
 
@@ -83,18 +90,17 @@ final class Cards
      * @param  list<array<string, mixed>>  $items
      * @return array<string, list<array<string, mixed>>>
      */
-    public static function unitPictures(Client $client, array $items): array
+    public static function unitPictures(array $items): array
     {
         $cards = array_values(array_filter($items, fn ($item) => in_array($item['kind'], self::KINDS_WITH_UNIT_ART, true) && ($item['game_key'] ?? null) !== null));
         if ($cards === []) {
             return [];
         }
         try {
-            $rows = $client->from('item')->select(self::UNIT_COLUMNS)->in('id', array_column($cards, 'id'))->get();
-        } catch (DataException) {
+            $rows = Items::parts(array_column($cards, 'id'), self::UNIT_PATHS);
+        } catch (QueryException) {
             return [];
         }
-        $rows = array_column($rows, null, 'id');
 
         $wanted = [];
         $identities = [];
@@ -191,18 +197,17 @@ final class Cards
      * @param  list<array<string, mixed>>  $items
      * @return array<string, array{kind: string, mode: string|null, parts: array<string, mixed>, roles: array<string, string>}>
      */
-    public static function shapes(Client $client, array $items): array
+    public static function shapes(array $items): array
     {
         $drawable = array_values(array_filter($items, self::hasShape(...)));
         if ($drawable === []) {
             return [];
         }
         try {
-            $rows = $client->from('item')->select(self::SHAPE_COLUMNS)->in('id', array_column($drawable, 'id'))->get();
-        } catch (DataException) {
+            $parts = Items::parts(array_column($drawable, 'id'), self::SHAPE_PATHS);
+        } catch (QueryException) {
             return [];
         }
-        $parts = array_column($rows, null, 'id');
 
         $rolesByGame = [];
         $shapes = [];
@@ -212,6 +217,7 @@ final class Cards
                 continue;
             }
             unset($part['id']);
+            $part['name'] = ItemContainer::text($part['name']);
             $roles = [];
             if ($item['kind'] === 'blueprint' && ($item['game_key'] ?? null) !== null) {
                 $rolesByGame[$item['game_key']] ??= self::rolesFor($item['game_key']);
@@ -224,26 +230,28 @@ final class Cards
     }
 
     /**
-     * How much each mod-project on the page changes. The clone count comes
-     * from the database, since a clone's whole unit table is large.
+     * How much each mod-project on the page changes. Only the clones' keys
+     * are counted, since a clone's whole unit table is large.
      *
      * @param  list<array<string, mixed>>  $items
      * @return array<string, array{unitsTouched: int, fields: int, clones: int, menuOps: int, disabled: int}>
      */
-    public static function counts(Client $client, array $items): array
+    public static function counts(array $items): array
     {
         $projects = array_values(array_filter($items, fn ($item) => $item['kind'] === 'mod-project'));
         if ($projects === []) {
             return [];
         }
         try {
-            $rows = $client->from('item')->select(self::COUNT_COLUMNS)->in('id', array_column($projects, 'id'))->get();
-        } catch (DataException) {
+            $rows = Items::parts(array_column($projects, 'id'), self::COUNT_PATHS, ['clones']);
+        } catch (QueryException) {
             return [];
         }
         $counts = [];
-        foreach ($rows as $row) {
-            $counts[$row['id']] = [...ModProject::counts(ModProject::parseEdits($row)), 'clones' => (int) ($row['clone_count'] ?? 0)];
+        foreach ($rows as $id => $row) {
+            $clones = ItemContainer::cloneCount($row['clones']);
+            unset($row['clones']);
+            $counts[$id] = [...ModProject::counts(ModProject::parseEdits($row)), 'clones' => $clones];
         }
 
         return $counts;

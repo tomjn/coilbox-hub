@@ -9,8 +9,8 @@ use App\Auth\HubSignIn;
 use App\Auth\QrCode;
 use App\Data\Client;
 use App\Data\DataException;
-use App\Data\ItemRules;
 use App\Data\Values;
+use App\Domain\Account\AccountRows;
 use App\Domain\Account\AccountRules;
 use App\Domain\Account\Capabilities;
 use App\Domain\Points\CommunityPoints;
@@ -47,7 +47,7 @@ class AccountController
         if ($client === null || $userId === null) {
             return redirect('/publish');
         }
-        $published = (int) $client->from('item')->select('id', count: 'exact')->eq('author_id', $userId)->limit(1)->getWithCount()['count'];
+        $published = DB::table('item')->where('author_id', $userId)->count();
         $name = $client->from('profile')->select('display_name')->eq('user_id', $userId)->maybeSingle()['display_name'] ?? null;
         if ($name === null) {
             abort(500, 'Could not read your display name. Reload the page to try again.');
@@ -122,7 +122,7 @@ class AccountController
         RunnerKeys::revokeAllFor($userId);
         RunnerLogins::forgetAccount($userId);
         RunnerWork::forgetAccount($userId);
-        ItemRules::forgetAccount($userId);
+        AccountRows::forget($userId);
         // `asset.uploaded_by` was a foreign key to the account, on delete set
         // null, and its update trigger moved `updated_at`.
         DB::table('asset')->where('uploaded_by', $userId)->update(['uploaded_by' => null, 'updated_at' => Values::now()]);

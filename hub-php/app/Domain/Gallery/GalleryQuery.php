@@ -2,12 +2,11 @@
 
 namespace App\Domain\Gallery;
 
-use App\Data\DataException;
-use App\Data\Query;
 use App\Domain\Container\Container;
 use App\Domain\Skins\Skins;
 use App\Domain\Widgets\Widgets;
-use Closure;
+use App\Support\TextOrder;
+use Illuminate\Database\Query\Builder;
 
 /**
  * How a gallery listing reads the database, the PHP side of the Next app's
@@ -33,9 +32,6 @@ final class GalleryQuery
     public const ITEM_SUMMARY_COLUMNS = 'id,kind,mode,title,description,game_name,game_key,map_name,tags,author_name,author_id,created_at,featured_at';
 
     public const SORT_ORDERS = ['newest', 'title'];
-
-    /** PostgREST's answer to a range whose offset is past the last row. */
-    private const OFFSET_PAST_END = 'PGRST103';
 
     private const UUID = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/';
 
@@ -97,67 +93,6 @@ final class GalleryQuery
         return $steps;
     }
 
-    /**
-     * Follow a ranged query to the end rather than trusting one request to
-     * return everything. `max_rows` can cap a single request below what was
-     * asked for, silently, so the loop runs until the reported count is met.
-     *
-     * @param  Closure(int, int): array{rows: list<mixed>, count: int|null}  $fetchPage  Throws {@see DataException} on failure.
-     * @return array{data: list<mixed>, error: string|null}
-     */
-    public static function fetchAllPages(Closure $fetchPage, int $pageSize): array
-    {
-        $all = [];
-        $total = null;
-
-        while ($total === null || count($all) < $total) {
-            try {
-                $page = $fetchPage(count($all), count($all) + $pageSize - 1);
-            } catch (DataException $e) {
-                return ['data' => $all, 'error' => $e->getMessage()];
-            }
-            $rows = $page['rows'];
-            $total ??= $page['count'] ?? count($rows);
-            if ($rows === []) {
-                break;
-            }
-            array_push($all, ...$rows);
-        }
-
-        return ['data' => $all, 'error' => null];
-    }
-
-    /**
-     * Run a ranged, counted query and turn "the offset is past the last row"
-     * into the empty page it should have been. Paging one step past the end is
-     * routine, since the last page can be gone by the time somebody clicks
-     * next. Only then does `$countQuery` run, to learn the real total.
-     *
-     * @param  Closure(): array{rows: list<mixed>, count: int|null}  $runQuery
-     * @param  Closure(): array{rows: list<mixed>, count: int|null}  $countQuery
-     * @return array{data: list<mixed>, count: int, error: string|null}
-     */
-    public static function fetchPage(Closure $runQuery, Closure $countQuery): array
-    {
-        try {
-            $result = $runQuery();
-
-            return ['data' => $result['rows'], 'count' => $result['count'] ?? 0, 'error' => null];
-        } catch (DataException $e) {
-            if ($e->errorCode !== self::OFFSET_PAST_END) {
-                return ['data' => [], 'count' => 0, 'error' => $e->getMessage()];
-            }
-        }
-
-        try {
-            $total = $countQuery();
-        } catch (DataException $e) {
-            return ['data' => [], 'count' => 0, 'error' => $e->getMessage()];
-        }
-
-        return ['data' => [], 'count' => $total['count'] ?? 0, 'error' => null];
-    }
-
     /** @return array{column: string, ascending: bool} */
     public static function orderBy(string $sort): array
     {
@@ -167,17 +102,18 @@ final class GalleryQuery
     }
 
     /**
-     * Featured first, then the reader's order. `nullsFirst: false` is the
-     * whole rule: Postgres puts nulls first on a descending column, which would
-     * lift every unfeatured item above the featured ones.
+     * Featured first, then the reader's order, then the id so paging never
+     * shows one item twice. Featured items go first because their
+     * `featured_at` is set: a descending column would otherwise put the nulls
+     * first in Postgres and last in MariaDB. Titles sort as {@see TextOrder}
+     * gives them. `$query` reads `item`.
      */
-    public static function applyOrder(Query $query, string $sort): Query
+    public static function applyOrder(Builder $query, string $sort): Builder
     {
-        $order = self::orderBy($sort);
+        $query->orderByRaw('item.featured_at is null')->orderByDesc('item.featured_at');
+        $sort === 'title' ? TextOrder::orderBy($query, 'item.title') : $query->orderByDesc('item.created_at');
 
-        return $query
-            ->order('featured_at', ascending: false, nullsFirst: false)
-            ->order($order['column'], ascending: $order['ascending']);
+        return $query->orderBy('item.id');
     }
 
     /**
@@ -210,35 +146,39 @@ final class GalleryQuery
     }
 
     /**
-     * The same filter chain everywhere a listing is built. `kind`, `author` and
-     * `account` use `in` even for one value, and `tags` uses `overlaps`, since
-     * more than one value always means "any of these".
+     * The same filter chain everywhere a listing is built. More than one
+     * value for `kind`, `tag`, `author` or `account` always means "any of
+     * these". `$query` reads `item`.
      */
-    public static function applyFilters(Query $query, Filters $filters): Query
+    public static function applyFilters(Builder $query, Filters $filters): Builder
     {
         if ($filters->kind !== []) {
-            $query->in('kind', $filters->kind);
+            $query->whereIn('item.kind', $filters->kind);
         }
         // The grouping key, not the display name (#50). A display name can be
         // an archive name no other row shares.
         if ($filters->game !== null) {
-            $query->eq('game_key', $filters->game);
+            $query->where('item.game_key', $filters->game);
         }
         if ($filters->map !== null) {
-            $query->eq('map_name', $filters->map);
+            $query->where('item.map_name', $filters->map);
         }
         if ($filters->tag !== []) {
-            $query->overlaps('tags', $filters->tag);
+            $query->where(function (Builder $any) use ($filters) {
+                foreach ($filters->tag as $tag) {
+                    $any->orWhereJsonContains('item.tags', $tag);
+                }
+            });
         }
         if ($filters->author !== []) {
-            $query->in('author_name', $filters->author);
+            $query->whereIn('item.author_name', $filters->author);
         }
         if ($filters->account !== []) {
-            $query->in('author_id', $filters->account);
+            $query->whereIn('item.author_id', $filters->account);
         }
-        // websearch_to_tsquery takes what a person types and never throws on punctuation.
+        // Searched last, over what the other filters keep.
         if ($filters->q !== null) {
-            $query->textSearch('search', $filters->q, type: 'websearch');
+            $query->whereIn('item.id', Items::searched(clone $query, $filters->q));
         }
 
         return $query;

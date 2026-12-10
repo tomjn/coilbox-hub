@@ -8,7 +8,9 @@ use App\Data\DataException;
 use App\Domain\Assets\Asset;
 use App\Domain\Assets\AssetResolver;
 use App\Domain\Gallery\GalleryQuery;
+use App\Domain\Gallery\Items;
 use App\Support\HubCache;
+use Illuminate\Database\QueryException;
 
 /**
  * Everything one map's page shows, `lib/maps/page.ts`, `lib/maps/mirrors.ts`
@@ -63,7 +65,7 @@ final class MapPage
             return null;
         }
         $held = AssetResolver::fetchHeldAssets([$identity, $overlay]);
-        $played = self::playedHere($client, $mapName);
+        $played = self::playedHere($mapName);
         $hosts = self::mirrorHosts($client);
         $ownedAuthorKeys = self::ownedAuthorKeys($admin, array_column($facts['authors'] ?? [], 'key'));
 
@@ -98,12 +100,12 @@ final class MapPage
     }
 
     /** Gallery items made for this map, newest first, one gallery page at most. @return list<array<string, mixed>> */
-    private static function playedHere(Client $client, string $mapName): array
+    private static function playedHere(string $mapName): array
     {
         try {
-            return $client->from('item')->select(GalleryQuery::ITEM_SUMMARY_COLUMNS)->eq('map_name', $mapName)
-                ->order('created_at', false)->limit(GalleryQuery::PAGE_SIZE)->get();
-        } catch (DataException) {
+            return Items::summaries(Items::live()->where('item.map_name', $mapName)
+                ->orderByDesc('item.created_at')->orderBy('item.id')->limit(GalleryQuery::PAGE_SIZE));
+        } catch (QueryException) {
             return [];
         }
     }

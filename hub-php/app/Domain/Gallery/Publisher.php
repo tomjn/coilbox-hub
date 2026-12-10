@@ -2,10 +2,9 @@
 
 namespace App\Domain\Gallery;
 
-use App\Data\Client;
-use App\Data\DataException;
 use App\Domain\Container\Container;
 use App\Domain\Container\Json;
+use Illuminate\Database\QueryException;
 
 /**
  * Everything between a pasted share code and a stored item, from the Next
@@ -125,16 +124,15 @@ final class Publisher
 
     /**
      * Validated fields to a stored row: run the code through {@see accept()},
-     * check the title, normalise the tags and insert. The caller has already
-     * established who is publishing and hands in a client whose row level
-     * security runs as that user.
+     * check the title, normalise the tags and insert through {@see ItemWrites}.
+     * The caller has already established who is publishing.
      *
      * @param  array{code: string, title: string, description: string, tags: list<string>}  $fields
      *                                                                                               `field` names the form field a refusal is about, so the form can show
      *                                                                                               the reason beside it. It is null when no one field is at fault.
      * @return array{ok: true, item: array<string, mixed>}|array{ok: false, reason: string, status: string, field: 'code'|'title'|null}
      */
-    public static function publish(Client $client, string $authorId, array $fields): array
+    public static function publish(string $authorId, array $fields): array
     {
         $result = self::accept($fields['code']);
         if (! $result['ok']) {
@@ -157,30 +155,23 @@ final class Publisher
 
         $accepted = $result['accepted'];
         try {
-            $item = $client->from('item')
-                ->insert([
-                    'kind' => $accepted['kind'],
-                    'kind_version' => $accepted['kindVersion'],
-                    'title' => $title,
-                    'description' => Container::trim($fields['description']),
-                    'game_name' => $accepted['gameName'],
-                    'game_key' => $accepted['gameKey'],
-                    'map_name' => $accepted['mapName'],
-                    'tags' => $tags,
-                    'container' => $accepted['container'],
-                    'author_id' => $authorId,
-                ])
-                ->select(GalleryQuery::ITEM_SUMMARY_COLUMNS)
-                ->single();
-        } catch (DataException $e) {
-            // 53400 is the rate limit trigger's errcode, passed through by PostgREST.
-            $status = $e->errorCode === '53400' ? 'rate_limited' : 'storage_error';
+            $item = ItemWrites::publish($authorId, [
+                'kind' => $accepted['kind'],
+                'kind_version' => $accepted['kindVersion'],
+                'title' => $title,
+                'description' => Container::trim($fields['description']),
+                'game_name' => $accepted['gameName'],
+                'game_key' => $accepted['gameKey'],
+                'map_name' => $accepted['mapName'],
+                'tags' => $tags,
+                'container' => $accepted['container'],
+            ]);
+        } catch (TooManyPublished $e) {
+            return ['ok' => false, 'reason' => 'Could not publish it: '.$e->getMessage(), 'status' => 'rate_limited', 'field' => null];
+        } catch (ItemRefused|QueryException $e) {
+            report($e);
 
-            if ($status === 'storage_error') {
-                report($e);
-            }
-
-            return ['ok' => false, 'reason' => $status === 'rate_limited' ? 'Could not publish it: '.$e->getMessage() : 'Could not publish it just now. Try again in a few minutes.', 'status' => $status, 'field' => null];
+            return ['ok' => false, 'reason' => 'Could not publish it just now. Try again in a few minutes.', 'status' => 'storage_error', 'field' => null];
         }
 
         return ['ok' => true, 'item' => $item];

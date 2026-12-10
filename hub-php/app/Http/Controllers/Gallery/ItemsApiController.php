@@ -2,13 +2,12 @@
 
 namespace App\Http\Controllers\Gallery;
 
-use App\Data\Data;
-use App\Data\DataException;
 use App\Domain\Container\Json;
 use App\Domain\Downloads\Downloads;
 use App\Domain\Gallery\ApiItems;
 use App\Domain\Gallery\ApiPublish;
 use App\Domain\Gallery\GalleryQuery;
+use App\Domain\Gallery\Items;
 use App\Domain\Gallery\Listings;
 use App\Domain\Gallery\Publisher;
 use App\Domain\Gallery\SearchParams;
@@ -18,6 +17,7 @@ use App\Support\Api;
 use App\Support\Bearer;
 use App\Support\HubCache;
 use App\Support\Site;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -40,18 +40,7 @@ class ItemsApiController extends Controller
         }
         $filters = $parsed['filters'];
 
-        $client = Data::anon();
-        $rows = fn (int $start, int $size) => GalleryQuery::fetchPage(
-            fn () => GalleryQuery::applyFilters(
-                GalleryQuery::applyOrder($client->from('item')->select(GalleryQuery::ITEM_SUMMARY_COLUMNS, 'exact'), $filters->sort)
-                    ->range($start, $start + $size - 1),
-                $filters,
-            )->getWithCount(),
-            fn () => GalleryQuery::applyFilters(
-                $client->from('item')->select(GalleryQuery::ITEM_SUMMARY_COLUMNS, 'exact')->range(0, 0),
-                $filters,
-            )->getWithCount(),
-        );
+        $rows = fn (int $start, int $size) => Listings::readPage($filters, $start, $size);
 
         if (! $parsed['widgets'] && ! $parsed['skins']) {
             $page = $rows(($filters->page - 1) * GalleryQuery::PAGE_SIZE, GalleryQuery::PAGE_SIZE);
@@ -59,14 +48,10 @@ class ItemsApiController extends Controller
                 return Api::error('The gallery could not be read just now.', 503);
             }
 
-            return Api::json(ApiItems::listBody($page['data'], $filters->page, $page['count']));
+            return Api::json(ApiItems::listBody($page['items'], $filters->page, $page['count']));
         }
 
-        $page = Listings::mixed($filters, function (int $start, int $size) use ($rows) {
-            $page = $rows($start, $size);
-
-            return ['items' => $page['data'], 'count' => $page['count'], 'error' => $page['error']];
-        }, $parsed['skins']);
+        $page = Listings::mixed($filters, $rows, $parsed['skins']);
         if ($page['error'] !== null) {
             return Api::error('The gallery could not be read just now.', 503);
         }
@@ -82,13 +67,13 @@ class ItemsApiController extends Controller
 
     /**
      * One item, with `container_url` pointing at `/i/<id>`. A withdrawn item
-     * is invisible to the read policy, so it is "not found" here too.
+     * is not live, so it is "not found" here too.
      */
     public function show(string $id): JsonResponse
     {
         try {
-            $item = Data::anon()->from('item')->select(GalleryQuery::ITEM_SUMMARY_COLUMNS)->eq('id', $id)->maybeSingle();
-        } catch (DataException) {
+            $item = Items::summaries(Items::live()->where('item.id', $id))[0] ?? null;
+        } catch (QueryException) {
             $item = null;
         }
         if ($item === null) {
@@ -119,7 +104,7 @@ class ItemsApiController extends Controller
             return Api::error($parsed['error'], 400);
         }
 
-        $outcome = Publisher::publish($auth->client, $auth->userId, $parsed['fields']);
+        $outcome = Publisher::publish($auth->userId, $parsed['fields']);
         if (! $outcome['ok']) {
             return Api::error($outcome['reason'], ApiPublish::statusForFailure($outcome['status']));
         }
