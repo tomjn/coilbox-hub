@@ -93,7 +93,7 @@ final class Contributions
             'items' => [
                 'count' => $items === [] ? 0 : (int) $items[0]->listing_total,
                 'recent' => $recentItems,
-                'cards' => Cards::forPage($anon, $recentItems),
+                'cards' => Cards::forPage($recentItems),
             ],
         ];
     }

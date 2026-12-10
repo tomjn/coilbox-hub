@@ -2,7 +2,6 @@
 
 namespace App\Domain\Gallery;
 
-use App\Data\Client;
 use App\Domain\Assets\Asset;
 use App\Domain\Assets\AssetResolver;
 use App\Domain\Games\Units;
@@ -70,14 +69,14 @@ final class Cards
      * @param  list<array<string, mixed>>  $items
      * @return array{pictures: array<string, array<string, mixed>>, shapes: array<string, array<string, mixed>>, counts: array<string, array<string, int>>, titles: array<string, array{title: string, tail: string|null}>, units: array<string, list<array<string, mixed>>>}
      */
-    public static function forPage(Client $client, array $items): array
+    public static function forPage(array $items): array
     {
         return [
             'pictures' => self::mapPictures($items),
-            'shapes' => self::shapes($client, $items),
-            'counts' => self::counts($client, $items),
+            'shapes' => self::shapes($items),
+            'counts' => self::counts($items),
             'titles' => self::titles($items),
-            'units' => self::unitPictures($client, $items),
+            'units' => self::unitPictures($items),
         ];
     }
 
@@ -91,7 +90,7 @@ final class Cards
      * @param  list<array<string, mixed>>  $items
      * @return array<string, list<array<string, mixed>>>
      */
-    public static function unitPictures(Client $client, array $items): array
+    public static function unitPictures(array $items): array
     {
         $cards = array_values(array_filter($items, fn ($item) => in_array($item['kind'], self::KINDS_WITH_UNIT_ART, true) && ($item['game_key'] ?? null) !== null));
         if ($cards === []) {
@@ -198,7 +197,7 @@ final class Cards
      * @param  list<array<string, mixed>>  $items
      * @return array<string, array{kind: string, mode: string|null, parts: array<string, mixed>, roles: array<string, string>}>
      */
-    public static function shapes(Client $client, array $items): array
+    public static function shapes(array $items): array
     {
         $drawable = array_values(array_filter($items, self::hasShape(...)));
         if ($drawable === []) {
@@ -237,7 +236,7 @@ final class Cards
      * @param  list<array<string, mixed>>  $items
      * @return array<string, array{unitsTouched: int, fields: int, clones: int, menuOps: int, disabled: int}>
      */
-    public static function counts(Client $client, array $items): array
+    public static function counts(array $items): array
     {
         $projects = array_values(array_filter($items, fn ($item) => $item['kind'] === 'mod-project'));
         if ($projects === []) {

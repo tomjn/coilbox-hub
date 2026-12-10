@@ -2,7 +2,6 @@
 
 namespace Tests\Unit\Gallery;
 
-use App\Data\Data;
 use App\Domain\Gallery\Cards;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -236,7 +235,7 @@ class CardsTest extends TestCase
         $this->galleryItem(['id' => $this->id('d'), 'kind' => 'scenario']);
         DB::enableQueryLog();
 
-        $shapes = Cards::shapes(Data::anon(), [
+        $shapes = Cards::shapes([
             ['id' => $this->id('a'), 'kind' => 'challenge', 'mode' => 'conquest', 'game_key' => null],
             ['id' => $this->id('b'), 'kind' => 'challenge', 'mode' => 'warpath', 'game_key' => null],
             ['id' => $this->id('c'), 'kind' => 'blueprint', 'mode' => null, 'game_key' => null],
@@ -257,7 +256,7 @@ class CardsTest extends TestCase
     {
         DB::enableQueryLog();
 
-        $shapes = Cards::shapes(Data::anon(), [
+        $shapes = Cards::shapes([
             ['id' => 'a', 'kind' => 'scenario', 'mode' => null, 'game_key' => null],
             ['id' => 'b', 'kind' => 'preset', 'mode' => null, 'game_key' => null],
         ]);
@@ -268,7 +267,7 @@ class CardsTest extends TestCase
 
     public function test_a_shape_row_the_query_answered_nothing_for_is_absent(): void
     {
-        $shapes = Cards::shapes(Data::anon(), [['id' => $this->id('a'), 'kind' => 'challenge', 'mode' => 'conquest', 'game_key' => null]]);
+        $shapes = Cards::shapes([['id' => $this->id('a'), 'kind' => 'challenge', 'mode' => 'conquest', 'game_key' => null]]);
 
         $this->assertSame([], $shapes);
     }
@@ -285,7 +284,7 @@ class CardsTest extends TestCase
         ]);
         DB::enableQueryLog();
 
-        $shapes = Cards::shapes(Data::anon(), [
+        $shapes = Cards::shapes([
             ['id' => $this->id('c'), 'kind' => 'blueprint', 'mode' => null, 'game_key' => 'ba'],
             ['id' => $this->id('f'), 'kind' => 'blueprint', 'mode' => null, 'game_key' => 'ba'],
         ]);
@@ -302,7 +301,7 @@ class CardsTest extends TestCase
         $this->galleryItem(['id' => $this->id('c'), 'kind' => 'blueprint', 'container' => ['payload' => $this->blueprintParts()]]);
         DB::enableQueryLog();
 
-        $shapes = Cards::shapes(Data::anon(), [['id' => $this->id('c'), 'kind' => 'blueprint', 'mode' => null, 'game_key' => null]]);
+        $shapes = Cards::shapes([['id' => $this->id('c'), 'kind' => 'blueprint', 'mode' => null, 'game_key' => null]]);
 
         $this->assertSame([], $this->queriesOn('game_unit'));
         $this->assertSame([], $shapes[$this->id('c')]['roles']);
@@ -319,7 +318,7 @@ class CardsTest extends TestCase
         $this->galleryItem(['id' => $this->id('b'), 'kind' => 'blueprint']);
         DB::enableQueryLog();
 
-        $counts = Cards::counts(Data::anon(), [
+        $counts = Cards::counts([
             ['id' => $this->id('a'), 'kind' => 'mod-project'],
             ['id' => $this->id('b'), 'kind' => 'blueprint'],
             ['id' => $this->id('c'), 'kind' => 'preset'],
@@ -334,7 +333,7 @@ class CardsTest extends TestCase
     {
         DB::enableQueryLog();
 
-        $counts = Cards::counts(Data::anon(), [['id' => 'a', 'kind' => 'blueprint'], ['id' => 'b', 'kind' => 'preset']]);
+        $counts = Cards::counts([['id' => 'a', 'kind' => 'blueprint'], ['id' => 'b', 'kind' => 'preset']]);
 
         $this->assertSame([], DB::getQueryLog());
         $this->assertSame([], $counts);
@@ -342,7 +341,7 @@ class CardsTest extends TestCase
 
     public function test_a_counts_row_the_query_answered_nothing_for_is_absent(): void
     {
-        $counts = Cards::counts(Data::anon(), [['id' => $this->id('a'), 'kind' => 'mod-project']]);
+        $counts = Cards::counts([['id' => $this->id('a'), 'kind' => 'mod-project']]);
 
         $this->assertSame([], $counts);
     }
@@ -353,7 +352,7 @@ class CardsTest extends TestCase
             'clones' => ['ArmPW2' => new \stdClass, ' armpw2 ' => new \stdClass, 'armham2' => new \stdClass, 'armck2' => 5, '  ' => new \stdClass],
         ]]]]);
 
-        $counts = Cards::counts(Data::anon(), [['id' => $this->id('a'), 'kind' => 'mod-project']]);
+        $counts = Cards::counts([['id' => $this->id('a'), 'kind' => 'mod-project']]);
 
         $this->assertSame(2, $counts[$this->id('a')]['clones']);
     }
@@ -362,7 +361,7 @@ class CardsTest extends TestCase
     {
         $this->galleryItem(['id' => $this->id('a'), 'kind' => 'mod-project']);
 
-        $counts = Cards::counts(Data::anon(), [['id' => $this->id('a'), 'kind' => 'mod-project']]);
+        $counts = Cards::counts([['id' => $this->id('a'), 'kind' => 'mod-project']]);
 
         $this->assertSame(0, $counts[$this->id('a')]['clones']);
     }
@@ -433,7 +432,7 @@ class CardsTest extends TestCase
         }
         DB::enableQueryLog();
 
-        $units = Cards::unitPictures(Data::anon(), [
+        $units = Cards::unitPictures([
             ['id' => $this->id('a'), 'kind' => 'mod-project', 'game_key' => 'ba'],
             ['id' => $this->id('b'), 'kind' => 'mod-project', 'game_key' => 'ba'],
             ['id' => $this->id('c'), 'kind' => 'preset', 'game_key' => 'ba'],
@@ -458,7 +457,7 @@ class CardsTest extends TestCase
         $this->project('a', $names);
         $this->galleryBuildpic('ba', 'unit29');
 
-        $units = Cards::unitPictures(Data::anon(), [['id' => $this->id('a'), 'kind' => 'mod-project', 'game_key' => 'ba']]);
+        $units = Cards::unitPictures([['id' => $this->id('a'), 'kind' => 'mod-project', 'game_key' => 'ba']]);
 
         $this->assertCount(1, $units[$this->id('a')]);
         $this->assertStringContainsString('unit29', $units[$this->id('a')][0]['url']);
@@ -475,7 +474,7 @@ class CardsTest extends TestCase
         $this->galleryBuildpic('ba', 'armpw');
         $this->galleryBuildpic('ba', 'armham');
 
-        $units = Cards::unitPictures(Data::anon(), [['id' => $this->id('m'), 'kind' => 'module', 'game_key' => 'ba']]);
+        $units = Cards::unitPictures([['id' => $this->id('m'), 'kind' => 'module', 'game_key' => 'ba']]);
 
         $this->assertCount(2, $units[$this->id('m')]);
         $this->assertStringContainsString('armpw', $units[$this->id('m')][0]['url']);
@@ -486,7 +485,7 @@ class CardsTest extends TestCase
     {
         $this->galleryItem(['id' => $this->id('a'), 'kind' => 'mod-project', 'game_key' => 'ba', 'container' => ['payload' => ['edits' => ['disabled' => ['armmex']]]]]);
 
-        $units = Cards::unitPictures(Data::anon(), [['id' => $this->id('a'), 'kind' => 'mod-project', 'game_key' => 'ba']]);
+        $units = Cards::unitPictures([['id' => $this->id('a'), 'kind' => 'mod-project', 'game_key' => 'ba']]);
 
         $this->assertSame([], $units);
         $this->assertSame('plate', Cards::artChoice(['kind' => 'mod-project', 'map_name' => null], null, null, $units[$this->id('a')] ?? null));
@@ -496,7 +495,7 @@ class CardsTest extends TestCase
     {
         DB::enableQueryLog();
 
-        $units = Cards::unitPictures(Data::anon(), [['id' => 'a', 'kind' => 'mod-project', 'game_key' => null]]);
+        $units = Cards::unitPictures([['id' => 'a', 'kind' => 'mod-project', 'game_key' => null]]);
 
         $this->assertSame([], DB::getQueryLog());
         $this->assertSame([], $units);
@@ -513,7 +512,7 @@ class CardsTest extends TestCase
 
     public function test_a_failed_read_leaves_the_plate(): void
     {
-        $units = $this->withBrokenDatabase(fn () => Cards::unitPictures(Data::anon(), [['id' => 'a', 'kind' => 'module', 'game_key' => 'ba']]));
+        $units = $this->withBrokenDatabase(fn () => Cards::unitPictures([['id' => 'a', 'kind' => 'module', 'game_key' => 'ba']]));
 
         $this->assertSame([], $units);
     }

@@ -4,7 +4,7 @@ namespace App\Data;
 
 /**
  * A PostgREST query, built the way supabase-js builds one so code ports call
- * for call: `from('item')->select('id,title')->eq('kind', 'preset')->get()`.
+ * for call: `from('map')->select('id,map_name')->eq('listed', true)->get()`.
  *
  * Filters are sent as PostgREST query parameters. Values are quoted where
  * PostgREST needs it (inside `in.(...)`), and everything is URL encoded.

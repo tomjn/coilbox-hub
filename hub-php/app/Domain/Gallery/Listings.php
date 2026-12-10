@@ -56,7 +56,7 @@ final class Listings
                 $items = [];
             }
 
-            return ['items' => $items, ...Cards::forPage(Data::anon(), $items)];
+            return ['items' => $items, ...Cards::forPage($items)];
         });
     }
 
@@ -71,7 +71,7 @@ final class Listings
                 $items = [];
             }
 
-            return ['items' => $items, ...Cards::forPage(Data::anon(), $items)];
+            return ['items' => $items, ...Cards::forPage($items)];
         });
 
         return [...$items, 'cards' => array_map(fn (array $item) => ['item' => $item], $items['items'])];
@@ -221,7 +221,7 @@ final class Listings
             $page = self::readPage($filters, $start, $size);
 
             // Titles are worked out per page, because twins only matter side by side.
-            return [...$page, ...Cards::forPage(Data::anon(), $page['items'])];
+            return [...$page, ...Cards::forPage($page['items'])];
         });
     }
 
