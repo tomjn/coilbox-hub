@@ -2,8 +2,8 @@
 
 namespace App\Domain\Maps;
 
-use App\Data\Client;
 use App\Data\Values;
+use App\Domain\Account\Caller;
 use App\Domain\Mirrors\Sources;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -26,9 +26,9 @@ final class Lookup
      * @param  list<string>  $mapNames
      * @return array<string, mixed>|null
      */
-    public static function facts(Client $client, array $mapNames): ?array
+    public static function facts(Caller $client, array $mapNames): ?array
     {
-        if ($client->role() !== 'service_role') {
+        if (! $client->isServer()) {
             return null;
         }
         try {
@@ -125,7 +125,7 @@ final class Lookup
      *
      * @return array{map_name: string|null, map: array<string, mixed>|null}|null
      */
-    public static function bySlug(Client $client, string $slug): ?array
+    public static function bySlug(Caller $client, string $slug): ?array
     {
         try {
             $name = DB::table('map')->where('slug', $slug)->value('map_name');

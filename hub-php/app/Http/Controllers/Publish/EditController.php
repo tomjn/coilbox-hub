@@ -29,7 +29,7 @@ class EditController extends Controller
 {
     public function show(string $id): Response|RedirectResponse
     {
-        $client = HubSession::client();
+        $client = HubSession::caller();
         $userId = HubSession::userId();
         if ($client === null || $userId === null) {
             // Back to this form once signed in.
@@ -75,7 +75,7 @@ class EditController extends Controller
         if ($title === '') {
             return $fail(['title' => 'Give it a title so people know what it is.']);
         }
-        $client = HubSession::client();
+        $client = HubSession::caller();
         $userId = HubSession::userId();
         if ($client === null || $userId === null) {
             return redirect('/sign-in?next='.rawurlencode('/item/'.$id.'/edit'));
@@ -115,7 +115,7 @@ class EditController extends Controller
     public function withdraw(Request $request, string $id): RedirectResponse
     {
         $withdrawn = $request->input('withdrawn') === 'true';
-        $client = HubSession::client();
+        $client = HubSession::caller();
         $userId = HubSession::userId();
         if ($client !== null && $userId !== null) {
             try {

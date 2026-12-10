@@ -62,7 +62,7 @@ class MapsController extends Controller
         // costs no database call. Someone who can edit because they own it is
         // not asked whether they want to own it. A moderator can edit every
         // map, so is still asked, or they could never claim their own.
-        $canEdit = Nav::current() !== null && MapEdits::canEdit(HubSession::client(), (string) $page['mapId']);
+        $canEdit = Nav::current() !== null && MapEdits::canEdit(HubSession::caller(), (string) $page['mapId']);
         $ownershipTargets = Nav::current() !== null && (! $canEdit || Nav::moderates()) ? MapEdits::ownershipTargets($page) : [];
 
         // Counted outside the cached page, which a new replay does not refresh.

@@ -4,6 +4,7 @@ namespace Tests\Feature\Maps;
 
 use App\Data\Data;
 use App\Data\DataException;
+use App\Domain\Account\Caller;
 use App\Domain\Maps\AuthorNames;
 use App\Domain\Maps\Authors;
 use App\Domain\Maps\Lookup;
@@ -191,7 +192,7 @@ class LocalMapsTest extends ModerationTestCase
         $this->seedCredits(self::COMET, [['Beherith', 'beherith'], ['IceXuick', 'icexuick']]);
         $this->seedCredits(self::DUNE, [['[teh]Beherith', 'teh beherith'], ['Beherith', 'beherith']]);
         $this->grantCapability();
-        $moderator = Data::forUser(self::MODERATOR, 'aal1');
+        $moderator = Caller::account(self::MODERATOR, 'aal1');
 
         $this->assertSame('refused', AuthorMerge::merge($moderator, ' ', ['x'], '', ''));
         $this->assertSame('merged', AuthorMerge::merge($moderator, 'beherith', ['teh beherith', 'beherith', ''], '', 'same person'));
@@ -235,7 +236,7 @@ class LocalMapsTest extends ModerationTestCase
         DB::table('author_alias')->insert(['from_key' => 'beh', 'to_key' => 'beherith', 'set_at' => '2026-10-01 10:00:00.000000']);
         DB::table('author_owner')->insert(['key' => 'beherith', 'user_id' => self::USER, 'created_at' => '2026-10-01 10:00:00.000000']);
 
-        $profile = Contributions::load(Data::anon(), self::USER);
+        $profile = Contributions::load(Caller::nobody(), self::USER);
 
         $this->assertSame(3, $profile['maps']['count']);
         $this->assertSame(['comet', 'dune', 'both'], array_column($profile['maps']['recent'], 'slug'));
@@ -249,9 +250,9 @@ class LocalMapsTest extends ModerationTestCase
         DB::table('author_alias')->insert(['from_key' => 'beh', 'to_key' => 'beherith', 'set_at' => '2026-10-01 10:00:00.000000']);
         DB::table('author_owner')->insert(['key' => 'beherith', 'user_id' => self::USER, 'created_at' => '2026-10-01 10:00:00.000000']);
         $this->grantCapability('can_moderate', self::MODERATOR);
-        $owner = Data::forUser(self::USER, 'aal1');
-        $stranger = Data::forUser(self::STRANGER, 'aal1');
-        $moderator = Data::forUser(self::MODERATOR, 'aal1');
+        $owner = Caller::account(self::USER, 'aal1');
+        $stranger = Caller::account(self::STRANGER, 'aal1');
+        $moderator = Caller::account(self::MODERATOR, 'aal1');
         $values = fn () => DB::table('map_download_source')->orderBy('sort_order')->pluck('value')->all();
         $source = fn (string $value) => json_encode([['kind' => 'url', 'value' => $value, 'asset' => '', 'filename' => 'c.sd7']]);
 
@@ -263,7 +264,7 @@ class LocalMapsTest extends ModerationTestCase
         // A stranger neither replaces nor adds a source, and the list stays as it was.
         $this->assertSame(MapEdits::DOWNLOADS_MESSAGES['notAllowed'], MapEdits::editDownloadSources($stranger, self::STRANGER, 'comet', '[]')['message']);
         $this->assertSame(403, MapEdits::addDownloadSource($stranger, 'Comet 1.0', 'url', 'https://x.test/c.sd7', 'c.sd7')['status']);
-        foreach ([Data::anon(), Data::admin()] as $nobody) {
+        foreach ([Caller::nobody(), Caller::server()] as $nobody) {
             $this->assertSame(403, MapEdits::addDownloadSource($nobody, 'Comet 1.0', 'url', 'https://x.test/c.sd7', 'c.sd7')['status']);
         }
         $this->assertSame(['https://owner.test/c.sd7'], $values());
@@ -314,13 +315,13 @@ class LocalMapsTest extends ModerationTestCase
         DB::table('author_owner')->insert(['key' => 'beherith', 'user_id' => self::USER, 'created_at' => '2026-10-01 10:00:00.000000']);
         $before = (array) DB::table('map')->where('id', self::COMET)->first(['curated_tags', 'featured_at', 'featured_by', 'updated_at']);
 
-        foreach ([null, Data::anon(), Data::forUser(self::STRANGER, 'aal1'), Data::forUser(self::USER, 'aal1'), Data::admin()] as $session) {
+        foreach ([null, Caller::nobody(), Caller::account(self::STRANGER, 'aal1'), Caller::account(self::USER, 'aal1'), Caller::server()] as $session) {
             $this->assertFalse(MapModeration::setCuratedTags($session, self::COMET, ['chokepoint']));
             $this->assertSame('notAllowed', MapModeration::setFeatured($session, self::COMET, true, self::STRANGER));
         }
         $this->assertSame($before, (array) DB::table('map')->where('id', self::COMET)->first(['curated_tags', 'featured_at', 'featured_by', 'updated_at']));
 
-        $moderator = Data::forUser(self::MODERATOR, 'aal1');
+        $moderator = Caller::account(self::MODERATOR, 'aal1');
         $this->assertTrue(MapModeration::setCuratedTags($moderator, self::COMET, ['chokepoint']));
         $this->assertSame('changed', MapModeration::setFeatured($moderator, self::COMET, true, self::MODERATOR));
         $after = DB::table('map')->where('id', self::COMET)->first(['curated_tags', 'featured_by', 'featured_at', 'updated_at']);
@@ -338,7 +339,7 @@ class LocalMapsTest extends ModerationTestCase
     {
         DB::table('profile')->insert(['user_id' => self::USER, 'display_name' => 'Requester', 'created_at' => '2026-10-01 10:00:00.000000', 'updated_at' => '2026-10-01 10:00:00.000000']);
         $this->seedMap(self::COMET, 'Comet 1.0', 'comet');
-        $user = Data::forUser(self::USER, 'aal1');
+        $user = Caller::account(self::USER, 'aal1');
 
         $this->assertSame('sent', MapOwnership::ask($user, self::USER, self::COMET, null, 'mine'));
         $this->assertSame(['Requester', 'open'], [DB::table('map_ownership_request')->value('requested_by_name'), DB::table('map_ownership_request')->value('state')]);
@@ -355,12 +356,12 @@ class LocalMapsTest extends ModerationTestCase
         $this->grantCapability('can_moderate', self::STRANGER);
         $this->seedMap(self::COMET, 'Comet 1.0', 'comet');
         $this->seedCredits(self::COMET, [['Beh', 'beherith']]);
-        $mapper = Data::forUser(self::USER, 'aal1');
+        $mapper = Caller::account(self::USER, 'aal1');
         $this->assertFalse(MapEdits::canEdit($mapper, self::COMET));
         DB::table('map_ownership_request')->insert(['requested_by' => self::USER, 'requested_by_name' => 'Mapper', 'author_key' => 'beherith', 'state' => 'open', 'created_at' => '2026-10-01 10:00:00.000000']);
         $id = (string) DB::table('map_ownership_request')->value('id');
 
-        $this->assertTrue(MapOwnership::decideRequest(Data::forUser(self::STRANGER, 'aal1'), self::STRANGER, $id, true));
+        $this->assertTrue(MapOwnership::decideRequest(Caller::account(self::STRANGER, 'aal1'), self::STRANGER, $id, true));
 
         $this->assertSame([self::USER], DB::table('author_owner')->where('key', 'beherith')->pluck('user_id')->all());
         $this->assertSame('approved', DB::table('map_ownership_request')->value('state'));
@@ -374,7 +375,7 @@ class LocalMapsTest extends ModerationTestCase
         DB::table('map_ownership_request')->insert(['requested_by' => self::USER, 'requested_by_name' => 'Mapper', 'author_key' => 'beherith', 'state' => 'open', 'created_at' => '2026-10-01 10:00:00.000000']);
         $id = (string) DB::table('map_ownership_request')->value('id');
 
-        $this->assertTrue(MapOwnership::decideRequest(Data::forUser(self::STRANGER, 'aal1'), self::STRANGER, $id, true));
+        $this->assertTrue(MapOwnership::decideRequest(Caller::account(self::STRANGER, 'aal1'), self::STRANGER, $id, true));
 
         $this->assertSame([self::USER], DB::table('author_owner')->where('key', 'beherith')->pluck('user_id')->all());
     }
@@ -386,7 +387,7 @@ class LocalMapsTest extends ModerationTestCase
         $pack = '00000000-0000-4000-8000-0000000000bb';
         DB::table('map_pack')->insert(['id' => $pack, 'title' => 'Classics', 'created_at' => '2026-10-01 10:00:00.000000']);
         DB::table('map_pack_map')->insert(['pack_id' => $pack, 'map_name' => 'Dune 1.0', 'position' => 0]);
-        $admin = Data::admin();
+        $admin = Caller::server();
 
         $added = MapPacks::addToPack($pack, ['COMET_V1.SD7', ' ', 'dune 1.0', 'nothing']);
         $this->assertSame([
@@ -413,18 +414,18 @@ class LocalMapsTest extends ModerationTestCase
         $before = $counts();
 
         // Only the hub's own server code, with the admin client, may call these.
-        foreach ([Data::anon(), Data::forUser(self::USER, 'aal1')] as $client) {
+        foreach ([Caller::nobody(), Caller::account(self::USER, 'aal1')] as $client) {
             $this->assertNull(Lookup::facts($client, ['Comet 1.0']));
             $this->assertSame(['ok' => false, 'rateLimited' => false], Submit::write($client, [['entry' => ['map_name' => 'New 1.0'], 'slug' => 'new', 'slug_alternative' => 'new-1', 'facts_digest' => 'd']], self::USER));
             $this->assertFalse(MapModeration::clearFacts($client, self::COMET));
             $this->assertSame('refused', AuthorMerge::merge($client, 'beherith', ['other'], 'Name', ''));
             $this->assertFalse(MapPacks::addMaps($client, $pack, ['Comet 1.0'])['ok']);
         }
-        $this->assertArrayHasKey('Comet 1.0', Lookup::facts(Data::admin(), ['Comet 1.0']));
+        $this->assertArrayHasKey('Comet 1.0', Lookup::facts(Caller::server(), ['Comet 1.0']));
 
         // Nobody signed in, and the admin client, may edit no map.
-        $this->assertFalse(MapEdits::canEdit(Data::anon(), self::COMET));
-        $this->assertFalse(MapEdits::canEdit(Data::admin(), self::COMET));
+        $this->assertFalse(MapEdits::canEdit(Caller::nobody(), self::COMET));
+        $this->assertFalse(MapEdits::canEdit(Caller::server(), self::COMET));
         $this->assertFalse(MapEdits::canEdit(null, self::COMET));
         $this->assertSame([], MapEditors::editableMapIds(null, true));
 
@@ -445,8 +446,8 @@ class LocalMapsTest extends ModerationTestCase
         DB::table('author_owner')->insert(['key' => 'beherith', 'user_id' => self::USER, 'created_at' => '2026-10-01 10:00:00.000000']);
 
         $this->assertSame([self::COMET], MapEditors::editableMapIds(self::USER, false));
-        $this->assertTrue(MapEdits::canEdit(Data::forUser(self::USER, 'aal1'), self::COMET));
-        $this->assertFalse(MapEdits::canEdit(Data::forUser(self::USER, 'aal1'), self::DUNE));
+        $this->assertTrue(MapEdits::canEdit(Caller::account(self::USER, 'aal1'), self::COMET));
+        $this->assertFalse(MapEdits::canEdit(Caller::account(self::USER, 'aal1'), self::DUNE));
         $this->assertNull(MapEditors::editableMapIds(self::STRANGER, true));
     }
 

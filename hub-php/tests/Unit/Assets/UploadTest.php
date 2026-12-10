@@ -2,7 +2,7 @@
 
 namespace Tests\Unit\Assets;
 
-use App\Data\Data;
+use App\Domain\Account\Caller;
 use App\Domain\Assets\AssetResolver;
 use App\Domain\Assets\Caps;
 use App\Domain\Assets\Upload;
@@ -271,7 +271,7 @@ class UploadTest extends TestCase
     public function test_capabilities(): void
     {
         $this->grant('can_moderate');
-        $user = Data::forUser(self::USER, 'aal1');
+        $user = Caller::account(self::USER, 'aal1');
         $this->assertTrue(Upload::skipsQueue($user));
         $this->assertFalse(Upload::mayReplaceAnyAsset($user));
 
@@ -291,7 +291,7 @@ class UploadTest extends TestCase
     public function test_a_capability_that_could_not_be_read_is_no(): void
     {
         $this->grant('can_moderate', 'can_replace_any_asset');
-        $user = Data::forUser(self::USER, 'aal1');
+        $user = Caller::account(self::USER, 'aal1');
         $this->withBrokenDatabase(function () use ($user) {
             $this->assertFalse(Upload::skipsQueue($user));
             $this->assertFalse(Upload::mayReplaceAnyAsset($user));

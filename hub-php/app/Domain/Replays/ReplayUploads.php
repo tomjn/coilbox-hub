@@ -38,7 +38,7 @@ final class ReplayUploads
         // Only the summary can be checked now. #663 checks the name against the file, unless the sender seeded it.
         // An autohost that sends no summary seeds the match, and the check builds the summary from the file (#751).
         $seeded = $request['summary'] === null || ! ReplaySummary::names($request['summary'], $request['name']);
-        if ($seeded && ! ReplaySeeders::has($auth->userId) && ! Access::isModerator($auth->client)) {
+        if ($seeded && ! ReplaySeeders::has($auth->userId) && ! Access::isModerator($auth->caller)) {
             return self::fail(422, 'Nobody called "'.$request['name'].'" played or watched this match.', 'not_in_replay');
         }
 

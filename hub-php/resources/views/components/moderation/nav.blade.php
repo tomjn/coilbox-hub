@@ -8,7 +8,7 @@
      one row that scrolls sideways rather than three rows of links. --}}
 @php
     $sections = \App\Http\Controllers\Moderation\ModerationController::SECTIONS;
-    $client = \App\Auth\HubSession::client();
+    $client = \App\Auth\HubSession::caller();
     $waiting = $client === null ? [] : \App\Domain\Moderation\Waiting::counts($client);
     $link = '-mb-px flex items-center gap-1.5 whitespace-nowrap border-b-2 px-2 py-2 text-sm transition-colors';
 @endphp

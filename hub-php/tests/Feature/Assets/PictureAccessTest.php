@@ -2,9 +2,8 @@
 
 namespace Tests\Feature\Assets;
 
-use App\Data\Client;
-use App\Data\Data;
 use App\Data\Values;
+use App\Domain\Account\Caller;
 use App\Domain\Assets\AssetResolver;
 use App\Domain\Assets\AssetRows;
 use App\Domain\Assets\AssetWrites;
@@ -63,15 +62,15 @@ class PictureAccessTest extends ModerationTestCase
         return $rows;
     }
 
-    /** @return array<string, Client> */
+    /** @return array<string, Caller> */
     private function nonModerators(): array
     {
         $this->hubToken(self::STRANGER);
 
         return [
-            'signed out' => Data::anon(),
-            'signed in without can_moderate' => Data::forUser(self::STRANGER, 'aal1'),
-            'the hub itself' => Data::admin(),
+            'signed out' => Caller::nobody(),
+            'signed in without can_moderate' => Caller::account(self::STRANGER, 'aal1'),
+            'the hub itself' => Caller::server(),
         ];
     }
 
@@ -83,11 +82,11 @@ class PictureAccessTest extends ModerationTestCase
             'reported_source_hash' => 'raw-def', 'reported_by' => self::UPLOADER, 'at' => Values::now(),
         ]);
         $calls = [
-            'approve' => fn (Client $c) => PictureModeration::approve($c, [self::ASSET]),
-            'reject' => fn (Client $c) => PictureModeration::reject($c, self::ASSET, 'safety'),
-            'return' => fn (Client $c) => PictureModeration::return($c, self::ASSET),
-            'approvedSourceConflicts' => fn (Client $c) => PictureModeration::approvedSourceConflicts($c, 10),
-            'acknowledgeSourceConflict' => fn (Client $c) => PictureModeration::acknowledgeSourceConflict($c, 7),
+            'approve' => fn (Caller $c) => PictureModeration::approve($c, [self::ASSET]),
+            'reject' => fn (Caller $c) => PictureModeration::reject($c, self::ASSET, 'safety'),
+            'return' => fn (Caller $c) => PictureModeration::return($c, self::ASSET),
+            'approvedSourceConflicts' => fn (Caller $c) => PictureModeration::approvedSourceConflicts($c, 10),
+            'acknowledgeSourceConflict' => fn (Caller $c) => PictureModeration::acknowledgeSourceConflict($c, 7),
         ];
         $clients = $this->nonModerators();
         $before = $this->rowCounts();
@@ -116,7 +115,7 @@ class PictureAccessTest extends ModerationTestCase
         $this->asset();
 
         $this->expectException(InvalidArgumentException::class);
-        PictureModeration::reject(Data::forUser(self::MODERATOR, 'aal1'), self::ASSET, 'unrecorded');
+        PictureModeration::reject(Caller::account(self::MODERATOR, 'aal1'), self::ASSET, 'unrecorded');
     }
 
     public function test_the_job_functions_answer_only_the_job_token(): void

@@ -2,8 +2,7 @@
 
 namespace Tests\Feature\Mirrors;
 
-use App\Data\Client;
-use App\Data\Data;
+use App\Domain\Account\Caller;
 use App\Domain\Mirrors\B64;
 use App\Domain\Mirrors\Identity;
 use App\Domain\Mirrors\MirrorRequests;
@@ -79,11 +78,11 @@ class MirrorRequestsTest extends ModerationTestCase
         ]);
     }
 
-    private function moderator(): Client
+    private function moderator(): Caller
     {
         $this->grantCapability();
 
-        return Data::forUser(self::MODERATOR, 'aal1');
+        return Caller::account(self::MODERATOR, 'aal1');
     }
 
     private function submit(array $overrides = []): array

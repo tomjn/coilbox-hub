@@ -5,6 +5,7 @@ namespace Tests\Feature\Mirrors;
 use App\Data\Data;
 use App\Data\DataException;
 use App\Data\Values;
+use App\Domain\Account\Caller;
 use App\Domain\Games\Query;
 use App\Domain\Maps\Lookup;
 use App\Domain\Mirrors\ArchivePages;
@@ -368,7 +369,7 @@ class LocalMirrorsTest extends ModerationTestCase
     {
         $this->archive();
         $this->held();
-        $session = Data::forUser(self::USER, 'aal1');
+        $session = Caller::account(self::USER, 'aal1');
 
         $status = ArchivePages::forMap($session, self::MAP);
         $this->assertSame([[
@@ -377,7 +378,7 @@ class LocalMirrorsTest extends ModerationTestCase
             'filename' => 'Comet Catcher 1.8.sd7', 'listed_at' => '2026-11-18T10:00:00+00:00', 'created_at' => '2026-11-18T09:00:00+00:00',
             'removed_at' => null, 'removal_reason' => null,
         ]], $status);
-        $this->assertNull(ArchivePages::forMap(Data::forUser(self::MODERATOR, 'aal1'), self::MAP));
+        $this->assertNull(ArchivePages::forMap(Caller::account(self::MODERATOR, 'aal1'), self::MAP));
     }
 
     public function test_the_data_client_refuses_the_mirror_tables(): void

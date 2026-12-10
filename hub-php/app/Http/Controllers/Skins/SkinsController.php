@@ -27,12 +27,12 @@ class SkinsController extends Controller
         if ($skin === null) {
             // A moderator still opens a removed listing, to restore it. Everyone else gets the missing page.
             $skin = Skins::findRemoved($id);
-            abort_if($skin === null || ! Access::isModerator(HubSession::client()), 404);
+            abort_if($skin === null || ! Access::isModerator(HubSession::caller()), 404);
 
             return view('skins.removed', ['title' => $skin['title'], 'robots' => 'noindex', 'skin' => $skin, 'filters' => GalleryQuery::parseFilters([])]);
         }
         $owner = $userId !== null && $skin['owner_user_id'] === $userId;
-        $moderator = Access::isModerator(HubSession::client());
+        $moderator = Access::isModerator(HubSession::caller());
 
         return view('skins.show', [
             'title' => $skin['title'],
@@ -71,7 +71,7 @@ class SkinsController extends Controller
     public function report(Request $request, string $id): RedirectResponse
     {
         $path = Skins::pagePath($id);
-        $client = HubSession::client();
+        $client = HubSession::caller();
         $userId = HubSession::userId();
         if ($client === null || $userId === null) {
             return redirect('/sign-in?next='.rawurlencode($path));
@@ -86,6 +86,6 @@ class SkinsController extends Controller
     /** @param array<string, mixed> $skin */
     private static function mayManage(array $skin, ?string $userId): bool
     {
-        return Skins::mayManage($skin, $userId, fn () => Access::isModerator(HubSession::client()));
+        return Skins::mayManage($skin, $userId, fn () => Access::isModerator(HubSession::caller()));
     }
 }

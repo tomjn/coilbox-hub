@@ -2,9 +2,9 @@
 
 namespace App\Domain\Moderation;
 
-use App\Data\Client;
 use App\Data\Tables;
 use App\Data\Values;
+use App\Domain\Account\Caller;
 use App\Domain\Account\Capabilities;
 use App\Domain\Games\Stored;
 use App\Domain\Maps\AuthorNames;
@@ -183,7 +183,7 @@ final class AuthorMerge
      *
      * @param  list<string>  $keys
      */
-    public static function merge(?Client $session, string $into, array $keys, string $name, string $note): string
+    public static function merge(?Caller $session, string $into, array $keys, string $name, string $note): string
     {
         if (! Capabilities::isModerator($session)) {
             return 'refused';
@@ -247,7 +247,7 @@ final class AuthorMerge
      * Withdraw a merge. The evidence, `map_author.raw`, was never touched.
      * False when the session may not moderate or the delete failed.
      */
-    public static function unmerge(?Client $session, string $fromKey): bool
+    public static function unmerge(?Caller $session, string $fromKey): bool
     {
         if (! Capabilities::isModerator($session)) {
             return false;

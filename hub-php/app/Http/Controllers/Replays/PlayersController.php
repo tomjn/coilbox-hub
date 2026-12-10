@@ -58,7 +58,7 @@ class PlayersController extends Controller
         $userId = HubSession::userId();
         $owner = $claim !== null && $claim->user_id === $userId;
         // Asked only when a claim is there to remove, so most views ask nothing.
-        $moderator = $claim !== null && $userId !== null && ! $owner && Access::isModerator(HubSession::client());
+        $moderator = $claim !== null && $userId !== null && ! $owner && Access::isModerator(HubSession::caller());
         $path = $number === null ? '' : Players::href($server, $number);
         if ($claim !== null && $claim->hide_page && ! $owner) {
             return response()->view('players.hidden', ['path' => $path, 'moderator' => $moderator]);
@@ -113,7 +113,7 @@ class PlayersController extends Controller
             return redirect('/sign-in?next='.rawurlencode($path));
         }
         $claim = PlayerClaims::of($serverId, $number) ?? abort(404);
-        if ($claim->user_id !== $userId && ! Access::isModerator(HubSession::client())) {
+        if ($claim->user_id !== $userId && ! Access::isModerator(HubSession::caller())) {
             abort(403);
         }
         // A moderator removes whichever claim stands. An owner removes only their own, in case it changed hands since the check.

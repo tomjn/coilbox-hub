@@ -2,8 +2,8 @@
 
 namespace App\Domain\Moderation;
 
-use App\Data\Client;
 use App\Data\Values;
+use App\Domain\Account\Caller;
 use App\Domain\Account\Capabilities;
 use App\Domain\Account\NotAllowed;
 use App\Domain\Games\DownloadOffers;
@@ -70,7 +70,7 @@ final class GameDecisions
      * except that this returns false when the request was approved and
      * ownership still did not move.
      */
-    public static function decideRequest(Client $session, string $userId, string $id, bool $approve): bool
+    public static function decideRequest(Caller $session, string $userId, string $id, bool $approve): bool
     {
         if ($id === '' || ! Access::isModerator($session)) {
             return true;
@@ -116,7 +116,7 @@ final class GameDecisions
      *
      * @return array{ok: bool, message: string, flash?: string}
      */
-    public static function setGameVisibility(Client $session, string $userId, string $shortname, bool $hidden): array
+    public static function setGameVisibility(Caller $session, string $userId, string $shortname, bool $hidden): array
     {
         if ($shortname === '') {
             return ['ok' => false, 'message' => self::VISIBILITY_MESSAGES['notSent']];
@@ -139,7 +139,7 @@ final class GameDecisions
     }
 
     /** @return array{ok: bool, message: string, flash?: string} */
-    public static function setVersionVisibility(Client $session, string $userId, string $shortname, string $version, bool $hidden): array
+    public static function setVersionVisibility(Caller $session, string $userId, string $shortname, string $version, bool $hidden): array
     {
         $version = mb_substr($version, 0, 64);
         if ($shortname === '' || $version === '') {
@@ -169,7 +169,7 @@ final class GameDecisions
      *
      * @return array{ok: bool, message: string}
      */
-    public static function setGameFeatured(Client $session, string $userId, string $shortname, bool $featured): array
+    public static function setGameFeatured(Caller $session, string $userId, string $shortname, bool $featured): array
     {
         $shortname = trim($shortname);
         if ($shortname === '') {
@@ -202,9 +202,9 @@ final class GameDecisions
      *
      * @return array{ok: bool, message: string}
      */
-    public static function decideOffer(Client $session, int $offerId, bool $accept): array
+    public static function decideOffer(Caller $session, int $offerId, bool $accept): array
     {
-        $userId = $session->role() === 'authenticated' ? $session->knownUserId() : null;
+        $userId = $session->userId();
         try {
             $decided = DownloadOffers::decide($userId, Capabilities::isModerator($session), $offerId, $accept);
         } catch (NotAllowed) {

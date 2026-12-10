@@ -2,9 +2,9 @@
 
 namespace App\Domain\Mirrors;
 
-use App\Data\Client;
 use App\Data\Tables;
 use App\Data\Values;
+use App\Domain\Account\Caller;
 use App\Domain\Moderation\Access;
 use App\Domain\Points\CommunityPoints;
 use App\Support\HubCache;
@@ -53,7 +53,7 @@ final class Removal
     ];
 
     /** @return array{ok: bool, message: string} */
-    public static function remove(Client $client, string $id, string $reason, ?string $note): array
+    public static function remove(Caller $client, string $id, string $reason, ?string $note): array
     {
         try {
             $outcome = self::removeArchive($client, $id, $reason, $note);
@@ -75,7 +75,7 @@ final class Removal
     }
 
     /** @return array{ok: bool, message: string} */
-    public static function dismiss(Client $client, string $archiveId): array
+    public static function dismiss(Caller $client, string $archiveId): array
     {
         try {
             $count = self::dismissMismatches($client, $archiveId);
@@ -92,9 +92,9 @@ final class Removal
      * Removes or withdraws a listed archive. Answers `removed` or why not.
      * Was `remove_archive`.
      */
-    public static function removeArchive(?Client $client, string $id, ?string $reason, ?string $note): string
+    public static function removeArchive(?Caller $client, string $id, ?string $reason, ?string $note): string
     {
-        $user = $client?->knownUserId();
+        $user = $client?->userId();
         if ($user === null) {
             return 'not_allowed';
         }
@@ -141,9 +141,9 @@ final class Removal
     }
 
     /** Closes an archive's open mismatch reports for a moderator. Answers how many. Was `dismiss_archive_mismatches`. */
-    public static function dismissMismatches(?Client $client, string $archiveId): int
+    public static function dismissMismatches(?Caller $client, string $archiveId): int
     {
-        $user = $client?->knownUserId();
+        $user = $client?->userId();
         if ($user === null || ! Access::isModerator($client)) {
             return 0;
         }

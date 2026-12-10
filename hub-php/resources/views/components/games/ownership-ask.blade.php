@@ -13,7 +13,7 @@
     $answer = session('gameOwnership');
     $known = is_string($answer) && isset(GameEdits::OWNERSHIP_MESSAGES[$answer]);
     $ok = $known && in_array($answer, ['sent', 'already'], true);
-    $session = HubSession::client();
+    $session = HubSession::caller();
     $userId = HubSession::userId();
     $asked = ! $ok && $session !== null && $userId !== null && is_string($gameId) && GameEdits::askedToOwn($userId, $gameId);
 @endphp

@@ -2,7 +2,7 @@
 
 namespace App\Domain\Moderation;
 
-use App\Data\Client;
+use App\Domain\Account\Caller;
 use App\Domain\Assets\AssetResolver;
 use App\Domain\Assets\AssetRows;
 use App\Domain\Assets\PictureModeration;
@@ -126,7 +126,7 @@ final class Queue
      *
      * @return array{source: 'url', url: string, mime: string}|array{source: 'bytes', bytes: string, mime: string}|null
      */
-    public static function fetchObject(Client $admin, string $id): ?array
+    public static function fetchObject(Caller $admin, string $id): ?array
     {
         $row = DB::table('asset')->where('id', $id)->first(['path', 'tier', 'mime']);
         $row = $row === null ? null : (array) $row;
@@ -185,7 +185,7 @@ final class Queue
      *
      * @param  list<string>  $ids
      */
-    public static function approve(Client $session, array $ids): int
+    public static function approve(Caller $session, array $ids): int
     {
         if ($ids === []) {
             return 0;
@@ -198,7 +198,7 @@ final class Queue
     }
 
     /** Reject one picture as `editorial` or `safety`. Nothing deletes the row. */
-    public static function reject(Client $session, string $id, string $kind): bool
+    public static function reject(Caller $session, string $id, string $kind): bool
     {
         try {
             return PictureModeration::reject($session, $id, $kind);
@@ -208,7 +208,7 @@ final class Queue
     }
 
     /** Put an editorial rejection back. A safety one stays. */
-    public static function return(Client $session, string $id): bool
+    public static function return(Caller $session, string $id): bool
     {
         try {
             return PictureModeration::return($session, $id);

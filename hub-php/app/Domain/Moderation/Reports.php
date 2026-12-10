@@ -21,7 +21,7 @@ use Illuminate\Support\Str;
  *   an error.
  * - Only a moderator reads, closes or reopens reports. Every caller of
  *   {@see close()} and {@see reopen()} has checked that first, with
- *   {@see Access::moderatorClient()}.
+ *   {@see Access::moderatorCaller()}.
  */
 final class Reports
 {

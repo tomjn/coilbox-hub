@@ -7,10 +7,10 @@ use App\Auth\HubAccounts;
 use App\Auth\HubSession;
 use App\Auth\HubSignIn;
 use App\Auth\QrCode;
-use App\Data\Client;
 use App\Data\Values;
 use App\Domain\Account\AccountRows;
 use App\Domain\Account\AccountRules;
+use App\Domain\Account\Caller;
 use App\Domain\Account\Capabilities;
 use App\Domain\Points\CommunityPoints;
 use App\Domain\Profile\Profiles;
@@ -42,7 +42,7 @@ class AccountController
 
     public function show(Request $request): View|RedirectResponse
     {
-        $client = HubSession::client();
+        $client = HubSession::caller();
         $userId = HubSession::userId();
         if ($client === null || $userId === null) {
             return redirect('/publish');
@@ -85,7 +85,7 @@ class AccountController
 
     public function rename(Request $request): RedirectResponse
     {
-        $client = HubSession::client() ?? abort(redirect('/publish'));
+        $client = HubSession::caller() ?? abort(redirect('/publish'));
         $checked = AccountRules::checkDisplayName($request->input('displayName'));
         $typed = is_string($request->input('displayName')) ? $request->input('displayName') : null;
         if (isset($checked['error'])) {
@@ -309,7 +309,7 @@ class AccountController
         return $out;
     }
 
-    private static function capabilityAccess(Client $client, string $capability): string
+    private static function capabilityAccess(Caller $client, string $capability): string
     {
         return Capabilities::access($client, $capability);
     }

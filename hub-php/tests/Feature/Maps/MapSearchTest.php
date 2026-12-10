@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Maps;
 
-use App\Data\Data;
+use App\Domain\Account\Caller;
 use App\Domain\Gallery\GalleryQuery;
 use App\Domain\Gallery\Items;
 use App\Domain\Maps\Submit;
@@ -117,11 +117,11 @@ class MapSearchTest extends TestCase
             'world_height_max' => 300, 'min_wind' => null, 'max_wind' => null, 'tidal_strength' => null, 'void_water' => null,
             'void_ground' => null, 'water_coverage' => null, 'appearance' => new \stdClass, 'points' => ['start' => [], 'metal' => [], 'geo' => []],
         ];
-        Submit::write(Data::admin(), [Submit::build($entry)], self::USER);
+        Submit::write(Caller::server(), [Submit::build($entry)], self::USER);
         $this->assertSame(['Golden Valley 1.0'], $this->names('wiggle'));
 
         // A newer reading of the archive credits somebody else.
-        Submit::write(Data::admin(), [Submit::build(['author' => 'Someone Else', 'catalog_version' => 2] + $entry)], self::USER);
+        Submit::write(Caller::server(), [Submit::build(['author' => 'Someone Else', 'catalog_version' => 2] + $entry)], self::USER);
         $this->assertSame([], $this->names('wiggle'));
         $this->assertSame(['Golden Valley 1.0'], $this->names('someone'));
     }
@@ -132,7 +132,7 @@ class MapSearchTest extends TestCase
         $this->assertSame([], $this->names('jools'));
 
         DB::table('user_capability')->insert(['user_id' => self::USER, 'capability' => 'can_moderate', 'granted_at' => '2026-01-01 00:00:00.000000']);
-        $moderator = Data::forUser(self::USER, 'aal1');
+        $moderator = Caller::account(self::USER, 'aal1');
         $this->assertSame('merged', AuthorMerge::merge($moderator, 'icexuick', ['beherith'], 'Jools', ''));
         $this->assertSame(['All_That_Glitters_v2.2', 'Comet Catcher Redux'], $this->names('jools'));
         $this->assertSame([], $this->names('beherith'));

@@ -19,7 +19,7 @@ class OwnershipController extends ModerationController
 {
     public function index(Request $request): View|RedirectResponse
     {
-        $client = Access::moderatorClient();
+        $client = Access::moderatorCaller();
         if ($client === null) {
             return Access::refuse(OwnershipRequests::PAGE);
         }
@@ -43,7 +43,7 @@ class OwnershipController extends ModerationController
     public function decide(Request $request): RedirectResponse
     {
         $back = redirect(OwnershipRequests::href(OwnershipRequests::kind($request->input('show_kind')), OwnershipRequests::state($request->input('show_state'))));
-        $session = HubSession::client();
+        $session = HubSession::caller();
         $userId = HubSession::userId();
         if ($session === null || $userId === null) {
             return $back;

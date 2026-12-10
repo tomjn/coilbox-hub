@@ -2,8 +2,8 @@
 
 namespace App\Domain\Assets;
 
-use App\Data\Client;
 use App\Data\DataException;
+use App\Domain\Account\Caller;
 use App\Support\Site;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -41,7 +41,7 @@ final class Bucket
      *
      * @return array{bytes: string, mime: string}|array{promoted: string}|null
      */
-    public static function fetchApprovedStagedPicture(Client $admin, string $path): ?array
+    public static function fetchApprovedStagedPicture(Caller $admin, string $path): ?array
     {
         // `static` sorts after `bucket`, so descending puts a promoted row first.
         try {

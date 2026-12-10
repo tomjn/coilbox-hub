@@ -22,7 +22,7 @@ class TrailController extends ModerationController
 {
     public function index(Request $request): View|RedirectResponse
     {
-        $client = Access::moderatorClient();
+        $client = Access::moderatorCaller();
         if ($client === null) {
             return Access::refuse('/moderation/trail');
         }
@@ -45,7 +45,7 @@ class TrailController extends ModerationController
      */
     public function return(Request $request): RedirectResponse
     {
-        $client = Access::moderatorClient();
+        $client = Access::moderatorCaller();
         $ids = Queue::pictureIds((array) $request->input('asset', []));
         if ($client === null || $ids === []) {
             return $this->back('/moderation/trail');

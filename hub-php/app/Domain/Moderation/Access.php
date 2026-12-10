@@ -3,7 +3,7 @@
 namespace App\Domain\Moderation;
 
 use App\Auth\HubSession;
-use App\Data\Client;
+use App\Domain\Account\Caller;
 use App\Domain\Account\Capabilities;
 use App\Http\Controllers\Auth\AccountController;
 use Illuminate\Http\RedirectResponse;
@@ -30,7 +30,7 @@ final class Access
     }
 
     /** Whether this client's session may moderate. An error is a no. */
-    public static function isModerator(?Client $client): bool
+    public static function isModerator(?Caller $client): bool
     {
         return Capabilities::isModerator($client);
     }
@@ -39,9 +39,9 @@ final class Access
      * The signed in visitor's own client when they may moderate, otherwise
      * null. Every page and every action asks this first.
      */
-    public static function moderatorClient(): ?Client
+    public static function moderatorCaller(): ?Caller
     {
-        $client = HubSession::client();
+        $client = HubSession::caller();
 
         return self::isModerator($client) ? $client : null;
     }
@@ -49,7 +49,7 @@ final class Access
     /** What the visitor may do with one capability. Signed out, or an error, is `none`. */
     public static function capabilityAccess(string $capability): string
     {
-        return Capabilities::access(HubSession::client(), $capability);
+        return Capabilities::access(HubSession::caller(), $capability);
     }
 
     /**

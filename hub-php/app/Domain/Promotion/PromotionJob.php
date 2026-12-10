@@ -2,9 +2,10 @@
 
 namespace App\Domain\Promotion;
 
-use App\Data\Client;
 use App\Data\StagedObjects;
 use App\Data\Values;
+use App\Domain\Account\Caller;
+use App\Domain\Account\NotAllowed;
 use App\Domain\Assets\AssetRows;
 use App\Domain\Assets\StagedStorage;
 use App\Domain\Moderation\Promotion;
@@ -14,8 +15,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * What the daily promotion job asks of the hub (#616), one method per
- * endpoint under `/api/v1/promotion`. The admin client reads and deletes
- * staged objects.
+ * endpoint under `/api/v1/promotion`. Only the server caller may read and
+ * delete staged objects.
  *
  * The order of the run and why each step is safe are in
  * `.github/promotion/` in tomjn/coilbox-assets, which calls these.
@@ -33,7 +34,12 @@ final class PromotionJob
     /** The most rows one request asks for. The job asks for 200. */
     public const MAX_LIMIT = 1000;
 
-    public function __construct(private readonly Client $admin) {}
+    public function __construct(Caller $server)
+    {
+        if (! $server->isServer()) {
+            throw new NotAllowed('Only the hub reads and deletes staged objects.');
+        }
+    }
 
     /** Safety rejections of promoted pictures nobody has taken down yet, oldest first. @return list<array<string, mixed>> */
     public function withdrawals(): array
@@ -119,7 +125,7 @@ final class PromotionJob
             return null;
         }
 
-        return $this->admin->downloadObject(StagedObjects::BUCKET, $path);
+        return StagedObjects::download($path);
     }
 
     /**
@@ -152,7 +158,7 @@ final class PromotionJob
         if (array_diff($paths, $reserved) !== []) {
             return null;
         }
-        $this->admin->removeObjects(StagedObjects::BUCKET, $paths);
+        StagedObjects::remove($paths);
 
         return $paths;
     }

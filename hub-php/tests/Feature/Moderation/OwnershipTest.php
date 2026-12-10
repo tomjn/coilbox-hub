@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Moderation;
 
-use App\Data\Data;
+use App\Domain\Account\Caller;
 use App\Domain\Games\Cached;
 use App\Domain\Maps\MapEdits;
 use App\Domain\Moderation\OwnershipRequests;
@@ -326,7 +326,7 @@ class OwnershipTest extends ModerationTestCase
         $this->decide('author', true);
 
         $this->assertSame([self::ASKER], DB::table('author_owner')->where('key', 'beherith')->pluck('user_id')->all());
-        $this->assertTrue(MapEdits::canEdit(Data::forUser(self::ASKER, 'aal1'), self::OTHER_MAP));
+        $this->assertTrue(MapEdits::canEdit(Caller::account(self::ASKER, 'aal1'), self::OTHER_MAP));
     }
 
     public function test_approving_a_game_clears_its_cached_page_so_the_new_owner_gets_the_edit_controls(): void

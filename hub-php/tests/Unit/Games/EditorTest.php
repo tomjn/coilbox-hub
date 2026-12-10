@@ -2,7 +2,7 @@
 
 namespace Tests\Unit\Games;
 
-use App\Data\Data;
+use App\Domain\Account\Caller;
 use App\Domain\Games\Editor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -36,7 +36,7 @@ class EditorTest extends TestCase
     /** @return array{id: string}|null */
     private function ask(string $userId, string $shortname): ?array
     {
-        return Editor::editableGame(Data::forUser($userId, 'aal1'), $userId, $shortname);
+        return Editor::editableGame(Caller::account($userId, 'aal1'), $userId, $shortname);
     }
 
     public function test_the_owner_may_change_their_own_game(): void

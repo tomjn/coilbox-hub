@@ -2,7 +2,7 @@
 
 namespace App\Domain\Games;
 
-use App\Data\Client;
+use App\Domain\Account\Caller;
 use Illuminate\Database\QueryException;
 
 /**
@@ -67,9 +67,9 @@ final class Submit
      *
      * @return array{ok: true, results: list<array>}|array{ok: false}
      */
-    public static function submitGameFacts(Client $client, array $submission, string $submittedBy): array
+    public static function submitGameFacts(Caller $client, array $submission, string $submittedBy): array
     {
-        if ($client->role() !== 'service_role') {
+        if (! $client->isServer()) {
             return ['ok' => false];
         }
         try {
@@ -112,9 +112,9 @@ final class Submit
      * cover. Answers how many offers are newly held, or null on failure,
      * which the caller shrugs at: the next sweep offers again.
      */
-    public static function offerGameDownloadSources(Client $client, string $shortname, array $downloads, string $offeredBy): ?int
+    public static function offerGameDownloadSources(Caller $client, string $shortname, array $downloads, string $offeredBy): ?int
     {
-        if ($client->role() !== 'service_role') {
+        if (! $client->isServer()) {
             return null;
         }
         try {

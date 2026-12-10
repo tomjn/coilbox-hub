@@ -2,7 +2,7 @@
 
 namespace App\Domain\Maps;
 
-use App\Data\Client;
+use App\Domain\Account\Caller;
 use App\Domain\Account\Capabilities;
 use App\Domain\Games\Download;
 use App\Domain\Mirrors\ArchivePages;
@@ -47,7 +47,7 @@ final class MapEdits
      *
      * @return array{id: string, map_name: string}|null
      */
-    public static function editableMap(?Client $session, string $slug): ?array
+    public static function editableMap(?Caller $session, string $slug): ?array
     {
         if ($session === null || $slug === '') {
             return null;
@@ -65,13 +65,13 @@ final class MapEdits
     }
 
     /** Whether this visitor may edit one map's sources. A failed read is no. */
-    public static function canEdit(?Client $session, string $mapId): bool
+    public static function canEdit(?Caller $session, string $mapId): bool
     {
-        if ($session === null || $session->role() !== 'authenticated') {
+        if ($session?->userId() === null) {
             return false;
         }
         try {
-            return MapEditors::canEdit($session->knownUserId(), Capabilities::isModerator($session), $mapId);
+            return MapEditors::canEdit($session->userId(), Capabilities::isModerator($session), $mapId);
         } catch (QueryException) {
             return false;
         }
@@ -99,7 +99,7 @@ final class MapEdits
      *
      * @return list<array<string, mixed>>|null
      */
-    public static function mirrorStatus(Client $session, string $mapId): ?array
+    public static function mirrorStatus(Caller $session, string $mapId): ?array
     {
         try {
             return ArchivePages::forMap($session, $mapId);
@@ -115,7 +115,7 @@ final class MapEdits
      *
      * @return array{ok: bool, message: string}
      */
-    public static function editDownloadSources(?Client $session, ?string $userId, string $slug, string $payload): array
+    public static function editDownloadSources(?Caller $session, ?string $userId, string $slug, string $payload): array
     {
         $messages = self::DOWNLOADS_MESSAGES;
         if ($slug === '') {
@@ -175,7 +175,7 @@ final class MapEdits
      *
      * @return array{ok: true, outcome: 'added'|'already_there', slug: string}|array{ok: false, status: int, error: string}
      */
-    public static function addDownloadSource(Client $session, string $mapName, string $kind, string $value, string $filename): array
+    public static function addDownloadSource(Caller $session, string $mapName, string $kind, string $value, string $filename): array
     {
         if ($kind !== 'url') {
             return self::refused('Only a "url" source can be added here.', 422);
@@ -267,7 +267,7 @@ final class MapEdits
      * is accepted, so nobody files a request for an author the map does not
      * credit. Answers which of {@see OWNERSHIP_MESSAGES} to show.
      */
-    public static function requestOwnership(Client $session, string $userId, string $slug, string $target, string $note): string
+    public static function requestOwnership(Caller $session, string $userId, string $slug, string $target, string $note): string
     {
         $page = MapPage::cached($slug);
         if ($page === null || ! in_array($target, array_column(self::ownershipTargets($page), 'value'), true)) {

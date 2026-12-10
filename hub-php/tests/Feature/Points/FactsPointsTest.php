@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Points;
 
-use App\Data\Data;
+use App\Domain\Account\Caller;
 use App\Domain\Games\FactsWriter;
 use App\Domain\Maps\Submit;
 use App\Domain\Moderation\MapModeration;
@@ -102,7 +102,7 @@ class FactsPointsTest extends ModerationTestCase
         $id = (string) DB::table('map')->value('id');
         DB::table('map_source_conflict')->insert(['map_id' => $id, 'source_archive' => 'a', 'held_source_hash' => 'h', 'reported_source_hash' => 'x', 'at' => '2026-10-01 10:00:00.000000']);
 
-        $this->assertTrue(MapModeration::clearFacts(Data::admin(), $id));
+        $this->assertTrue(MapModeration::clearFacts(Caller::server(), $id));
 
         $this->assertSame(0, CommunityPoints::total(self::FIRST));
         $this->assertSame(0, DB::table('community_point')->where('kind', CommunityPoints::MAP)->count());

@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers\Maps;
 
-use App\Data\Data;
+use App\Domain\Account\Caller;
 use App\Domain\Downloads\Downloads;
 use App\Domain\Gallery\SearchParams;
 use App\Domain\Maps\Have;
@@ -79,7 +79,7 @@ class MapApiController extends Controller
             return $this->answer($parsed['entries'], []);
         }
 
-        $admin = Data::admin();
+        $admin = Caller::server();
 
         $written = Submit::write($admin, $submissions, $auth->userId);
         if (! $written['ok']) {
@@ -151,7 +151,7 @@ class MapApiController extends Controller
             return Api::error($parsed['error'], $parsed['status']);
         }
 
-        $admin = Data::admin();
+        $admin = Caller::server();
         // Asked once per distinct name, answered for every position.
         $facts = Lookup::facts($admin, array_values(array_unique($parsed['names'])));
         if ($facts === null) {
@@ -168,7 +168,7 @@ class MapApiController extends Controller
      */
     public function bySlug(string $slug): JsonResponse
     {
-        $admin = Data::admin();
+        $admin = Caller::server();
         $found = Lookup::bySlug($admin, $slug);
         if ($found === null) {
             return Api::error('The map catalog could not be read just now.', 503);
@@ -222,7 +222,7 @@ class MapApiController extends Controller
             }
         }
 
-        $result = MapEdits::addDownloadSource($auth->client, $name, $body->kind, $body->value, $body->filename);
+        $result = MapEdits::addDownloadSource($auth->caller, $name, $body->kind, $body->value, $body->filename);
         if (! $result['ok']) {
             return Api::error($result['error'], $result['status']);
         }

@@ -2,8 +2,7 @@
 
 namespace App\Domain\Gallery;
 
-use App\Data\Client;
-use App\Data\Data;
+use App\Domain\Account\Caller;
 use App\Domain\Assets\Asset;
 use App\Domain\Assets\AssetResolver;
 use App\Domain\Container\Json;
@@ -41,7 +40,7 @@ final class ItemPage
     public static function public(string $id): ?array
     {
         $view = HubCache::remember('item:'.$id, [HubCache::ITEMS, HubCache::item($id), HubCache::ASSETS, HubCache::MAPS], HubCache::HOURS, function () use ($id) {
-            $client = Data::anon();
+            $client = Caller::nobody();
             try {
                 $row = Items::first(Items::live()->where('item.id', $id)->select(self::columns()));
             } catch (QueryException) {
@@ -51,7 +50,7 @@ final class ItemPage
                 return null;
             }
             $item = self::decode($row);
-            $pictures = self::pictures(Data::admin(), $item);
+            $pictures = self::pictures(Caller::server(), $item);
             // The cache will not unserialize objects, so the object form is
             // rebuilt from the text on the way out.
             unset($item['payload']);
@@ -116,7 +115,7 @@ final class ItemPage
      * @param  array<string, mixed>  $item
      * @return array{map: array<string, mixed>|null, units: array<string, array<string, mixed>>, packMaps: array<string, array<string, mixed>>, catalog: array<string, array<string, mixed>>}
      */
-    public static function pictures(?Client $admin, array $item): array
+    public static function pictures(?Caller $admin, array $item): array
     {
         $mapIdentity = ($item['map_name'] ?? '') !== '' ? AssetResolver::map($item['map_name']) : null;
         $packNames = $item['kind'] === 'setup-pack' ? Previews::setupPackMaps($item['container']) : [];

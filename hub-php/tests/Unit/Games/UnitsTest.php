@@ -2,7 +2,6 @@
 
 namespace Tests\Unit\Games;
 
-use App\Data\Client;
 use App\Data\Rest;
 use App\Domain\Assets\Asset;
 use App\Domain\Games\Changes;

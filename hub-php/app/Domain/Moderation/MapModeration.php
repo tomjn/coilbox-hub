@@ -2,8 +2,8 @@
 
 namespace App\Domain\Moderation;
 
-use App\Data\Client;
 use App\Data\Values;
+use App\Domain\Account\Caller;
 use App\Domain\Account\Capabilities;
 use App\Domain\Maps\MapTags;
 use App\Domain\Points\CommunityPoints;
@@ -136,9 +136,9 @@ final class MapModeration
      * is not a way to delete a map. Only the admin client may, as only the
      * secret key could call `clear_map_facts` before #994.
      */
-    public static function clearFacts(Client $admin, string $mapId): bool
+    public static function clearFacts(Caller $admin, string $mapId): bool
     {
-        if ($admin->role() !== 'service_role') {
+        if (! $admin->isServer()) {
             return false;
         }
         try {
@@ -195,7 +195,7 @@ final class MapModeration
      *
      * @param  list<string>  $tags
      */
-    public static function setCuratedTags(?Client $session, string $mapId, array $tags): bool
+    public static function setCuratedTags(?Caller $session, string $mapId, array $tags): bool
     {
         if (! Capabilities::isModerator($session)) {
             return false;
@@ -215,7 +215,7 @@ final class MapModeration
      *
      * @throws QueryException
      */
-    public static function setFeatured(?Client $session, string $mapId, bool $featured, string $userId): string
+    public static function setFeatured(?Caller $session, string $mapId, bool $featured, string $userId): string
     {
         if (! Capabilities::isModerator($session)) {
             return 'notAllowed';

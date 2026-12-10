@@ -2,8 +2,7 @@
 
 namespace App\Auth;
 
-use App\Data\Client;
-use App\Data\Data;
+use App\Domain\Account\Caller;
 use App\Domain\Account\Capabilities;
 use App\Domain\Profile\Profiles;
 
@@ -48,12 +47,12 @@ final class HubSession
         return self::hub() !== null;
     }
 
-    /** A client acting as the signed in account, or null when signed out. */
-    public static function client(): ?Client
+    /** Who is asking: the signed in account, or null when signed out. */
+    public static function caller(): ?Caller
     {
         $hub = self::hub();
 
-        return $hub === null ? null : Data::forUser($hub['user_id'], $hub['aal']);
+        return $hub === null ? null : Caller::account($hub['user_id'], $hub['aal']);
     }
 
     /** The authenticator level of this session, `aal1` or `aal2`. */
@@ -69,7 +68,7 @@ final class HubSession
      */
     public static function refreshNav(): void
     {
-        $client = self::client();
+        $client = self::caller();
         $id = self::userId();
         if ($client === null || $id === null) {
             session()->forget('nav');

@@ -2,8 +2,8 @@
 
 namespace Tests\Feature\Gallery;
 
-use App\Data\Data;
 use App\Domain\Account\AccountRows;
+use App\Domain\Account\Caller;
 use App\Domain\Account\Capabilities;
 use App\Domain\Account\NotAllowed;
 use App\Domain\Container\Container;
@@ -257,8 +257,8 @@ class LocalItemsTest extends ModerationTestCase
         $this->getJson('/api/v1/items')->assertJsonPath('items.0.featured_at', fn ($at) => $at !== null);
 
         // A withdrawn item is not featured, and taking one off works on any.
-        $this->assertFalse(ItemWrites::feature(self::WITHDRAWN, Data::forUser(self::MODERATOR, 'aal1'), true));
-        $this->assertTrue(ItemWrites::feature(self::ITEM, Data::forUser(self::MODERATOR, 'aal1'), false));
+        $this->assertFalse(ItemWrites::feature(self::WITHDRAWN, Caller::account(self::MODERATOR, 'aal1'), true));
+        $this->assertTrue(ItemWrites::feature(self::ITEM, Caller::account(self::MODERATOR, 'aal1'), false));
         $this->assertNull(DB::table('item')->where('id', self::ITEM)->value('featured_at'));
     }
 
@@ -294,19 +294,19 @@ class LocalItemsTest extends ModerationTestCase
         $this->hubToken(self::MODERATOR);
         DB::table('auth_factor')->insert(['id' => 'f', 'user_id' => self::MODERATOR, 'friendly_name' => 'Phone', 'secret' => 'x', 'status' => 'verified', 'created_at' => '2026-10-01 10:00:00.000000', 'updated_at' => '2026-10-01 10:00:00.000000']);
 
-        $aal1 = Data::forUser(self::MODERATOR, 'aal1');
+        $aal1 = Caller::account(self::MODERATOR, 'aal1');
         $this->assertSame('verify', Capabilities::access($aal1, 'can_moderate'));
         $this->assertFalse(Capabilities::isModerator($aal1));
         $this->assertFalse(Capabilities::granted($aal1, 'can_moderate'));
 
-        $aal2 = Data::forUser(self::MODERATOR, 'aal2');
+        $aal2 = Caller::account(self::MODERATOR, 'aal2');
         $this->assertSame('granted', Capabilities::access($aal2, 'can_moderate'));
         $this->assertTrue(Capabilities::isModerator($aal2));
         $this->assertSame('none', Capabilities::access($aal2, 'can_seed_unit_assets'));
 
-        $this->assertSame('none', Capabilities::access(Data::forUser(self::STRANGER, 'aal1'), 'can_moderate'));
-        $this->assertFalse(Capabilities::isModerator(Data::anon()));
-        $this->assertSame('none', Capabilities::access(Data::admin(), 'can_moderate'));
+        $this->assertSame('none', Capabilities::access(Caller::account(self::STRANGER, 'aal1'), 'can_moderate'));
+        $this->assertFalse(Capabilities::isModerator(Caller::nobody()));
+        $this->assertSame('none', Capabilities::access(Caller::server(), 'can_moderate'));
     }
 
     public function test_the_current_author_name_is_the_display_name_or_unknown(): void
@@ -325,7 +325,7 @@ class LocalItemsTest extends ModerationTestCase
             $this->hubToken($id);
             DB::table('auth_user')->where('id', $id)->update(['created_at' => $created]);
         }
-        $moderator = Data::forUser(self::MODERATOR, 'aal1');
+        $moderator = Caller::account(self::MODERATOR, 'aal1');
         $rows = Accounts::page($moderator, null, 0);
         $this->assertSame([self::MODERATOR, self::OWNER, self::STRANGER], array_column($rows, 'id'));
         $this->assertSame(['id' => self::MODERATOR, 'display_name' => 'Moddy', 'created_at' => '2026-10-03T10:00:00+00:00', 'capabilities' => ['can_moderate']], $rows[0]);
@@ -335,7 +335,7 @@ class LocalItemsTest extends ModerationTestCase
 
         $this->as(self::MODERATOR)->get('/moderation/users')->assertOk()->assertSee('Moddy')->assertSee('Stranger');
 
-        foreach ([Data::forUser(self::STRANGER, 'aal1'), Data::anon(), Data::admin()] as $refused) {
+        foreach ([Caller::account(self::STRANGER, 'aal1'), Caller::nobody(), Caller::server()] as $refused) {
             try {
                 Accounts::page($refused, null, 0);
                 $this->fail('a caller who does not moderate listed the accounts');
@@ -354,7 +354,7 @@ class LocalItemsTest extends ModerationTestCase
         // Nobody renames somebody else, and anybody reads a name.
         $this->assertSame('Stranger', Profiles::name(self::STRANGER));
         $this->expectException(NotAllowed::class);
-        Profiles::rename(Data::forUser(self::OWNER, 'aal1'), self::STRANGER, 'Taken');
+        Profiles::rename(Caller::account(self::OWNER, 'aal1'), self::STRANGER, 'Taken');
     }
 
     public function test_a_new_account_gets_a_profile_as_the_sign_up_trigger_gave_one(): void

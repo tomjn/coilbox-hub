@@ -2,8 +2,7 @@
 
 namespace App\Domain\Maps;
 
-use App\Data\Client;
-use App\Data\Data;
+use App\Domain\Account\Caller;
 use App\Domain\Assets\Asset;
 use App\Domain\Assets\AssetResolver;
 use App\Domain\Gallery\GalleryQuery;
@@ -39,14 +38,14 @@ final class MapPage
     public static function cached(string $slug): ?array
     {
         return HubCache::remember('maps:page:'.$slug, [HubCache::MAPS, HubCache::map($slug), HubCache::ASSETS, HubCache::ITEMS], HubCache::WEEKS, function () use ($slug) {
-            $admin = Data::admin();
+            $admin = Caller::server();
 
             return self::load($admin, $slug);
         });
     }
 
     /** @return array<string, mixed>|null */
-    public static function load(Client $admin, string $slug): ?array
+    public static function load(Caller $admin, string $slug): ?array
     {
         try {
             $found = DB::table('map')->where('slug', $slug)->first(['id', 'map_name', 'map_version', 'archive_filename', 'owner_user_id']);

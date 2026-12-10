@@ -2,9 +2,9 @@
 
 namespace App\Domain\Mirrors;
 
-use App\Data\Client;
 use App\Data\Tables;
 use App\Data\Values;
+use App\Domain\Account\Caller;
 use App\Domain\Engines\Engines;
 use App\Domain\Maps\MapEdits;
 use App\Domain\Moderation\Access;
@@ -26,9 +26,9 @@ final class ArchivePages
      *
      * @return list<array<string, mixed>>
      */
-    public static function mine(?Client $client): array
+    public static function mine(?Caller $client): array
     {
-        $user = $client?->knownUserId();
+        $user = $client?->userId();
         if ($user === null) {
             return [];
         }
@@ -61,9 +61,9 @@ final class ArchivePages
      *
      * @return array{reported: list<array<string, mixed>>, recent: list<array<string, mixed>>}|null
      */
-    public static function moderation(?Client $client, ?string $query): ?array
+    public static function moderation(?Caller $client, ?string $query): ?array
     {
-        if ($client?->knownUserId() === null || ! Access::isModerator($client)) {
+        if ($client?->userId() === null || ! Access::isModerator($client)) {
             return null;
         }
         $query = mb_strtolower(Tables::btrim($query ?? ''));
@@ -105,7 +105,7 @@ final class ArchivePages
      *
      * @return list<array<string, mixed>>|null
      */
-    public static function forMap(?Client $client, string $mapId): ?array
+    public static function forMap(?Caller $client, string $mapId): ?array
     {
         $mapId = strtolower($mapId);
         if (! MapEdits::canEdit($client, $mapId)) {
@@ -115,7 +115,7 @@ final class ArchivePages
         if ($name === null) {
             return [];
         }
-        $user = $client?->knownUserId();
+        $user = $client?->userId();
         $archives = DB::table('archive')->where('kind', 'map')->where('internal_name', $name)->where('state', '<>', 'failed')
             ->orderByDesc('created_at')->orderBy('id')->get();
         $held = [];

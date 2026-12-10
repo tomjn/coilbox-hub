@@ -21,7 +21,7 @@ class MapEditController extends ModerationController
 {
     public function edit(string $slug): View|RedirectResponse
     {
-        $session = HubSession::client();
+        $session = HubSession::caller();
         if ($session === null || HubSession::userId() === null) {
             return redirect('/sign-in?next='.rawurlencode('/map/'.$slug.'/edit'));
         }
@@ -44,14 +44,14 @@ class MapEditController extends ModerationController
     public function downloads(Request $request, string $slug): RedirectResponse
     {
         return $this->answer($request, MapEdits::editDownloadSources(
-            HubSession::client(), HubSession::userId(), $slug, self::text($request, 'downloads'),
+            HubSession::caller(), HubSession::userId(), $slug, self::text($request, 'downloads'),
         ), '/map/'.$slug.'/edit');
     }
 
     /** The map page says what happened. A signed out visitor is sent to sign in. */
     public function requestOwnership(Request $request, string $slug): RedirectResponse
     {
-        $session = HubSession::client();
+        $session = HubSession::caller();
         $userId = HubSession::userId();
         if ($session === null || $userId === null) {
             return redirect('/sign-in?next='.rawurlencode('/map/'.$slug));

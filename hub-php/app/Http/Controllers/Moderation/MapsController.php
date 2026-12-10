@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Moderation;
 
 use App\Auth\HubSession;
-use App\Data\Data;
+use App\Domain\Account\Caller;
 use App\Domain\Moderation\Access;
 use App\Domain\Moderation\MapModeration;
 use App\Domain\Moderation\Queue;
@@ -28,7 +28,7 @@ class MapsController extends ModerationController
 {
     public function index(Request $request): View|RedirectResponse
     {
-        $client = Access::moderatorClient();
+        $client = Access::moderatorCaller();
         if ($client === null) {
             return Access::refuse('/moderation/maps');
         }
@@ -45,7 +45,7 @@ class MapsController extends ModerationController
 
     public function show(string $slug): View|RedirectResponse
     {
-        $client = Access::moderatorClient();
+        $client = Access::moderatorCaller();
         if ($client === null) {
             return Access::refuse('/moderation/maps/'.rawurlencode($slug));
         }
@@ -61,10 +61,10 @@ class MapsController extends ModerationController
     public function clear(Request $request): RedirectResponse
     {
         $id = (string) $request->input('map', '');
-        if (Access::moderatorClient() === null || ! Queue::isUuid($id)) {
+        if (Access::moderatorCaller() === null || ! Queue::isUuid($id)) {
             return $this->back('/moderation/maps')->with('mapsState', ['ok' => false, 'message' => 'The map was not forgotten. Reload the page and try again.']);
         }
-        $cleared = MapModeration::clearFacts(Data::admin(), $id);
+        $cleared = MapModeration::clearFacts(Caller::server(), $id);
         // A map whose facts are gone has no page and leaves the listing.
         HubCache::invalidate([HubCache::MAPS]);
         Waiting::forget();
@@ -80,7 +80,7 @@ class MapsController extends ModerationController
     {
         $id = (string) $request->input('map', '');
         $slug = (string) $request->input('slug', '');
-        $client = Access::moderatorClient();
+        $client = Access::moderatorCaller();
         if ($client === null || ! Queue::isUuid($id)) {
             return $this->back('/moderation/maps/'.rawurlencode($slug))->with('tagsState', ['ok' => false, 'message' => 'The tags were not saved. Reload the page and try again.']);
         }
@@ -107,7 +107,7 @@ class MapsController extends ModerationController
         if (! Queue::isUuid($id)) {
             return $answer('notSent');
         }
-        $session = HubSession::client();
+        $session = HubSession::caller();
         $userId = HubSession::userId();
         if ($session === null || $userId === null) {
             return $answer('signedOut');

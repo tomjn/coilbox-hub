@@ -2,9 +2,9 @@
 
 namespace App\Domain\Moderation;
 
-use App\Data\Client;
 use App\Data\Tables;
 use App\Data\Values;
+use App\Domain\Account\Caller;
 use App\Domain\Account\Capabilities;
 use App\Domain\Maps\Packs;
 use App\Support\TextOrder;
@@ -57,7 +57,7 @@ final class MapPacks
      *
      * @throws QueryException
      */
-    public static function create(?Client $session, array $text): ?string
+    public static function create(?Caller $session, array $text): ?string
     {
         if (! Capabilities::isModerator($session)) {
             return null;
@@ -76,7 +76,7 @@ final class MapPacks
      *
      * @throws QueryException
      */
-    public static function change(?Client $session, string $id, array $values): string
+    public static function change(?Caller $session, string $id, array $values): string
     {
         if (! Capabilities::isModerator($session)) {
             return 'notAllowed';
@@ -97,7 +97,7 @@ final class MapPacks
      *
      * @throws QueryException
      */
-    public static function removeMap(?Client $session, string $id, string $mapName): bool
+    public static function removeMap(?Caller $session, string $id, string $mapName): bool
     {
         if (! Capabilities::isModerator($session)) {
             return false;
@@ -113,7 +113,7 @@ final class MapPacks
      *
      * @throws QueryException
      */
-    public static function delete(?Client $session, string $id): bool
+    public static function delete(?Caller $session, string $id): bool
     {
         if (! Capabilities::isModerator($session)) {
             return false;
@@ -173,7 +173,7 @@ final class MapPacks
      * @param  list<string>  $names
      * @return array{ok: bool, message: string}
      */
-    public static function addMaps(?Client $session, string $id, array $names): array
+    public static function addMaps(?Caller $session, string $id, array $names): array
     {
         if (! Capabilities::isModerator($session)) {
             return ['ok' => false, 'message' => self::MESSAGES['notSaved']];

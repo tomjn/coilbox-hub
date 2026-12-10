@@ -27,7 +27,7 @@ class AuthorsController extends ModerationController
 
     public function index(Request $request): View|RedirectResponse
     {
-        $client = Access::moderatorClient();
+        $client = Access::moderatorCaller();
         if ($client === null) {
             return Access::refuse('/moderation/authors');
         }
@@ -55,7 +55,7 @@ class AuthorsController extends ModerationController
      */
     public function merge(Request $request): RedirectResponse
     {
-        $session = Access::moderatorClient();
+        $session = Access::moderatorCaller();
         if ($session === null) {
             return $this->back('/moderation/authors');
         }
@@ -92,7 +92,7 @@ class AuthorsController extends ModerationController
     public function unmerge(Request $request): RedirectResponse
     {
         $fromKey = (string) $request->input('from', '');
-        $session = Access::moderatorClient();
+        $session = Access::moderatorCaller();
         if ($session !== null && $fromKey !== '') {
             AuthorMerge::unmerge($session, $fromKey);
             HubCache::invalidate([HubCache::MAPS]);

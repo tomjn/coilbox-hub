@@ -2,8 +2,8 @@
 
 namespace App\Domain\Moderation;
 
-use App\Data\Client;
 use App\Data\DataException;
+use App\Domain\Account\Caller;
 use App\Domain\Maps\Labels;
 use App\Domain\Profile\Profiles;
 use App\Domain\Replays\ReplayModeration;
@@ -27,7 +27,7 @@ final class Decisions
      *
      * @return array{rows: list<array{kind: string, what: string, href: ?string, verdict: string, at: string, by: ?string, by_name: ?string, count: int}>, failed: list<string>}
      */
-    public static function recent(Client $client, int $limit = Trail::PAGE_SIZE): array
+    public static function recent(Caller $client, int $limit = Trail::PAGE_SIZE): array
     {
         $failed = [];
         try {

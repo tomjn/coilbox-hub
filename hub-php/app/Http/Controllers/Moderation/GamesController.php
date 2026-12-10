@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Moderation;
 
 use App\Auth\HubSession;
-use App\Data\Client;
+use App\Domain\Account\Caller;
 use App\Domain\Games\Offers;
 use App\Domain\Games\Stored;
 use App\Domain\Moderation\Access;
@@ -26,7 +26,7 @@ class GamesController extends ModerationController
 
     public function index(Request $request): View|RedirectResponse
     {
-        $client = Access::moderatorClient();
+        $client = Access::moderatorCaller();
         // This page sends a stranger to /moderation, which decides what they see.
         if ($client === null) {
             return redirect('/moderation');
@@ -76,7 +76,7 @@ class GamesController extends ModerationController
         if (trim((string) $request->input('shortname', '')) === '') {
             return $this->answer($request, ['ok' => false, 'message' => $messages['notSent']], self::PAGE);
         }
-        $session = HubSession::client();
+        $session = HubSession::caller();
         $userId = HubSession::userId();
         if ($session === null || $userId === null) {
             return $this->answer($request, ['ok' => false, 'message' => $messages['signedOut']], self::PAGE);
@@ -90,7 +90,7 @@ class GamesController extends ModerationController
     public function offer(Request $request): RedirectResponse
     {
         $offerId = GameDecisions::offerId($request->input('offer'));
-        $session = HubSession::client();
+        $session = HubSession::caller();
         $state = match (true) {
             $offerId === null => ['ok' => false, 'message' => GameDecisions::OFFER_MESSAGES['notSent']],
             $session === null => ['ok' => false, 'message' => GameDecisions::OFFER_MESSAGES['signedOut']],
@@ -105,7 +105,7 @@ class GamesController extends ModerationController
      * session, then the secret key. The unhide buttons lose their row on
      * success, so they redirect with the confirmation's key instead.
      *
-     * @param  callable(Client, string): array{ok: bool, message: string, flash?: string}  $write
+     * @param  callable(Caller, string): array{ok: bool, message: string, flash?: string}  $write
      */
     private function hideOrShow(Request $request, callable $write, bool $sent): RedirectResponse
     {
@@ -113,7 +113,7 @@ class GamesController extends ModerationController
         if (! $sent) {
             return $this->answer($request, ['ok' => false, 'message' => $messages['notSent']], self::PAGE);
         }
-        $session = HubSession::client();
+        $session = HubSession::caller();
         $userId = HubSession::userId();
         if ($session === null || $userId === null) {
             return $this->answer($request, ['ok' => false, 'message' => $messages['signedOut']], self::PAGE);

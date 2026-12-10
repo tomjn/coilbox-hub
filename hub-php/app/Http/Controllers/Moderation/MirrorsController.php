@@ -20,7 +20,7 @@ class MirrorsController extends ModerationController
 {
     public function index(): View|RedirectResponse
     {
-        $client = Access::moderatorClient();
+        $client = Access::moderatorCaller();
         if ($client === null) {
             return Access::refuse('/moderation/mirrors');
         }
@@ -45,7 +45,7 @@ class MirrorsController extends ModerationController
 
     public function add(Request $request): RedirectResponse
     {
-        $client = Access::moderatorClient();
+        $client = Access::moderatorCaller();
         if ($client === null) {
             return $this->back('/moderation/mirrors');
         }
@@ -63,7 +63,7 @@ class MirrorsController extends ModerationController
 
     public function remove(Request $request): RedirectResponse
     {
-        $client = Access::moderatorClient();
+        $client = Access::moderatorCaller();
         if ($client === null) {
             return $this->back('/moderation/mirrors');
         }
@@ -74,7 +74,7 @@ class MirrorsController extends ModerationController
 
     public function enable(Request $request): RedirectResponse
     {
-        $client = Access::moderatorClient();
+        $client = Access::moderatorCaller();
         if ($client === null) {
             return $this->back('/moderation/mirrors');
         }
@@ -86,7 +86,7 @@ class MirrorsController extends ModerationController
     /** Asks a mirror on the hub to prove it holds the key on record. */
     public function check(Request $request): RedirectResponse
     {
-        $client = Access::moderatorClient();
+        $client = Access::moderatorCaller();
         if ($client === null) {
             return $this->back('/moderation/mirrors');
         }
@@ -101,7 +101,7 @@ class MirrorsController extends ModerationController
 
     public function approve(Request $request): RedirectResponse
     {
-        $client = Access::moderatorClient();
+        $client = Access::moderatorCaller();
         if ($client === null) {
             return $this->back('/moderation/mirrors');
         }
@@ -114,7 +114,7 @@ class MirrorsController extends ModerationController
 
     public function reject(Request $request): RedirectResponse
     {
-        if (Access::moderatorClient() === null) {
+        if (Access::moderatorCaller() === null) {
             return $this->back('/moderation/mirrors');
         }
         $state = MirrorRequests::reject((string) HubSession::userId(), (string) $request->input('public_key', ''), (string) $request->input('reason', ''));

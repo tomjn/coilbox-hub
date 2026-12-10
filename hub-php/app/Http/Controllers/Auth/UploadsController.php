@@ -19,7 +19,7 @@ class UploadsController extends Controller
 {
     public function show(): View|RedirectResponse
     {
-        $client = HubSession::client();
+        $client = HubSession::caller();
         if ($client === null || HubSession::userId() === null) {
             return redirect('/publish');
         }
@@ -37,7 +37,7 @@ class UploadsController extends Controller
 
     public function withdraw(Request $request): RedirectResponse
     {
-        $client = HubSession::client();
+        $client = HubSession::caller();
         if ($client === null || HubSession::userId() === null) {
             return redirect('/publish');
         }

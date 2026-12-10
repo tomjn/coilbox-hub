@@ -22,7 +22,7 @@ class SkinsController extends ModerationController
 
     public function remove(Request $request): RedirectResponse
     {
-        $client = Access::moderatorClient();
+        $client = Access::moderatorCaller();
         $userId = HubSession::userId();
         if ($client === null || $userId === null) {
             return $this->back('/moderation');
@@ -46,7 +46,7 @@ class SkinsController extends ModerationController
     public function restore(Request $request): RedirectResponse
     {
         $userId = HubSession::userId();
-        if (Access::moderatorClient() === null || $userId === null) {
+        if (Access::moderatorCaller() === null || $userId === null) {
             return $this->back('/moderation');
         }
         $skinId = (string) $request->input('skin_id', '');
