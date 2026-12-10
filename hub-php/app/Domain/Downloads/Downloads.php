@@ -2,8 +2,6 @@
 
 namespace App\Domain\Downloads;
 
-use App\Data\Data;
-use App\Data\DataException;
 use App\Domain\Gallery\Items;
 use App\Domain\Games\Viewer;
 use App\Domain\Moderation\Queue;
@@ -161,11 +159,11 @@ final class Downloads
 
                 return $id === null ? null : (string) $id;
             }
-            $rows = Data::admin()->from('map')->select('id')->eq('map_name', $target)->limit(1)->get();
-        } catch (DataException|QueryException) {
+            $id = DB::table('map')->where('map_name', $target)->value('id');
+        } catch (QueryException) {
             return null;
         }
 
-        return isset($rows[0]['id']) ? (string) $rows[0]['id'] : null;
+        return $id === null ? null : (string) $id;
     }
 }

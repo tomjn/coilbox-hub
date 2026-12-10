@@ -2,8 +2,8 @@
 
 namespace App\Domain\Maps;
 
-use App\Data\Client;
-use App\Data\DataException;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The database half of the map have check, `lib/maps/have.ts`: what facts the
@@ -12,22 +12,8 @@ use App\Data\DataException;
  */
 final class Have
 {
-    /** Names per PostgREST request. The filter is in the URL, so URL length is the limit. */
+    /** Names per query, so one long request does not become one huge statement. */
     public const NAMES_PER_QUERY = 100;
-
-    /**
-     * A PostgREST string operand, quoted and escaped. A map name is free text,
-     * and a bare comma or bracket would end the filter early.
-     */
-    public static function operand(string $value): string
-    {
-        return '"'.str_replace(['\\', '"'], ['\\\\', '\\"'], $value).'"';
-    }
-
-    public static function nameFilter(string $mapName): string
-    {
-        return 'map_name.eq.'.self::operand($mapName);
-    }
 
     /**
      * Keyed on the name exactly as stored. A name with no row is absent. Null
@@ -36,20 +22,17 @@ final class Have
      * @param  list<string>  $mapNames
      * @return array<string, array{sourceHash: string, catalogVersion: int}>|null
      */
-    public static function fetch(Client $client, array $mapNames): ?array
+    public static function fetch(array $mapNames): ?array
     {
         $held = [];
         try {
             foreach (array_chunk($mapNames, self::NAMES_PER_QUERY) as $chunk) {
-                $rows = $client->from('map')
-                    ->select('map_name, source_hash, catalog_version')
-                    ->or(implode(',', array_map(self::nameFilter(...), $chunk)))
-                    ->get();
+                $rows = DB::table('map')->whereIn('map_name', $chunk)->get(['map_name', 'source_hash', 'catalog_version']);
                 foreach ($rows as $row) {
-                    $held[(string) $row['map_name']] = ['sourceHash' => $row['source_hash'], 'catalogVersion' => $row['catalog_version']];
+                    $held[(string) $row->map_name] = ['sourceHash' => (string) $row->source_hash, 'catalogVersion' => (int) $row->catalog_version];
                 }
             }
-        } catch (DataException) {
+        } catch (QueryException) {
             return null;
         }
 

@@ -2,6 +2,8 @@
 
 namespace App\Data;
 
+use App\Domain\Maps\MapTables;
+
 /**
  * The map, profile and capability tables as Postgres declares them: columns in table order
  * with their types, defaults, foreign keys and check constraints. The local
@@ -13,11 +15,13 @@ namespace App\Data;
  */
 final class Tables
 {
-    /** The map tables (#599). Map packs moved to the query builder in #995. */
-    public const MAPS = [
-        'map', 'map_point', 'map_author', 'author_name', 'author_alias', 'author_owner',
-        'map_download_source', 'map_mirror_host', 'map_ownership_request', 'map_source_conflict',
-    ];
+    /**
+     * The map tables (#599). Map packs moved to the query builder in #995,
+     * and the maps, their points, credits, author names, download sources,
+     * mirror hosts and conflicts in #1010, whose checks are in
+     * {@see MapTables}.
+     */
+    public const MAPS = ['author_alias', 'author_owner', 'map_ownership_request'];
 
     /**
      * Profiles and capabilities (#601). Items and reports moved to the query
@@ -27,43 +31,17 @@ final class Tables
 
     /** Primary keys that are not `id`. @var array<string, list<string>> */
     public const PRIMARY_KEYS = [
-        'author_name' => ['key'], 'author_alias' => ['from_key'], 'author_owner' => ['key'],
+        'author_alias' => ['from_key'], 'author_owner' => ['key'],
         'profile' => ['user_id'], 'user_capability' => ['user_id', 'capability'],
     ];
 
     /** @var array<string, array<string, string>> */
     public const COLUMNS = [
-        'map' => [
-            'id' => 'uuid', 'map_name' => 'text', 'slug' => 'text', 'display_name' => 'text', 'description' => 'text',
-            'map_version' => 'text', 'archive_filename' => 'text', 'width_elmos' => 'int', 'height_elmos' => 'int',
-            'world_height_min' => 'float', 'world_height_max' => 'float', 'min_wind' => 'float', 'max_wind' => 'float',
-            'tidal_strength' => 'float', 'void_water' => 'bool', 'void_ground' => 'bool', 'water_coverage' => 'float',
-            'appearance' => 'json', 'curated_tags' => 'json', 'source_hash' => 'text', 'source_archive' => 'text',
-            'catalog_version' => 'int', 'facts_digest' => 'text', 'submitted_by' => 'uuid', 'seen_at' => 'ts',
-            'created_at' => 'ts', 'updated_at' => 'ts', 'featured_at' => 'ts', 'featured_by' => 'uuid', 'owner_user_id' => 'uuid', 'listed' => 'bool',
-        ],
-        'map_point' => [
-            'id' => 'int', 'map_id' => 'uuid', 'kind' => 'text', 'ordinal' => 'int', 'x' => 'float', 'z' => 'float', 'y' => 'float',
-            'meta' => 'json',
-        ],
-        'map_author' => ['id' => 'int', 'map_id' => 'uuid', 'credit_index' => 'int', 'raw' => 'text', 'key' => 'text'],
-        'author_name' => ['key' => 'text', 'name' => 'text', 'set_at' => 'ts'],
         'author_alias' => ['from_key' => 'text', 'to_key' => 'text', 'note' => 'text', 'set_by' => 'uuid', 'set_at' => 'ts'],
         'author_owner' => ['key' => 'text', 'user_id' => 'uuid', 'created_at' => 'ts'],
-        'map_download_source' => [
-            'id' => 'int', 'map_id' => 'uuid', 'kind' => 'text', 'value' => 'text', 'asset' => 'text', 'filename' => 'text',
-            'sort_order' => 'int',
-        ],
-        'map_mirror_host' => [
-            'id' => 'int', 'name' => 'text', 'url_template' => 'text', 'enabled' => 'bool', 'sort_order' => 'int', 'note' => 'text',
-        ],
         'map_ownership_request' => [
             'id' => 'int', 'map_id' => 'uuid', 'author_key' => 'text', 'requested_by' => 'uuid', 'requested_by_name' => 'text',
             'note' => 'text', 'state' => 'text', 'decided_by' => 'uuid', 'decided_at' => 'ts', 'created_at' => 'ts',
-        ],
-        'map_source_conflict' => [
-            'id' => 'int', 'map_id' => 'uuid', 'source_archive' => 'text', 'held_source_hash' => 'text',
-            'reported_source_hash' => 'text', 'reported_by' => 'uuid', 'at' => 'ts',
         ],
         'profile' => ['user_id' => 'uuid', 'display_name' => 'text', 'created_at' => 'ts', 'updated_at' => 'ts'],
         'user_capability' => ['user_id' => 'uuid', 'capability' => 'text', 'granted_at' => 'ts', 'granted_by' => 'uuid'],
@@ -76,14 +54,7 @@ final class Tables
      *
      * @var array<string, array{0: string, 1: string, 2: string}>
      */
-    public const FOREIGN_KEYS = [
-        'map_point' => ['map_id', 'map', 'id'],
-        'map_author' => ['map_id', 'map', 'id'],
-        'map_download_source' => ['map_id', 'map', 'id'],
-        'map_ownership_request' => ['map_id', 'map', 'id'],
-        'map_source_conflict' => ['map_id', 'map', 'id'],
-        // A report names an item, a map or a replay.
-    ];
+    public const FOREIGN_KEYS = [];
 
     /**
      * Column defaults Postgres fills on insert. `now` is the time of the
@@ -92,40 +63,25 @@ final class Tables
      * @var array<string, array<string, mixed>>
      */
     public const DEFAULTS = [
-        'map' => ['appearance' => '{}', 'curated_tags' => '[]', 'seen_at' => 'now', 'created_at' => 'now', 'updated_at' => 'now', 'listed' => true],
-        'author_name' => ['set_at' => 'now'],
         'author_alias' => ['set_at' => 'now'],
         'author_owner' => ['created_at' => 'now'],
-        'map_download_source' => ['sort_order' => 0],
-        'map_mirror_host' => ['enabled' => true, 'sort_order' => 0],
         'map_ownership_request' => ['state' => 'open', 'created_at' => 'now'],
-        'map_source_conflict' => ['at' => 'now'],
         // `author_name` defaults to `public.current_author_name()`, filled by Writes.
         'profile' => ['created_at' => 'now', 'updated_at' => 'now'],
         'user_capability' => ['granted_at' => 'now'],
     ];
 
     /** Tables whose `id` is a uuid Postgres makes with `gen_random_uuid()`. */
-    public const UUID_IDS = ['map'];
+    public const UUID_IDS = [];
 
     /** Tables whose `updated_at` a trigger moves on every update. */
-    public const TOUCHED = ['map', 'profile'];
+    public const TOUCHED = ['profile'];
 
     /** @var array<string, list<string>> */
     public const NOT_NULL = [
-        'map' => [
-            'id', 'map_name', 'slug', 'width_elmos', 'height_elmos', 'world_height_min', 'world_height_max', 'appearance',
-            'curated_tags', 'source_hash', 'source_archive', 'catalog_version', 'facts_digest', 'seen_at', 'created_at', 'updated_at', 'listed',
-        ],
-        'map_point' => ['map_id', 'kind', 'ordinal', 'x', 'z'],
-        'map_author' => ['map_id', 'credit_index', 'raw', 'key'],
-        'author_name' => ['key', 'name', 'set_at'],
         'author_alias' => ['from_key', 'to_key', 'set_at'],
         'author_owner' => ['key', 'user_id', 'created_at'],
-        'map_download_source' => ['map_id', 'kind', 'value', 'sort_order'],
-        'map_mirror_host' => ['name', 'url_template', 'enabled', 'sort_order'],
         'map_ownership_request' => ['requested_by', 'requested_by_name', 'state', 'created_at'],
-        'map_source_conflict' => ['map_id', 'source_archive', 'held_source_hash', 'reported_source_hash', 'at'],
         'profile' => ['user_id', 'display_name', 'created_at', 'updated_at'],
         'user_capability' => ['user_id', 'capability', 'granted_at'],
     ];
@@ -137,47 +93,28 @@ final class Tables
      * @var array<string, array<string, array{0: int, 1: int}>>
      */
     public const TRIMMED_LENGTH = [
-        'map' => [
-            'archive_filename' => [1, 256], 'display_name' => [1, 256], 'facts_digest' => [1, 128], 'map_name' => [1, 256],
-            'map_version' => [1, 64], 'slug' => [1, 256], 'source_archive' => [1, 256], 'source_hash' => [1, 128],
-        ],
-        'map_author' => ['key' => [1, 256], 'raw' => [1, 256]],
-        'author_name' => ['key' => [1, 256], 'name' => [1, 256]],
         'author_alias' => ['from_key' => [1, 256], 'to_key' => [1, 256]],
         'author_owner' => ['key' => [1, 256]],
-        'map_download_source' => ['asset' => [1, 256], 'filename' => [1, 256], 'value' => [1, 512]],
-        'map_mirror_host' => ['name' => [1, 128], 'url_template' => [1, 512]],
         'map_ownership_request' => ['author_key' => [1, 256], 'requested_by_name' => [1, 256]],
-        'map_source_conflict' => ['held_source_hash' => [1, 128], 'reported_source_hash' => [1, 128], 'source_archive' => [1, 256]],
         'profile' => ['display_name' => [2, 40]],
     ];
 
     /** Untrimmed length limits, column => max. @var array<string, array<string, int>> */
     public const MAX_LENGTH = [
-        'map' => ['description' => 4000],
         'author_alias' => ['note' => 2000],
-        'map_mirror_host' => ['note' => 2000],
         'map_ownership_request' => ['note' => 2000],
     ];
 
     /** Columns limited to a set of values. @var array<string, array<string, list<string>>> */
     public const ONE_OF = [
-        'map_point' => ['kind' => ['start', 'metal', 'geo']],
-        'map_download_source' => ['kind' => ['url', 'github']],
         'map_ownership_request' => ['state' => ['open', 'approved', 'declined']],
         'user_capability' => ['capability' => ['can_seed_unit_assets', 'can_publish_unreviewed', 'can_moderate', 'can_replace_any_asset']],
     ];
 
     /** Unique keys, name => columns. @var array<string, array<string, list<string>>> */
     public const UNIQUE = [
-        'map' => ['map_pkey' => ['id'], 'map_identity_idx' => ['map_name'], 'map_slug_idx' => ['slug']],
-        'map_point' => ['map_point_identity_idx' => ['map_id', 'kind', 'ordinal']],
-        'map_author' => ['map_author_credit_idx' => ['map_id', 'credit_index']],
-        'author_name' => ['author_name_pkey' => ['key']],
         'author_alias' => ['author_alias_pkey' => ['from_key']],
         'author_owner' => ['author_owner_pkey' => ['key']],
-        'map_mirror_host' => ['map_mirror_host_name_idx' => ['name']],
-        'map_source_conflict' => ['map_source_conflict_report_idx' => ['map_id', 'reported_source_hash']],
         // `profile_display_name_unique`, on the lower cased name, is checked in Writes.
         'profile' => ['profile_pkey' => ['user_id']],
         'user_capability' => ['user_capability_pkey' => ['user_id', 'capability']],
@@ -284,45 +221,11 @@ final class Tables
     private static function mapViolation(string $table, array $row): ?string
     {
         $v = fn (string $column) => $row[$column] ?? null;
-        $below = fn (string $column, int|float $min) => $v($column) !== null && $v($column) < $min;
         switch ($table) {
-            case 'map':
-                foreach (['width_elmos', 'height_elmos', 'catalog_version'] as $column) {
-                    if ($below($column, 1)) {
-                        return 'map_'.$column.'_check';
-                    }
-                }
-                if (in_array($v('void_water'), [true, 1, '1'], true) && $v('water_coverage') !== null) {
-                    return 'map_void_water_coverage_check';
-                }
-                if ($v('water_coverage') !== null && ($v('water_coverage') < 0 || $v('water_coverage') > 1)) {
-                    return 'map_water_coverage_check';
-                }
-                if ($v('min_wind') !== null && $v('max_wind') !== null && $v('max_wind') < $v('min_wind')) {
-                    return 'map_wind_range_check';
-                }
-                if ($v('world_height_min') !== null && $v('world_height_max') !== null && $v('world_height_max') < $v('world_height_min')) {
-                    return 'map_world_height_check';
-                }
-
-                return null;
-            case 'map_point':
-                return $below('ordinal', 0) ? 'map_point_ordinal_check' : null;
-            case 'map_author':
-                return $below('credit_index', 0) ? 'map_author_credit_index_check' : null;
-            case 'map_download_source':
-                if ($v('asset') !== null && $v('kind') !== 'github') {
-                    return 'map_download_source_asset_kind_check';
-                }
-
-                return $v('filename') !== null && $v('kind') !== 'url' ? 'map_download_source_filename_kind_check' : null;
             case 'author_alias':
                 return $v('from_key') !== null && $v('from_key') === $v('to_key') ? 'author_alias_not_self_check' : null;
             case 'map_ownership_request':
                 return ($v('map_id') === null) === ($v('author_key') === null) ? 'map_ownership_request_target_check' : null;
-            case 'map_source_conflict':
-                return $v('held_source_hash') !== null && $v('held_source_hash') === $v('reported_source_hash')
-                    ? 'map_source_conflict_differs_check' : null;
         }
 
         return null;

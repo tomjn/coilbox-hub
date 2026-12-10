@@ -116,13 +116,13 @@ class LocalHubTest extends TestCase
             foreach ($clients as $client) {
                 $this->assertSame($role, $client->role());
                 $this->assertThrows(
-                    fn () => $client->from('map_source_conflict')->select('*')->get(),
+                    fn () => $client->from('user_capability')->select('*')->get(),
                     DataException::class,
-                    'permission denied for table map_source_conflict',
+                    'permission denied for table user_capability',
                 );
             }
         }
-        $this->assertIsArray($admin->from('map_source_conflict')->select('*')->get());
+        $this->assertIsArray($admin->from('user_capability')->select('*')->get());
     }
 
     public function test_the_seeder_refuses_production(): void

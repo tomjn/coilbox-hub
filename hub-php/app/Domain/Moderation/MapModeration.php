@@ -3,9 +3,11 @@
 namespace App\Domain\Moderation;
 
 use App\Data\Client;
-use App\Data\DataException;
+use App\Data\Values;
+use App\Domain\Account\Capabilities;
 use App\Domain\Maps\MapTags;
 use App\Domain\Points\CommunityPoints;
+use App\Support\TextOrder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
@@ -14,11 +16,11 @@ use Illuminate\Support\Facades\DB;
  * (issue #193): read the disagreements clients reported about it, and put on
  * the tags no measurement produces.
  *
- * Conflicts are read with the secret key, because `map_source_conflict`
- * grants browser roles nothing. The catalog is public, so the map's own view
- * is read with the moderator's session. Nothing here acts on several maps at
- * once: clearing a map without reading its reports is the mistake worth
- * making impossible.
+ * Only the hub's own code reads `map_source_conflict`, behind the moderation
+ * routes. The catalog is public. A write to a map takes the visitor's session
+ * and refuses one that may not moderate (#1010). Nothing here acts on several
+ * maps at once: clearing a map without reading its reports is the mistake
+ * worth making impossible.
  */
 final class MapModeration
 {
@@ -86,25 +88,46 @@ final class MapModeration
      *
      * @return list<array<string, mixed>>
      */
-    public static function conflicts(Client $admin, int $limit = self::CONFLICT_PAGE_SIZE): array
+    public static function conflicts(int $limit = self::CONFLICT_PAGE_SIZE): array
     {
         try {
-            $rows = $admin->from('map_source_conflict')
-                ->select('id, map_id, source_archive, held_source_hash, reported_source_hash, reported_by, at')
-                ->order('at', ascending: false)->limit($limit)->get();
-        } catch (DataException) {
+            $rows = self::conflictRows($limit);
+        } catch (QueryException) {
             return [];
         }
         if ($rows === []) {
             return [];
         }
         try {
-            $maps = $admin->from('map')->select('id, map_name, slug')->in('id', array_values(array_unique(array_column($rows, 'map_id'))))->get();
-        } catch (DataException) {
+            $maps = DB::table('map')->whereIn('id', array_values(array_unique(array_column($rows, 'map_id'))))->get(['id', 'map_name', 'slug'])
+                ->map(fn (object $row) => ['id' => (string) $row->id, 'map_name' => (string) $row->map_name, 'slug' => (string) $row->slug])->all();
+        } catch (QueryException) {
             $maps = [];
         }
 
         return self::groupConflicts($rows, $maps);
+    }
+
+    /**
+     * The newest reports of a disagreement, newest first.
+     *
+     * @return list<array{id: int, map_id: string, source_archive: string, held_source_hash: string, reported_source_hash: string, reported_by: string|null, at: string}>
+     *
+     * @throws QueryException
+     */
+    public static function conflictRows(int $limit): array
+    {
+        return DB::table('map_source_conflict')->orderByDesc('at')->orderBy('id')->limit($limit)
+            ->get(['id', 'map_id', 'source_archive', 'held_source_hash', 'reported_source_hash', 'reported_by', 'at'])
+            ->map(fn (object $row) => [
+                'id' => (int) $row->id,
+                'map_id' => (string) $row->map_id,
+                'source_archive' => (string) $row->source_archive,
+                'held_source_hash' => (string) $row->held_source_hash,
+                'reported_source_hash' => (string) $row->reported_source_hash,
+                'reported_by' => $row->reported_by === null ? null : (string) $row->reported_by,
+                'at' => Values::timestamp((string) $row->at),
+            ])->all();
     }
 
     /**
@@ -166,15 +189,58 @@ final class MapModeration
         return implode(', ', $tags);
     }
 
-    /** @param list<string> $tags */
-    public static function setCuratedTags(Client $admin, string $mapId, array $tags): bool
+    /**
+     * Only true when a map row took the tags, so a map that has gone is not
+     * reported as saved. False when the session may not moderate.
+     *
+     * @param  list<string>  $tags
+     */
+    public static function setCuratedTags(?Client $session, string $mapId, array $tags): bool
     {
-        try {
-            // Only true when a map row took the tags, so a map that has gone is not reported as saved.
-            return $admin->from('map')->update(['curated_tags' => $tags])->eq('id', $mapId)->select('id')->get() !== [];
-        } catch (DataException) {
+        if (! Capabilities::isModerator($session)) {
             return false;
         }
+        try {
+            return self::changeMap($mapId, ['curated_tags' => Values::json($tags)]) === 'changed';
+        } catch (QueryException $e) {
+            report($e);
+
+            return false;
+        }
+    }
+
+    /**
+     * Put a map at the top of the catalog, or take it back down (#394).
+     * `notAllowed`, `notFound` or `changed`.
+     *
+     * @throws QueryException
+     */
+    public static function setFeatured(?Client $session, string $mapId, bool $featured, string $userId): string
+    {
+        if (! Capabilities::isModerator($session)) {
+            return 'notAllowed';
+        }
+
+        return self::changeMap($mapId, GameDecisions::stored(GameDecisions::who('featured', $featured, $userId)));
+    }
+
+    /**
+     * One map's columns changed, with `updated_at` moved as Postgres's
+     * trigger did. `notFound` or `changed`.
+     *
+     * @param  array<string, mixed>  $values  as stored
+     */
+    private static function changeMap(string $mapId, array $values): string
+    {
+        return DB::transaction(function () use ($mapId, $values) {
+            // MariaDB counts an update that changes nothing as no row, so ask first.
+            if (! DB::table('map')->where('id', $mapId)->lockForUpdate()->exists()) {
+                return 'notFound';
+            }
+            DB::table('map')->where('id', $mapId)->update([...$values, 'updated_at' => Values::now()]);
+
+            return 'changed';
+        });
     }
 
     /**
@@ -183,31 +249,26 @@ final class MapModeration
      *
      * @return array{id: string, mapName: string, slug: string, displayName: string|null, curatedTags: list<string>, derivedTags: list<string>, featuredAt: string|null}|null
      */
-    public static function moderatedMap(Client $session, string $slug): ?array
+    public static function moderatedMap(string $slug): ?array
     {
         try {
-            $map = $session->from('map')->select('id, map_name, slug, display_name, curated_tags, featured_at')->eq('slug', $slug)->maybeSingle();
-        } catch (DataException) {
+            $map = DB::table('map')->where('slug', $slug)->first(array_values(array_unique(['id', 'map_name', 'slug', 'display_name', 'featured_at', ...MapTags::COLUMNS])));
+        } catch (QueryException) {
             return null;
         }
         if ($map === null) {
             return null;
         }
-        try {
-            $facts = DB::table('map')->where('slug', $slug)->first(MapTags::COLUMNS);
-        } catch (QueryException) {
-            $facts = null;
-        }
-        $curated = $map['curated_tags'] ?? [];
+        $curated = Values::read('json', $map->curated_tags) ?? [];
 
         return [
-            'id' => $map['id'],
-            'mapName' => $map['map_name'],
-            'slug' => $map['slug'],
-            'displayName' => $map['display_name'],
+            'id' => (string) $map->id,
+            'mapName' => (string) $map->map_name,
+            'slug' => (string) $map->slug,
+            'displayName' => $map->display_name === null ? null : (string) $map->display_name,
             'curatedTags' => $curated,
-            'derivedTags' => array_values(array_filter($facts === null ? [] : MapTags::of($facts), fn ($tag) => ! in_array($tag, $curated, true))),
-            'featuredAt' => $map['featured_at'],
+            'derivedTags' => array_values(array_filter(MapTags::of($map), fn ($tag) => ! in_array($tag, $curated, true))),
+            'featuredAt' => Values::read('ts', $map->featured_at),
         ];
     }
 
@@ -223,19 +284,44 @@ final class MapModeration
      *
      * @return list<array{mapName: string, slug: string}>
      */
-    public static function search(Client $session, string $term): array
+    public static function search(string $term): array
     {
         $wanted = trim($term);
         if ($wanted === '') {
             return [];
         }
+        // A backslash escapes `%` and `_`, as it does in MariaDB. SQLite has no escape character unless told.
+        $escape = DB::connection()->getDriverName() === 'sqlite' ? " escape '\\'" : '';
         try {
-            $rows = $session->from('map')->select('map_name, slug')->ilike('map_name', self::containsPattern($wanted))
-                ->order('map_name')->limit(self::SEARCH_LIMIT)->get();
-        } catch (DataException) {
+            $rows = TextOrder::orderBy(DB::table('map')->whereRaw('lower(map_name) like lower(?)'.$escape, [self::containsPattern($wanted)]), 'map_name')
+                ->limit(self::SEARCH_LIMIT)->get(['map_name', 'slug']);
+        } catch (QueryException) {
             return [];
         }
 
-        return array_map(fn (array $row) => ['mapName' => $row['map_name'], 'slug' => $row['slug']], $rows);
+        return $rows->map(fn (object $row) => ['mapName' => (string) $row->map_name, 'slug' => (string) $row->slug])->all();
+    }
+
+    /**
+     * The featured maps, most recently featured first, for the moderation page.
+     *
+     * @return list<array{id: string, slug: string, map_name: string, display_name: string|null, featured_at: string}>
+     */
+    public static function featured(): array
+    {
+        try {
+            $rows = DB::table('map')->whereNotNull('featured_at')->orderByDesc('featured_at')->orderBy('id')
+                ->get(['id', 'slug', 'map_name', 'display_name', 'featured_at']);
+        } catch (QueryException) {
+            return [];
+        }
+
+        return $rows->map(fn (object $row) => [
+            'id' => (string) $row->id,
+            'slug' => (string) $row->slug,
+            'map_name' => (string) $row->map_name,
+            'display_name' => $row->display_name === null ? null : (string) $row->display_name,
+            'featured_at' => Values::timestamp((string) $row->featured_at),
+        ])->all();
     }
 }

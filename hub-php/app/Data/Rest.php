@@ -236,11 +236,6 @@ final class Rest
             $query->orderBy($qualified, $direction);
         }
         if ($order === []) {
-            // Postgres answers an unordered read in storage order, which is
-            // close to the order rows arrived.
-            if ($table === 'map') {
-                $query->orderBy($alias.'.created_at');
-            }
             foreach (Tables::primaryKey($table) as $column) {
                 $query->orderBy($alias.'.'.$column);
             }

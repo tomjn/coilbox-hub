@@ -2,9 +2,8 @@
 
 namespace App\Domain\Replays;
 
-use App\Data\Data;
-use App\Data\DataException;
 use App\Data\Values;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -28,12 +27,12 @@ final class ReplayPageFacts
     public static function mapSize(string $map): ?array
     {
         try {
-            $row = Data::anon()->from('map')->select('width_elmos,height_elmos')->eq('map_name', $map)->maybeSingle();
-        } catch (DataException) {
+            $row = DB::table('map')->where('map_name', $map)->first(['width_elmos', 'height_elmos']);
+        } catch (QueryException) {
             return null;
         }
-        $width = (int) ($row['width_elmos'] ?? 0);
-        $height = (int) ($row['height_elmos'] ?? 0);
+        $width = (int) ($row->width_elmos ?? 0);
+        $height = (int) ($row->height_elmos ?? 0);
 
         return $width > 0 && $height > 0 ? [$width, $height] : null;
     }

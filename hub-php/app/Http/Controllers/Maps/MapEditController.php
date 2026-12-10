@@ -36,7 +36,7 @@ class MapEditController extends ModerationController
             'title' => 'Edit '.$mapTitle,
             'slug' => $slug,
             'mapTitle' => $mapTitle,
-            'downloads' => MapEdits::downloads($session, (string) $map['id']),
+            'downloads' => MapEdits::downloads((string) $map['id']),
             'uploads' => MapEdits::mirrorStatus($session, (string) $map['id']),
         ]);
     }
