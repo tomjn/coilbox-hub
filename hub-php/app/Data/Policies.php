@@ -22,13 +22,12 @@ final class Policies
      */
     private const GRANTS = [
         'map_download_source' => ['insert' => ['*'], 'delete' => ['*']],
-        'map_ownership_request' => ['insert' => ['*'], 'update' => ['state', 'decided_by', 'decided_at']],
         'profile' => ['update' => ['display_name']],
     ];
 
     /** Tables anon and authenticated may read at all. */
     private const READABLE = [
-        'map', 'map_point', 'map_author', 'author_name', 'author_alias', 'map_download_source',
+        'map', 'map_point', 'map_author', 'author_name', 'map_download_source',
         'map_mirror_host',
         'profile',
     ];
@@ -46,26 +45,22 @@ final class Policies
         'map_point' => ['select', 'insert', 'update', 'delete'],
         'map_author' => ['select', 'insert', 'update', 'delete'],
         'author_name' => ['select', 'insert', 'update'],
-        'author_alias' => ['select', 'insert', 'update', 'delete'],
-        'author_owner' => ['select', 'insert', 'delete'],
         'map_download_source' => ['select', 'insert', 'update', 'delete'],
         'map_mirror_host' => ['select', 'insert', 'update'],
-        'map_ownership_request' => ['select', 'update'],
         'map_source_conflict' => ['select', 'insert'],
         // Read only, granted for the copy by 20261124120000_item_tables_service_read.sql.
         'profile' => ['select'],
         'user_capability' => ['select'],
     ];
 
-    /** Map tables anon and authenticated may not read at all. Requests are for the signed in only. */
-    private const UNREADABLE = ['author_owner', 'map_source_conflict'];
+    /** Map tables anon and authenticated may not read at all. */
+    private const UNREADABLE = ['map_source_conflict'];
 
     /** Refuses a read the caller holds no privilege for, before any policy. */
     public static function readGrant(Caller $caller, string $table): void
     {
         if (Tables::isMap($table)) {
-            $allowed = $caller->isService() || ! (in_array($table, self::UNREADABLE, true)
-                || ($table === 'map_ownership_request' && $caller->role() !== 'authenticated'));
+            $allowed = $caller->isService() || ! in_array($table, self::UNREADABLE, true);
         } elseif (Tables::isAccount($table)) {
             $allowed = $caller->isService() ? in_array('select', self::SERVICE_GRANTS[$table], true) : $table === 'profile';
         } else {
@@ -122,11 +117,6 @@ final class Policies
         if ($caller->isService()) {
             return;
         }
-        if ($table === 'map_ownership_request') {
-            self::ownRequests($caller, $query, $alias);
-
-            return;
-        }
         if (! in_array($table, self::READABLE, true)) {
             $query->whereRaw('1 = 0');
         }
@@ -144,7 +134,6 @@ final class Policies
         // Writes see only what reads see, then the command's own policy.
         self::read($caller, $query, $table, $alias);
         match ($table) {
-            'map_ownership_request' => $caller->isModerator() ? null : $query->whereRaw('1 = 0'),
             'map_download_source' => self::mapEditor($caller, $query, $alias.'.map_id'),
             'profile' => $query->where($alias.'.user_id', $caller->userId()),
             default => $query->whereRaw('1 = 0'),
@@ -165,26 +154,11 @@ final class Policies
         }
         $passes = match ($table) {
             'profile' => $command === 'update' && $caller->userId() !== null && ($row['user_id'] ?? null) === $caller->userId(),
-            'map_ownership_request' => array_key_exists('id', $row) && $row['id'] !== null
-                ? $caller->isModerator()
-                : ($row['requested_by'] ?? null) === $caller->userId() && ($row['state'] ?? null) === 'open',
             'map_download_source' => MapEditors::canEdit($caller->userId(), $caller->isModerator(), (string) $row['map_id']),
             default => false,
         };
         if (! $passes) {
             throw new LocalException('new row violates row-level security policy for table "'.$table.'"', 403, '42501');
-        }
-    }
-
-    private static function ownRequests(Caller $caller, Builder $query, string $alias): void
-    {
-        if ($caller->role() !== 'authenticated') {
-            $query->whereRaw('1 = 0');
-
-            return;
-        }
-        if (! $caller->isModerator()) {
-            $query->where($alias.'.requested_by', $caller->userId());
         }
     }
 

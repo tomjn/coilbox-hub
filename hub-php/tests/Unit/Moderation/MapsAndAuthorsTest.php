@@ -82,7 +82,8 @@ class MapsAndAuthorsTest extends ModerationTestCase
 
     public function test_a_merge_is_one_call_with_every_key_in_it(): void
     {
-        $this->assertSame('merged', AuthorMerge::merge(Data::admin(), 'beherith', ['original from beherith', 'bherith'], ' Beherith ', '  '));
+        $this->grantCapability();
+        $this->assertSame('merged', AuthorMerge::merge(Data::forUser(self::MODERATOR, 'aal1'), 'beherith', ['original from beherith', 'bherith'], ' Beherith ', '  '));
 
         $this->assertSame([['bherith', 'beherith', null], ['original from beherith', 'beherith', null]], DB::table('author_alias')->orderBy('from_key')->get()
             ->map(fn ($a) => [$a->from_key, $a->to_key, $a->note])->all());
@@ -92,11 +93,12 @@ class MapsAndAuthorsTest extends ModerationTestCase
     public function test_merge_answers_other_than_merged_and_chained_are_refusals(): void
     {
         DB::table('author_alias')->insert(['from_key' => 'bherith', 'to_key' => 'beherith', 'note' => null, 'set_at' => '2026-08-19 10:00:00.000000']);
-        $admin = Data::admin();
+        $this->grantCapability();
+        $moderator = Data::forUser(self::MODERATOR, 'aal1');
 
-        $this->assertSame('chained', AuthorMerge::merge($admin, 'bherith', ['jools'], '', ''));
-        $this->assertSame('refused', AuthorMerge::merge($admin, 'beherith', ['beherith'], '', ''), 'nothing to merge and no name to set');
-        $this->assertSame('refused', AuthorMerge::merge($admin, '', ['bherith'], '', ''));
+        $this->assertSame('chained', AuthorMerge::merge($moderator, 'bherith', ['jools'], '', ''));
+        $this->assertSame('refused', AuthorMerge::merge($moderator, 'beherith', ['beherith'], '', ''), 'nothing to merge and no name to set');
+        $this->assertSame('refused', AuthorMerge::merge($moderator, '', ['bherith'], '', ''));
         $this->assertSame(['bherith'], DB::table('author_alias')->pluck('from_key')->all());
     }
 
@@ -104,7 +106,8 @@ class MapsAndAuthorsTest extends ModerationTestCase
     {
         DB::table('author_alias')->insert(['from_key' => 'bherith', 'to_key' => 'beherith', 'note' => null, 'set_at' => '2026-08-19 10:00:00.000000']);
 
-        $this->assertTrue(AuthorMerge::unmerge(Data::admin(), 'bherith'));
+        $this->grantCapability();
+        $this->assertTrue(AuthorMerge::unmerge(Data::forUser(self::MODERATOR, 'aal1'), 'bherith'));
         $this->assertSame(0, DB::table('author_alias')->count());
     }
 

@@ -3,11 +3,13 @@
 namespace App\Domain\Moderation;
 
 use App\Data\Client;
-use App\Data\DataException;
 use App\Data\Tables;
 use App\Data\Values;
+use App\Domain\Account\Capabilities;
+use App\Domain\Games\Stored;
 use App\Domain\Maps\AuthorNames;
 use App\Domain\Maps\Refused;
+use App\Support\TextOrder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
@@ -154,12 +156,17 @@ final class AuthorMerge
         return $grouped;
     }
 
-    /** @return list<array<string, mixed>> */
-    public static function aliases(Client $session, int $limit = self::ALIAS_PAGE_SIZE): array
+    /**
+     * Recorded merges, by the key merged away. Anybody may read them.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function aliases(int $limit = self::ALIAS_PAGE_SIZE): array
     {
         try {
-            $rows = $session->from('author_alias')->select('from_key, to_key, note, set_at')->order('from_key')->limit($limit)->get();
-        } catch (DataException) {
+            $rows = TextOrder::orderBy(DB::table('author_alias'), 'from_key')->limit($limit)->get(['from_key', 'to_key', 'note', 'set_at'])
+                ->map(fn (object $row) => Stored::row($row, times: ['set_at']))->all();
+        } catch (QueryException) {
             $rows = [];
         }
 
@@ -171,14 +178,13 @@ final class AuthorMerge
      * one transaction. Every given key is filed under `$into`, aliases that
      * pointed at them move with them, and the shown name is set. `refused`
      * when there is nothing to do, `chained` when `$into` is itself an alias.
-     * Only the admin client may, as only the secret key could call
-     * `merge_author_keys` before #994.
+     * Only a session that may moderate may merge.
      *
      * @param  list<string>  $keys
      */
-    public static function merge(Client $admin, string $into, array $keys, string $name, string $note): string
+    public static function merge(?Client $session, string $into, array $keys, string $name, string $note): string
     {
-        if ($admin->role() !== 'service_role') {
+        if (! Capabilities::isModerator($session)) {
             return 'refused';
         }
         $into = Tables::btrim($into);
@@ -209,8 +215,8 @@ final class AuthorMerge
                 }
                 foreach ($from as $key) {
                     $row = ['from_key' => $key, 'to_key' => $into, 'note' => $note, 'set_at' => $now];
-                    if (($violation = Tables::violation('author_alias', $row)) !== null) {
-                        throw new Refused($violation->getMessage());
+                    if (($violation = self::aliasViolation($row)) !== null) {
+                        throw new Refused('new row for relation "author_alias" violates check constraint "'.$violation.'"');
                     }
                     if (DB::table('author_alias')->where('from_key', $key)->exists()) {
                         DB::table('author_alias')->where('from_key', $key)->update(['to_key' => $into, 'note' => $note, 'set_at' => $now]);
@@ -236,13 +242,44 @@ final class AuthorMerge
         }
     }
 
-    /** Withdraw a merge. The evidence, `map_author.raw`, was never touched. */
-    public static function unmerge(Client $admin, string $fromKey): bool
+    /**
+     * The check an alias breaks, by its Postgres name, or null: both keys 1 to
+     * 256 characters trimmed, a note of at most 2000 and no key merged into itself.
+     *
+     * @param  array{from_key: string, to_key: string, note: ?string}  $row
+     */
+    private static function aliasViolation(array $row): ?string
     {
+        foreach (['from_key', 'to_key'] as $column) {
+            $length = mb_strlen(Tables::btrim($row[$column]));
+            if ($length < 1 || $length > 256) {
+                return 'author_alias_'.$column.'_check';
+            }
+        }
+        if ($row['note'] !== null && mb_strlen($row['note']) > 2000) {
+            return 'author_alias_note_check';
+        }
+
+        return $row['from_key'] === $row['to_key'] ? 'author_alias_not_self_check' : null;
+    }
+
+    /**
+     * Withdraw a merge. The evidence, `map_author.raw`, was never touched.
+     * False when the session may not moderate or the delete failed.
+     */
+    public static function unmerge(?Client $session, string $fromKey): bool
+    {
+        if (! Capabilities::isModerator($session)) {
+            return false;
+        }
         try {
-            $toKey = DB::table('author_alias')->where('from_key', $fromKey)->value('to_key');
-            $admin->from('author_alias')->delete()->eq('from_key', $fromKey)->execute();
-        } catch (DataException) {
+            $toKey = DB::transaction(function () use ($fromKey) {
+                $toKey = DB::table('author_alias')->where('from_key', $fromKey)->lockForUpdate()->value('to_key');
+                DB::table('author_alias')->where('from_key', $fromKey)->delete();
+
+                return $toKey;
+            });
+        } catch (QueryException) {
             return false;
         }
         AuthorNames::storeCrediting([$fromKey, ...($toKey === null ? [] : [(string) $toKey])]);

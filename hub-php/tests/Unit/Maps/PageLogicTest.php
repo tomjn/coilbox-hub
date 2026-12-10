@@ -2,7 +2,6 @@
 
 namespace Tests\Unit\Maps;
 
-use App\Data\Data;
 use App\Domain\Assets\Asset;
 use App\Domain\Assets\AssetResolver;
 use App\Domain\Assets\Have as AssetHave;
@@ -188,14 +187,14 @@ class PageLogicTest extends TestCase
     {
         DB::table('author_alias')->insert(['from_key' => 'beherith', 'to_key' => 'beherith-merged', 'set_at' => '2026-10-01 10:00:00.000000']);
 
-        $this->assertNull(Listing::resolveAuthorKey(Data::anon(), null));
-        $this->assertSame('beherith-merged', Listing::resolveAuthorKey(Data::anon(), '[BAR]Beherith'));
+        $this->assertNull(Listing::resolveAuthorKey(null));
+        $this->assertSame('beherith-merged', Listing::resolveAuthorKey('[BAR]Beherith'));
     }
 
     public function test_an_author_without_a_merge_keeps_the_folded_key(): void
     {
-        $this->assertSame('beherith', Listing::resolveAuthorKey(Data::anon(), ' (BAR) Beherith! '));
-        $this->assertSame('', Listing::resolveAuthorKey(Data::anon(), '[BAR]'));
+        $this->assertSame('beherith', Listing::resolveAuthorKey(' (BAR) Beherith! '));
+        $this->assertSame('', Listing::resolveAuthorKey('[BAR]'));
     }
 
     private const HOST = ['name' => 'hakora', 'url_template' => 'http://hakora.xyz/files/springrts/maps/{filename}', 'enabled' => true];

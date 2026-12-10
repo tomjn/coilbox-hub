@@ -45,7 +45,7 @@ final class Contributions
     {
         // v3 lists owned maps and games and carries gallery card data, including unit pictures. An older entry lacks them.
         return HubCache::remember('profile:v3:'.$userId, [HubCache::ITEMS, HubCache::MAPS, HubCache::GAMES, HubCache::ASSETS], HubCache::HOURS, function () use ($userId) {
-            return self::load(Data::anon(), Data::admin(), $userId);
+            return self::load(Data::anon(), $userId);
         });
     }
 
@@ -54,14 +54,14 @@ final class Contributions
      *
      * @return array{name: string, maps: array{count: int, recent: list<array{slug: string, label: string}>}, pictures: array{count: int}, games: array{count: int, recent: list<array{shortname: string, label: string}>}, items: array{count: int, recent: list<array<string, mixed>>, cards: array<string, mixed>}}|null
      */
-    public static function load(Client $anon, Client $admin, string $userId): ?array
+    public static function load(Client $anon, string $userId): ?array
     {
         $name = Author::displayName($anon, $userId);
         if ($name === null || $name === '') {
             return null;
         }
 
-        $maps = self::ownedMaps($anon, $admin, $userId);
+        $maps = self::ownedMaps($userId);
         $cards = $maps['recent'];
 
         // Approved only, as anybody may see them.
@@ -105,9 +105,9 @@ final class Contributions
      *
      * @return array{count: int, recent: list<array<string, mixed>>}
      */
-    private static function ownedMaps(Client $anon, Client $admin, string $userId): array
+    private static function ownedMaps(string $userId): array
     {
-        $keys = self::ownedAuthorKeys($anon, $admin, $userId);
+        $keys = self::ownedAuthorKeys($userId);
         $query = DB::table('map as m')->where('m.listed', true)->where(function (Builder $owned) use ($userId, $keys) {
             $owned->where('m.owner_user_id', $userId);
             foreach ($keys as $key) {
@@ -124,20 +124,19 @@ final class Contributions
 
     /**
      * The author keys this account owns, after any merge, so they match the
-     * keys maps credit. Read with the secret key, since a browser
-     * cannot read `author_owner`.
+     * keys maps credit.
      *
      * @return list<string>
      */
-    private static function ownedAuthorKeys(Client $anon, Client $admin, string $userId): array
+    private static function ownedAuthorKeys(string $userId): array
     {
-        $keys = array_map(fn ($row) => (string) $row['key'], $admin->from('author_owner')->select('key')->eq('user_id', $userId)->get());
+        $keys = array_map('strval', DB::table('author_owner')->where('user_id', $userId)->pluck('key')->all());
         if ($keys === []) {
             return [];
         }
         $aliases = [];
-        foreach ($anon->from('author_alias')->select('from_key,to_key')->in('from_key', $keys)->get() as $alias) {
-            $aliases[(string) $alias['from_key']] = (string) $alias['to_key'];
+        foreach (DB::table('author_alias')->whereIn('from_key', $keys)->get(['from_key', 'to_key']) as $alias) {
+            $aliases[(string) $alias->from_key] = (string) $alias->to_key;
         }
 
         return array_values(array_unique(array_map(fn (string $key) => Authors::resolve($key, $aliases), $keys)));

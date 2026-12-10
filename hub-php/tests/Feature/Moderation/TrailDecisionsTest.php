@@ -115,7 +115,7 @@ class TrailDecisionsTest extends ModerationTestCase
     public function test_the_list_is_cut_to_the_trail_page_size_with_the_newest_kept(): void
     {
         $client = Data::admin();
-        $result = Decisions::recent($client, $client, 2);
+        $result = Decisions::recent($client, 2);
 
         $this->assertSame(['Comet Catcher', 'Widget: Unit stats'], array_column($result['rows'], 'what'));
     }
@@ -171,7 +171,7 @@ class TrailDecisionsTest extends ModerationTestCase
         DB::table('lobby_server_ownership_request')->insert(['lobby_server_id' => $server] + $this->decided('declined', '2026-11-25 10:00:00.900000', self::OTHER_MODERATOR));
 
         $client = Data::admin();
-        $rows = Decisions::recent($client, $client, 2)['rows'];
+        $rows = Decisions::recent($client, 2)['rows'];
 
         $this->assertSame(['Other Mod', 'Moddy'], array_column($rows, 'by_name'));
     }
@@ -197,7 +197,7 @@ class TrailDecisionsTest extends ModerationTestCase
             'outcome' => 'dismissed', 'handled_at' => '2026-11-14 10:00:00.000000', 'handled_by' => self::OTHER_MODERATOR]);
 
         $client = Data::admin();
-        $rows = Decisions::recent($client, $client, 3)['rows'];
+        $rows = Decisions::recent($client, 3)['rows'];
 
         $this->assertSame(['Comet Catcher', 'Widget: Unit stats', 'Turtle preset'], array_column($rows, 'what'));
         $this->assertSame(3, $rows[0]['count']);

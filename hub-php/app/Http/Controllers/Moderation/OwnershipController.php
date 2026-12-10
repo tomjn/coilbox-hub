@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Moderation;
 
 use App\Auth\HubSession;
-use App\Data\Data;
 use App\Domain\Moderation\Access;
 use App\Domain\Moderation\OwnershipRequests;
 use App\Domain\Moderation\Waiting;
@@ -27,7 +26,7 @@ class OwnershipController extends ModerationController
         $kind = OwnershipRequests::kind($request->query('kind'));
         $state = OwnershipRequests::state($request->query('state'));
         // Every kind is read, so each filter chip can say how many it holds.
-        $all = OwnershipRequests::list($client, Data::admin(), null, $state);
+        $all = OwnershipRequests::list($client, null, $state);
 
         return view('moderation.ownership', [
             'kind' => $kind,
@@ -49,16 +48,15 @@ class OwnershipController extends ModerationController
         if ($session === null || $userId === null) {
             return $back;
         }
-        $admin = Data::admin();
         $approve = $request->input('approve') === 'true';
         $kind = (string) $request->input('kind', '');
         $id = (string) $request->input('request_id', '');
-        $moved = OwnershipRequests::decide($session, $admin, $userId, $kind, $id, $approve);
+        $moved = OwnershipRequests::decide($session, $userId, $kind, $id, $approve);
         Waiting::forget();
         if (! $moved) {
             return $back->with('ownershipError', OwnershipRequests::NOT_MOVED);
         }
-        $now = OwnershipRequests::stateOf($admin, $kind, $id);
+        $now = OwnershipRequests::stateOf($kind, $id);
         if ($now === null) {
             return $back->with('ownershipError', OwnershipRequests::NOT_CHECKED);
         }

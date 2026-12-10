@@ -83,9 +83,9 @@ final class OwnershipRequests
 
     /**
      * The requests in one state, newest first, for one kind or all of them.
-     * `$client` is the moderator's own client. `$admin` reads author owners,
-     * which no signed in account may read. A kind whose read failed is named
-     * in `failed` rather than showing as having no requests.
+     * `$client` is the moderator's own client, and map and author requests
+     * are read as {@see MapOwnership::requests()} lets it. A kind whose read
+     * failed is named in `failed` rather than showing as having no requests.
      *
      * `$state` may be a list of states, for the trail's decisions. With
      * `$latest`, each kind reads only its newest `$latest` decided requests,
@@ -93,7 +93,7 @@ final class OwnershipRequests
      *
      * @return array{rows: list<array{kind: string, id: string, what: string, href: ?string, state: string, requested_by: string, requested_by_name: string, created_at: string, note: ?string, decided_by: ?string, decided_by_name: ?string, decided_at: ?string, owner: ?string, replaces: bool}>, failed: list<string>}
      */
-    public static function list(Client $client, Client $admin, ?string $kind, string|array $state, ?int $latest = null): array
+    public static function list(Client $client, ?string $kind, string|array $state, ?int $latest = null): array
     {
         $rows = [];
         $failed = [];
@@ -105,7 +105,7 @@ final class OwnershipRequests
                 array_push($rows, ...match ($each) {
                     'game' => self::games($state, $latest),
                     'map' => self::maps($client, $state, $latest),
-                    'author' => self::authors($client, $admin, $state, $latest),
+                    'author' => self::authors($client, $state, $latest),
                     'widget' => self::widgets($state, $latest),
                     'skin' => self::skins($state, $latest),
                     'server' => self::servers($state, $latest),
@@ -127,10 +127,10 @@ final class OwnershipRequests
      *
      * @return array{rows: list<array<string, mixed>>, failed: list<string>}
      */
-    public static function decided(Client $client, Client $admin, int $limit): array
+    public static function decided(Client $client, int $limit): array
     {
         // Each kind's newest `$limit` are enough, because the newest `$limit` overall come from them.
-        $all = self::list($client, $admin, null, ['approved', 'declined'], $limit);
+        $all = self::list($client, null, ['approved', 'declined'], $limit);
         $rows = array_values(array_filter($all['rows'], fn (array $row) => $row['decided_at'] !== null));
         usort($rows, fn (array $a, array $b) => self::micros($b['decided_at']) <=> self::micros($a['decided_at']));
 
@@ -142,7 +142,7 @@ final class OwnershipRequests
      * caller is a moderator. False only when an approval left the queue but
      * ownership did not move.
      */
-    public static function decide(Client $session, Client $admin, string $userId, string $kind, string $id, bool $approve): bool
+    public static function decide(Client $session, string $userId, string $kind, string $id, bool $approve): bool
     {
         // Every kind's ids are whole numbers, and a cast would read "5abc" as request 5.
         if (! array_key_exists($kind, self::KINDS) || ! ctype_digit($id)) {
@@ -151,7 +151,7 @@ final class OwnershipRequests
 
         return match ($kind) {
             'game' => GameDecisions::decideRequest($session, $userId, $id, $approve),
-            'map', 'author' => MapOwnership::decideRequest($session, $admin, $userId, $id, $approve),
+            'map', 'author' => MapOwnership::decideRequest($session, $userId, $id, $approve),
             'widget' => self::always(fn () => Access::isModerator($session) && WidgetOwnership::decide($userId, (int) $id, $approve)),
             'skin' => self::always(fn () => Access::isModerator($session) && SkinOwnership::decide($userId, (int) $id, $approve)),
             'server' => self::always(fn () => Access::isModerator($session) && LobbyServerOwnership::decide($userId, (int) $id, $approve)),
@@ -165,7 +165,7 @@ final class OwnershipRequests
      * moderator decided first, is silent. `missing` when there
      * is no such request, and null only when it could not be read.
      */
-    public static function stateOf(Client $admin, string $kind, string $id): ?string
+    public static function stateOf(string $kind, string $id): ?string
     {
         if (! ctype_digit($id)) {
             return 'missing';
@@ -173,7 +173,7 @@ final class OwnershipRequests
         try {
             $state = match ($kind) {
                 'game' => DB::table('game_ownership_request')->where('id', (int) $id)->value('state'),
-                'map', 'author' => $admin->from('map_ownership_request')->select('state')->eq('id', (int) $id)->maybeSingle()['state'] ?? null,
+                'map', 'author' => DB::table('map_ownership_request')->where('id', (int) $id)->value('state'),
                 'widget' => DB::table('widget_ownership_request')->where('id', (int) $id)->value('state'),
                 'skin' => DB::table('skin_ownership_request')->where('id', (int) $id)->value('state'),
                 'server' => DB::table('lobby_server_ownership_request')->where('id', (int) $id)->value('state'),
@@ -201,17 +201,6 @@ final class OwnershipRequests
         return CarbonImmutable::parse($at, 'UTC')->getPreciseTimestamp(6);
     }
 
-    /**
-     * One state is the `eq` the page has always sent. Several are an `in`.
-     * `$latest` keeps only decided requests, newest first, up to that many.
-     */
-    private static function inState(mixed $query, string|array $state, ?int $latest): mixed
-    {
-        $query = is_array($state) ? $query->in('state', $state) : $query->eq('state', $state);
-
-        return $latest === null ? $query : $query->not('decided_at', 'is', 'null')->order('decided_at', ascending: false)->order('id', ascending: false)->limit($latest);
-    }
-
     /** @return list<array<string, mixed>> */
     private static function games(string|array $state, ?int $latest): array
     {
@@ -231,23 +220,45 @@ final class OwnershipRequests
             '/games/'.rawurlencode((string) ($r['shortname'] ?? '')), $r['owner_user_id'] ?? null), $found);
     }
 
-    /** @return list<array<string, mixed>> */
-    private static function maps(Client $client, string|array $state, ?int $latest): array
+    /**
+     * Requests for maps or for authors that this visitor may read, in one
+     * state or several.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function mapRequests(?Client $client, string $column, string|array $state, ?int $latest, array $extra): array
     {
-        $found = self::inState($client->from('map_ownership_request')
-            ->select('id,note,state,created_at,decided_by,decided_at,requested_by,requested_by_name,map(slug,map_name,owner_user_id)'), $state, $latest)->not('map_id', 'is', 'null')->get();
+        $query = MapOwnership::requests($client)->whereNotNull('r.'.$column);
+        if ($column === 'map_id') {
+            $query->leftJoin('map as m', 'm.id', '=', 'r.map_id');
+        }
+        is_array($state) ? $query->whereIn('r.state', $state) : $query->where('r.state', $state);
+        if ($latest !== null) {
+            $query->whereNotNull('r.decided_at')->orderByDesc('r.decided_at')->orderByDesc('r.id')->limit($latest);
+        } else {
+            $query->orderBy('r.id');
+        }
 
-        return array_map(fn (array $r) => self::row('map', $r, 'Map: '.($r['map']['map_name'] ?? 'unknown'),
-            '/map/'.rawurlencode((string) ($r['map']['slug'] ?? '')), $r['map']['owner_user_id'] ?? null), $found);
+        return $query->get([
+            'r.id', 'r.note', 'r.state', 'r.created_at', 'r.decided_by', 'r.decided_at', 'r.requested_by', 'r.requested_by_name', ...$extra,
+        ])->map(fn (object $row) => Stored::row($row, times: ['created_at', 'decided_at']))->all();
     }
 
     /** @return list<array<string, mixed>> */
-    private static function authors(Client $client, Client $admin, string|array $state, ?int $latest): array
+    private static function maps(?Client $client, string|array $state, ?int $latest): array
     {
-        $found = self::inState($client->from('map_ownership_request')
-            ->select('id,note,state,created_at,decided_by,decided_at,requested_by,requested_by_name,author_key'), $state, $latest)->not('author_key', 'is', 'null')->get();
-        $keys = array_values(array_unique(array_column($found, 'author_key')));
-        $owners = $keys === [] ? [] : array_column($admin->from('author_owner')->select('key,user_id')->in('key', $keys)->get(), 'user_id', 'key');
+        // Left joined, as the embed was, so a request whose map is gone still shows.
+        $found = self::mapRequests($client, 'map_id', $state, $latest, ['m.slug', 'm.map_name', 'm.owner_user_id']);
+
+        return array_map(fn (array $r) => self::row('map', $r, 'Map: '.($r['map_name'] ?? 'unknown'),
+            '/map/'.rawurlencode((string) ($r['slug'] ?? '')), $r['owner_user_id'] ?? null), $found);
+    }
+
+    /** @return list<array<string, mixed>> */
+    private static function authors(?Client $client, string|array $state, ?int $latest): array
+    {
+        $found = self::mapRequests($client, 'author_key', $state, $latest, ['r.author_key']);
+        $owners = MapOwnership::authorOwners(array_values(array_unique(array_column($found, 'author_key'))));
 
         return array_map(fn (array $r) => self::row('author', $r, 'Every map by '.$r['author_key'],
             '/maps?author='.rawurlencode((string) $r['author_key']), $owners[$r['author_key']] ?? null), $found);

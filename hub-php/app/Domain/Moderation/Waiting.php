@@ -64,13 +64,12 @@ final class Waiting
      */
     private static function read(Client $moderator): array
     {
-        $head = fn (Client $client, string $table, callable $filter): ?int => $filter($client->from($table)->select('id', 'exact', head: true))->getWithCount()['count'];
         $reads = [
             'reports' => fn () => DB::table('report')->whereNull('handled_at')->count(),
             'pictures' => fn () => DB::table('asset')->where('moderation', 'pending')->count(),
             'ownership' => fn () => self::sum([
                 DB::table('game_ownership_request')->where('state', 'open')->count(),
-                $head($moderator, 'map_ownership_request', fn ($q) => $q->eq('state', 'open')),
+                DB::table('map_ownership_request')->where('state', 'open')->count(),
                 count(WidgetOwnership::requests('open')),
                 count(SkinOwnership::requests('open')),
                 count(LobbyServerOwnership::requests('open')),

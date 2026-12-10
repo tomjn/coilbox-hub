@@ -8,6 +8,7 @@ use App\Domain\Gallery\Items;
 use App\Domain\Maps\Submit;
 use App\Domain\Moderation\AuthorMerge;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\Concerns\SearchesCommittedRows;
 use Tests\Concerns\SeedsGalleryRows;
 use Tests\Concerns\SeedsMapRows;
@@ -130,11 +131,13 @@ class MapSearchTest extends TestCase
         $this->catalogue();
         $this->assertSame([], $this->names('jools'));
 
-        $this->assertSame('merged', AuthorMerge::merge(Data::admin(), 'icexuick', ['beherith'], 'Jools', ''));
+        DB::table('user_capability')->insert(['user_id' => self::USER, 'capability' => 'can_moderate', 'granted_at' => '2026-01-01 00:00:00.000000']);
+        $moderator = Data::forUser(self::USER, 'aal1');
+        $this->assertSame('merged', AuthorMerge::merge($moderator, 'icexuick', ['beherith'], 'Jools', ''));
         $this->assertSame(['All_That_Glitters_v2.2', 'Comet Catcher Redux'], $this->names('jools'));
         $this->assertSame([], $this->names('beherith'));
 
-        $this->assertTrue(AuthorMerge::unmerge(Data::admin(), 'beherith'));
+        $this->assertTrue(AuthorMerge::unmerge($moderator, 'beherith'));
         $this->assertSame(['All_That_Glitters_v2.2'], $this->names('beherith'));
         $this->assertSame(['Comet Catcher Redux'], $this->names('jools'));
     }

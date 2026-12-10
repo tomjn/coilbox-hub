@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Maps;
 
-use App\Data\Data;
 use App\Domain\Maps\AuthorNames;
 use App\Domain\Maps\Browse;
 use App\Domain\Maps\Listing;
@@ -122,7 +121,7 @@ class BrowseTest extends TestCase
     {
         $this->holdCatalog();
         $filters = Listing::parseFilters($params);
-        $authorKey = Listing::resolveAuthorKey(Data::anon(), $filters['author']);
+        $authorKey = Listing::resolveAuthorKey($filters['author']);
 
         $page = Browse::page($filters, $authorKey, [], Listing::PAGE_SIZE);
 

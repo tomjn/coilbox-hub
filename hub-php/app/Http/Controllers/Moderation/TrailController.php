@@ -37,7 +37,7 @@ class TrailController extends ModerationController
             'trail' => $trail,
             'recent' => $trail !== null ? [] : Trail::recent($admin),
             // Only on the everything view. An account's trail stays about pictures.
-            'decisions' => $trail !== null ? null : Decisions::recent($client, $admin),
+            'decisions' => $trail !== null ? null : Decisions::recent($client),
         ]);
     }
 
