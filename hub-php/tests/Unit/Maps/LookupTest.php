@@ -112,7 +112,7 @@ class LookupTest extends TestCase
             ['pack_id' => 'bbbbbbbb-0000-4000-8000-000000000004', 'map_name' => 'Never held 1', 'position' => 2],
         ]);
 
-        $result = Packs::fetch(Data::anon());
+        $result = Packs::fetch();
 
         $this->assertNull($result['error']);
         $this->assertSame(['New', 'Old', 'Alpha', 'Beta'], array_column($result['packs'], 'title'));
@@ -129,7 +129,7 @@ class LookupTest extends TestCase
         $this->pack('bbbbbbbb-0000-4000-8000-000000000003', 'Alpha');
 
         $this->failQueriesOn('map_pack_map');
-        $result = Packs::fetch(Data::anon());
+        $result = Packs::fetch();
         $this->assertNotNull($result['error']);
         $this->assertSame([], $result['packs']);
     }

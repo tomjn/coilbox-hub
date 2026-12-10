@@ -2,8 +2,6 @@
 
 namespace App\Domain\Maps;
 
-use App\Data\Client;
-use App\Data\DataException;
 use App\Data\Values;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
@@ -22,19 +20,12 @@ final class Packs
      *
      * @return array{packs: list<array{id: string, title: string, blurb: string|null, featuredAt: string|null, maps: list<array{mapName: string, slug: string|null, displayName: string|null, archiveFilename: string|null, takenDown: bool}>}>, error: string|null}
      */
-    public static function fetch(Client $client, ?string $onlyId = null): array
+    public static function fetch(?string $onlyId = null): array
     {
         try {
-            $packQuery = $client->from('map_pack')->select('id, title, blurb, featured_at');
-            if ($onlyId !== null) {
-                $packQuery->eq('id', $onlyId);
-            }
-            $packRows = $packQuery->get();
-        } catch (DataException $e) {
-            return ['packs' => [], 'error' => $e->getMessage()];
-        }
+            $packRows = DB::table('map_pack')->when($onlyId !== null, fn (Builder $query) => $query->where('id', $onlyId))
+                ->get(['id', 'title', 'blurb', 'featured_at'])->map(fn ($row) => (array) $row)->all();
 
-        try {
             // Each entry with the map of its name, when the hub holds one.
             $entries = DB::table('map_pack_map as entry')->leftJoin('map', 'map.map_name', '=', 'entry.map_name')
                 ->when($onlyId !== null, fn (Builder $query) => $query->where('entry.pack_id', $onlyId))
@@ -58,10 +49,10 @@ final class Packs
 
         usort($packRows, self::comparePacks(...));
         $packs = array_map(fn (array $row) => [
-            'id' => $row['id'],
-            'title' => $row['title'],
-            'blurb' => $row['blurb'],
-            'featuredAt' => $row['featured_at'],
+            'id' => (string) $row['id'],
+            'title' => (string) $row['title'],
+            'blurb' => Values::read('text', $row['blurb']),
+            'featuredAt' => Values::read('ts', $row['featured_at']),
             'maps' => $byPack[$row['id']] ?? [],
         ], $packRows);
 

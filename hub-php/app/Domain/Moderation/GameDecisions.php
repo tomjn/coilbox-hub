@@ -249,7 +249,7 @@ final class GameDecisions
      * @param  array<string, string|null>  $values
      * @return array<string, string|null>
      */
-    private static function stored(array $values): array
+    public static function stored(array $values): array
     {
         foreach ($values as $column => $value) {
             if ($value !== null && str_ends_with($column, '_at')) {
