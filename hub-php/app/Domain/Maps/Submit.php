@@ -113,7 +113,7 @@ final class Submit
      *
      * @param  array<string, mixed>  $submission
      * @param  array<string, mixed>  $entry
-     * @return array{0: string, 1: array{name: string, slug: string, updated: bool, points: int}|null}
+     * @return array{0: string, 1: array{id: string, name: string, slug: string, updated: bool, points: int}|null}
      */
     private static function submitOne(array $submission, array $entry, ?string $submittedBy): array
     {
@@ -185,7 +185,7 @@ final class Submit
             $points = CommunityPoints::award($submittedBy, CommunityPoints::MAP, $id);
             if ($outcome === 'stored' || $points > 0) {
                 $map = DB::table('map')->where('id', $id)->first(['display_name', 'map_name', 'slug']);
-                $post = ['name' => (string) ($map->display_name ?? $map->map_name), 'slug' => (string) $map->slug,
+                $post = ['id' => $id, 'name' => (string) ($map->display_name ?? $map->map_name), 'slug' => (string) $map->slug,
                     'updated' => $outcome === 'replaced', 'points' => $points];
             }
         }

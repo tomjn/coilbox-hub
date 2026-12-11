@@ -2,6 +2,9 @@
 
 namespace Tests\Feature\Firehose;
 
+use App\Domain\Assets\AssetWrites;
+use App\Domain\Assets\Bucket;
+use App\Domain\Firehose\Firehose;
 use App\Domain\Games\FactsWriter;
 use App\Domain\Maps\Submit;
 use App\Domain\Replays\ReplayListing;
@@ -27,6 +30,8 @@ class FirehoseTest extends TestCase
 
     private const GAME_ID = '9f2c4b1ad07e5386c1f4a92b6e8d0375';
 
+    private const MESSAGE = '1448712093318299688';
+
     /** What Discord answers, when not a plain success. */
     private mixed $answer = null;
 
@@ -34,7 +39,9 @@ class FirehoseTest extends TestCase
     {
         parent::setUp();
         config(['services.discord.firehose_webhook' => self::HOOK, 'app.url' => 'https://hub.test']);
-        Http::fake([self::HOOK => fn () => $this->answer ?? Http::response(null, 204)]);
+        Http::fake([self::HOOK.'*' => fn (Request $request) => $this->answer ?? (str_contains($request->url(), 'wait=true')
+            ? Http::response(['id' => self::MESSAGE])
+            : Http::response(null, 204))]);
         DB::table('profile')->insert([
             'user_id' => self::FIRST, 'display_name' => 'erik_9920',
             'created_at' => '2026-11-26 09:00:00.000000', 'updated_at' => '2026-11-26 09:00:00.000000',
@@ -48,6 +55,17 @@ class FirehoseTest extends TestCase
             'map_name' => $name, 'display_name' => $name, 'source_archive' => $name, 'source_hash' => 'src-'.$slug, 'catalog_version' => $version,
             'width_elmos' => 6144, 'height_elmos' => 6144, 'world_height_min' => 0, 'world_height_max' => 100,
         ]];
+    }
+
+    /** Stores one picture of a map, as an upload from Coilbox does, and answers its id. */
+    private function minimap(string $mapName, string $moderation, string $variant = 'minimap'): string
+    {
+        return AssetWrites::insert([
+            'map_name' => $mapName, 'variant' => $variant, 'source_hash' => 'raw', 'hash' => str_repeat('f', 64),
+            'encode_profile' => 'webp-lossless-256', 'path' => 'maps/comet/'.$variant.'.webp', 'origin' => 'extracted', 'tier' => 'bucket',
+            'mime' => 'image/webp', 'bytes' => 4, 'width' => 128, 'height' => 128, 'source_archive' => $mapName,
+            'uploaded_by' => self::FIRST, 'moderation' => $moderation,
+        ], null);
     }
 
     /** @param list<array<string, mixed>> $maps */
@@ -98,6 +116,87 @@ class FirehoseTest extends TestCase
         $this->assertStringContainsString('[erik\_9920](https://hub.test/profile/erik_9920) +10🏅', $embed['description']);
     }
 
+    public function test_a_batch_of_maps_shows_no_minimap(): void
+    {
+        $this->minimap('Comet 1.0', 'approved');
+
+        $this->submitMaps(self::FIRST, [$this->map('Comet 1.0', 'comet'), $this->map('Delta 2', 'delta')]);
+
+        [$embed] = $this->sent();
+        $this->assertArrayNotHasKey('image', $embed);
+        $this->assertSame(0, DB::table('firehose_map_post')->count());
+    }
+
+    public function test_a_map_whose_minimap_is_already_held_is_posted_with_it(): void
+    {
+        $this->minimap('Comet 1.0', 'approved');
+
+        $this->submitMaps(self::FIRST, [$this->map('Comet 1.0', 'comet')]);
+
+        Http::assertSentCount(1);
+        [$embed] = $this->sent();
+        $this->assertSame('New map', $embed['title']);
+        $this->assertSame(['url' => Bucket::tierUrl('maps/comet/minimap.webp')], $embed['image']);
+        $this->assertSame(0, DB::table('firehose_map_post')->count());
+    }
+
+    public function test_a_minimap_sent_after_the_map_is_added_to_its_post(): void
+    {
+        $this->submitMaps(self::FIRST, [$this->map('Comet 1.0', 'comet')]);
+        [$posted] = $this->sent();
+        $this->assertArrayNotHasKey('image', $posted);
+        $this->assertSame(self::MESSAGE, DB::table('firehose_map_post')->value('message_id'));
+
+        $this->minimap('Comet 1.0', 'approved');
+
+        Http::assertSentCount(2);
+        Http::assertSent(fn (Request $request) => $request->method() === 'PATCH'
+            && $request->url() === self::HOOK.'/messages/'.self::MESSAGE
+            && $request['embeds'][0]['title'] === $posted['title']
+            && $request['embeds'][0]['description'] === $posted['description']
+            && $request['embeds'][0]['image'] === ['url' => Bucket::tierUrl('maps/comet/minimap.webp')]);
+        $this->assertSame(0, DB::table('firehose_map_post')->count());
+    }
+
+    public function test_a_minimap_waiting_for_a_moderator_is_added_when_approved(): void
+    {
+        $this->submitMaps(self::FIRST, [$this->map('Comet 1.0', 'comet')]);
+        $id = $this->minimap('Comet 1.0', 'pending');
+
+        Http::assertSentCount(1);
+
+        AssetWrites::change(fn ($query) => $query->where('id', $id), ['moderation' => 'approved'], null);
+
+        Http::assertSentCount(2);
+        Http::assertSent(fn (Request $request) => $request->method() === 'PATCH');
+        $this->assertSame(0, DB::table('firehose_map_post')->count());
+    }
+
+    public function test_a_minimap_approved_while_the_post_went_out_is_still_added(): void
+    {
+        $this->submitMaps(self::FIRST, [$this->map('Comet 1.0', 'comet')]);
+        DB::table('firehose_map_post')->delete();
+        // Approved before the post's row was written, so its own edit found nothing to edit.
+        $this->minimap('Comet 1.0', 'approved');
+        Http::assertSentCount(1);
+
+        Firehose::awaitMinimap((string) DB::table('map')->value('id'), self::MESSAGE, $this->sent()[0]);
+
+        Http::assertSentCount(2);
+        Http::assertSent(fn (Request $request) => $request->method() === 'PATCH');
+        $this->assertSame(0, DB::table('firehose_map_post')->count());
+    }
+
+    public function test_other_pictures_of_the_map_do_not_edit_its_post(): void
+    {
+        $this->submitMaps(self::FIRST, [$this->map('Comet 1.0', 'comet')]);
+
+        $this->minimap('Comet 1.0', 'approved', 'overlay:height');
+
+        Http::assertSentCount(1);
+        $this->assertSame(1, DB::table('firehose_map_post')->count());
+    }
+
     public function test_maps_sent_again_are_not_posted(): void
     {
         $this->submitMaps(self::FIRST, [$this->map('Comet 1.0', 'comet')]);
@@ -113,7 +212,7 @@ class FirehoseTest extends TestCase
 
         Http::assertSentCount(2);
         $embed = $this->sent()[1];
-        $this->assertSame('New maps · 1', $embed['title']);
+        $this->assertSame('New map', $embed['title']);
         $this->assertStringContainsString('[Comet 1.0](https://hub.test/map/comet) (updated)', $embed['description']);
         $this->assertStringContainsString('+5🏅', $embed['description']);
     }
