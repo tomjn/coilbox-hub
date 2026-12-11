@@ -3,6 +3,7 @@
 namespace App\Domain\Assets;
 
 use App\Auth\HubAccounts;
+use App\Domain\Firehose\Firehose;
 use App\Domain\Points\PicturePoints;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -20,6 +21,7 @@ use Illuminate\Support\Str;
  * - A promoted picture rejected on safety grounds goes on the takedown list.
  * - A side's logo follows its approved, promoted picture.
  * - Community points follow approval ({@see PicturePoints}).
+ * - An approved minimap is added to the map's firehose post ({@see Firehose}).
  *
  * `$actor` is the account making the change, or null for the hub itself, in
  * which case events name the uploader.
@@ -144,6 +146,10 @@ final class AssetWrites
         }
         self::syncFactionLogo($old, $new);
         PicturePoints::changed($old, $new);
+        if (($new['map_name'] ?? null) !== null && $new['variant'] === Asset::MAP_MINIMAP_VARIANT
+            && $new['moderation'] === 'approved' && ($old === null || $old['moderation'] !== 'approved')) {
+            Firehose::minimapApproved((string) $new['map_name']);
+        }
     }
 
     /**

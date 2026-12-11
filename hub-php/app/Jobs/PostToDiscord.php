@@ -6,11 +6,11 @@ use App\Domain\Firehose\Firehose;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Http;
-use RuntimeException;
 
 /** Sends one embed to the Discord firehose webhook. Built by {@see Firehose}. */
 class PostToDiscord implements ShouldQueue
 {
+    use AnswersDiscord;
     use Queueable;
 
     /**
@@ -21,8 +21,11 @@ class PostToDiscord implements ShouldQueue
 
     public int $maxExceptions = 3;
 
-    /** @param  array<string, mixed>  $embed */
-    public function __construct(public readonly array $embed) {}
+    /**
+     * @param  array<string, mixed>  $embed
+     * @param  string|null  $mapId  the map a post about one map shows the minimap of
+     */
+    public function __construct(public readonly array $embed, public readonly ?string $mapId = null) {}
 
     public function handle(): void
     {
@@ -30,23 +33,29 @@ class PostToDiscord implements ShouldQueue
         if ($url === '') {
             return;
         }
-        $response = Http::timeout(10)->connectTimeout(5)->post($url, [
-            'embeds' => [$this->embed],
+        $embed = $this->embed;
+        // Looked up as the post goes, so a minimap that arrived while the job waited is shown.
+        $minimap = $this->mapId === null ? null : Firehose::minimapUrl($this->mapId);
+        if ($minimap !== null) {
+            $embed['image'] = ['url' => $minimap];
+        }
+        $awaiting = $this->mapId !== null && $minimap === null;
+        $request = Http::timeout(10)->connectTimeout(5);
+        if ($awaiting) {
+            // Discord answers with the message, whose id the later edit needs, only when asked to wait.
+            $request = $request->withQueryParameters(['wait' => 'true']);
+        }
+        $response = $request->post($url, [
+            'embeds' => [$embed],
             // A name like "@everyone" in a post must not ping the channel.
             'allowed_mentions' => ['parse' => []],
         ]);
-        if ($response->status() === 429) {
-            $this->release((int) ceil((float) $response->json('retry_after', 1)));
-
+        if (! $this->settled($response, 'post') || ! $response->successful()) {
             return;
         }
-        if ($response->clientError()) {
-            // A deleted webhook or a refused post. Sending it again would be refused too.
-            $this->fail(new RuntimeException('Discord refused the firehose post: '.$response->status().' '.$response->body()));
-
-            return;
+        if ($awaiting) {
+            Firehose::awaitMinimap((string) $this->mapId, (string) $response->json('id'), $embed);
         }
-        $response->throw();
     }
 
     /** @return list<int> */

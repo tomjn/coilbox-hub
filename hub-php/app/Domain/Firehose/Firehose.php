@@ -2,7 +2,9 @@
 
 namespace App\Domain\Firehose;
 
+use App\Domain\Assets\AssetResolver;
 use App\Domain\Profile\Author;
+use App\Jobs\AddMinimapToPost;
 use App\Jobs\PostToDiscord;
 use App\Support\Site;
 use Illuminate\Support\Facades\DB;
@@ -25,9 +27,11 @@ final class Firehose
     private const DESCRIPTION_LIMIT = 4096;
 
     /**
-     * One post for one batch of maps.
+     * One post for one batch of maps. A post about one map shows its minimap,
+     * added later if Coilbox has not sent it yet. An embed has room for only
+     * one large picture, so a batch shows none.
      *
-     * @param  list<array{name: string, slug: string, updated: bool, points: int}>  $maps
+     * @param  list<array{id: string, name: string, slug: string, updated: bool, points: int}>  $maps
      */
     public static function maps(?string $userId, array $maps): void
     {
@@ -39,12 +43,57 @@ final class Firehose
             fn (array $map) => '['.self::escape($map['name']).']('.Site::absolute('/map/'.rawurlencode($map['slug'])).')'.($map['updated'] ? ' (updated)' : ''),
             $maps,
         );
+        $one = count($maps) === 1;
         self::post([
-            'title' => 'New maps · '.count($maps),
+            'title' => $one ? 'New map' : 'New maps · '.count($maps),
             'url' => Site::absolute('/maps'),
             'description' => self::fit($lines, self::sender($userId, $points)),
             'color' => self::MAPS,
-        ]);
+        ], $one ? $maps[0]['id'] : null);
+    }
+
+    /** A map's minimap was approved, so a post that went out without it can show it now. */
+    public static function minimapApproved(string $mapName): void
+    {
+        if (! self::enabled()) {
+            return;
+        }
+        $mapId = DB::table('map')->where('map_name', $mapName)->value('id');
+        if ($mapId !== null) {
+            // After the commit, so the edit reads the approved picture.
+            AddMinimapToPost::dispatch((string) $mapId)->afterCommit();
+        }
+    }
+
+    /**
+     * Keeps a post that went out without its minimap, to edit when the minimap
+     * is approved. The minimap is looked for again after the row is written, in
+     * case it was approved while the post was going out and found no row.
+     *
+     * @param  array<string, mixed>  $embed  the embed as sent
+     */
+    public static function awaitMinimap(string $mapId, string $messageId, array $embed): void
+    {
+        DB::table('firehose_map_post')->upsert([[
+            'map_id' => $mapId, 'message_id' => $messageId, 'embed' => json_encode($embed, JSON_THROW_ON_ERROR),
+            'created_at' => now('UTC')->format('Y-m-d H:i:s.u'),
+        ]], ['map_id'], ['message_id', 'embed', 'created_at']);
+        if (self::minimapUrl($mapId) !== null) {
+            AddMinimapToPost::dispatch($mapId);
+        }
+    }
+
+    /** The address of a map's minimap when the public may see it, else null. */
+    public static function minimapUrl(string $mapId): ?string
+    {
+        $mapName = DB::table('map')->where('id', $mapId)->value('map_name');
+        if ($mapName === null) {
+            return null;
+        }
+        $identity = AssetResolver::map((string) $mapName);
+        $row = AssetResolver::servable(AssetResolver::fetchHeldAssets([$identity]), $identity);
+
+        return $row === null ? null : AssetResolver::assetTierUrl($row['tier'], $row['path']);
     }
 
     public static function gameFacts(?string $userId, string $shortname, string $name, ?string $release, int $points): void
@@ -73,13 +122,13 @@ final class Firehose
     }
 
     /** @param  array<string, mixed>  $embed */
-    private static function post(array $embed): void
+    private static function post(array $embed, ?string $mapId = null): void
     {
         if (! self::enabled()) {
             return;
         }
         $embed['timestamp'] = now('UTC')->toIso8601ZuluString();
-        PostToDiscord::dispatch($embed)->afterCommit();
+        PostToDiscord::dispatch($embed, $mapId)->afterCommit();
     }
 
     private static function enabled(): bool
