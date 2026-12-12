@@ -116,6 +116,20 @@ class FirehoseTest extends TestCase
         $this->assertStringContainsString('[erik\_9920](https://hub.test/profile/erik_9920) +10🏅', $embed['description']);
     }
 
+    public function test_a_map_post_names_the_map_with_its_version(): void
+    {
+        $persepolis = $this->map('Persepolis', 'persepolis');
+        $persepolis['entry']['map_version'] = 'v1.3';
+        $comet = $this->map('Comet 1.0', 'comet');
+        $comet['entry']['map_version'] = '1.0';
+
+        $this->submitMaps(self::FIRST, [$persepolis, $comet]);
+
+        [$embed] = $this->sent();
+        $this->assertStringContainsString('[Persepolis v1.3](https://hub.test/map/persepolis)', $embed['description']);
+        $this->assertStringContainsString('[Comet 1.0](https://hub.test/map/comet)', $embed['description']);
+    }
+
     public function test_a_batch_of_maps_shows_no_minimap(): void
     {
         $this->minimap('Comet 1.0', 'approved');
