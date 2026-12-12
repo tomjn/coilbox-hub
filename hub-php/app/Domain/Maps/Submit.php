@@ -184,8 +184,8 @@ final class Submit
             self::replaceDetails($id, $entry);
             $points = CommunityPoints::award($submittedBy, CommunityPoints::MAP, $id);
             if ($outcome === 'stored' || $points > 0) {
-                $map = DB::table('map')->where('id', $id)->first(['display_name', 'map_name', 'slug']);
-                $post = ['id' => $id, 'name' => (string) ($map->display_name ?? $map->map_name), 'slug' => (string) $map->slug,
+                $map = DB::table('map')->where('id', $id)->first(['display_name', 'map_name', 'map_version', 'slug']);
+                $post = ['id' => $id, 'name' => Labels::title($map->display_name, (string) $map->map_name, $map->map_version), 'slug' => (string) $map->slug,
                     'updated' => $outcome === 'replaced', 'points' => $points];
             }
         }
