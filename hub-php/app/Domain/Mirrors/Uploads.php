@@ -359,7 +359,8 @@ final class Uploads
 
     /**
      * The archive that has not failed and clashes with these facts, checked
-     * by hash, then file name, then name and version.
+     * by hash, then file name, then name and version. A removed engine keeps
+     * only its hash, so a new build of the same version can replace it.
      *
      * @param  array<string, mixed>  $facts
      * @return array{check: string, existing: array<string, mixed>}|null
@@ -367,10 +368,11 @@ final class Uploads
     private static function duplicate(array $facts): ?array
     {
         $live = DB::table('archive')->where('state', '<>', 'failed');
+        $named = (clone $live)->where(fn ($q) => $q->where('kind', '<>', 'engine')->orWhere('state', '<>', 'removed'));
         $checks = [
             'sha256' => (clone $live)->where('sha256', (string) ($facts['sha256'] ?? '')),
-            'filename' => (clone $live)->where('filename_lower', mb_strtolower((string) ($facts['filename'] ?? ''))),
-            'name_version' => (clone $live)->where('internal_name', (string) ($facts['internal_name'] ?? ''))
+            'filename' => (clone $named)->where('filename_lower', mb_strtolower((string) ($facts['filename'] ?? ''))),
+            'name_version' => (clone $named)->where('internal_name', (string) ($facts['internal_name'] ?? ''))
                 ->where('version', (string) ($facts['version'] ?? ''))->where('platform', (string) ($facts['platform'] ?? '')),
         ];
         foreach ($checks as $check => $query) {

@@ -157,6 +157,64 @@ class EngineUploadTest extends ModerationTestCase
             ->assertJsonPath('duplicate.url', 'https://hub.test/engines/2026.09.03/arm64-macos');
     }
 
+    /** @param array<string, mixed> $row */
+    private function archive(array $row): void
+    {
+        DB::table('archive')->insert($row + [
+            'id' => 'dddddddd-0000-4000-8000-000000000001', 'sha256' => str_repeat('c', 64),
+            'filename' => 'recoil_2026.09.03_arm64-macos.7z', 'filename_lower' => 'recoil_2026.09.03_arm64-macos.7z',
+            'kind' => 'engine', 'internal_name' => 'recoil', 'version' => '2026.09.03', 'platform' => 'arm64-macos',
+            'description' => 'x', 'size' => 43, 'uploader' => self::USER, 'state' => 'removed',
+            'upload_mirror_id' => 'jj-darkstars', 'listed_at' => '2026-11-18 10:00:00.000000',
+            'removed_at' => '2026-12-12 10:00:00.000000', 'removal_reason' => 'withdrawn',
+            'created_at' => '2026-11-18 09:00:00.000000', 'updated_at' => '2026-12-12 10:00:00.000000',
+        ]);
+    }
+
+    public function test_a_new_build_replaces_a_removed_engine_of_the_same_version_and_filename(): void
+    {
+        $this->grant();
+        $this->archive([]);
+
+        $id = $this->upload()->assertCreated()->json('upload.id');
+
+        $this->assertSame(str_repeat('a', 64), DB::table('archive')->where('id', $id)->value('sha256'));
+        $this->assertSame(2, DB::table('archive')->where('filename_lower', 'recoil_2026.09.03_arm64-macos.7z')->count());
+    }
+
+    public function test_a_removed_engine_build_cannot_be_uploaded_again(): void
+    {
+        $this->grant();
+        $this->archive(['sha256' => str_repeat('a', 64)]);
+
+        $this->upload()->assertStatus(409)->assertJsonPath('duplicate.check', 'sha256');
+    }
+
+    public function test_a_withdrawn_engine_still_blocks_while_another_build_of_it_is_listed(): void
+    {
+        $this->grant();
+        $this->archive([]);
+        $this->archive([
+            'id' => 'dddddddd-0000-4000-8000-000000000002', 'sha256' => str_repeat('e', 64), 'state' => 'listed',
+            'removed_at' => null, 'removal_reason' => null,
+        ]);
+
+        $this->upload()->assertStatus(409)->assertJsonPath('duplicate.check', 'filename');
+    }
+
+    public function test_a_removed_map_still_blocks_its_name_and_version(): void
+    {
+        $this->archive([
+            'kind' => 'map', 'filename' => 'Comet Catcher 1.9.sd7', 'filename_lower' => 'comet catcher 1.9.sd7',
+            'internal_name' => 'Comet Catcher 1.8', 'version' => '1.9', 'platform' => '', 'removal_reason' => 'rights',
+        ]);
+
+        $this->upload([
+            'kind' => 'map', 'filename' => 'Comet Catcher 1.9.sd7', 'internal_name' => 'Comet Catcher 1.8',
+            'version' => '1.9', 'platform' => null,
+        ])->assertStatus(409)->assertJsonPath('duplicate.check', 'filename');
+    }
+
     public function test_a_revoked_grant_stops_uploads(): void
     {
         $this->grant();
