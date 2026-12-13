@@ -133,7 +133,8 @@ class EnginePagesTest extends ModerationTestCase
 
         $this->get('/engines/2026.09.03/amd64-linux')->assertOk()
             ->assertSee(hash('sha256', 'recoil_2026.09.03_amd64-linux.7z'))
-            ->assertSee('https://mirror.test/engines/recoil_2026.09.03_amd64-linux.7z', false)
+            ->assertSee('/engines/2026.09.03/amd64-linux/download/0', false)
+            ->assertSee('Download from mirror.test')
             ->assertSee(Engines::WARNING)
             ->assertDontSee('No mirror holds this build right now.');
     }

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Engines;
 
 use App\Auth\HubSession;
+use App\Domain\Downloads\Downloads;
 use App\Domain\Engines\Engines;
 use App\Domain\Mirrors\Removal;
 use App\Domain\Moderation\Access;
@@ -43,12 +44,24 @@ class EnginesController extends Controller
 
         return view('engines.show', [
             'engine' => $engine,
+            'downloadCounts' => Downloads::counts('engine', $engine['id']),
             'canEdit' => $user !== null && $engine['uploader'] === $user,
             'moderator' => $client !== null && Access::isModerator($client),
             'state' => session('enginesState') ?? session('archivesState'),
             // The moderator remove form reads these from the archive row.
             'a' => ['id' => $engine['id'], 'filename' => $engine['filename']],
         ]);
+    }
+
+    /** A download button on the page, counted before the browser goes to that mirror. A failed count never keeps someone from the file. */
+    public function download(Request $request, string $version, string $platform, int $n): RedirectResponse
+    {
+        $engine = Engines::find($version, $platform) ?? abort(404);
+        $url = $engine['sources'][$n] ?? abort(404);
+
+        Downloads::record('engine', $engine['sha256'], $request);
+
+        return redirect()->away($url);
     }
 
     public function note(Request $request, string $version, string $platform): RedirectResponse

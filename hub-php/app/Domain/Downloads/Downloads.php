@@ -85,10 +85,10 @@ final class Downloads
     }
 
     /**
-     * What a map or game page prints, or null when there is nothing to print:
-     * no downloads yet, or the read failed.
+     * What a map, game or engine page prints, or null when there is nothing to
+     * print: no downloads yet, or the read failed.
      *
-     * @param  'map'|'game'  $kind
+     * @param  'map'|'game'|'engine'  $kind
      * @return array{total: int, last30: int}|null
      */
     public static function counts(string $kind, ?string $targetId): ?array
@@ -139,9 +139,10 @@ final class Downloads
     }
 
     /**
-     * The id of the map, visible game or live item a download names, or null
-     * when there is none or the read failed. Read as admin, because a
-     * map behind the licence gate still counts.
+     * The id of the map, visible game, live item or listed engine build a
+     * download names, or null when there is none or the read failed. Read as
+     * admin, because a map behind the licence gate still counts. An engine is
+     * named by its hash, so each build of a version counts on its own.
      */
     private static function targetId(string $kind, string $target): ?string
     {
@@ -149,6 +150,11 @@ final class Downloads
             return null;
         }
         try {
+            if ($kind === 'engine') {
+                $id = DB::table('archive')->where('kind', 'engine')->where('state', 'listed')->where('sha256', $target)->value('id');
+
+                return $id === null ? null : (string) $id;
+            }
             if ($kind === 'game') {
                 $id = Viewer::anyone()->games(DB::table('game as g'))->where('g.shortname', $target)->value('g.id');
 
