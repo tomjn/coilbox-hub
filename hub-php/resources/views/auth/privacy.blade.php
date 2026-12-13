@@ -14,7 +14,7 @@
             Coilbox Hub is run by Tom J Nowell. This page says what the hub keeps about you, why, and how to have it removed.
             For anything about your data, email <a class="{{ $link }}" href="mailto:admin@tomjn.com">admin@tomjn.com</a>.
         </p>
-        <p class="text-sm text-neutral-400">Last updated 4 December 2026.</p>
+        <p class="text-sm text-neutral-400">Last updated 13 December 2026.</p>
     </header>
 
     <section aria-labelledby="browsing-heading" class="flex flex-col gap-4">
@@ -60,7 +60,6 @@
         <ul class="flex list-disc flex-col gap-2 pl-6 text-neutral-300">
             <li>Discord, GitHub, Google and Twitch, when you choose to sign in with one of them. Their own privacy policies cover what they keep.</li>
             <li>DigitalOcean, which hosts the server the hub runs on.</li>
-            <li>Supabase, which held hub accounts before they moved to the hub's own server. It still holds copies of accounts made before the move, until those copies are deleted.</li>
         </ul>
         <p class="text-neutral-300">Nothing about you is sold or shared with anyone else.</p>
     </section>
