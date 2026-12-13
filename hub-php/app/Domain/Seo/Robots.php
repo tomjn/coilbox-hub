@@ -30,6 +30,7 @@ final class Robots
         '/map/*/download/',
         '/map/*/mirror',
         '/games/*/download/',
+        '/engines/*/download/',
         '/replays/data/*/',
         '/games/*/units/*/compare?with=',
         '/games/*/units/*@',

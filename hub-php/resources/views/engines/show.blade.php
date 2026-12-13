@@ -27,6 +27,9 @@
                     <div class="flex flex-col gap-1 sm:col-span-2"><dt class="text-sm text-neutral-400">File</dt><dd class="break-all font-mono text-sm text-neutral-100">{{ $engine['filename'] }}</dd></div>
                     <div class="flex flex-col gap-1"><dt class="text-sm text-neutral-400">Size</dt><dd class="text-sm text-neutral-100">{{ Engines::size($engine['size']) }} <span class="text-neutral-400">({{ number_format($engine['size']) }} bytes)</span></dd></div>
                     <div class="flex flex-col gap-1"><dt class="text-sm text-neutral-400">Listed</dt><dd class="text-sm text-neutral-100"><x-ui.date-time :value="$engine['listed_at']" /></dd></div>
+                    @if ($downloadCounts)
+                        <div class="flex flex-col gap-1"><dt class="text-sm text-neutral-400">Downloads</dt><dd class="text-sm text-neutral-100">{{ number_format($downloadCounts['total']) }}, {{ number_format($downloadCounts['last30']) }} in the last 30 days</dd></div>
+                    @endif
                     <div class="flex flex-col gap-1 sm:col-span-2">
                         <dt class="text-sm text-neutral-400">SHA-256, to check the file you downloaded</dt>
                         <dd><x-ui.copy-commands :lines="[$engine['sha256']]" /></dd>
@@ -41,7 +44,7 @@
                 @if ($sources !== [])
                     <ul class="flex flex-col gap-2">
                         @foreach ($sources as $url)
-                            <li><a href="{{ $url }}" rel="nofollow" class="{{ Ui::button($loop->first ? 'primary' : 'ghost', 'base', 'flex w-full justify-center text-center') }}">Download from {{ parse_url($url, PHP_URL_HOST) }}</a></li>
+                            <li><a href="{{ $path }}/download/{{ $loop->index }}" rel="nofollow" class="{{ Ui::button($loop->first ? 'primary' : 'ghost', 'base', 'flex w-full justify-center text-center') }}">Download from {{ parse_url($url, PHP_URL_HOST) }}</a></li>
                         @endforeach
                     </ul>
                     <p class="text-sm text-neutral-400">{{ Engines::size($engine['size']) }}, a 7z archive.</p>
