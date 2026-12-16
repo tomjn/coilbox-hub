@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Mirrors\ArchiveDownloadController;
 use App\Http\Controllers\Mirrors\ArchiveSearchController;
 use App\Http\Controllers\Mirrors\CatalogueController;
 use App\Http\Controllers\Mirrors\HubKeyController;
@@ -22,6 +23,8 @@ Route::options('mirrors/report', [ReportController::class, 'preflight']);
 
 Route::get('archives/search', [ArchiveSearchController::class, 'search']);
 Route::options('archives/search', [ArchiveSearchController::class, 'preflight']);
+Route::get('archives/{sha256}/download/{mirrorId}', [ArchiveDownloadController::class, 'download']);
+Route::options('archives/{sha256}/download/{mirrorId}', [ArchiveDownloadController::class, 'preflight']);
 
 Route::post('archives/mismatch', [MismatchController::class, 'store']);
 Route::options('archives/mismatch', [MismatchController::class, 'preflight']);
