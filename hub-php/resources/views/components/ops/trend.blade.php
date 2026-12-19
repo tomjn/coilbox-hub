@@ -1,7 +1,8 @@
 {{--
-    Lines over time, drawn on the server like replays/chart. `series` is the
-    shape of Usage::users and Usage::downloads. The legend repeats every line's
-    name and latest value in text, so colour is never the only signal.
+    Stacked layers over time, drawn on the server like replays/chart. `series`
+    is the shape of Usage::users and Usage::downloads. Its first line is the
+    bottom layer, and the top edge is the total. The legend repeats every
+    layer's name and latest value in text, so colour is never the only signal.
 --}}
 @props(['label', 'series', 'colours' => [], 'empty' => 'No downloads in this period.'])
 @use('App\Support\Dates')
@@ -12,23 +13,24 @@
     $other = '#a3a3a3';
     $starts = $series['starts'];
     $last = max(1, count($starts) - 1);
-    $peak = 1;
-    foreach ($series['lines'] as $l) {
-        $peak = max($peak, ...$l['values']);
-    }
+    $peak = max(1, ...$series['total']);
+    $edge = function (array $values) use ($last, $width, $height, $peak) {
+        // One point has no width, so repeat it to draw a flat layer across the chart.
+        $values = count($values) === 1 ? [$values[0], $values[0]] : $values;
+
+        return array_map(
+            fn ($n, $at) => round($at / $last * $width, 1).','.round($height - $n / $peak * $height, 1),
+            $values,
+            array_keys($values),
+        );
+    };
+    $below = array_fill(0, count($starts), 0);
     $lines = [];
     foreach ($series['lines'] as $l) {
         $colour = $colours[$l['name']] ?? $other;
-        $points = implode(' ', array_map(
-            fn ($n, $at) => round($at / $last * $width, 1).','.round($height - $n / $peak * $height, 1),
-            $l['values'],
-            array_keys($l['values']),
-        ));
-        if (count($starts) === 1) {
-            // One point draws nothing, so show it as a flat line across the chart.
-            $y = round($height - $l['values'][0] / $peak * $height, 1);
-            $points = '0,'.$y.' '.$width.','.$y;
-        }
+        $top = array_map(fn ($n, $under) => $n + $under, $l['values'], $below);
+        $points = implode(' ', [...$edge($top), ...array_reverse($edge($below))]);
+        $below = $top;
         $lines[] = ['text' => $l['name'].' '.number_format((int) end($l['values'])), 'colour' => $colour, 'points' => $points];
     }
     $latest = $lines === [] ? 'no data in this period' : implode(', ', array_column($lines, 'text'));
@@ -59,11 +61,12 @@
     {{-- Hover, or focus and use the arrow keys, to read each point. The script draws the crosshair, dots and tooltip in here. --}}
     <div class="relative rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-neutral-300 {{ $lines === [] ? '' : 'cursor-crosshair' }}" data-trend-plot @if ($lines !== []) tabindex="0" role="group" aria-label="{{ $label }}. Use the arrow keys to read each point." @endif>
         <svg viewBox="0 0 {{ $width }} {{ $height }}" preserveAspectRatio="none" class="block h-44 w-full overflow-visible" role="img" aria-label="{{ $label }}. Latest: {{ $latest }}.">
-            <line x1="0" y1="{{ $height }}" x2="{{ $width }}" y2="{{ $height }}" stroke="rgb(64 64 64)" vector-effect="non-scaling-stroke" />
             <line x1="0" y1="0" x2="{{ $width }}" y2="0" stroke="rgb(38 38 38)" stroke-dasharray="3 3" vector-effect="non-scaling-stroke" />
             @foreach ($lines as $line)
-                <polyline points="{{ $line['points'] }}" fill="none" stroke="{{ $line['colour'] }}" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
+                {{-- An outline in the page's colour leaves a thin gap between layers. --}}
+                <polygon points="{{ $line['points'] }}" fill="{{ $line['colour'] }}" stroke="var(--background)" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
             @endforeach
+            <line x1="0" y1="{{ $height }}" x2="{{ $width }}" y2="{{ $height }}" stroke="rgb(64 64 64)" vector-effect="non-scaling-stroke" />
         </svg>
         <div class="pointer-events-none absolute top-0 z-10 hidden w-max max-w-56 rounded-md border border-neutral-700 bg-neutral-900 px-2.5 py-2 text-xs text-neutral-300 shadow-lg" data-trend-tip aria-live="polite"></div>
     </div>
@@ -76,7 +79,7 @@
         <ul class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-neutral-300">
             @foreach ($lines as $line)
                 <li class="flex items-center gap-1.5">
-                    <span class="inline-block h-0.5 w-4" style="background: {{ $line['colour'] }}" aria-hidden="true"></span>
+                    <span class="inline-block size-2.5 rounded-xs" style="background: {{ $line['colour'] }}" aria-hidden="true"></span>
                     <span class="tabular-nums">{{ $line['text'] }}</span>
                 </li>
             @endforeach
