@@ -360,10 +360,10 @@ class PagesTest extends ModerationTestCase
         preg_match('/background: (#[0-9a-f]{6})"[^>]*><\/span>\s*<span class="tabular-nums">1\.34\.0/', $html, $a);
         preg_match('/background: (#[0-9a-f]{6})"[^>]*><\/span>\s*<span class="tabular-nums">1\.35\.0/', $html, $b);
         $this->assertNotSame($a[1], $b[1]);
-        $this->assertGreaterThanOrEqual(2, substr_count($html, 'stroke="'.$a[1].'"'));
+        $this->assertGreaterThanOrEqual(2, substr_count($html, 'fill="'.$a[1].'"'));
     }
 
-    public function test_no_two_lines_on_the_daily_chart_share_a_colour_with_nine_versions_in_play(): void
+    public function test_no_two_layers_on_the_daily_chart_share_a_colour_with_nine_versions_in_play(): void
     {
         $today = now()->toDateString();
         $monday = now()->startOfWeek()->toDateString();
@@ -380,12 +380,12 @@ class PagesTest extends ModerationTestCase
         $html = $this->signedIn()->get('/ops')->assertOk()->getContent();
 
         preg_match('/Daily users.*?<\/figure>/s', $html, $chart);
-        preg_match_all('/<polyline[^>]* stroke="(#[0-9a-f]{6})"/', $chart[0], $strokes);
-        $this->assertCount(5, $strokes[1]);
-        $this->assertCount(5, array_unique($strokes[1]), 'every line on the daily chart has its own colour');
+        preg_match_all('/<polygon[^>]* fill="(#[0-9a-f]{6})"/', $chart[0], $fills);
+        $this->assertCount(5, $fills[1]);
+        $this->assertCount(5, array_unique($fills[1]), 'every layer on the daily chart has its own colour');
     }
 
-    public function test_a_chart_with_one_day_of_data_draws_each_line_across_the_chart(): void
+    public function test_a_chart_with_one_day_of_data_stacks_flat_layers_across_the_chart(): void
     {
         $today = now()->toDateString();
         DB::table('app_usage')->insert([
@@ -397,11 +397,29 @@ class PagesTest extends ModerationTestCase
         $html = $this->signedIn()->get('/ops')->assertOk()->getContent();
 
         preg_match('/Daily users.*?<\/figure>/s', $html, $chart);
-        preg_match_all('/<polyline[^>]* points="([^"]*)"/', $chart[0], $points);
-        $this->assertCount(2, $points[1]);
-        foreach ($points[1] as $line) {
-            $this->assertCount(2, explode(' ', $line), 'a one day line has two points');
-        }
+        preg_match_all('/<polygon[^>]* points="([^"]*)"/', $chart[0], $points);
+        // 4 of the 6 users fill the bottom two thirds, and the other 2 sit on top.
+        $this->assertSame(['0,46.7 320,46.7 320,140 0,140', '0,0 320,0 320,46.7 0,46.7'], $points[1]);
+        $this->assertStringContainsString('up to 6', $chart[0]);
+    }
+
+    public function test_each_layer_of_a_chart_starts_where_the_one_below_it_ends(): void
+    {
+        $today = now()->toDateString();
+        $yesterday = now()->subDay()->toDateString();
+        DB::table('app_usage')->insert([
+            ['period' => 'day', 'period_start' => $yesterday, 'version' => '1.1.0', 'count' => 5],
+            ['period' => 'day', 'period_start' => $today, 'version' => '1.1.0', 'count' => 2],
+            ['period' => 'day', 'period_start' => $today, 'version' => '1.2.0', 'count' => 5],
+        ]);
+
+        $html = $this->signedIn()->get('/ops')->assertOk()->getContent();
+
+        preg_match('/Daily users.*?<\/figure>/s', $html, $chart);
+        preg_match_all('/<polygon[^>]* points="([^"]*)"/', $chart[0], $points);
+        // Version 1.1.0 has the most users over both days, so it is the bottom layer. The peak is the busiest day's 7 users.
+        $this->assertSame(['0,40 320,100 320,140 0,140', '0,40 320,0 320,100 0,40'], $points[1]);
+        $this->assertStringContainsString('up to 7', $chart[0]);
     }
 
     public function test_the_usage_section_says_when_there_are_no_reports_yet(): void

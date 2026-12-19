@@ -1,6 +1,6 @@
 // Hover and keyboard reading for the server-drawn trend charts on the allowances page.
 // The component puts each chart's figures in `data-trend`. This adds a crosshair, a dot on
-// each line and a tooltip with the date and every line's value at that point.
+// top of each layer and a tooltip with the date and every layer's value at that point.
 
 export type TrendLine = { name: string; colour: string; values: number[] };
 export type TrendData = { dates: string[]; peak: number; lines: TrendLine[]; total: number[] | null };
@@ -11,7 +11,7 @@ export function nearestIndex(fraction: number, count: number): number {
     return Math.min(count - 1, Math.max(0, Math.round(fraction * (count - 1))));
 }
 
-/** Where a point sits across the chart, in percent. A lone point is drawn as a flat line, so its dot goes in the middle. */
+/** Where a point sits across the chart, in percent. A lone point is drawn flat across the chart, so its dot goes in the middle. */
 export function xPercent(index: number, count: number): number {
     return count <= 1 ? 50 : (index / (count - 1)) * 100;
 }
@@ -19,6 +19,11 @@ export function xPercent(index: number, count: number): number {
 /** Where a value sits down the chart, in percent from the top. */
 export function yPercent(value: number, peak: number): number {
     return (1 - value / Math.max(1, peak)) * 100;
+}
+
+/** The top of a layer at a point: its own value added to every layer below it. */
+export function stackedTop(lines: TrendLine[], layer: number, index: number): number {
+    return lines.slice(0, layer + 1).reduce((sum, line) => sum + (line.values[index] ?? 0), 0);
 }
 
 function row(colour: string | null, name: string, value: number): HTMLElement {
@@ -63,8 +68,9 @@ function attach(chart: HTMLElement): void {
         cross.classList.remove('hidden');
         data.lines.forEach((line, i) => {
             dots[i].style.left = `${x}%`;
-            dots[i].style.top = `${yPercent(line.values[index] ?? 0, data.peak)}%`;
-            dots[i].classList.remove('hidden');
+            dots[i].style.top = `${yPercent(stackedTop(data.lines, i, index), data.peak)}%`;
+            // An empty layer's dot would cover the dot of the layer below it.
+            dots[i].classList.toggle('hidden', !line.values[index]);
         });
 
         const heading = document.createElement('p');
@@ -72,7 +78,8 @@ function attach(chart: HTMLElement): void {
         heading.textContent = data.dates[index];
         const list = document.createElement('ul');
         list.className = 'flex flex-col gap-0.5';
-        for (const line of data.lines) list.append(row(line.colour, line.name, line.values[index] ?? 0));
+        // Top layer first, to match the chart.
+        for (const line of [...data.lines].reverse()) list.append(row(line.colour, line.name, line.values[index] ?? 0));
         if (data.total) list.append(row(null, 'Total', data.total[index] ?? 0));
         tip.replaceChildren(heading, list);
 

@@ -1,5 +1,12 @@
 import { expect, test } from 'vitest';
-import { nearestIndex, xPercent, yPercent } from './trend';
+import { nearestIndex, stackedTop, xPercent, yPercent } from './trend';
+
+test('stackedTop adds a layer to the ones below it', () => {
+    const lines = [[5, 2], [0, 5], [1, 3]].map((values, i) => ({ name: `${i}`, colour: '#fff', values }));
+    expect(stackedTop(lines, 0, 1)).toBe(2);
+    expect(stackedTop(lines, 1, 1)).toBe(7);
+    expect(stackedTop(lines, 2, 0)).toBe(6);
+});
 
 test('nearestIndex picks the closest point and stays inside the chart', () => {
     expect(nearestIndex(0, 5)).toBe(0);
