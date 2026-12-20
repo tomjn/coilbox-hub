@@ -1,4 +1,4 @@
-// Hover and keyboard reading for the server-drawn trend charts on the allowances page.
+// Hover and keyboard reading for the server-drawn trend charts on the stats page.
 // The component puts each chart's figures in `data-trend`. This adds a crosshair, a dot on
 // top of each layer and a tooltip with the date and every layer's value at that point.
 

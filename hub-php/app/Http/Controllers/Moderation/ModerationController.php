@@ -16,10 +16,11 @@ abstract class ModerationController extends Controller
 {
     /**
      * The sections of the moderation bar, in reading order: the page the
-     * header sends you to, then the queues, then the bill.
+     * header sends you to, then the stats, then the queues.
      */
     public const SECTIONS = [
         'reports' => ['label' => 'Reports', 'href' => '/moderation'],
+        'stats' => ['label' => 'Stats', 'href' => '/ops'],
         'pictures' => ['label' => 'Pictures', 'href' => '/moderation/assets'],
         'ownership' => ['label' => 'Ownership', 'href' => '/moderation/ownership'],
         'maps' => ['label' => 'Maps', 'href' => '/moderation/maps'],
@@ -32,7 +33,6 @@ abstract class ModerationController extends Controller
         'lobbyServers' => ['label' => 'Lobby servers', 'href' => '/moderation/lobby-servers'],
         'authors' => ['label' => 'Authors', 'href' => '/moderation/authors'],
         'users' => ['label' => 'Users', 'href' => '/moderation/users'],
-        'allowances' => ['label' => 'Allowances', 'href' => '/ops'],
     ];
 
     /** @param array{ok: bool, message: string} $state */

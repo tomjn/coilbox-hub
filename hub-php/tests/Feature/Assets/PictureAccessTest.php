@@ -16,7 +16,7 @@ use Tests\Feature\Moderation\ModerationTestCase;
 
 /**
  * Who may call each picture function (#992). The moderator ones check the
- * session they are given. The ones the promotion job and the allowances page
+ * session they are given. The ones the promotion job and the stats page
  * use are reached only through the job's token or a moderator's page.
  */
 class PictureAccessTest extends ModerationTestCase
@@ -141,7 +141,7 @@ class PictureAccessTest extends ModerationTestCase
         $this->assertEquals($before, $this->pictureRows());
     }
 
-    public function test_the_allowances_page_is_for_moderators_only(): void
+    public function test_the_stats_page_is_for_moderators_only(): void
     {
         $this->hubToken(self::MODERATOR);
 

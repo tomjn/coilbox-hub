@@ -5,6 +5,7 @@
     layer's name and latest value in text, so colour is never the only signal.
 --}}
 @props(['label', 'series', 'colours' => [], 'empty' => 'No downloads in this period.'])
+@use('App\Domain\Usage\StackedCurves')
 @use('App\Support\Dates')
 @php
     $width = 320;
@@ -12,27 +13,13 @@
     // `colours` maps a line's name to its colour, shared by the page's charts.
     $other = '#a3a3a3';
     $starts = $series['starts'];
-    $last = max(1, count($starts) - 1);
     $peak = max(1, ...$series['total']);
-    $edge = function (array $values) use ($last, $width, $height, $peak) {
-        // One point has no width, so repeat it to draw a flat layer across the chart.
-        $values = count($values) === 1 ? [$values[0], $values[0]] : $values;
-
-        return array_map(
-            fn ($n, $at) => round($at / $last * $width, 1).','.round($height - $n / $peak * $height, 1),
-            $values,
-            array_keys($values),
-        );
-    };
-    $below = array_fill(0, count($starts), 0);
-    $lines = [];
-    foreach ($series['lines'] as $l) {
-        $colour = $colours[$l['name']] ?? $other;
-        $top = array_map(fn ($n, $under) => $n + $under, $l['values'], $below);
-        $points = implode(' ', [...$edge($top), ...array_reverse($edge($below))]);
-        $below = $top;
-        $lines[] = ['text' => $l['name'].' '.number_format((int) end($l['values'])), 'colour' => $colour, 'points' => $points];
-    }
+    $curves = StackedCurves::paths(array_column($series['lines'], 'values'), $peak, $width, $height);
+    $lines = array_map(fn ($l, $curve) => [
+        'text' => $l['name'].' '.number_format((int) end($l['values'])),
+        'colour' => $colours[$l['name']] ?? $other,
+        ...$curve,
+    ], $series['lines'], $curves);
     $latest = $lines === [] ? 'no data in this period' : implode(', ', array_column($lines, 'text'));
     // What resources/js/ops/trend.ts shows in the tooltip at each point.
     $trend = [
@@ -61,12 +48,17 @@
     {{-- Hover, or focus and use the arrow keys, to read each point. The script draws the crosshair, dots and tooltip in here. --}}
     <div class="relative rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-neutral-300 {{ $lines === [] ? '' : 'cursor-crosshair' }}" data-trend-plot @if ($lines !== []) tabindex="0" role="group" aria-label="{{ $label }}. Use the arrow keys to read each point." @endif>
         <svg viewBox="0 0 {{ $width }} {{ $height }}" preserveAspectRatio="none" class="block h-44 w-full overflow-visible" role="img" aria-label="{{ $label }}. Latest: {{ $latest }}.">
-            <line x1="0" y1="0" x2="{{ $width }}" y2="0" stroke="rgb(38 38 38)" stroke-dasharray="3 3" vector-effect="non-scaling-stroke" />
+            @foreach ([0, $height / 2] as $y)
+                <line x1="0" y1="{{ $y }}" x2="{{ $width }}" y2="{{ $y }}" stroke="rgb(38 38 38)" vector-effect="non-scaling-stroke" />
+            @endforeach
             @foreach ($lines as $line)
-                {{-- An outline in the page's colour leaves a thin gap between layers. --}}
-                <polygon points="{{ $line['points'] }}" fill="{{ $line['colour'] }}" stroke="var(--background)" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
+                <path d="{{ $line['area'] }}" fill="{{ $line['colour'] }}" fill-opacity="0.3" />
             @endforeach
             <line x1="0" y1="{{ $height }}" x2="{{ $width }}" y2="{{ $height }}" stroke="rgb(64 64 64)" vector-effect="non-scaling-stroke" />
+            {{-- Lowest layer last, so a thin layer does not hide the edge of the one it sits on. --}}
+            @foreach (array_reverse($lines) as $line)
+                <path d="{{ $line['line'] }}" fill="none" stroke="{{ $line['colour'] }}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" />
+            @endforeach
         </svg>
         <div class="pointer-events-none absolute top-0 z-10 hidden w-max max-w-56 rounded-md border border-neutral-700 bg-neutral-900 px-2.5 py-2 text-xs text-neutral-300 shadow-lg" data-trend-tip aria-live="polite"></div>
     </div>

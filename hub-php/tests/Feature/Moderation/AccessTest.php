@@ -26,7 +26,7 @@ class AccessTest extends ModerationTestCase
             'one pack' => ['/moderation/map-packs/9e0f0000-0000-4000-8000-000000000001'],
             'authors' => ['/moderation/authors'],
             'users' => ['/moderation/users'],
-            'allowances' => ['/ops'],
+            'stats' => ['/ops'],
         ];
     }
 

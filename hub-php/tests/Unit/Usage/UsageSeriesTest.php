@@ -104,13 +104,14 @@ class UsageSeriesTest extends TestCase
 
     public function test_downloads_list_kinds_in_order_and_skip_kinds_with_none(): void
     {
+        $this->download('engine', '2026-12-03', 4);
         $this->download('item', '2026-12-03', 1);
         $this->download('game', '2026-12-03', 2);
 
         $series = Usage::downloads('day', 2);
 
-        $this->assertSame(['game', 'item'], array_column($series['lines'], 'name'));
-        $this->assertSame([3], $series['total']);
+        $this->assertSame(['game', 'item', 'engine'], array_column($series['lines'], 'name'));
+        $this->assertSame([7], $series['total']);
     }
 
     public function test_an_empty_hub_gives_zero_series(): void
