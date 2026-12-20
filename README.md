@@ -17,7 +17,7 @@ What the hub holds:
 - The Coilbox desktop app talks to the v1 API under `/api/v1`. It lists and imports items, sends facts about games and maps, and uploads pictures. An item imports through the link `coilbox://import?url=https://<host>/i/<id>`.
 - Authors sign in at `/sign-in` with Discord, GitHub, Google or Twitch, then go to `/publish` to publish an item, then change or withdraw it from the item's page. `/account` lets them delete their account and everything they published.
 - Game owners edit their game's page at `/games/[shortname]/edit`. Any signed in user can ask to own a game from its page, and a moderator decides at `/moderation/games`.
-- Moderators work under `/moderation`: reports, pictures, ownership requests, maps, map packs, authors, users and a trail of what was done to pictures. `/ops` shows storage allowances. Both return 404 unless the signed in account holds the `can_moderate` capability.
+- Moderators work under `/moderation`: reports, pictures, ownership requests, maps, map packs, authors, users and a trail of what was done to pictures. `/ops` shows users, downloads and storage. Both return 404 unless the signed in account holds the `can_moderate` capability.
 
 The public ways in that are not pages for people:
 

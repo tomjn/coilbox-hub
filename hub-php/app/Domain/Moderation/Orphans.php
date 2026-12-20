@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 /**
- * The two reads the allowances page makes (issues #113 and #335): bucket objects no row claims, and deletions a dead
+ * The two reads the stats page makes (issues #113 and #335): bucket objects no row claims, and deletions a dead
  * sweep reserved and never released. The sweep itself is the daily job in
  * tomjn/coilbox-assets.
  */

@@ -24,10 +24,6 @@ final class Meters
 {
     private const GIB = 1024 * 1024 * 1024;
 
-    private const VERCEL_WINDOW_DAYS = 30;
-
-    public const VERCEL_FAST_DATA_TRANSFER_ALLOWANCE_BYTES = 100 * self::GIB;
-
     /** GitHub Pages publishes at most 1 GB, and asks for under 100 GB of bandwidth a month. */
     public const PAGES_PUBLISHED_ALLOWANCE_BYTES = self::GIB;
 
@@ -97,16 +93,6 @@ final class Meters
             'durable' => self::durableClasses($rows),
             'meters' => [
                 ...self::dropletMeters($bucketBytes),
-                [
-                    'name' => 'Vercel fast data transfer, last '.self::VERCEL_WINDOW_DAYS.' days',
-                    'basis' => 'dashboard',
-                    'used' => null,
-                    'allowance' => self::VERCEL_FAST_DATA_TRANSFER_ALLOWANCE_BYTES,
-                    'note' => 'Only older copies of Coilbox still come through coilbox-hub.vercel.app. Vercel '
-                        .'redirects their page requests and passes /api/v1/ and /i/ through to the hub, so every '
-                        .'one of those responses counts here. Not exposed to the application. Read it off the '
-                        .'project dashboard.',
-                ],
                 [
                     'name' => 'GitHub Pages published size',
                     'basis' => 'estimated',

@@ -11,7 +11,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Where the staging tier stands, as the allowances page shows it. The promotion job itself runs elsewhere.
+ * Where the staging tier stands, as the stats page shows it. The promotion job itself runs elsewhere.
  * Every count comes from the hub's database, which is where the job decides from.
  */
 final class Promotion

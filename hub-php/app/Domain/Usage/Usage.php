@@ -39,6 +39,9 @@ final class Usage
     /** How many versions get their own line before the rest are grouped as "other". */
     private const NAMED_VERSIONS = 5;
 
+    /** What `Downloads::record` counts, in the order the charts stack them. */
+    private const DOWNLOAD_KINDS = ['game', 'map', 'item', 'engine'];
+
     /**
      * Users per period for the ops charts. Lines are the top versions by their
      * total over the window, then "other". Ties go to the higher version string.
@@ -99,7 +102,7 @@ final class Usage
         $first = DB::table('download_day')->min('day');
         $starts = self::starts($period, $count, $first === null ? null : substr((string) $first, 0, 10));
         $rows = DB::table('download_day')
-            ->whereIn('kind', ['game', 'map', 'item'])
+            ->whereIn('kind', self::DOWNLOAD_KINDS)
             ->where('day', '>=', $starts[0])
             ->where('day', '<=', now()->toDateString())
             ->groupBy('kind', 'day')
@@ -118,7 +121,7 @@ final class Usage
         }
 
         $lines = [];
-        foreach (['game', 'map', 'item'] as $kind) {
+        foreach (self::DOWNLOAD_KINDS as $kind) {
             if (isset($byKind[$kind]) && array_sum($byKind[$kind]) > 0) {
                 $lines[] = ['name' => $kind, 'values' => $byKind[$kind]];
             }

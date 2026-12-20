@@ -9,10 +9,10 @@ use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 /**
- * What the promotion job and the allowances page do to stored pictures and
+ * What the promotion job and the stats page do to stored pictures and
  * the staging bucket (#992). Nothing here asks who is calling: they are reached only
  * through the promotion job's token ({@see PromotionJobToken})
- * and the moderators' allowances page.
+ * and the moderators' stats page.
  */
 final class StagedStorage
 {

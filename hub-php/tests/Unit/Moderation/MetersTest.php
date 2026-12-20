@@ -92,13 +92,12 @@ class MetersTest extends ModerationTestCase
         $this->assertSame([], array_filter($report['meters'], fn ($m) => str_contains($m['name'], 'Blob')));
     }
 
-    public function test_the_meters_nothing_here_can_see_say_so_instead_of_showing_a_zero(): void
+    public function test_a_meter_nothing_here_can_see_says_so_instead_of_showing_a_zero(): void
     {
         $report = $this->report([]);
 
-        foreach (['Vercel fast data transfer', 'GitHub Pages bandwidth'] as $name) {
-            $this->assertSame(['dashboard', null], [self::meter($report, $name)['basis'], self::meter($report, $name)['used']], $name);
-        }
+        $meter = self::meter($report, 'GitHub Pages bandwidth');
+        $this->assertSame(['dashboard', null], [$meter['basis'], $meter['used']]);
     }
 
     public function test_the_droplet_disk_meter_is_counted_and_names_the_staged_bytes(): void

@@ -13,7 +13,7 @@ use Tests\Concerns\SeedsGameCatalogue;
 use Tests\Concerns\SeedsModerationRows;
 
 /**
- * The reports, trail, users and allowances pages rendered from seeded rows,
+ * The reports, trail, users and stats pages rendered from seeded rows,
  * the report action, and the bar every page wears
  * (`components/ModerationNav.test.tsx`).
  */
@@ -280,7 +280,7 @@ class PagesTest extends ModerationTestCase
         $this->assertStringNotContainsString('href="/profile/'.self::MODERATOR.'"', $html);
     }
 
-    public function test_the_allowances_page_shows_counted_meters_and_no_figure_for_the_dashboards(): void
+    public function test_the_stats_page_shows_counted_meters_and_no_figure_for_the_dashboards(): void
     {
         $this->moderationAsset('aaaaaaaa-0000-4000-8000-000000000001', ['unit_name' => 'a1', 'variant' => 'render:0', 'tier' => 'static', 'bytes' => 1024, 'moderation' => 'approved']);
         $this->moderationAsset('aaaaaaaa-0000-4000-8000-000000000002', ['unit_name' => 'a2', 'variant' => 'render:0', 'tier' => 'static', 'bytes' => 1024, 'moderation' => 'approved']);
@@ -295,8 +295,11 @@ class PagesTest extends ModerationTestCase
 
         $html = $this->signedIn()->get('/ops')->assertOk()->getContent();
 
-        $this->assertStringContainsString('<title>Allowances - Ops - Coilbox Hub</title>', $html);
+        $this->assertStringContainsString('<title>Stats - Moderation - Coilbox Hub</title>', $html);
         $this->assertStringContainsString('Droplet disk', $html);
+        $this->assertStringNotContainsString('Vercel', $html);
+        $this->assertLessThan(strpos($html, 'id="promotion"'), strpos($html, 'id="usage"'), 'usage comes first');
+        $this->assertMatchesRegularExpression('/aria-label="Moderation".*?>Reports<.*?>Stats<.*?>Pictures</s', $html);
         $this->assertStringContainsString('Staged pictures are 768.0 MiB of it', $html);
         $this->assertStringContainsString('counted from the database', $html);
         $this->assertStringContainsString('which is longer than one daily run', $html);
@@ -318,7 +321,7 @@ class PagesTest extends ModerationTestCase
         $this->assertStringContainsString('The job is still promoting, so this is a backlog rather than a stopped job.', $html);
     }
 
-    public function test_the_allowances_page_shows_usage_and_downloads(): void
+    public function test_the_stats_page_shows_usage_and_downloads(): void
     {
         $today = now()->toDateString();
         DB::table('app_usage')->insert([
@@ -380,7 +383,7 @@ class PagesTest extends ModerationTestCase
         $html = $this->signedIn()->get('/ops')->assertOk()->getContent();
 
         preg_match('/Daily users.*?<\/figure>/s', $html, $chart);
-        preg_match_all('/<polygon[^>]* fill="(#[0-9a-f]{6})"/', $chart[0], $fills);
+        preg_match_all('/<path[^>]* fill="(#[0-9a-f]{6})"/', $chart[0], $fills);
         $this->assertCount(5, $fills[1]);
         $this->assertCount(5, array_unique($fills[1]), 'every layer on the daily chart has its own colour');
     }
@@ -397,9 +400,12 @@ class PagesTest extends ModerationTestCase
         $html = $this->signedIn()->get('/ops')->assertOk()->getContent();
 
         preg_match('/Daily users.*?<\/figure>/s', $html, $chart);
-        preg_match_all('/<polygon[^>]* points="([^"]*)"/', $chart[0], $points);
+        preg_match_all('/<path d="([^"]*)" fill="#/', $chart[0], $areas);
         // 4 of the 6 users fill the bottom two thirds, and the other 2 sit on top.
-        $this->assertSame(['0,46.7 320,46.7 320,140 0,140', '0,0 320,0 320,46.7 0,46.7'], $points[1]);
+        $this->assertSame([
+            'M0,46.7C106.7,46.7 213.3,46.7 320,46.7L320,140C213.3,140 106.7,140 0,140Z',
+            'M0,0C106.7,0 213.3,0 320,0L320,46.7C213.3,46.7 106.7,46.7 0,46.7Z',
+        ], $areas[1]);
         $this->assertStringContainsString('up to 6', $chart[0]);
     }
 
@@ -416,9 +422,12 @@ class PagesTest extends ModerationTestCase
         $html = $this->signedIn()->get('/ops')->assertOk()->getContent();
 
         preg_match('/Daily users.*?<\/figure>/s', $html, $chart);
-        preg_match_all('/<polygon[^>]* points="([^"]*)"/', $chart[0], $points);
+        preg_match_all('/<path d="([^"]*)" fill="#/', $chart[0], $areas);
         // Version 1.1.0 has the most users over both days, so it is the bottom layer. The peak is the busiest day's 7 users.
-        $this->assertSame(['0,40 320,100 320,140 0,140', '0,40 320,0 320,100 0,40'], $points[1]);
+        $this->assertSame([
+            'M0,40C106.7,60 213.3,80 320,100L320,140C213.3,140 106.7,140 0,140Z',
+            'M0,40C106.7,26.7 213.3,13.3 320,0L320,100C213.3,80 106.7,60 0,40Z',
+        ], $areas[1]);
         $this->assertStringContainsString('up to 7', $chart[0]);
     }
 
