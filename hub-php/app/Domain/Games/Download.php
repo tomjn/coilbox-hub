@@ -160,7 +160,7 @@ final class Download
             if ($filename !== '') {
                 $download['filename'] = $filename;
             }
-            // Only a hub mirror source carries a hash, and only a url can be one.
+            // Only a url carries a hash: a hub mirror copy, or a map source whose file the hub knows.
             $sha256 = $row['sha256'] ?? null;
             if ($kind === 'url' && is_string($sha256) && preg_match('/^[0-9a-f]{64}\z/', $sha256) === 1) {
                 $download['sha256'] = $sha256;

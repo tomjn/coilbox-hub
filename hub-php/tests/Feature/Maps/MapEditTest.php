@@ -286,6 +286,23 @@ class MapEditTest extends TestCase
         $this->assertSame([], array_intersect($old, DB::table('map_download_source')->pluck('id')->all()));
     }
 
+    public function test_saving_keeps_the_hash_of_a_source_that_stays(): void
+    {
+        $this->visitorOwnsTheMap();
+        $hash = str_repeat('ab', 32);
+        DB::table('map_download_source')->where('value', 'https://maps.example.test/comet.sd7')->update(['sha256' => $hash]);
+
+        $this->signedIn()->post('/map/comet/edit/downloads', ['_form' => 'downloads', 'downloads' => self::payload([
+            ['kind' => 'url', 'value' => 'https://other.example.test/comet.sd7', 'asset' => '', 'filename' => 'comet.sd7'],
+            ['kind' => 'url', 'value' => 'https://maps.example.test/comet.sd7', 'asset' => '', 'filename' => 'comet.sd7'],
+        ])])->assertSessionHas('toggle', ['form' => 'downloads', 'ok' => true, 'message' => 'Downloads saved.']);
+
+        $this->assertSame(
+            ['https://other.example.test/comet.sd7' => null, 'https://maps.example.test/comet.sd7' => $hash],
+            DB::table('map_download_source')->where('map_id', self::MAP_ID)->orderBy('sort_order')->pluck('sha256', 'value')->all(),
+        );
+    }
+
     public function test_a_rapid_source_is_refused_naming_the_row_and_nothing_is_written(): void
     {
         $this->visitorOwnsTheMap();
