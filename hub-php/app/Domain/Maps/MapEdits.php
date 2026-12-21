@@ -148,7 +148,19 @@ final class MapEdits
             self::checkSources($rows);
             // The new list and the old one's removal in one transaction, so a failure leaves the list the editor had.
             DB::transaction(function () use ($map, $rows) {
-                $held = DB::table('map_download_source')->where('map_id', $map['id'])->lockForUpdate()->pluck('id')->all();
+                $held = DB::table('map_download_source')->where('map_id', $map['id'])->lockForUpdate()->get(['id', 'kind', 'value', 'sha256']);
+                // The form sends no hashes, so a source that stays keeps the one it had.
+                $hashes = [];
+                foreach ($held as $source) {
+                    if ($source->kind === 'url' && $source->sha256 !== null) {
+                        $hashes[(string) $source->value] = (string) $source->sha256;
+                    }
+                }
+                foreach ($rows as &$row) {
+                    $row['sha256'] = $row['kind'] === 'url' ? ($hashes[$row['value']] ?? null) : null;
+                }
+                unset($row);
+                $held = $held->pluck('id')->all();
                 if ($rows !== []) {
                     DB::table('map_download_source')->insert($rows);
                 }

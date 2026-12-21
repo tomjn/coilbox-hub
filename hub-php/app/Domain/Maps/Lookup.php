@@ -74,7 +74,7 @@ final class Lookup
         $sources = [];
         foreach (DB::table('map_download_source')->whereIn('map_id', $ids)->orderBy('sort_order')->orderBy('id')->get() as $source) {
             $sources[$source->map_id][] = array_filter(
-                ['kind' => $source->kind, 'value' => $source->value, 'asset' => $source->asset, 'filename' => $source->filename],
+                ['kind' => $source->kind, 'value' => $source->value, 'asset' => $source->asset, 'filename' => $source->filename, 'sha256' => $source->sha256],
                 fn ($value) => $value !== null,
             );
         }
@@ -106,7 +106,8 @@ final class Lookup
                     'points' => array_merge(['start' => [], 'metal' => [], 'geo' => []], $points[$map['id']] ?? []),
                     'appearance' => json_decode((string) $map['appearance'], false),
                     // The hub's own mirror copies first, since the hub checked their hashes. Sources
-                    // added by hand, such as the Zero-K CDN and zero-k.info, are fallbacks in their own order.
+                    // added by hand, such as the Zero-K CDN and zero-k.info, are fallbacks in their own order. A
+                    // ZK Library copy carries the archive's hash, so the mirror link may pick it too.
                     'downloads' => [...($mirrors[$map['map_name']] ?? []), ...($sources[$map['id']] ?? [])],
                 ],
             ];

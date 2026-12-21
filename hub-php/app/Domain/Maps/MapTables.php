@@ -39,7 +39,7 @@ final class MapTables
         ],
         'map_download_source' => [
             'id' => 'int', 'map_id' => 'uuid', 'kind' => 'text', 'value' => 'text', 'asset' => 'text', 'filename' => 'text',
-            'sort_order' => 'int',
+            'sort_order' => 'int', 'sha256' => 'text',
         ],
         'map_source_conflict' => [
             'id' => 'int', 'map_id' => 'uuid', 'source_archive' => 'text', 'held_source_hash' => 'text',
@@ -179,6 +179,9 @@ final class MapTables
             case 'map_download_source':
                 if ($v('asset') !== null && $v('kind') !== 'github') {
                     return 'map_download_source_asset_kind_check';
+                }
+                if ($v('sha256') !== null && ($v('kind') !== 'url' || preg_match('/^[0-9a-f]{64}\z/', (string) $v('sha256')) !== 1)) {
+                    return 'map_download_source_sha256_check';
                 }
 
                 return $v('filename') !== null && $v('kind') !== 'url' ? 'map_download_source_filename_kind_check' : null;
