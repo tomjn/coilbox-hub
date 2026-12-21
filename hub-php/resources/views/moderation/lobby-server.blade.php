@@ -63,6 +63,21 @@
             </form>
         </section>
 
+        <section class="{{ $section }}" aria-labelledby="server-map-service">
+            <h2 id="server-map-service" class="{{ Ui::SECTION_LABEL }}">Map service</h2>
+            <form method="post" action="{{ $path }}/map-service" class="flex flex-col gap-4">
+                @csrf
+                <label class="{{ $label }}">
+                    <span class="text-neutral-400">Map service address, optional</span>
+                    <input type="url" name="map_service_url" maxlength="{{ LobbyServerEdit::URL_MAX }}" value="{{ (string) old('map_service_url', $server->map_service_url ?? '') }}" placeholder="https://" aria-describedby="map-service-help" class="{{ Ui::FIELD }}">
+                    <span id="map-service-help" class="text-neutral-400">An API that answers <span class="font-mono">find?category=map&amp;springname=&lt;name&gt;</span> in the springfiles format. It belongs to the server, not to one address. Only an http or https address is accepted. Leave it blank for none. Only moderators can set it.</span>
+                </label>
+                <div>
+                    <button type="submit" class="{{ Ui::button() }}" data-busy-label="Saving…">Save the map service</button>
+                </div>
+            </form>
+        </section>
+
         <x-servers.picture-forms :server="$server" :path="$path" :max-image-kb="$maxImageKb" :section="$section" />
     </div>
 </main>

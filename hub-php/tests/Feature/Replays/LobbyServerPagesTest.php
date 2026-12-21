@@ -353,6 +353,8 @@ class LobbyServerPagesTest extends ModerationTestCase
         $this->save($bar, [
             'description' => 'The main server.', 'website' => 'https://www.beyondallreason.info/', 'discord' => 'https://discord.gg/beyond-all-reason',
         ])->assertSessionHas('lobbyServersState.ok', true);
+        $this->signedIn()->post('/moderation/lobby-servers/'.$bar.'/map-service', ['map_service_url' => 'http://51.81.81.166:8090/find'])
+            ->assertSessionHas('lobbyServersState.ok', true);
         foreach ([[self::BAR, 8200], ['alt.beyondallreason.info', 8201]] as [$host, $port]) {
             $this->connection($bar, $host, $port, ['protocol' => 'tasserver', 'tls' => 'stls', 'self_signed' => '1'])->assertSessionHas('lobbyServersState.ok', true);
         }
@@ -382,6 +384,7 @@ class LobbyServerPagesTest extends ModerationTestCase
                 'description' => 'The main server.',
                 'website' => 'https://www.beyondallreason.info/',
                 'discord' => 'https://discord.gg/beyond-all-reason',
+                'map_service_url' => 'http://51.81.81.166:8090/find',
                 'page' => 'https://hub.test/servers/bar',
                 'icon' => 'https://hub.test/assets/lobby-servers/'.$bar.'/icon/'.$hash,
                 'banner' => 'https://hub.test/assets/lobby-servers/'.$bar.'/banner/'.$hash,
@@ -402,11 +405,40 @@ class LobbyServerPagesTest extends ModerationTestCase
         $this->server('Spring', self::SPRING, 'spring');
 
         $this->getJson('/api/v1/lobby-servers')->assertOk()->assertJsonPath('servers.0', [
-            'slug' => 'spring', 'name' => 'Spring', 'description' => null, 'website' => null, 'discord' => null,
+            'slug' => 'spring', 'name' => 'Spring', 'description' => null, 'website' => null, 'discord' => null, 'map_service_url' => null,
             'page' => 'https://hub.test/servers/spring', 'icon' => null, 'banner' => null,
             'addresses' => [['host' => self::SPRING, 'port' => 8200, 'protocol' => null, 'tls' => null, 'self_signed' => false]],
             'games' => [],
         ]);
+    }
+
+    public function test_the_map_service_takes_only_an_http_or_https_address_or_nothing(): void
+    {
+        $id = $this->server('Beyond All Reason', self::BAR, 'bar');
+        $post = fn (mixed $url) => $this->signedIn()->post('/moderation/lobby-servers/'.$id.'/map-service', ['map_service_url' => $url]);
+        $stored = fn () => DB::table('lobby_server')->where('id', $id)->value('map_service_url');
+
+        $post('https://maps.example.org/find')->assertSessionHas('lobbyServersState.ok', true);
+        $this->assertSame('https://maps.example.org/find', $stored());
+
+        foreach (['ftp://example.com', 'javascript:alert(1)', 'maps.example.org/find', 'https://'.str_repeat('a', 520).'.example', ['https://x.example']] as $bad) {
+            $post($bad)->assertSessionHas('lobbyServersState.ok', false);
+            $this->assertSame('https://maps.example.org/find', $stored());
+        }
+
+        $post('')->assertSessionHas('lobbyServersState.ok', true);
+        $this->assertNull($stored());
+        $this->getJson('/api/v1/lobby-servers')->assertJsonPath('servers.0.map_service_url', null);
+    }
+
+    public function test_the_map_service_form_shows_the_saved_address_and_the_server_edit_form_leaves_it_alone(): void
+    {
+        $id = $this->server('Beyond All Reason', self::BAR, 'bar');
+        $this->signedIn()->post('/moderation/lobby-servers/'.$id.'/map-service', ['map_service_url' => 'http://51.81.81.166:8090/find']);
+
+        $this->signedIn()->get('/moderation/lobby-servers/'.$id)->assertOk()->assertSee('value="http://51.81.81.166:8090/find"', false);
+        $this->save($id, ['map_service_url' => 'https://elsewhere.example/find'])->assertSessionHas('lobbyServersState.ok', true);
+        $this->assertSame('http://51.81.81.166:8090/find', DB::table('lobby_server')->where('id', $id)->value('map_service_url'));
     }
 
     public function test_the_api_leaves_out_unlisted_servers_and_servers_with_no_address_name(): void
