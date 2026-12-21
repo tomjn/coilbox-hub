@@ -314,6 +314,13 @@ Run these in `/srv/www/hub.coilbox.org/current`, with the map's page address nam
 2. `sudo -u www-data php artisan maps:start-positions` sets them.
 3. `sudo -u www-data php artisan tinker --execute="App\Support\HubCache::invalidate([App\Support\HubCache::MAPS]);"` clears the cached listings, if step 2 changed any map.
 
+## ZK Library map downloads
+
+`maps:zklib-downloads` adds the ZK Library's copy of each map (`cdn.zklib.nk0.dev`) as the map's first download source, with its SHA-256. It matches a copy to a map only when the hash equals `map.source_hash`, so a different build with the same filename is left out. It reads every page of the ZK Library before it writes, and running it again adds nothing twice. It is not scheduled. Run it again by hand when the ZK Library has archived more maps. Once the release with `map_download_source.sha256` is live, run these in `/srv/www/hub.coilbox.org/current`:
+
+1. `sudo -u www-data php artisan maps:zklib-downloads --dry-run` counts what it would add and what it could not match, and writes nothing.
+2. `sudo -u www-data php artisan maps:zklib-downloads` adds them and clears each changed map's cached page.
+
 ## Author names in map search (#989)
 
 Map search finds a map by the people it credits through `map.author_names`. The migration that added the column left it empty, so until it is filled a search for an author finds nothing. Storing a map and merging authors keep it up to date. Once the release with the column is live, run these in `/srv/www/hub.coilbox.org/current`:
