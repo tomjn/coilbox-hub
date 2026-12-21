@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Skins;
 
+use App\Domain\Downloads\Downloads;
 use App\Domain\Skins\SkinAdd;
 use App\Domain\Skins\Skins;
 use App\Http\Controllers\Controller;
@@ -48,6 +49,20 @@ class SkinApiController extends Controller
         }
 
         return Api::json(Skins::api($skin));
+    }
+
+    /**
+     * Coilbox pings this once a skin from a listing has been installed. Fire
+     * and forget, so success is a bare 204. No sign in.
+     */
+    public function installed(Request $request, string $id): JsonResponse|Response
+    {
+        // Nothing is counted for an id that never existed or a removed listing.
+        if (! Downloads::record('skin', $id, $request)) {
+            return Api::error('Skin not found.', 404);
+        }
+
+        return new Response('', 204, Api::CORS_HEADERS);
     }
 
     /** @param array<string, mixed> $refusal From {@see SkinAdd}. */

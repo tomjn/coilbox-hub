@@ -84,6 +84,12 @@ Adding a listing does not make the signed in user its owner.
 
 A listing that does not exist, or was removed, is a `404` with `{ "error": "Skin not found." }`.
 
+## Counting installs
+
+Coilbox sends `POST /api/v1/skins/{id}/installed` once a skin from a listing has been installed. It takes no body and no token, and the answer is `204` with no body. A listing that does not exist, or was removed, is a `404` with `{ "error": "Skin not found." }`. The route answers `OPTIONS` like the other API routes.
+
+The hub counts one install per listing, per network, per day. It keeps no address or identifier, and leaves crawlers out. The count shows on the hub's stats page for moderators. A copy of Coilbox should send the ping once and ignore the answer.
+
 ## Keeping a listing current
 
 The hub reads each listed skin's `skin.json` again once a day, at 03:00 UTC (#976). `php artisan skins:fetch` does the same by hand, and `--dry-run` fetches and writes nothing. The listing's owner and moderators can also press "Fetch now" on its page, at most once a minute for each listing.

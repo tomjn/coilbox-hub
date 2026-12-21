@@ -114,6 +114,18 @@ class UsageSeriesTest extends TestCase
         $this->assertSame([7], $series['total']);
     }
 
+    public function test_widget_and_skin_installs_are_layers_after_the_engines(): void
+    {
+        $this->download('skin', '2026-12-03', 3);
+        $this->download('widget', '2026-12-03', 2);
+        $this->download('engine', '2026-12-03', 4);
+
+        $series = Usage::downloads('day', 2);
+
+        $this->assertSame(['engine', 'widget', 'skin'], array_column($series['lines'], 'name'));
+        $this->assertSame([9], $series['total']);
+    }
+
     public function test_an_empty_hub_gives_zero_series(): void
     {
         $series = Usage::users('day', 3);

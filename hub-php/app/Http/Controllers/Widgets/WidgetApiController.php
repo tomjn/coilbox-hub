@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Widgets;
 
+use App\Domain\Downloads\Downloads;
 use App\Domain\Widgets\WidgetAdd;
 use App\Domain\Widgets\Widgets;
 use App\Http\Controllers\Controller;
@@ -54,6 +55,20 @@ class WidgetApiController extends Controller
         }
 
         return Api::json(Widgets::api($widget));
+    }
+
+    /**
+     * Coilbox pings this once a widget from a listing has been installed.
+     * Fire and forget, so success is a bare 204. No sign in.
+     */
+    public function installed(Request $request, string $id): JsonResponse|Response
+    {
+        // Nothing is counted for an id that never existed or a removed listing.
+        if (! Downloads::record('widget', $id, $request)) {
+            return Api::error('Widget not found.', 404);
+        }
+
+        return new Response('', 204, Api::CORS_HEADERS);
     }
 
     /** @param array<string, mixed> $refusal From {@see WidgetAdd}. */

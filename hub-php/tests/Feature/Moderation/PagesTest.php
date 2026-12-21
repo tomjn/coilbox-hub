@@ -342,6 +342,26 @@ class PagesTest extends ModerationTestCase
         $this->assertStringNotContainsString('No usage reports yet.', $html);
     }
 
+    public function test_the_download_charts_show_widget_and_skin_installs_in_their_own_colours(): void
+    {
+        $today = now()->toDateString();
+        foreach (['game' => 1, 'map' => 2, 'item' => 3, 'engine' => 4, 'widget' => 5, 'skin' => 6] as $kind => $count) {
+            DB::table('download_day')->insert(['kind' => $kind, 'target_id' => '00000000-0000-4000-8000-00000000000'.$count, 'day' => $today, 'count' => $count]);
+        }
+
+        $html = $this->signedIn()->get('/ops')->assertOk()->getContent();
+
+        $colours = [];
+        foreach (['game 1', 'map 2', 'item 3', 'engine 4', 'widget 5', 'skin 6'] as $text) {
+            // Once in the daily chart and once in the weekly one.
+            preg_match_all('/background: (#[0-9a-f]{6})"[^>]*><\/span>\s*<span class="tabular-nums">'.preg_quote($text).'</', $html, $found);
+            $this->assertCount(2, $found[1], "{$text} is in both download charts");
+            $this->assertCount(1, array_unique($found[1]), "{$text} keeps one colour");
+            $colours[] = $found[1][0];
+        }
+        $this->assertCount(6, array_unique($colours), 'every kind has its own colour');
+    }
+
     public function test_a_version_has_the_same_colour_in_the_weekly_and_daily_charts(): void
     {
         $today = now()->toDateString();
