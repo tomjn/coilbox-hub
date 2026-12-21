@@ -100,8 +100,8 @@ class RunnerQueueTest extends TestCase
 
     public function test_a_runner_below_the_wanted_versions_improves_only_replays_older_than_its_own(): void
     {
-        // The hub wants logger 11 and recorder 11. The released runner is on 9 and 5.
-        $this->assertSame([11, 11], [config('hub.runners.logger_version'), config('hub.runners.recorder_version')]);
+        // The hub wants logger 11 and recorder 12. The released runner is on 9 and 5.
+        $this->assertSame([11, 12], [config('hub.runners.logger_version'), config('hub.runners.recorder_version')]);
         $this->listed($this->a);
         $this->analysed($this->a, 8);
         $this->tracked($this->a, 4);
@@ -429,7 +429,7 @@ class RunnerQueueTest extends TestCase
     public function test_a_runner_on_recorder_11_and_stats_version_9_is_offered_newer_track_then_newer_stats(): void
     {
         // The hub's own wanted versions, not ones this test sets (#968).
-        $this->assertSame([11, 9, 9], [config('hub.runners.recorder_version'), config('hub.runners.stats_version'), MatchStats::VERSION]);
+        $this->assertSame([12, 9, 9], [config('hub.runners.recorder_version'), config('hub.runners.stats_version'), MatchStats::VERSION]);
         $this->listed($this->a);
         $this->analysed($this->a, 11);
         $this->tracked($this->a, 10);
