@@ -97,6 +97,12 @@ An address-fetch refusal has `error`, a sentence to show the player that says wh
 | 409 | `duplicate` | A listing already has this address. The answer carries it as `widget`, in the shape above, so Coilbox can link to it. |
 | 409 | `taken_down` | A listing with this address was taken down by a moderator. It cannot be added again. |
 
+## Counting installs
+
+Coilbox sends `POST /api/v1/widgets/{id}/installed` once a widget from a listing has been installed. It takes no body and no token, and the answer is `204` with no body. A listing that does not exist, or was taken down, is a `404` with `{ "error": "Widget not found." }`. The route answers `OPTIONS` like the other API routes.
+
+The hub counts one install per listing, per network, per day. It keeps no address or identifier, and leaves crawlers out. The count shows on the hub's stats page for moderators. A copy of Coilbox should send the ping once and ignore the answer.
+
 ## What the hub keeps
 
 `widget.sha256` and `widget.size` are of the bytes the hub fetched. `widget.etag` is the ETag of that answer, if it had one. `fetched_at` is when it fetched them. Adding a listing does not make the signed in user its owner. A listing has no owner until a moderator approves a request to own it on the hub.

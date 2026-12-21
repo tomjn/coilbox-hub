@@ -139,17 +139,22 @@ final class Downloads
     }
 
     /**
-     * The id of the map, visible game, live item or listed engine build a
-     * download names, or null when there is none or the read failed. Read as
+     * The id of the map, visible game, live item, listed widget or skin, or
+     * listed engine build a download names, or null when there is none or the read failed. Read as
      * admin, because a map behind the licence gate still counts. An engine is
      * named by its hash, so each build of a version counts on its own.
      */
     private static function targetId(string $kind, string $target): ?string
     {
-        if ($kind === 'item' && ! Queue::isUuid($target)) {
+        if (in_array($kind, ['item', 'widget', 'skin'], true) && ! Queue::isUuid($target)) {
             return null;
         }
         try {
+            if ($kind === 'widget' || $kind === 'skin') {
+                $id = DB::table($kind)->where('state', 'listed')->where('id', $target)->value('id');
+
+                return $id === null ? null : (string) $id;
+            }
             if ($kind === 'engine') {
                 $id = DB::table('archive')->where('kind', 'engine')->where('state', 'listed')->where('sha256', $target)->value('id');
 

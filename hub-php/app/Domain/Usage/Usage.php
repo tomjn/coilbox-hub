@@ -40,7 +40,7 @@ final class Usage
     private const NAMED_VERSIONS = 5;
 
     /** What `Downloads::record` counts, in the order the charts stack them. */
-    private const DOWNLOAD_KINDS = ['game', 'map', 'item', 'engine'];
+    private const DOWNLOAD_KINDS = ['game', 'map', 'item', 'engine', 'widget', 'skin'];
 
     /**
      * Users per period for the ops charts. Lines are the top versions by their

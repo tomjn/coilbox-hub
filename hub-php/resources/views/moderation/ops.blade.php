@@ -67,7 +67,7 @@
     foreach ($versions as $at => $name) {
         $versionColours[$name] = $palette[$at];
     }
-    $kindColours = ['game' => $palette[0], 'map' => $palette[1], 'item' => $palette[2], 'engine' => $palette[3]];
+    $kindColours = ['game' => $palette[0], 'map' => $palette[1], 'item' => $palette[2], 'engine' => $palette[3], 'widget' => $palette[4], 'skin' => $palette[5]];
     $headlines = [$headline($usage['weekUsers'], 'Users this week'), $headline($usage['dayUsers'], 'Users today')];
 @endphp
 
