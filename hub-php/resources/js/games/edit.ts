@@ -32,23 +32,27 @@ interface ListKind {
   toPayload: (rows: Record<string, string>[]) => string;
   /** The controls one row shows, which for a download depend on its kind. */
   columns: (row: Record<string, string>) => Column[];
-  select?: { key: string; label: (index: number) => string; wrapper: string; options: [string, string][] };
+  select?: { key: string; heading: string; label: (index: number) => string; wrapper: string; options: [string, string][] };
 }
 
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
 
 /** What the value box and the detail box ask for, per kind of download. */
-const PROMPTS: Record<string, { value: string; detail: string | null }> = {
-  rapid: { value: "metalfactions:stable", detail: null },
-  url: { value: "https://example.com/game.sdz", detail: "Save as, e.g. game.sdz" },
-  github: { value: "owner/repo", detail: "Release file, e.g. TAP_v4" },
+const PROMPTS: Record<string, { heading: string; value: string; detailHeading: string; detail: string | null }> = {
+  rapid: { heading: "Rapid tag", value: "metalfactions:stable", detailHeading: "", detail: null },
+  url: { heading: "Address", value: "https://example.com/game.sdz", detailHeading: "Filename", detail: "Save as, e.g. game.sdz" },
+  github: { heading: "Repository", value: "owner/repo", detailHeading: "Release file", detail: "Release file, e.g. TAP_v4" },
 };
 
 const GAME_DOWNLOADS: ListKind = {
     max: 12,
     noun: "source",
     empty: "No download sources yet.",
-    rowClass: "flex flex-wrap items-center gap-2",
+    // Each source is its own box on a phone, with the fields stacked. From
+    // sm up it is one row, the labels above the boxes and the buttons level
+    // with the bottom of the fields.
+    rowClass:
+      "flex flex-col gap-3 rounded-md border border-neutral-700 p-3 sm:flex-row sm:flex-wrap sm:items-end sm:gap-2 sm:rounded-none sm:border-0 sm:p-0",
     blank: () => ({ kind: "rapid", value: "", asset: "", filename: "" }),
     fromStored: (stored) => ({
       kind: text(stored.kind) || "rapid",
@@ -69,9 +73,10 @@ const GAME_DOWNLOADS: ListKind = {
       ),
     select: {
       key: "kind",
+      heading: "Kind",
       label: (index) => `Source ${index + 1} kind`,
       // The width sits on a wrapper because every control carries w-full.
-      wrapper: "w-32 shrink-0",
+      wrapper: "w-full sm:w-32 sm:shrink-0",
       options: [
         ["rapid", "Rapid tag"],
         ["url", "Address"],
@@ -86,9 +91,10 @@ const GAME_DOWNLOADS: ListKind = {
       const columns: Column[] = [
         {
           key: "value",
+          heading: prompt.heading,
           placeholder: prompt.value,
           label: (index) => `Source ${index + 1} tag, address or repo`,
-          wrapper: "min-w-48 flex-1",
+          wrapper: "w-full sm:min-w-32 sm:flex-1 sm:basis-0",
           maxLength: 512,
         },
       ];
@@ -96,9 +102,10 @@ const GAME_DOWNLOADS: ListKind = {
         const url = row.kind === "url";
         columns.push({
           key: url ? "filename" : "asset",
+          heading: prompt.detailHeading,
           placeholder: prompt.detail,
           label: (index) => (url ? `Source ${index + 1} filename to save as` : `Source ${index + 1} release file`),
-          wrapper: "w-44 shrink-0",
+          wrapper: "w-full sm:w-32 sm:shrink-0",
           maxLength: 256,
         });
       }
@@ -196,8 +203,11 @@ function listEditor(root: HTMLElement): void {
     rows.forEach((row, index) => {
       const line = element("div", kind.rowClass);
       if (kind.select) {
-        const { key, label, wrapper, options } = kind.select;
-        const box = element("div", wrapper);
+        const { key, heading, label, wrapper, options } = kind.select;
+        const box = element("label", `${wrapper} flex flex-col gap-1`);
+        const words = element("span", "text-sm text-neutral-400");
+        words.textContent = heading;
+        box.append(words);
         const select = element("select", control);
         select.setAttribute("aria-label", label(index));
         for (const [value, name] of options) {
