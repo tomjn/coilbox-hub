@@ -137,6 +137,17 @@ class LobbyServersController extends ModerationController
         return $saved['ok'] ? $back : $back->withInput($input);
     }
 
+    public function saveMapService(Request $request, string $id): RedirectResponse
+    {
+        if (Access::moderatorCaller() === null) {
+            return $this->back(self::PAGE);
+        }
+        $saved = LobbyServerEdit::saveMapService((int) $id, $request->input('map_service_url') ?? '');
+        $back = $this->onPage($saved, self::PAGE.'/'.$id);
+
+        return $saved['ok'] ? $back : $back->withInput($request->only('map_service_url'));
+    }
+
     public function uploadPicture(Request $request, string $id): RedirectResponse
     {
         if (Access::moderatorCaller() === null) {

@@ -282,6 +282,7 @@
             <x-developers.field name="servers[].description" type="string or null">Plain text, which can have line breaks.</x-developers.field>
             <x-developers.field name="servers[].website" type="string or null">A web address starting <x-developers.inline>https://</x-developers.inline> or <x-developers.inline>http://</x-developers.inline>.</x-developers.field>
             <x-developers.field name="servers[].discord" type="string or null">A Discord invite address.</x-developers.field>
+            <x-developers.field name="servers[].map_service_url" type="string or null">A web address starting <x-developers.inline>https://</x-developers.inline> or <x-developers.inline>http://</x-developers.inline>, where the server's map service answers <x-developers.inline>find?category=map&amp;springname=[name]</x-developers.inline> in the springfiles format. It belongs to the server, not to one of its addresses. Null when nobody has set it.</x-developers.field>
             <x-developers.field name="servers[].page" type="string">The address of the server's page on the hub.</x-developers.field>
             <x-developers.field name="servers[].icon" type="string or null">The full address of the icon, a PNG or WebP. It changes when the picture does.</x-developers.field>
             <x-developers.field name="servers[].banner" type="string or null">The full address of the banner, in the same form as the icon.</x-developers.field>

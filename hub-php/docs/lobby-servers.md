@@ -19,6 +19,7 @@ The same ones as `/servers`: a server moderators have not unlisted, with an addr
       "description": "A short text about the server.",
       "website": "https://example.org/",
       "discord": null,
+      "map_service_url": "https://maps.example.org/find",
       "page": "https://hub.coilbox.org/servers/example",
       "icon": "https://hub.coilbox.org/assets/lobby-servers/1/icon/0000000000000000000000000000000000000000000000000000000000000000",
       "banner": null,
@@ -51,6 +52,7 @@ The same ones as `/servers`: a server moderators have not unlisted, with an addr
 | `description` | string or null | Plain text, which can have line breaks. |
 | `website` | string or null | A web address starting `https://` or `http://`. |
 | `discord` | string or null | A Discord invite address. |
+| `map_service_url` | string or null | A web address starting `https://` or `http://`, where the server's map service answers `find?category=map&springname=<name>` in the springfiles format. It belongs to the server, not to one of its addresses. Only moderators set it. A client built before this field existed ignores it, and a client reading an older hub sees it missing, which it should treat as null. |
 | `page` | string | The server's page on the hub. |
 | `icon`, `banner` | string or null | Full address of a PNG or WebP on the hub. The address ends in the hash of the picture, so it changes when the picture does. |
 | `addresses` | array | Where to connect, ordered by host and then port. It can be empty. No address is marked as the main one. |
@@ -63,7 +65,7 @@ The same ones as `/servers`: a server moderators have not unlisted, with an addr
 | `games[].name` | string | The name the replays give the game. |
 | `games[].shortname` | string or null | The game's shortname on the hub, or null when the hub shows no game by that name. |
 
-`description`, `website`, `discord`, `icon` and `banner` are null when nobody has set them. `protocol` and `tls` are null on an address when nobody has set them. `protocol`, `tls` and `self_signed` are stored for each address (#835), so one server's addresses can differ. `self_signed` is false until a moderator ticks it for that address.
+`description`, `website`, `discord`, `map_service_url`, `icon` and `banner` are null when nobody has set them. `protocol` and `tls` are null on an address when nobody has set them. `protocol`, `tls` and `self_signed` are stored for each address (#835), so one server's addresses can differ. `self_signed` is false until a moderator ticks it for that address.
 
 ## Caching and errors
 

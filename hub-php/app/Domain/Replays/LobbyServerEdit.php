@@ -50,6 +50,29 @@ final class LobbyServerEdit
     }
 
     /**
+     * A moderator's change to the server's map service URL (#1034). Owners cannot
+     * set it, because Coilbox sends requests to it. Blank takes it away.
+     *
+     * @return array{ok: bool, message: string}
+     */
+    public static function saveMapService(int $id, mixed $url): array
+    {
+        if (! is_string($url)) {
+            return self::no('Send the map service address as text.');
+        }
+        $url = trim($url);
+        if ($url !== '' && ! self::address($url, ['http', 'https'])) {
+            return self::no('Give the map service as a full address starting https:// or http://, up to '.self::URL_MAX.' characters.');
+        }
+        if (DB::table('lobby_server')->where('id', $id)->doesntExist()) {
+            return self::no(self::GONE);
+        }
+        DB::table('lobby_server')->where('id', $id)->update(['map_service_url' => $url === '' ? null : $url]);
+
+        return ['ok' => true, 'message' => $url === '' ? 'Map service taken away.' : 'Map service saved.'];
+    }
+
+    /**
      * @param  array<string, mixed>  $input
      * @param  list<string>  $fields  text fields to write
      * @param  list<string>  $ticks  checkboxes to write, false when absent

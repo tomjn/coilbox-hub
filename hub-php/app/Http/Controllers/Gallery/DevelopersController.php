@@ -169,6 +169,7 @@ class DevelopersController extends Controller
                 'description' => 'A short text about the server.',
                 'website' => 'https://example.org/',
                 'discord' => null,
+                'map_service_url' => 'https://maps.example.org/find',
                 'page' => $origin.'/servers/example',
                 'icon' => $origin.'/assets/lobby-servers/1/icon/'.str_repeat('0', 64),
                 'banner' => null,

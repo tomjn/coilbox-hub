@@ -34,6 +34,7 @@ final class LobbyServerList
                 'description' => $s->description,
                 'website' => $s->website,
                 'discord' => $s->discord,
+                'map_service_url' => $s->map_service_url,
                 'page' => Site::absolute('/servers/'.$s->slug),
                 'icon' => $picture($s, 'icon'),
                 'banner' => $picture($s, 'banner'),
