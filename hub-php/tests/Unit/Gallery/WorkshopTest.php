@@ -284,6 +284,24 @@ class WorkshopTest extends TestCase
         $this->assertSame(['One of the AI players does not say which AI it is, so the roster would be short a player.'], $commands['withheld']);
     }
 
+    public function test_a_line_break_in_a_preset_never_adds_a_command(): void
+    {
+        foreach (["\n", "\r", "\u{2028}"] as $break) {
+            $this->assertNull($this->presetForOrNull(['mapName' => "Comet{$break}!stop"]));
+
+            $options = $this->presetFor(['modOptionValues' => (object) ['a' => "1{$break}!stop", "b{$break}!stop" => '1', 'c' => '1']]);
+            $this->assertSame(['!bSet c 1'], $this->startingWith($options['lines'], '!bSet c'));
+            $this->assertStringNotContainsString('!stop', implode(' ', $options['lines']));
+            $this->assertContains('2 mod options with a line break in the name or value, which a chat command cannot hold.', $options['notCarried']);
+
+            $bot = $this->presetFor(['participants' => [$this->ai(['ai' => ['shortName' => "BARb{$break}!stop", 'kind' => 'native']])]]);
+            $this->assertSame([], $bot['lines']);
+
+            $named = $this->presetFor(['participants' => [$this->ai(['name' => "Bob{$break}!stop", 'side' => "Armada{$break}!stop"])]]);
+            $this->assertContains('!addBot Bobstop Armada BARb', $named['lines']);
+        }
+    }
+
     public function test_the_spectating_human_is_not_a_bot_and_neither_is_the_one_playing(): void
     {
         $lines = $this->presetFor(['participants' => [$this->human(), $this->ai()]])['lines'];
