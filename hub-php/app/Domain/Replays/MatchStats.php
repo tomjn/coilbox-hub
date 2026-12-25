@@ -134,6 +134,10 @@ final class MatchStats
                 return "The header's {$key} is not a whole number.";
             }
         }
+        // Pages divide by it to turn frames into times.
+        if ($file['framesPerSecond'] === 0) {
+            return "The header's framesPerSecond is 0.";
+        }
         if (! is_string($file['gameId'] ?? null)) {
             return "The header's gameId is not a string.";
         }

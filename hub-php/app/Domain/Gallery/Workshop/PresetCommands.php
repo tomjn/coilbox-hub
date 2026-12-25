@@ -31,6 +31,9 @@ final class PresetCommands
     /** SPADS takes a team from 1 to 251 and subtracts one, so this is the highest ally team coilbox can hand it. */
     private const MAX_ALLY = 250;
 
+    /** Any line break. One inside a value would end its command and start another. */
+    private const LINE_BREAK = '/\R/u';
+
     /** A game's factions as the hub holds them, for the collision check in {@see self::botSide()}. Empty when the hub has no catalog for the game. @return list<array{key: string, name: string}> */
     public static function factionsFor(string $gameKey): array
     {
@@ -95,7 +98,7 @@ final class PresetCommands
         foreach ($bots as $bot) {
             $ai = self::get($bot, 'ai');
             $shortName = self::text(self::get($ai, 'shortName')) ?? '';
-            if ($shortName === '' || preg_match('/^[^ ;][^;]*$/Du', $shortName) !== 1) {
+            if ($shortName === '' || preg_match('/^[^ ;][^;]*$/Du', $shortName) !== 1 || preg_match(self::LINE_BREAK, $shortName) === 1) {
                 $withheld[] = 'One of the AI players does not say which AI it is, so the roster would be short a player.';
                 break;
             }
@@ -168,6 +171,9 @@ final class PresetCommands
         }
         if ($badBoxes > 0) {
             $notCarried[] = "{$badBoxes} start box".($badBoxes === 1 ? '' : 'es').' the grid does not allow, so that team picks anywhere.';
+        }
+        if ($preset['badOptions'] > 0) {
+            $notCarried[] = "{$preset['badOptions']} mod option".self::plural($preset['badOptions']).' with a line break in the name or value, which a chat command cannot hold.';
         }
         if ($preset['disabledUnits'] > 0) {
             $notCarried[] = "{$preset['disabledUnits']} disabled unit".self::plural($preset['disabledUnits']).', which no autohost command can restrict.';
@@ -244,7 +250,7 @@ final class PresetCommands
     /**
      * Null for anything that is not a preset coilbox wrote. The container's own
      * sniff asks the same three questions, and this adds that a nameless map
-     * has nothing to set.
+     * has nothing to set, and that no map has a line break in its name.
      */
     private static function readPreset(mixed $payload): ?array
     {
@@ -255,7 +261,7 @@ final class PresetCommands
         if (! is_string($p['gameName'] ?? null) || ! is_string($p['mapName'] ?? null)) {
             return null;
         }
-        if ($p['mapName'] === '') {
+        if ($p['mapName'] === '' || preg_match(self::LINE_BREAK, $p['mapName']) === 1) {
             return null;
         }
 
@@ -266,8 +272,14 @@ final class PresetCommands
         $income = $restrictions['incomeMultiplier'] ?? null;
 
         $modOptions = [];
+        $badOptions = 0;
         foreach (Js::entries($p['modOptionValues'] ?? null) as [$key, $value]) {
-            if ($key !== '' && is_string($value)) {
+            if ($key === '' || ! is_string($value)) {
+                continue;
+            }
+            if (preg_match(self::LINE_BREAK, $key.$value) === 1) {
+                $badOptions++;
+            } else {
                 $modOptions[] = [$key, $value];
             }
         }
@@ -288,6 +300,7 @@ final class PresetCommands
             // mode says nothing rather than sending a number the host would reject.
             'startPosType' => Js::isNumber($startPosType) && in_array($startPosType, [0, 1, 2], false) ? (int) $startPosType : null,
             'modOptions' => $modOptions,
+            'badOptions' => $badOptions,
             'participants' => array_values($p['participants']),
             'startRects' => $startRects,
             'disabledUnits' => is_array($disabled) ? count($disabled) : 0,

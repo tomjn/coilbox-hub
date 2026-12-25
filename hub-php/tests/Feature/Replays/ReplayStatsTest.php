@@ -529,6 +529,8 @@ class ReplayStatsTest extends ModerationTestCase
         $noComposition = self::stats();
         unset($noComposition['composition']);
         $noComposition['missing'] = ['composition'];
+        $noRate = self::stats();
+        $noRate['framesPerSecond'] = 0;
 
         $cases = [
             'unreadable' => [json_encode(self::stats()), 'not gzip'],
@@ -538,6 +540,7 @@ class ReplayStatsTest extends ModerationTestCase
             'unreadable  ' => [$uneven, 'not all the same length'],
             'unreadable   ' => [$badType, 'composition.type 1 is not a row of unitTypes'],
             'unreadable    ' => [$shortValue, '502'],
+            'unreadable      ' => [$noRate, 'framesPerSecond is 0'],
             'no_composition' => [$noComposition, 'no composition'],
         ];
         foreach ($cases as $reason => [$stats, $detail]) {

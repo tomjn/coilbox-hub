@@ -198,6 +198,17 @@ class PlayerClaimsTest extends ModerationTestCase
         $this->claim(self::ALICE)->assertJson(['state' => 'claimed']);
     }
 
+    public function test_a_declined_claim_does_not_clear_an_earlier_removal_by_a_moderator(): void
+    {
+        $this->claim(self::ALICE);
+        $this->as(self::MODERATOR)->post(self::PAGE.'/claim/remove')->assertRedirect(self::PAGE);
+        $this->claim(self::ALICE)->assertJson(['state' => 'waiting']);
+        $this->decide(self::ALICE, false);
+
+        $this->claim(self::ALICE)->assertJson(['state' => 'waiting']);
+        $this->assertSame([[self::ALICE, 'removed'], [self::ALICE, 'declined'], [self::ALICE, 'open']], $this->claims());
+    }
+
     public function test_a_removal_by_the_old_owner_after_a_handoff_removes_nothing(): void
     {
         $this->claim(self::ALICE);

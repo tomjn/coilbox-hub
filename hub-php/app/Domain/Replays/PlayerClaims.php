@@ -45,8 +45,8 @@ final class PlayerClaims
             // claims sent at once cannot both be approved.
             DB::table('lobby_server')->where('id', $serverId)->lockForUpdate()->first(['id']);
             $claims = self::onAccount($serverId, $accountId)->whereIn('state', ['open', 'approved'])->get(['user_id', 'state']);
-            // A claim a moderator took away is not given back without one. Only this user's latest claim counts.
-            $last = self::onAccount($serverId, $accountId)->where('user_id', $userId)->orderByDesc('id')->first(['state', 'decided_by']);
+            // A claim a moderator took away is not given back without one. Only the latest claim this user held counts, so a declined one changes nothing.
+            $last = self::onAccount($serverId, $accountId)->where('user_id', $userId)->where('state', '<>', 'declined')->orderByDesc('id')->first(['state', 'decided_by']);
             $removed = $last !== null && $last->state === 'removed' && $last->decided_by !== $userId;
             if ($claims->contains(fn ($c) => $c->user_id === $userId && $c->state === 'approved')) {
                 return self::CLAIMED;
