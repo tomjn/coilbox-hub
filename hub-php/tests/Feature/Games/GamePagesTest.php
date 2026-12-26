@@ -5,6 +5,7 @@ namespace Tests\Feature\Games;
 use App\Domain\Games\Cached;
 use App\Support\HubCache;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\SeedsGameCatalogue;
 use Tests\Concerns\SeedsMapRows;
@@ -147,6 +148,16 @@ class GamePagesTest extends TestCase
             ->assertSee('href="/games/BA/units/armu01"', false)
             ->assertSee('Commander')
             ->assertSee('value="com"', false);
+    }
+
+    public function test_a_unit_cell_encodes_the_unit_name_in_its_link(): void
+    {
+        $html = Blade::render('<x-games.unit-cell game="BA" :unit="$unit" :picture="$picture" />', [
+            'unit' => ['unit_name' => 'arm#1%', 'full_name' => 'Arm'],
+            'picture' => ['from' => 'asset', 'url' => '/p.png'],
+        ]);
+
+        $this->assertStringContainsString('href="/games/BA/units/arm%231%25"', $html);
     }
 
     public function test_a_list_in_the_units_address_is_treated_as_missing(): void

@@ -143,7 +143,7 @@
                     @endforeach
                 </ul>
                 @if ($compareReleases)
-                    <form action="/games/{{ $shortname }}/units/{{ $page['unit_name'] }}/compare" method="get" class="flex flex-wrap items-end gap-3 pt-2">
+                    <form action="/games/{{ $shortname }}/units/{{ UnitRelease::unitSegment($page['unit_name']) }}/compare" method="get" class="flex flex-wrap items-end gap-3 pt-2">
                         <div class="flex min-w-40 flex-col gap-1.5">
                             <label for="compare-left" class="text-sm text-neutral-400">Compare release</label>
                             <select id="compare-left" name="left" class="{{ Ui::FIELD }}">

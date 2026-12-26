@@ -14,6 +14,7 @@ use App\Domain\Gallery\Previews;
 use App\Domain\Gallery\Workshop\LobbyCommands;
 use App\Domain\Gallery\Workshop\PresetCommands;
 use App\Domain\Games\Cached as GamesCached;
+use App\Domain\Games\UnitRelease;
 use App\Domain\Moderation\Access;
 use App\Domain\Moderation\ItemRestore;
 use App\Domain\Moderation\ReportRefused;
@@ -163,7 +164,7 @@ class ItemController extends Controller
         $labels = in_array($kind, ['blueprint', 'mod-project'], true) && $game !== null ? GamesCached::unitNameLabels($game) : [];
         $names = [];
         foreach ($labels as $def => $entry) {
-            $names[$def] = ['label' => $entry['label'], 'href' => '/games/'.$game.'/units/'.$entry['name']];
+            $names[$def] = ['label' => $entry['label'], 'href' => '/games/'.$game.'/units/'.UnitRelease::unitSegment($entry['name'])];
         }
         $roles = in_array($kind, ['blueprint', 'setup-pack'], true) && $game !== null ? GamesCached::unitRoles($game) : [];
 
