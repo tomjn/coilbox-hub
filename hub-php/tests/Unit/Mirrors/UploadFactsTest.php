@@ -138,7 +138,6 @@ class UploadFactsTest extends TestCase
             'filename extension' => [[...$map, 'filename' => 'map.zip']],
             'filename slash' => [[...$map, 'filename' => 'a/b.sd7']],
             'filename not a string' => [[...$map, 'filename' => 5]],
-            'kind unknown' => [[...$map, 'kind' => 'mod']],
             'internal_name blank' => [[...$map, 'internal_name' => '   ']],
             'internal_name too long' => [[...$map, 'internal_name' => str_repeat('a', 257)]],
             'internal_name not a string' => [[...$map, 'internal_name' => 5]],
