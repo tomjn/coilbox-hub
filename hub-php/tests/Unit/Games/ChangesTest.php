@@ -263,15 +263,6 @@ class ChangesTest extends TestCase
         ], Changes::diffReleases($units, $units, self::FULL));
     }
 
-    public function test_a_unit_held_by_an_intermediate_release_only_is_nowhere_in_a_pair_that_skips_it(): void
-    {
-        // Release 2 held `mid` and releases 1 and 3 did not. Comparing 1 with 3
-        // must not invent it: only revisions in the two releases asked for count.
-        $changes = Changes::diffReleases([$this->unit('a')], [$this->unit('a')], self::FULL);
-
-        $this->assertNotContains('mid', $this->names($changes['added']));
-    }
-
     public function test_an_added_unit_keeps_its_name_and_faction_a_removed_one_its_older_ones(): void
     {
         $changes = Changes::diffReleases(
@@ -360,11 +351,13 @@ class ChangesTest extends TestCase
     public function test_load_release_changes_reads_both_releases_and_splits_the_rows_by_release(): void
     {
         $this->insertGame('game');
-        $this->insertReleases('game', [['version' => '1', 'reported_in_full' => true], ['version' => '2', 'reported_in_full' => true]]);
+        $this->insertReleases('game', [['version' => '1', 'reported_in_full' => true], ['version' => '2', 'reported_in_full' => true], ['version' => '3', 'reported_in_full' => true]]);
         $this->insertUnits('game', [
             $this->held('kept', ['1' => [], '2' => ['stats' => ['health' => 2]]]),
             $this->held('gone', ['1' => []]),
             $this->held('fresh', ['2' => []]),
+            // Only in a release nobody asked about.
+            $this->held('mid', ['3' => []]),
         ]);
 
         $changes = Changes::loadReleaseChanges('game', '1', '2');
@@ -372,6 +365,7 @@ class ChangesTest extends TestCase
         $this->assertSame(['fresh'], $this->names($changes['added']));
         $this->assertSame(['gone'], $this->names($changes['removed']));
         $this->assertSame(['kept'], $this->names($changes['changed']));
+        $this->assertSame(0, $changes['unchanged']);
     }
 
     public function test_load_release_changes_reads_the_units_in_one_go_rather_than_one_read_each(): void
