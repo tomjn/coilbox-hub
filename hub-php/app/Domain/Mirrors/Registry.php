@@ -65,7 +65,7 @@ final class Registry
 
     /**
      * Every mirror with its health, for moderators only. Null for anybody
-     * else. Was `moderation_mirrors`.
+     * else.
      *
      * @return array{seq: int|null, mirrors: list<array<string, mixed>>}|null
      */

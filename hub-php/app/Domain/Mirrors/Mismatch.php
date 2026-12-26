@@ -99,8 +99,7 @@ final class Mismatch
     /**
      * Records the fields Coilbox found that disagree with a listed archive's
      * facts. Anybody may send one, so an address may hold one open report
-     * per archive and send {@see REPORTS_PER_HOUR} an hour. Was
-     * `report_archive_mismatch`.
+     * per archive and send {@see REPORTS_PER_HOUR} an hour.
      *
      * @param  array<string, mixed>  $found
      * @return array{outcome: string}
