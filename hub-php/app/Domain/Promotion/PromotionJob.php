@@ -134,10 +134,6 @@ final class PromotionJob
      */
     public function reserve(array $paths, bool $queuedIsClaimed): array
     {
-        if ($paths === []) {
-            return [];
-        }
-
         return StagedStorage::reserveDeletions($paths, $queuedIsClaimed);
     }
 
