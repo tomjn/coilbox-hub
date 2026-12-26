@@ -97,6 +97,9 @@ final class Js
     /** `JSON.stringify()` of a number: the shortest digits that read back the same, in JavaScript's layout. */
     public static function number(int|float $value): string
     {
+        if (! is_finite($value)) {
+            return 'null';
+        }
         if (is_int($value)) {
             $value = (float) $value;
         }

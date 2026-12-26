@@ -3,6 +3,7 @@
 namespace App\Domain\Games;
 
 use App\Domain\Account\Caller;
+use App\Domain\Maps\Facts;
 use Illuminate\Database\QueryException;
 
 /**
@@ -39,7 +40,7 @@ final class Submit
         if (($unit['icon_type'] ?? null) !== null) {
             $facts['iconType'] = $unit['icon_type'];
         }
-        $canonical = Js::canonicalJson($facts);
+        $canonical = Facts::canonicalJson($facts);
 
         return hash('sha256', $canonical);
     }

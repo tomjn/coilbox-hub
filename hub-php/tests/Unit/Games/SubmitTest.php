@@ -5,6 +5,7 @@ namespace Tests\Unit\Games;
 use App\Domain\Account\Caller;
 use App\Domain\Games\Js;
 use App\Domain\Games\Submit;
+use App\Domain\Maps\Facts;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use stdClass;
@@ -47,7 +48,7 @@ class SubmitTest extends TestCase
     public function test_canonical_json_sorts_keys_by_code_unit_and_writes_numbers_as_javascript_does(): void
     {
         $value = json_decode('{"z":1,"😀":2,"�":3,"a":[1.5,1e15,123456789012345680000]}');
-        $this->assertSame('{"a":[1.5,1000000000000000,123456789012345680000],"z":1,"😀":2,"�":3}', Js::canonicalJson($value));
+        $this->assertSame('{"a":[1.5,1000000000000000,123456789012345680000],"z":1,"😀":2,"�":3}', Facts::canonicalJson($value));
     }
 
     public function test_trim_removes_what_javascripts_trim_removes(): void
