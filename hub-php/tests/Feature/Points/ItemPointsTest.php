@@ -42,15 +42,10 @@ class ItemPointsTest extends ModerationTestCase
         return Container::encodeCode('preset', Container::SUPPORTED_KIND_VERSIONS['preset'], self::payload());
     }
 
-    private function as(string $userId): static
-    {
-        return $this->signedInAs($userId);
-    }
-
     /** Publishes through the website and returns the new item's id. */
     private function publishOnTheSite(): string
     {
-        $this->as(self::OWNER)->post('/publish', ['code' => $this->presetCode(), 'title' => 'From the site'])->assertSessionHas('publish.published.id');
+        $this->signedInAs(self::OWNER)->post('/publish', ['code' => $this->presetCode(), 'title' => 'From the site'])->assertSessionHas('publish.published.id');
 
         return (string) session('publish.published.id');
     }
@@ -76,10 +71,10 @@ class ItemPointsTest extends ModerationTestCase
     {
         $id = $this->publishOnTheSite();
 
-        $this->as(self::OWNER)->post('/item/'.$id.'/withdraw', ['withdrawn' => 'true'])->assertRedirect();
+        $this->signedInAs(self::OWNER)->post('/item/'.$id.'/withdraw', ['withdrawn' => 'true'])->assertRedirect();
         $this->assertSame(0, CommunityPoints::total(self::OWNER));
 
-        $this->as(self::OWNER)->post('/item/'.$id.'/withdraw', ['withdrawn' => 'false'])->assertRedirect();
+        $this->signedInAs(self::OWNER)->post('/item/'.$id.'/withdraw', ['withdrawn' => 'false'])->assertRedirect();
         $this->assertSame(20, CommunityPoints::total(self::OWNER));
     }
 
@@ -89,7 +84,7 @@ class ItemPointsTest extends ModerationTestCase
         $stranger = 'bbbbbbbb-0000-4000-8000-00000000000b';
         DB::table('profile')->insert(['user_id' => $stranger, 'display_name' => 'Stranger', 'created_at' => '2026-10-01 10:00:00.000000', 'updated_at' => '2026-10-01 10:00:00.000000']);
 
-        $this->as($stranger)->post('/item/'.$id.'/withdraw', ['withdrawn' => 'true'])->assertRedirect();
+        $this->signedInAs($stranger)->post('/item/'.$id.'/withdraw', ['withdrawn' => 'true'])->assertRedirect();
 
         $this->assertNull(DB::table('item')->where('id', $id)->value('deleted_at'));
         $this->assertSame(20, CommunityPoints::total(self::OWNER));
@@ -106,7 +101,7 @@ class ItemPointsTest extends ModerationTestCase
         $this->post('/item/'.self::ITEM.'/report', ['reason' => 'Spam']);
         $report = DB::table('report')->value('id');
 
-        $this->as(self::MODERATOR)->post('/moderation/reports', ['report_id' => $report, 'item_id' => self::ITEM, 'withdraw' => 'true'])->assertRedirect('/moderation');
+        $this->signedInAs(self::MODERATOR)->post('/moderation/reports', ['report_id' => $report, 'item_id' => self::ITEM, 'withdraw' => 'true'])->assertRedirect('/moderation');
 
         $this->assertNotNull(DB::table('item')->where('id', self::ITEM)->value('deleted_at'));
         $this->assertSame(0, CommunityPoints::total(self::OWNER));
@@ -123,7 +118,7 @@ class ItemPointsTest extends ModerationTestCase
         $this->post('/item/'.self::ITEM.'/report', ['reason' => 'Spam']);
         $report = DB::table('report')->value('id');
 
-        $this->as(self::MODERATOR)->post('/moderation/reports', ['report_id' => $report, 'item_id' => self::ITEM, 'withdraw' => 'false'])->assertRedirect('/moderation');
+        $this->signedInAs(self::MODERATOR)->post('/moderation/reports', ['report_id' => $report, 'item_id' => self::ITEM, 'withdraw' => 'false'])->assertRedirect('/moderation');
 
         $this->assertSame(20, CommunityPoints::total(self::OWNER));
     }

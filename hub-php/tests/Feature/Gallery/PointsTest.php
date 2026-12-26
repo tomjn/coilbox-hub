@@ -27,12 +27,6 @@ class PointsTest extends ModerationTestCase
         }
     }
 
-    /** A signed in session as somebody, the way HubSession stores one. */
-    private function as(string $userId): static
-    {
-        return $this->signedInAs($userId);
-    }
-
     private function bearer(): array
     {
         return ['HTTP_AUTHORIZATION' => 'Bearer '.$this->hubToken(self::OWNER)];
@@ -67,14 +61,14 @@ class PointsTest extends ModerationTestCase
         CommunityPoints::award(self::OWNER, CommunityPoints::ITEM, 'item-1');
         CommunityPoints::award(self::OWNER, CommunityPoints::REPORT, 'report-1');
 
-        $this->as(self::OWNER)->get('/profile/Owner')->assertOk()->assertSee('25')->assertSee('community points')->assertSee('Change your name');
+        $this->signedInAs(self::OWNER)->get('/profile/Owner')->assertOk()->assertSee('25')->assertSee('community points')->assertSee('Change your name');
     }
 
     public function test_another_account_sees_the_points_but_not_the_rename_link(): void
     {
         CommunityPoints::award(self::OWNER, CommunityPoints::ITEM, 'item-1');
 
-        $this->as(self::STRANGER)->get('/profile/Owner')->assertOk()->assertSee('20')->assertSee('community points')->assertDontSee('Change your name');
+        $this->signedInAs(self::STRANGER)->get('/profile/Owner')->assertOk()->assertSee('20')->assertSee('community points')->assertDontSee('Change your name');
     }
 
     public function test_a_signed_out_visitor_sees_the_points(): void

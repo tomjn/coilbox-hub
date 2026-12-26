@@ -86,11 +86,6 @@ class WidgetRefetchTest extends ModerationTestCase
         $this->artisan('widgets:fetch')->assertSuccessful();
     }
 
-    private function as(string $userId): static
-    {
-        return $this->signedInAs($userId);
-    }
-
     public function test_a_304_keeps_the_hash_and_counts_as_a_good_fetch(): void
     {
         DB::table('widget')->update(['fetch_error' => 'The address answered HTTP 500.', 'fetch_error_at' => '2026-11-27 03:00:00.000000']);
@@ -356,9 +351,9 @@ class WidgetRefetchTest extends ModerationTestCase
     {
         $action = 'action="'.self::PAGE.'/fetch"';
         $this->get(self::PAGE)->assertOk()->assertDontSee($action, false);
-        $this->as(self::STRANGER)->get(self::PAGE)->assertDontSee($action, false);
-        $this->as(self::OWNER)->get(self::PAGE)->assertSee($action, false)->assertSee('Fetch now');
-        $this->as(self::MODERATOR)->get(self::PAGE)->assertSee($action, false);
+        $this->signedInAs(self::STRANGER)->get(self::PAGE)->assertDontSee($action, false);
+        $this->signedInAs(self::OWNER)->get(self::PAGE)->assertSee($action, false)->assertSee('Fetch now');
+        $this->signedInAs(self::MODERATOR)->get(self::PAGE)->assertSee($action, false);
     }
 
     public function test_the_owner_asks_for_a_fetch_and_sees_the_answer(): void
@@ -366,7 +361,7 @@ class WidgetRefetchTest extends ModerationTestCase
         $body = self::widgetFile(extra: "-- new\n");
         $this->serve(self::SOURCE, $body);
 
-        $this->as(self::OWNER)->post(self::PAGE.'/fetch')->assertRedirect(self::PAGE);
+        $this->signedInAs(self::OWNER)->post(self::PAGE.'/fetch')->assertRedirect(self::PAGE);
 
         $this->assertSame(hash('sha256', $body), $this->row()->sha256);
         $this->get(self::PAGE)->assertSee('Fetched. The file has changed.');
@@ -376,7 +371,7 @@ class WidgetRefetchTest extends ModerationTestCase
     {
         $this->serve(self::SOURCE, 'gone', [], 404);
 
-        $this->as(self::OWNER)->post(self::PAGE.'/fetch')->assertRedirect(self::PAGE);
+        $this->signedInAs(self::OWNER)->post(self::PAGE.'/fetch')->assertRedirect(self::PAGE);
 
         $this->get(self::PAGE)->assertSee('Nothing was found at that address. Check it opens in your browser and that the gist or repository is public.')->assertSee('The hub has not been able to read the widget file since');
     }
@@ -388,16 +383,16 @@ class WidgetRefetchTest extends ModerationTestCase
 
         $this->get(self::PAGE)->assertSee('The hub has not been able to read the widget file since')
             ->assertDontSee('Nothing was found at that address. Check it opens in your browser and that the gist or repository is public.')->assertDontSee('press Fetch now');
-        $this->as(self::STRANGER)->get(self::PAGE)->assertDontSee('Nothing was found at that address. Check it opens in your browser and that the gist or repository is public.');
-        $this->as(self::OWNER)->get(self::PAGE)->assertSee('The last try said: Nothing was found at that address. Check it opens in your browser and that the gist or repository is public.')->assertSee('Fix the file or its address, then press Fetch now.');
-        $this->as(self::MODERATOR)->get(self::PAGE)->assertSee('The last try said: Nothing was found at that address. Check it opens in your browser and that the gist or repository is public.');
+        $this->signedInAs(self::STRANGER)->get(self::PAGE)->assertDontSee('Nothing was found at that address. Check it opens in your browser and that the gist or repository is public.');
+        $this->signedInAs(self::OWNER)->get(self::PAGE)->assertSee('The last try said: Nothing was found at that address. Check it opens in your browser and that the gist or repository is public.')->assertSee('Fix the file or its address, then press Fetch now.');
+        $this->signedInAs(self::MODERATOR)->get(self::PAGE)->assertSee('The last try said: Nothing was found at that address. Check it opens in your browser and that the gist or repository is public.');
     }
 
     public function test_a_failed_press_shows_its_error_once(): void
     {
         $this->serve(self::SOURCE, 'gone', [], 404);
 
-        $this->as(self::OWNER)->post(self::PAGE.'/fetch');
+        $this->signedInAs(self::OWNER)->post(self::PAGE.'/fetch');
 
         $page = $this->get(self::PAGE)->getContent();
         $this->assertSame(1, substr_count($page, 'Nothing was found at that address. Check it opens in your browser and that the gist or repository is public.'));
@@ -406,23 +401,23 @@ class WidgetRefetchTest extends ModerationTestCase
     public function test_a_second_press_within_a_minute_fetches_nothing(): void
     {
         $this->serve(self::SOURCE, '', [], 304);
-        $this->as(self::OWNER)->post(self::PAGE.'/fetch');
+        $this->signedInAs(self::OWNER)->post(self::PAGE.'/fetch');
 
-        $this->as(self::MODERATOR)->post(self::PAGE.'/fetch')->assertRedirect(self::PAGE);
+        $this->signedInAs(self::MODERATOR)->post(self::PAGE.'/fetch')->assertRedirect(self::PAGE);
         $this->get(self::PAGE)->assertSee('This listing was fetched less than a minute ago. Try again shortly.');
         $this->assertCount(1, $this->network->connections);
 
         $this->travel(61)->seconds();
-        $this->as(self::OWNER)->post(self::PAGE.'/fetch');
+        $this->signedInAs(self::OWNER)->post(self::PAGE.'/fetch');
         $this->assertCount(2, $this->network->connections);
     }
 
     public function test_nobody_else_can_ask_for_a_fetch(): void
     {
         $this->post(self::PAGE.'/fetch')->assertRedirect('/sign-in?next=%2Fwidget%2F'.self::WIDGET);
-        $this->as(self::STRANGER)->post(self::PAGE.'/fetch')->assertForbidden();
+        $this->signedInAs(self::STRANGER)->post(self::PAGE.'/fetch')->assertForbidden();
         DB::table('widget')->update(['state' => 'removed']);
-        $this->as(self::OWNER)->post(self::PAGE.'/fetch')->assertNotFound();
+        $this->signedInAs(self::OWNER)->post(self::PAGE.'/fetch')->assertNotFound();
 
         $this->assertSame([], $this->network->connections);
     }

@@ -86,24 +86,16 @@ class PlayerClaimsTest extends ModerationTestCase
         return $this->call('POST', '/api/v1/players/claims', [], [], [], $headers, is_string($body) ? $body : json_encode($body));
     }
 
-    /** Signed in in the browser as this account. */
-    private function as(string $userId): static
-    {
-        $this->hubToken($userId);
-
-        return $this->withSession(['hub' => ['user_id' => $userId, 'aal' => 'aal1']]);
-    }
-
     /** @param array<string, string> $settings */
     private function save(string $userId, array $settings): TestResponse
     {
-        return $this->as($userId)->post(self::PAGE.'/claim', $settings);
+        return $this->signedInAs($userId)->post(self::PAGE.'/claim', $settings);
     }
 
     private function decide(string $userId, bool $approve, string $as = self::MODERATOR): void
     {
         $id = (int) DB::table('player_claim')->where('user_id', $userId)->where('state', 'open')->value('id');
-        $this->as($as)->post('/moderation/ownership/decide', ['kind' => 'player', 'request_id' => (string) $id, 'approve' => $approve ? 'true' : 'false'])
+        $this->signedInAs($as)->post('/moderation/ownership/decide', ['kind' => 'player', 'request_id' => (string) $id, 'approve' => $approve ? 'true' : 'false'])
             ->assertRedirect('/moderation/ownership');
     }
 
@@ -152,7 +144,7 @@ class PlayerClaimsTest extends ModerationTestCase
             ->assertSeeText('Alice H')->assertDontSee('Save settings');
         $this->flushSession()->get('/players/bar/4002')->assertOk()->assertDontSeeText('Claimed by');
         // Listed for moderators, with nothing to decide.
-        $this->as(self::MODERATOR)->get('/moderation/ownership?kind=player&state=approved')->assertOk()
+        $this->signedInAs(self::MODERATOR)->get('/moderation/ownership?kind=player&state=approved')->assertOk()
             ->assertSeeText('Player page: Alice on Beyond All Reason')->assertSee('href="'.self::PAGE.'"', false);
     }
 
@@ -169,37 +161,37 @@ class PlayerClaimsTest extends ModerationTestCase
         $page = '/players/bar/7777';
         $this->claim(self::ALICE, ['host' => self::HOST, 'port' => 8200, 'account' => 7777])->assertJson(['state' => 'claimed']);
 
-        $this->as(self::ALICE)->get($page)->assertNotFound()->assertSeeText('The hub has no replays of that player.')->assertSee('Save settings');
+        $this->signedInAs(self::ALICE)->get($page)->assertNotFound()->assertSeeText('The hub has no replays of that player.')->assertSee('Save settings');
         $this->flushSession()->get($page)->assertNotFound()->assertDontSee('Save settings')->assertDontSee('Remove');
-        $this->as(self::ALICE)->post($page.'/claim', ['hide_page' => '1'])->assertRedirect($page);
-        $this->as(self::STRANGER)->get($page)->assertOk()->assertSeeText('This player hid their page.')->assertDontSee('Remove the claim');
-        $this->as(self::MODERATOR)->get($page)->assertSee('Remove the claim');
-        $this->as(self::MODERATOR)->post($page.'/claim/remove')->assertRedirect($page);
+        $this->signedInAs(self::ALICE)->post($page.'/claim', ['hide_page' => '1'])->assertRedirect($page);
+        $this->signedInAs(self::STRANGER)->get($page)->assertOk()->assertSeeText('This player hid their page.')->assertDontSee('Remove the claim');
+        $this->signedInAs(self::MODERATOR)->get($page)->assertSee('Remove the claim');
+        $this->signedInAs(self::MODERATOR)->post($page.'/claim/remove')->assertRedirect($page);
 
         $this->assertSame(0, DB::table('player_claim')->where('state', 'approved')->count());
-        $this->as(self::MODERATOR)->get($page)->assertNotFound()->assertSeeText('The claim is removed.');
+        $this->signedInAs(self::MODERATOR)->get($page)->assertNotFound()->assertSeeText('The claim is removed.');
     }
 
     public function test_a_claim_a_moderator_removed_waits_for_one_when_made_again(): void
     {
         $this->claim(self::ALICE);
-        $this->as(self::MODERATOR)->post(self::PAGE.'/claim/remove')->assertRedirect(self::PAGE);
+        $this->signedInAs(self::MODERATOR)->post(self::PAGE.'/claim/remove')->assertRedirect(self::PAGE);
 
         $this->claim(self::ALICE)->assertJson(['state' => 'waiting']);
         // Removing it yourself does not.
         $this->claim(self::STRANGER, ['host' => self::HOST, 'port' => 8200, 'account' => 4002])->assertJson(['state' => 'claimed']);
-        $this->as(self::STRANGER)->post('/players/bar/4002/claim/remove')->assertRedirect('/players/bar/4002');
+        $this->signedInAs(self::STRANGER)->post('/players/bar/4002/claim/remove')->assertRedirect('/players/bar/4002');
         $this->claim(self::STRANGER, ['host' => self::HOST, 'port' => 8200, 'account' => 4002])->assertJson(['state' => 'claimed']);
         // Once a moderator approves it again, only the latest decision counts.
         $this->decide(self::ALICE, true);
-        $this->as(self::ALICE)->post(self::PAGE.'/claim/remove');
+        $this->signedInAs(self::ALICE)->post(self::PAGE.'/claim/remove');
         $this->claim(self::ALICE)->assertJson(['state' => 'claimed']);
     }
 
     public function test_a_declined_claim_does_not_clear_an_earlier_removal_by_a_moderator(): void
     {
         $this->claim(self::ALICE);
-        $this->as(self::MODERATOR)->post(self::PAGE.'/claim/remove')->assertRedirect(self::PAGE);
+        $this->signedInAs(self::MODERATOR)->post(self::PAGE.'/claim/remove')->assertRedirect(self::PAGE);
         $this->claim(self::ALICE)->assertJson(['state' => 'waiting']);
         $this->decide(self::ALICE, false);
 
@@ -216,7 +208,7 @@ class PlayerClaimsTest extends ModerationTestCase
         // The race the controller's own check cannot close: Alice was the holder when it looked.
         $this->assertFalse(PlayerClaims::remove(self::ALICE, $this->serverId, 4001, self::ALICE));
         $this->assertSame([[self::ALICE, 'removed'], [self::STRANGER, 'approved']], $this->claims());
-        $this->as(self::ALICE)->post(self::PAGE.'/claim/remove')->assertForbidden();
+        $this->signedInAs(self::ALICE)->post(self::PAGE.'/claim/remove')->assertForbidden();
     }
 
     public function test_an_owner_removes_only_their_own_claim(): void
@@ -234,7 +226,7 @@ class PlayerClaimsTest extends ModerationTestCase
             ->assertExactJson(['state' => 'claimed', 'page' => 'https://hub.test/players/bar/7777']);
 
         $this->assertSame(1, DB::table('player_claim')->where('account_id', 7777)->where('state', 'approved')->count());
-        $this->as(self::MODERATOR)->get('/moderation/ownership?kind=player&state=approved')->assertSeeText('Player page: account 7777 on Beyond All Reason');
+        $this->signedInAs(self::MODERATOR)->get('/moderation/ownership?kind=player&state=approved')->assertSeeText('Player page: account 7777 on Beyond All Reason');
     }
 
     public function test_a_server_with_no_address_name_answers_with_no_page(): void
@@ -252,7 +244,7 @@ class PlayerClaimsTest extends ModerationTestCase
 
         $this->assertSame([[self::ALICE, 'approved'], [self::STRANGER, 'open']], $this->claims());
         $this->flushSession()->get(self::PAGE)->assertSeeText('Alice H');
-        $this->as(self::MODERATOR)->get('/moderation/ownership?kind=player')->assertOk()
+        $this->signedInAs(self::MODERATOR)->get('/moderation/ownership?kind=player')->assertOk()
             ->assertSeeText('Asked by Stranger')->assertSeeText('Owned by Alice H. Approving takes it from them.')
             ->assertSeeText('Approve and replace Alice H');
 
@@ -271,7 +263,7 @@ class PlayerClaimsTest extends ModerationTestCase
         DB::table('profile')->where('user_id', self::STRANGER)->update(['display_name' => 'Somebody']);
         DB::table('profile')->where('user_id', self::ALICE)->update(['display_name' => 'Stranger']);
 
-        $this->as(self::MODERATOR)->get('/moderation/ownership?kind=player')->assertSeeText('Asked by Stranger')
+        $this->signedInAs(self::MODERATOR)->get('/moderation/ownership?kind=player')->assertSeeText('Asked by Stranger')
             ->assertSeeText('Approve and replace Stranger');
     }
 
@@ -300,10 +292,10 @@ class PlayerClaimsTest extends ModerationTestCase
         foreach (['Alice', 'OldName', 'Beyond All Reason', self::ALICE, '/replays/'] as $secret) {
             $hidden->assertDontSee($secret, false);
         }
-        $this->as(self::STRANGER)->get(self::PAGE)->assertSeeText('This player hid their page.')->assertDontSee('Remove the claim');
+        $this->signedInAs(self::STRANGER)->get(self::PAGE)->assertSeeText('This player hid their page.')->assertDontSee('Remove the claim');
         $this->flushSession()->get('/players/lookup?host='.self::HOST.'&port=8200&account=4001')->assertRedirect(self::PAGE);
         // The owner still sees it all, and can show it again.
-        $this->as(self::ALICE)->get(self::PAGE)->assertOk()->assertSeeText('Your page is hidden.')->assertSeeText('OldName');
+        $this->signedInAs(self::ALICE)->get(self::PAGE)->assertOk()->assertSeeText('Your page is hidden.')->assertSeeText('OldName');
     }
 
     public function test_a_hidden_player_drops_out_of_links_lists_and_search_but_not_out_of_replays(): void
@@ -333,7 +325,7 @@ class PlayerClaimsTest extends ModerationTestCase
         $this->flushSession()->get(self::PAGE)->assertOk()->assertSeeText('Alice')->assertDontSeeText('Other names');
         $this->flushSession()->get('/players?q=oldname')->assertDontSee('href="'.self::PAGE.'"', false);
         $this->flushSession()->get('/players?q=alice')->assertSee('href="'.self::PAGE.'"', false);
-        $this->as(self::ALICE)->get(self::PAGE)->assertSeeText('Other names');
+        $this->signedInAs(self::ALICE)->get(self::PAGE)->assertSeeText('Other names');
     }
 
     public function test_the_claimant_can_turn_off_the_profile_link(): void
@@ -354,11 +346,11 @@ class PlayerClaimsTest extends ModerationTestCase
         $this->flushSession()->post(self::PAGE.'/claim', ['hide_page' => '1'])->assertRedirect('/sign-in?next='.rawurlencode(self::PAGE));
         $this->save(self::STRANGER, ['hide_page' => '1'])->assertForbidden();
         $this->save(self::MODERATOR, ['hide_page' => '1'])->assertForbidden();
-        $this->as(self::ALICE)->post('/players/bar/4002/claim', ['hide_page' => '1'])->assertForbidden();
-        $this->as(self::ALICE)->post('/players/nope/4001/claim', ['hide_page' => '1'])->assertNotFound();
+        $this->signedInAs(self::ALICE)->post('/players/bar/4002/claim', ['hide_page' => '1'])->assertForbidden();
+        $this->signedInAs(self::ALICE)->post('/players/nope/4001/claim', ['hide_page' => '1'])->assertNotFound();
 
         $this->assertSame($before, $this->settings());
-        $this->as(self::STRANGER)->get(self::PAGE)->assertDontSee('Save settings')->assertDontSee('Remove');
+        $this->signedInAs(self::STRANGER)->get(self::PAGE)->assertDontSee('Save settings')->assertDontSee('Remove');
     }
 
     public function test_the_claimant_removes_their_claim_and_nobody_else_but_a_moderator_can(): void
@@ -367,15 +359,15 @@ class PlayerClaimsTest extends ModerationTestCase
         $this->save(self::ALICE, ['hide_page' => '1']);
 
         $this->flushSession()->post(self::PAGE.'/claim/remove')->assertRedirect('/sign-in?next='.rawurlencode(self::PAGE));
-        $this->as(self::STRANGER)->post(self::PAGE.'/claim/remove')->assertForbidden();
+        $this->signedInAs(self::STRANGER)->post(self::PAGE.'/claim/remove')->assertForbidden();
         $this->assertSame([[self::ALICE, 'approved']], $this->claims());
 
-        $this->as(self::ALICE)->get(self::PAGE)->assertSee('Remove my claim');
-        $this->as(self::ALICE)->post(self::PAGE.'/claim/remove')->assertRedirect(self::PAGE);
+        $this->signedInAs(self::ALICE)->get(self::PAGE)->assertSee('Remove my claim');
+        $this->signedInAs(self::ALICE)->post(self::PAGE.'/claim/remove')->assertRedirect(self::PAGE);
 
         $this->assertSame([[self::ALICE, 'removed']], $this->claims());
         $this->flushSession()->get(self::PAGE)->assertOk()->assertSeeText('Alice')->assertDontSeeText('Claimed by');
-        $this->as(self::ALICE)->post(self::PAGE.'/claim/remove')->assertNotFound();
+        $this->signedInAs(self::ALICE)->post(self::PAGE.'/claim/remove')->assertNotFound();
     }
 
     public function test_a_moderator_removes_a_claim_from_the_hidden_page(): void
@@ -383,8 +375,8 @@ class PlayerClaimsTest extends ModerationTestCase
         $this->claim(self::ALICE);
         $this->save(self::ALICE, ['hide_page' => '1']);
 
-        $this->as(self::MODERATOR)->get(self::PAGE)->assertSeeText('This player hid their page.')->assertSee('Remove the claim');
-        $this->as(self::MODERATOR)->post(self::PAGE.'/claim/remove')->assertRedirect(self::PAGE);
+        $this->signedInAs(self::MODERATOR)->get(self::PAGE)->assertSeeText('This player hid their page.')->assertSee('Remove the claim');
+        $this->signedInAs(self::MODERATOR)->post(self::PAGE.'/claim/remove')->assertRedirect(self::PAGE);
 
         $this->assertSame([[self::ALICE, 'removed']], $this->claims());
         $this->assertSame(self::MODERATOR, DB::table('player_claim')->value('decided_by'));
@@ -398,7 +390,7 @@ class PlayerClaimsTest extends ModerationTestCase
         $this->claim(self::STRANGER);
 
         // The first claim is approved at once, so one waits.
-        $page = $this->as(self::MODERATOR)->get('/moderation/ownership')->assertOk()->getContent();
+        $page = $this->signedInAs(self::MODERATOR)->get('/moderation/ownership')->assertOk()->getContent();
         $this->assertMatchesRegularExpression('#>Ownership<span[^>]*>1<span#', $page);
         $this->call('OPTIONS', '/api/v1/players/claims')->assertNoContent()->assertHeader('Access-Control-Allow-Origin', '*');
     }

@@ -46,11 +46,6 @@ class LobbyServerOwnershipTest extends ModerationTestCase
         DB::table('user_capability')->insert(['user_id' => self::MODERATOR, 'capability' => 'can_moderate', 'granted_at' => '2026-10-01 10:00:00.000000']);
     }
 
-    private function as(string $userId): static
-    {
-        return $this->signedInAs($userId);
-    }
-
     private function row(): object
     {
         return DB::table('lobby_server')->where('id', $this->id)->first();
@@ -72,64 +67,64 @@ class LobbyServerOwnershipTest extends ModerationTestCase
 
     private function ask(string $userId, string $note = 'I run it.'): void
     {
-        $this->as($userId)->post(self::PAGE.'/ownership', ['note' => $note])->assertRedirect(self::PAGE);
+        $this->signedInAs($userId)->post(self::PAGE.'/ownership', ['note' => $note])->assertRedirect(self::PAGE);
     }
 
     private function decide(string $userId, bool $approve, string $as = self::MODERATOR): void
     {
         $id = (int) DB::table('lobby_server_ownership_request')->where('requested_by', $userId)->where('state', 'open')->value('id');
-        $this->as($as)->post('/moderation/ownership/decide', ['kind' => 'server', 'request_id' => (string) $id, 'approve' => $approve ? 'true' : 'false'])
+        $this->signedInAs($as)->post('/moderation/ownership/decide', ['kind' => 'server', 'request_id' => (string) $id, 'approve' => $approve ? 'true' : 'false'])
             ->assertRedirect('/moderation/ownership');
     }
 
     /** Every owner route, each refused to this account. */
     private function assertRefused(string $userId): void
     {
-        $this->as($userId)->get(self::PAGE.'/edit')->assertForbidden();
-        $this->as($userId)->post(self::PAGE.'/edit', self::BRANDING)->assertForbidden();
-        $this->as($userId)->post(self::PAGE.'/image', ['kind' => 'logo', 'image' => UploadedFile::fake()->createWithContent('a.png', base64_decode(self::PNG_BASE64))])->assertForbidden();
-        $this->as($userId)->post(self::PAGE.'/image/remove', ['kind' => 'logo'])->assertForbidden();
+        $this->signedInAs($userId)->get(self::PAGE.'/edit')->assertForbidden();
+        $this->signedInAs($userId)->post(self::PAGE.'/edit', self::BRANDING)->assertForbidden();
+        $this->signedInAs($userId)->post(self::PAGE.'/image', ['kind' => 'logo', 'image' => UploadedFile::fake()->createWithContent('a.png', base64_decode(self::PNG_BASE64))])->assertForbidden();
+        $this->signedInAs($userId)->post(self::PAGE.'/image/remove', ['kind' => 'logo'])->assertForbidden();
     }
 
     public function test_the_page_offers_the_request_to_signed_in_visitors_and_the_edit_to_the_owner(): void
     {
         $this->get(self::PAGE)->assertOk()->assertDontSee('Request ownership of this server')->assertDontSee('Edit server page');
-        $this->as(self::STRANGER)->get(self::PAGE)->assertOk()->assertSee('Request ownership of this server')->assertDontSee('Edit server page');
+        $this->signedInAs(self::STRANGER)->get(self::PAGE)->assertOk()->assertSee('Request ownership of this server')->assertDontSee('Edit server page');
         DB::table('lobby_server')->where('id', $this->id)->update(['owner_user_id' => self::RUNNER]);
-        $this->as(self::RUNNER)->get(self::PAGE)->assertOk()->assertDontSee('Request ownership of this server')
+        $this->signedInAs(self::RUNNER)->get(self::PAGE)->assertOk()->assertDontSee('Request ownership of this server')
             ->assertSee('href="/servers/bar/edit"', false);
-        $this->as(self::STRANGER)->get(self::PAGE)->assertOk()->assertDontSee('Edit server page');
-        $this->as(self::MODERATOR)->get(self::PAGE)->assertOk()->assertSee('Edit server page');
+        $this->signedInAs(self::STRANGER)->get(self::PAGE)->assertOk()->assertDontSee('Edit server page');
+        $this->signedInAs(self::MODERATOR)->get(self::PAGE)->assertOk()->assertSee('Edit server page');
     }
 
     public function test_a_request_is_filed_once_and_signed_out_visitors_are_sent_to_sign_in(): void
     {
         $this->ask(self::RUNNER);
-        $this->as(self::RUNNER)->get(self::PAGE)->assertSee('Request sent. A moderator will look at it.');
+        $this->signedInAs(self::RUNNER)->get(self::PAGE)->assertSee('Request sent. A moderator will look at it.');
         $request = DB::table('lobby_server_ownership_request')->first();
         $this->assertSame([$this->id, self::RUNNER, 'Runner', 'I run it.', 'open'],
             [(int) $request->lobby_server_id, $request->requested_by, $request->requested_by_name, $request->note, $request->state]);
 
         $this->ask(self::RUNNER);
-        $this->as(self::RUNNER)->get(self::PAGE)->assertSee('You have already asked for this server.')->assertDontSee('Send the request');
+        $this->signedInAs(self::RUNNER)->get(self::PAGE)->assertSee('You have already asked for this server.')->assertDontSee('Send the request');
         $this->assertSame(1, DB::table('lobby_server_ownership_request')->count());
 
         $this->flushSession()->post(self::PAGE.'/ownership', ['note' => 'x'])->assertRedirect('/sign-in?next='.rawurlencode(self::PAGE));
-        $this->as(self::STRANGER)->post('/servers/nope/ownership')->assertNotFound();
+        $this->signedInAs(self::STRANGER)->post('/servers/nope/ownership')->assertNotFound();
         $this->assertSame(1, DB::table('lobby_server_ownership_request')->count());
     }
 
     public function test_the_queue_lists_the_request_and_approving_lets_the_owner_edit(): void
     {
         $this->ask(self::RUNNER);
-        $this->as(self::MODERATOR)->get('/moderation/ownership?kind=server')->assertOk()
+        $this->signedInAs(self::MODERATOR)->get('/moderation/ownership?kind=server')->assertOk()
             ->assertSee('Lobby server: Beyond All Reason')->assertSee('Runner')->assertSee('href="/servers/bar"', false);
 
         $this->decide(self::RUNNER, true);
 
         $this->assertSame(self::RUNNER, $this->row()->owner_user_id);
         $this->assertSame('approved', DB::table('lobby_server_ownership_request')->value('state'));
-        $this->as(self::RUNNER)->get(self::PAGE.'/edit')->assertOk()->assertSee('Save the server')
+        $this->signedInAs(self::RUNNER)->get(self::PAGE.'/edit')->assertOk()->assertSee('Save the server')
             ->assertDontSee('name="protocol"', false)->assertDontSee('name="tls"', false)->assertDontSee('name="self_signed"', false);
     }
 
@@ -159,7 +154,7 @@ class LobbyServerOwnershipTest extends ModerationTestCase
         $this->assertSame($before, $this->everything());
         // A decided request cannot be decided again.
         $id = (int) DB::table('lobby_server_ownership_request')->value('id');
-        $this->as(self::MODERATOR)->post('/moderation/ownership/decide', ['kind' => 'server', 'request_id' => (string) $id, 'approve' => 'true']);
+        $this->signedInAs(self::MODERATOR)->post('/moderation/ownership/decide', ['kind' => 'server', 'request_id' => (string) $id, 'approve' => 'true']);
         $this->assertNull($this->row()->owner_user_id);
     }
 
@@ -178,7 +173,7 @@ class LobbyServerOwnershipTest extends ModerationTestCase
         $this->decide(self::RUNNER, true);
         $addresses = $this->everything()['addresses'];
 
-        $this->as(self::RUNNER)->post(self::PAGE.'/edit', self::BRANDING + [
+        $this->signedInAs(self::RUNNER)->post(self::PAGE.'/edit', self::BRANDING + [
             'protocol' => 'tasserver', 'tls' => 'none', 'self_signed' => '', 'slug' => 'mine', 'owner_user_id' => self::STRANGER,
             'host' => 'evil.example', 'port' => '1', 'addresses' => ['evil.example:1'], 'created_by' => self::STRANGER,
         ])->assertRedirect(self::PAGE.'/edit');
@@ -188,14 +183,14 @@ class LobbyServerOwnershipTest extends ModerationTestCase
             [$row->label, $row->description, $row->website, $row->discord, (bool) $row->listed]);
         $this->assertSame(['bar', self::RUNNER, self::MODERATOR], [$row->slug, $row->owner_user_id, $row->created_by]);
         $this->assertSame($addresses, $this->everything()['addresses']);
-        $this->as(self::RUNNER)->get(self::PAGE.'/edit')->assertSee('Server saved.');
+        $this->signedInAs(self::RUNNER)->get(self::PAGE.'/edit')->assertSee('Server saved.');
     }
 
     public function test_an_owner_can_unlist_the_server_and_the_addresses_keep_their_connection_settings(): void
     {
         DB::table('lobby_server')->where('id', $this->id)->update(['owner_user_id' => self::RUNNER]);
 
-        $this->as(self::RUNNER)->post(self::PAGE.'/edit', ['listed' => null] + self::BRANDING)->assertRedirect(self::PAGE.'/edit');
+        $this->signedInAs(self::RUNNER)->post(self::PAGE.'/edit', ['listed' => null] + self::BRANDING)->assertRedirect(self::PAGE.'/edit');
 
         $this->assertSame([false, 'tachyon', 'direct', true],
             [(bool) $this->row()->listed, $this->address()->protocol, $this->address()->tls, (bool) $this->address()->self_signed]);
@@ -207,13 +202,13 @@ class LobbyServerOwnershipTest extends ModerationTestCase
         DB::table('lobby_server')->where('id', $this->id)->update(['owner_user_id' => self::RUNNER]);
         $before = $this->everything();
 
-        $this->as(self::RUNNER)->get('/moderation/lobby-servers/'.$this->id)->assertNotFound();
-        $this->as(self::RUNNER)->post('/moderation/lobby-servers/'.$this->id, self::BRANDING + ['protocol' => 'tasserver', 'tls' => 'none']);
-        $this->as(self::RUNNER)->post('/moderation/lobby-servers/addresses/connection', ['id' => (string) $this->address()->id, 'protocol' => 'tasserver', 'tls' => 'none']);
-        $this->as(self::RUNNER)->post('/moderation/lobby-servers/slug', ['id' => (string) $this->id, 'slug' => 'mine']);
-        $this->as(self::RUNNER)->post('/moderation/lobby-servers/addresses', ['id' => (string) $this->id, 'host' => 'evil.example', 'port' => '1']);
-        $this->as(self::RUNNER)->post('/moderation/lobby-servers/addresses/remove', ['id' => (string) DB::table('lobby_server_address')->value('id')]);
-        $this->as(self::RUNNER)->post('/moderation/lobby-servers/delete', ['id' => (string) $this->id]);
+        $this->signedInAs(self::RUNNER)->get('/moderation/lobby-servers/'.$this->id)->assertNotFound();
+        $this->signedInAs(self::RUNNER)->post('/moderation/lobby-servers/'.$this->id, self::BRANDING + ['protocol' => 'tasserver', 'tls' => 'none']);
+        $this->signedInAs(self::RUNNER)->post('/moderation/lobby-servers/addresses/connection', ['id' => (string) $this->address()->id, 'protocol' => 'tasserver', 'tls' => 'none']);
+        $this->signedInAs(self::RUNNER)->post('/moderation/lobby-servers/slug', ['id' => (string) $this->id, 'slug' => 'mine']);
+        $this->signedInAs(self::RUNNER)->post('/moderation/lobby-servers/addresses', ['id' => (string) $this->id, 'host' => 'evil.example', 'port' => '1']);
+        $this->signedInAs(self::RUNNER)->post('/moderation/lobby-servers/addresses/remove', ['id' => (string) DB::table('lobby_server_address')->value('id')]);
+        $this->signedInAs(self::RUNNER)->post('/moderation/lobby-servers/delete', ['id' => (string) $this->id]);
 
         $this->assertSame($before, $this->everything());
     }
@@ -222,9 +217,9 @@ class LobbyServerOwnershipTest extends ModerationTestCase
     {
         DB::table('lobby_server')->where('id', $this->id)->update(['owner_user_id' => self::RUNNER]);
 
-        $this->as(self::RUNNER)->post(self::PAGE.'/edit', ['discord' => 'javascript:alert(1)'] + self::BRANDING)
+        $this->signedInAs(self::RUNNER)->post(self::PAGE.'/edit', ['discord' => 'javascript:alert(1)'] + self::BRANDING)
             ->assertRedirect(self::PAGE.'/edit')->assertSessionHas('lobbyServersState.ok', false);
-        $this->as(self::RUNNER)->post(self::PAGE.'/edit', ['label' => ''] + self::BRANDING)
+        $this->signedInAs(self::RUNNER)->post(self::PAGE.'/edit', ['label' => ''] + self::BRANDING)
             ->assertRedirect(self::PAGE.'/edit')->assertSessionHas('lobbyServersState.ok', false);
 
         $this->assertSame(['Beyond All Reason', null], [$this->row()->label, $this->row()->discord]);
@@ -235,16 +230,16 @@ class LobbyServerOwnershipTest extends ModerationTestCase
         DB::table('lobby_server')->where('id', $this->id)->update(['owner_user_id' => self::RUNNER]);
         $png = base64_decode(self::PNG_BASE64);
 
-        $this->as(self::RUNNER)->post(self::PAGE.'/image', ['kind' => 'logo', 'image' => UploadedFile::fake()->createWithContent('a.png', 'not a picture')]);
-        $this->as(self::RUNNER)->get(self::PAGE.'/edit')->assertSee('This file is not a PNG or WebP picture.');
+        $this->signedInAs(self::RUNNER)->post(self::PAGE.'/image', ['kind' => 'logo', 'image' => UploadedFile::fake()->createWithContent('a.png', 'not a picture')]);
+        $this->signedInAs(self::RUNNER)->get(self::PAGE.'/edit')->assertSee('This file is not a PNG or WebP picture.');
         $this->assertNull($this->row()->icon_path);
 
-        $this->as(self::RUNNER)->post(self::PAGE.'/image', ['kind' => 'logo', 'image' => UploadedFile::fake()->createWithContent('a.png', $png)])
+        $this->signedInAs(self::RUNNER)->post(self::PAGE.'/image', ['kind' => 'logo', 'image' => UploadedFile::fake()->createWithContent('a.png', $png)])
             ->assertRedirect(self::PAGE.'/edit');
         $this->assertSame(['lobby-servers/'.$this->id.'/icon.png', hash('sha256', $png)], [$this->row()->icon_path, $this->row()->icon_hash]);
         $this->assertSame([], Orphans::unclaimed());
 
-        $this->as(self::RUNNER)->post(self::PAGE.'/image/remove', ['kind' => 'logo'])->assertRedirect(self::PAGE.'/edit');
+        $this->signedInAs(self::RUNNER)->post(self::PAGE.'/image/remove', ['kind' => 'logo'])->assertRedirect(self::PAGE.'/edit');
         $this->assertNull($this->row()->icon_path);
     }
 

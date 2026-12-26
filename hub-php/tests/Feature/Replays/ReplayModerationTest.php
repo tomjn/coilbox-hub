@@ -39,21 +39,14 @@ class ReplayModerationTest extends ModerationTestCase
         DB::table('user_capability')->insert(['user_id' => self::MODERATOR, 'capability' => 'can_moderate', 'granted_at' => '2026-10-01 10:00:00.000000']);
     }
 
-    private function as(string $userId): static
-    {
-        $this->hubToken($userId);
-
-        return $this->withSession(['hub' => ['user_id' => $userId, 'aal' => 'aal1']]);
-    }
-
     private function owner(): static
     {
-        return $this->as(self::OWNER);
+        return $this->signedInAs(self::OWNER);
     }
 
     private function moderator(): static
     {
-        return $this->as(self::MODERATOR);
+        return $this->signedInAs(self::MODERATOR);
     }
 
     /** A listed track and a kept analysis, as their checks leave them. */

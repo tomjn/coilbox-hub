@@ -120,8 +120,8 @@ class ReplayMapDrawingsTest extends ModerationTestCase
 
         $this->moderator()->get($events)->assertOk()->assertSee('this label');
         // Somebody who is not a moderator sees no hide button and cannot hide.
-        $this->as(self::VIEWER)->get($events)->assertOk()->assertSee('Push here')->assertDontSee('this label');
-        $this->as(self::VIEWER)->post('/moderation/replays/label', ['game_id' => self::BAR, 'seq' => '0']);
+        $this->signedInAs(self::VIEWER)->get($events)->assertOk()->assertSee('Push here')->assertDontSee('this label');
+        $this->signedInAs(self::VIEWER)->post('/moderation/replays/label', ['game_id' => self::BAR, 'seq' => '0']);
         $this->assertSame(0, DB::table('replay_drawing')->whereNotNull('hidden_at')->count());
 
         $this->moderator()->post('/moderation/replays/label', ['game_id' => self::BAR, 'seq' => '0'])->assertRedirect($events);
@@ -160,15 +160,8 @@ class ReplayMapDrawingsTest extends ModerationTestCase
         $this->assertSame([0 => self::MODERATOR], DB::table('replay_drawing')->whereNotNull('hidden_at')->pluck('hidden_by', 'seq')->all());
     }
 
-    private function as(string $userId): static
-    {
-        $this->hubToken($userId);
-
-        return $this->withSession(['hub' => ['user_id' => $userId, 'aal' => 'aal1']]);
-    }
-
     private function moderator(): static
     {
-        return $this->as(self::MODERATOR);
+        return $this->signedInAs(self::MODERATOR);
     }
 }

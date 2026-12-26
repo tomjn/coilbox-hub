@@ -109,14 +109,9 @@ class OwnershipTest extends ModerationTestCase
         $this->ids['player'] = DB::table('player_claim')->insertGetId($claim(self::ASKER, 'Asker', 'open', '15'));
     }
 
-    private function as(string $userId): static
-    {
-        return $this->signedInAs($userId);
-    }
-
     private function decide(string $kind, bool $approve, string $as = self::MODERATOR, array $extra = []): TestResponse
     {
-        return $this->as($as)->post('/moderation/ownership/decide', ['kind' => $kind, 'request_id' => (string) $this->ids[$kind], 'approve' => $approve ? 'true' : 'false'] + $extra);
+        return $this->signedInAs($as)->post('/moderation/ownership/decide', ['kind' => $kind, 'request_id' => (string) $this->ids[$kind], 'approve' => $approve ? 'true' : 'false'] + $extra);
     }
 
     /** Who owns the thing each kind's request is for. */
@@ -148,7 +143,7 @@ class OwnershipTest extends ModerationTestCase
 
     public function test_every_open_request_shows_newest_first_with_its_link_asker_note_and_owner(): void
     {
-        $response = $this->as(self::MODERATOR)->get('/moderation/ownership')->assertOk()
+        $response = $this->signedInAs(self::MODERATOR)->get('/moderation/ownership')->assertOk()
             ->assertSee('<title>Ownership requests - Moderation - Coilbox Hub</title>', false)
             ->assertSeeInOrder(array_reverse(array_values(self::WHAT)))
             ->assertSee('href="/games/byar"', false)
@@ -169,7 +164,7 @@ class OwnershipTest extends ModerationTestCase
     #[DataProvider('kinds')]
     public function test_the_kind_filter_shows_only_that_kind(string $kind): void
     {
-        $response = $this->as(self::MODERATOR)->get('/moderation/ownership?kind='.$kind)->assertOk()->assertSee(self::WHAT[$kind])
+        $response = $this->signedInAs(self::MODERATOR)->get('/moderation/ownership?kind='.$kind)->assertOk()->assertSee(self::WHAT[$kind])
             // A decision comes back to the same filter.
             ->assertSee('name="show_kind" value="'.$kind.'"', false);
         foreach (self::WHAT as $other => $what) {
@@ -184,22 +179,22 @@ class OwnershipTest extends ModerationTestCase
         $this->decide('game', true)->assertRedirect('/moderation/ownership');
         $this->decide('widget', false)->assertRedirect('/moderation/ownership');
 
-        $this->as(self::MODERATOR)->get('/moderation/ownership')->assertOk()
+        $this->signedInAs(self::MODERATOR)->get('/moderation/ownership')->assertOk()
             ->assertDontSee(self::WHAT['game'])->assertDontSee(self::WHAT['widget'])->assertSee(self::WHAT['map']);
-        $this->as(self::MODERATOR)->get('/moderation/ownership?state=approved')->assertOk()
+        $this->signedInAs(self::MODERATOR)->get('/moderation/ownership?state=approved')->assertOk()
             ->assertSee(self::WHAT['game'])->assertSee('Owned by Asker.')->assertDontSee(self::WHAT['widget'])->assertDontSee(self::WHAT['map'])
             ->assertDontSee('/moderation/ownership/decide');
-        $declined = $this->as(self::MODERATOR)->get('/moderation/ownership?state=declined&kind=widget')->assertOk()
+        $declined = $this->signedInAs(self::MODERATOR)->get('/moderation/ownership?state=declined&kind=widget')->assertOk()
             ->assertSee(self::WHAT['widget'])->assertDontSee(self::WHAT['game'])->assertDontSee('/moderation/ownership/decide');
         // Each chip keeps the other filter, and the widget chip turns the kind filter off.
         $this->assertMatchesRegularExpression('#href="/moderation/ownership\?kind=widget&amp;state=declined"\s+aria-current="true"#', $declined->getContent());
         $declined->assertSee('href="/moderation/ownership?state=declined"', false)->assertSee('href="/moderation/ownership?kind=widget"', false);
-        $this->as(self::MODERATOR)->get('/moderation/ownership?state=declined&kind=map')->assertOk()->assertSee('No request has been declined.');
+        $this->signedInAs(self::MODERATOR)->get('/moderation/ownership?state=declined&kind=map')->assertOk()->assertSee('No request has been declined.');
     }
 
     public function test_an_unknown_filter_falls_back_to_every_open_request(): void
     {
-        $this->as(self::MODERATOR)->get('/moderation/ownership?kind=planet&state=lost')->assertOk()->assertSee(array_values(self::WHAT));
+        $this->signedInAs(self::MODERATOR)->get('/moderation/ownership?kind=planet&state=lost')->assertOk()->assertSee(array_values(self::WHAT));
     }
 
     #[DataProvider('kinds')]
@@ -226,7 +221,7 @@ class OwnershipTest extends ModerationTestCase
     #[DataProvider('kinds')]
     public function test_an_id_with_trailing_letters_decides_nothing(string $kind): void
     {
-        $this->as(self::MODERATOR)->post('/moderation/ownership/decide', ['kind' => $kind, 'request_id' => $this->ids[$kind].'abc', 'approve' => 'true'])
+        $this->signedInAs(self::MODERATOR)->post('/moderation/ownership/decide', ['kind' => $kind, 'request_id' => $this->ids[$kind].'abc', 'approve' => 'true'])
             ->assertSessionMissing('ownershipDone');
 
         $this->assertSame('open', $this->state($kind));
@@ -235,7 +230,7 @@ class OwnershipTest extends ModerationTestCase
 
     public function test_each_kind_chip_counts_its_requests_whatever_the_filter(): void
     {
-        $html = $this->as(self::MODERATOR)->get('/moderation/ownership?kind=game')->assertOk()->getContent();
+        $html = $this->signedInAs(self::MODERATOR)->get('/moderation/ownership?kind=game')->assertOk()->getContent();
 
         $this->assertMatchesRegularExpression('#>All <span[^>]*>7</span></a>#', $html);
         foreach (OwnershipRequests::KINDS as $label) {
@@ -245,7 +240,7 @@ class OwnershipTest extends ModerationTestCase
 
     public function test_a_request_for_something_owned_says_approving_takes_it_from_the_owner(): void
     {
-        $html = $this->as(self::MODERATOR)->get('/moderation/ownership?kind=game')->assertOk()
+        $html = $this->signedInAs(self::MODERATOR)->get('/moderation/ownership?kind=game')->assertOk()
             ->assertSee('Owned by Old Owner. Approving takes it from them.')->getContent();
 
         // A second click, because nothing gives it back.
@@ -263,7 +258,7 @@ class OwnershipTest extends ModerationTestCase
             DB::table($table)->update(['requested_by_name' => 'Old Owner']);
         }
 
-        $html = $this->as(self::MODERATOR)->get('/moderation/ownership?kind='.$kind)->assertOk()
+        $html = $this->signedInAs(self::MODERATOR)->get('/moderation/ownership?kind='.$kind)->assertOk()
             ->assertSee('Owned by Old Owner. Approving takes it from them.')->getContent();
 
         $this->assertMatchesRegularExpression('#<details\s*>\s*<summary[^>]*>Approve and replace Old Owner.*?name="approve" value="true"[^>]*>Yes, give it to Old Owner</button>.*?</details>#s', $html);
@@ -280,7 +275,7 @@ class OwnershipTest extends ModerationTestCase
             default => DB::table($table)->where('owner_user_id', self::OWNER)->update(['owner_user_id' => self::ASKER]),
         };
 
-        $this->as(self::MODERATOR)->get('/moderation/ownership?kind='.$kind)->assertOk()
+        $this->signedInAs(self::MODERATOR)->get('/moderation/ownership?kind='.$kind)->assertOk()
             ->assertSee('Owned by Asker.')->assertDontSee('Approving takes it from them')->assertDontSee('Approve and replace');
     }
 
@@ -288,7 +283,7 @@ class OwnershipTest extends ModerationTestCase
     {
         Schema::drop('widget_ownership_request');
 
-        $html = $this->as(self::MODERATOR)->get('/moderation/ownership')->assertOk()->getContent();
+        $html = $this->signedInAs(self::MODERATOR)->get('/moderation/ownership')->assertOk()->getContent();
 
         $this->assertMatchesRegularExpression('#>Games <span[^>]*>1</span></a>#', $html);
         $this->assertMatchesRegularExpression('#>Widgets\s*</a>#', $html);
@@ -301,7 +296,7 @@ class OwnershipTest extends ModerationTestCase
         $this->assertSame(self::MODERATOR, DB::table('game_ownership_request')->where('id', $this->ids['game'])->value('decided_by'));
         $this->decide('widget', false, extra: ['what' => 'Widget: Unit stats', 'asker' => 'Asker'])->assertSessionHas('ownershipDone', "Declined Asker's request for Widget: Unit stats.");
 
-        $this->as(self::MODERATOR)->get('/moderation/ownership')->assertSee("Declined Asker's request for Widget: Unit stats.");
+        $this->signedInAs(self::MODERATOR)->get('/moderation/ownership')->assertSee("Declined Asker's request for Widget: Unit stats.");
     }
 
     public function test_a_request_decided_already_is_not_reported_as_decided_again(): void
@@ -357,7 +352,7 @@ class OwnershipTest extends ModerationTestCase
 
     public function test_a_non_moderator_is_refused_the_page(): void
     {
-        $this->as(self::STRANGER)->get('/moderation/ownership')->assertNotFound();
+        $this->signedInAs(self::STRANGER)->get('/moderation/ownership')->assertNotFound();
         $this->get('/moderation/ownership')->assertNotFound();
     }
 
@@ -374,8 +369,8 @@ class OwnershipTest extends ModerationTestCase
 
     public function test_the_games_and_maps_pages_no_longer_show_requests(): void
     {
-        $games = $this->as(self::MODERATOR)->get('/moderation/games')->assertOk()->assertSee('<title>Games - Moderation - Coilbox Hub</title>', false);
-        $maps = $this->as(self::MODERATOR)->get('/moderation/maps')->assertOk();
+        $games = $this->signedInAs(self::MODERATOR)->get('/moderation/games')->assertOk()->assertSee('<title>Games - Moderation - Coilbox Hub</title>', false);
+        $maps = $this->signedInAs(self::MODERATOR)->get('/moderation/maps')->assertOk();
         foreach ([$games, $maps] as $page) {
             $page->assertDontSee('Ownership requests')->assertDontSee('decide')->assertDontSee('Asker')
                 ->assertSee('<a href="/moderation/ownership"', false);
