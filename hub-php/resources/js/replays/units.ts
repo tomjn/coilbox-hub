@@ -918,26 +918,8 @@ function mount(root: HTMLElement): void {
     frame = Number(scrub.value);
     draw();
   });
-  // The switch is kept in the address as `shots=off`, as the page's heat layer is, so a link keeps it.
-  effects.addEventListener("change", () => {
-    const address = new URL(window.location.href);
-    if (effects.checked) address.searchParams.delete("shots");
-    else address.searchParams.set("shots", "off");
-    history.replaceState(history.state, "", address);
-    drawn = -1;
-    draw();
-  });
-  // Kept in the address as `marks=footprints`, so a link keeps it.
-  iconSwitch.addEventListener("change", () => {
-    const address = new URL(window.location.href);
-    if (iconSwitch.checked) address.searchParams.delete("marks");
-    else address.searchParams.set("marks", "footprints");
-    history.replaceState(history.state, "", address);
-    drawn = -1;
-    draw();
-  });
-  // The state switches (#912) are kept in the address too: `bars=off`, `shields=off`, and `cloak=on`, since cloak circles start off.
-  for (const [input, key, off, on] of [[barsSwitch, "bars", "off", null], [shieldsSwitch, "shields", "off", null], [cloakSwitch, "cloak", null, "on"]] as const) {
+  // Each switch is kept in the address, so a link keeps it: `shots=off`, `marks=footprints`, `bars=off`, `shields=off`, and `cloak=on`, since cloak circles start off.
+  for (const [input, key, off, on] of [[effects, "shots", "off", null], [iconSwitch, "marks", "footprints", null], [barsSwitch, "bars", "off", null], [shieldsSwitch, "shields", "off", null], [cloakSwitch, "cloak", null, "on"]] as const) {
     input.addEventListener("change", () => {
       const address = new URL(window.location.href);
       const value = input.checked ? on : off;

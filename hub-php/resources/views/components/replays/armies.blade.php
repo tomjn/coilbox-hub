@@ -26,21 +26,12 @@
     }
     ksort($sides);
     $clock = ReplayPage::duration(intdiv($frame - $figures->firstFrame(), $figures->framesPerSecond()));
-    $shown = $minutes === null ? null : rtrim(rtrim(number_format($minutes, 2, '.', ''), '0'), '.');
-    $field = 'w-32 rounded-md border border-neutral-500 bg-card px-2 py-1.5 text-sm text-neutral-100 placeholder:text-neutral-400';
     $segmentColours = ['army' => '#f87171', 'economy' => '#34d399', 'other' => '#60a5fa', 'production' => '#fbbf24'];
 @endphp
 <section data-armies data-url="{{ $figures->url($gameId) }}" data-reveal-frame="{{ $reveal }}" data-ending="{{ $frame >= $reveal ? 'true' : 'false' }}" class="group flex flex-col gap-3">
     <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
         <h2 class="text-sm font-medium">Armies at <span data-armies-time class="tabular-nums">{{ $clock }}</span></h2>
-        <form method="get" action="{{ $base }}" class="flex flex-wrap items-end gap-2">
-            <input type="hidden" name="tab" value="armies">
-            <label class="flex flex-col gap-1 text-xs text-neutral-400">
-                At minute
-                <input type="text" inputmode="decimal" name="minutes" value="{{ $shown }}" placeholder="End of match" class="{{ $field }}">
-            </label>
-            <button type="submit" class="{{ App\Support\Ui::button('ghost', 'md') }} min-h-9">Apply</button>
-        </form>
+        <x-replays.minute-form :action="$base" :minutes="$minutes" :hidden="['tab' => 'armies']" />
     </div>
     <p class="hidden text-sm text-neutral-400 group-data-[ending=true]:block [body:has(#replays-show-results:checked)_&]:hidden">At this time the armies show who won, so they are hidden with the result. <label for="replays-show-results" class="cursor-pointer text-neutral-300 underline underline-offset-4 hover:text-white">Show who won</label>, or choose an earlier minute.</p>
     <div class="flex flex-col gap-4 group-data-[ending=true]:hidden [body:has(#replays-show-results:checked)_&]:flex">
@@ -76,12 +67,7 @@
                                     $tile = $tiles[$team['team']][$type] ?? null;
                                 @endphp
                                 <li data-type="{{ $type }}" @if ($tile === null) hidden @endif title="{{ $label }}" class="flex w-[4.5rem] flex-col items-center gap-0.5 rounded-md border border-neutral-800 bg-neutral-900/60 p-1 text-center">
-                                    <span class="size-12 overflow-hidden rounded-sm bg-neutral-900">
-                                        @isset($buildpics[$name])
-                                            <img src="{{ $buildpics[$name] }}" alt="" width="48" height="48" loading="lazy" decoding="async" class="size-12 object-cover">
-                                        @endisset
-                                    </span>
-                                    <span class="line-clamp-2 w-full break-words text-[11px] leading-tight text-neutral-300">{{ $label }}</span>
+                                    @include('replays.partials.unit-tile-picture', ['picture' => $buildpics[$name] ?? null, 'label' => $label])
                                     <span class="text-sm font-semibold tabular-nums"><span data-count="alive">{{ $tile['alive'] ?? 0 }}</span><span class="sr-only"> alive</span></span>
                                     <span class="flex gap-1.5 text-[11px] leading-tight tabular-nums">
                                         <span data-show="building" class="text-amber-400" @if (($tile['building'] ?? 0) === 0) hidden @endif>+<span data-count="building">{{ $tile['building'] ?? 0 }}</span><span class="sr-only"> being built</span></span>

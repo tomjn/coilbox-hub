@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 import { clockTime, onClock, tellClock } from "./clock";
-import { figuresAt, formatTotal, type MatchStatsFile, shadeColour, shades } from "./stats";
+import { figuresAt, formatTotal, type MatchStatsFile, onStatsSecond, shadeColour, shades } from "./stats";
 
 /** Two teams with a commander each. Team 0's tank kills team 1's at frame 60, and team 0's other tank blows itself up at 90. */
 const file: MatchStatsFile = {
@@ -66,5 +66,39 @@ test("the clock reaches every listener with the frame", () => {
   tellClock(450);
   expect(listen).toHaveBeenCalledWith(450);
   expect(clockTime(75)).toBe("1:15");
+  vi.unstubAllGlobals();
+});
+
+/** Lets the stats file arrive. */
+const settle = () => new Promise((done) => setTimeout(done, 0));
+
+test("a panel draws once for each second of match time, and each panel counts its own", async () => {
+  vi.stubGlobal("document", new EventTarget());
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(file))));
+  const first = vi.fn();
+  const second = vi.fn();
+  onStatsSecond("/seconds", first);
+  onStatsSecond("/seconds", second);
+  tellClock(30);
+  tellClock(45.5);
+  await settle();
+  expect(first).toHaveBeenCalledTimes(1);
+  expect(second).toHaveBeenCalledTimes(1);
+  expect(first).toHaveBeenLastCalledWith(file, 30, 1);
+  tellClock(61.5);
+  await settle();
+  expect(first).toHaveBeenCalledTimes(2);
+  expect(first).toHaveBeenLastCalledWith(file, 61.5, 2);
+  vi.unstubAllGlobals();
+});
+
+test("a stats file that cannot be read never draws", async () => {
+  vi.stubGlobal("document", new EventTarget());
+  vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 404 })));
+  const draw = vi.fn();
+  onStatsSecond("/missing", draw);
+  tellClock(30);
+  await settle();
+  expect(draw).not.toHaveBeenCalled();
   vi.unstubAllGlobals();
 });
