@@ -12,6 +12,8 @@ use App\Domain\Gallery\Listings;
 use App\Domain\Gallery\Publisher;
 use App\Domain\Gallery\SearchParams;
 use App\Domain\Points\CommunityPoints;
+use App\Domain\Skins\Skins;
+use App\Domain\Widgets\Widgets;
 use App\Http\Controllers\Controller;
 use App\Support\Api;
 use App\Support\Bearer;
@@ -57,8 +59,8 @@ class ItemsApiController extends Controller
         }
         $site = Site::url();
         $items = array_map(fn (array $card) => match (true) {
-            isset($card['widget']) => ApiItems::widgetRow($card['widget'], $site),
-            isset($card['skin']) => ApiItems::skinRow($card['skin'], $site),
+            isset($card['widget']) => ApiItems::listingRow($card['widget'], Widgets::KIND, $site),
+            isset($card['skin']) => ApiItems::listingRow($card['skin'], Skins::KIND, $site),
             default => $card['item'],
         }, $page['cards']);
 

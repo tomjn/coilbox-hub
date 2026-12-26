@@ -46,62 +46,37 @@ final class ApiItems
     }
 
     /**
-     * A widget as a row of the list, in the item summary's shape so an app
-     * that reads items reads it too. `game_name` and `game_key` are set only
-     * for a widget made for one game. `widget_url` is where Coilbox reads the
-     * listing to add it, as `docs/widget-listings.md` says.
+     * A widget or skin as a row of the list, in the item summary's shape so an
+     * app that reads items reads it too. `game_name` and `game_key` are set
+     * only for a listing made for one game. `widget_url` or `skin_url` is where
+     * Coilbox reads the listing to add it, as `docs/widget-listings.md` and
+     * `docs/skin-listings.md` say.
      *
-     * @param  array<string, mixed>  $widget  From {@see Widgets::forGallery()}.
+     * @param  array<string, mixed>  $listing  From {@see Widgets::forGallery()} or {@see Skins::forGallery()}.
+     * @param  string  $kind  {@see Widgets::KIND} or {@see Skins::KIND}.
      * @return array<string, mixed>
      */
-    public static function widgetRow(array $widget, string $site): array
+    public static function listingRow(array $listing, string $kind, string $site): array
     {
-        $only = count($widget['games']) === 1 ? $widget['games'][0] : null;
+        $games = $listing['games'] ?? [];
+        $only = count($games) === 1 ? $games[0] : null;
 
         return [
-            'id' => $widget['id'],
-            'kind' => Widgets::KIND,
+            'id' => $listing['id'],
+            'kind' => $kind,
             'mode' => null,
-            'title' => $widget['title'],
-            'description' => (string) ($widget['description'] ?? ''),
+            'title' => $listing['title'],
+            'description' => (string) ($listing['description'] ?? ''),
             'game_name' => $only['name'] ?? null,
             'game_key' => $only['shortname'] ?? null,
             'map_name' => null,
             'tags' => [],
-            'author_name' => $widget['author'],
+            'author_name' => (string) ($listing['author'] ?? ''),
             'author_id' => null,
-            'created_at' => $widget['created_at'],
+            'created_at' => $listing['created_at'],
             'featured_at' => null,
-            'image_url' => $widget['image_url'] !== null ? $site.$widget['image_url'] : null,
-            'widget_url' => $site.'/api/v1/widgets/'.rawurlencode($widget['id']),
-        ];
-    }
-
-    /**
-     * A skin as a row of the list, in the item summary's shape. `skin_url` is
-     * where Coilbox reads the listing, as `docs/skin-listings.md` says.
-     *
-     * @param  array<string, mixed>  $skin  From {@see Skins::forGallery()}.
-     * @return array<string, mixed>
-     */
-    public static function skinRow(array $skin, string $site): array
-    {
-        return [
-            'id' => $skin['id'],
-            'kind' => Skins::KIND,
-            'mode' => null,
-            'title' => $skin['title'],
-            'description' => (string) ($skin['description'] ?? ''),
-            'game_name' => null,
-            'game_key' => null,
-            'map_name' => null,
-            'tags' => [],
-            'author_name' => (string) ($skin['author'] ?? ''),
-            'author_id' => null,
-            'created_at' => $skin['created_at'],
-            'featured_at' => null,
-            'image_url' => $skin['image_url'] !== null ? $site.$skin['image_url'] : null,
-            'skin_url' => $site.'/api/v1/skins/'.rawurlencode($skin['id']),
+            'image_url' => $listing['image_url'] !== null ? $site.$listing['image_url'] : null,
+            $kind.'_url' => $site."/api/v1/{$kind}s/".rawurlencode($listing['id']),
         ];
     }
 
