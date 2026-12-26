@@ -10,6 +10,7 @@ use App\Domain\Moderation\Waiting;
 use App\Support\HubCache;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 /**
@@ -27,7 +28,7 @@ class TrailController extends ModerationController
             return Access::refuse('/moderation/trail');
         }
         $account = $request->query('account');
-        $focus = Queue::isUuid($account) ? $account : null;
+        $focus = Str::isUuid($account) ? $account : null;
         $trail = $focus !== null ? Trail::account($focus) : null;
 
         return view('moderation.trail', [

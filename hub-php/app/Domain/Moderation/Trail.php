@@ -8,6 +8,7 @@ use App\Support\Dates;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Reading `asset_event` back (issue #115).
@@ -52,7 +53,7 @@ final class Trail
      */
     public static function accountEvents(string $account, int $limit = self::PAGE_SIZE): array
     {
-        if (! Queue::isUuid($account)) {
+        if (! Str::isUuid($account)) {
             return [];
         }
         try {

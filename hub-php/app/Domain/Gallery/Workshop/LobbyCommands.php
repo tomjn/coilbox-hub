@@ -59,7 +59,7 @@ final class LobbyCommands
         $leftOut = count($compiled['leftOut']);
         $notCarried = array_values(array_filter([
             $textEdits > 0
-                ? "{$textEdits} name or description edit".self::plural($textEdits).". An autohost command cannot change a unit's words."
+                ? "{$textEdits} name or description edit".Compile::plural($textEdits).". An autohost command cannot change a unit's words."
                 : null,
             // Only the ones left out. A carried block that parsed is in the lines above.
             $compiled['unparsed'] !== [] ? self::unparsedNote($compiled['unparsed']) : null,
@@ -123,11 +123,6 @@ final class LobbyCommands
         return $n === 1
             ? "1 block of decoded Lua is left out of the output, because it never parsed as Lua and writing it into a file would break the file. It is still carried on the project to read: {$list}."
             : "{$n} blocks of decoded Lua are left out of the output, because they never parsed as Lua and writing them into a file would break the file. They are still carried on the project to read: {$list}.";
-    }
-
-    private static function plural(int $n): string
-    {
-        return $n === 1 ? '' : 's';
     }
 
     /** The copies that claim one unit name between them. Coilbox refuses to pack these. @return list<string> */

@@ -4,6 +4,7 @@ namespace App\Domain\Gallery\Workshop;
 
 use App\Domain\Container\Container;
 use App\Domain\Gallery\Art\Palette;
+use App\Domain\Maps\Js as MapsJs;
 use Collator;
 use stdClass;
 
@@ -69,7 +70,7 @@ final class PresetCommands
 
                     continue;
                 }
-                if (! Js::isInteger($ally) || $ally < 0 || $ally > self::MAX_ALLY) {
+                if (! MapsJs::isInteger($ally) || $ally < 0 || $ally > self::MAX_ALLY) {
                     $badBoxes++;
 
                     continue;
@@ -118,7 +119,7 @@ final class PresetCommands
             $addBot[] = "!addBot {$name} ".($side ?? '0')." {$shortName}";
             $allyTeam = self::get($bot, 'allyTeam');
             $ally = $allyTeam ?? 0;
-            if (Js::isInteger($ally) && $ally >= 0 && $ally <= self::MAX_ALLY) {
+            if (MapsJs::isInteger($ally) && $ally >= 0 && $ally <= self::MAX_ALLY) {
                 // A bot arrives on team 0 whatever it was added for, so every one is placed.
                 $force[] = "!force %{$name} team ".Palette::num($ally + 1);
             }
@@ -133,7 +134,7 @@ final class PresetCommands
         $shared = [];
         foreach ($preset['participants'] as $p) {
             $team = self::get($p, 'team');
-            if (Js::isNumber($team)) {
+            if (MapsJs::isNumber($team)) {
                 $key = Palette::num($team);
                 $shared[$key] = ($shared[$key] ?? 0) + 1;
             }
@@ -152,13 +153,13 @@ final class PresetCommands
             }
         }
         if ($randomSides > 0) {
-            $notCarried[] = "{$randomSides} bot".self::plural($randomSides).' had a random faction. A lobby cannot roll one, so '.($randomSides === 1 ? 'it gets' : 'they get').' the game\'s first. Set '.($randomSides === 1 ? 'it' : 'them').' in the lobby by hand.';
+            $notCarried[] = "{$randomSides} bot".Compile::plural($randomSides).' had a random faction. A lobby cannot roll one, so '.($randomSides === 1 ? 'it gets' : 'they get').' the game\'s first. Set '.($randomSides === 1 ? 'it' : 'them').' in the lobby by hand.';
         }
         foreach ($contested as $word => $n) {
-            $notCarried[] = "{$n} bot".self::plural($n).' get'.($n === 1 ? 's' : '')." the game's first faction, because this game has more than one starting \"{$word}\". Set ".($n === 1 ? 'it' : 'them').' in the lobby by hand.';
+            $notCarried[] = "{$n} bot".Compile::plural($n).' get'.($n === 1 ? 's' : '')." the game's first faction, because this game has more than one starting \"{$word}\". Set ".($n === 1 ? 'it' : 'them').' in the lobby by hand.';
         }
         if ($renamed > 0) {
-            $notCarried[] = "{$renamed} bot".self::plural($renamed).' '.($renamed === 1 ? 'was' : 'were')." renamed. A lobby only takes letters, digits and brackets in a bot's name.";
+            $notCarried[] = "{$renamed} bot".Compile::plural($renamed).' '.($renamed === 1 ? 'was' : 'were')." renamed. A lobby only takes letters, digits and brackets in a bot's name.";
         }
         if (array_filter($shared, fn ($n) => $n > 1) !== []) {
             $notCarried[] = 'Players sharing control of one team. The host assigns those slots itself.';
@@ -167,10 +168,10 @@ final class PresetCommands
             $notCarried[] = "{$badBoxes} start box".($badBoxes === 1 ? '' : 'es').' the grid does not allow, so that team picks anywhere.';
         }
         if ($preset['badOptions'] > 0) {
-            $notCarried[] = "{$preset['badOptions']} mod option".self::plural($preset['badOptions']).' with a line break in the name or value, which a chat command cannot hold.';
+            $notCarried[] = "{$preset['badOptions']} mod option".Compile::plural($preset['badOptions']).' with a line break in the name or value, which a chat command cannot hold.';
         }
         if ($preset['disabledUnits'] > 0) {
-            $notCarried[] = "{$preset['disabledUnits']} disabled unit".self::plural($preset['disabledUnits']).', which no autohost command can restrict.';
+            $notCarried[] = "{$preset['disabledUnits']} disabled unit".Compile::plural($preset['disabledUnits']).', which no autohost command can restrict.';
         }
         if ($preset['advantage']) {
             $notCarried[] = "A resource advantage for the first team, which is not the same as a lobby's handicap.";
@@ -189,11 +190,6 @@ final class PresetCommands
             // typed field a game's own Lua can turn into something else (issue #3121).
             'typedValuesNote' => null,
         ];
-    }
-
-    private static function plural(int $n): string
-    {
-        return $n === 1 ? '' : 's';
     }
 
     /** A string value, or null for anything else. */
@@ -232,7 +228,7 @@ final class PresetCommands
         $r = self::record($value);
         $sides = [];
         foreach (['left', 'top', 'right', 'bottom'] as $side) {
-            if (! Js::isInteger($r[$side] ?? null)) {
+            if (! MapsJs::isInteger($r[$side] ?? null)) {
                 return null;
             }
             $sides[$side] = $r[$side];
@@ -292,14 +288,14 @@ final class PresetCommands
             'mapName' => $p['mapName'],
             // 0, 1 and 2 are every mode the engine defines. A newer coilbox's
             // mode says nothing rather than sending a number the host would reject.
-            'startPosType' => Js::isNumber($startPosType) && in_array($startPosType, [0, 1, 2], false) ? (int) $startPosType : null,
+            'startPosType' => MapsJs::isNumber($startPosType) && in_array($startPosType, [0, 1, 2], false) ? (int) $startPosType : null,
             'modOptions' => $modOptions,
             'badOptions' => $badOptions,
             'participants' => array_values($p['participants']),
             'startRects' => $startRects,
             'disabledUnits' => is_array($disabled) ? count($disabled) : 0,
-            'advantage' => Js::isNumber($advantage) && $advantage != 0,
-            'incomeMultiplier' => Js::isNumber($income) && $income != 1,
+            'advantage' => MapsJs::isNumber($advantage) && $advantage != 0,
+            'incomeMultiplier' => MapsJs::isNumber($income) && $income != 1,
         ];
     }
 

@@ -27,8 +27,6 @@ final class Uploads
     /** A cap on the JSON facts in a request. It is not a limit on archive size. */
     public const MAX_BODY_BYTES = 16384;
 
-    private const UUID = '/\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z/i';
-
     /** @return array{status: int, body: array<string, mixed>} */
     public static function start(Bearer $auth, string $raw): array
     {
@@ -71,7 +69,7 @@ final class Uploads
     /** @return array{status: int, body: array<string, mixed>} */
     public static function status(Bearer $auth, string $id): array
     {
-        if (preg_match(self::UUID, $id) !== 1) {
+        if (! Str::isUuid($id)) {
             return ['status' => 404, 'body' => ['error' => 'No such upload.']];
         }
 

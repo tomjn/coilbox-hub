@@ -5,6 +5,7 @@ namespace App\Domain\Gallery;
 use App\Domain\Container\Container;
 use App\Domain\Skins\Skins;
 use App\Domain\Widgets\Widgets;
+use Illuminate\Support\Str;
 
 /**
  * The desktop app's item list and item bodies, and the strict reading of their
@@ -27,8 +28,6 @@ final class ApiItems
 
     /** Everything else may repeat. A second value of one of these is a client bug, so it is rejected. */
     public const SINGLE_VALUE_KEYS = ['game', 'map', 'q', 'sort', 'page', 'widgets'];
-
-    private const ACCOUNT_ID = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i';
 
     /**
      * @param  list<array<string, mixed>>  $items
@@ -159,7 +158,7 @@ final class ApiItems
         }
 
         foreach ($params->getAll('account') as $account) {
-            if (preg_match(self::ACCOUNT_ID, Container::trim($account)) !== 1) {
+            if (! Str::isUuid(Container::trim($account))) {
                 return ['ok' => false, 'error' => 'Unknown account: '.$account.'. An account is a UUID.'];
             }
         }

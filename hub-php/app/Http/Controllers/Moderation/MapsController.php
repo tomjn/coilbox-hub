@@ -6,13 +6,13 @@ use App\Auth\HubSession;
 use App\Domain\Account\Caller;
 use App\Domain\Moderation\Access;
 use App\Domain\Moderation\MapModeration;
-use App\Domain\Moderation\Queue;
 use App\Domain\Moderation\Waiting;
 use App\Support\HubCache;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 /**
@@ -60,7 +60,7 @@ class MapsController extends ModerationController
     public function clear(Request $request): RedirectResponse
     {
         $id = (string) $request->input('map', '');
-        if (Access::moderatorCaller() === null || ! Queue::isUuid($id)) {
+        if (Access::moderatorCaller() === null || ! Str::isUuid($id)) {
             return $this->back('/moderation/maps')->with('mapsState', ['ok' => false, 'message' => 'The map was not forgotten. Reload the page and try again.']);
         }
         $cleared = MapModeration::clearFacts(Caller::server(), $id);
@@ -80,7 +80,7 @@ class MapsController extends ModerationController
         $id = (string) $request->input('map', '');
         $slug = (string) $request->input('slug', '');
         $client = Access::moderatorCaller();
-        if ($client === null || ! Queue::isUuid($id)) {
+        if ($client === null || ! Str::isUuid($id)) {
             return $this->back('/moderation/maps/'.rawurlencode($slug))->with('tagsState', ['ok' => false, 'message' => 'The tags were not saved. Reload the page and try again.']);
         }
         $tags = MapModeration::parseCuratedTags((string) $request->input('tags', ''));
@@ -103,7 +103,7 @@ class MapsController extends ModerationController
         $featured = $request->input('featured') === 'true';
         $answer = fn (string $key, bool $ok = false) => $this->answer($request, ['ok' => $ok, 'message' => $messages[$key]], '/moderation/maps');
 
-        if (! Queue::isUuid($id)) {
+        if (! Str::isUuid($id)) {
             return $answer('notSent');
         }
         $session = HubSession::caller();

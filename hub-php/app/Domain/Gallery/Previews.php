@@ -2,6 +2,8 @@
 
 namespace App\Domain\Gallery;
 
+use App\Domain\Gallery\Art\Palette;
+
 /**
  * What the item page reads off a payload to draw it. Payloads are decoded
  * JSON as associative arrays.
@@ -178,7 +180,7 @@ final class Previews
             $value = $settings[$key] ?? 0;
             $n = is_numeric($value) ? (float) $value : (is_bool($value) ? (float) $value : 0.0);
 
-            return $n == 0 || is_nan($n) ? null : self::jsNumber($n);
+            return $n == 0 || is_nan($n) ? null : Palette::num($n);
         };
         $stats = [
             // The enemy count, which the app's wizard calls "enemy factions".
@@ -191,12 +193,6 @@ final class Previews
         ];
 
         return array_values(array_filter($stats, fn ($stat) => $stat[1] !== null));
-    }
-
-    /** JavaScript's `String(n)` for the plain numbers a challenge holds. */
-    private static function jsNumber(float $n): string
-    {
-        return $n == floor($n) && abs($n) < 1e21 ? (string) (int) $n : (string) $n;
     }
 
     /** JavaScript truthiness for a JSON value. */
