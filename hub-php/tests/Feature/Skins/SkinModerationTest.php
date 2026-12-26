@@ -189,6 +189,18 @@ class SkinModerationTest extends ModerationTestCase
         $this->assertSame(0, DB::table('skin_decision')->count());
     }
 
+    public function test_a_moderator_who_has_not_entered_a_code_cannot_remove(): void
+    {
+        $this->requireSecondFactor();
+
+        $this->act('remove');
+        $this->assertSame('listed', $this->state());
+        $this->assertSame(0, DB::table('skin_decision')->count());
+
+        $this->signedIn('aal2')->post('/moderation/skins/remove', ['skin_id' => self::SKIN]);
+        $this->assertSame('removed', $this->state());
+    }
+
     public function test_acting_twice_records_one_decision(): void
     {
         $this->act('remove');

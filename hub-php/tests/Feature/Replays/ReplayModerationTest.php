@@ -146,6 +146,23 @@ class ReplayModerationTest extends ModerationTestCase
             ->assertSessionHas('replayModeration', ['ok' => false, 'message' => 'That replay is not on the hub.']);
     }
 
+    public function test_only_a_moderator_who_has_entered_a_code_removes_a_replay(): void
+    {
+        $this->requireSecondFactor();
+        $remove = fn () => $this->post('/moderation/replays/remove', ['game_id' => self::BAR, 'reason' => 'privacy'])
+            ->assertRedirect('/moderation')->assertSessionMissing('replayModeration');
+
+        $remove();
+        $this->owner();
+        $remove();
+        $this->moderator();
+        $remove();
+        $this->assertSame('listed', DB::table('replay')->where('game_id', self::BAR)->value('state'));
+
+        $this->signedIn('aal2')->post('/moderation/replays/remove', ['game_id' => self::BAR, 'reason' => 'privacy']);
+        $this->assertSame('removed', DB::table('replay')->where('game_id', self::BAR)->value('state'));
+    }
+
     public function test_a_removed_match_and_its_file_cannot_be_sent_again(): void
     {
         $sha = DB::table('replay')->where('game_id', self::BAR)->value('sha256');

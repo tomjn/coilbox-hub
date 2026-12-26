@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Moderation;
 
-use App\Auth\HubSession;
 use App\Domain\Gallery\Items;
 use App\Domain\Gallery\ItemWrites;
 use App\Domain\Moderation\Access;
@@ -72,9 +71,8 @@ class ReportsController extends ModerationController
     {
         // Refuses a stranger before any write is sent, as every other
         // moderation action does.
-        $client = Access::moderatorCaller();
-        $userId = HubSession::userId();
-        if ($client === null || $userId === null) {
+        $userId = Access::moderatorCaller()?->userId();
+        if ($userId === null) {
             return $this->back('/moderation');
         }
         $ids = ReportQueue::ids($request->input('report_id'));
@@ -149,9 +147,8 @@ class ReportsController extends ModerationController
      */
     public function restore(Request $request): RedirectResponse
     {
-        $client = Access::moderatorCaller();
-        $userId = HubSession::userId();
-        if ($client === null || $userId === null) {
+        $userId = Access::moderatorCaller()?->userId();
+        if ($userId === null) {
             $access = Access::capabilityAccess('can_moderate');
             abort_if($access !== 'verify', 403);
 

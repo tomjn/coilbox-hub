@@ -256,6 +256,19 @@ class RestoreItemTest extends ModerationTestCase
         $this->assertSame('upheld', DB::table('report')->where('id', 'r1')->value('outcome'));
     }
 
+    public function test_a_signed_out_visitor_gets_a_403_and_a_moderator_without_a_code_is_sent_to_enter_one(): void
+    {
+        $this->report('r1', self::REPORTER);
+        $this->withdrawFromQueue(['r1']);
+        $this->requireSecondFactor();
+
+        $this->restore()->assertRedirect('/account/verify?next=%2Fmoderation');
+        $this->flushSession()->post('/moderation/items/restore', ['item_id' => self::ITEM])->assertForbidden();
+
+        $this->assertNotNull(DB::table('item')->where('id', self::ITEM)->value('deleted_at'));
+        $this->assertSame('upheld', DB::table('report')->where('id', 'r1')->value('outcome'));
+    }
+
     public function test_the_restore_form_carries_a_csrf_token(): void
     {
         $this->report('r1', self::REPORTER);
