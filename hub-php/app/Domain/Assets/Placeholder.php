@@ -100,16 +100,16 @@ final class Placeholder
     public static function label(array $picture): string
     {
         $measure = self::measure($picture);
-        $none = self::pending($picture)
-            ? 'The picture of '.$picture['name'].' is awaiting approval'
-            : 'No picture of '.$picture['name'].' yet';
-        if ($measure === null) {
-            return $none;
-        }
+        $size = match (true) {
+            $measure === null => '',
+            $picture['keyedOn'] === 'unit' => ', which stands on '.$measure,
+            default => ', a '.$measure.' map',
+        };
 
-        return $picture['keyedOn'] === 'unit'
-            ? $none.', which stands on '.$measure
-            : $none.', a '.$measure.' map';
+        // The size goes straight after the name, so it does not read as the size of the approval.
+        return self::pending($picture)
+            ? 'The picture of '.$picture['name'].$size.($size === '' ? '' : ',').' is awaiting approval'
+            : 'No picture of '.$picture['name'].' yet'.$size;
     }
 
     /**

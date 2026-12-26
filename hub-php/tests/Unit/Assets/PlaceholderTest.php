@@ -81,7 +81,7 @@ class PlaceholderTest extends TestCase
     public function test_a_picture_in_the_queue_says_it_is_awaiting_approval(): void
     {
         $unit = Placeholder::missingPicture($this->unit(), ['width' => 4, 'height' => 4], true);
-        $this->assertSame('The picture of armsolar is awaiting approval, which stands on 4 by 4 build squares', Placeholder::label($unit));
+        $this->assertSame('The picture of armsolar, which stands on 4 by 4 build squares, is awaiting approval', Placeholder::label($unit));
         $this->assertSame('Picture awaiting approval, 4 by 4 build squares', Placeholder::caption($unit));
         $this->assertSame('Minimap awaiting approval', Placeholder::caption(Placeholder::missingPicture($this->map(), null, true)));
         $this->assertSame('No minimap yet', Placeholder::caption(Placeholder::missingPicture($this->map(), null)));
@@ -94,7 +94,7 @@ class PlaceholderTest extends TestCase
     public function test_the_component_draws_an_hourglass_only_for_a_picture_in_the_queue(): void
     {
         $pending = Blade::render('<x-assets.placeholder :of="$of" />', ['of' => Placeholder::missingPicture($this->unit(), ['width' => 4, 'height' => 2], true)]);
-        $this->assertStringContainsString('<title>The picture of armsolar is awaiting approval, which stands on 4 by 2 build squares</title>', $pending);
+        $this->assertStringContainsString('<title>The picture of armsolar, which stands on 4 by 2 build squares, is awaiting approval</title>', $pending);
         // 40 percent of the shorter side, centred in the 100 by 50 box.
         $this->assertStringContainsString('<svg x="40" y="15" width="20" height="20" viewBox="0 0 24 24"', $pending);
         $this->assertStringContainsString('Picture awaiting approval, 4 by 2 build squares', $pending);
