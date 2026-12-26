@@ -404,7 +404,7 @@ class GameTotalsTest extends ModerationTestCase
         $this->assertStringStartsWith('2026-11-20 10:00:00', $this->page($first)['worked_out_at']);
     }
 
-    /** Tumult in the catalogue, with a licence to show it. The other maps are in no catalogue. */
+    /** Tumult in the catalogue. The other maps are in no catalogue. */
     private function map(): void
     {
         $now = '2026-10-01 10:00:00.000000';
@@ -413,10 +413,6 @@ class GameTotalsTest extends ModerationTestCase
             'width_elmos' => 7168, 'height_elmos' => 7168, 'world_height_min' => 0.0, 'world_height_max' => 100.0,
             'appearance' => '{}', 'curated_tags' => '[]', 'source_hash' => 'h', 'source_archive' => 'tumult',
             'catalog_version' => 1, 'facts_digest' => 'd', 'seen_at' => $now, 'created_at' => $now, 'updated_at' => $now,
-        ]);
-        DB::table('asset_licence')->insert([
-            'id' => 'bbbbbbbb-0000-4000-8000-000000000001', 'all_maps' => true, 'checked_at' => $now, 'checked_by' => 'test',
-            'redistribute_extracted' => 'allowed', 'redistribute_rendered' => 'allowed', 'created_at' => $now, 'updated_at' => $now,
         ]);
     }
 

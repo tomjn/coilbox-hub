@@ -32,7 +32,7 @@ class MapTotalsTest extends ModerationTestCase
         $this->catalogue();
     }
 
-    /** The catalogue's Tumult, 7168 elmos square, with a minimap and a licence to show it. */
+    /** The catalogue's Tumult, 7168 elmos square. */
     private function catalogue(): void
     {
         $now = '2026-10-01 10:00:00.000000';
@@ -41,10 +41,6 @@ class MapTotalsTest extends ModerationTestCase
             'width_elmos' => 7168, 'height_elmos' => 7168, 'world_height_min' => 0.0, 'world_height_max' => 100.0,
             'appearance' => '{}', 'curated_tags' => '[]', 'source_hash' => 'h', 'source_archive' => 'tumult',
             'catalog_version' => 1, 'facts_digest' => 'd', 'seen_at' => $now, 'created_at' => $now, 'updated_at' => $now,
-        ]);
-        DB::table('asset_licence')->insert([
-            'id' => 'bbbbbbbb-0000-4000-8000-000000000001', 'all_maps' => true, 'checked_at' => $now, 'checked_by' => 'test',
-            'redistribute_extracted' => 'allowed', 'redistribute_rendered' => 'allowed', 'created_at' => $now, 'updated_at' => $now,
         ]);
     }
 

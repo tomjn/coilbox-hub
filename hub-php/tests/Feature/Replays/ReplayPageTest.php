@@ -33,7 +33,7 @@ class ReplayPageTest extends ModerationTestCase
         Queue::fake();
     }
 
-    /** The map catalogue holds a map with a minimap and a licence that lets it be shown. */
+    /** The map catalogue holds a map with a minimap. */
     private function catalogue(string $mapName, string $slug, int $width, int $height): void
     {
         $now = '2026-10-01 10:00:00.000000';
@@ -44,12 +44,6 @@ class ReplayPageTest extends ModerationTestCase
             'appearance' => '{}', 'curated_tags' => '[]', 'source_hash' => 'h', 'source_archive' => $slug,
             'catalog_version' => 1, 'facts_digest' => 'd', 'seen_at' => $now, 'created_at' => $now, 'updated_at' => $now,
         ]);
-        if (DB::table('asset_licence')->doesntExist()) {
-            DB::table('asset_licence')->insert([
-                'id' => 'bbbbbbbb-0000-4000-8000-000000000001', 'all_maps' => true, 'checked_at' => $now, 'checked_by' => 'test',
-                'redistribute_extracted' => 'allowed', 'redistribute_rendered' => 'allowed', 'created_at' => $now, 'updated_at' => $now,
-            ]);
-        }
         DB::table('asset')->insert([
             'id' => 'cccccccc-0000-4000-8000-00000000000'.$n, 'map_name' => $mapName, 'variant' => 'minimap',
             'source_hash' => 'raw', 'hash' => str_repeat((string) $n, 64), 'encode_profile' => 'webp', 'path' => 'maps/'.$slug.'.webp',

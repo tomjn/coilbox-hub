@@ -148,7 +148,6 @@ class MapApiTest extends TestCase
     public function test_lookup_asks_once_per_distinct_name_and_answers_every_position(): void
     {
         $this->seedMap(self::ID, 'A', 'a');
-        $this->seedMapLicence();
 
         $response = $this->postJson_('/api/v1/maps/lookup', ['names' => ['A', 'B', 'A']], null);
 
@@ -175,7 +174,6 @@ class MapApiTest extends TestCase
     public function test_by_slug_answers_the_name_and_the_lookup_entry_with_no_token(): void
     {
         $this->seedMap(self::ID, 'A', 'a-1a2b3c4d');
-        $this->seedMapLicence();
 
         $response = $this->get('/api/v1/maps/by-slug/a-1a2b3c4d');
 
