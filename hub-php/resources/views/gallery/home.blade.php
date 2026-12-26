@@ -29,9 +29,7 @@
 <main id="main-content" tabindex="-1" class="relative mx-auto flex w-full max-w-5xl flex-1 flex-col gap-12 px-6 py-16">
     {{-- Fixed to the viewport, so it stays put as the page scrolls. The mask
          fades it from full at the bottom to nothing at the top. --}}
-    <div aria-hidden="true" class="pointer-events-none fixed inset-0 z-0 overflow-hidden" style="mask-image:linear-gradient(to top, black, transparent);-webkit-mask-image:linear-gradient(to top, black, transparent)">
-        <x-ui.coil-art drawing="hub" :strength="0.11" class="h-full w-full" />
-    </div>
+    <x-ui.art-backdrop drawing="hub" :strength="0.11" />
 
     {{-- Laid out like coilbox.org's homepage hero: the mark above the words on
          a narrow screen, beside them from the lg breakpoint. --}}
