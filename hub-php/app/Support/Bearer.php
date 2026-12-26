@@ -23,16 +23,12 @@ use Illuminate\Http\Request;
 final class Bearer
 {
     /**
-     * @param  array<string, mixed>  $user
      * @param  object{id: string, user_id: string, label: string}|null  $autohost  the autohost key the caller used, if any
-     * @param  object{id: string, user_id: string, label: string}|null  $runnerKey  the runner key the caller used, if any
      */
     private function __construct(
-        public readonly array $user,
         public readonly string $userId,
         public readonly Caller $caller,
         public readonly ?object $autohost = null,
-        public readonly ?object $runnerKey = null,
     ) {}
 
     public static function token(Request $request): ?string
@@ -68,7 +64,7 @@ final class Bearer
                 return Api::error('That runner key is not valid. Make a new one on your account page.', 401);
             }
 
-            return new self($user, $key->user_id, Caller::account($key->user_id, 'aal1'), runnerKey: $key);
+            return new self($key->user_id, Caller::account($key->user_id, 'aal1'));
         }
         if (AutohostKeys::isKey($token)) {
             if (! ($autohost || $runner)) {
@@ -80,7 +76,7 @@ final class Bearer
                 return Api::error('That autohost key is not valid. Ask a moderator for a new one.', 401);
             }
 
-            return new self($user, $key->user_id, Caller::account($key->user_id, 'aal1'), $key);
+            return new self($key->user_id, Caller::account($key->user_id, 'aal1'), $key);
         }
         $userId = HubTokens::userIdFor($token);
         $user = $userId === null ? null : HubAccounts::user($userId);
@@ -90,6 +86,6 @@ final class Bearer
         Profiles::seed($user);
 
         // Coilbox does not ask for an authenticator code, so aal1.
-        return new self($user, $userId, Caller::account($userId, 'aal1'));
+        return new self($userId, Caller::account($userId, 'aal1'));
     }
 }
