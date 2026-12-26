@@ -231,7 +231,6 @@ final class AssetResolver
         foreach ($identities as $identity) {
             foreach ([$identity, ...self::substituteIdentities($identity)] as $needed) {
                 $key = Have::identityKey($needed);
-                // A Map in JavaScript keeps the first insertion position and the last value.
                 $wanted[$key] = $needed;
             }
         }
@@ -336,7 +335,7 @@ final class AssetResolver
 
     /**
      * Every approved buildpic and render of one game's units, keyed and shaped
-     * as {@see fetchHeldAssets()} returns them, in one paged read. A unit page
+     * as {@see fetchHeldAssets()} returns them, read for the whole game. A unit page
      * resolves its own pictures and those of every unit it draws a cell for,
      * so one list per game replaces a lookup per page. Null on a failed read.
      *

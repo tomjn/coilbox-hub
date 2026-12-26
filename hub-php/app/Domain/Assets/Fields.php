@@ -11,9 +11,8 @@ use stdClass;
 final class Fields
 {
     /**
-     * The lengths `public.asset` accepts. Measured after trimming, the way the
-     * check constraints measure, but the untrimmed value is what gets used,
-     * because the unique indexes are on the stored text.
+     * The lengths the hub accepts, measured after trimming. The untrimmed value
+     * is what gets used, because the unique indexes are on the stored text.
      */
     public const MAX_LENGTHS = [
         'game' => 64,
@@ -63,7 +62,7 @@ final class Fields
         return ['ok' => true, 'value' => $value];
     }
 
-    /** The unit variant rule, `asset_unit_variant_check`, and no stricter. */
+    /** The unit variant rule, and no stricter. */
     public static function isUnitVariant(string $variant): bool
     {
         return $variant === Asset::unitBuildpicVariant() || str_starts_with($variant, Asset::unitRenderVariantPrefix());
