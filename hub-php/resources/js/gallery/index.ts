@@ -24,6 +24,7 @@ import {
   type Names,
   type Picture,
   type SystemDraw,
+  systemText,
   type UnitNameLink,
   type Units,
   warpathRunArt,
@@ -85,26 +86,15 @@ function wireReveal(root: Element, systems: SystemDraw[]): void {
   const svg = root.querySelector("svg");
   if (!svg) return;
   const stars = svg.querySelectorAll("g[filter] > circle");
-  let shown: SVGTextElement | null = null;
+  let shown: Element | null = null;
 
   stars.forEach((star, i) => {
     const system = systems[i];
     if (!system?.name || system.capital || system.textY === null) return;
     const show = () => {
       shown?.remove();
-      const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
-      text.setAttribute("x", String(system.x));
-      text.setAttribute("y", String(system.textY));
-      text.setAttribute("text-anchor", system.anchor);
-      text.setAttribute("font-size", "2.4");
-      text.setAttribute("fill", "#d4d4d4");
-      text.setAttribute("stroke", "#000000");
-      text.setAttribute("stroke-width", "0.7");
-      text.setAttribute("stroke-linejoin", "round");
-      text.setAttribute("paint-order", "stroke");
-      text.textContent = system.name ?? "";
-      svg.appendChild(text);
-      shown = text;
+      svg.insertAdjacentHTML("beforeend", systemText(system));
+      shown = svg.lastElementChild;
     };
     const hide = () => {
       shown?.remove();

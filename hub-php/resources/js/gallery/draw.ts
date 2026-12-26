@@ -166,7 +166,7 @@ export interface SystemDraw {
   textY: number | null;
 }
 
-function systemText(system: SystemDraw): string {
+export function systemText(system: SystemDraw): string {
   return (
     `<text${attrs([
       ["x", system.x],
