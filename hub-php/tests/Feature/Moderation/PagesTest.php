@@ -75,6 +75,27 @@ class PagesTest extends ModerationTestCase
         $this->assertNotNull($report->handled_at);
     }
 
+    public function test_only_a_moderator_who_has_entered_a_code_acts_on_a_report(): void
+    {
+        $this->moderationItem(self::ITEM);
+        $this->moderationReport('1', ['item_id' => self::ITEM]);
+        $this->requireSecondFactor();
+        $act = fn () => $this->post('/moderation/reports', ['report_id' => '1', 'item_id' => self::ITEM, 'withdraw' => 'true'])
+            ->assertRedirect('/moderation')->assertSessionMissing('reportsState');
+
+        $act();
+        $this->signedInAs(self::ACCOUNT);
+        $act();
+        $this->signedIn();
+        $act();
+
+        $this->assertNull(DB::table('item')->where('id', self::ITEM)->value('deleted_at'));
+        $this->assertNull(DB::table('report')->where('id', '1')->value('handled_at'));
+
+        $this->signedIn('aal2')->post('/moderation/reports', ['report_id' => '1', 'item_id' => self::ITEM, 'withdraw' => 'true']);
+        $this->assertNotNull(DB::table('item')->where('id', self::ITEM)->value('deleted_at'));
+    }
+
     public function test_reports_on_the_same_item_are_one_card_with_their_reporters(): void
     {
         $this->moderationItem(self::ITEM, ['title' => 'Turtle preset', 'author_name' => 'Ana']);

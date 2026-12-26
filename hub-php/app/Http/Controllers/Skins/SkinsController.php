@@ -71,9 +71,8 @@ class SkinsController extends Controller
     public function report(Request $request, string $id): RedirectResponse
     {
         $path = Skins::pagePath($id);
-        $client = HubSession::caller();
         $userId = HubSession::userId();
-        if ($client === null || $userId === null) {
+        if ($userId === null) {
             return redirect('/sign-in?next='.rawurlencode($path));
         }
         $skin = Skins::find($id) ?? abort(404);

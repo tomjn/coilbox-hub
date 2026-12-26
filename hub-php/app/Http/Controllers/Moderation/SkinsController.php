@@ -21,9 +21,8 @@ class SkinsController extends ModerationController
 
     public function remove(Request $request): RedirectResponse
     {
-        $client = Access::moderatorCaller();
-        $userId = HubSession::userId();
-        if ($client === null || $userId === null) {
+        $userId = Access::moderatorCaller()?->userId();
+        if ($userId === null) {
             return $this->back('/moderation');
         }
         $skinId = (string) $request->input('skin_id', '');

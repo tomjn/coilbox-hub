@@ -26,9 +26,8 @@ class ReplaysController extends ModerationController
      */
     public function remove(Request $request): RedirectResponse
     {
-        $client = Access::moderatorCaller();
-        $userId = HubSession::userId();
-        if ($client === null || $userId === null) {
+        $userId = Access::moderatorCaller()?->userId();
+        if ($userId === null) {
             return $this->back('/moderation');
         }
         $gameId = (string) $request->input('game_id', '');
