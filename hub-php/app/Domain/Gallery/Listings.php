@@ -6,6 +6,7 @@ use App\Domain\Profile\Profiles;
 use App\Domain\Skins\Skins;
 use App\Domain\Widgets\Widgets;
 use App\Support\HubCache;
+use App\Support\TextOrder;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 
@@ -125,12 +126,9 @@ final class Listings
      */
     private static function inOrder(array $widgets, array $skins, string $sort): array
     {
-        if ($skins === []) {
-            return $widgets;
-        }
         $listings = [...$widgets, ...$skins];
         usort($listings, fn (array $a, array $b) => $sort === 'title'
-            ? strcmp(mb_strtolower($a['title']), mb_strtolower($b['title']))
+            ? TextOrder::compare($a['title'], $b['title'])
             : $b['created_at'] <=> $a['created_at']);
 
         return $listings;
@@ -193,7 +191,7 @@ final class Listings
             return false;
         }
         if ($sort === 'title') {
-            return strcmp(mb_strtolower($widget['title']), mb_strtolower((string) $item['title'])) < 0;
+            return TextOrder::compare($widget['title'], (string) $item['title']) < 0;
         }
 
         return self::newer($widget, $item);

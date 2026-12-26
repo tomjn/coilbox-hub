@@ -69,6 +69,16 @@ class MixedGalleryTest extends ModerationTestCase
         }
     }
 
+    private function skin(string $title, string $createdAt): void
+    {
+        $this->made++;
+        DB::table('skin')->insert([
+            'id' => sprintf('dddddddd-0000-4000-8000-%012d', $this->made), 'source_repo' => 'someone/'.$this->made,
+            'source_key' => hash('sha256', 'someone/'.$this->made), 'title' => $title, 'state' => 'listed',
+            'created_at' => $createdAt, 'updated_at' => $createdAt,
+        ]);
+    }
+
     /** The card titles in the order the grid shows them. */
     private function titles(TestResponse $response): array
     {
@@ -361,5 +371,29 @@ class MixedGalleryTest extends ModerationTestCase
         $this->get('/gallery?kind=challenge')->assertOk()
             ->assertSee('Conquest challenge</span>', false)
             ->assertDontSee('class="absolute right-2 top-2 flex items-center gap-1.5 rounded border border-neutral-700 bg-black/80 px-2 py-1 text-sm text-neutral-200 transition-colors', false);
+    }
+
+    public function test_widgets_alone_sort_by_title_without_regard_to_case(): void
+    {
+        foreach (['delta', 'Echo', 'alpha', 'Charlie'] as $title) {
+            $this->widget($title, '2026-11-01 10:00:00.000000');
+        }
+
+        $this->assertSame(['alpha', 'Charlie', 'delta', 'Echo'], $this->titles($this->get('/gallery?sort=title')->assertOk()));
+    }
+
+    public function test_items_widgets_and_skins_share_one_title_order(): void
+    {
+        $this->item('apple', '2026-11-01 10:00:00.000000');
+        $this->item('Zebra', '2026-11-01 10:00:00.000000');
+        $this->widget('Éclair', '2026-11-01 10:00:00.000000');
+        $this->widget('banana', '2026-11-01 10:00:00.000000');
+        $this->skin('Fig', '2026-11-01 10:00:00.000000');
+        $this->item('éclipse', '2026-11-01 10:00:00.000000');
+
+        $this->assertSame(
+            ['apple', 'banana', 'Éclair', 'éclipse', 'Fig', 'Zebra'],
+            array_map(html_entity_decode(...), $this->titles($this->get('/gallery?sort=title')->assertOk())),
+        );
     }
 }
