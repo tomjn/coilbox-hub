@@ -14,6 +14,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\SeedsGameCatalogue;
 use Tests\Feature\Moderation\ModerationTestCase;
 
@@ -238,6 +239,61 @@ class PromotionApiTest extends ModerationTestCase
         $this->assertShape(['path' => 'string', 'bytes' => 'int', 'created_at' => 'string'], $unclaimed[0]);
         $this->job()->postJson('/api/v1/promotion/staged/reserve', ['paths' => ['games/BYAR/logo.webp', 'games/BYAR/card.webp'], 'queued_is_claimed' => true])
             ->assertExactJson(['paths' => []]);
+    }
+
+    /** @return array<string, array{string, string, array<string, mixed>}> */
+    public static function listingPictures(): array
+    {
+        $at = '2026-11-01 10:00:00.000000';
+        $id = 'bbbbbbbb-0000-4000-8000-000000000001';
+        $widget = [
+            'id' => $id, 'source_url' => 'https://example.com/a.lua', 'source_key' => str_repeat('a', 64), 'title' => 'Unit stats',
+            'description' => 'Shows unit stats', 'author' => 'Someone', 'licence' => 'MIT', 'state' => 'listed',
+            'sha256' => str_repeat('b', 64), 'size' => 100, 'fetched_at' => $at, 'created_at' => $at, 'updated_at' => $at,
+        ];
+        $skin = [
+            'id' => $id, 'source_repo' => 'someone/core-prime', 'source_key' => str_repeat('a', 64), 'title' => 'Core Prime',
+            'state' => 'listed', 'created_at' => $at, 'updated_at' => $at,
+        ];
+        $server = ['label' => 'BAR', 'created_by' => self::MODERATOR, 'created_at' => $at];
+
+        return [
+            'widget image' => ['widget', 'image_path', $widget],
+            'skin picture' => ['skin', 'image_path', $skin],
+            'lobby server icon' => ['lobby_server', 'icon_path', $server],
+            'lobby server banner' => ['lobby_server', 'banner_path', $server],
+        ];
+    }
+
+    /** @param array<string, mixed> $row */
+    #[DataProvider('listingPictures')]
+    public function test_a_listings_picture_is_never_reserved(string $table, string $column, array $row): void
+    {
+        DB::table($table)->insert([$column => 'listing/picture.webp'] + $row);
+
+        $this->job()->postJson('/api/v1/promotion/staged/reserve', ['paths' => ['listing/picture.webp', 'units/orphan.webp'], 'queued_is_claimed' => true])
+            ->assertExactJson(['paths' => ['units/orphan.webp']]);
+
+        $this->assertSame(['units/orphan.webp'], DB::table('staged_object_deletion')->pluck('path')->all());
+    }
+
+    public function test_a_game_logo_claimed_while_its_path_is_being_reserved_is_kept(): void
+    {
+        $this->game();
+        $claimed = false;
+        // The upload lands after the job's call starts and before the reservation is written.
+        DB::beforeExecuting(function (string $sql) use (&$claimed): void {
+            if ($claimed || ! str_starts_with($sql, 'insert') || ! str_contains($sql, 'staged_object_deletion')) {
+                return;
+            }
+            $claimed = true;
+            DB::table('game')->update(['logo_path' => 'games/BYAR/logo.webp', 'logo_hash' => 'l', 'logo_staged_tier' => 'bucket']);
+        });
+
+        $this->assertSame([], StagedStorage::reserveDeletions(['games/BYAR/logo.webp'], true));
+
+        $this->assertTrue($claimed);
+        $this->assertSame(0, DB::table('staged_object_deletion')->count());
     }
 
     public function test_a_reserved_path_cannot_be_claimed_by_a_picture_or_a_game(): void

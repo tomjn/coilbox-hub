@@ -17,6 +17,17 @@ use InvalidArgumentException;
 final class StagedStorage
 {
     /**
+     * The columns that name a listing's picture, by table. Name a new picture
+     * column here, or the daily sweep deletes its files, and write it through
+     * {@see claim()}.
+     */
+    private const LISTING_PICTURES = [
+        'widget' => ['image_path'],
+        'skin' => ['image_path'],
+        'lobby_server' => ['icon_path', 'banner_path'],
+    ];
+
+    /**
      * Each approved picture still on the staging tier moves to its durable
      * path, keeping the staging path in `blob_path` until the job has deleted
      * the object. Answers with the rows that moved.
@@ -77,10 +88,11 @@ final class StagedStorage
      * caller's delete list. A path already reserved comes back again, so a run
      * can finish what a dead run started.
      *
-     * The reservation row is written first and the claims are read after it
+     * The reservation rows are written first and the claims are read after them
      * with locking reads. An upload claiming the path locks the same
-     * reservation row ({@see AssetWrites}, and `GameWrites::setArt` for game
-     * art), so whichever commits first wins.
+     * reservation row ({@see AssetWrites}, `GameWrites::setArt` for game art,
+     * and {@see claim()} for widget, skin and lobby server pictures), so
+     * whichever commits first wins.
      *
      * @param  list<string>  $paths
      * @return list<string>
@@ -92,20 +104,23 @@ final class StagedStorage
         if ($paths === []) {
             return [];
         }
-        $gameArt = self::gameArtPaths();
         $releasedBefore = PictureModeration::holdEnds();
 
-        return DB::transaction(function () use ($paths, $queuedIsClaimed, $gameArt, $releasedBefore) {
+        return DB::transaction(function () use ($paths, $queuedIsClaimed, $releasedBefore) {
+            $fresh = [];
+            foreach ($paths as $path) {
+                $fresh[$path] = DB::table('staged_object_deletion')->insertOrIgnore(['path' => $path, 'reserved_at' => now('UTC')->format('Y-m-d H:i:s.u')]) === 1;
+            }
+            $named = self::lockNamed($paths);
             $reserved = [];
             foreach ($paths as $path) {
-                $fresh = DB::table('staged_object_deletion')->insertOrIgnore(['path' => $path, 'reserved_at' => now('UTC')->format('Y-m-d H:i:s.u')]) === 1;
-                $claimed = in_array($path, $gameArt, true)
+                $claimed = in_array($path, $named, true)
                     || DB::table('asset')->where('path', $path)->where('tier', '<>', 'static')
                         ->where(fn (Builder $holds) => PictureModeration::holdsStagedBytes($holds, $releasedBefore))
                         ->lockForUpdate()->exists()
                     || ($queuedIsClaimed && DB::table('asset')->where('blob_path', $path)->lockForUpdate()->exists());
                 if ($claimed) {
-                    if ($fresh) {
+                    if ($fresh[$path]) {
                         DB::table('staged_object_deletion')->where('path', $path)->delete();
                     }
 
@@ -115,6 +130,24 @@ final class StagedStorage
             }
 
             return $reserved;
+        }, 3);
+    }
+
+    /**
+     * Runs `$write`, which names `$path` on a listing's row, unless the
+     * promotion job has the path reserved for deletion.
+     *
+     * @param  callable(): mixed  $write
+     *
+     * @throws PicturePathReserved when the path is reserved
+     */
+    public static function claim(string $path, callable $write): void
+    {
+        DB::transaction(function () use ($path, $write) {
+            if (DB::table('staged_object_deletion')->where('path', $path)->lockForUpdate()->exists()) {
+                throw new PicturePathReserved($path);
+            }
+            $write();
         }, 3);
     }
 
@@ -163,11 +196,12 @@ final class StagedStorage
         $query = DB::table('staged_object as o')
             ->whereNotExists(fn (Builder $held) => $held->from('asset as a')->whereColumn('a.path', 'o.path')->where('a.tier', '<>', 'static')
                 ->where(fn (Builder $holds) => PictureModeration::holdsStagedBytes($holds, $releasedBefore, 'a.')))
-            ->whereNotExists(fn (Builder $queued) => $queued->from('asset as b')->whereColumn('b.blob_path', 'o.path'))
-            ->whereNotExists(fn (Builder $widget) => $widget->from('widget as w')->whereColumn('w.image_path', 'o.path'))
-            ->whereNotExists(fn (Builder $skin) => $skin->from('skin as s')->whereColumn('s.image_path', 'o.path'))
-            ->whereNotExists(fn (Builder $server) => $server->from('lobby_server as ls')
-                ->where(fn (Builder $either) => $either->whereColumn('ls.icon_path', 'o.path')->orWhereColumn('ls.banner_path', 'o.path')));
+            ->whereNotExists(fn (Builder $queued) => $queued->from('asset as b')->whereColumn('b.blob_path', 'o.path'));
+        foreach (self::LISTING_PICTURES as $table => $columns) {
+            foreach ($columns as $column) {
+                $query->whereNotExists(fn (Builder $listing) => $listing->from($table.' as l')->whereColumn('l.'.$column, 'o.path'));
+            }
+        }
         if ($gameArt !== []) {
             $query->whereNotIn('o.path', $gameArt);
         }
@@ -177,6 +211,30 @@ final class StagedStorage
             'bytes' => (int) $row->bytes,
             'created_at' => Values::timestamp((string) $row->created_at),
         ], $query->orderBy('o.created_at')->orderBy('o.path')->limit(max($max, 0))->get()->all());
+    }
+
+    /**
+     * Which of these paths a game's art or a listing's picture names. The rows
+     * are read with locks, because a plain read inside a transaction can miss a
+     * claim that has just been committed.
+     *
+     * @param  list<string>  $paths
+     * @return list<string>
+     */
+    private static function lockNamed(array $paths): array
+    {
+        $named = [];
+        foreach (['logo', 'banner', 'card'] as $kind) {
+            array_push($named, ...DB::table('game')->where($kind.'_staged_tier', 'bucket')->whereIn($kind.'_path', $paths)
+                ->lockForUpdate()->pluck($kind.'_path')->all());
+        }
+        foreach (self::LISTING_PICTURES as $table => $columns) {
+            foreach ($columns as $column) {
+                array_push($named, ...DB::table($table)->whereIn($column, $paths)->lockForUpdate()->pluck($column)->all());
+            }
+        }
+
+        return $named;
     }
 
     /**

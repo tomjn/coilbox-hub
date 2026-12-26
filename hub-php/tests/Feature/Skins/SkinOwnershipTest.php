@@ -3,6 +3,7 @@
 namespace Tests\Feature\Skins;
 
 use App\Domain\Moderation\Orphans;
+use App\Domain\Skins\SkinEdit;
 use App\Support\HubCache;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -171,6 +172,27 @@ class SkinOwnershipTest extends ModerationTestCase
         $this->assertNull($this->row()->image_path);
         $this->assertSame(0, DB::table('staged_object')->count());
         $this->get('/skin/'.self::SKIN)->assertDontSee('/assets/skins/', false);
+    }
+
+    public function test_a_picture_whose_path_is_being_deleted_is_refused_and_the_old_one_stays(): void
+    {
+        $this->ownedBy(self::AUTHOR);
+        $this->upload(self::AUTHOR, $this->png());
+        $before = $this->row();
+        $webp = 'skins/'.self::SKIN.'/image.webp';
+        DB::table('staged_object_deletion')->insert(['path' => $webp, 'reserved_at' => '2026-11-20 10:00:00.000000']);
+
+        $this->upload(self::AUTHOR, ImageAndCapsTest::webp(64, 64, true), 'a.webp');
+
+        $this->get('/skin/'.self::SKIN.'/edit')->assertSee(SkinEdit::MESSAGES['imageNotSaved']);
+        $this->assertEquals($before, $this->row());
+        Storage::disk('staged')->assertExists('skins/'.self::SKIN.'/image.png');
+
+        DB::table('staged_object_deletion')->delete();
+        $this->upload(self::AUTHOR, ImageAndCapsTest::webp(64, 64, true), 'a.webp');
+
+        $this->assertSame($webp, $this->row()->image_path);
+        Storage::disk('staged')->assertMissing('skins/'.self::SKIN.'/image.png');
     }
 
     public function test_someone_who_is_not_the_owner_cannot_upload_or_remove(): void

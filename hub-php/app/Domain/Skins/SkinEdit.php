@@ -3,8 +3,10 @@
 namespace App\Domain\Skins;
 
 use App\Domain\Assets\ImageHeader;
+use App\Domain\Assets\PicturePathReserved;
 use App\Domain\Assets\StagedObjectException;
 use App\Domain\Assets\StagedObjects;
+use App\Domain\Assets\StagedStorage;
 use App\Domain\Games\ImageUpload;
 use App\Domain\Widgets\WidgetEdit;
 use App\Support\HubCache;
@@ -55,12 +57,18 @@ final class SkinEdit
             return ['ok' => false, 'message' => self::MESSAGES['imageNotSaved']];
         }
         // The hash is over the bytes, so the picture's address changes with them.
-        DB::table('skin')->where('id', $id)->update([
-            'image_path' => $path,
-            'image_hash' => hash('sha256', $bytes),
-            'image_staged_tier' => 'bucket',
-            'updated_at' => self::now(),
-        ]);
+        try {
+            StagedStorage::claim($path, fn () => DB::table('skin')->where('id', $id)->update([
+                'image_path' => $path,
+                'image_hash' => hash('sha256', $bytes),
+                'image_staged_tier' => 'bucket',
+                'updated_at' => self::now(),
+            ]));
+        } catch (PicturePathReserved $e) {
+            Log::error("skinImage: {$path} was not claimed", ['error' => $e->getMessage()]);
+
+            return ['ok' => false, 'message' => self::MESSAGES['imageNotSaved']];
+        }
         HubCache::invalidate([HubCache::skin($id)]);
         if (is_string($before) && $before !== $path) {
             StagedObjects::remove([$before]);
