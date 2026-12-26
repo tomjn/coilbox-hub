@@ -228,6 +228,19 @@ class MirrorRequestsTest extends ModerationTestCase
         $this->assertSame('waiting', DB::table('mirror_request')->value('state'));
     }
 
+    public function test_approve_refuses_a_key_the_hub_already_has(): void
+    {
+        $this->fake();
+        $this->submit();
+        $this->mirrorOnHub('other', $this->key);
+
+        $result = MirrorRequests::approve($this->moderator(), self::MODERATOR, $this->key, self::identity());
+
+        $this->assertSame(['ok' => false, 'message' => 'A mirror with that public key is already on the hub.'], $result);
+        $this->assertSame('waiting', DB::table('mirror_request')->value('state'));
+        $this->assertSame(['other'], DB::table('mirror')->pluck('id')->all());
+    }
+
     public function test_reject_keeps_the_request_with_its_reason(): void
     {
         $this->fake();

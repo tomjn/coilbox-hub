@@ -71,7 +71,8 @@ class ArchiveDownloadApiTest extends TestCase
     public function test_redirects_to_the_mirror_and_counts_a_map(): void
     {
         $this->get('/api/v1/archives/'.self::MAP_SHA.'/download/jj-darkstars')
-            ->assertStatus(302)->assertRedirect('https://mirror.test/maps/Comet%20Catcher%201.8.sd7');
+            ->assertStatus(302)->assertRedirect('https://mirror.test/maps/Comet%20Catcher%201.8.sd7')
+            ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
 
         $this->assertSame([['map', self::MAP_ID, 1]], $this->counted());
     }

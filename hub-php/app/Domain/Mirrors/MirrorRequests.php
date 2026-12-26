@@ -180,7 +180,7 @@ final class MirrorRequests
             self::waiting($key)->update(['checked_at' => self::now(), 'state' => 'approved', 'decided_at' => self::now(), 'decided_by' => $moderatorId]);
 
             return self::answer(true, 'approved');
-        });
+        }, 3);
     }
 
     /**

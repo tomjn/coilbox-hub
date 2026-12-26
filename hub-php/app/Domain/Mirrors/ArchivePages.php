@@ -14,11 +14,14 @@ use Illuminate\Support\Facades\DB;
  * visitors, checked here:
  *
  * - {@see mine()}: a signed in account's own uploads and its games' uploads.
- * - {@see moderation()}: every listed upload, for moderators.
+ * - {@see moderation()}: the newest listed and removed uploads, for moderators.
  * - {@see forMap()}: a map's uploads, for whoever may edit the map.
  */
 final class ArchivePages
 {
+    /** How many recent and how many removed uploads the moderation page lists. */
+    private const LISTED = 100;
+
     /**
      * The visitor's own uploads, and every upload of a game they own, newest
      * first. Empty for somebody signed out. Was `my_archives`.
@@ -55,10 +58,10 @@ final class ArchivePages
 
     /**
      * Reported archives first, then the newest listed uploads whose file name
-     * holds the query. Null for anybody but a moderator. Was
-     * `moderation_archives`.
+     * holds the query, then the newest removals with who removed each and the
+     * note. Null for anybody but a moderator. Was `moderation_archives`.
      *
-     * @return array{reported: list<array<string, mixed>>, recent: list<array<string, mixed>>}|null
+     * @return array{reported: list<array<string, mixed>>, recent: list<array<string, mixed>>, removed: list<array<string, mixed>>}|null
      */
     public static function moderation(?Caller $client, ?string $query): ?array
     {
@@ -83,17 +86,29 @@ final class ArchivePages
         foreach (DB::table('archive')->where('state', 'listed')->orderByDesc('listed_at')->orderBy('id')->get() as $archive) {
             if ($query === '' || str_contains((string) $archive->filename_lower, $query)) {
                 $recent[] = $archive;
-                if (count($recent) === 100) {
+                if (count($recent) === self::LISTED) {
                     break;
                 }
             }
         }
 
-        $rows = self::moderationRows([...$reported, ...$recent]);
+        $removed = DB::table('archive')->where('state', 'removed')->orderByDesc('removed_at')->orderBy('id')->limit(self::LISTED)->get()->all();
+
+        $rows = self::moderationRows([...$reported, ...$recent, ...$removed]);
+        $removers = DB::table('profile')->whereIn('user_id', array_filter(array_column($removed, 'removed_by')))->pluck('display_name', 'user_id');
 
         return [
             'recent' => array_map(fn ($a) => $rows[$a->id], $recent),
             'reported' => array_map(fn ($a) => $rows[$a->id] + ['reports' => $reports[$a->id]], $reported),
+            'removed' => array_map(fn ($a) => [
+                // A mirror keeps its copy until its next sync. The page does not link to it.
+                'copies' => null,
+                'removed_at' => Dates::stored($a->removed_at),
+                'removal_reason' => $a->removal_reason,
+                'removal_note' => $a->removal_note,
+                'removed_by' => $a->removed_by,
+                'removed_by_name' => $removers[$a->removed_by] ?? null,
+            ] + $rows[$a->id], $removed),
         ];
     }
 

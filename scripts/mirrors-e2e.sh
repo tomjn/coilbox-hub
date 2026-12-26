@@ -37,7 +37,7 @@ PHP84_BIN="$(brew --prefix php@8.4)/bin"
 TMP=""
 DB_CONTAINER=""
 USER_ID=""
-JJ_DISABLED=0
+OTHER_MIRRORS=""
 MIRRORS_INSERTED=0
 STARTED_PORTS=()
 # The local MariaDB that scripts/local-services.sh up mariadb starts.
@@ -94,10 +94,13 @@ cleanup() {
     if [[ $MIRRORS_INSERTED -eq 1 ]]; then
       # Archives first, because archive.upload_mirror_id points at the mirrors.
       # archive_mirror rows go with them by cascade.
-      printf "delete from archive where internal_name like 'E2E Map v1.0 %%' or upload_mirror_id in ('e2e-a', 'e2e-b');\ndelete from mirror where id in ('e2e-a', 'e2e-b');\n" | sql >/dev/null
+      printf "delete from archive where internal_name like 'E2E Map v1.0 %%' or upload_mirror_id in ('e2e-a', 'e2e-b');\ndelete from map where map_name like 'E2E Map v1.0 %%';\ndelete from mirror where id in ('e2e-a', 'e2e-b');\n" | sql >/dev/null
+      # The stored catalogue lists the test mirrors and is signed with the test key.
+      # Counting a change makes the hub build a new one when next asked.
+      echo "update catalogue_state set changes = changes + 1;" | sql >/dev/null
     fi
-    if [[ $JJ_DISABLED -eq 1 ]]; then
-      echo "update mirror set enabled = true where id = 'jj-darkstars';" | sql >/dev/null
+    if [[ -n "$OTHER_MIRRORS" ]]; then
+      echo "update mirror set enabled = true where id in ($OTHER_MIRRORS);" | sql >/dev/null
     fi
     if [[ -n "$USER_ID" ]]; then
       # Refresh tokens and linked providers go with the account by cascade. Access
@@ -186,17 +189,31 @@ done
 # --- 2. Register the mirrors in the local database ---
 
 echo "select 1;" | sql >/dev/null || die "cannot run SQL in $DB_CONTAINER"
+# Random, so a rerun does not collide with rows a failed cleanup left behind.
+MAP_SUFFIX="$(openssl rand -hex 4)"
 MIRRORS_INSERTED=1
 sql >/dev/null <<SQL
 delete from archive where internal_name like 'E2E Map v1.0 %' or upload_mirror_id in ('e2e-a', 'e2e-b');
+delete from map where map_name like 'E2E Map v1.0 %';
 delete from mirror where id in ('e2e-a', 'e2e-b');
-insert into mirror (id, name, base_url, public_key, enabled, healthy) values
-  ('e2e-a', 'E2E mirror A', 'http://127.0.0.1:$MIRROR_A_PORT', '${MIRROR_PUBLIC[a]}', true, true),
-  ('e2e-b', 'E2E mirror B', 'http://127.0.0.1:$MIRROR_B_PORT', '${MIRROR_PUBLIC[b]}', true, true);
+insert into mirror (id, name, base_url, public_key, enabled, healthy, created_at) values
+  ('e2e-a', 'E2E mirror A', 'http://127.0.0.1:$MIRROR_A_PORT', '${MIRROR_PUBLIC[a]}', true, true, utc_timestamp(6)),
+  ('e2e-b', 'E2E mirror B', 'http://127.0.0.1:$MIRROR_B_PORT', '${MIRROR_PUBLIC[b]}', true, true, utc_timestamp(6));
 SQL
-# Disabled for the run so the real mirror gets no upload. Cleanup turns it back on.
-echo "update mirror set enabled = false where id = 'jj-darkstars';" | sql >/dev/null
-JJ_DISABLED=1
+# The hub takes a map's archive only once it has the map's facts, which Coilbox sends first.
+sql >/dev/null <<SQL
+insert into map (id, map_name, slug, width_elmos, height_elmos, world_height_min, world_height_max, appearance, curated_tags,
+  source_hash, source_archive, catalog_version, facts_digest, seen_at, created_at, updated_at) values
+  (uuid(), 'E2E Map v1.0 $MAP_SUFFIX', 'e2e-map-$MAP_SUFFIX', 1024, 1024, 0, 100, '{}', '[]',
+  'e2e', 'e2e', 1, 'e2e', utc_timestamp(6), utc_timestamp(6), utc_timestamp(6));
+SQL
+# The hub picks any healthy mirror for an upload, so every other mirror is switched
+# off for the run. Cleanup turns the ones that were on back on.
+OTHER_MIRRORS="$(echo "select coalesce(group_concat(quote(id)), '') from mirror where enabled and id not in ('e2e-a', 'e2e-b');" | sql)"
+if [[ -n "$OTHER_MIRRORS" ]]
+then
+  echo "update mirror set enabled = false where id in ($OTHER_MIRRORS);" | sql >/dev/null
+fi
 
 # --- 3. Start the mirrors and the hub ---
 
@@ -249,7 +266,7 @@ echo "test user signed in"
 # --- 5. Upload as Coilbox ---
 
 mkdir -p "$TMP/client"
-upload_out="$(php "$REPO/scripts/mirrors-e2e-upload.php" "$HUB_URL" "$TMP/client")" || die "the upload client failed"
+upload_out="$(php "$REPO/scripts/mirrors-e2e-upload.php" "$HUB_URL" "$TMP/client" "E2E Map v1.0 $MAP_SUFFIX")" || die "the upload client failed"
 unset E2E_ACCESS_TOKEN
 upload_json="$(tail -n 1 <<<"$upload_out")"
 FILENAME="$(json_get filename <<<"$upload_json")"
@@ -260,7 +277,7 @@ echo "hub lists archive $ARCHIVE_ID ($FILENAME)"
 
 # --- 6. Sync both mirrors, then check the files and the catalogue ---
 
-# Mirror A already holds the file from the upload. Mirror B has to fetch it from A.
+# The mirror the hub picked holds the file from the upload. The other has to fetch it.
 for id in a b
 do
   echo "sync mirror $id"
@@ -336,11 +353,11 @@ echo "hub took a mismatch report"
 
 # --- 8. The uploader withdraws it, and both mirrors delete it ---
 
-# Through the hub's remove_archive as the test user, the way the uploads page calls it.
+# As the test user, with the same call the uploads page makes.
 removed="$(hub_tinker '
-echo "removed:", json_encode(App\Data\Data::forUser("'"$USER_ID"'", "aal1")->rpc("remove_archive", ["p_id" => "'"$ARCHIVE_ID"'", "p_reason" => "withdrawn", "p_note" => null])), "\n";
+echo "removed:", App\Domain\Mirrors\Removal::removeArchive(App\Domain\Account\Caller::account("'"$USER_ID"'", "aal1"), "'"$ARCHIVE_ID"'", "withdrawn", null), "\n";
 ' | sed -n 's/^removed://p' | tail -n 1)"
-[[ "$removed" == '"removed"' ]] || die "remove_archive answered $removed"
+[[ "$removed" == "removed" ]] || die "withdrawing the archive answered $removed"
 echo "uploader withdrew the archive"
 
 open_reports="$(echo "select count(*) from archive_mismatch where archive_id = '$ARCHIVE_ID' and (not (handled_how <=> 'removed') or ip is not null);" | sql)"
