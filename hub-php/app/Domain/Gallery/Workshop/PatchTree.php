@@ -70,10 +70,14 @@ final class PatchTree
         $entry['branch']->insert(implode('.', $steps), $value);
     }
 
-    /** Indices first and in numeric order, then names in key order. */
-    public function toLua(string $indent): string
+    /**
+     * Indices first and in numeric order, then names in key order.
+     *
+     * @throws TooLarge when the patch is nested deeper than Lua reads, or `$room` runs out
+     */
+    public function toLua(string $indent, Room $room, int $level = 0): string
     {
-        $inner = $indent.Lua::INDENT;
+        $inner = Lua::deeper($indent);
         $entries = [];
         $indices = $this->indices;
         ksort($indices);
@@ -87,13 +91,15 @@ final class PatchTree
         $allScalars = true;
         $parts = [];
         foreach ($entries as [$key, $node]) {
+            $room->entry($key);
             if (array_key_exists('leaf', $node)) {
+                $room->value($node['leaf'], $level + 1);
                 $parts[] = $key.' = '.Lua::literal($node['leaf'], $inner);
                 if (Lua::isTable($node['leaf'])) {
                     $allScalars = false;
                 }
             } else {
-                $parts[] = $key.' = '.$node['branch']->toLua($inner);
+                $parts[] = $key.' = '.$node['branch']->toLua($inner, $room, $level + 1);
                 $allScalars = false;
             }
         }
