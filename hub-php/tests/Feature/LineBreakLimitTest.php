@@ -6,10 +6,7 @@ use App\Domain\Account\Caller;
 use App\Domain\Engines\Engines;
 use App\Domain\Gallery\ItemWrites;
 use App\Domain\Games\GameEdits;
-use App\Domain\Games\GameFacts;
-use App\Domain\Maps\Js;
 use App\Domain\Maps\MapEdits;
-use App\Domain\Maps\MapSubmit;
 use App\Domain\Maps\Report;
 use App\Domain\Mirrors\MirrorRequests;
 use App\Domain\Mirrors\UploadFacts;
@@ -194,21 +191,5 @@ class LineBreakLimitTest extends ModerationTestCase
 
         $this->assertSame(self::counted(4000), $map['description'] ?? $map);
         $this->assertSame(self::counted(Engines::NOTE_MAX), $engine['description'] ?? $engine);
-    }
-
-    public function test_game_and_map_facts_descriptions_at_their_limit_are_accepted(): void
-    {
-        $facts = GameFacts::parse(json_decode(json_encode([
-            'format' => GameFacts::FORMAT, 'version' => GameFacts::VERSION, 'shortname' => 'byar', 'release' => '1',
-            'units' => [['name' => 'armcom']], 'description' => self::typed(4000),
-        ])));
-        Js::parse(json_encode(['format' => MapSubmit::FORMAT, 'version' => MapSubmit::VERSION, 'maps' => [[
-            'map_name' => 'Comet', 'description' => self::typed(4000), 'source_archive' => 'Comet', 'source_hash' => 'h',
-            'catalog_version' => 1, 'width_elmos' => 512, 'height_elmos' => 512, 'world_height_min' => 0, 'world_height_max' => 1,
-        ]]]), $body);
-        $maps = MapSubmit::parse($body);
-
-        $this->assertStringContainsString(json_encode(self::counted(4000)), json_encode($facts));
-        $this->assertStringContainsString(json_encode(self::counted(4000)), json_encode($maps));
     }
 }

@@ -2,7 +2,6 @@
 
 namespace App\Domain\Games;
 
-use App\Support\Text;
 use stdClass;
 
 /**
@@ -261,7 +260,6 @@ final class GameFacts
     private static function optionalText(array $record, string $field, int $max): array
     {
         $value = $record[$field] ?? null;
-        $value = is_string($value) ? Text::unixLines($value) : $value;
         if ($value === null) {
             return ['ok' => true, 'value' => null];
         }

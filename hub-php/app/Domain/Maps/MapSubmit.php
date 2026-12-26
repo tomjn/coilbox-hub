@@ -2,7 +2,6 @@
 
 namespace App\Domain\Maps;
 
-use App\Support\Text;
 use stdClass;
 
 /**
@@ -230,7 +229,6 @@ final class MapSubmit
     private static function optionalText(stdClass $record, string $field): ?string
     {
         $value = $record->{$field} ?? null;
-        $value = is_string($value) ? Text::unixLines($value) : $value;
         if ($value === null) {
             return null;
         }
