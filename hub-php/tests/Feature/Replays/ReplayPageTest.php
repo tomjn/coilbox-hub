@@ -7,6 +7,7 @@ use App\Domain\Replays\OrderHeat;
 use App\Domain\Replays\ReplayPage;
 use App\Domain\Replays\Stream\Command;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -507,6 +508,23 @@ class ReplayPageTest extends ModerationTestCase
         $written = fn (float ...$values) => array_map(ReplayPage::total(...), $values);
 
         $this->assertSame(['999.9K', '1M', '999.9M', '1B', '999.9B', '1T', '1000T'], $written(999_949, 999_950, 999_949_999, 999_950_000, 999_949_999_999, 999_950_000_000, 1e15));
+    }
+
+    public function test_one_mirror_that_cannot_be_reached_does_not_stop_the_other_replays(): void
+    {
+        $this->listSf();
+        $this->listBar();
+        DB::table('replay')->update(['page_facts_at' => null]);
+        // The uploads' own fakes would still answer, so start again.
+        Http::swap(new Factory);
+        Http::fake(fn ($request) => str_contains($request->url(), self::BAR)
+            ? Http::failedConnection('Could not resolve host.')
+            : Http::response(self::file('sf-tumult')));
+
+        $this->artisan('replays:page-facts')
+            ->expectsOutputToContain('Could not resolve host.')
+            ->expectsOutputToContain('Wrote 1 replay, 1 failed.')
+            ->assertFailed();
     }
 
     public function test_orders_are_counted_on_coilboxs_grid(): void
