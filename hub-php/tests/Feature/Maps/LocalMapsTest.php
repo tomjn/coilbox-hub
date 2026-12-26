@@ -237,7 +237,7 @@ class LocalMapsTest extends ModerationTestCase
         DB::table('author_alias')->insert(['from_key' => 'beh', 'to_key' => 'beherith', 'set_at' => '2026-10-01 10:00:00.000000']);
         DB::table('author_owner')->insert(['key' => 'beherith', 'user_id' => self::USER, 'created_at' => '2026-10-01 10:00:00.000000']);
 
-        $profile = Contributions::load(Caller::nobody(), self::USER);
+        $profile = Contributions::load(self::USER);
 
         $this->assertSame(3, $profile['maps']['count']);
         $this->assertSame(['comet', 'dune', 'both'], array_column($profile['maps']['recent'], 'slug'));
