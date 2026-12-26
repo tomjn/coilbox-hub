@@ -125,6 +125,8 @@ class ReplayModerationTest extends ModerationTestCase
         $handled = DB::table('report')->where('id', $report)->first();
         $this->assertSame(['upheld', self::MODERATOR], [$handled->outcome, $handled->handled_by]);
         $this->assertNotNull($handled->handled_at);
+        $this->assertSame([[self::OWNER, $report]],
+            DB::table('community_point')->where('kind', 'report')->get()->map(fn ($p) => [$p->user_id, $p->subject])->all());
 
         $removed = $this->get('/api/v1/catalogue')->assertOk()->json('removed');
         $this->assertEqualsCanonicalizing(
