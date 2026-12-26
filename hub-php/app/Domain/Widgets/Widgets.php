@@ -76,6 +76,13 @@ final class Widgets
                 ->where('g.shortname', $filters->game)->select('wg.widget_id'))
                 ->orWhereNotIn('id', DB::table('widget_game')->select('widget_id')));
         }
+
+        return self::shape(self::matching($query, $filters)->get()->all());
+    }
+
+    /** The author filter, search and sort of a gallery page, for widgets and skins. */
+    public static function matching(Builder $query, Filters $filters): Builder
+    {
         if ($filters->author !== []) {
             $query->whereIn('author', $filters->author);
         }
@@ -89,7 +96,7 @@ final class Widgets
             ? $query->orderBy('title')->orderBy('id')
             : $query->orderByDesc('created_at')->orderBy('id');
 
-        return self::shape($query->get()->all());
+        return $query;
     }
 
     /**

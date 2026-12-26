@@ -95,21 +95,8 @@ final class Skins
             || $filters->map !== null || $filters->tag !== [] || $filters->account !== []) {
             return [];
         }
-        $query = self::listed();
-        if ($filters->author !== []) {
-            $query->whereIn('author', $filters->author);
-        }
-        if ($filters->q !== null) {
-            // LOWER on both sides, because MariaDB compares these columns case sensitively.
-            $like = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_strtolower($filters->q)).'%';
-            $query->where(fn (Builder $q) => $q->whereRaw("LOWER(title) LIKE ? ESCAPE '!'", [$like])
-                ->orWhereRaw("LOWER(description) LIKE ? ESCAPE '!'", [$like]));
-        }
-        $filters->sort === 'title'
-            ? $query->orderBy('title')->orderBy('id')
-            : $query->orderByDesc('created_at')->orderBy('id');
 
-        return $query->get()->map(self::shape(...))->all();
+        return Widgets::matching(self::listed(), $filters)->get()->map(self::shape(...))->all();
     }
 
     /**
