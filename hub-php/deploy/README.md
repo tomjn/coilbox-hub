@@ -286,15 +286,6 @@ Each map page's team sizes and faction win rates come from `replay_map_share`. R
 1. `sudo -u www-data php artisan replays:map-totals --dry-run` lists the replays it would count.
 2. `sudo -u www-data php artisan replays:map-totals` counts them.
 
-## Map drawings from replays checked before #899
-
-The replay check keeps what players drew on the map, which the unit map draws and the "Events and chat" tab lists. Replays checked before that have none until `replays:map-drawings` reads their files again from their mirrors. Run it in `/srv/www/hub.coilbox.org/current` once the release with it is live:
-
-1. `sudo -u www-data php artisan replays:map-drawings --dry-run` lists the listed replays it would read and writes nothing.
-2. `sudo -u www-data php artisan replays:map-drawings` reads them and says how many drawings each file gave.
-
-A replay whose file cannot be fetched or read is printed as an error, and the command exits with a failure after doing the rest. Running it again reads only the replays that failed. To read one replay again, give its game id after the command name.
-
 ## Taking a map down, or putting it back (#986)
 
 A map whose `listed` column is false has no page, no card on `/maps`, no entry in `GET /api/v1/maps` or the map lookup, and no line in the sitemap. A map pack that names it still shows it, marked taken down. The `asset_licence` rows for maps no longer decide this. They stay as the record of the August 2026 decision, and the migration that added `listed` unlisted every map one of them denied.
