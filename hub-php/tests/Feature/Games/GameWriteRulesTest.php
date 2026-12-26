@@ -4,7 +4,6 @@ namespace Tests\Feature\Games;
 
 use App\Domain\Games\GameWrites;
 use Closure;
-use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -31,7 +30,6 @@ class GameWriteRulesTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->withoutMiddleware(ValidateCsrfToken::class);
         Storage::fake('staged');
         $this->seedCatalogue();
         DB::table('game')->where('id', self::GAME)->update(['logo_path' => 'games/BA/logo.png', 'logo_hash' => 'h', 'logo_staged_tier' => 'bucket']);

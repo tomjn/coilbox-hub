@@ -6,7 +6,6 @@ use App\Domain\Games\GameEdits;
 use App\Domain\Games\ImageUpload;
 use App\Domain\Moderation\GameDecisions;
 use Illuminate\Foundation\Http\Middleware\TrimStrings;
-use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -32,7 +31,6 @@ class GameEditTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->withoutMiddleware(ValidateCsrfToken::class);
         Storage::fake('staged');
         DB::table('game')->insert($this->gameRow(self::GAME, 'BA', [
             'display_name' => 'Balanced Annihilation', 'conquest_factions' => '[{"name":"Arm"}]', 'owner_user_id' => self::OWNER,

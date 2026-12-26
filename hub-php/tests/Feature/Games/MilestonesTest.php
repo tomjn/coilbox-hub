@@ -3,7 +3,6 @@
 namespace Tests\Feature\Games;
 
 use App\Domain\Games\Milestones;
-use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\SeedsGameCatalogue;
@@ -25,7 +24,6 @@ class MilestonesTest extends TestCase
     {
         parent::setUp();
         $this->seedCatalogue();
-        $this->withoutMiddleware(ValidateCsrfToken::class);
 
         $at = '2026-08-21 10:00:00.000000';
         $units = [

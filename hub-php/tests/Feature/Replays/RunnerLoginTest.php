@@ -4,7 +4,6 @@ namespace Tests\Feature\Replays;
 
 use App\Domain\Replays\RunnerKeys;
 use App\Domain\Replays\RunnerLogins;
-use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
@@ -20,7 +19,6 @@ class RunnerLoginTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->withoutMiddleware(ValidateCsrfToken::class);
         config(['app.url' => 'https://hub.test']);
     }
 

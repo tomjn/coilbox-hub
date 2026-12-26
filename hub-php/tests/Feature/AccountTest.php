@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Domain\Points\CommunityPoints;
-use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -11,12 +10,6 @@ use Tests\TestCase;
 class AccountTest extends TestCase
 {
     use RefreshDatabase;
-
-    protected function setUp(): void
-    {
-        parent::setUp();
-        $this->withoutMiddleware(ValidateCsrfToken::class);
-    }
 
     /** A signed in session at the given authenticator level. */
     private function signedIn(string $aal = 'aal1'): static

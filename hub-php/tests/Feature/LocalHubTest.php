@@ -6,7 +6,6 @@ use App\Auth\HubSession;
 use App\Auth\LocalSignIn;
 use App\Domain\Account\Caller;
 use Database\Seeders\DatabaseSeeder;
-use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -18,16 +17,14 @@ class LocalHubTest extends TestCase
 
     public function test_local_sign_in_does_not_exist_in_testing(): void
     {
-        $this->withoutMiddleware(ValidateCsrfToken::class)
-            ->post('/auth/local', ['name' => 'dev'])->assertNotFound();
+        $this->post('/auth/local', ['name' => 'dev'])->assertNotFound();
         $this->get('/sign-in')->assertOk()->assertDontSee('Local sign in');
     }
 
     public function test_local_sign_in_does_not_exist_in_production(): void
     {
         $this->registerLocalRoutes('production');
-        $this->withoutMiddleware(ValidateCsrfToken::class)
-            ->post('/auth/local', ['name' => 'dev'])->assertNotFound();
+        $this->post('/auth/local', ['name' => 'dev'])->assertNotFound();
         $this->assertFalse(LocalSignIn::allowed('127.0.0.1'));
         $this->get('/sign-in')->assertOk()->assertDontSee('Local sign in');
     }
@@ -37,16 +34,14 @@ class LocalHubTest extends TestCase
         $this->registerLocalRoutes('local');
         $this->get('/sign-in')->assertOk()->assertSee('Local sign in');
 
-        $this->withoutMiddleware(ValidateCsrfToken::class)
-            ->post('/auth/local', ['name' => 'Dev', 'next' => '/widgets/new'])
+        $this->post('/auth/local', ['name' => 'Dev', 'next' => '/widgets/new'])
             ->assertRedirect('/widgets/new');
         $first = HubSession::userId();
         $this->assertNotNull($first);
         $this->assertSame('Dev', DB::table('profile')->where('user_id', $first)->value('display_name'));
 
         HubSession::signOut();
-        $this->withoutMiddleware(ValidateCsrfToken::class)
-            ->post('/auth/local', ['name' => 'dev'])->assertRedirect('/');
+        $this->post('/auth/local', ['name' => 'dev'])->assertRedirect('/');
         $this->assertSame($first, HubSession::userId());
         $this->assertSame(1, DB::table('auth_identity')->where('provider', LocalSignIn::PROVIDER)->count());
     }
@@ -54,8 +49,7 @@ class LocalHubTest extends TestCase
     public function test_local_sign_in_refuses_another_machine(): void
     {
         $this->registerLocalRoutes('local');
-        $this->withoutMiddleware(ValidateCsrfToken::class)
-            ->withServerVariables(['REMOTE_ADDR' => '203.0.113.7'])
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.7'])
             ->post('/auth/local', ['name' => 'dev'])->assertNotFound();
         $this->assertSame(0, DB::table('auth_identity')->where('provider', LocalSignIn::PROVIDER)->count());
     }
@@ -63,8 +57,7 @@ class LocalHubTest extends TestCase
     public function test_local_sign_in_refuses_a_bad_name(): void
     {
         $this->registerLocalRoutes('local');
-        $this->withoutMiddleware(ValidateCsrfToken::class)
-            ->post('/auth/local', ['name' => '<script>'])->assertRedirect();
+        $this->post('/auth/local', ['name' => '<script>'])->assertRedirect();
         $this->assertNull(HubSession::userId());
         $this->assertSame(0, DB::table('auth_identity')->where('provider', LocalSignIn::PROVIDER)->count());
     }
@@ -94,7 +87,7 @@ class LocalHubTest extends TestCase
     public function test_a_local_profile_page_loads(): void
     {
         $this->registerLocalRoutes('local');
-        $this->withoutMiddleware(ValidateCsrfToken::class)->post('/auth/local', ['name' => 'Dev']);
+        $this->post('/auth/local', ['name' => 'Dev']);
         $userId = HubSession::userId();
 
         $this->followingRedirects()->get('/profile/'.$userId)->assertOk()->assertSee('Dev');
