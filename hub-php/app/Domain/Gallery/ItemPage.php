@@ -40,11 +40,8 @@ final class ItemPage
     {
         $view = HubCache::remember('item:'.$id, [HubCache::ITEMS, HubCache::item($id), HubCache::ASSETS, HubCache::MAPS], HubCache::HOURS, function () use ($id) {
             $client = Caller::nobody();
-            try {
-                $row = Items::first(Items::live()->where('item.id', $id)->select(self::columns()));
-            } catch (QueryException) {
-                return null;
-            }
+            // A failed read throws, so it is not cached as "not found".
+            $row = Items::first(Items::live()->where('item.id', $id)->select(self::columns()));
             if ($row === null) {
                 return null;
             }

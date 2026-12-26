@@ -5,6 +5,7 @@ namespace App\Domain\Gallery;
 use App\Domain\Assets\Asset;
 use App\Domain\Assets\AssetResolver;
 use App\Domain\Games\Units;
+use App\Support\HubCache;
 use Illuminate\Database\QueryException;
 
 /**
@@ -98,6 +99,8 @@ final class Cards
         try {
             $rows = Items::parts(array_column($cards, 'id'), self::UNIT_PATHS);
         } catch (QueryException) {
+            HubCache::doNotKeep();
+
             return [];
         }
 
@@ -205,6 +208,8 @@ final class Cards
         try {
             $parts = Items::parts(array_column($drawable, 'id'), self::SHAPE_PATHS);
         } catch (QueryException) {
+            HubCache::doNotKeep();
+
             return [];
         }
 
@@ -244,6 +249,8 @@ final class Cards
         try {
             $rows = Items::parts(array_column($projects, 'id'), self::COUNT_PATHS, ['clones']);
         } catch (QueryException) {
+            HubCache::doNotKeep();
+
             return [];
         }
         $counts = [];

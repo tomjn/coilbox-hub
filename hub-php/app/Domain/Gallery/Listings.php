@@ -52,6 +52,7 @@ final class Listings
             try {
                 $items = Items::summaries(Items::live()->orderByDesc('item.created_at')->orderBy('item.id')->limit(self::NEWEST));
             } catch (QueryException) {
+                HubCache::doNotKeep();
                 $items = [];
             }
 
@@ -67,6 +68,7 @@ final class Listings
                 $items = Items::summaries(Items::live()->whereNotNull('item.featured_at')
                     ->orderByDesc('item.featured_at')->orderBy('item.id')->limit(3));
             } catch (QueryException) {
+                HubCache::doNotKeep();
                 $items = [];
             }
 
@@ -235,6 +237,8 @@ final class Listings
         try {
             return [...Items::page($filters, $start, $size), 'error' => null];
         } catch (QueryException $e) {
+            HubCache::doNotKeep();
+
             return ['items' => [], 'count' => 0, 'error' => $e->getMessage()];
         }
     }
@@ -268,6 +272,7 @@ final class Listings
             try {
                 $rows = Items::facets();
             } catch (QueryException) {
+                HubCache::doNotKeep();
                 $rows = null;
             }
 

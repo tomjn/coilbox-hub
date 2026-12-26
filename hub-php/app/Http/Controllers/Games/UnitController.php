@@ -143,7 +143,11 @@ class UnitController extends Controller
     {
         // A hidden game is invisible at every level, as on the game's own page.
         $game = Cached::gamePage($shortname);
-        $labels = Cached::unitNameLabels($shortname);
+        $labels = Cached::unitNameLabelsRead($shortname);
+        // An unread list is not a missing unit, so it is not a 404.
+        if ($game !== null && $labels === null) {
+            abort(500);
+        }
         $self = $labels[Js::lower($unit)] ?? null;
         if ($game === null || $self === null || $self['name'] !== $unit) {
             abort(404);

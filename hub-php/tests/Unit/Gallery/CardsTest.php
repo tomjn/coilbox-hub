@@ -3,6 +3,7 @@
 namespace Tests\Unit\Gallery;
 
 use App\Domain\Gallery\Cards;
+use App\Support\HubCache;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\SeedsGalleryRows;
@@ -523,5 +524,18 @@ class CardsTest extends TestCase
     {
         $this->assertSame('1 unit · 3 fields', Cards::projectCountLine(['unitsTouched' => 1, 'fields' => 3, 'clones' => 0, 'menuOps' => 0, 'disabled' => 0]));
         $this->assertSame('', Cards::projectCountLine([]));
+    }
+
+    public function test_a_card_read_that_failed_marks_the_answer_as_not_to_keep(): void
+    {
+        $reads = [
+            'pictures' => fn () => Cards::unitPictures([['id' => 'a', 'kind' => 'module', 'game_key' => 'ba']]),
+            'shapes' => fn () => Cards::shapes([['id' => 'a', 'kind' => 'blueprint', 'mode' => null]]),
+            'counts' => fn () => Cards::counts([['id' => 'a', 'kind' => 'mod-project']]),
+        ];
+        foreach ($reads as $name => $read) {
+            $this->withBrokenDatabase(fn () => HubCache::remember('cards:'.$name, [], 60, $read));
+            $this->assertSame('again', HubCache::remember('cards:'.$name, [], 60, fn () => 'again'), $name);
+        }
     }
 }

@@ -5,9 +5,11 @@ namespace Tests\Feature\Gallery;
 use App\Domain\Assets\AuthDiscovery;
 use App\Domain\Container\Container;
 use App\Domain\Gallery\ApiItems;
+use App\Domain\Gallery\Listings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\SeedsGalleryRows;
+use Tests\Concerns\SeedsMapRows;
 use Tests\TestCase;
 
 /** The gallery's public pages. */
@@ -15,6 +17,7 @@ class PagesTest extends TestCase
 {
     use RefreshDatabase;
     use SeedsGalleryRows;
+    use SeedsMapRows;
 
     protected function setUp(): void
     {
@@ -124,5 +127,72 @@ class PagesTest extends TestCase
         $this->get('/?error=no_code')->assertOk()->assertSee('Signing in was not finished.');
         $this->get('/?deleted=1')->assertOk()->assertSee('Your account has been deleted.');
         $this->get('/')->assertOk()->assertDontSee('role="alert"', false)->assertDontSee('role="status"', false);
+    }
+
+    public function test_an_item_page_read_that_failed_is_not_kept(): void
+    {
+        $id = $this->galleryItem(['title' => 'Kept item']);
+
+        $this->failQueriesOn('item');
+        $this->get('/item/'.$id)->assertStatus(500);
+
+        $this->failQueriesOn(null);
+        $this->get('/item/'.$id)->assertOk()->assertSee('Kept item');
+    }
+
+    public function test_a_gallery_read_that_failed_is_not_kept(): void
+    {
+        $this->galleryItem(['title' => 'Kept item']);
+
+        $this->failQueriesOn('item');
+        $this->get('/gallery')->assertOk()->assertSee('The gallery could not be read just now')->assertDontSee('Kept item');
+
+        $this->failQueriesOn(null);
+        $this->get('/gallery')->assertOk()->assertDontSee('could not be read')->assertSee('Kept item');
+    }
+
+    public function test_a_landing_page_read_that_failed_is_not_kept(): void
+    {
+        $this->galleryItem(['title' => 'Kept item', 'featured_at' => '2026-11-02 10:00:00.000000']);
+
+        $this->failQueriesOn('item');
+        $this->get('/')->assertOk()->assertDontSee('Kept item');
+
+        $this->failQueriesOn(null);
+        $this->get('/')->assertOk()->assertSee('Kept item');
+        $this->assertCount(1, Listings::featured()['cards']);
+        $this->assertCount(1, Listings::newest()['cards']);
+    }
+
+    public function test_cards_drawn_without_their_pictures_are_not_kept(): void
+    {
+        $this->galleryItem(['map_name' => 'Seed Map']);
+        $this->galleryMapPicture('Seed Map');
+
+        $this->failQueriesOn('asset');
+        $this->get('/gallery')->assertOk()->assertSee('An item')->assertDontSee('maps/seed-map.webp');
+
+        $this->failQueriesOn(null);
+        $this->get('/gallery')->assertOk()->assertSee('maps/seed-map.webp');
+    }
+
+    public function test_filter_chips_read_that_failed_are_not_kept(): void
+    {
+        $this->galleryItem();
+
+        $this->failQueriesOn('item');
+        $this->assertSame([], Listings::facets()['kinds']);
+
+        $this->failQueriesOn(null);
+        $this->assertSame(['preset'], Listings::facets()['kinds']);
+    }
+
+    public function test_an_unknown_item_is_still_kept_as_not_found(): void
+    {
+        $id = '11111111-1111-4111-8111-111111111111';
+        $this->get('/item/'.$id)->assertNotFound();
+
+        $this->galleryItem(['id' => $id]);
+        $this->get('/item/'.$id)->assertNotFound();
     }
 }

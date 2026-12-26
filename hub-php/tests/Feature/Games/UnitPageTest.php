@@ -261,6 +261,17 @@ class UnitPageTest extends TestCase
             ->assertSee('The catalogue could not be read just now. Try again in a moment.');
     }
 
+    public function test_a_comparison_whose_unit_list_cannot_be_read_is_an_error_not_a_missing_page(): void
+    {
+        $this->addUnitCatalog();
+        // The game page is cached and reads fine, and the unit list read fails.
+        $this->assertNotNull(Cached::gamePage('BA'));
+
+        $this->withBrokenDatabase(fn () => $this->get('/games/BA/units/armcom/compare?with=armsolar'))->assertStatus(500);
+
+        $this->get('/games/BA/units/armcom/compare?with=armsolar')->assertOk();
+    }
+
     public function test_a_comparison_of_a_hidden_or_unknown_unit_is_not_found(): void
     {
         $this->addGame();
