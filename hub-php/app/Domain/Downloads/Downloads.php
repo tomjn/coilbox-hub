@@ -140,9 +140,9 @@ final class Downloads
 
     /**
      * The id of the map, visible game, live item, listed widget or skin, or
-     * listed engine build a download names, or null when there is none or the read failed. Read as
-     * admin, because a map behind the licence gate still counts. An engine is
-     * named by its hash, so each build of a version counts on its own.
+     * listed engine build a download names, or null when there is none or the read failed. A map
+     * that is not listed still counts. An engine is named by its hash, so each
+     * build of a version counts on its own.
      */
     private static function targetId(string $kind, string $target): ?string
     {

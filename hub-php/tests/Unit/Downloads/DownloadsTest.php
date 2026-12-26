@@ -81,11 +81,10 @@ class DownloadsTest extends TestCase
         $this->assertSame('garbage', Downloads::network('garbage'));
     }
 
-    public function test_record_looks_the_map_up_by_name_even_behind_the_licence_gate_and_counts_it(): void
+    public function test_record_looks_an_unlisted_map_up_by_name_and_counts_it(): void
     {
-        $this->seedRed();
-        // Taken down for licence reasons, so its page says not found, and a download still counts.
-        $this->seedMapLicence('Red', 'denied', 'denied');
+        // Taken down, so its page says not found, and a download still counts.
+        $this->seedMap(self::MAP_ID, 'Red', 'red', ['listed' => false]);
 
         $this->assertTrue(Downloads::record('map', 'Red', $this->request()));
 
