@@ -81,7 +81,10 @@ final class BarPack
      */
     public static function minify(string $source): string
     {
-        $chars = preg_split('//u', $source, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        // Runs of spaces and of plain word characters are one item each, or deep
+        // indentation would take far more memory than the text. Nothing below
+        // treats any character of a run apart from the rest of it.
+        $chars = preg_match_all('/ +|[A-Za-z0-9_]+|./us', $source, $matches) ? $matches[0] : [];
         $count = count($chars);
         $out = '';
         $short = null;
@@ -146,7 +149,7 @@ final class BarPack
 
                 continue;
             }
-            if (preg_match('/^['.Js::WS.']$/u', $c) === 1) {
+            if (preg_match('/^['.Js::WS.']+$/Du', $c) === 1) {
                 $pendingSpace = $out !== '';
 
                 continue;
