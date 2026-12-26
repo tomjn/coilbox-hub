@@ -85,7 +85,7 @@ final class StreamReader
     {
         $this->b = $bytes;
         $this->frame = Stream::PREGAME;
-        $orderAt = $orderFrame = $selections = $chat = $system = $starts = $events = $lua = $drawings = [];
+        $orderAt = $orderFrame = $chat = $starts = $events = $lua = $drawings = [];
         $packets = $luaCount = 0;
 
         $at = $start;
@@ -140,7 +140,6 @@ final class StreamReader
                     if (($len - 4) % 2 !== 0) {
                         $this->bad($p);
                     }
-                    $selections[] = new Selection($this->frame, ord($bytes[$p + 3]), $len > 4 ? array_values(unpack('v*', substr($bytes, $p + 4, $len - 4))) : []);
                     break;
                 case self::CHAT:
                     $this->sized8($p, $len, 5);
@@ -158,7 +157,8 @@ final class StreamReader
                     break;
                 case self::SYSTEMMSG:
                     $this->sized16($p, $len, 5);
-                    $system[] = new SystemMessage($this->frame, ord($bytes[$p + 3]), $this->cstr($p + 4, $p + $len));
+                    // Nothing keeps the text. The call refuses a message with no end.
+                    $this->cstr($p + 4, $p + $len);
                     break;
                 case self::STARTPOS:
                     $this->fixed($p, $len, 16);
@@ -205,9 +205,7 @@ final class StreamReader
             packets: $packets,
             lastFrame: $this->frame,
             orders: new Orders($bytes, $orderAt, $orderFrame),
-            selections: $selections,
             chat: $chat,
-            systemMessages: $system,
             startPositionMessages: $starts,
             events: $events,
             mapDrawings: $drawings,

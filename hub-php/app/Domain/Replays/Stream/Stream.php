@@ -15,12 +15,8 @@ final readonly class Stream
         public int $packets,
         public int $lastFrame,
         public Orders $orders,
-        /** @var list<Selection> */
-        public array $selections,
         /** @var list<ChatMessage> */
         public array $chat,
-        /** @var list<SystemMessage> */
-        public array $systemMessages,
         /** @var list<StartPosition> every start position message, in order */
         public array $startPositionMessages,
         /** @var list<Event> */

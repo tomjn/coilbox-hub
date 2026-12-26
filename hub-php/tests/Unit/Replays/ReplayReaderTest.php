@@ -75,11 +75,9 @@ class ReplayReaderTest extends TestCase
             '2/lua' => 295, '2/selection' => 145, '3/lua' => 349, '3/selection' => 107,
             '4/lua' => 195, '4/selection' => 85, '5/lua' => 225, '5/selection' => 134,
         ], $this->orderCounts($r));
-        $this->assertCount(76, $r->stream->selections);
         $this->assertCount(46, $r->stream->chat);
         $this->assertSame('ex go ahead', $r->stream->chat[0]->text);
         $this->assertSame(-1, $r->stream->chat[0]->frame);
-        $this->assertCount(24, $r->stream->systemMessages);
 
         $died = $r->stream->eventsOf(Event::TEAM_DIED);
         $this->assertSame([0, 1, 2], array_map(fn (Event $e) => $e->data['team'], $died));
