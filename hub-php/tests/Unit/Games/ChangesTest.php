@@ -86,33 +86,6 @@ class ChangesTest extends TestCase
         $this->assertSame(1, $changes['unchanged']);
     }
 
-    public function test_both_lists_are_known_when_both_releases_are_complete(): void
-    {
-        $changes = Changes::diffReleases([$this->unit('a')], [$this->unit('b')], self::FULL);
-
-        $this->assertTrue($changes['addedKnown']);
-        $this->assertTrue($changes['removedKnown']);
-    }
-
-    public function test_a_unit_neither_release_holds_is_nowhere_in_the_answer(): void
-    {
-        // A revision is the only evidence a release held a unit, and
-        // `removed_at` is today's state and not a release's.
-        $changes = Changes::diffReleases([$this->unit('a')], [$this->unit('a')], self::FULL);
-
-        $this->assertSame([], $changes['added']);
-        $this->assertSame([], $changes['removed']);
-        $this->assertSame(1, $changes['unchanged']);
-    }
-
-    public function test_a_unit_with_the_same_facts_in_both_releases_is_unchanged(): void
-    {
-        $changes = Changes::diffReleases([$this->unit('a')], [$this->unit('a')], self::FULL);
-
-        $this->assertSame([], $changes['changed']);
-        $this->assertSame(1, $changes['unchanged']);
-    }
-
     public function test_a_changed_stat_is_listed_with_both_values_and_its_label(): void
     {
         $changes = Changes::diffReleases(

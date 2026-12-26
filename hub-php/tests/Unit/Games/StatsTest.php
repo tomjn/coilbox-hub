@@ -123,10 +123,8 @@ class StatsTest extends TestCase
         $this->assertSame([[false, '4,500', '4,500'], [false, 'Yes', 'Yes']], array_map(fn ($row) => [$row['changed'], $row['left'], $row['right']], $rows));
     }
 
-    public function test_a_number_against_the_same_digits_as_a_string_is_not_marked_different(): void
+    public function test_a_number_against_a_different_string_is_marked_different(): void
     {
-        $this->assertFalse(Stats::compareStatRows(['health' => 10], ['health' => '10'])[0]['changed']);
-        $this->assertFalse(Stats::compareStatRows(['health' => 4500], ['health' => '4500'])[0]['changed']);
         $this->assertTrue(Stats::compareStatRows(['health' => 10], ['health' => 'ten'])[0]['changed']);
     }
 

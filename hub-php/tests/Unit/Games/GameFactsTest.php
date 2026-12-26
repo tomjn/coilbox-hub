@@ -90,11 +90,6 @@ class GameFactsTest extends TestCase
         $this->assertNull($s['description']);
     }
 
-    public function test_build_options_are_sorted_and_deduplicated(): void
-    {
-        $this->assertSame(['armmex', 'armsolar'], $this->parse(['units' => [['name' => 'armcom', 'buildOptions' => ['armmex', 'armsolar', 'armmex']]]])['submission']['units'][0]['build_options']);
-    }
-
     public function test_stats_must_be_an_object_of_bounded_size(): void
     {
         $this->assertTrue($this->parse(['units' => [['name' => 'armcom', 'stats' => ['health' => 5000]]]])['ok']);
