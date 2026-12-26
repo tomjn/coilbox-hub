@@ -66,12 +66,12 @@ final class Listing
      */
     public static function parseFilters(array $params): array
     {
-        $sort = self::one($params['sort'] ?? null);
+        $sort = GalleryQuery::one($params['sort'] ?? null);
         // Lower cased, because the derived tags are and a chip carries whatever case it was written in.
-        $tags = array_values(array_unique(array_map(mb_strtolower(...), self::many($params['tag'] ?? null))));
-        $sizeParam = self::one($params['size'] ?? null);
+        $tags = array_values(array_unique(array_map(mb_strtolower(...), GalleryQuery::many($params['tag'] ?? null))));
+        $sizeParam = GalleryQuery::one($params['size'] ?? null);
         $size = self::isSize($sizeParam) ? $sizeParam : null;
-        $played = self::one($params['played'] ?? null);
+        $played = GalleryQuery::one($params['played'] ?? null);
         // `tag=small` from a card's chip is the size filter, so the form shows it in the Size box.
         if ($size === null) {
             foreach ($tags as $index => $tag) {
@@ -84,16 +84,16 @@ final class Listing
         }
 
         return [
-            'q' => self::one($params['q'] ?? null),
+            'q' => GalleryQuery::one($params['q'] ?? null),
             'tag' => $tags,
-            'author' => self::one($params['author'] ?? null),
+            'author' => GalleryQuery::one($params['author'] ?? null),
             'size' => $size,
-            'players' => self::counted(self::one($params['players'] ?? null)),
-            'play' => array_values(array_unique(array_filter(self::many($params['play'] ?? null), fn (string $type) => in_array($type, self::PLAY_TYPES, true)))),
+            'players' => self::counted(GalleryQuery::one($params['players'] ?? null)),
+            'play' => array_values(array_unique(array_filter(GalleryQuery::many($params['play'] ?? null), fn (string $type) => in_array($type, self::PLAY_TYPES, true)))),
             'played' => in_array($played, MapTotals::BANDS, true) ? $played : null,
-            'featured' => self::one($params['featured'] ?? null) === '1',
+            'featured' => GalleryQuery::one($params['featured'] ?? null) === '1',
             'sort' => $sort !== null && in_array($sort, self::SORTS, true) ? $sort : self::DEFAULT_SORT,
-            'page' => GalleryQuery::parsePage(self::one($params['page'] ?? null), self::PAGE_SIZE) ?? 1,
+            'page' => GalleryQuery::parsePage(GalleryQuery::one($params['page'] ?? null), self::PAGE_SIZE) ?? 1,
         ];
     }
 
@@ -316,33 +316,6 @@ final class Listing
         }
 
         return $pictures;
-    }
-
-    /** The first value, trimmed, with an empty one treated as absent. @param string|list<string>|null $value */
-    private static function one(string|array|null $value): ?string
-    {
-        $first = is_array($value) ? ($value[0] ?? null) : $value;
-        if ($first === null) {
-            return null;
-        }
-        $trimmed = Js::trim($first);
-
-        return $trimmed !== '' ? $trimmed : null;
-    }
-
-    /** Every value, trimmed, with blanks dropped and repeats removed. @param string|list<string>|null $value @return list<string> */
-    private static function many(string|array|null $value): array
-    {
-        $values = is_array($value) ? $value : [$value];
-        $kept = [];
-        foreach ($values as $item) {
-            $trimmed = $item === null ? '' : Js::trim($item);
-            if ($trimmed !== '') {
-                $kept[] = $trimmed;
-            }
-        }
-
-        return array_values(array_unique($kept));
     }
 
     /** `Number.parseInt` of at least one, or null. */

@@ -237,8 +237,8 @@ final class GalleryQuery
         return (float) ($m[1].$m[2]);
     }
 
-    /** @param string|list<string>|null $value */
-    private static function one(string|array|null $value): ?string
+    /** The first value, trimmed, with an empty one treated as absent. @param string|list<string>|null $value */
+    public static function one(string|array|null $value): ?string
     {
         $first = is_array($value) ? ($value[0] ?? null) : $value;
         if ($first === null) {
@@ -255,7 +255,7 @@ final class GalleryQuery
      * @param  string|list<string>|null  $value
      * @return list<string>
      */
-    private static function many(string|array|null $value): array
+    public static function many(string|array|null $value): array
     {
         $values = is_array($value) ? $value : ($value === null ? [] : [$value]);
         $seen = [];
