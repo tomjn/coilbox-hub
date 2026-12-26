@@ -181,6 +181,17 @@ class ReplayAdvantageTest extends ModerationTestCase
         $this->assertStringContainsString('style="left: 60%"', $page);
     }
 
+    public function test_a_team_the_page_does_not_know_is_numbered_from_1(): void
+    {
+        $file = self::statsFile();
+        $file['advantage']['teams'][0][] = 7;
+        $this->keep($file);
+
+        $page = $this->get('/replays/'.self::SF.'?tab=economy')->assertOk()->getContent();
+        $this->assertStringContainsString('Team 8', $page);
+        $this->assertStringNotContainsString('Team 7', $page);
+    }
+
     public function test_a_share_the_file_names_as_missing_says_why_and_draws_nothing(): void
     {
         $this->keep(self::statsFile(income: false));

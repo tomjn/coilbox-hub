@@ -62,7 +62,7 @@ final class Advantage
         $out = [];
         foreach ($advantage['sides'] as $s => $side) {
             $teams = array_map(fn (int $team) => [
-                'name' => $byTeam[$team]['name'] ?? 'Team '.$team,
+                'name' => $byTeam[$team]['name'] ?? 'Team '.($team + 1),
                 'colour' => $byTeam[$team]['colour'] ?? null,
             ], $advantage['teams'][$s]);
             $colours = array_values(array_filter(array_column($teams, 'colour')));
