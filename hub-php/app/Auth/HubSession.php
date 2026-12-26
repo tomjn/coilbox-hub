@@ -15,16 +15,12 @@ use App\Domain\Profile\Profiles;
  */
 final class HubSession
 {
-    /** Where a browser signed in through Supabase kept its tokens, removed on sight (#636). */
-    private const SUPABASE = 'supabase';
-
     private const HUB = 'hub';
 
     /** Starts a session for an account the hub signed in. */
     public static function startHub(string $userId): void
     {
         session()->regenerate();
-        session()->forget(self::SUPABASE);
         session()->put(self::HUB, ['user_id' => $userId, 'aal' => 'aal1']);
         request()->attributes->remove('hub.session');
         Profiles::seed(HubAccounts::user($userId) ?? []);
@@ -96,8 +92,7 @@ final class HubSession
 
     /**
      * The hub session, checked once a request: the account must still exist
-     * and not be banned. A browser still holding Supabase tokens counts as
-     * signed out.
+     * and not be banned.
      *
      * @return array{user_id: string, aal: string}|null
      */
@@ -106,9 +101,6 @@ final class HubSession
         $attributes = request()->attributes;
         if ($attributes->has('hub.session')) {
             return $attributes->get('hub.session');
-        }
-        if (session()->has(self::SUPABASE)) {
-            session()->forget([self::SUPABASE, 'nav']);
         }
         $hub = session(self::HUB);
         $valid = null;

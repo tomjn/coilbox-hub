@@ -306,17 +306,6 @@ class HubSignInTest extends TestCase
         $this->signInWith('github', [], '//evil.example/x')->assertRedirect('/');
     }
 
-    public function test_a_browser_still_holding_supabase_tokens_is_signed_out(): void
-    {
-        $this->account(self::ALICE, 'alice@example.test', [['github', '1']]);
-
-        $this->withSession(['supabase' => ['access_token' => 'a', 'refresh_token' => 'r', 'expires_at' => time() - 10, 'user_id' => self::ALICE, 'aal' => 'aal1']])
-            ->get('/account')->assertRedirect('/publish');
-
-        $this->assertNull(session('hub'));
-        $this->assertNull(session('supabase'));
-    }
-
     public function test_a_deleted_account_is_signed_out(): void
     {
         $this->withSession(['hub' => ['user_id' => self::ALICE, 'aal' => 'aal1']])->get('/account')->assertRedirect('/publish');
