@@ -10,6 +10,7 @@ use App\Jobs\CheckReplay;
 use App\Jobs\CheckReplayAnalysis;
 use App\Jobs\CheckReplayTrack;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -306,6 +307,30 @@ class ReplayTrackTest extends ModerationTestCase
         $this->assertSame('check_failed', DB::table('replay_track_refusal')->value('reason'));
         $this->assertDatabaseCount('replay_track', 0);
         $this->assertSame([80, 3, [60, 540]], [$job->timeout, $job->tries, $job->backoff()]);
+    }
+
+    public function test_a_track_goes_to_disk_and_stops_once_the_mirror_sends_more_than_the_uploads_size(): void
+    {
+        $this->analysed();
+        $this->send()->assertCreated();
+        $this->report([hash('sha256', $this->served)])->assertOk();
+        $size = strlen($this->served);
+        $seen = [];
+        Http::swap(new Factory);
+        Http::fake(function ($request, array $options) use ($size, &$seen) {
+            $seen = [$request->url(), $options['timeout'], $options['sink'], is_file($options['sink'])];
+            $options['progress']($size, $size);
+            $options['progress'](0, $size + 1);
+        });
+
+        try {
+            TrackChecks::check(self::SF, 1);
+            $this->fail('The download should stop.');
+        } catch (RuntimeException $e) {
+            $this->assertSame("The mirror is sending more than the track's {$size} bytes.", $e->getMessage());
+        }
+        $this->assertSame(['https://mirror.test/tracks/'.self::SF.'.cbtrack', 60, true], [$seen[0], $seen[1], $seen[3]]);
+        $this->assertFileDoesNotExist($seen[2]);
     }
 
     public function test_a_track_waits_for_a_passing_analysis(): void
