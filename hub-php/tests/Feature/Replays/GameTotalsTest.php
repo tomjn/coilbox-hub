@@ -404,18 +404,6 @@ class GameTotalsTest extends ModerationTestCase
         $this->assertStringStartsWith('2026-11-20 10:00:00', $this->page($first)['worked_out_at']);
     }
 
-    /** Tumult in the catalogue. The other maps are in no catalogue. */
-    private function map(): void
-    {
-        $now = '2026-10-01 10:00:00.000000';
-        DB::table('map')->insert([
-            'id' => 'aaaaaaaa-0000-4000-8000-000000000001', 'map_name' => 'Tumult', 'slug' => 'tumult', 'display_name' => 'Tumult',
-            'width_elmos' => 7168, 'height_elmos' => 7168, 'world_height_min' => 0.0, 'world_height_max' => 100.0,
-            'appearance' => '{}', 'curated_tags' => '[]', 'source_hash' => 'h', 'source_archive' => 'tumult',
-            'catalog_version' => 1, 'facts_digest' => 'd', 'seen_at' => $now, 'created_at' => $now, 'updated_at' => $now,
-        ]);
-    }
-
     /** Two against two. */
     private const PAIRS = [['Fed', 0, true], ['Fed', 0, true], ['Loz', 1, false], ['Loz', 1, false]];
 
@@ -440,7 +428,7 @@ class GameTotalsTest extends ModerationTestCase
             array_map(fn ($m) => [$m['map'], $m['matches'], $m['sizes']], $maps['rows']),
         );
 
-        $this->map();
+        $this->seedTumult();
         $this->game(DB::table('replay')->where('game_id', self::SF)->value('game'));
         $this->get('/games/sf')->assertOk()
             ->assertSeeInOrder(['Maps played', 'Zed Valley', 'Mostly 2 v 2: 100% of 3 replays', 'href="/map/tumult"', 'Mostly 1 v 1: 100% of 2 replays', 'Alpha', 'From 6 replays.', 'Team sizes'], false)

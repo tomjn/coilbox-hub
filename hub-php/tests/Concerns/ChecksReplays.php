@@ -122,6 +122,18 @@ trait ChecksReplays
         (new CheckReplay($gameId))->handle();
     }
 
+    /** The catalogue's Tumult, 7168 elmos square, the map the SplinterFaction replay was played on. */
+    private function seedTumult(): void
+    {
+        $now = '2026-10-01 10:00:00.000000';
+        DB::table('map')->insert([
+            'id' => 'aaaaaaaa-0000-4000-8000-000000000001', 'map_name' => 'Tumult', 'slug' => 'tumult', 'display_name' => 'Tumult',
+            'width_elmos' => 7168, 'height_elmos' => 7168, 'world_height_min' => 0.0, 'world_height_max' => 100.0,
+            'appearance' => '{}', 'curated_tags' => '[]', 'source_hash' => 'h', 'source_archive' => 'tumult',
+            'catalog_version' => 1, 'facts_digest' => 'd', 'seen_at' => $now, 'created_at' => $now, 'updated_at' => $now,
+        ]);
+    }
+
     /**
      * Keeps a match stats file for the SplinterFaction replay, and gives its hash.
      *
