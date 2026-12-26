@@ -19,6 +19,7 @@ import {
   WALL_THICKNESS,
 } from "@/lib/gallery/blueprintPreview";
 import type { GalaxyShape } from "@/lib/gallery/conquestGalaxy";
+import type { PackBlueprint } from "@/lib/gallery/setupPackPreview";
 import type { RunShape } from "@/lib/gallery/warpathRun";
 import type { RunNodeType } from "@/lib/runlite/model";
 
@@ -721,16 +722,9 @@ export function blueprintLayout(
 /** The box a setup pack draws a layout in, matching `aspect-[4/3]`. */
 export const LAYOUT_BOX: PlanBox = { width: 320, height: 240 };
 
-/** A layout a setup pack carries, as `setupPackBlueprints` returns it. */
-export interface PackLayout {
-  name: string;
-  game: string | null;
-  shape: BlueprintShape;
-}
-
 /** The Blueprints section of a setup pack page. */
 export function packBlueprints(
-  blueprints: PackLayout[],
+  blueprints: PackBlueprint[],
   gameKey: string | null,
   units: Units,
   roles: BuildingRoles,
