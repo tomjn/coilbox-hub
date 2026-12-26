@@ -31,6 +31,9 @@ class DevelopersController extends Controller
         ['id' => 'maps', 'label' => 'List maps', 'path' => 'GET /api/v1/maps'],
         ['id' => 'lobby-servers', 'label' => 'List lobby servers', 'path' => 'GET /api/v1/lobby-servers'],
         ['id' => 'auth', 'label' => 'Sign in configuration', 'path' => 'GET /api/v1/auth'],
+        ['id' => 'authorize', 'label' => 'Start signing in', 'path' => 'GET /api/v1/auth/authorize'],
+        ['id' => 'token', 'label' => 'Get or refresh tokens', 'path' => 'POST /api/v1/auth/token'],
+        ['id' => 'logout', 'label' => 'Sign out', 'path' => 'POST /api/v1/auth/logout'],
         ['id' => 'profile', 'label' => "Get the signed in account's name", 'path' => 'GET /api/v1/profile'],
         ['id' => 'player-claims', 'label' => 'Claim a player page', 'path' => 'POST /api/v1/players/claims'],
         ['id' => 'container', 'label' => "Get an item's container", 'path' => 'GET /i/[id]'],
@@ -313,7 +316,7 @@ class DevelopersController extends Controller
                 ],
                 'container' => [$notFound],
                 'export' => [
-                    ['status' => 503, 'body' => '{"error":"<reason>"}', 'text' => "The hub could not read its database. The reason is the database's own message."],
+                    ['status' => 503, 'body' => '{"error":"The gallery could not be read just now."}', 'text' => $dbDown],
                 ],
                 'feed' => [
                     ['status' => 400, 'body' => 'Unknown kind. Use one of: '.$kinds.'.', 'text' => 'A kind that is not one of the listed kinds. The body is plain text, not JSON.'],

@@ -475,21 +475,21 @@
 
     <x-developers.section id="paging" title="Paging">
         <p class="text-neutral-300">
-            Only the items endpoint is paged. Every page holds up to {{ $pageSize }} items. The page
-            size is fixed and there is no parameter to change it.
+            The items and maps endpoints are paged. An items page holds up to {{ $pageSize }} items and a maps
+            page up to {{ $mapPageSize }} maps. The page sizes are fixed and there is no parameter to change them.
         </p>
         <p class="text-neutral-300">
             Ask for a page with <x-developers.inline>page</x-developers.inline>, counting from 1. The response tells you
             where you are: <x-developers.inline>page</x-developers.inline>, <x-developers.inline>page_size</x-developers.inline> and
-            <x-developers.inline>total</x-developers.inline>, the number of items that match across all pages. There is more
+            <x-developers.inline>total</x-developers.inline>, the number of items or maps that match across all pages. There is more
             to read when <x-developers.inline>page * page_size</x-developers.inline> is less than <x-developers.inline>total</x-developers.inline>. The
             last page is <x-developers.inline>ceil(total / page_size)</x-developers.inline>.
         </p>
         <p class="text-neutral-300">
             A page past the end is not an error. It returns status 200 with an empty
-            <x-developers.inline>items</x-developers.inline> array and the same <x-developers.inline>total</x-developers.inline>. The exception is a
-            page above {{ $maxPage }}, which is a 400 because no page that high can hold an
-            item.
+            <x-developers.inline>items</x-developers.inline> or <x-developers.inline>maps</x-developers.inline> array and the same <x-developers.inline>total</x-developers.inline>. The exception is a
+            page above {{ $maxPage }} for items or {{ $mapMaxPage }} for maps, which is a 400 because no page that high can hold a
+            result.
         </p>
         <p class="text-neutral-300">
             Worked example with made up numbers. A request without a <x-developers.inline>page</x-developers.inline> returns
@@ -518,14 +518,14 @@ curl "{{ $origin }}/api/v1/items?page=3"</x-developers.code>
 
     <x-developers.section id="caching" title="Caching and limits">
         <p class="text-neutral-300">
-            A successful response carries a <x-developers.inline>Cache-Control</x-developers.inline> header, and an error
-            response does not. The lifetimes are:
+            A successful response carries a <x-developers.inline>Cache-Control</x-developers.inline> header with a lifetime. An error
+            response carries one with <x-developers.inline>no-store</x-developers.inline> or <x-developers.inline>no-cache</x-developers.inline>. The lifetimes are:
         </p>
         <ul class="flex flex-col gap-1 text-sm text-neutral-300">
-            <li><x-developers.inline>/api/v1/items</x-developers.inline>, <x-developers.inline>/api/v1/items/[id]</x-developers.inline>, <x-developers.inline>/api/v1/games</x-developers.inline>, <x-developers.inline>/api/v1/map-packs</x-developers.inline>, <x-developers.inline>/api/v1/lobby-servers</x-developers.inline> and <x-developers.inline>/i/[id]</x-developers.inline>: 60 seconds.</li>
+            <li><x-developers.inline>/api/v1/items</x-developers.inline>, <x-developers.inline>/api/v1/items/[id]</x-developers.inline>, <x-developers.inline>/api/v1/games</x-developers.inline>, <x-developers.inline>/api/v1/map-packs</x-developers.inline>, <x-developers.inline>/api/v1/maps</x-developers.inline>, <x-developers.inline>/api/v1/lobby-servers</x-developers.inline> and <x-developers.inline>/i/[id]</x-developers.inline>: 60 seconds.</li>
             <li><x-developers.inline>/export</x-developers.inline>: 300 seconds.</li>
             <li><x-developers.inline>/api/v1/auth</x-developers.inline>: 86400 seconds, one day.</li>
-            <li><x-developers.inline>/feed.xml</x-developers.inline>: no <x-developers.inline>Cache-Control</x-developers.inline> header. The hub builds each feed at most once an hour, and again as soon as someone publishes, edits or withdraws an item.</li>
+            <li><x-developers.inline>/feed.xml</x-developers.inline>: 3600 seconds in a shared cache, such as a CDN, which can serve the old copy for up to 86400 seconds more while it fetches a new one. The hub builds each feed at most once an hour, and again as soon as someone publishes, edits or withdraws an item.</li>
         </ul>
         <p class="text-neutral-300">
             There is no rate limit on these endpoints in the hub's code, and no published limit.
