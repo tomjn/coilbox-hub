@@ -123,7 +123,7 @@ final class MapIndex
         foreach (array_unique($keys) as $key) {
             Browse::creditedTo($query, $key);
         }
-        if ($filters['q']) {
+        if ($filters['q'] !== null) {
             Browse::search($query, $filters['q']);
         }
 

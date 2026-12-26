@@ -270,4 +270,14 @@ class PublishTest extends TestCase
 
         $this->assertNull(DB::table('item')->where('id', self::ID)->value('deleted_at'));
     }
+
+    public function test_saving_cleans_tags_as_publishing_does(): void
+    {
+        $this->editable();
+
+        $this->signedIn()->post('/item/'.self::ID.'/edit', ['title' => 'New', 'tags' => "\u{00A0}Eco\u{00A0}, \u{3000}8v8,\u{FEFF}"])
+            ->assertRedirect('/item/'.self::ID);
+
+        $this->assertSame(['eco', '8v8'], json_decode(DB::table('item')->where('id', self::ID)->value('tags'), true));
+    }
 }

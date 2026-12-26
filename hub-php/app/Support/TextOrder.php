@@ -24,12 +24,18 @@ final class TextOrder
     /**
      * A query ordered by a text column the way {@see compare} orders it.
      * MariaDB's UCA 14 collation with accents and case gives the same order,
-     * and the bytes settle texts it calls equal. SQLite's NOCASE stands in for
-     * it in tests. The column is SQL, so it can be an expression.
+     * and the bytes settle texts it calls equal. SQLite, which tests run on,
+     * has no such collation, so it is given {@see compare}. The column is SQL,
+     * so it can be an expression.
      */
     public static function orderBy(Builder $query, string $column): Builder
     {
-        $collation = DB::connection()->getDriverName() === 'sqlite' ? 'nocase' : 'utf8mb4_uca1400_as_cs';
+        $connection = DB::connection();
+        $collation = 'utf8mb4_uca1400_as_cs';
+        if ($connection->getDriverName() === 'sqlite') {
+            $collation = 'hub_text';
+            $connection->getPdo()->sqliteCreateCollation($collation, self::compare(...));
+        }
 
         return $query->orderByRaw($column.' collate '.$collation)->orderByRaw($column);
     }

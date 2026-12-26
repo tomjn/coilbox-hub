@@ -164,7 +164,7 @@ final class Listing
     /** Whether the reader has narrowed the catalog. The uploaded sort counts, because it hides maps never uploaded. Other sorts and the page do not. @param array<string, mixed> $filters */
     public static function isFiltered(array $filters): bool
     {
-        return (bool) ($filters['q'] || $filters['tag'] || $filters['author'] || $filters['size'] || $filters['players'] !== null
+        return (bool) ($filters['q'] !== null || $filters['tag'] || $filters['author'] !== null || $filters['size'] || $filters['players'] !== null
             || $filters['play'] || $filters['played'] || $filters['featured'] || $filters['sort'] === 'uploaded');
     }
 
