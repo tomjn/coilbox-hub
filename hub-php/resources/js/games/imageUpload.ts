@@ -31,8 +31,7 @@ function refused(message: string): GameImageUploadState {
  *
  * A PNG or WebP already inside its display box and under the byte limit is
  * sent unchanged. Everything else, such as a JPEG, an oversized PNG or WebP, or
- * anything the header can't read, is handed to `convert` first. A WebP logo
- * always converts, because the link preview renderer cannot decode WebP.
+ * anything the header can't read, is handed to `convert` first.
  *
  * `convert` defaults to the real browser conversion and is only overridden in
  * tests.
@@ -48,10 +47,7 @@ export async function sendGameImage(
   const kind = String(form.get("kind") ?? "");
   if (!isGameImageKind(kind)) return refused(UPLOAD_MESSAGES.noKind);
   const header = readImageHeader(new Uint8Array(await file.slice(0, IMAGE_HEADER_BYTES).arrayBuffer()));
-  const plan =
-    kind === "logo" && header?.mime === "image/webp"
-      ? "convert"
-      : planImageUpload(header, file.size, GAME_BRANDING_MAX_BYTES, IMAGE_TARGETS[kind]);
+  const plan = planImageUpload(header, file.size, GAME_BRANDING_MAX_BYTES, IMAGE_TARGETS[kind]);
 
   let note = "";
   if (plan === "convert") {

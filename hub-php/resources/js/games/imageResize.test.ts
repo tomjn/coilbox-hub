@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { describeConversion, fitWithinBox, IMAGE_TARGETS, planImageUpload, QUALITY_STEPS, targetFormat } from "./imageResize";
+import { describeConversion, fitWithinBox, IMAGE_TARGETS, planImageUpload, QUALITY_STEPS } from "./imageResize";
 
 // The pure maths and messages behind #356 and #359. `convertImageForUpload`
 // needs a real canvas and decoder, so it is exercised by hand in a browser.
@@ -69,19 +69,10 @@ test("a PNG that needed converting, not just shrinking, is named too", () => {
   expect(describeConversion("image/png", 900_000, 400_000, "image/webp")).toBe("Converted from PNG (879 KB) to WebP (391 KB).");
 });
 
-test("a WebP logo converts to PNG, not just shrinks, and says so (#366)", () => {
+test("a WebP the browser could only write back as PNG says so", () => {
   expect(describeConversion("image/webp", 200_000, 150_000, "image/png")).toBe("Converted from WebP (196 KB) to PNG (147 KB).");
 });
 
-test("a logo always targets PNG, since the link preview renderer cannot decode WebP (#366)", () => {
-  expect(targetFormat("logo")).toBe("image/png");
-});
-
-test("a banner targets WebP, since it never reaches that renderer", () => {
-  expect(targetFormat("banner")).toBe("image/webp");
-});
-
-test("only the logo is forced to PNG, and card art is 16:9", () => {
-  expect(targetFormat("card")).toBe("image/webp");
+test("card art is 16:9", () => {
   expect(IMAGE_TARGETS.card.maxWidth / IMAGE_TARGETS.card.maxHeight).toBeCloseTo(16 / 9, 5);
 });
