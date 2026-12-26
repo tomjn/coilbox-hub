@@ -2,6 +2,7 @@
 
 namespace App\Domain\Maps;
 
+use App\Domain\Assets\Js as AssetsJs;
 use stdClass;
 
 /**
@@ -67,7 +68,7 @@ final class MapSubmit
         if (! Js::isRecord($body)) {
             return ['ok' => false, 'error' => 'The request body must be a JSON object.', 'status' => 400];
         }
-        $extra = self::unknownField($body, self::BODY_FIELDS);
+        $extra = AssetsJs::unknownField($body, self::BODY_FIELDS);
         if ($extra !== null) {
             return ['ok' => false, 'error' => 'Unknown field: '.$extra, 'status' => 400];
         }
@@ -132,7 +133,7 @@ final class MapSubmit
         if (! Js::isRecord($value)) {
             throw new Refused('A map entry must be a JSON object.');
         }
-        $extra = self::unknownField($value, self::ENTRY_FIELDS);
+        $extra = AssetsJs::unknownField($value, self::ENTRY_FIELDS);
         if ($extra !== null) {
             throw new Refused('Unknown field: '.$extra);
         }
@@ -195,18 +196,6 @@ final class MapSubmit
             'appearance' => $appearance,
             'points' => $points,
         ]);
-    }
-
-    /** @param list<string> $allowed */
-    private static function unknownField(stdClass $record, array $allowed): ?string
-    {
-        foreach (Js::keys($record) as $field) {
-            if (! in_array($field, $allowed, true)) {
-                return $field;
-            }
-        }
-
-        return null;
     }
 
     /**
@@ -301,7 +290,7 @@ final class MapSubmit
             if (! Js::isRecord($value)) {
                 throw new Refused('must be a JSON object.');
             }
-            $extra = self::unknownField($value, self::POINT_FIELDS);
+            $extra = AssetsJs::unknownField($value, self::POINT_FIELDS);
             if ($extra !== null) {
                 throw new Refused('unknown field: '.$extra);
             }
@@ -334,7 +323,7 @@ final class MapSubmit
         if (! Js::isRecord($value)) {
             throw new Refused('`points` must be a JSON object.');
         }
-        $extra = self::unknownField($value, self::POINT_KINDS);
+        $extra = AssetsJs::unknownField($value, self::POINT_KINDS);
         if ($extra !== null) {
             throw new Refused('`points` names a kind the hub does not know: '.$extra);
         }
