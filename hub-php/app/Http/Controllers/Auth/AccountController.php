@@ -300,7 +300,7 @@ class AccountController
     {
         $out = [];
         foreach ($user['factors'] ?? [] as $factor) {
-            if (($factor['status'] ?? '') === 'verified' && ($factor['factor_type'] ?? 'totp') === 'totp') {
+            if (($factor['status'] ?? '') === 'verified') {
                 $out[] = ['id' => (string) $factor['id'], 'createdAt' => $factor['created_at']];
             }
         }
