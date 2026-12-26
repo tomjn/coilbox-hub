@@ -231,7 +231,7 @@ class EngineUploadTest extends ModerationTestCase
         $this->grant();
         $this->upload()->assertCreated();
 
-        EngineUploaders::revoke(self::USER);
+        $this->assertTrue(EngineUploaders::revoke(self::USER));
 
         $this->upload()->assertStatus(403)->assertJsonPath('reason', 'not_engine_uploader');
     }

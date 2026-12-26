@@ -100,7 +100,8 @@ class EnginePagesTest extends ModerationTestCase
         $this->engine();
 
         $this->signedIn()->get('/engines/2026.09.03/amd64-linux')->assertOk()
-            ->assertSeeInOrder(['can never be uploaded again', 'Withdraw recoil_2026.09.03_amd64-linux.7z']);
+            ->assertSeeInOrder(['can never be uploaded again', 'Withdraw recoil_2026.09.03_amd64-linux.7z'])
+            ->assertSee('Edit note');
     }
 
     public function test_the_list_and_page_are_noindex_and_not_in_the_sitemap(): void
@@ -234,6 +235,7 @@ class EnginePagesTest extends ModerationTestCase
 
         $this->signedIn()->post('/engines/2026.09.03/amd64-linux/note', ['note' => 'Hijacked.']);
         $this->signedIn()->post('/engines/2026.09.03/amd64-linux/withdraw');
+        $this->flushSession();
         $this->post('/engines/2026.09.03/amd64-linux/note', ['note' => 'Hijacked.']);
 
         $archive = DB::table('archive')->first();

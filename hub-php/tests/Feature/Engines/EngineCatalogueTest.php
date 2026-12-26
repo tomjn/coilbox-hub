@@ -73,6 +73,7 @@ class EngineCatalogueTest extends ModerationTestCase
             'filename' => 'recoil_2026.09.03_arm64-macos.7z', 'sha256' => str_repeat('2', 64), 'size' => 43,
             'version' => '2026.09.03', 'platform' => 'arm64-macos', 'note' => 'Note 2',
         ]], $source['engines']);
+        $this->assertSame([], $source['removed']);
     }
 
     public function test_engines_are_ordered_by_listing_time_then_id(): void
