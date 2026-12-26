@@ -28,11 +28,11 @@ class UploadsController extends Controller
             $archives = ArchivePages::mine($client);
             $error = false;
         } catch (QueryException) {
-            $archives = null;
+            $archives = [];
             $error = true;
         }
 
-        return view('auth.uploads', ['archives' => is_array($archives) ? $archives : [], 'error' => $error]);
+        return view('auth.uploads', ['archives' => $archives, 'error' => $error]);
     }
 
     public function withdraw(Request $request): RedirectResponse
