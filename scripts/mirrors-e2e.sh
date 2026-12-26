@@ -265,8 +265,7 @@ echo "test user signed in"
 
 # --- 5. Upload as Coilbox ---
 
-mkdir -p "$TMP/client"
-upload_out="$(php "$REPO/scripts/mirrors-e2e-upload.php" "$HUB_URL" "$TMP/client" "E2E Map v1.0 $MAP_SUFFIX")" || die "the upload client failed"
+upload_out="$(php "$REPO/scripts/mirrors-e2e-upload.php" "$HUB_URL" "E2E Map v1.0 $MAP_SUFFIX")" || die "the upload client failed"
 unset E2E_ACCESS_TOKEN
 upload_json="$(tail -n 1 <<<"$upload_out")"
 FILENAME="$(json_get filename <<<"$upload_json")"
