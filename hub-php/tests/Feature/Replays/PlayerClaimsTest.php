@@ -399,7 +399,9 @@ class PlayerClaimsTest extends ModerationTestCase
         $this->claim(self::ALICE);
         $this->claim(self::STRANGER);
 
-        $this->as(self::MODERATOR)->get('/moderation/ownership')->assertOk()->assertSeeText('Player page: Alice on Beyond All Reason');
+        // The first claim is approved at once, so one waits.
+        $page = $this->as(self::MODERATOR)->get('/moderation/ownership')->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('#>Ownership<span[^>]*>1<span#', $page);
         $this->call('OPTIONS', '/api/v1/players/claims')->assertNoContent()->assertHeader('Access-Control-Allow-Origin', '*');
     }
 
