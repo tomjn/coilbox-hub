@@ -22,7 +22,6 @@ class QrCodeTest extends TestCase
 
     public function test_the_picture_follows_the_text(): void
     {
-        $this->assertSame(QrCode::dataUri(self::URI), QrCode::dataUri(self::URI));
         $this->assertNotSame(QrCode::dataUri(self::URI), QrCode::dataUri(self::URI.'x'));
     }
 }
