@@ -97,8 +97,7 @@ final class ImageHeader
         }
 
         if ($image['kind'] === 'VP8L') {
-            // Reading past the end gives undefined, which JavaScript arithmetic turns into a refusal.
-            if (self::byte($b, $image['at']) !== 0x2F || strlen($b) < $image['at'] + 5) {
+            if (substr($b, $image['at'], 1) !== "\x2F" || strlen($b) < $image['at'] + 5) {
                 return null;
             }
             $packed = unpack('V', $b, $image['at'] + 1)[1];
@@ -106,8 +105,7 @@ final class ImageHeader
             return [...$common, 'width' => ($packed & 0x3FFF) + 1, 'height' => (($packed >> 14) & 0x3FFF) + 1];
         }
 
-        $sync = $image['at'] + 3;
-        if (self::byte($b, $sync) !== 0x9D || self::byte($b, $sync + 1) !== 0x01 || self::byte($b, $sync + 2) !== 0x2A || strlen($b) < $image['at'] + 10) {
+        if (substr($b, $image['at'] + 3, 3) !== "\x9D\x01\x2A" || strlen($b) < $image['at'] + 10) {
             return null;
         }
 
@@ -116,11 +114,6 @@ final class ImageHeader
             'width' => unpack('v', $b, $image['at'] + 6)[1] & 0x3FFF,
             'height' => unpack('v', $b, $image['at'] + 8)[1] & 0x3FFF,
         ];
-    }
-
-    private static function byte(string $b, int $at): ?int
-    {
-        return $at < strlen($b) ? ord($b[$at]) : null;
     }
 
     private static function u24le(string $b, int $at): int

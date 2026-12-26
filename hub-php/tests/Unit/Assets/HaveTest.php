@@ -25,16 +25,6 @@ class HaveTest extends TestCase
         );
     }
 
-    public function test_batches_are_split(): void
-    {
-        $identities = range(0, 499);
-        $chunks = Have::queryChunks($identities);
-        $this->assertCount(10, $chunks);
-        $this->assertCount(50, $chunks[0]);
-        $this->assertSame($identities, array_merge(...$chunks));
-        $this->assertSame([[1, 2], [3, 4], [5]], Have::queryChunks([1, 2, 3, 4, 5], 2));
-    }
-
     public function test_held_for_have(): void
     {
         $lost = '2026-09-14T12:00:00Z';

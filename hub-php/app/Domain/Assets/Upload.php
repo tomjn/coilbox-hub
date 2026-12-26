@@ -110,7 +110,7 @@ final class Upload
 
         $since = now()->utc()->subHour()->format('Y-m-d H:i:s.u');
 
-        $existing = self::fetchExisting($identity);
+        $replacing = self::fetchExisting($identity);
         $isRender = $identity['keyedOn'] === 'unit' && str_starts_with($identity['variant'], Asset::unitRenderVariantPrefix());
         $unitRenders = $isRender
             ? self::count(fn () => DB::table('asset')
@@ -120,10 +120,9 @@ final class Upload
             : 0;
         $recent = self::count(fn () => self::recentUploads($userId, $identity, $since));
 
-        if ($existing === false) {
+        if ($replacing === false) {
             return self::QUOTA_UNAVAILABLE;
         }
-        $replacing = $existing;
 
         // Rides along on a refusal for another account's row and on acceptance, and on nothing in between.
         $conflict = $replacing !== null && ! $isRender ? SourceConflict::detect($replacing, $declaration, $userId) : null;

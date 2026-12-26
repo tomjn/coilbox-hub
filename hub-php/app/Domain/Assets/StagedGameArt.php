@@ -29,14 +29,13 @@ final class StagedGameArt
      */
     public static function fetch(Caller $admin, string $shortname, string $kind, string $hash): ?array
     {
-        $row = Viewer::anyone()->games(DB::table('game as g'))
+        $row = (array) Viewer::anyone()->games(DB::table('game as g'))
             ->where('g.shortname', $shortname)
             ->where('g.'.$kind.'_hash', $hash)
             ->first(['g.'.$kind.'_path', 'g.'.$kind.'_staged_tier']);
-        $row = $row === null ? null : (array) $row;
 
         $path = $row[$kind.'_path'] ?? null;
-        if ($row === null || $path === null || $path === '') {
+        if ($path === null || $path === '') {
             return null;
         }
 
