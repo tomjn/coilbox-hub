@@ -4,7 +4,6 @@ namespace Tests\Feature\Replays;
 
 use App\Domain\Replays\Battles;
 use App\Domain\Replays\MatchStats;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Tests\Concerns\ChecksReplays;
@@ -19,7 +18,6 @@ use Tests\Feature\Moderation\ModerationTestCase;
 class ReplayBattlesTest extends ModerationTestCase
 {
     use ChecksReplays;
-    use RefreshDatabase;
     use SeedsGameCatalogue;
 
     private const LAST_FRAME = 9000;

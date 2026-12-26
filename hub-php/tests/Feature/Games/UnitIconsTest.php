@@ -181,7 +181,7 @@ class UnitIconsTest extends TestCase
         );
         $this->assertSame(['name' => 'commander', 'detail' => 'BA icon'], Queue::caption((array) $row));
 
-        // Somebody else's waits for a moderator, and the have check knows it.
+        // Somebody else cannot replace it, and the have check reports it as held.
         $this->upload(['icon_type' => 'commander', 'source_hash' => 'raw-other'], self::STRANGER)->assertStatus(409);
         $this->withHeader('Authorization', 'Bearer '.$this->hubToken(self::STRANGER))
             ->postJson('/api/v1/assets/have', ['keys' => [['keyed_on' => 'icon', 'game' => 'BA', 'icon_type' => 'commander', 'variant' => 'icon', 'source_hash' => 'raw-icon']]])

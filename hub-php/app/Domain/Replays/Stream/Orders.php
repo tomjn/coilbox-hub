@@ -2,7 +2,6 @@
 
 namespace App\Domain\Replays\Stream;
 
-use Countable;
 use Generator;
 use IteratorAggregate;
 
@@ -14,7 +13,7 @@ use IteratorAggregate;
  *
  * @implements IteratorAggregate<int, Order>
  */
-final readonly class Orders implements Countable, IteratorAggregate
+final readonly class Orders implements IteratorAggregate
 {
     /**
      * @param  list<int>  $offsets  where each order's packet starts in `$bytes`
@@ -25,11 +24,6 @@ final readonly class Orders implements Countable, IteratorAggregate
         private array $offsets,
         private array $frames,
     ) {}
-
-    public function count(): int
-    {
-        return count($this->offsets);
-    }
 
     /** @return Generator<int, Order> */
     public function getIterator(): Generator

@@ -1,4 +1,4 @@
-// Copied unchanged from the Next app's `lib/assets/imageHeader.ts`. The server
+// Copied from the Next app's `lib/assets/imageHeader.ts`. The server
 // side is `App\Domain\Assets\ImageHeader`.
 
 /**
@@ -15,9 +15,9 @@
  * `next` rather than a dependency of this project. Using it in a route would
  * make a request path depend on another package's install tree, and declaring
  * it properly pulls a native module and a platform binary per architecture into
- * the function bundle for four numbers.
+ * the function bundle for three facts.
  *
- * Those four numbers are all in the first header of both formats: PNG puts them
+ * Those three facts are all in the first header of both formats: PNG puts them
  * in IHDR at a fixed offset, and WebP puts them in the first RIFF chunk. Neither
  * needs a decoder, which also means untrusted bytes never reach one.
  *
@@ -54,15 +54,6 @@ export interface ImageHeader {
   mime: "image/png" | "image/webp";
   width: number;
   height: number;
-  /**
-   * Whether the encoding preserves every sample. PNG always does, and WebP does
-   * only in its VP8L mode.
-   */
-  lossless: boolean;
-  /** Bits per channel. Always 8 for WebP, which has no deeper mode. */
-  bitDepth: number;
-  /** Whether the samples are one channel of luminance, with or without alpha. */
-  grayscale: boolean;
 }
 
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
@@ -91,25 +82,17 @@ function u16le(bytes: Uint8Array, at: number): number {
 
 /**
  * PNG. The signature is eight bytes and IHDR is required to be the first chunk,
- * so width, height, bit depth and colour type are at fixed offsets.
- *
- * Colour types 0 and 4 are the grayscale pair, without and with alpha. That
- * distinction matters to `overlay:height` and to nothing else.
+ * so width and height are at fixed offsets.
  */
 function readPng(bytes: Uint8Array): ImageHeader | null {
   if (bytes.length < 26) return null;
   if (PNG_SIGNATURE.some((byte, index) => bytes[index] !== byte)) return null;
   if (fourcc(bytes, 12) !== "IHDR") return null;
 
-  const colourType = bytes[25];
-
   return {
     mime: "image/png",
     width: u32be(bytes, 16),
     height: u32be(bytes, 20),
-    lossless: true,
-    bitDepth: bytes[24],
-    grayscale: colourType === 0 || colourType === 4,
   };
 }
 
@@ -152,12 +135,7 @@ function readWebp(bytes: Uint8Array): ImageHeader | null {
   const image = findImageChunk(bytes);
   if (!image) return null;
 
-  const common = {
-    mime: "image/webp",
-    lossless: image.kind === "VP8L",
-    bitDepth: 8,
-    grayscale: false,
-  } as const;
+  const common = { mime: "image/webp" } as const;
 
   if (fourcc(bytes, 12) === "VP8X") {
     return { ...common, width: u24le(bytes, 24) + 1, height: u24le(bytes, 27) + 1 };

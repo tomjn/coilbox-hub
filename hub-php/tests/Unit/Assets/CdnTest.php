@@ -5,7 +5,7 @@ namespace Tests\Unit\Assets;
 use App\Domain\Assets\Cdn;
 use Tests\TestCase;
 
-/** Ported from `lib/assets/cdn.test.ts`. The override is `hub.asset_cdn_base`. */
+/** The override is `hub.asset_cdn_base`. */
 class CdnTest extends TestCase
 {
     public function test_unset_falls_back_to_the_assets_repo(): void

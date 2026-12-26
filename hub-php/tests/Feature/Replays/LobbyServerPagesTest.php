@@ -8,7 +8,6 @@ use App\Domain\Games\ImageUpload;
 use App\Domain\Replays\LobbyServers;
 use Illuminate\Database\Connection;
 use Illuminate\Database\QueryException;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -18,8 +17,6 @@ use Tests\Feature\Moderation\ModerationTestCase;
 /** The public `/servers` pages, the moderators' form for them (#808) and `GET /api/v1/lobby-servers` (#810). */
 class LobbyServerPagesTest extends ModerationTestCase
 {
-    use RefreshDatabase;
-
     private const BAR = 'server4.beyondallreason.info';
 
     private const SPRING = 'lobby.springrts.com';

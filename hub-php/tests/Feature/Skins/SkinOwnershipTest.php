@@ -5,7 +5,6 @@ namespace Tests\Feature\Skins;
 use App\Domain\Moderation\Orphans;
 use App\Domain\Skins\SkinEdit;
 use App\Support\HubCache;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -15,8 +14,6 @@ use Tests\Unit\Assets\ImageAndCapsTest;
 /** Claiming a skin listing, a moderator's answer, and the owner's picture (#977). */
 class SkinOwnershipTest extends ModerationTestCase
 {
-    use RefreshDatabase;
-
     private const SKIN = 'dddddddd-0000-4000-8000-000000000001';
 
     private const AUTHOR = 'dddddddd-0000-4000-8000-00000000000b';

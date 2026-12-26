@@ -6,7 +6,6 @@ use App\Domain\Assets\AssetPath;
 use App\Domain\Assets\AssetResolver;
 use Tests\TestCase;
 
-/** Ported from `lib/assets/path.test.ts`. */
 class AssetPathTest extends TestCase
 {
     private function unit(array $over = []): array

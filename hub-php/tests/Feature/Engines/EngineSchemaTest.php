@@ -7,7 +7,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
-/** The archive key now includes the platform, so one engine version can ship for each platform. */
+/** One engine version can ship for each platform, because the archive key includes it. */
 class EngineSchemaTest extends TestCase
 {
     use RefreshDatabase;

@@ -33,7 +33,6 @@ class TreePageTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['app.url' => 'https://hub.test']);
         $at = Carbon::parse('2026-02-01T00:00:00Z')->utc()->format('Y-m-d H:i:s.u');
         DB::table('game')->insert($this->gameRow(self::GAME, 'tg', ['display_name' => 'Test Game', 'start_units' => '["cmd","bcmd"]']));
         DB::table('game_version')->insert([

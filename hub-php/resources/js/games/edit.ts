@@ -17,7 +17,7 @@ interface Column {
   label: (index: number) => string;
   wrapper: string;
   /** A visible label over the box, for rows whose placeholders alone do not say what each box is. */
-  heading?: string;
+  heading: string;
   maxLength?: number;
   pattern?: string;
 }
@@ -227,12 +227,10 @@ function listEditor(root: HTMLElement): void {
       }
       for (const column of kind.columns(row)) {
         // A labelled box is a label element, so a click on its words focuses the input.
-        const box = column.heading ? element("label", `${column.wrapper} flex flex-col gap-1`) : element("div", column.wrapper);
-        if (column.heading) {
-          const words = element("span", "text-sm text-neutral-400");
-          words.textContent = column.heading;
-          box.append(words);
-        }
+        const box = element("label", `${column.wrapper} flex flex-col gap-1`);
+        const words = element("span", "text-sm text-neutral-400");
+        words.textContent = column.heading;
+        box.append(words);
         const input = element("input", control);
         input.value = row[column.key];
         input.placeholder = column.placeholder;

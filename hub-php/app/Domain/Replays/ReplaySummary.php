@@ -47,7 +47,7 @@ final class ReplaySummary
             ?? self::totals($summary['totals'] ?? null)
             ?? self::startPositions($summary['start_positions'] ?? null)
             ?? self::units($summary['units'] ?? null)
-            ?? self::buildOrders($summary['build_orders'] ?? null, $summary['units'] ?? []);
+            ?? self::buildOrders($summary['build_orders'] ?? null, $summary['units']);
 
         return $error ?? $summary;
     }

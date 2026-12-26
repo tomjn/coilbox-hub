@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Moderation;
 
-use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -17,12 +16,6 @@ abstract class ModerationTestCase extends TestCase
     use RefreshDatabase;
 
     protected const MODERATOR = 'cccccccc-cccc-cccc-cccc-cccccccccccc';
-
-    protected function setUp(): void
-    {
-        parent::setUp();
-        $this->withoutMiddleware(ValidateCsrfToken::class);
-    }
 
     /** A signed in session, the way HubSession stores one. */
     protected function signedIn(string $aal = 'aal1'): static

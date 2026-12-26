@@ -5,12 +5,6 @@ namespace Tests\Unit\Container;
 use App\Domain\Container\Container;
 use PHPUnit\Framework\TestCase;
 
-/**
- * Ported from `lib/container/container.test.ts`. The two cases that read
- * `supabase/migrations` (the database accepts exactly the gallery kinds) are
- * skipped, since the PHP app has no copy of the SQL. The case that checks the
- * kinds still exist upstream is kept, against `Container::KINDS`.
- */
 class ContainerTest extends TestCase
 {
     public function test_a_code_the_app_would_write_round_trips_here(): void

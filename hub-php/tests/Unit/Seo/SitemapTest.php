@@ -6,7 +6,6 @@ use App\Domain\Seo\Sitemap;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
-/** Ported from `lib/sitemap/entries.test.ts`. */
 class SitemapTest extends TestCase
 {
     private const ORIGIN = 'https://hub.example';

@@ -19,7 +19,6 @@ use App\Domain\Skins\SkinModeration;
 use App\Domain\Skins\SkinOwnership;
 use App\Domain\Widgets\WidgetAdd;
 use App\Domain\Widgets\WidgetOwnership;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\SeedsGalleryRows;
 use Tests\Concerns\SeedsMapRows;
@@ -31,7 +30,7 @@ use Tests\Feature\Moderation\ModerationTestCase;
  */
 class LineBreakLimitTest extends ModerationTestCase
 {
-    use RefreshDatabase, SeedsGalleryRows, SeedsMapRows;
+    use SeedsGalleryRows, SeedsMapRows;
 
     private const GAME = 'aaaaaaaa-1111-4000-8000-000000000001';
 

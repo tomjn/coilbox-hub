@@ -37,7 +37,7 @@ export interface UnitNameLink {
 const EM_DASH = "—";
 
 /** Escapes text and attribute values the way React does. */
-export function esc(value: unknown): string {
+function esc(value: unknown): string {
   return String(value)
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -479,7 +479,7 @@ const CLEAR_PX = 8;
 const START_PX = { share: 0.22, least: 2, most: 4.5 };
 
 /** The box the item page draws a plan in, in CSS pixels. */
-export const PAGE_BOX: PlanBox = { width: 448, height: 336 };
+const PAGE_BOX: PlanBox = { width: 448, height: 336 };
 
 function gridOpacity(scale: number): number {
   return GRID * Math.min(1, scale / CLEAR_PX);

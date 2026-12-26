@@ -4,15 +4,12 @@ namespace Tests\Feature\Gallery;
 
 use App\Domain\Container\Container;
 use App\Domain\Gallery\GalleryQuery;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Feature\Moderation\ModerationTestCase;
 
 /** Skins in the desktop app's `/api/v1/items`, only for a `kind=skin` (#974). */
 class ItemsApiSkinsTest extends ModerationTestCase
 {
-    use RefreshDatabase;
-
     private const AUTHOR = 'aaaaaaaa-0000-4000-8000-00000000000a';
 
     private int $made = 0;

@@ -10,7 +10,7 @@ import { activeAt, type BattlesPart, lanesOf } from "./battle-lanes";
 import { askSeek, onClock } from "./clock";
 import { loadStats } from "./stats";
 
-type BattlesFile = { battles?: BattlesPart; battleRules?: { margin?: number }; keyMoments?: { frame: number[] } };
+type BattlesFile = { battles?: BattlesPart; keyMoments?: { frame: number[] } };
 
 const SVG = "http://www.w3.org/2000/svg";
 

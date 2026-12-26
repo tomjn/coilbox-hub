@@ -64,8 +64,8 @@ import type { MapPreview, PreviewAppearance, PreviewPoint } from "./types";
  * coilbox's `galaxy3d` and its own `MapPreview3D`, for the parts that are the
  * same problem: `OrbitControls` from three's addons, a `ResizeObserver` on the
  * host rather than a window listener, `setSize(w, h, false)` with the canvas
- * sized in CSS, the device pixel ratio clamped at 2, a disposables list, and
- * drawing on demand rather than in a loop.
+ * sized in CSS, the device pixel ratio clamped at 2, and drawing on demand
+ * rather than in a loop.
  */
 
 /** The scene extent the longer side of the map is normalised to. Scene
@@ -147,16 +147,12 @@ export interface Terrain {
    *  both of which start shown here. Start positions are not among them: they
    *  are the fact the picture is there to carry, in this view as in that one. */
   setLayers: (layers: { metal: boolean; geo: boolean }) => void;
-  /** Free the GL context, the geometry and the textures. Nothing here survives
-   *  the component that made it. */
-  dispose: () => void;
 }
 
-/** Everything one layer of markers owns, so the caller can hide it and then
- *  throw it away without knowing what it is made of. */
+/** One layer of markers, so the caller can hide it without knowing what it is
+ *  made of. */
 interface Layer {
   mesh: THREE.Object3D;
-  dispose: () => void;
 }
 
 /**
@@ -377,14 +373,7 @@ function markerLayer(
   });
   mesh.instanceMatrix.needsUpdate = true;
 
-  return {
-    mesh,
-    dispose: () => {
-      geometry.dispose();
-      material.dispose();
-      mesh.dispose();
-    },
-  };
+  return { mesh };
 }
 
 /** One start position's tag: the square and its number, drawn once into a texture. */
@@ -434,7 +423,6 @@ function startLayer(
   if (points.length === 0) return null;
 
   const group = new THREE.Group();
-  const owned: { texture: THREE.Texture; material: THREE.SpriteMaterial }[] = [];
 
   points.forEach((point, index) => {
     const texture = startTexture(String(index + 1));
@@ -450,18 +438,9 @@ function startLayer(
     sprite.scale.set(START_SIZE, START_SIZE, 1);
     sprite.renderOrder = 1;
     group.add(sprite);
-    owned.push({ texture, material });
   });
 
-  return {
-    mesh: group,
-    dispose: () => {
-      for (const { texture, material } of owned) {
-        texture.dispose();
-        material.dispose();
-      }
-    },
-  };
+  return { mesh: group };
 }
 
 /**
@@ -528,14 +507,7 @@ function ventLayer(
   });
   mesh.instanceMatrix.needsUpdate = true;
 
-  return {
-    mesh,
-    dispose: () => {
-      geometry.dispose();
-      material.dispose();
-      mesh.dispose();
-    },
-  };
+  return { mesh };
 }
 
 /** The sea, at elmo height zero, which is scene height zero. */
@@ -574,7 +546,7 @@ function waterMesh(preview: MapPreview, scale: number, appearance: PreviewAppear
  * The returned function keeps its raycaster, because a wheel turn on a trackpad
  * arrives dozens of times a second and none of them need a new one.
  */
-export function groundPicker(
+function groundPicker(
   camera: THREE.Camera,
   ground: THREE.Object3D,
   /** A void map's sea bed is clipped away and the reader is looking through
@@ -604,7 +576,7 @@ export function groundPicker(
 }
 
 /**
- * Draw `preview` inside `host`, and hand back the way to take it down again.
+ * Draw `preview` inside `host`, and hand back the layer switches.
  *
  * Throws when the browser has no WebGL, when either picture will not load, or
  * when the overlay cannot be read pixel by pixel. The caller shows the visitor
@@ -940,7 +912,6 @@ export async function drawTerrain(
   // it stops for good the moment the visitor takes hold. Nothing else animates,
   // so under reduced motion there is no loop at all and the scene draws only
   // when it changes.
-  let frame: number | undefined;
   controls.autoRotate = !reduceMotion;
   controls.autoRotateSpeed = DRIFT_SPEED;
   const stopDrift = () => {
@@ -950,10 +921,10 @@ export async function drawTerrain(
 
   if (!reduceMotion) {
     const drift = () => {
-      frame = requestAnimationFrame(drift);
+      requestAnimationFrame(drift);
       if (controls.autoRotate) controls.update();
     };
-    frame = requestAnimationFrame(drift);
+    requestAnimationFrame(drift);
   }
 
   return {
@@ -961,26 +932,6 @@ export async function drawTerrain(
       if (layers.metal) layers.metal.mesh.visible = metal;
       if (layers.geo) layers.geo.mesh.visible = geo;
       render();
-    },
-    dispose: () => {
-      if (frame !== undefined) cancelAnimationFrame(frame);
-      observer.disconnect();
-      host.removeEventListener("wheel", decideZoom, { capture: true });
-      host.removeEventListener("pointerdown", allowPinch, { capture: true });
-      controls.removeEventListener("change", render);
-      controls.removeEventListener("start", stopDrift);
-      controls.dispose();
-      ground.geometry.dispose();
-      ground.material.dispose();
-      pickGeometry.dispose();
-      sea?.geometry.dispose();
-      sea?.material.dispose();
-      layers.start?.dispose();
-      layers.metal?.dispose();
-      layers.geo?.dispose();
-      texture.dispose();
-      renderer.dispose();
-      renderer.domElement.remove();
     },
   };
 }

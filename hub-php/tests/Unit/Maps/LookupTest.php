@@ -11,7 +11,6 @@ use Illuminate\Support\Facades\DB;
 use Tests\Concerns\SeedsMapRows;
 use Tests\TestCase;
 
-/** Ported from `lib/maps/lookup.test.ts`, `lib/maps/have.test.ts` and `lib/maps/packs.test.ts`. */
 class LookupTest extends TestCase
 {
     use RefreshDatabase;

@@ -7,7 +7,6 @@ use App\Domain\Replays\PlayerClaims;
 use App\Domain\Replays\PlayerPage;
 use App\Domain\Replays\Players;
 use App\Domain\Replays\ReplayListing;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Tests\Concerns\ChecksReplays;
@@ -23,7 +22,6 @@ use Tests\Feature\Moderation\ModerationTestCase;
 class PlayerPageTest extends ModerationTestCase
 {
     use ChecksReplays;
-    use RefreshDatabase;
     use SeedsRecordedFactions;
 
     private const HOST = 'server4.beyondallreason.info';

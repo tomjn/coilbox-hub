@@ -16,7 +16,7 @@
  * endian, as every machine a browser runs on is.
  */
 
-export const HEADER_BYTES = 96;
+const HEADER_BYTES = 96;
 const MAGIC = "CBTK";
 const FORMAT_VERSION = 1;
 const INDEX_ENTRY = 16;
@@ -251,7 +251,7 @@ export function readHeader(bytes: ArrayBuffer): TrackHeader {
 }
 
 /** Each window's main chunk as [offset, length] pairs, from the index. */
-export function readIndex(bytes: ArrayBuffer, count: number): Uint32Array {
+function readIndex(bytes: ArrayBuffer, count: number): Uint32Array {
   if (bytes.byteLength < count * INDEX_ENTRY) throw new TrackError("The track's window index is cut short.");
   const v = new DataView(bytes);
   const out = new Uint32Array(count * 2);
@@ -358,7 +358,7 @@ function readUnitTypes(c: Map<number, Column>, defs: number): UnitType[] | null 
 }
 
 /** The features chunk. Positions are whole position steps, plain. */
-export function readFeatures(chunk: ArrayBuffer, h: TrackHeader): TrackFeatures {
+function readFeatures(chunk: ArrayBuffer, h: TrackHeader): TrackFeatures {
   const c = readColumns(chunk);
   const step = 1 / 2 ** h.positionShift;
   const first = (c.get(132) as Uint32Array | undefined) ?? new Uint32Array(0);
@@ -377,7 +377,7 @@ export function readFeatures(chunk: ArrayBuffer, h: TrackHeader): TrackFeatures 
 const NO_FEATURES: TrackFeatures = { count: 0, first: new Uint32Array(0), last: new Uint32Array(0), x: new Float32Array(0), z: new Float32Array(0) };
 
 /** The first frame of window `k`, and its last. */
-export function windowFrames(h: TrackHeader, k: number): [number, number] {
+function windowFrames(h: TrackHeader, k: number): [number, number] {
   const start = h.firstFrame + k * h.windowLength;
   return [start, Math.min(start + h.windowLength, h.lastFrame)];
 }

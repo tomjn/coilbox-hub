@@ -36,9 +36,6 @@ const FRAME = "aspect-[3/2] w-full shrink-0 overflow-hidden border-b border-neut
 /** The box a card draws a blueprint in, in CSS pixels. */
 const CARD_BOX = { width: 315, height: 210 };
 
-/** The box a setup pack draws a layout in, from `SetupPackContents.tsx`. */
-const LAYOUT_BOX = { width: 320, height: 240 };
-
 function readJson<T>(element: Element, name: string): T | null {
   try {
     return JSON.parse(element.getAttribute(name) ?? "") as T;
@@ -192,23 +189,6 @@ function mountBlueprint(element: HTMLElement): void {
   );
 }
 
-/** A setup pack's blueprint, drawn at the pack's page box with no pictures. */
-function mountLayout(element: HTMLElement): void {
-  const data = readJson<{
-    payload: Record<string, unknown>;
-    roles?: BuildingRoles | [];
-  }>(element, "data-blueprint-layout");
-  const shape = data ? blueprintShape(data.payload) : null;
-  if (!data || !shape) return;
-
-  const roles = Array.isArray(data.roles) ? {} : (data.roles ?? {});
-  element.replaceWith(
-    fragment(
-      blueprintLayoutArt(shape, LAYOUT_BOX, "aspect-[4/3] w-full", undefined, roles),
-    ),
-  );
-}
-
 /** A setup pack's Blueprints section, or nothing when it carries none. */
 function mountPack(element: HTMLElement): void {
   const data = readJson<{
@@ -242,7 +222,6 @@ function mountAll(): void {
   mount("[data-card-shape]", mountCard);
   mount("[data-challenge-drawing]", mountChallenge);
   mount("[data-blueprint-preview]", mountBlueprint);
-  mount("[data-blueprint-layout]", mountLayout);
   mount("[data-pack-blueprints]", mountPack);
 }
 

@@ -7,17 +7,15 @@ use App\Domain\Account\NotAllowed;
 use App\Domain\Container\Container;
 use App\Domain\Gallery\ItemWrites;
 use Closure;
-use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
- * Who may write to an item or a report (#991), path by path. These are the
- * rules Postgres's policies held: a stranger changes nothing, the author
- * changes the words and withdraws, and a moderator does both and also
- * features, decides reports and puts items back.
+ * Who may write to an item or a report (#991), path by path: a stranger changes
+ * nothing, the author changes the words and withdraws, and a moderator does both
+ * and also features, decides reports and puts items back.
  */
 class ItemWriteRulesTest extends TestCase
 {
@@ -38,7 +36,6 @@ class ItemWriteRulesTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->withoutMiddleware(ValidateCsrfToken::class);
         DB::table('user_capability')->insert(['user_id' => self::MODERATOR, 'capability' => 'can_moderate', 'granted_at' => '2026-10-01 10:00:00.000000']);
         DB::table('item')->insert([
             'id' => self::ITEM, 'kind' => 'preset', 'kind_version' => Container::SUPPORTED_KIND_VERSIONS['preset'], 'title' => 'Lobster rush',

@@ -2,8 +2,6 @@
 @use('App\Domain\Moderation\Accounts')
 @use('App\Domain\Profile\Author')
 @use('App\Support\Ui')
-@php
-@endphp
 
 @section('content')
 <main id="main-content" tabindex="-1" class="relative flex-1">
@@ -36,7 +34,7 @@
                             <span class="text-sm text-neutral-400"><x-ui.date-time :value="$account['created_at']" /></span>
                         </div>
                         <p class="font-mono text-sm text-neutral-400">{{ $account['id'] }}</p>
-                        @if (($account['capabilities'] ?? []) !== [])
+                        @if ($account['capabilities'] !== [])
                             <p class="text-sm text-neutral-400">{{ implode(', ', array_map(fn ($c) => Accounts::CAPABILITY_LABELS[$c] ?? $c, $account['capabilities'])) }}</p>
                         @endif
                     </li>

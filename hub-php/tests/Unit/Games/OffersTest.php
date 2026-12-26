@@ -8,10 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Tests\Concerns\SeedsGameUnitFacts;
 use Tests\TestCase;
 
-/**
- * `lib/games/offers.test.ts` only covers `decideDownloadOffer`, which writes
- * and is ported with the editing pages. These cover the queue read.
- */
+/** These cover the queue read. */
 class OffersTest extends TestCase
 {
     use RefreshDatabase;

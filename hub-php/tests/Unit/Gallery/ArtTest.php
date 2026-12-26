@@ -8,7 +8,6 @@ use App\Domain\Gallery\Art\ItemArt;
 use App\Domain\Gallery\Art\Palette;
 use Tests\TestCase;
 
-/** Ported from `components/art/drawings.test.ts`, plus `lib/gallery/itemArt.ts`. */
 class ArtTest extends TestCase
 {
     /** Every tag in the markup with its attributes, read back out of the string. */

@@ -140,8 +140,6 @@ class UploadApiTest extends TestCase
         $this->assertSame('uploading', $row->state);
         $this->assertSame(self::USER, $row->uploader);
         $this->assertSame('new map (v1.0) é.sd7', $row->filename_lower);
-
-        Carbon::setTestNow();
     }
 
     public function test_reissued_upload_is_200(): void
@@ -323,7 +321,6 @@ class UploadApiTest extends TestCase
     public function test_status_returns_state_and_is_not_cached(): void
     {
         $this->archive(['uploader' => self::USER, 'filename' => 'a.sd7']);
-        $this->auth();
 
         $response = $this->getJson('/api/v1/uploads/'.self::ID, ['Authorization' => $this->auth()['HTTP_AUTHORIZATION']]);
 

@@ -10,9 +10,8 @@ use Tests\Concerns\SeedsGameUnitFacts;
 use Tests\TestCase;
 
 /**
- * Who may change a game, `lib/games/editor.test.ts`. What is proved here is the
- * question every page and action asks before it shows a form or spends the
- * secret key.
+ * Who may change a game. What is proved here is the question every page and
+ * action asks before it shows a form or writes.
  */
 class EditorTest extends TestCase
 {

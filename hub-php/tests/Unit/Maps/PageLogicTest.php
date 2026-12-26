@@ -17,7 +17,6 @@ use Tests\Concerns\SearchesCommittedRows;
 use Tests\Concerns\SeedsMapRows;
 use Tests\TestCase;
 
-/** Ported from `lib/maps/labels.test.ts`, `query.test.ts`, `mirrors.test.ts`, `preview.test.ts` and `page.test.ts`. */
 class PageLogicTest extends TestCase
 {
     use RefreshDatabase;

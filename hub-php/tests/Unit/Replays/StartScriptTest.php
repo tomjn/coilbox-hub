@@ -41,7 +41,6 @@ class StartScriptTest extends TestCase
         $this->assertSame(['left' => 0.1, 'top' => 0.2, 'right' => 0.3, 'bottom' => 0.4], $script->allyTeams[3]->startBox);
         $this->assertNull($script->allyTeams[1]->startBox);
         $this->assertSame(['maxunits' => '500'], $script->modOptions);
-        $this->assertSame([], $script->mapOptions);
     }
 
     /** Zero-K's modoptions hold `startboxes=return { };`, and a value runs to its `;` as in the engine. */

@@ -6,8 +6,8 @@ use App\Domain\Games\Catalog;
 use Tests\TestCase;
 
 /**
- * Ported from `lib/games/catalog.test.ts`: the decisions the catalog makes on
- * every reader's behalf, such as what counts as a usable link (#223).
+ * The decisions the catalog makes on every reader's behalf, such as what counts
+ * as a usable link (#223).
  */
 class CatalogTest extends TestCase
 {

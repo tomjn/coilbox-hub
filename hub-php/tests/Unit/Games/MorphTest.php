@@ -5,7 +5,7 @@ namespace Tests\Unit\Games;
 use App\Domain\Games\Morph;
 use Tests\TestCase;
 
-/** Ported from `lib/games/morph.test.ts`. The graph is not a chain: it branches, converges and can cycle. */
+/** The graph is not a chain: it branches, converges and can cycle. */
 class MorphTest extends TestCase
 {
     /** A unit row as the readers hand it over: whatever the catalog stored. */

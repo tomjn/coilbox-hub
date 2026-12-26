@@ -6,7 +6,6 @@ use App\Domain\Assets\AssetResolver;
 use App\Domain\Assets\Have;
 use Tests\TestCase;
 
-/** Ported from `lib/assets/have.test.ts`. */
 class HaveTest extends TestCase
 {
     public function test_two_shapes_never_produce_the_same_key(): void

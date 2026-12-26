@@ -7,10 +7,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Tests\Concerns\SeedsModerationRows;
 
-/**
- * The map moderation pages and their writes. The feature cases are ported
- * from `app/moderation/maps/actions.test.ts`.
- */
+/** The map moderation pages and their writes. */
 class MapsTest extends ModerationTestCase
 {
     use SeedsModerationRows;

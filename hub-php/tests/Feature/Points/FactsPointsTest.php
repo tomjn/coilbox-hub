@@ -7,7 +7,6 @@ use App\Domain\Games\FactsWriter;
 use App\Domain\Maps\Submit;
 use App\Domain\Moderation\MapModeration;
 use App\Domain\Points\CommunityPoints;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\StartsWithNoPoints;
 use Tests\Feature\Moderation\ModerationTestCase;
@@ -15,7 +14,6 @@ use Tests\Feature\Moderation\ModerationTestCase;
 /** New game facts and new maps earn 5 points, and clearing a map takes its points back. */
 class FactsPointsTest extends ModerationTestCase
 {
-    use RefreshDatabase;
     use StartsWithNoPoints;
 
     private const FIRST = '11111111-1111-1111-1111-111111111111';

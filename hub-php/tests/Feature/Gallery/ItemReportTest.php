@@ -4,7 +4,6 @@ namespace Tests\Feature\Gallery;
 
 use App\Domain\Container\Container;
 use Illuminate\Database\QueryException;
-use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
@@ -29,7 +28,6 @@ class ItemReportTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->withoutMiddleware(ValidateCsrfToken::class);
         DB::table('item')->insert([
             'id' => self::ITEM, 'kind' => 'preset', 'kind_version' => Container::SUPPORTED_KIND_VERSIONS['preset'], 'title' => 'Lobster rush',
             'description' => '', 'game_name' => null, 'map_name' => null, 'tags' => '[]',

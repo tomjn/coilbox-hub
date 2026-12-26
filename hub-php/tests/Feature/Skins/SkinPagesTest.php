@@ -5,7 +5,6 @@ namespace Tests\Feature\Skins;
 use App\Domain\Links\Network;
 use App\Domain\Links\Reply;
 use App\Support\HubCache;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -16,8 +15,6 @@ use Tests\Feature\Moderation\ModerationTestCase;
 /** A skin's page, its gallery card and the form that adds one (#975). */
 class SkinPagesTest extends ModerationTestCase
 {
-    use RefreshDatabase;
-
     private const ID = 'dddddddd-0000-4000-8000-000000000001';
 
     private const FILE = 'https://github.com/Someone/Core-Prime/releases/latest/download/skin.json';

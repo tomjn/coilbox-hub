@@ -6,7 +6,6 @@ use App\Domain\Container\Json;
 use App\Domain\Gallery\ApiPublish;
 use PHPUnit\Framework\TestCase;
 
-/** Ported from `lib/api/publish.test.ts`. */
 class ApiPublishTest extends TestCase
 {
     private function parse(string $json): array

@@ -6,7 +6,6 @@ use App\Domain\Replays\LobbyServers;
 use App\Domain\Replays\Players;
 use App\Domain\Replays\ReplayListing;
 use App\Domain\Replays\ReplayModeration;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Tests\Concerns\ChecksReplays;
@@ -21,7 +20,6 @@ use Tests\Feature\Moderation\ModerationTestCase;
 class PlayersTest extends ModerationTestCase
 {
     use ChecksReplays;
-    use RefreshDatabase;
 
     private const ONE = '11111111111111111111111111111111';
 

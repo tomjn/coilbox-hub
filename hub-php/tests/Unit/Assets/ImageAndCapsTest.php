@@ -7,10 +7,9 @@ use App\Domain\Assets\Caps;
 use App\Domain\Assets\ImageHeader;
 use Tests\TestCase;
 
-/** Ported from `lib/assets/imageHeader.test.ts` and `lib/assets/caps.test.ts`. */
 class ImageAndCapsTest extends TestCase
 {
-    /** Real encoder output from the Next tests, frozen. */
+    /** Real encoder output, frozen. */
     private const SAMPLES = [
         'lossyWebp' => 'UklGRjoAAABXRUJQVlA4IC4AAAAQAgCdASoDAAIAAUAmJaACdLoB+AH4AAPIAP7udn/+oLQ18vxov/U4MHPn4/wA',
         'losslessWebp' => 'UklGRh4AAABXRUJQVlA4TBEAAAAvA8AAAAdQvFIUuf+BiOh/AAA=',
@@ -24,7 +23,7 @@ class ImageAndCapsTest extends TestCase
         return base64_decode(self::SAMPLES[$name]);
     }
 
-    /** A header over nothing, as the Next tests build them. */
+    /** A header over nothing. */
     public static function png(int $width, int $height, int $bitDepth = 8, int $colourType = 2): string
     {
         return "\x89PNG\r\n\x1a\n".pack('N', 13).'IHDR'.pack('NN', $width, $height).chr($bitDepth).chr($colourType);

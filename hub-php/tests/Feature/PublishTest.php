@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Domain\Container\Container;
-use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\SeedsGalleryRows;
@@ -25,7 +24,6 @@ class PublishTest extends TestCase
     {
         parent::setUp();
         config(['app.url' => 'https://hub.test']);
-        $this->withoutMiddleware(ValidateCsrfToken::class);
     }
 
     private function signedIn(): static

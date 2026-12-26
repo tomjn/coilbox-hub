@@ -6,7 +6,6 @@ use App\Auth\HubAccounts;
 use App\Domain\Replays\AutohostKeys;
 use App\Domain\Replays\ReplaySeeders;
 use App\Domain\Replays\RunnerKeys;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
@@ -15,8 +14,6 @@ use Tests\Feature\Moderation\ModerationTestCase;
 /** A runner key lets a replay runner take work and send its results (replay runner queue). */
 class RunnerKeysTest extends ModerationTestCase
 {
-    use RefreshDatabase;
-
     private const GAME_ID = '9cf5d76a4468b019403831ac99faf0f7';
 
     private const USER = '11111111-1111-1111-1111-111111111111';
@@ -27,7 +24,6 @@ class RunnerKeysTest extends ModerationTestCase
     {
         parent::setUp();
         Queue::fake();
-        DB::table('auth_user')->whereIn('id', [self::USER, self::OTHER_USER])->delete();
         foreach ([self::USER, self::OTHER_USER] as $id) {
             DB::table('auth_user')->insert([
                 'id' => $id, 'email' => $id.'@example.test', 'email_confirmed_at' => '2026-01-01 00:00:00.000000',

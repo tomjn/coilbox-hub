@@ -7,7 +7,6 @@ use App\Domain\Assets\Placeholder;
 use Illuminate\Support\Facades\Blade;
 use Tests\TestCase;
 
-/** Ported from `lib/assets/placeholder.test.ts`, plus the Blade component. */
 class PlaceholderTest extends TestCase
 {
     private function unit(): array
@@ -111,7 +110,6 @@ class PlaceholderTest extends TestCase
         $this->assertSame('33.333333333333336', Placeholder::jsNumber(100 / 3));
     }
 
-    /** The Blade component began as the Next app's AssetPlaceholder.tsx and now differs from it, so this checks the hub's own markup. */
     public function test_the_component_draws_the_box_drawing_and_caption(): void
     {
         $of = Placeholder::missingPicture($this->unit(), ['width' => 4, 'height' => 2]);
