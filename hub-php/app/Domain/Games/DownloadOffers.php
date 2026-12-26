@@ -28,16 +28,16 @@ final class DownloadOffers
             $now = now('UTC')->format('Y-m-d H:i:s.u');
             $held = 0;
             foreach ($sources as $entry) {
-                $kind = self::text($entry, 'kind');
-                $value = self::text($entry, 'value');
+                $kind = $entry['kind'];
+                $value = $entry['value'];
                 $listed = DB::table('game_download_source')->where('game_id', $gameId)->where('kind', $kind)->where('value', $value)->exists();
                 if ($listed) {
                     continue;
                 }
                 try {
                     $row = [
-                        'game_id' => $gameId, 'kind' => $kind, 'value' => $value, 'asset' => self::text($entry, 'asset'),
-                        'filename' => self::text($entry, 'filename'), 'offered_by' => $offeredBy, 'state' => 'held',
+                        'game_id' => $gameId, 'kind' => $kind, 'value' => $value, 'asset' => $entry['asset'] ?? null,
+                        'filename' => $entry['filename'] ?? null, 'offered_by' => $offeredBy, 'state' => 'held',
                         'decided_at' => null, 'created_at' => $now,
                     ];
                     FactRows::check('game_download_offer', $row);
@@ -96,18 +96,5 @@ final class DownloadOffers
 
             return true;
         });
-    }
-
-    /** A member as text, as Postgres's `->>` gives it: null when absent or JSON null. */
-    private static function text(mixed $entry, string $key): ?string
-    {
-        $value = is_array($entry) || is_object($entry) ? ((array) $entry)[$key] ?? null : null;
-
-        return match (true) {
-            $value === null => null,
-            is_bool($value) => $value ? 'true' : 'false',
-            is_string($value) => $value,
-            default => json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
-        };
     }
 }

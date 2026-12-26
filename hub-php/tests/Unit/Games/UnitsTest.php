@@ -98,8 +98,7 @@ class UnitsTest extends TestCase
         $grid = $this->grid(self::ROWS);
 
         $this->assertSame(['armcom', 'armsolar'], array_column($grid['units'], 'unit_name'));
-        $this->assertSame(['unit_name', 'full_name', 'faction_key', 'removed_at', 'game'], array_keys($grid['units'][0]));
-        $this->assertSame(['shortname' => 'BA'], $grid['units'][0]['game']);
+        $this->assertSame(['unit_name', 'full_name', 'faction_key', 'removed_at'], array_keys($grid['units'][0]));
     }
 
     public function test_asking_for_retired_units_shows_the_one_that_was_removed(): void

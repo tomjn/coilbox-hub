@@ -63,11 +63,6 @@ final class Labels
         return self::joined($words, 'and');
     }
 
-    public static function kindsPluralLower(): string
-    {
-        return self::lower(self::kindsPlural());
-    }
-
     /** "preset, challenge, ... or module", to follow "a". */
     public static function kindsSingular(): string
     {

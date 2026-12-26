@@ -117,7 +117,7 @@ final class Units
         }
 
         return [
-            'units' => $rows->map(fn (object $row) => Stored::row($row, times: ['removed_at']) + ['game' => ['shortname' => $shortname]])->all(),
+            'units' => $rows->map(fn (object $row) => Stored::row($row, times: ['removed_at']))->all(),
             'count' => $count,
             'error' => null,
         ];
