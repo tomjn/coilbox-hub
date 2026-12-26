@@ -98,14 +98,11 @@ final class BarPack
                 continue;
             }
             if ($long !== null) {
-                $end = self::longBracketClose($chars, $i, $long);
-                if ($end === null) {
-                    $out .= $c;
-                } else {
-                    $out .= implode('', array_slice($chars, $i, $end - $i));
-                    $i = $end - 1;
-                    $long = null;
-                }
+                // One that never closes runs to the end.
+                $end = self::longBracketClose($chars, $i, $long) ?? $count;
+                $out .= implode('', array_slice($chars, $i, $end - $i));
+                $i = $end - 1;
+                $long = null;
 
                 continue;
             }
@@ -120,12 +117,12 @@ final class BarPack
                 continue;
             }
             if ($c === '-' && ($chars[$i + 1] ?? null) === '-') {
-                // A long comment runs to its matching bracket, a plain one to the newline.
+                // A long comment runs to its matching bracket, a plain one to the first line break of either kind.
                 $level = self::longBracketLevel($chars, $i + 2);
                 if ($level !== null) {
                     $i = (self::longBracketClose($chars, $i + 2 + $level + 2, $level) ?? $count) - 1;
                 } else {
-                    while ($i < $count && $chars[$i] !== "\n") {
+                    while ($i < $count && $chars[$i] !== "\n" && $chars[$i] !== "\r") {
                         $i++;
                     }
                 }
@@ -187,6 +184,7 @@ final class BarPack
             for ($n = 0; $n < $level; $n++) {
                 if (($chars[$i + 1 + $n] ?? null) !== '=') {
                     $matched = false;
+                    break;
                 }
             }
             if ($matched && ($chars[$i + 1 + $level] ?? null) === ']') {
