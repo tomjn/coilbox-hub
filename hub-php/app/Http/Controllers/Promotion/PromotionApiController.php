@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Promotion;
 
 use App\Domain\Account\Caller;
+use App\Domain\Games\GameArt;
 use App\Domain\Moderation\Meters;
 use App\Domain\Moderation\Orphans;
 use App\Domain\Promotion\PromotionJob;
@@ -183,7 +184,7 @@ class PromotionApiController extends Controller
             }
             $fields[$key] = $value;
         }
-        if (! in_array($fields['kind'], PromotionJob::GAME_IMAGE_KINDS, true)) {
+        if (! in_array($fields['kind'], GameArt::KINDS, true)) {
             return Api::error('"kind" is logo, banner or card.', 400);
         }
 

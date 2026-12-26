@@ -3,7 +3,6 @@
 namespace App\Domain\Assets;
 
 use App\Support\HubCache;
-use App\Support\Values;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
@@ -309,13 +308,7 @@ final class AssetResolver
 
         $held = [];
         try {
-            $rows = $asked('approved')->get(array_map('trim', explode(',', self::SERVE_COLUMNS)))->map(fn ($row) => [
-                ...(array) $row,
-                'width' => Values::read('int', $row->width),
-                'height' => Values::read('int', $row->height),
-                'world_height_min' => Values::read('float', $row->world_height_min),
-                'world_height_max' => Values::read('float', $row->world_height_max),
-            ])->all();
+            $rows = $asked('approved')->get(AssetRows::columns(self::SERVE_COLUMNS))->map(AssetRows::read(...))->all();
             $held = self::heldRows($keep($rows));
         } catch (QueryException) {
             HubCache::doNotKeep();
@@ -323,7 +316,7 @@ final class AssetResolver
         }
         try {
             $pending = $asked('pending')->whereNull('bytes_missing_at')
-                ->get(array_map('trim', explode(',', self::PENDING_COLUMNS)))->map(fn ($row) => (array) $row)->all();
+                ->get(AssetRows::columns(self::PENDING_COLUMNS))->map(AssetRows::read(...))->all();
             $held = self::withPending($held, $keep($pending));
         } catch (QueryException) {
             HubCache::doNotKeep();
