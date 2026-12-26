@@ -147,6 +147,31 @@ class LobbyServerPagesTest extends ModerationTestCase
         $this->get('/servers/bar')->assertOk()->assertSeeTextInOrder(['Most played maps', 'Comet Catcher', 'From 1 replay.']);
     }
 
+    public function test_the_moderators_pages_say_unlisting_takes_a_server_off_coilbox_too(): void
+    {
+        $id = $this->server('Beyond All Reason', self::BAR, 'bar');
+
+        $this->signedIn()->get('/moderation/lobby-servers/'.$id)->assertOk()
+            ->assertSeeText('Shown on the servers list and to Coilbox.');
+
+        DB::table('lobby_server')->where('id', $id)->update(['listed' => false]);
+        $this->signedIn()->get('/moderation/lobby-servers')->assertOk()
+            ->assertSeeText('It is left off the servers list and Coilbox');
+    }
+
+    public function test_removing_an_address_reads_correctly_for_one_replay_and_for_several(): void
+    {
+        $this->server('Beyond All Reason', self::BAR, 'bar');
+        $this->replay(1, self::BAR, 'Zero-K', null);
+
+        $this->signedIn()->get('/moderation/lobby-servers')->assertOk()
+            ->assertSeeText('The 1 replay sent with it keeps the address, but belongs to no server');
+
+        $this->replay(2, self::BAR, 'Zero-K', null);
+        $this->signedIn()->get('/moderation/lobby-servers')->assertOk()
+            ->assertSeeText('The 2 replays sent with it keep the address, but belong to no server');
+    }
+
     public function test_the_moderators_list_only_promises_an_unlisted_page_that_exists(): void
     {
         $id = $this->server('Nameless', self::BAR, null);

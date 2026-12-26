@@ -1,7 +1,6 @@
 @extends('layouts.app', ['title' => 'Games - Moderation'])
 @use('App\Support\Ui')
 @php
-    $field = 'rounded-md border border-neutral-800 bg-card px-3 py-2 text-sm text-neutral-100 placeholder:text-neutral-400 focus-visible:border-neutral-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400';
     $small = 'text-sm uppercase tracking-wide text-neutral-400';
 @endphp
 
@@ -28,9 +27,9 @@
             @endif
 
             <x-moderation.toggle-form action="/moderation/games/visibility" :fields="['hidden' => 'true']" label="Hide" form-class="flex flex-wrap items-end gap-2" :button-class="Ui::button('ghost', 'base')">
-                <div class="flex flex-col gap-1.5">
+                <div class="flex w-48 flex-col gap-1.5">
                     <label for="hide-shortname" class="{{ $small }}">Hide a game</label>
-                    <input id="hide-shortname" name="shortname" placeholder="Shortname, e.g. BA" required maxlength="64" class="w-48 {{ $field }}">
+                    <input id="hide-shortname" name="shortname" placeholder="Shortname, e.g. BA" required maxlength="64" class="{{ Ui::FIELD }}">
                 </div>
             </x-moderation.toggle-form>
 
@@ -38,8 +37,8 @@
                 <div class="flex flex-col gap-1.5">
                     <label for="hide-version-game" class="{{ $small }}">Hide a release</label>
                     <div class="flex gap-2">
-                        <input id="hide-version-game" name="shortname" placeholder="Shortname" required maxlength="64" class="w-36 {{ $field }}">
-                        <input name="version" placeholder="Release, e.g. 1.9.0" required maxlength="64" aria-label="Release to hide" class="w-44 {{ $field }}">
+                        <div class="w-36"><input id="hide-version-game" name="shortname" placeholder="Shortname" required maxlength="64" class="{{ Ui::FIELD }}"></div>
+                        <div class="w-44"><input name="version" placeholder="Release, e.g. 1.9.0" required maxlength="64" aria-label="Release to hide" class="{{ Ui::FIELD }}"></div>
                     </div>
                 </div>
             </x-moderation.toggle-form>
@@ -81,9 +80,9 @@
             <p class="text-sm text-neutral-400">A featured game sits above the rule on the games listing. Inside that block the order is alphabetical, so there is no rank to keep in order.</p>
 
             <x-moderation.toggle-form action="/moderation/games/feature" :fields="['featured' => 'true']" label="Feature" form-class="flex flex-wrap items-end gap-2" :button-class="Ui::button('ghost', 'base')">
-                <div class="flex flex-col gap-1.5">
+                <div class="flex w-48 flex-col gap-1.5">
                     <label for="feature-shortname" class="{{ $small }}">Feature a game</label>
-                    <input id="feature-shortname" name="shortname" placeholder="Shortname, e.g. BA" required maxlength="64" class="w-48 {{ $field }}">
+                    <input id="feature-shortname" name="shortname" placeholder="Shortname, e.g. BA" required maxlength="64" class="{{ Ui::FIELD }}">
                 </div>
             </x-moderation.toggle-form>
 
