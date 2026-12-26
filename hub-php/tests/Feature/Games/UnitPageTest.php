@@ -48,12 +48,27 @@ class UnitPageTest extends TestCase
         ]);
     }
 
-    public function test_the_release_query_redirects_into_the_path_as_next_does(): void
+    public function test_the_release_query_redirects_into_the_path(): void
     {
+        $this->addUnitCatalog();
+
         $response = $this->get('/games/BA/units/armcom?v=r1&x=1');
 
         $response->assertStatus(308);
-        $this->assertSame('/games/BA/units/armcom@r1?v=r1&x=1', $response->headers->get('Location'));
+        $this->assertSame('/games/BA/units/armcom@r1?x=1', $response->headers->get('Location'));
+        $this->assertSame('0;url=/games/BA/units/armcom@r1?x=1', $response->headers->get('Refresh'));
+        $this->get($response->headers->get('Location'))->assertOk();
+    }
+
+    public function test_a_release_already_in_the_path_is_kept_over_the_query(): void
+    {
+        $this->addUnitCatalog();
+
+        $response = $this->get('/games/BA/units/armcom@r1?v=r1');
+
+        $response->assertStatus(308);
+        $this->assertSame('/games/BA/units/armcom@r1', $response->headers->get('Location'));
+        $this->get($response->headers->get('Location'))->assertOk();
     }
 
     public function test_an_empty_release_query_does_not_redirect(): void

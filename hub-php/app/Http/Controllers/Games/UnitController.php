@@ -25,18 +25,28 @@ class UnitController extends Controller
     /** The unit for its latest facts, or as `<unit>@<release>` says. */
     public function show(Request $request, string $shortname, string $unit): View|Response
     {
-        // next.config.ts moved `?v=` into the path. Next keeps the query on
-        // the redirect and writes the release into the path unencoded.
+        $read = UnitRelease::readUnitSegment($unit);
+
+        // Old links name the release as `?v=`. It moves into the path and
+        // leaves the query, or the new address would redirect again.
         $asked = $request->query('v');
         if (is_string($asked) && $asked !== '') {
-            // Raw query string and a relative Location, as Next sends them.
-            $path = strtok((string) $request->server('REQUEST_URI'), '?');
-            $target = $path.'@'.$asked.'?'.$request->server('QUERY_STRING');
+            $target = (string) strtok((string) $request->server('REQUEST_URI'), '?');
+            // A path that already names a release keeps it.
+            if (! isset($read['release'])) {
+                $target .= '@'.Js::encodeURIComponent($asked);
+            }
+            $rest = implode('&', array_filter(
+                explode('&', (string) $request->server('QUERY_STRING')),
+                fn (string $pair) => $pair !== '' && urldecode(explode('=', $pair, 2)[0]) !== 'v',
+            ));
+            if ($rest !== '') {
+                $target .= '?'.$rest;
+            }
 
             return response('', 308, ['Location' => $target, 'Refresh' => '0;url='.$target]);
         }
 
-        $read = UnitRelease::readUnitSegment($unit);
         $v = $read['release'] ?? null;
         $game = Cached::gamePage($shortname);
         $loaded = Cached::unitPage($shortname, $read['unit'], $v);
