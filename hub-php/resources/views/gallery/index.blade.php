@@ -16,6 +16,7 @@
 
 @push('head')
     @vite('resources/js/gallery/index.ts')
+    @vite('resources/js/maps/listing.js')
 @endpush
 
 @section('content')
@@ -36,7 +37,7 @@
             @foreach ($filters->author as $author)<input type="hidden" name="author" value="{{ $author }}">@endforeach
             @foreach ($filters->account as $account)<input type="hidden" name="account" value="{{ $account }}">@endforeach
             @if ($filters->sort !== 'newest')<input type="hidden" name="sort" value="{{ $filters->sort }}">@endif
-            <input id="gallery-q" type="search" name="q" aria-keyshortcuts="/" aria-label="Search titles and descriptions" value="{{ $filters->q ?? '' }}" placeholder="Search titles and descriptions" class="{{ Ui::FIELD }}">
+            <input data-search-shortcut type="search" name="q" aria-keyshortcuts="/" aria-label="Search titles and descriptions" value="{{ $filters->q ?? '' }}" placeholder="Search titles and descriptions" class="{{ Ui::FIELD }}">
             <button type="submit" class="{{ Ui::button('ghost', 'base', 'shrink-0') }}">Search</button>
         </form>
 
@@ -151,28 +152,3 @@
     </div>
 </main>
 @endsection
-
-@push('scripts')
-    <script>
-        // "/" jumps to the search box, unless the reader is typing somewhere.
-        document.addEventListener('keydown', (event) => {
-            if (event.key !== '/' || event.defaultPrevented || event.isComposing) return;
-            if (event.ctrlKey || event.metaKey || event.altKey) return;
-            const target = event.target instanceof HTMLElement ? event.target : null;
-            if (target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return;
-            const input = document.getElementById('gallery-q');
-            if (!(input instanceof HTMLInputElement)) return;
-            event.preventDefault();
-            input.focus();
-            input.select();
-        });
-        // Marks the form busy while the next page loads, and clears it when the
-        // browser brings this page back from its history cache.
-        for (const form of document.querySelectorAll('[data-busy-form]')) {
-            form.addEventListener('submit', () => form.setAttribute('aria-busy', 'true'));
-        }
-        window.addEventListener('pageshow', (event) => {
-            if (event.persisted) document.querySelectorAll('[data-busy-form]').forEach((form) => form.removeAttribute('aria-busy'));
-        });
-    </script>
-@endpush
