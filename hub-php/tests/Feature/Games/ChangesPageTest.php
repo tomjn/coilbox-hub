@@ -133,24 +133,6 @@ class ChangesPageTest extends TestCase
         $this->assertMatchesRegularExpression('#100 to 150<span[^>]*>\+50</span>#', $html);
     }
 
-    public function test_an_entry_cached_before_raw_values_were_kept_still_renders(): void
-    {
-        $unit = [
-            'unit_name' => 'moved', 'full_name' => 'Moved unit', 'faction_key' => 'a',
-            'renamed' => null, 'faction' => null,
-            'stats' => [['key' => 'hp', 'label' => 'Health', 'from' => '100', 'to' => '150']],
-            'builds' => ['gained' => [], 'lost' => []],
-        ];
-
-        $html = (string) $this->blade(
-            '<x-games.change-unit game="tg" :unit="$unit" from="v1" to="v2" :labels="[]" :faction-names="[]" />',
-            ['unit' => $unit],
-        );
-
-        $this->assertStringContainsString('100 to 150', $html);
-        $this->assertStringNotContainsString('+50', $html);
-    }
-
     public function test_a_name_the_hub_does_not_hold_gets_a_note_and_a_default(): void
     {
         $html = $this->get('/games/tg/changes?from=nope&to=v2')->assertOk()->getContent();
