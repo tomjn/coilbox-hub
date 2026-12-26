@@ -567,6 +567,74 @@ class WorkshopTest extends TestCase
         $this->assertStringContainsString('__proto__ = { polluted = 1 }', $chunks[0]['lua']);
     }
 
+    // The sizes below are ones that do not finish when the time grows with the
+    // square of the size, so no test has to measure the time.
+
+    /** A copy of one unit with this build list, and these edits to it. */
+    private function copyOfOne(array $def, array $edits = []): string
+    {
+        $project = Project::read($this->payload(['edits' => ['clones' => ['a' => ['key' => 'a', 'def' => $def]]] + $edits]));
+
+        return Compile::compile($project)['chunks'][0]['lua'];
+    }
+
+    /** @return list<string> */
+    private function unitNames(string $prefix, int $count): array
+    {
+        return array_map(fn ($i) => $prefix.$i, range(1, $count));
+    }
+
+    /** @return list<string> The names in the order the list was written */
+    private function buildList(string $lua): array
+    {
+        preg_match_all('/\[\d+\] = "([^"]*)"/', $lua, $matches);
+
+        return $matches[1];
+    }
+
+    public function test_a_very_long_build_list_keeps_the_first_of_each_name_in_place(): void
+    {
+        $names = $this->unitNames('u', 200_000);
+        $lua = $this->copyOfOne(
+            ['buildoptions' => ['123', ' U1 ', '0123', ...$names, '123']],
+            ['menus' => ['a' => [['op' => 'add', 'unit' => '123']]]],
+        );
+        $this->assertSame(['123', 'u1', '0123', ...array_slice($names, 1)], $this->buildList($lua));
+    }
+
+    public function test_very_many_menu_changes_to_a_very_long_list_are_replayed(): void
+    {
+        $names = $this->unitNames('u', 100_000);
+        $absent = $this->unitNames('n', 100_000);
+        $ops = [
+            ...array_map(fn ($unit) => ['op' => 'remove', 'unit' => $unit], $absent),
+            ...array_map(fn ($unit) => ['op' => 'add', 'unit' => $unit], array_reverse($names)),
+            ...array_map(fn ($unit) => ['op' => 'move', 'unit' => $unit, 'before' => 'u1'], array_slice($names, 1)),
+            ['op' => 'remove', 'unit' => 'u2'],
+            ['op' => 'move', 'unit' => 'u3', 'before' => null],
+            ['op' => 'move', 'unit' => 'u4', 'before' => 'u4'],
+            ['op' => 'move', 'unit' => 'u5', 'before' => 'gone'],
+            ['op' => 'add', 'unit' => 'u2'],
+        ];
+        $lua = $this->copyOfOne(['buildoptions' => $names], ['menus' => ['a' => $ops]]);
+        $this->assertSame([...array_slice($names, 5), 'u1', 'u3', 'u4', 'u5', 'u2'], $this->buildList($lua));
+    }
+
+    public function test_very_many_field_changes_to_a_very_long_list_on_a_copy_are_written(): void
+    {
+        $patch = [];
+        // A list position past the payload cap is refused, so each entry is
+        // changed many times, spelled with a different number of zeros.
+        for ($i = 0; $i < BarPack::PAYLOAD_CAP; $i++) {
+            for ($zeros = 0; $zeros < 10; $zeros++) {
+                $patch['w.'.str_repeat('0', $zeros).$i] = 2;
+            }
+        }
+        $lua = $this->copyOfOne(['w' => array_fill(0, 200_000, 1)], ['overrides' => ['a' => $patch]]);
+        $this->assertSame(BarPack::PAYLOAD_CAP, substr_count($lua, '] = 2,'));
+        $this->assertSame(200_000 - BarPack::PAYLOAD_CAP, substr_count($lua, '] = 1,'));
+    }
+
     // lua.ts
 
     public function test_lua_numbers_are_written_as_javascript_writes_them(): void
