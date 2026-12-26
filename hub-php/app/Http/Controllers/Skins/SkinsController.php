@@ -58,7 +58,7 @@ class SkinsController extends Controller
             return redirect('/sign-in?next='.rawurlencode($path));
         }
         $skin = Skins::find($id) ?? abort(404);
-        abort_unless(self::mayManage($skin, $userId), 403);
+        abort_unless(Skins::mayManage($skin, $userId, fn () => Access::isModerator(HubSession::caller())), 403);
         // Per listing, so the hub asks GitHub no more often however many people press.
         $answer = RateLimiter::hit('skin-fetch|'.$skin['id'], WidgetRefetch::BUTTON_SECONDS) > 1
             ? ['ok' => false, 'message' => WidgetRefetch::TOO_SOON]
@@ -81,11 +81,5 @@ class SkinsController extends Controller
 
         return redirect($path.'#skin-report')->with('skinReport', $state)
             ->withInput($state['ok'] ? [] : $request->only('reason'));
-    }
-
-    /** @param array<string, mixed> $skin */
-    private static function mayManage(array $skin, ?string $userId): bool
-    {
-        return Skins::mayManage($skin, $userId, fn () => Access::isModerator(HubSession::caller()));
     }
 }
