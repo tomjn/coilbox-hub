@@ -56,8 +56,8 @@ final class ReplayAnalyses
     }
 
     /**
-     * Checks one analysis. Answers its new state, or null when it is not
-     * waiting for a check.
+     * Checks one analysis. Answers its new state or refusal reason, or null
+     * when it is not waiting for a check.
      */
     public static function check(int $id): ?string
     {

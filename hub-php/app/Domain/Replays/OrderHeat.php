@@ -23,8 +23,7 @@ final class OrderHeat
 
     /**
      * Each command's forms: [how many parameters, exactly or at least, where
-     * the point starts or null for a unit]. A command not listed here and not
-     * in {@see NO_TARGET} is one the engine does not define.
+     * the point starts or null for a unit]. A command not listed has no place.
      */
     private const RULES = [
         10 => [[3, false, 0]],                              // move

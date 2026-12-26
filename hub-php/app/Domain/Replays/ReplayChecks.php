@@ -52,7 +52,6 @@ final class ReplayChecks
             return self::refuse($row, ...$refusal);
         }
 
-        // Read before the transaction: the catalogue may be another database.
         $mapSize = ReplayPageFacts::mapSize($replay->script->map);
         $summary ??= FileSummary::of($replay);
 

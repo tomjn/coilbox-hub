@@ -189,7 +189,6 @@ final class FileSummary
         if ($picked === []) {
             return true;
         }
-        // With no start units to check against, the names cannot be confirmed.
         $starts = json_decode((string) DB::table('game')->where('id', $release['game_id'])->value('start_units'), true);
         if (! is_array($starts) || $starts === []) {
             return false;
