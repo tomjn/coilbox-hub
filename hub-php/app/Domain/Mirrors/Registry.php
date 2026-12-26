@@ -114,7 +114,7 @@ final class Registry
         if ($length < 1 || $length > 128) {
             return 'bad_name';
         }
-        if (preg_match('~\Ahttps?://[^/?#\s]+(/[^?#\s]*)?\z~u', $url) !== 1 || str_ends_with($url, '/')) {
+        if (preg_match('~\Ahttps://[^/?#\s]+(/[^?#\s]*)?\z~u', $url) !== 1 || str_ends_with($url, '/')) {
             return 'bad_url';
         }
         if (preg_match('/\A[A-Za-z0-9_-]{43}\z/', $key) !== 1) {
