@@ -502,6 +502,13 @@ class ReplayPageTest extends ModerationTestCase
         $this->assertSame(35, count(json_decode(DB::table('replay_team')->where('game_id', self::SF)->where('team', 0)->value('history'), true)['frame']));
     }
 
+    public function test_a_total_is_rounded_before_its_unit_is_chosen(): void
+    {
+        $written = fn (float ...$values) => array_map(ReplayPage::total(...), $values);
+
+        $this->assertSame(['999.9K', '1M', '999.9M', '1B', '999.9B', '1T', '1000T'], $written(999_949, 999_950, 999_949_999, 999_950_000, 999_949_999_999, 999_950_000_000, 1e15));
+    }
+
     public function test_orders_are_counted_on_coilboxs_grid(): void
     {
         $this->assertSame(['width' => 256, 'height' => 128, 'world_width' => 8192, 'world_height' => 4096], OrderHeat::grid(8192, 4096));

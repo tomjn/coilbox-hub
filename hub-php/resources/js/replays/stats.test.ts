@@ -54,7 +54,8 @@ test("shading runs from the worst team to the best, and fewer losses are better"
 });
 
 test("totals are written as the server writes them", () => {
-  expect([formatTotal(0), formatTotal(9999), formatTotal(12_345), formatTotal(1_200_000), formatTotal(999_950)]).toEqual(["0", "9,999", "12.3K", "1.2M", "999,950"]);
+  expect([formatTotal(0), formatTotal(9999), formatTotal(12_345), formatTotal(1_200_000), formatTotal(1e15)]).toEqual(["0", "9,999", "12.3K", "1.2M", "1000T"]);
+  expect([999_949, 999_950, 999_949_999, 999_950_000, 999_949_999_999, 999_950_000_000].map(formatTotal)).toEqual(["999.9K", "1M", "999.9M", "1B", "999.9B", "1T"]);
 });
 
 test("the clock reaches every listener with the frame", () => {
