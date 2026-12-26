@@ -41,12 +41,7 @@ final class FileSummary
             if ($samples === []) {
                 continue;
             }
-            $sample = $samples[array_key_last($samples)];
-            $entry = ['team' => $team];
-            foreach (ReplaySummary::TOTALS as $key) {
-                $entry[$key] = $sample->{lcfirst(str_replace('_', '', ucwords($key, '_')))};
-            }
-            $totals[] = $entry;
+            $totals[] = ['team' => $team] + $samples[array_key_last($samples)]->totals();
         }
 
         $starts = [];
@@ -127,11 +122,12 @@ final class FileSummary
 
     /**
      * The catalogue's game and release for the game type, which is the game's
-     * name, a space and the release, where either may hold spaces.
+     * name, a space and the release, where either may hold spaces. When games
+     * share a name and a release, the one reported in full is given.
      *
      * @return array{game_id: string, version: string, full: bool}|null
      */
-    private static function release(string $gameType): ?array
+    public static function release(string $gameType): ?array
     {
         $splits = [];
         for ($at = strpos($gameType, ' '); $at !== false; $at = strpos($gameType, ' ', $at + 1)) {
@@ -142,14 +138,15 @@ final class FileSummary
         }
         $row = DB::table('game as g')->join('game_version as v', 'v.game_id', '=', 'g.id')
             ->whereIn('g.display_name', array_keys($splits))->whereIn('v.version', array_values($splits))
-            ->get(['g.id', 'g.display_name', 'v.version', 'v.reported_in_full'])
+            ->orderByDesc('v.reported_in_full')->get(['g.id', 'g.display_name', 'v.version', 'v.reported_in_full'])
             ->first(fn ($r) => ($splits[$r->display_name] ?? null) === $r->version);
         if ($row !== null) {
             return ['game_id' => (string) $row->id, 'version' => (string) $row->version, 'full' => (bool) $row->reported_in_full];
         }
         // A release the catalogue has not seen still gets the game's latest unit facts.
         $game = DB::table('game')->whereIn('display_name', array_keys($splits))->get(['id', 'display_name'])
-            ->sortByDesc(fn ($g) => strlen((string) $g->display_name))->first();
+            // MariaDB ignores a space at the end of a name, so it can match one the game type does not hold.
+            ->filter(fn ($g) => isset($splits[$g->display_name]))->sortByDesc(fn ($g) => strlen((string) $g->display_name))->first();
 
         return $game === null ? null : ['game_id' => (string) $game->id, 'version' => $splits[$game->display_name], 'full' => false];
     }

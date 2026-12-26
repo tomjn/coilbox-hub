@@ -23,8 +23,6 @@ use Illuminate\Support\Str;
  */
 final class ReplayUploads
 {
-    private const GAME_ID = '/\A[0-9a-f]{32}\z/';
-
     /** @return array{status: int, body: array<string, mixed>} */
     public static function start(Bearer $auth, string $raw): array
     {
@@ -225,7 +223,7 @@ final class ReplayUploads
             return 'Send the replay as a JSON object.';
         }
         $gameId = $json['game_id'] ?? null;
-        if (! is_string($gameId) || preg_match(self::GAME_ID, $gameId) !== 1) {
+        if (! is_string($gameId) || ! ReplayPage::isGameId($gameId)) {
             return 'game_id must be the 16 byte game id from the replay header, as 32 lower case hex characters.';
         }
         $sha256 = $json['sha256'] ?? null;

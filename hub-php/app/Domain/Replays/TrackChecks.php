@@ -4,7 +4,6 @@ namespace App\Domain\Replays;
 
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
 /**
@@ -15,9 +14,6 @@ use RuntimeException;
  */
 final class TrackChecks
 {
-    /** `GAME_SPEED` in the engine. */
-    private const FRAMES_PER_SECOND = 30;
-
     /**
      * Checks one track. Answers `listed`, the refusal's reason, or null when
      * the track is not waiting for a check.
@@ -32,7 +28,8 @@ final class TrackChecks
         }
         $path = tempnam(sys_get_temp_dir(), 'track');
         try {
-            self::fetch($row, $path);
+            // Read only from disk. The answer's body() would load the whole track, whose size has no limit, into memory.
+            ReplayChecks::request($row, '/tracks/'.Tracks::filename($row->game_id), 'track', $path);
             clearstatcache(true, $path);
             if (filesize($path) !== (int) $row->size || hash_file('sha256', $path) !== $row->sha256) {
                 return self::refuse($row, 'wrong_file', 'The mirror gave a file of '.filesize($path).' bytes that is not the one reported.');
@@ -76,8 +73,8 @@ final class TrackChecks
         $duration = (int) DB::table('replay')->where('game_id', $row->game_id)->value('duration');
         $frames = $track->lastFrame - $track->firstFrame;
         // The recorder writes one more block at game over, which can be a frame past the one the engine timed the match at.
-        if ($track->framesPerSecond !== self::FRAMES_PER_SECOND
-            || (intdiv($frames, self::FRAMES_PER_SECOND) !== $duration && intdiv($frames - 1, self::FRAMES_PER_SECOND) !== $duration)) {
+        if ($track->framesPerSecond !== Replay::FRAMES_PER_SECOND
+            || (intdiv($frames, Replay::FRAMES_PER_SECOND) !== $duration && intdiv($frames - 1, Replay::FRAMES_PER_SECOND) !== $duration)) {
             return ['length_mismatch', "The track has {$frames} frames at {$track->framesPerSecond} a second, and the replay lasted {$duration} seconds."];
         }
 
@@ -108,27 +105,6 @@ final class TrackChecks
         }
 
         return null;
-    }
-
-    /** Streams the file to disk, since a track's size has no limit of the hub's. */
-    private static function fetch(object $row, string $path): void
-    {
-        $base = DB::table('mirror')->where('id', $row->upload_mirror_id)->value('base_url');
-        if ($base === null) {
-            throw new RuntimeException("The mirror {$row->upload_mirror_id} is not in the hub's list.");
-        }
-        $size = (int) $row->size;
-        $response = Http::timeout(ReplayChecks::FETCH_TIMEOUT)->sink($path)->withOptions([
-            // Stop reading at the size the upload gave, so a wrong file cannot fill the disk.
-            'progress' => function ($total, $downloaded) use ($size) {
-                if ($total > $size || $downloaded > $size) {
-                    throw new RuntimeException('The mirror is sending more than the track\'s '.$size.' bytes.');
-                }
-            },
-        ])->get(rtrim((string) $base, '/').'/tracks/'.Tracks::filename($row->game_id));
-        if (! $response->successful()) {
-            throw new RuntimeException("The mirror answered {$response->status()} for the track file.");
-        }
     }
 
     /** @return string the reason */

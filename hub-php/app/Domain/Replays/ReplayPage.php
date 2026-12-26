@@ -7,6 +7,7 @@ use App\Domain\Games\IconTypes;
 use App\Domain\Replays\Stream\ChatMessage;
 use App\Domain\Replays\Stream\Event;
 use App\Domain\Replays\Stream\Stream;
+use App\Support\Dates;
 use App\Support\HubCache;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -72,15 +73,13 @@ final class ReplayPage
             'one' => '%s damage landed within %s elmos of one spot', 'many' => '%s damage landed within %s elmos of one spot'],
     ];
 
-    private const FRAMES_PER_SECOND = 30;
-
     /** `CHART_PALETTE` in Coilbox's `src/lib/chartPalette.ts`. */
     private const PALETTE = ['#b979c5', '#27a902', '#1c58fc', '#9a5835', '#067396', '#cf027e', '#4296fb', '#fa5e75'];
 
     /** A game id as the hub keeps it. */
     public static function isGameId(string $value): bool
     {
-        return preg_match('/^[0-9a-f]{32}$/', $value) === 1;
+        return preg_match('/\A[0-9a-f]{32}\z/', $value) === 1;
     }
 
     /**
@@ -132,7 +131,7 @@ final class ReplayPage
             'map_title' => $map['title'] ?? $row->map,
             'map_slug' => $map['slug'] ?? null,
             'engine' => $row->engine,
-            'started_at' => str_replace(' ', 'T', substr((string) $row->started_at, 0, 19)).'Z',
+            'started_at' => Dates::stored($row->started_at),
             'duration' => (int) $row->duration,
             'size' => (int) $row->size,
             'result' => self::result($winners),
@@ -234,7 +233,7 @@ final class ReplayPage
     /** A frame as match time, as the event list shows it. */
     public static function time(int $frame): string
     {
-        return $frame <= Stream::PREGAME ? 'Pre-game' : self::duration(intdiv($frame, self::FRAMES_PER_SECOND));
+        return $frame <= Stream::PREGAME ? 'Pre-game' : self::duration(intdiv($frame, Replay::FRAMES_PER_SECOND));
     }
 
     /** `formatTotal`: whole numbers with separators below 10,000, then 12.3K and 1.2M. */
@@ -558,12 +557,12 @@ final class ReplayPage
     public static function opening(array $orders, array $units, ?float $minutes): array
     {
         if ($minutes !== null) {
-            $last = $minutes * 60 * self::FRAMES_PER_SECOND;
+            $last = $minutes * 60 * Replay::FRAMES_PER_SECOND;
             $orders = array_values(array_filter($orders, fn ($o) => $o['frame'] <= $last));
         }
         $entries = array_map(fn ($e) => [
             // A pre-game order counts as the first second.
-            'time' => self::time($e['frame']), 'seconds' => intdiv(max(0, $e['frame']), self::FRAMES_PER_SECOND),
+            'time' => self::time($e['frame']), 'seconds' => intdiv(max(0, $e['frame']), Replay::FRAMES_PER_SECOND),
             'label' => $units[$e['unit_def_id']]['label'] ?? 'Unit '.$e['unit_def_id'],
             'name' => $units[$e['unit_def_id']]['name'] ?? null, 'count' => $e['count'],
         ], self::folded($orders));

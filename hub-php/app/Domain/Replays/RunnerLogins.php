@@ -36,7 +36,7 @@ final class RunnerLogins
         $json = RunnerRequest::object($raw);
         $runner = is_string($json) ? $json : RunnerRequest::runner($json);
         if (is_string($runner)) {
-            return self::refuse(400, $runner, 'bad_request');
+            return RunnerWork::refuse(400, $runner, 'bad_request');
         }
         $outdated = RunnerWork::outdated($runner['logger_version'], $runner['recorder_version']);
         if ($outdated !== null) {
@@ -83,11 +83,11 @@ final class RunnerLogins
     {
         $json = RunnerRequest::object($raw);
         if (is_string($json)) {
-            return self::refuse(400, $json, 'bad_request');
+            return RunnerWork::refuse(400, $json, 'bad_request');
         }
         $deviceCode = $json['device_code'] ?? null;
         if (! is_string($deviceCode)) {
-            return self::refuse(400, 'device_code must be text.', 'bad_request');
+            return RunnerWork::refuse(400, 'device_code must be text.', 'bad_request');
         }
         $login = self::byDeviceCode($deviceCode);
         if ($login === null) {
@@ -98,7 +98,7 @@ final class RunnerLogins
         $interval = (int) config('hub.runners.login_interval');
         $limit = 'runner-login-poll|'.$login->id;
         if (RateLimiter::hit($limit, $interval) > 1) {
-            return self::refuse(429, 'Ask again after the interval the hub gave.', 'too_many_requests', [], [
+            return RunnerWork::refuse(429, 'Ask again after the interval the hub gave.', 'too_many_requests', [], [
                 'Retry-After' => (string) max(1, RateLimiter::availableIn($limit)),
             ]);
         }
@@ -107,7 +107,7 @@ final class RunnerLogins
             return ['status' => 202, 'body' => ['state' => 'pending'], 'headers' => []];
         }
         if ($login->state === 'denied') {
-            return self::refuse(403, 'The owner refused this runner. Stop asking.', 'denied');
+            return RunnerWork::refuse(403, 'The owner refused this runner. Stop asking.', 'denied');
         }
         $key = self::handOver($deviceCode);
 
@@ -211,19 +211,9 @@ final class RunnerLogins
         return DB::table('runner_login')->where('state', 'pending')->where('expires_at', '>', now('UTC')->format('Y-m-d H:i:s.u'));
     }
 
-    /**
-     * @param  array<string, mixed>  $extra
-     * @param  array<string, string>  $headers
-     * @return array{status: int, body: array<string, mixed>, headers: array<string, string>}
-     */
-    private static function refuse(int $status, string $message, string $reason, array $extra = [], array $headers = []): array
-    {
-        return ['status' => $status, 'body' => ['error' => $message, 'reason' => $reason] + $extra, 'headers' => $headers];
-    }
-
     /** @return array{status: int, body: array<string, mixed>, headers: array<string, string>} */
     private static function expired(): array
     {
-        return self::refuse(404, 'There is no such login. It ran out, its key was handed over, or it never started. Start again.', 'expired');
+        return RunnerWork::refuse(404, 'There is no such login. It ran out, its key was handed over, or it never started. Start again.', 'expired');
     }
 }

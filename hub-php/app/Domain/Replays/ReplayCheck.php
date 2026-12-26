@@ -16,8 +16,6 @@ use Illuminate\Support\Facades\DB;
  */
 final class ReplayCheck
 {
-    private const FRAMES_PER_SECOND = 30;
-
     /** @param  array<string, mixed>  $summary  already checked by {@see ReplaySummary::parse()} */
     public static function difference(Replay $replay, array $summary): ?string
     {
@@ -99,7 +97,7 @@ final class ReplayCheck
     {
         $samples = $replay->endOfGame?->teams[$team] ?? [];
         if ($samples !== [] && self::finalTotalsOnly($replay)) {
-            return intdiv($samples[0]->frame, $replay->header->teamStatPeriod * self::FRAMES_PER_SECOND) + 1;
+            return intdiv($samples[0]->frame, $replay->header->teamStatPeriod * Replay::FRAMES_PER_SECOND) + 1;
         }
 
         return count($samples);
@@ -115,7 +113,7 @@ final class ReplayCheck
     {
         $over = self::serverGameOver($replay);
 
-        return $over === null ? $replay->header->gameTime : intdiv($over, self::FRAMES_PER_SECOND);
+        return $over === null ? $replay->header->gameTime : intdiv($over, Replay::FRAMES_PER_SECOND);
     }
 
     /** The unit list the replay carries, read only from Beyond All Reason's. */
@@ -180,8 +178,7 @@ final class ReplayCheck
             return "The summary's totals are not for the teams the file has totals for: ".json_encode(array_keys($file)).'.';
         }
         foreach ($file as $team => $sample) {
-            foreach (ReplaySummary::TOTALS as $key) {
-                $value = $sample->{lcfirst(str_replace('_', '', ucwords($key, '_')))};
+            foreach ($sample->totals() as $key => $value) {
                 $same = is_float($value) ? self::f32($sent[$team][$key]) === self::f32($value) : $sent[$team][$key] == $value;
                 if (! $same) {
                     return "The summary's {$key} for team {$team} is ".json_encode($sent[$team][$key]).' and the file says '.json_encode($value).'.';
@@ -274,23 +271,12 @@ final class ReplayCheck
      */
     private static function catalogueUnits(string $gameType): ?array
     {
-        // The game type is the game's name, a space and the release, and either may hold spaces.
-        $splits = [];
-        for ($at = strpos($gameType, ' '); $at !== false; $at = strpos($gameType, ' ', $at + 1)) {
-            $splits[substr($gameType, 0, $at)] = substr($gameType, $at + 1);
-        }
-        if ($splits === []) {
-            return null;
-        }
-        $release = DB::table('game as g')->join('game_version as v', 'v.game_id', '=', 'g.id')
-            ->where('v.reported_in_full', true)->whereIn('g.display_name', array_keys($splits))->whereIn('v.version', array_values($splits))
-            ->get(['g.id', 'g.display_name', 'v.version'])
-            ->first(fn ($r) => ($splits[$r->display_name] ?? null) === $r->version);
-        if ($release === null) {
+        $release = FileSummary::release($gameType);
+        if ($release === null || ! $release['full']) {
             return null;
         }
 
-        return array_fill_keys(DB::table('game_unit')->where('game_id', $release->id)->pluck('unit_name')->all(), true);
+        return array_fill_keys(DB::table('game_unit')->where('game_id', $release['game_id'])->pluck('unit_name')->all(), true);
     }
 
     /**

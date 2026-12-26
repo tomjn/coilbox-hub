@@ -33,9 +33,6 @@ final class AnalysisFacts
      */
     public const READS = [1, self::VERSION];
 
-    /** `GAME_SPEED` in the engine. */
-    private const FRAMES_PER_SECOND = 30;
-
     /** The living value's sample period when the replay holds no statistics history. A choice for the chart, not the engine's. */
     private const PERIOD_SECONDS = 30;
 
@@ -56,8 +53,8 @@ final class AnalysisFacts
     public static function of(AnalysisLog $log, object $replay, array $teams): array
     {
         $lines = $log->lines;
-        $header = self::first($lines, 'header') ?? [];
-        $over = self::first($lines, 'game_over') ?? [];
+        $header = AnalysisLog::first($lines, 'header') ?? [];
+        $over = AnalysisLog::first($lines, 'game_over') ?? [];
         $endFrame = self::num($over['frame'] ?? null) ?? 0;
         $units = self::units($replay);
         $allies = [];
@@ -67,79 +64,56 @@ final class AnalysisFacts
             }
         }
         $grid = OrderHeat::grid((int) ($header['mapSizeX'] ?? 0), (int) ($header['mapSizeZ'] ?? 0));
+        // These two come before the sort, so its copy of the log is not held while living() holds one of its own.
+        $living = self::living($lines, $units, self::period($teams), (int) $endFrame);
+        $perTeam = self::perTeam($lines, $units, $allies);
+        $ordered = self::ordered($lines);
 
         return [
             'v' => self::VERSION,
             'grid' => $grid,
             'deaths' => $grid === null ? [] : self::deaths($lines, $grid),
             'damage' => $grid === null ? [] : self::damage($lines, $header, $grid),
-            'living' => self::living($lines, $units, self::period($teams), (int) $endFrame),
-            'teams' => self::perTeam($lines, $units, $allies),
-            'awards' => self::awards($lines, $units, $allies),
+            'living' => $living,
+            'teams' => $perTeam,
+            'awards' => self::awards($lines, $ordered, $units, $allies),
             // Added within version 1, so facts kept earlier lack it.
-            'by_unit' => self::byUnit($lines, $units, $allies),
+            'by_unit' => self::byUnit($ordered, $units, $allies),
             // Added within version 1 too, so facts kept earlier lack it.
             'firsts' => self::firsts($lines, $units, $allies),
+            // Units (#807). A captured unit was taken, not given.
             // Added within version 1 too, so facts kept earlier lack it.
-            'given' => self::given($lines, $allies),
+            'given' => self::firstHelp($lines, $allies, 'unit_given', fn (array $line) => ($line['captured'] ?? false) !== true),
+            // Metal or energy (tomjn/coilbox#5585). The line's frame is when the share was asked for.
             // Added within version 1 too. Logs from logger version 9 have the lines, and older facts lack the key.
-            'transfers' => self::transfers($lines, $allies),
+            'transfers' => self::firstHelp($lines, $allies, 'resource_transfer',
+                fn (array $line) => in_array($line['resource'] ?? null, ['metal', 'energy'], true) && self::num($line['amount'] ?? null) > 0),
         ];
     }
 
     /**
-     * When an ally first shared metal or energy with each team, in game
-     * seconds from the start. The line's frame is when the share was
-     * asked for. Teams never given a share are left out. The issue for the line is tomjn/coilbox#5585.
+     * When an ally first helped each team, in game seconds from the start,
+     * from the lines of `$kind` that `$counts` takes. Teams never helped are
+     * left out.
      *
      * @param  list<array<string, mixed>>  $lines
      * @param  array<int, int>  $allies
+     * @param  callable(array<string, mixed>): bool  $counts
      * @return list<array{team: int, seconds: int}>
      */
-    private static function transfers(array $lines, array $allies): array
+    private static function firstHelp(array $lines, array $allies, string $kind, callable $counts): array
     {
-        $start = self::num(self::first($lines, 'game_start')['frame'] ?? null) ?? 0;
+        $start = self::num(AnalysisLog::first($lines, 'game_start')['frame'] ?? null) ?? 0;
         $out = [];
         foreach ($lines as $line) {
             $frame = self::num($line['frame'] ?? null);
             $team = self::num($line['team'] ?? null);
             $from = self::num($line['from'] ?? null);
-            $amount = self::num($line['amount'] ?? null);
-            if ($line['kind'] !== 'resource_transfer' || ! in_array($line['resource'] ?? null, ['metal', 'energy'], true)
-                || $frame === null || $team === null || $from === null || $amount === null || $amount <= 0
+            if ($line['kind'] !== $kind || $frame === null || $team === null || $from === null || ! $counts($line)
                 || (int) $team === (int) $from || ! isset($allies[(int) $team], $allies[(int) $from]) || $allies[(int) $team] !== $allies[(int) $from]) {
                 continue;
             }
-            $seconds = max(0, intdiv((int) ($frame - $start), self::FRAMES_PER_SECOND));
-            $out[(int) $team] = min($out[(int) $team] ?? PHP_INT_MAX, $seconds);
-        }
-        ksort($out);
-
-        return array_map(fn ($team, $seconds) => ['team' => $team, 'seconds' => $seconds], array_keys($out), array_values($out));
-    }
-
-    /**
-     * When an ally first gave each team a unit, in game seconds from the
-     * start (#807). A captured unit was taken, not given. Teams never given a
-     * unit are left out.
-     *
-     * @param  list<array<string, mixed>>  $lines
-     * @param  array<int, int>  $allies
-     * @return list<array{team: int, seconds: int}>
-     */
-    private static function given(array $lines, array $allies): array
-    {
-        $start = self::num(self::first($lines, 'game_start')['frame'] ?? null) ?? 0;
-        $out = [];
-        foreach ($lines as $line) {
-            $frame = self::num($line['frame'] ?? null);
-            $team = self::num($line['team'] ?? null);
-            $from = self::num($line['from'] ?? null);
-            if ($line['kind'] !== 'unit_given' || ($line['captured'] ?? false) === true || $frame === null || $team === null || $from === null
-                || (int) $team === (int) $from || ! isset($allies[(int) $team], $allies[(int) $from]) || $allies[(int) $team] !== $allies[(int) $from]) {
-                continue;
-            }
-            $seconds = max(0, intdiv((int) ($frame - $start), self::FRAMES_PER_SECOND));
+            $seconds = max(0, intdiv((int) ($frame - $start), Replay::FRAMES_PER_SECOND));
             $out[(int) $team] = min($out[(int) $team] ?? PHP_INT_MAX, $seconds);
         }
         ksort($out);
@@ -159,7 +133,7 @@ final class AnalysisFacts
      */
     private static function firsts(array $lines, array $units, array $allies): array
     {
-        $start = self::num(self::first($lines, 'game_start')['frame'] ?? null) ?? 0;
+        $start = self::num(AnalysisLog::first($lines, 'game_start')['frame'] ?? null) ?? 0;
         $out = [];
         foreach (array_keys($allies) as $team) {
             $out[$team] = [];
@@ -172,7 +146,7 @@ final class AnalysisFacts
                 || $team === null || ! isset($out[(int) $team])) {
                 continue;
             }
-            $seconds = max(0, intdiv((int) ($frame - $start), self::FRAMES_PER_SECOND));
+            $seconds = max(0, intdiv((int) ($frame - $start), Replay::FRAMES_PER_SECOND));
             $out[(int) $team][$name] = min($out[(int) $team][$name] ?? PHP_INT_MAX, $seconds);
         }
         ksort($out);
@@ -256,7 +230,7 @@ final class AnalysisFacts
             }
         }
 
-        return self::cells($counts);
+        return OrderHeat::cells($counts);
     }
 
     /**
@@ -285,19 +259,7 @@ final class AnalysisFacts
             }
         }
 
-        return self::cells($sums);
-    }
-
-    /** @param array<int, int|float> $counts @return list<array{0: int, 1: int|float}> */
-    private static function cells(array $counts): array
-    {
-        ksort($counts);
-        $out = [];
-        foreach ($counts as $cell => $count) {
-            $out[] = [$cell, is_float($count) ? round($count, 2) : $count];
-        }
-
-        return $out;
+        return OrderHeat::cells($sums);
     }
 
     /** The statistics history's sample period in seconds, as Coilbox's chart uses the trailer's. @param list<object> $teams */
@@ -306,7 +268,7 @@ final class AnalysisFacts
         foreach ($teams as $team) {
             $frames = json_decode((string) ($team->history ?? ''), true)['frame'] ?? [];
             if (count($frames) >= 2 && $frames[1] > $frames[0]) {
-                return max(1, (int) round(($frames[1] - $frames[0]) / self::FRAMES_PER_SECOND));
+                return max(1, (int) round(($frames[1] - $frames[0]) / Replay::FRAMES_PER_SECOND));
             }
         }
 
@@ -341,13 +303,13 @@ final class AnalysisFacts
             $now[$unit['team']][$slot[$unit['bucket']] * 2 + 1] += $sign * $unit['energy'];
         };
         $snapshot = function (int $frame) use (&$now, &$series, &$seconds) {
-            $seconds[] = intdiv($frame, self::FRAMES_PER_SECOND);
+            $seconds[] = intdiv($frame, Replay::FRAMES_PER_SECOND);
             foreach ($now as $team => $sample) {
                 $series[$team][] = $sample;
             }
         };
 
-        $step = $period * self::FRAMES_PER_SECOND;
+        $step = $period * Replay::FRAMES_PER_SECOND;
         $next = 0;
         $ordered = $lines;
         usort($ordered, fn ($a, $b) => (self::num($a['frame'] ?? null) ?? 0) <=> (self::num($b['frame'] ?? null) ?? 0));
@@ -446,27 +408,39 @@ final class AnalysisFacts
     }
 
     /**
+     * The log by frame, and by {@see AWARD_KINDS} within a frame.
+     *
+     * @param  list<array<string, mixed>>  $lines
+     * @return list<array<string, mixed>>
+     */
+    private static function ordered(array $lines): array
+    {
+        $rank = array_flip(self::AWARD_KINDS);
+        usort($lines, fn ($a, $b) => [(self::num($a['frame'] ?? null) ?? 0), $rank[$a['kind']] ?? -1] <=> [(self::num($b['frame'] ?? null) ?? 0), $rank[$b['kind']] ?? -1]);
+
+        return $lines;
+    }
+
+    /**
      * What each team's units did, by unit name: how many it finished, and the
      * metal each of its units destroyed. A kill counts as for the awards, a
      * finished enemy unit with a price. Start units were not built, so they are
      * not finished here. Only units the summary lists have a name, and the rest
      * are added up apart.
      *
-     * @param  list<array<string, mixed>>  $lines
+     * @param  list<array<string, mixed>>  $ordered  from {@see ordered()}
      * @param  array<int, array<string, mixed>>  $units
      * @param  array<int, int>  $allies
      * @return list<array{team: int, finished: list<array{0: string, 1: int}>, kills: list<array{0: string, 1: float}>, unnamed_finished: int, unnamed_kills: float}>
      */
-    private static function byUnit(array $lines, array $units, array $allies): array
+    private static function byUnit(array $ordered, array $units, array $allies): array
     {
         $out = [];
         foreach (array_keys($allies) as $team) {
             $out[$team] = ['team' => $team, 'finished' => [], 'kills' => [], 'unnamed_finished' => 0, 'unnamed_kills' => 0.0];
         }
         $finished = [];
-        $rank = array_flip(self::AWARD_KINDS);
-        usort($lines, fn ($a, $b) => [(self::num($a['frame'] ?? null) ?? 0), $rank[$a['kind']] ?? -1] <=> [(self::num($b['frame'] ?? null) ?? 0), $rank[$b['kind']] ?? -1]);
-        foreach ($lines as $line) {
+        foreach ($ordered as $line) {
             $id = self::num($line['unit'] ?? null);
             $team = self::num($line['team'] ?? null);
             if ($id === null || $team === null || ! isset($out[(int) $team])) {
@@ -514,19 +488,20 @@ final class AnalysisFacts
      * `matchAwards`. Awards go to teams in the match, so Gaia wins nothing and
      * destroying its units is not a kill. Every amount is in metal.
      *
-     * @param  list<array<string, mixed>>  $lines
+     * @param  list<array<string, mixed>>  $lines  as written, which decides the game start and game over lines read
+     * @param  list<array<string, mixed>>  $ordered  from {@see ordered()}
      * @param  array<int, array<string, mixed>>  $units
      * @param  array<int, int>  $allies
      * @return array{awards: list<array{id: string, places: list<array{place: int, team: int, score: float|null}>}>, unpriced: int}
      */
-    private static function awards(array $lines, array $units, array $allies): array
+    private static function awards(array $lines, array $ordered, array $units, array $allies): array
     {
-        $over = self::first($lines, 'game_over');
+        $over = AnalysisLog::first($lines, 'game_over');
         $endFrame = self::num($over['frame'] ?? null);
         if ($over === null || $endFrame === null) {
             return ['awards' => [], 'unpriced' => 0];
         }
-        $startFrame = self::num(self::first($lines, 'game_start')['frame'] ?? null) ?? 0;
+        $startFrame = self::num(AnalysisLog::first($lines, 'game_start')['frame'] ?? null) ?? 0;
 
         $economy = $fighting = $killed = [];
         $watches = [];
@@ -558,9 +533,6 @@ final class AnalysisFacts
         };
 
         $unpriced = 0;
-        $rank = array_flip(self::AWARD_KINDS);
-        $ordered = $lines;
-        usort($ordered, fn ($a, $b) => [(self::num($a['frame'] ?? null) ?? 0), $rank[$a['kind']] ?? -1] <=> [(self::num($b['frame'] ?? null) ?? 0), $rank[$b['kind']] ?? -1]);
         foreach ($ordered as $line) {
             $frame = self::num($line['frame'] ?? null);
             $id = self::num($line['unit'] ?? null);
@@ -632,7 +604,7 @@ final class AnalysisFacts
         $quiet = [];
         foreach ($watches as $team => $w) {
             if (isset($allies[$team])) {
-                $quiet[$team] = max($w['longest'], ($w['emptied'] ?? $endFrame) - $w['since']) / self::FRAMES_PER_SECOND;
+                $quiet[$team] = max($w['longest'], ($w['emptied'] ?? $endFrame) - $w['since']) / Replay::FRAMES_PER_SECOND;
             }
         }
 
@@ -675,18 +647,6 @@ final class AnalysisFacts
         }
 
         return $out;
-    }
-
-    /** @param list<array<string, mixed>> $lines @return array<string, mixed>|null */
-    private static function first(array $lines, string $kind): ?array
-    {
-        foreach ($lines as $line) {
-            if ($line['kind'] === $kind) {
-                return $line;
-            }
-        }
-
-        return null;
     }
 
     private static function num(mixed $value): int|float|null

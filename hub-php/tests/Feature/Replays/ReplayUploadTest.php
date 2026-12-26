@@ -316,6 +316,18 @@ class ReplayUploadTest extends ModerationTestCase
         $this->assertSame(0, DB::table('replay')->count());
     }
 
+    public function test_a_game_id_ending_in_a_line_break_is_refused(): void
+    {
+        $this->send('alice', ['game_id' => self::GAME_ID."\n"])->assertStatus(400)
+            ->assertExactJson(['error' => 'game_id must be the 16 byte game id from the replay header, as 32 lower case hex characters.', 'reason' => 'bad_request']);
+        foreach (['analyses', 'stats', 'tracks/uploads'] as $route) {
+            $this->call('POST', '/api/v1/replays/'.self::GAME_ID.'%0A/'.$route, [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$this->hubToken(self::ALICE), 'CONTENT_TYPE' => 'application/json'], '{}')
+                ->assertStatus(400)->assertExactJson(['error' => 'The game id must be 32 lower case hex characters.', 'reason' => 'bad_request']);
+        }
+
+        $this->assertSame(0, DB::table('replay')->count());
+    }
+
     public function test_the_upload_route_answers_a_preflight(): void
     {
         $this->call('OPTIONS', '/api/v1/replays/uploads')->assertNoContent();
