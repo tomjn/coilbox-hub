@@ -4,6 +4,7 @@ namespace App\Domain\Games;
 
 use App\Domain\Assets\Asset;
 use App\Domain\Assets\AssetResolver;
+use App\Support\HubCache;
 use App\Support\TextOrder;
 use Closure;
 use Illuminate\Database\Query\Builder;
@@ -110,6 +111,8 @@ final class Units
                 ->limit(self::UNIT_PAGE_SIZE)
                 ->get(['u.unit_name', 'u.full_name', 'u.faction_key', 'u.removed_at']);
         } catch (QueryException $e) {
+            HubCache::doNotKeep();
+
             return ['units' => [], 'count' => 0, 'error' => $e->getMessage()];
         }
 
@@ -137,6 +140,8 @@ final class Units
                 ->get(['u.unit_name', 'u.build_options'])->map(fn (object $row) => Stored::row($row, ['build_options']))->all();
             $startUnits = self::startUnits($shortname);
         } catch (QueryException) {
+            HubCache::doNotKeep();
+
             return [];
         }
         if ($startUnits === null) {
@@ -180,6 +185,8 @@ final class Units
         try {
             return self::query($shortname)->whereNotNull('u.removed_at')->exists();
         } catch (QueryException) {
+            HubCache::doNotKeep();
+
             return true;
         }
     }
@@ -262,6 +269,8 @@ final class Units
             $revisions = $version === null ? collect() : self::joinRevisions(self::query($shortname)->whereIn('u.unit_name', $names))
                 ->where('r.version', $version)->get(['u.unit_name', 'r.full_name', 'r.build_options', 'r.stats']);
         } catch (QueryException) {
+            HubCache::doNotKeep();
+
             return $none;
         }
 
@@ -402,6 +411,8 @@ final class Units
                 ->orderBy('f.id')
                 ->get(['f.key', 'f.name'])->map(fn (object $row) => (array) $row);
         } catch (QueryException) {
+            HubCache::doNotKeep();
+
             return [];
         }
 
@@ -565,7 +576,7 @@ final class Units
 
     /**
      * One unit's page: current facts, or what one release said. Null when the
-     * unit is not held or a read fails.
+     * unit is not held. A failed read of the unit is thrown.
      *
      * Returns `unit_name`, `full_name`, `faction_key`, `faction_name`,
      * `build_options`, `stats`, `snippet`, `source_version`, `shown_version`
@@ -592,15 +603,11 @@ final class Units
         // The revision is read on its own, because a release with no revision
         // for this unit still has to render with the current facts.
         $asked = self::present($version) ? $version : null;
-        try {
-            $row = self::query($shortname)->where('u.unit_name', $unitName)->first([
-                'u.id', 'u.unit_name', 'u.full_name', 'u.faction_key', 'u.build_options', 'u.stats', 'u.snippet', 'u.source_version', 'u.removed_at',
-            ]);
-            $revision = $row === null || $asked === null ? null : self::joinRevisions(self::query($shortname)->where('u.id', $row->id))
-                ->where('r.version', $asked)->first(['r.full_name', 'r.faction_key', 'r.build_options', 'r.stats']);
-        } catch (QueryException) {
-            return null;
-        }
+        $row = self::query($shortname)->where('u.unit_name', $unitName)->first([
+            'u.id', 'u.unit_name', 'u.full_name', 'u.faction_key', 'u.build_options', 'u.stats', 'u.snippet', 'u.source_version', 'u.removed_at',
+        ]);
+        $revision = $row === null || $asked === null ? null : self::joinRevisions(self::query($shortname)->where('u.id', $row->id))
+            ->where('r.version', $asked)->first(['r.full_name', 'r.faction_key', 'r.build_options', 'r.stats']);
         if ($row === null) {
             return null;
         }
@@ -722,8 +729,8 @@ final class Units
     }
 
     /**
-     * What two releases said about one unit, side by side. Null on a failed read
-     * or when the unit is not held.
+     * What two releases said about one unit, side by side. Null when the unit
+     * is not held. A failed read is thrown.
      *
      * Returns `unit_name`, `left` and `right` (each `['version', 'found',
      * 'full_name', 'faction_key', 'build_options', 'stats']`, with `found` false
@@ -734,15 +741,11 @@ final class Units
      */
     public static function loadUnitComparison(string $shortname, string $unitName, string $leftVersion, string $rightVersion): ?array
     {
-        try {
-            $row = self::query($shortname)->where('u.unit_name', $unitName)->first(['u.id', 'u.unit_name']);
-            $revisions = $row === null ? [] : self::joinRevisions(self::query($shortname)->where('u.id', $row->id))
-                ->whereIn('r.version', [$leftVersion, $rightVersion])
-                ->get(['r.version', 'r.full_name', 'r.faction_key', 'r.build_options', 'r.stats'])
-                ->map(fn (object $revision) => Stored::row($revision, ['build_options', 'stats']))->all();
-        } catch (QueryException) {
-            return null;
-        }
+        $row = self::query($shortname)->where('u.unit_name', $unitName)->first(['u.id', 'u.unit_name']);
+        $revisions = $row === null ? [] : self::joinRevisions(self::query($shortname)->where('u.id', $row->id))
+            ->whereIn('r.version', [$leftVersion, $rightVersion])
+            ->get(['r.version', 'r.full_name', 'r.faction_key', 'r.build_options', 'r.stats'])
+            ->map(fn (object $revision) => Stored::row($revision, ['build_options', 'stats']))->all();
         if ($row === null) {
             return null;
         }
@@ -897,6 +900,8 @@ final class Units
         try {
             return $read()->map(fn (object $row) => Stored::row($row, $json, ['removed_at']))->all();
         } catch (QueryException) {
+            HubCache::doNotKeep();
+
             return null;
         }
     }

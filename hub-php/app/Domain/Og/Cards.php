@@ -118,6 +118,8 @@ final class Cards
 
             return $response->ok() ? $response->body() : null;
         } catch (Throwable) {
+            HubCache::doNotKeep();
+
             return null;
         }
     }
@@ -215,6 +217,8 @@ final class Cards
 
             return in_array($type, self::LOGO_TYPES, true) ? $response->body() : null;
         } catch (Throwable) {
+            HubCache::doNotKeep();
+
             return null;
         }
     }

@@ -5,6 +5,7 @@ namespace Tests\Unit\Games;
 use App\Domain\Assets\Asset;
 use App\Domain\Games\Changes;
 use App\Domain\Games\Units;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\SeedsGameUnitFacts;
@@ -397,11 +398,12 @@ class UnitsTest extends TestCase
         $this->assertNull($this->page('nothere'));
     }
 
-    public function test_a_failed_page_read_has_no_page(): void
+    public function test_a_failed_page_read_is_thrown(): void
     {
         $this->revisioned();
 
-        $this->assertNull($this->withBrokenDatabase(fn () => $this->page('armcom')));
+        $this->expectException(QueryException::class);
+        $this->withBrokenDatabase(fn () => $this->page('armcom'));
     }
 
     private const COMMANDER = [

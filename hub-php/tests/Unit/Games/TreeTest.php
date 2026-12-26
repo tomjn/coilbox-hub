@@ -3,6 +3,7 @@
 namespace Tests\Unit\Games;
 
 use App\Domain\Games\Tree;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\SeedsGameUnitFacts;
 use Tests\TestCase;
@@ -227,7 +228,7 @@ class TreeTest extends TestCase
 
     /**
      * Leaving retired units out is a null check on `removed_at`, and
-     * `loadTree` answers null on a refused read, which the page turns into a 404.
+     * `loadTree` throws on a refused read.
      *
      * @return list<array<string, mixed>>
      */
@@ -283,11 +284,12 @@ class TreeTest extends TestCase
         $this->assertStringNotContainsString('armcom', json_encode($tree));
     }
 
-    public function test_a_failed_read_is_a_null_tree(): void
+    public function test_a_failed_read_is_thrown(): void
     {
         $this->hold($this->stored(), ['armcom']);
 
-        $this->assertNull($this->withBrokenDatabase(fn () => Tree::loadTree('BA')));
+        $this->expectException(QueryException::class);
+        $this->withBrokenDatabase(fn () => Tree::loadTree('BA'));
     }
 
     public function test_a_versioned_read_takes_the_facts_from_the_revision(): void

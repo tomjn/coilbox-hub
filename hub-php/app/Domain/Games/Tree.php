@@ -3,7 +3,6 @@
 namespace App\Domain\Games;
 
 use App\Support\TextOrder;
-use Illuminate\Database\QueryException;
 
 /**
  * The build tree (#228): a game's units grouped by faction, rooted at the start
@@ -229,8 +228,8 @@ final class Tree
     }
 
     /**
-     * One game's tree: current facts, or what one release said. Null on a
-     * failed read or an unknown game.
+     * One game's tree: current facts, or what one release said. Null for an
+     * unknown game. A failed read is thrown.
      *
      * `$factionKey` scopes the whole walk to one side's units (#258). Roots
      * come from `game.start_units`, which is not versioned: which sides a game
@@ -243,24 +242,20 @@ final class Tree
     {
         $versioned = $version !== null && $version !== '';
 
-        try {
-            if ($versioned) {
-                $query = Units::joinRevisions(Units::query($shortname))->where('r.version', $version)->select([
-                    'u.unit_name', 'u.full_name', 'u.faction_key', 'u.stats', 'u.build_options', 'u.morph_targets',
-                    'r.full_name as r_full_name', 'r.faction_key as r_faction_key', 'r.build_options as r_build_options',
-                    'r.morph_targets as r_morph_targets', 'r.stats as r_stats',
-                ]);
-            } else {
-                $query = Units::query($shortname)->whereNull('u.removed_at')
-                    ->select(['u.unit_name', 'u.full_name', 'u.faction_key', 'u.build_options', 'u.morph_targets', 'u.stats']);
-            }
-            $units = TextOrder::orderBy($query, 'u.unit_name')->get()->map(fn (object $row) => Stored::row(
-                $row, ['stats', 'build_options', 'morph_targets', 'r_build_options', 'r_morph_targets', 'r_stats'],
-            ))->all();
-            $startUnits = Units::startUnits($shortname);
-        } catch (QueryException) {
-            return null;
+        if ($versioned) {
+            $query = Units::joinRevisions(Units::query($shortname))->where('r.version', $version)->select([
+                'u.unit_name', 'u.full_name', 'u.faction_key', 'u.stats', 'u.build_options', 'u.morph_targets',
+                'r.full_name as r_full_name', 'r.faction_key as r_faction_key', 'r.build_options as r_build_options',
+                'r.morph_targets as r_morph_targets', 'r.stats as r_stats',
+            ]);
+        } else {
+            $query = Units::query($shortname)->whereNull('u.removed_at')
+                ->select(['u.unit_name', 'u.full_name', 'u.faction_key', 'u.build_options', 'u.morph_targets', 'u.stats']);
         }
+        $units = TextOrder::orderBy($query, 'u.unit_name')->get()->map(fn (object $row) => Stored::row(
+            $row, ['stats', 'build_options', 'morph_targets', 'r_build_options', 'r_morph_targets', 'r_stats'],
+        ))->all();
+        $startUnits = Units::startUnits($shortname);
         if ($startUnits === null) {
             return null;
         }
