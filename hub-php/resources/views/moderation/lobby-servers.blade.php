@@ -18,9 +18,7 @@
     <div class="relative z-10 {{ Ui::PAGE_READING }} flex flex-col gap-6 py-12">
         <x-ui.page-header title="Lobby servers">The hub tells players apart by lobby server and account number, not by name, because the same number on two servers is two different people. A replay does not say which server it was played on, so Coilbox and autohosts send the host and port they were connected to. A replay belongs to the server that has that address. One server can have several addresses, each with its own protocol and TLS, as Beyond All Reason has a plain Uberserver address and a Tachyon one with TLS.</x-ui.page-header>
 
-        @if ($state)
-            <x-moderation.notice :state="$state" />
-        @endif
+        <x-moderation.notice :state="$state" />
 
         <section class="flex flex-col gap-4" aria-labelledby="lobby-conflicts">
             <h2 id="lobby-conflicts" class="{{ Ui::SECTION_LABEL }}">Senders who disagree</h2>
