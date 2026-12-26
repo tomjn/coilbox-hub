@@ -3,8 +3,10 @@
 namespace App\Domain\Replays;
 
 use App\Domain\Assets\ImageHeader;
+use App\Domain\Assets\PicturePathReserved;
 use App\Domain\Assets\StagedObjectException;
 use App\Domain\Assets\StagedObjects;
+use App\Domain\Assets\StagedStorage;
 use App\Domain\Games\ImageUpload;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -17,7 +19,7 @@ use Illuminate\Support\Facades\Log;
  * The icon and banner are kept as game art and widget images are: in the
  * staging store on the droplet's disk, at a fixed path each upload replaces,
  * with no moderation queue. A new picture column here must also be named in
- * `StagedStorage::unclaimed`, or the daily sweep deletes its files.
+ * `StagedStorage::LISTING_PICTURES`, or the daily sweep deletes its files.
  */
 final class LobbyServerEdit
 {
@@ -146,7 +148,14 @@ final class LobbyServerEdit
             return self::no(ImageUpload::UPLOAD_MESSAGES['notSaved']);
         }
         // The hash is over the bytes, so the page's picture address changes with them.
-        DB::table('lobby_server')->where('id', $id)->update([$column.'_path' => $path, $column.'_hash' => hash('sha256', $bytes)]);
+        try {
+            StagedStorage::claim($path, fn () => DB::table('lobby_server')->where('id', $id)
+                ->update([$column.'_path' => $path, $column.'_hash' => hash('sha256', $bytes)]));
+        } catch (PicturePathReserved $e) {
+            Log::error("lobbyServerPicture: {$path} was not claimed", ['error' => $e->getMessage()]);
+
+            return self::no(ImageUpload::UPLOAD_MESSAGES['notSaved']);
+        }
         $before = $row->{$column.'_path'};
         if ($before !== null && $before !== $path) {
             StagedObjects::remove([$before]);

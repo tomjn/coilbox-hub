@@ -4,6 +4,7 @@ namespace Tests\Feature\Replays;
 
 use App\Domain\Assets\StagedObjects;
 use App\Domain\Assets\StagedStorage;
+use App\Domain\Games\ImageUpload;
 use App\Domain\Replays\LobbyServers;
 use Illuminate\Database\Connection;
 use Illuminate\Database\QueryException;
@@ -331,6 +332,26 @@ class LobbyServerPagesTest extends ModerationTestCase
 
         $this->assertTrue(LobbyServers::delete($id));
         $this->assertNull(StagedObjects::download((string) $row->banner_path));
+    }
+
+    public function test_a_picture_whose_path_is_being_deleted_is_refused(): void
+    {
+        $id = $this->server('BAR', self::BAR, 'bar');
+        $url = '/moderation/lobby-servers/'.$id.'/image';
+
+        foreach (['logo' => 'icon', 'banner' => 'banner'] as $kind => $column) {
+            $path = 'lobby-servers/'.$id.'/'.$column.'.png';
+            DB::table('staged_object_deletion')->insert(['path' => $path, 'reserved_at' => '2026-11-20 10:00:00.000000']);
+
+            $this->signedIn()->post($url, ['kind' => $kind, 'image' => self::png()])
+                ->assertSessionHas('lobbyServersState.ok', false)
+                ->assertSessionHas('lobbyServersState.message', ImageUpload::UPLOAD_MESSAGES['notSaved']);
+            $this->assertNull(DB::table('lobby_server')->where('id', $id)->value($column.'_path'));
+
+            DB::table('staged_object_deletion')->delete();
+            $this->signedIn()->post($url, ['kind' => $kind, 'image' => self::png()])->assertSessionHas('lobbyServersState.ok', true);
+            $this->assertSame($path, DB::table('lobby_server')->where('id', $id)->value($column.'_path'));
+        }
     }
 
     public function test_a_picture_that_is_not_one_is_refused(): void

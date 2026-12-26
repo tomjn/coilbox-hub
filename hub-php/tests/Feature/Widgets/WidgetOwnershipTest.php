@@ -3,6 +3,7 @@
 namespace Tests\Feature\Widgets;
 
 use App\Domain\Moderation\Orphans;
+use App\Domain\Widgets\WidgetEdit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -278,6 +279,29 @@ class WidgetOwnershipTest extends ModerationTestCase
         $this->assertSame('widgets/'.self::WIDGET.'/image.webp', $this->row()->image_path);
         Storage::disk('staged')->assertMissing('widgets/'.self::WIDGET.'/image.png');
         $this->assertSame(['widgets/'.self::WIDGET.'/image.webp'], DB::table('staged_object')->pluck('path')->all());
+    }
+
+    public function test_an_image_whose_path_is_being_deleted_is_refused_and_the_old_one_stays(): void
+    {
+        $this->ownedBy(self::AUTHOR);
+        $upload = fn (string $name, string $bytes) => $this->as(self::AUTHOR)
+            ->post('/widget/'.self::WIDGET.'/image', ['image' => UploadedFile::fake()->createWithContent($name, $bytes)]);
+        $upload('a.png', $this->png());
+        $before = $this->row();
+        $webp = 'widgets/'.self::WIDGET.'/image.webp';
+        DB::table('staged_object_deletion')->insert(['path' => $webp, 'reserved_at' => '2026-11-20 10:00:00.000000']);
+
+        $upload('a.webp', ImageAndCapsTest::webp(64, 64, true));
+
+        $this->get('/widget/'.self::WIDGET.'/edit')->assertSee(WidgetEdit::MESSAGES['imageNotSaved']);
+        $this->assertEquals($before, $this->row());
+        Storage::disk('staged')->assertExists('widgets/'.self::WIDGET.'/image.png');
+
+        DB::table('staged_object_deletion')->delete();
+        $upload('a.webp', ImageAndCapsTest::webp(64, 64, true));
+
+        $this->assertSame($webp, $this->row()->image_path);
+        Storage::disk('staged')->assertMissing('widgets/'.self::WIDGET.'/image.png');
     }
 
     public function test_a_file_that_is_not_png_or_webp_is_refused(): void

@@ -162,6 +162,32 @@ class RestoreItemTest extends ModerationTestCase
         $this->assertSame(5, CommunityPoints::total(self::REPORTER));
     }
 
+    public function test_a_report_check_that_fails_stops_the_restore(): void
+    {
+        $this->report('r1', self::REPORTER);
+        CommunityPoints::award(self::AUTHOR, CommunityPoints::ITEM, self::ITEM);
+        $this->withdrawFromQueue(['r1']);
+        $deletedAt = DB::table('item')->where('id', self::ITEM)->value('deleted_at');
+        $failed = false;
+        // Once only, because reopening the reports reads them again and would fail too.
+        DB::listen(function ($query) use (&$failed) {
+            if (! $failed && str_starts_with($query->sql, 'select') && str_contains($query->sql, 'report') && str_contains($query->sql, 'outcome')) {
+                $failed = true;
+                throw new QueryException($query->connectionName, $query->sql, [], new \Exception('boom'));
+            }
+        });
+
+        $this->restore()->assertRedirect('/item/'.self::ITEM.'/withdrawn')->assertSessionHas('featureState', [
+            'ok' => false, 'message' => 'The hub could not save that. Try again in a few minutes.',
+        ]);
+
+        $this->assertTrue($failed);
+        $this->assertSame($deletedAt, DB::table('item')->where('id', self::ITEM)->value('deleted_at'));
+        $this->assertSame('upheld', DB::table('report')->where('id', 'r1')->value('outcome'));
+        $this->assertSame(5, CommunityPoints::total(self::REPORTER));
+        $this->assertSame(0, CommunityPoints::total(self::AUTHOR));
+    }
+
     public function test_a_stale_queue_form_cannot_make_an_author_withdrawal_restorable(): void
     {
         $this->report('r1', self::REPORTER);

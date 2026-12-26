@@ -77,7 +77,8 @@ final class GameDecisions
             if ($request === null || $request->state !== 'open') {
                 return true;
             }
-            DB::table('game_ownership_request')->where('id', (int) $id)->update([
+            // Only while it is open, so a second moderator deciding at the same moment changes nothing.
+            $decided = DB::table('game_ownership_request')->where('id', (int) $id)->where('state', 'open')->update([
                 'state' => $approve ? 'approved' : 'declined',
                 'decided_by' => $userId,
                 'decided_at' => now('UTC')->format('Y-m-d H:i:s.u'),
@@ -85,7 +86,7 @@ final class GameDecisions
         } catch (QueryException) {
             return true;
         }
-        if (! $approve) {
+        if ($decided === 0 || ! $approve) {
             return true;
         }
         $request = (array) $request;
