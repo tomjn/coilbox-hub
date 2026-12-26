@@ -165,4 +165,50 @@ class SeoTest extends TestCase
         $this->failQueriesOn(null);
         $this->assertNotSame($without, $this->get('/games/BA/opengraph-image')->assertOk()->getContent());
     }
+
+    public function test_a_map_card_whose_minimap_fetch_got_a_server_error_is_not_kept(): void
+    {
+        $this->seedMap('22222222-2222-4222-8222-222222222222', 'Seed', 'seed');
+        $this->seedMapLicence();
+        $this->seedMapPicture('Seed');
+        $status = 503;
+        Http::fake(function () use (&$status) {
+            return Http::response($status === 200 ? $this->png() : '', $status);
+        });
+
+        $without = $this->get('/map/seed/opengraph-image')->assertOk()->getContent();
+
+        $status = 200;
+        $this->assertNotSame($without, $this->get('/map/seed/opengraph-image')->assertOk()->getContent());
+    }
+
+    public function test_a_game_card_whose_logo_fetch_got_a_server_error_is_not_kept(): void
+    {
+        $this->insertGame('BA', ['logo_path' => 'games/BA/logo.png', 'logo_hash' => 'h']);
+        $status = 503;
+        Http::fake(function () use (&$status) {
+            return Http::response($status === 200 ? $this->png() : '', $status, ['Content-Type' => 'image/png']);
+        });
+
+        $without = $this->get('/games/BA/opengraph-image')->assertOk()->getContent();
+
+        $status = 200;
+        $this->assertNotSame($without, $this->get('/games/BA/opengraph-image')->assertOk()->getContent());
+    }
+
+    public function test_a_map_card_whose_minimap_does_not_exist_is_kept(): void
+    {
+        $this->seedMap('22222222-2222-4222-8222-222222222222', 'Seed', 'seed');
+        $this->seedMapLicence();
+        $this->seedMapPicture('Seed');
+        $status = 404;
+        Http::fake(function () use (&$status) {
+            return Http::response($status === 200 ? $this->png() : '', $status);
+        });
+
+        $without = $this->get('/map/seed/opengraph-image')->assertOk()->getContent();
+
+        $status = 200;
+        $this->assertSame($without, $this->get('/map/seed/opengraph-image')->assertOk()->getContent());
+    }
 }
