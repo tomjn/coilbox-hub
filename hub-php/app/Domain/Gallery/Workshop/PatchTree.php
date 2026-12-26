@@ -52,8 +52,12 @@ final class PatchTree
         }
     }
 
-    /** Write one dotted path into the tree. A path through a value already set replaces it. */
-    public function insert(string $path, mixed $value): void
+    /**
+     * Write one dotted path into the tree. A path through a value already set replaces it.
+     *
+     * @throws TooLarge when no lobby could hold the tables made so far
+     */
+    public function insert(string $path, mixed $value, Room $room): void
     {
         $steps = explode('.', $path);
         $step = array_shift($steps);
@@ -64,10 +68,11 @@ final class PatchTree
         }
         $entry = $this->get($step);
         if ($entry === null || ! isset($entry['branch'])) {
+            $room->branch();
             $entry = ['branch' => new self];
             $this->set($step, $entry);
         }
-        $entry['branch']->insert(implode('.', $steps), $value);
+        $entry['branch']->insert(implode('.', $steps), $value, $room);
     }
 
     /**
@@ -77,6 +82,7 @@ final class PatchTree
      */
     public function toLua(string $indent, Room $room, int $level = 0): string
     {
+        $room->table();
         $inner = Lua::deeper($indent);
         $entries = [];
         $indices = $this->indices;

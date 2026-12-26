@@ -88,6 +88,7 @@ final class PresetCommands
         $bots = array_values(array_filter($preset['participants'], fn ($p) => self::get($p, 'kind') === 'ai'));
         $withheld = [];
         $taken = [];
+        $nextNumber = [];
         $addBot = [];
         $force = [];
         $renamed = 0;
@@ -104,7 +105,7 @@ final class PresetCommands
             }
 
             $label = self::firstNonEmpty(self::get($bot, 'name'), self::get($ai, 'name')) ?? $shortName;
-            $name = self::botName($label, $taken);
+            $name = self::botName($label, $taken, $nextNumber);
             $taken[$name] = true;
             if ($name !== $label) {
                 $renamed++;
@@ -315,17 +316,19 @@ final class PresetCommands
      * this changes one rather than refusing the preset.
      *
      * @param  array<string, true>  $taken
+     * @param  array<string, int>  $next  The number to try next for each name, since every lower one is taken
      */
-    private static function botName(string $label, array $taken): string
+    private static function botName(string $label, array $taken, array &$next): string
     {
         $cleaned = substr((string) preg_replace('/[^A-Za-z0-9_\[\]]/u', '', $label), 0, 20);
         $base = strlen($cleaned) >= 2 ? $cleaned : 'Bot'.(count($taken) + 1);
 
         $name = $base;
-        for ($n = 2; isset($taken[$name]); $n++) {
+        for ($n = $next[$base] ?? 2; isset($taken[$name]); $n++) {
             $suffix = (string) $n;
             $name = substr($base, 0, 20 - strlen($suffix)).$suffix;
         }
+        $next[$base] = $n;
 
         return $name;
     }

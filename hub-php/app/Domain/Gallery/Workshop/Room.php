@@ -19,9 +19,14 @@ final class Room
     /** `[1] = 1, `, the least a list entry takes, because a later change can fill an empty one. */
     private const LEAST_LIST_ENTRY = 9;
 
+    /** `a = {}, `, the least a table inside another takes. */
+    private const LEAST_BRANCH = 8;
+
     private int $left = BarPack::LOBBY_BYTES;
 
     private int $filled = 0;
+
+    private int $branches = 0;
 
     /**
      * Charge a value before it is written.
@@ -55,6 +60,23 @@ final class Room
     public function entry(string $key): void
     {
         $this->take(strlen($key) + self::PER_ENTRY);
+    }
+
+    /** Charge the brackets of a table whose entries are charged one by one. */
+    public function table(): void
+    {
+        $this->take(2);
+    }
+
+    /**
+     * Count a table made on the way to a field, as it is made. Like the empty
+     * entries, these are charged when they are written.
+     */
+    public function branch(): void
+    {
+        if (++$this->branches * self::LEAST_BRANCH > BarPack::LOBBY_BYTES) {
+            throw new TooLarge;
+        }
     }
 
     /**
