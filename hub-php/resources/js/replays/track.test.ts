@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { readFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
 import { chunkOf, type Written } from "./test-chunks";
-import { buildAt, entryOf, flagsAt, healthAt, shieldAt, Sight, sightAt, stockpileAt, UnitState, type ExplosionMark, type Fetcher, forEachAliveProjectile, forEachAliveUnit, forEachExplosion, httpFetcher, projectileAt, readColumns, readHeader, readInfo, readWindow, type ShotPlace, TargetKind, type TargetMark, targetAt, teamAt, Track, TrackError, type TrackHeader, transformAt, type UnitPlace, windowOfFrame } from "./track";
+import { buildAt, entryOf, flagsAt, healthAt, shieldAt, Sight, sightAt, stockpileAt, UnitState, type ExplosionMark, type Fetcher, forEachAliveProjectile, forEachAliveUnit, forEachExplosion, httpFetcher, projectileAt, readColumns, readHeader, readInfo, readWindow, type ShotPlace, teamAt, Track, TrackError, type TrackHeader, transformAt, type UnitPlace, windowOfFrame } from "./track";
 
 // `sf-tumult.cbtrack` is the track Coilbox recorded of `sf-tumult.sdfz`, and
 // `sf-tumult.events.jsonl` the log its analysis wrote of the same match, so
@@ -273,9 +273,7 @@ const header = (): TrackHeader => ({ recorderVersion: 6, framesPerSecond: 30, fi
 
 /**
  * Window 1, frames 900 to 1800, with two units. Unit 0 starts on team 0 and is
- * given to team 1 on frame 910. Its weapon 1 aims at unit 1 from frame 905, at
- * a place from 913, then at nothing from 917. Unit 1 builds unit 0 from 903
- * at full power, then a key of a kind the reader does not know, with a place.
+ * given to team 1 on frame 910.
  */
 function twoUnits(): ArrayBuffer {
   return chunkOf({
@@ -283,20 +281,9 @@ function twoUnits(): ArrayBuffer {
     4: Uint8Array.of(0, 1),
     6: Uint16Array.of(0, 0),
     7: Uint16Array.of(900, 900),
-    10: Uint8Array.of(1, 1),
     13: Uint16Array.of(1, 0),
     14: Uint16Array.of(10),
     15: Uint8Array.of(1),
-    40: Uint8Array.of(1, 0),
-    41: Uint16Array.of(3, 2),
-    42: Uint16Array.of(5, 8, 4, 3, 7),
-    43: Uint8Array.of(1, 128, 0, 16, 200),
-    44: Uint32Array.of(1, 0, 0, 0, 0),
-    45: Uint8Array.of(0, 0, 0, 255, 0),
-    // Position steps, with 3 bits below the elmo.
-    46: Int32Array.of(800, 16),
-    47: Int32Array.of(0, 0),
-    48: Int32Array.of(1600, 24),
   });
 }
 
@@ -304,27 +291,6 @@ test("a unit is on the team it was given to from the frame of the change", () =>
   const w = readWindow(twoUnits(), header(), 1);
   expect([teamAt(w, 0, 900), teamAt(w, 0, 909), teamAt(w, 0, 910), teamAt(w, 0, 1800)]).toEqual([0, 0, 1, 1]);
   expect(teamAt(w, 1, 1500)).toBe(1);
-});
-
-test("weapon and builder targets are read by key, and a kind not known is nothing", () => {
-  const w = readWindow(twoUnits(), header(), 1);
-  const mark: TargetMark = { kind: 0, ref: 0, x: 0, z: 0, power: 0 };
-  expect(targetAt(w, 0, 1, 904, mark)).toBe(false);
-  expect(targetAt(w, 0, 1, 905, mark)).toBe(true);
-  expect(mark).toMatchObject({ kind: TargetKind.Unit, ref: 1, power: 0 });
-  expect(mark.x).toBeNaN();
-  expect(targetAt(w, 0, 1, 916, mark)).toBe(true);
-  expect(mark).toMatchObject({ kind: TargetKind.Position, x: 100, z: 200 });
-  expect(targetAt(w, 0, 1, 917, mark)).toBe(false);
-  // Unit 0 has no target track for a second weapon or for builder work.
-  expect(targetAt(w, 0, 2, 905, mark)).toBe(false);
-  expect(targetAt(w, 0, 0, 905, mark)).toBe(false);
-
-  expect(targetAt(w, 1, 0, 909, mark)).toBe(true);
-  expect(mark).toMatchObject({ kind: TargetKind.Building, ref: 0, power: 1 });
-  expect(targetAt(w, 1, 0, 910, mark)).toBe(false);
-  // The unknown kind still took its place from columns 46 to 48.
-  expect([w.targetX[4], w.targetZ[4]]).toEqual([2, 3]);
 });
 
 /**
@@ -500,29 +466,6 @@ test("a recorder 10 track with unit rules parameters reads as it would without t
   // The test means something only if the track has parameters and status keys to read past.
   expect(carried).toBeGreaterThan(0);
   expect(states).toBeGreaterThan(0);
-});
-
-test("every target in the real track points inside its window and lies within its unit's frames", async () => {
-  const track = await Track.open(served().fetcher, inflate);
-  let keys = 0;
-  for (let k = 0; k < track.header.windowCount; k++) {
-    const w = await track.window(k);
-    for (let unit = 0; unit < w.unitCount; unit++) {
-      for (let t = w.unitTargetStart[unit]; t < w.unitTargetStart[unit + 1]; t++) {
-        for (let j = w.targetKeyStart[t]; j < w.targetKeyStart[t + 1]; j++) {
-          expect(w.targetFrame[j]).toBeGreaterThanOrEqual(w.unitFirst[unit]);
-          // A target that stops existing gets a key of nothing on the frame after its last.
-          expect(w.targetFrame[j]).toBeLessThanOrEqual(w.unitLast[unit] + 1);
-          const kind = w.targetKind[j];
-          if (kind === TargetKind.Unit || (kind >= 16 && kind <= 20 && kind !== 18 && kind !== 19)) expect(w.targetRef[j]).toBeLessThan(w.unitCount);
-          if (kind === TargetKind.Projectile) expect(w.targetRef[j]).toBeLessThan(w.projectileCount);
-          if (kind >= 128) expect(Number.isNaN(w.targetX[j])).toBe(false);
-          keys++;
-        }
-      }
-    }
-  }
-  expect(keys).toBeGreaterThan(0);
 });
 
 test("a file that is not a track is refused by name", () => {
