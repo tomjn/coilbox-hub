@@ -82,7 +82,8 @@ final class Engines
      */
     public static function setNote(string $archiveId, string $userId, bool $moderator, string $note): string
     {
-        $note = trim($note);
+        // A browser counts a line break as one character and sends it as two.
+        $note = trim((string) preg_replace('/\r\n?/', "\n", $note));
 
         return DB::transaction(function () use ($archiveId, $userId, $moderator, $note) {
             $row = DB::table('archive')->where('id', $archiveId)->where('kind', 'engine')->where('state', 'listed')->lockForUpdate()->first();

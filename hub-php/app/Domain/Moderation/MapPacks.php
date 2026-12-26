@@ -139,7 +139,8 @@ final class MapPacks
     public static function readText(string $title, string $blurb): ?array
     {
         $title = trim($title);
-        $blurb = trim($blurb);
+        // A browser counts a line break as one character and sends it as two.
+        $blurb = trim((string) preg_replace('/\r\n?/', "\n", $blurb));
         if ($title === '' || mb_strlen($title) > self::TITLE_MAX || mb_strlen($blurb) > self::BLURB_MAX) {
             return null;
         }

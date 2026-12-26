@@ -62,7 +62,7 @@
                     @csrf
                     <label for="engine-note" class="text-base font-medium">Edit note</label>
                     <p id="engine-note-hint" class="text-sm text-neutral-400">Coilbox and the mirrors show this beside the build. Up to {{ number_format(Engines::NOTE_MAX) }} characters.</p>
-                    <textarea id="engine-note" name="note" rows="4" required maxlength="{{ Engines::NOTE_MAX }}" aria-describedby="engine-note-hint" class="{{ Ui::FIELD }}">{{ $engine['note'] }}</textarea>
+                    <textarea id="engine-note" name="note" rows="4" required maxlength="{{ Engines::NOTE_MAX }}" aria-describedby="engine-note-hint" class="{{ Ui::FIELD }}">{{ old('note', $engine['note']) }}</textarea>
                     <button type="submit" class="w-fit {{ Ui::button() }}">Save note</button>
                 </form>
 

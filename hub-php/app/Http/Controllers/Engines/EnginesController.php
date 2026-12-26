@@ -75,10 +75,12 @@ class EnginesController extends Controller
 
         $outcome = Engines::setNote($engine['id'], $user, Access::isModerator($client), (string) $request->input('note', ''));
 
-        return redirect(Engines::pagePath($version, $platform))->with('enginesState', [
+        $back = redirect(Engines::pagePath($version, $platform))->with('enginesState', [
             'ok' => $outcome === 'saved',
             'message' => self::NOTE_MESSAGES[$outcome],
         ]);
+
+        return $outcome === 'saved' ? $back : $back->withInput($request->only('note'));
     }
 
     public function withdraw(string $version, string $platform): RedirectResponse

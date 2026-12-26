@@ -190,6 +190,27 @@ class EnginePagesTest extends ModerationTestCase
         $this->assertSame($before, (int) DB::table('catalogue_state')->value('changes'));
     }
 
+    public function test_a_line_break_in_a_note_counts_once(): void
+    {
+        $this->engine();
+        $note = str_repeat('a', Engines::NOTE_MAX - 2)."\r\nb";
+
+        $this->signedIn()->post('/engines/2026.09.03/amd64-linux/note', ['note' => $note]);
+
+        $this->assertSame(str_replace("\r\n", "\n", $note), DB::table('archive')->value('description'));
+    }
+
+    public function test_a_note_one_over_the_limit_is_refused_and_stays_in_the_box(): void
+    {
+        $this->engine();
+        $note = str_repeat('a', Engines::NOTE_MAX - 1)."\r\nb";
+
+        $this->signedIn()->post('/engines/2026.09.03/amd64-linux/note', ['note' => $note])->assertSessionHasInput('note', $note);
+
+        $this->assertSame('Test build.', DB::table('archive')->value('description'));
+        $this->get('/engines/2026.09.03/amd64-linux')->assertSee($note.'</textarea>', false);
+    }
+
     public function test_a_stranger_cannot_edit_or_withdraw(): void
     {
         $this->engine(uploader: self::STRANGER);
