@@ -57,7 +57,6 @@ final class AuthorNames
         }
         $keys = [];
         foreach ($first as $mapId => $credits) {
-            asort($credits);
             $keys[$mapId] = array_map('strval', array_keys($credits));
         }
 

@@ -109,7 +109,7 @@ final class MapOwnership
      */
     public static function decideRequest(?Caller $session, string $userId, string $id, bool $approve): bool
     {
-        if ($id === '' || ! ctype_digit($id) || ! Capabilities::isModerator($session)) {
+        if (! ctype_digit($id) || ! Capabilities::isModerator($session)) {
             return true;
         }
         try {

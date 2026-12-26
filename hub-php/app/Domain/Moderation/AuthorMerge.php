@@ -34,10 +34,10 @@ final class AuthorMerge
      *
      * @return list<array{key: string, name: string, maps: int}>
      */
-    public static function counts(?string $search = null, int $limit = self::PAGE_SIZE): array
+    public static function counts(?string $search = null): array
     {
         try {
-            return AuthorNames::mapCounts(self::searchPattern($search), null, $limit);
+            return AuthorNames::mapCounts(self::searchPattern($search), null, self::PAGE_SIZE);
         } catch (QueryException) {
             return [];
         }
@@ -158,10 +158,10 @@ final class AuthorMerge
      *
      * @return list<array<string, mixed>>
      */
-    public static function aliases(int $limit = self::ALIAS_PAGE_SIZE): array
+    public static function aliases(): array
     {
         try {
-            $rows = TextOrder::orderBy(DB::table('author_alias'), 'from_key')->limit($limit)->get(['from_key', 'to_key', 'note', 'set_at'])
+            $rows = TextOrder::orderBy(DB::table('author_alias'), 'from_key')->limit(self::ALIAS_PAGE_SIZE)->get(['from_key', 'to_key', 'note', 'set_at'])
                 ->map(fn (object $row) => Stored::row($row, times: ['set_at']))->all();
         } catch (QueryException) {
             $rows = [];

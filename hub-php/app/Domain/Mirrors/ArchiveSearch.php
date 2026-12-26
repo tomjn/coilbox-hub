@@ -40,7 +40,7 @@ final class ArchiveSearch
                 'version' => (string) $row->version, 'filename' => (string) $row->filename,
                 'size' => (int) $row->size, 'sha256' => (string) $row->sha256, 'mirrors' => [],
             ];
-            $out[$id]['mirrors'][] = $hub.'/api/v1/archives/'.$row->sha256.'/download/'.Sources::segment((string) $row->mirror_id);
+            $out[$id]['mirrors'][] = $hub.'/api/v1/archives/'.$row->sha256.'/download/'.rawurlencode((string) $row->mirror_id);
         }
 
         return array_values($out);

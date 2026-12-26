@@ -26,7 +26,7 @@ class OwnershipController extends ModerationController
         $kind = OwnershipRequests::kind($request->query('kind'));
         $state = OwnershipRequests::state($request->query('state'));
         // Every kind is read, so each filter chip can say how many it holds.
-        $all = OwnershipRequests::list($client, null, $state);
+        $all = OwnershipRequests::list($client, $state);
 
         return view('moderation.ownership', [
             'kind' => $kind,

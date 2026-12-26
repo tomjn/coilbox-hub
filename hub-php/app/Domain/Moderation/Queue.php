@@ -70,13 +70,13 @@ final class Queue
             $pending = fn () => DB::table('asset')->where('moderation', 'pending');
             $rows = $pending()->orderBy('seen_at')->limit($limit)->get(AssetRows::columns(self::TILE_COLUMNS))
                 ->map(AssetRows::read(...))->all();
-            $result = ['rows' => $rows, 'count' => $pending()->count()];
+            $total = $pending()->count();
             $error = false;
         } catch (QueryException) {
-            $result = ['rows' => [], 'count' => null];
+            $rows = [];
+            $total = 0;
             $error = true;
         }
-        $rows = $result['rows'];
         $flagged = self::sourceConflicts(array_column($rows, 'id'));
 
         return [
@@ -88,7 +88,7 @@ final class Queue
                 'sourceArchive' => $row['source_archive'],
                 'sourceConflict' => isset($flagged[$row['id']]),
             ], $rows),
-            'total' => $result['count'] ?? count($rows),
+            'total' => $total,
             'error' => $error,
         ];
     }
@@ -129,17 +129,16 @@ final class Queue
     public static function fetchObject(Caller $admin, string $id): ?array
     {
         $row = DB::table('asset')->where('id', $id)->first(['path', 'tier', 'mime']);
-        $row = $row === null ? null : (array) $row;
         if ($row === null) {
             return null;
         }
-        if ($row['tier'] === 'bucket') {
-            $bytes = Staging::download($admin, (string) $row['path']);
+        if ($row->tier === 'bucket') {
+            $bytes = Staging::download($admin, (string) $row->path);
 
-            return $bytes === null ? null : ['source' => 'bytes', 'bytes' => $bytes, 'mime' => (string) $row['mime']];
+            return $bytes === null ? null : ['source' => 'bytes', 'bytes' => $bytes, 'mime' => (string) $row->mime];
         }
 
-        return ['source' => 'url', 'url' => AssetResolver::assetTierUrl((string) $row['tier'], (string) $row['path']), 'mime' => (string) $row['mime']];
+        return ['source' => 'url', 'url' => AssetResolver::assetTierUrl((string) $row->tier, (string) $row->path), 'mime' => (string) $row->mime];
     }
 
     /**
@@ -153,11 +152,10 @@ final class Queue
         } catch (QueryException) {
             return null;
         }
-        $row = $row === null ? null : (array) $row;
         if ($row === null) {
             return null;
         }
-        $caption = self::caption($row);
+        $caption = self::caption((array) $row);
 
         return trim($caption['name'].' '.$caption['detail']);
     }

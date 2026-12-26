@@ -8,7 +8,6 @@ use App\Domain\Engines\EngineUploaders;
 use App\Domain\Replays\ReplayListing;
 use App\Support\Bearer;
 use App\Support\Site;
-use App\Support\Values;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -372,11 +371,11 @@ final class Uploads
         foreach ($checks as $check => $query) {
             $found = $query->first();
             if ($found !== null) {
-                return ['check' => $check, 'existing' => Values::jsonbKeys([
+                return ['check' => $check, 'existing' => [
                     'id' => $found->id, 'filename' => $found->filename, 'kind' => $found->kind, 'state' => $found->state,
                     'internal_name' => $found->internal_name, 'shortname' => $found->shortname,
                     'version' => $found->version, 'platform' => $found->platform,
-                ])];
+                ]];
             }
         }
 

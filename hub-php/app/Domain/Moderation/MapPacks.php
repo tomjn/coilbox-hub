@@ -84,7 +84,7 @@ final class MapPacks
             if (! DB::table('map_pack')->where('id', $id)->lockForUpdate()->exists()) {
                 return 'notFound';
             }
-            DB::table('map_pack')->where('id', $id)->update(GameDecisions::stored($values));
+            DB::table('map_pack')->where('id', $id)->update($values);
 
             return 'changed';
         });

@@ -89,10 +89,10 @@ final class MapModeration
      *
      * @return list<array<string, mixed>>
      */
-    public static function conflicts(int $limit = self::CONFLICT_PAGE_SIZE): array
+    public static function conflicts(): array
     {
         try {
-            $rows = self::conflictRows($limit);
+            $rows = self::conflictRows(self::CONFLICT_PAGE_SIZE);
         } catch (QueryException) {
             return [];
         }
@@ -221,7 +221,7 @@ final class MapModeration
             return 'notAllowed';
         }
 
-        return self::changeMap($mapId, GameDecisions::stored(GameDecisions::who('featured', $featured, $userId)));
+        return self::changeMap($mapId, GameDecisions::who('featured', $featured, $userId));
     }
 
     /**
