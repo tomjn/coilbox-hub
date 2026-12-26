@@ -2,7 +2,6 @@
 
 namespace App\Domain\Moderation;
 
-use App\Domain\Account\Caller;
 use App\Domain\Mirrors\MirrorRequests;
 use App\Domain\Replays\LobbyServerOwnership;
 use App\Domain\Replays\PlayerClaims;
@@ -34,13 +33,13 @@ final class Waiting
      *
      * @return array<string, int>
      */
-    public static function counts(Caller $moderator): array
+    public static function counts(): array
     {
         $kept = Cache::get(self::KEY);
         if (is_array($kept)) {
             return $kept;
         }
-        ['counts' => $counts, 'complete' => $complete] = self::read($moderator);
+        ['counts' => $counts, 'complete' => $complete] = self::read();
         // Only a full set is kept, so one failed read does not hide that queue's number for a minute.
         if ($complete) {
             Cache::put(self::KEY, $counts, self::SECONDS);
@@ -60,12 +59,12 @@ final class Waiting
      *
      * @return array{counts: array<string, int>, complete: bool}
      */
-    private static function read(Caller $moderator): array
+    private static function read(): array
     {
         $reads = [
             'reports' => fn () => DB::table('report')->whereNull('handled_at')->count(),
             'pictures' => fn () => DB::table('asset')->where('moderation', 'pending')->count(),
-            'ownership' => fn () => self::sum([
+            'ownership' => fn () => array_sum([
                 DB::table('game_ownership_request')->where('state', 'open')->count(),
                 DB::table('map_ownership_request')->where('state', 'open')->count(),
                 count(WidgetOwnership::requests('open')),
@@ -95,15 +94,5 @@ final class Waiting
         }
 
         return ['counts' => $counts, 'complete' => count($counts) === count($reads)];
-    }
-
-    /**
-     * A total, or null when any part of it is unknown.
-     *
-     * @param  list<int|null>  $parts
-     */
-    private static function sum(array $parts): ?int
-    {
-        return in_array(null, $parts, true) ? null : array_sum($parts);
     }
 }

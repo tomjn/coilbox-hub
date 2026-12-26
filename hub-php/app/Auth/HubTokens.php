@@ -32,11 +32,6 @@ final class HubTokens
         return (bool) preg_match('/\A[0-9]+\|[A-Za-z0-9]+\z/', $token);
     }
 
-    public static function isRefreshToken(string $token): bool
-    {
-        return str_starts_with($token, self::REFRESH_PREFIX);
-    }
-
     /**
      * Starts a session for an account and answers its first tokens.
      *

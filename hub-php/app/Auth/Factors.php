@@ -21,7 +21,7 @@ final class Factors
      * Every factor on an account, in the shape Supabase Auth gave them, so the
      * account pages read both the same way.
      *
-     * @return list<array{id: string, status: string, factor_type: string, created_at: CarbonImmutable}>
+     * @return list<array{id: string, status: string, created_at: CarbonImmutable}>
      */
     public static function all(string $userId): array
     {
@@ -29,7 +29,6 @@ final class Factors
             ->map(fn ($row) => [
                 'id' => (string) $row->id,
                 'status' => (string) $row->status,
-                'factor_type' => 'totp',
                 'created_at' => Dates::stored($row->created_at),
             ])->all();
     }

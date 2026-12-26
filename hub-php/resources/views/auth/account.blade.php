@@ -100,12 +100,10 @@
             <section id="second-factor" aria-labelledby="authenticator-heading" class="{{ $card }} scroll-mt-24">
                 <h2 id="authenticator-heading" class="{{ $heading }}">Authenticator app</h2>
                 @if ($confirm['done'] ?? false)
-                    <p role="status" class="{{ $success }}">{{ ($confirm['hub'] ?? false) ? 'Done. Your authenticator is set up.' : 'Done. Your authenticator is set up, and any other place you were signed in has been signed out.' }}</p>
+                    <p role="status" class="{{ $success }}">Done. Your authenticator is set up.</p>
                 @endif
                 @if (in_array('verify', $access, true))
                     <p role="status" class="{{ $notice }}">What you have been trusted with here, such as moderation, needs a code from your authenticator in this session. <a href="{{ AccountController::stepUpPath('/account') }}" class="underline underline-offset-4">Enter your code</a>.</p>
-                @elseif (in_array('enrol', $access, true))
-                    <p role="status" class="{{ $notice }}">What you have been trusted with here, such as moderation, now needs an authenticator. Set one up below to use it again.</p>
                 @elseif ($holdsCapability && $authenticators === [] && ! $enrolment)
                     <p class="{{ $notice }}">You have been trusted with things here, such as moderation. Set up an authenticator so that somebody who gets hold of your sign in cannot use them.</p>
                 @endif

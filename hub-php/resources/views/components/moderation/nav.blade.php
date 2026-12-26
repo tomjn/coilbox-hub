@@ -9,7 +9,7 @@
 @php
     $sections = \App\Http\Controllers\Moderation\ModerationController::SECTIONS;
     $client = \App\Auth\HubSession::caller();
-    $waiting = $client === null ? [] : \App\Domain\Moderation\Waiting::counts($client);
+    $waiting = $client === null ? [] : \App\Domain\Moderation\Waiting::counts();
     $link = '-mb-px flex items-center gap-1.5 whitespace-nowrap border-b-2 px-2 py-2 text-sm transition-colors';
 @endphp
 <nav aria-label="Moderation" class="relative z-10 overflow-x-auto border-b border-neutral-900 px-6 pb-px">

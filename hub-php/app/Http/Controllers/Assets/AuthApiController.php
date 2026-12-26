@@ -46,7 +46,7 @@ class AuthApiController extends Controller
             return self::answer($refusal);
         }
 
-        return CoilboxSignIn::start($provider, $redirectTo, $challenge, $method);
+        return CoilboxSignIn::start($provider, $redirectTo, $challenge);
     }
 
     /**

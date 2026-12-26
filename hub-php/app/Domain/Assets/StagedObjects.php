@@ -12,8 +12,6 @@ use Illuminate\Support\Facades\Storage;
  */
 final class StagedObjects
 {
-    public const BUCKET = 'staged-pictures';
-
     /** One object's bytes, or null when nothing is at the path. */
     public static function download(string $path): ?string
     {
