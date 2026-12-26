@@ -74,7 +74,7 @@ final class CoilboxSignIn
     }
 
     /** Sends the browser to the provider. Call {@see refuse()} first. */
-    public static function start(string $provider, string $redirectTo, string $challenge, string $method): RedirectResponse
+    public static function start(string $provider, string $redirectTo, string $challenge): RedirectResponse
     {
         $state = self::STATE_PREFIX.Str::random(40);
         $now = now('UTC')->format('Y-m-d H:i:s.u');
