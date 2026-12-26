@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Widgets;
 
+use App\Domain\Widgets\Widgets;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Feature\Moderation\ModerationTestCase;
@@ -121,6 +122,33 @@ class WidgetListingTest extends ModerationTestCase
         DB::table('widget_game')->delete();
         $this->get('/widget/'.self::WIDGET)->assertOk()->assertDontSee('Made for')->assertDontSee('Beyond All Reason');
         $this->getJson('/api/v1/widgets/'.self::WIDGET)->assertOk()->assertJsonPath('games', []);
+    }
+
+    public function test_a_hidden_game_is_left_off_until_it_is_shown_again(): void
+    {
+        $this->widget('cccccccc-0000-4000-8000-00000000000e', ['title' => 'Two game helper', 'source_url' => self::SOURCE.'2'], [self::BAR, self::ZK]);
+        $shown = function (bool $bar) {
+            $see = $bar ? 'assertSee' : 'assertDontSee';
+            $this->get('/widget/'.self::WIDGET)->assertOk()->{$see}('Beyond All Reason');
+            $this->get('/gallery?kind=widget')->assertOk()->assertSee('Unit stats panel')->{$see}('Beyond All Reason');
+            $this->getJson('/api/v1/widgets/'.self::WIDGET)->assertOk()->assertJsonPath('games', $bar ? ['byar'] : []);
+            $rows = collect($this->getJson('/api/v1/items?kind=widget')->assertOk()->json('items'))->keyBy('title');
+            $this->assertSame($bar ? 'byar' : null, $rows['Unit stats panel']['game_key']);
+            // With one of its two games hidden, a widget is made for the other alone.
+            $this->assertSame($bar ? null : 'zk', $rows['Two game helper']['game_key']);
+            $this->assertSame($bar ? ['Beyond All Reason'] : [], array_column(Widgets::find(self::WIDGET)['games'], 'name'));
+            $this->assertSame($bar, in_array('byar', Widgets::gameKeys(), true));
+        };
+
+        DB::table('game')->where('id', self::BAR)->update(['hidden_at' => '2026-11-21 10:00:00.000000']);
+        $shown(false);
+        // A widget whose only game is hidden is not one made for no particular game.
+        $this->get('/gallery?game=zk')->assertOk()->assertDontSee('Unit stats panel')->assertSee('Two game helper');
+        $this->get('/gallery?game=byar')->assertOk()->assertDontSee('Unit stats panel')->assertDontSee('Two game helper');
+
+        DB::table('game')->where('id', self::BAR)->update(['hidden_at' => null]);
+        $shown(true);
+        $this->get('/gallery?game=byar')->assertOk()->assertSee('Unit stats panel')->assertSee('Two game helper');
     }
 
     public function test_filters_widgets_do_not_carry_leave_them_out(): void

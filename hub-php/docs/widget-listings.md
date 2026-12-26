@@ -55,6 +55,8 @@ The hub checks the body, the address, the games and whether the address is taken
 
 A listing with no games answers `"games": []`. It was made for no particular game, and the gallery shows it under every game filter (#720).
 
+`games` leaves out a game that is hidden on the hub, and names it again once the game is shown. A listing made only for hidden games also answers `"games": []`, but the gallery does not show it under any game filter.
+
 ### The answer
 
 A new listing is `201` with the same fields as `GET /api/v1/widgets/{id}`, and `page_url`, the listing's page on the hub:

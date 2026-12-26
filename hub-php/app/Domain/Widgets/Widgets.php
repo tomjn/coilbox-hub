@@ -71,7 +71,8 @@ final class Widgets
         $query = self::listed();
         if ($filters->game !== null) {
             // A widget made for no particular game runs in any game, so it stays in (#720).
-            $query->where(fn (Builder $q) => $q->whereIn('id', DB::table('widget_game as wg')->join('game as g', 'g.id', '=', 'wg.game_id')
+            // The second test reads every link, so a widget whose only game is hidden is not one for any game.
+            $query->where(fn (Builder $q) => $q->whereIn('id', self::shownGames()
                 ->where('g.shortname', $filters->game)->select('wg.widget_id'))
                 ->orWhereNotIn('id', DB::table('widget_game')->select('widget_id')));
         }
@@ -108,7 +109,7 @@ final class Widgets
      */
     public static function gameKeys(): array
     {
-        return DB::table('widget_game as wg')->join('game as g', 'g.id', '=', 'wg.game_id')
+        return self::shownGames()
             ->join('widget as w', 'w.id', '=', 'wg.widget_id')->where('w.state', 'listed')
             ->distinct()->orderBy('g.shortname')->pluck('g.shortname')->map(fn ($s) => (string) $s)->all();
     }
@@ -163,6 +164,12 @@ final class Widgets
         return DB::table('widget')->where('state', 'listed');
     }
 
+    /** Widgets' games, without hidden ones. Their links are kept for when they are shown again. */
+    private static function shownGames(): Builder
+    {
+        return DB::table('widget_game as wg')->join('game as g', 'g.id', '=', 'wg.game_id')->whereNull('g.hidden_at');
+    }
+
     /**
      * @param  list<object>  $rows
      * @return list<array<string, mixed>>
@@ -173,7 +180,7 @@ final class Widgets
             return [];
         }
         $games = [];
-        $held = DB::table('widget_game as wg')->join('game as g', 'g.id', '=', 'wg.game_id')
+        $held = self::shownGames()
             ->whereIn('wg.widget_id', array_map(fn ($r) => $r->id, $rows))
             ->orderBy('g.shortname')->get(['wg.widget_id', 'g.shortname', 'g.display_name']);
         foreach ($held as $game) {
