@@ -65,8 +65,8 @@ final class MapIndex
         return ['ok' => true, 'filters' => [
             'q' => $q !== '' ? $q : null,
             // Lower cased, because the derived tags are. A size band is an ordinary tag here.
-            'tag' => array_map(mb_strtolower(...), self::trimmed($params->getAll('tag'))),
-            'author' => self::trimmed($params->getAll('author')),
+            'tag' => array_map(mb_strtolower(...), GalleryQuery::many($params->getAll('tag'))),
+            'author' => GalleryQuery::many($params->getAll('author')),
             'sort' => $sort !== null && $sort !== '' ? $sort : 'name',
             'page' => GalleryQuery::parsePage($params->get('page'), self::PAGE_SIZE) ?? 1,
         ]];
@@ -196,24 +196,5 @@ final class MapIndex
         $aliases = AuthorNames::aliases($folded);
 
         return array_map(fn (string $key) => $aliases[$key] ?? $key, $folded);
-    }
-
-    /**
-     * Values trimmed, blanks dropped, repeats removed.
-     *
-     * @param  list<string>  $values
-     * @return list<string>
-     */
-    private static function trimmed(array $values): array
-    {
-        $kept = [];
-        foreach ($values as $value) {
-            $trimmed = Js::trim($value);
-            if ($trimmed !== '') {
-                $kept[] = $trimmed;
-            }
-        }
-
-        return array_values(array_unique($kept));
     }
 }
