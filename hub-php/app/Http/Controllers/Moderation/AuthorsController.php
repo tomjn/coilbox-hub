@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Moderation;
 
+use App\Domain\Gallery\SearchParams;
 use App\Domain\Moderation\Access;
 use App\Domain\Moderation\AuthorMerge;
 use App\Support\HubCache;
@@ -33,7 +34,7 @@ class AuthorsController extends ModerationController
         }
         $outcome = self::first($request->query('outcome'));
         $search = trim(self::first($request->query('q')));
-        $ticked = AuthorMerge::selectedKeys(self::all($request, 'merge'));
+        $ticked = AuthorMerge::selectedKeys(SearchParams::fromRequest($request)->getAll('merge'));
         $aliases = AuthorMerge::aliases();
 
         return view('moderation.authors', [
@@ -99,25 +100,6 @@ class AuthorsController extends ModerationController
         }
 
         return $this->back('/moderation/authors');
-    }
-
-    /**
-     * Every value of a repeated query parameter. PHP keeps only the last of
-     * `?merge=a&merge=b`, and the ticked boxes arrive exactly like that.
-     *
-     * @return list<string>
-     */
-    private static function all(Request $request, string $name): array
-    {
-        $out = [];
-        foreach (explode('&', (string) $request->server('QUERY_STRING', '')) as $pair) {
-            [$key, $value] = array_pad(explode('=', $pair, 2), 2, '');
-            if ($pair !== '' && urldecode($key) === $name) {
-                $out[] = urldecode($value);
-            }
-        }
-
-        return $out;
     }
 
     private static function first(mixed $value): string

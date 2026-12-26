@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Games;
 
+use App\Domain\Gallery\SearchParams;
 use App\Domain\Games\Cached;
 use App\Domain\Games\CompareUnits;
 use App\Domain\Games\Js;
@@ -80,13 +81,14 @@ class UnitController extends Controller
      */
     public function compare(Request $request, string $shortname, string $unit): View
     {
-        $with = $this->first($request, 'with');
+        $query = SearchParams::fromRequest($request);
+        $with = $query->get('with');
         if ($with !== null) {
-            return $this->compareUnits($shortname, $unit, $with, $this->first($request, 'release'));
+            return $this->compareUnits($shortname, $unit, $with, $query->get('release'));
         }
 
-        $left = $this->first($request, 'left');
-        $right = $this->first($request, 'right');
+        $left = $query->get('left');
+        $right = $query->get('right');
         // No pair picked is somebody who followed the breadcrumb without
         // using the form.
         if ($left === null || $left === '' || $right === null || $right === '') {
@@ -134,7 +136,8 @@ class UnitController extends Controller
             return Api::error('The units could not be read just now.', 503);
         }
 
-        $units = CompareUnits::suggest($labels, $this->first($request, 'q') ?? '', $this->first($request, 'without'), Units::UNIT_PAGE_SIZE);
+        $query = SearchParams::fromRequest($request);
+        $units = CompareUnits::suggest($labels, $query->get('q') ?? '', $query->get('without'), Units::UNIT_PAGE_SIZE);
 
         return new JsonResponse($units, 200, ['Cache-Control' => Api::SUCCESS_CACHE], Api::JSON_FLAGS);
     }
@@ -197,22 +200,5 @@ class UnitController extends Controller
             'rows' => $rows,
             'changed' => count(array_filter($rows, fn (array $row) => $row['changed'])),
         ]);
-    }
-
-    /**
-     * The first value of a query key, read from the raw query string because
-     * Laravel keeps the last of a repeated key and turns an empty value into
-     * null. Null here means the key is absent.
-     */
-    private function first(Request $request, string $key): ?string
-    {
-        foreach (explode('&', (string) $request->server('QUERY_STRING')) as $pair) {
-            [$name, $value] = array_pad(explode('=', $pair, 2), 2, '');
-            if (urldecode($name) === $key) {
-                return urldecode($value);
-            }
-        }
-
-        return null;
     }
 }

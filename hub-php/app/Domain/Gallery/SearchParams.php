@@ -65,6 +65,7 @@ final class SearchParams
         return $values;
     }
 
+    /** The first value, or null when the key is missing. An empty value stays ''. */
     public function get(string $name): ?string
     {
         return $this->getAll($name)[0] ?? null;
