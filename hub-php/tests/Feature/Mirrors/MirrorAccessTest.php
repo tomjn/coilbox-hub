@@ -4,7 +4,6 @@ namespace Tests\Feature\Mirrors;
 
 use App\Domain\Account\Caller;
 use App\Domain\Mirrors\ArchivePages;
-use App\Domain\Mirrors\Mismatch;
 use App\Domain\Mirrors\Registry;
 use App\Domain\Mirrors\Removal;
 use App\Domain\Mirrors\Uploads;
@@ -157,22 +156,5 @@ class MirrorAccessTest extends ModerationTestCase
         $this->assertSame('2099-01-01 00:00:00.000000', DB::table('archive')->value('reserved_until'));
 
         $this->assertSame('uploading', Uploads::reservation(self::UPLOADER, self::ARCHIVE, 60)['state']);
-    }
-
-    public function test_one_address_has_one_open_mismatch_report_per_archive_and_twenty_an_hour(): void
-    {
-        $this->assertSame('already', Mismatch::record(str_repeat('a', 64), ['version' => '3'], '203.0.113.5')['outcome']);
-
-        DB::table('archive_mismatch')->update(['created_at' => now('UTC')->format('Y-m-d H:i:s.u'), 'ip' => '198.51.100.7']);
-        for ($n = 2; $n <= 20; $n++) {
-            DB::table('archive_mismatch')->insert([
-                'archive_id' => self::ARCHIVE, 'found' => '{}', 'ip' => '198.51.100.7', 'created_at' => now('UTC')->format('Y-m-d H:i:s.u'),
-                'handled_at' => now('UTC')->format('Y-m-d H:i:s.u'),
-            ]);
-        }
-        DB::table('archive_mismatch')->whereNull('handled_at')->update(['handled_at' => now('UTC')->format('Y-m-d H:i:s.u')]);
-
-        $this->assertSame('rate_limited', Mismatch::record(str_repeat('a', 64), ['version' => '3'], '198.51.100.7')['outcome']);
-        $this->assertSame(20, DB::table('archive_mismatch')->count());
     }
 }

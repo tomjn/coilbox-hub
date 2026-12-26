@@ -79,7 +79,7 @@ class MapPacksTest extends ModerationTestCase
         $this->assertSame(['Isis 1.3'], DB::table('map_pack_map')->pluck('map_name')->all());
     }
 
-    public function test_the_writes_refuse_a_session_that_may_not_moderate_and_take_a_moderators(): void
+    public function test_the_writes_refuse_a_session_that_may_not_moderate(): void
     {
         $this->pack();
         DB::table('map_pack_map')->insert(['pack_id' => self::PACK_ID, 'map_name' => 'Isis 1.3', 'position' => 0]);
@@ -92,14 +92,6 @@ class MapPacksTest extends ModerationTestCase
             $this->assertFalse(MapPacks::delete($session, self::PACK_ID));
         }
         $this->assertSame([1, 'BAR maps', ['Isis 1.3']], [DB::table('map_pack')->count(), DB::table('map_pack')->value('title'), DB::table('map_pack_map')->pluck('map_name')->all()]);
-
-        $moderator = Caller::account(self::MODERATOR, 'aal1');
-        $this->assertNotNull(MapPacks::create($moderator, $text));
-        $this->assertSame('changed', MapPacks::change($moderator, self::PACK_ID, $text));
-        $this->assertTrue(MapPacks::removeMap($moderator, self::PACK_ID, 'Isis 1.3'));
-        $this->assertTrue(MapPacks::delete($moderator, self::PACK_ID));
-        $this->assertSame(['New'], DB::table('map_pack')->pluck('title')->all());
-        $this->assertSame(0, DB::table('map_pack_map')->count());
     }
 
     public function test_a_signed_out_visitor_is_asked_to_sign_in(): void

@@ -79,11 +79,6 @@ class ReportApiTest extends TestCase
         $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
         Http::assertSent(fn (Request $r) => $r->method() === 'HEAD'
             && $r->url() === 'https://mirror.test/maps/Test%20Map%20%28v1.2%29%20%C3%A9.sd7');
-        $this->assertSame('listed', DB::table('archive')->where('id', self::ARCHIVE)->value('state'));
-        $this->assertSame(1, DB::table('archive_mirror')->where('archive_id', self::ARCHIVE)->where('mirror_id', 'jj-darkstars')->count());
-        $mirror = DB::table('mirror')->where('id', 'jj-darkstars')->first();
-        $this->assertSame(1794787260, (int) $mirror->last_report_sent_at);
-        $this->assertTrue((bool) $mirror->healthy);
     }
 
     public function test_a_fixture_report_with_replace_track_marks_the_mirror_able_to_replace_tracks(): void

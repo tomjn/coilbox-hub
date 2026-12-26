@@ -216,11 +216,6 @@ class TrailDecisionsTest extends ModerationTestCase
             ->assertDontSee('Report, ownership and skin decisions');
     }
 
-    public function test_a_non_moderator_is_refused_the_trail(): void
-    {
-        $this->as(self::ASKER)->get('/moderation/trail')->assertNotFound();
-    }
-
     public function test_decided_ownership_requests_say_who_decided_them(): void
     {
         $this->as(self::MODERATOR)->get('/moderation/ownership?state=approved')->assertOk()

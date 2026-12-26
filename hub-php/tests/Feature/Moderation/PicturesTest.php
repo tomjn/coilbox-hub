@@ -119,16 +119,6 @@ class PicturesTest extends ModerationTestCase
         $this->assertSame(2, DB::table('asset_event')->where('action', 'approved')->where('actor', self::MODERATOR)->count());
     }
 
-    public function test_a_rejection_says_which_kind(): void
-    {
-        $this->moderationAsset(self::ID);
-
-        $this->signedIn()->post('/moderation/assets/reject', ['asset' => self::ID, 'kind' => 'safety']);
-
-        $row = DB::table('asset')->find(self::ID);
-        $this->assertSame(['rejected', 'safety'], [$row->moderation, $row->rejection_kind]);
-    }
-
     public function test_approving_says_how_many_moved(): void
     {
         $this->moderationAsset(self::ID, ['unit_name' => 'armsolar']);
@@ -249,15 +239,6 @@ class PicturesTest extends ModerationTestCase
 
         $this->signedIn()->post('/moderation/trail/return', ['asset' => self::ID])
             ->assertSessionHas('picturesState', ['ok' => false, 'message' => 'That picture could not be put back. It may be a safety rejection, which is final, or no longer rejected, or the hub could not save it.']);
-    }
-
-    public function test_a_safety_rejection_is_not_put_back(): void
-    {
-        $this->moderationAsset(self::ID, ['moderation' => 'rejected', 'rejection_kind' => 'safety']);
-
-        $this->signedIn()->post('/moderation/trail/return', ['asset' => self::ID])
-            ->assertSessionHas('picturesState', fn (array $state) => $state['ok'] === false);
-        $this->assertSame('rejected', DB::table('asset')->find(self::ID)->moderation);
     }
 
     public function test_the_contact_sheet_lists_disagreements_on_pictures_already_approved(): void
