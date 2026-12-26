@@ -8,7 +8,7 @@ use App\Support\Values;
  * The map tables' columns and checks, for the code
  * that writes them with the query builder (#1010). MariaDB holds none of
  * these checks, so every insert and update of these tables asks
- * {@see violation()} first.
+ * {@see violation()} first. `author_owner` does not.
  *
  * Types are those of {@see Values}.
  */
@@ -30,17 +30,6 @@ final class MapTables
             'meta' => 'json',
         ],
         'map_author' => ['id' => 'int', 'map_id' => 'uuid', 'credit_index' => 'int', 'raw' => 'text', 'key' => 'text'],
-        'author_name' => ['key' => 'text', 'name' => 'text', 'set_at' => 'ts'],
-        'author_alias' => ['from_key' => 'text', 'to_key' => 'text', 'note' => 'text', 'set_by' => 'uuid', 'set_at' => 'ts'],
-        'author_owner' => ['key' => 'text', 'user_id' => 'uuid', 'created_at' => 'ts'],
-        'map_ownership_request' => [
-            'id' => 'int', 'map_id' => 'uuid', 'author_key' => 'text', 'requested_by' => 'uuid', 'requested_by_name' => 'text',
-            'note' => 'text', 'state' => 'text', 'decided_by' => 'uuid', 'decided_at' => 'ts', 'created_at' => 'ts',
-        ],
-        'map_download_source' => [
-            'id' => 'int', 'map_id' => 'uuid', 'kind' => 'text', 'value' => 'text', 'asset' => 'text', 'filename' => 'text',
-            'sort_order' => 'int', 'sha256' => 'text',
-        ],
         'map_source_conflict' => [
             'id' => 'int', 'map_id' => 'uuid', 'source_archive' => 'text', 'held_source_hash' => 'text',
             'reported_source_hash' => 'text', 'reported_by' => 'uuid', 'at' => 'ts',
@@ -57,7 +46,6 @@ final class MapTables
         'map_author' => ['map_id', 'credit_index', 'raw', 'key'],
         'author_name' => ['key', 'name', 'set_at'],
         'author_alias' => ['from_key', 'to_key', 'set_at'],
-        'author_owner' => ['key', 'user_id', 'created_at'],
         'map_ownership_request' => ['requested_by', 'requested_by_name', 'state', 'created_at'],
         'map_download_source' => ['map_id', 'kind', 'value', 'sort_order'],
         'map_source_conflict' => ['map_id', 'source_archive', 'held_source_hash', 'reported_source_hash', 'at'],
@@ -77,7 +65,6 @@ final class MapTables
         'map_author' => ['key' => [1, 256], 'raw' => [1, 256]],
         'author_name' => ['key' => [1, 256], 'name' => [1, 256]],
         'author_alias' => ['from_key' => [1, 256], 'to_key' => [1, 256]],
-        'author_owner' => ['key' => [1, 256]],
         'map_ownership_request' => ['author_key' => [1, 256], 'requested_by_name' => [1, 256]],
         'map_download_source' => ['asset' => [1, 256], 'filename' => [1, 256], 'value' => [1, 512]],
         'map_source_conflict' => ['held_source_hash' => [1, 128], 'reported_source_hash' => [1, 128], 'source_archive' => [1, 256]],
@@ -100,9 +87,6 @@ final class MapTables
     /** Unique keys, name => columns. @var array<string, array<string, list<string>>> */
     public const UNIQUE = [
         'map' => ['map_pkey' => ['id'], 'map_identity_idx' => ['map_name'], 'map_slug_idx' => ['slug']],
-        'map_point' => ['map_point_identity_idx' => ['map_id', 'kind', 'ordinal']],
-        'map_author' => ['map_author_credit_idx' => ['map_id', 'credit_index']],
-        'author_name' => ['author_name_pkey' => ['key']],
         'map_source_conflict' => ['map_source_conflict_report_idx' => ['map_id', 'reported_source_hash']],
     ];
 
