@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Skins;
 
+use App\Domain\Skins\SkinModeration;
 use App\Support\HubCache;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -73,6 +74,8 @@ class SkinModerationTest extends ModerationTestCase
     {
         $this->report('   ');
         $this->get(self::PAGE)->assertSee('Say what is wrong, in a sentence or two.');
+        // Spaces nobody can see are no reason either.
+        $this->assertFalse(SkinModeration::report(self::REPORTER, self::SKIN, "\u{A0}\u{3000}\u{FEFF}")['ok']);
         $this->flushSession()->post(self::PAGE.'/report', ['reason' => 'Bad'])->assertRedirect('/sign-in?next='.rawurlencode(self::PAGE));
         DB::table('skin')->update(['state' => 'removed']);
         $this->signedInAs(self::REPORTER)->post(self::PAGE.'/report', ['reason' => 'Bad'])->assertNotFound();

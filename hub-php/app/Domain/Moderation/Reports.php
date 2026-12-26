@@ -2,9 +2,12 @@
 
 namespace App\Domain\Moderation;
 
+use App\Domain\Maps\Js;
 use App\Support\Dates;
+use App\Support\Text;
 use Closure;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -31,6 +34,13 @@ final class Reports
     /** `report_reason_check`: a reason's length once trimmed. */
     public const MAX_REASON = 1000;
 
+    /** What {@see send()} tells the person reporting. */
+    private const MESSAGES = [
+        'sent' => 'Reported. Thank you. A moderator will look at it.',
+        'noReason' => 'Say what is wrong, in a sentence or two.',
+        'notSaved' => 'That could not be sent. Try again in a few minutes.',
+    ];
+
     /** What each report column names: table and key. */
     private const TARGETS = [
         'item_id' => ['item', 'id'],
@@ -38,6 +48,31 @@ final class Reports
         'replay_id' => ['replay', 'game_id'],
         'skin_id' => ['skin', 'id'],
     ];
+
+    /**
+     * Files what somebody typed about a skin or a replay, cut to
+     * {@see MAX_REASON} as the browser counts it. The caller has checked the
+     * thing is listed. A report dropped because one is open counts as sent.
+     *
+     * @param  array{replay_id: string}|array{skin_id: string, kind: string}  $target
+     * @return array{ok: bool, message: string}
+     */
+    public static function send(string $reporterId, array $target, mixed $reason): array
+    {
+        $reason = Js::trim(Text::unixLines(is_string($reason) ? $reason : ''));
+        if ($reason === '') {
+            return ['ok' => false, 'message' => self::MESSAGES['noReason']];
+        }
+        try {
+            self::file($target + ['reason' => Js::slice($reason, self::MAX_REASON), 'reporter_id' => $reporterId]);
+        } catch (ReportRefused|QueryException $e) {
+            report($e);
+
+            return ['ok' => false, 'message' => self::MESSAGES['notSaved']];
+        }
+
+        return ['ok' => true, 'message' => self::MESSAGES['sent']];
+    }
 
     /**
      * Files a report. False when an open report on the same thing already

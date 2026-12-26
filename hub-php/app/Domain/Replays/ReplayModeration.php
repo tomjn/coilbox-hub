@@ -2,11 +2,7 @@
 
 namespace App\Domain\Replays;
 
-use App\Domain\Maps\Js;
-use App\Domain\Moderation\ReportRefused;
 use App\Domain\Moderation\Reports;
-use App\Support\Text;
-use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -23,11 +19,8 @@ final class ReplayModeration
     ];
 
     public const MESSAGES = [
-        'sent' => 'Reported. Thank you. A moderator will look at it.',
         'signedOut' => 'Sign in to report a replay.',
-        'noReason' => 'Say what is wrong, in a sentence or two.',
         'gone' => 'This replay is no longer on the hub.',
-        'notSaved' => 'That could not be sent. Try again in a few minutes.',
     ];
 
     /**
@@ -43,25 +36,11 @@ final class ReplayModeration
         if ($reporterId === null) {
             return ['ok' => false, 'message' => self::MESSAGES['signedOut']];
         }
-        $reason = Js::trim(Text::unixLines(is_string($reason) ? $reason : ''));
-        if ($reason === '') {
-            return ['ok' => false, 'message' => self::MESSAGES['noReason']];
-        }
         if (DB::table('replay')->where('game_id', $gameId)->where('state', 'listed')->doesntExist()) {
             return ['ok' => false, 'message' => self::MESSAGES['gone']];
         }
 
-        try {
-            Reports::file([
-                'replay_id' => $gameId,
-                'reason' => Js::slice($reason, Reports::MAX_REASON),
-                'reporter_id' => $reporterId,
-            ]);
-        } catch (ReportRefused|QueryException) {
-            return ['ok' => false, 'message' => self::MESSAGES['notSaved']];
-        }
-
-        return ['ok' => true, 'message' => self::MESSAGES['sent']];
+        return Reports::send($reporterId, ['replay_id' => $gameId], $reason);
     }
 
     /**

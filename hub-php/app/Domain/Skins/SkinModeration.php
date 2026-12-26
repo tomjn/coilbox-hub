@@ -3,15 +3,12 @@
 namespace App\Domain\Skins;
 
 use App\Domain\Moderation\Meters;
-use App\Domain\Moderation\ReportRefused;
 use App\Domain\Moderation\Reports;
 use App\Domain\Moderation\Waiting;
 use App\Domain\Points\CommunityPoints;
 use App\Support\HubCache;
-use App\Support\Text;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
-use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -22,12 +19,6 @@ use Illuminate\Support\Facades\DB;
  */
 final class SkinModeration
 {
-    public const MESSAGES = [
-        'sent' => 'Reported. Thank you. A moderator will look at it.',
-        'noReason' => 'Say what is wrong, in a sentence or two.',
-        'notSaved' => 'That could not be sent. Try again in a few minutes.',
-    ];
-
     /**
      * Files a report on a listed skin. The caller has checked the listing. An
      * open report on it already holds it, and a second is dropped without an
@@ -37,24 +28,7 @@ final class SkinModeration
      */
     public static function report(string $reporterId, string $skinId, mixed $reason): array
     {
-        $reason = trim(Text::unixLines(is_string($reason) ? $reason : ''));
-        if ($reason === '') {
-            return ['ok' => false, 'message' => self::MESSAGES['noReason']];
-        }
-        try {
-            Reports::file([
-                'skin_id' => $skinId,
-                'kind' => Skins::KIND,
-                'reason' => mb_substr($reason, 0, Reports::MAX_REASON),
-                'reporter_id' => $reporterId,
-            ]);
-        } catch (ReportRefused|QueryException $e) {
-            report($e);
-
-            return ['ok' => false, 'message' => self::MESSAGES['notSaved']];
-        }
-
-        return ['ok' => true, 'message' => self::MESSAGES['sent']];
+        return Reports::send($reporterId, ['skin_id' => $skinId, 'kind' => Skins::KIND], $reason);
     }
 
     /**
