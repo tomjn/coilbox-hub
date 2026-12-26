@@ -129,6 +129,14 @@ class GameEditTest extends TestCase
             ->assertRedirect('/games/BA/units/armcom');
     }
 
+    public function test_a_save_on_a_game_with_a_space_in_its_short_name_returns_to_its_section(): void
+    {
+        DB::table('game')->where('id', self::GAME)->update(['shortname' => 'Mod X']);
+
+        $this->as(self::OWNER)->from('/games/Mod%20X/edit')->post('/games/Mod%20X/edit/details', ['_form' => 'details'])
+            ->assertRedirect('/games/Mod%20X/edit#details');
+    }
+
     public function test_the_owner_still_gets_the_edit_page(): void
     {
         $this->as(self::OWNER)->get('/games/BA/edit')->assertOk()->assertSee('Save downloads');

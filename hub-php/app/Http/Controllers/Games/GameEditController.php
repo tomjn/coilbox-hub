@@ -254,7 +254,8 @@ class GameEditController extends ModerationController
     {
         $response = $this->answer($request, $state, self::page($shortname));
         $target = strtok($response->getTargetUrl(), '#');
-        if (parse_url($target, PHP_URL_PATH) === self::page($shortname) && preg_match('/\A[\w-]+\z/', $section) === 1) {
+        // The page the form was sent from has a space in a short name as %20.
+        if (rawurldecode((string) parse_url($target, PHP_URL_PATH)) === self::page($shortname) && preg_match('/\A[\w-]+\z/', $section) === 1) {
             $response->setTargetUrl($target.'#'.$section);
         }
 
