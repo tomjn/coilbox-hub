@@ -225,7 +225,6 @@ final class Cached
     /** As {@see unitNameLabels()}, except that a failed read is null, so a caller can tell it from a game with no units. */
     public static function unitNameLabelsRead(string $shortname): ?array
     {
-        // v2: a failed read is no longer kept. The new key drops an empty list kept before that fix.
         return self::remember('games:labels:v2:'.$shortname, [HubCache::GAMES], function () use ($shortname) {
             return Units::unitNameLabels($shortname);
         });
@@ -234,7 +233,6 @@ final class Cached
     /** What every unit of a game does, for colouring a blueprint's buildings. */
     public static function unitRoles(string $shortname): array
     {
-        // v2: a failed read is no longer kept. The new key drops an empty list kept before that fix.
         return self::remember('games:roles:v2:'.$shortname, [HubCache::GAMES], function () use ($shortname) {
             return Units::unitRoles($shortname);
         }) ?? [];

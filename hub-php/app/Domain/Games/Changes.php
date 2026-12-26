@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
  *
  * ## What a release holds
  *
- * `submit_game_facts` writes one `game_unit_revision` for every unit a
+ * {@see FactsWriter} writes one `game_unit_revision` for every unit a
  * submission names, whether or not its facts moved since the last release. So a
  * complete report leaves a revision for every unit the release shipped, and a
  * unit with no revision at a release was not in that release's report. It is

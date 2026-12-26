@@ -13,8 +13,6 @@ use Illuminate\Support\Facades\Log;
  * Nobody may read offers but the game's owner and moderators, so the page
  * asks who is looking (`editableGame`, or the moderation check) before it
  * asks what is waiting.
- *
- * Deciding an offer writes, and is ported with the editing pages.
  */
 final class Offers
 {

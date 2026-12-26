@@ -59,7 +59,7 @@ final class RichText
         return Js::trim(implode(' ', $paragraphs));
     }
 
-    /** Escaped HTML for a list of nodes, as `<Inline>` renders them. */
+    /** Escaped HTML for a list of nodes. */
     public static function html(array $nodes): string
     {
         $out = '';
