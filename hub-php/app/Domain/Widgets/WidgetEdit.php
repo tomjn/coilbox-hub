@@ -3,8 +3,10 @@
 namespace App\Domain\Widgets;
 
 use App\Domain\Assets\ImageHeader;
+use App\Domain\Assets\PicturePathReserved;
 use App\Domain\Assets\StagedObjectException;
 use App\Domain\Assets\StagedObjects;
+use App\Domain\Assets\StagedStorage;
 use App\Domain\Games\ImageUpload;
 use App\Support\HubCache;
 use Carbon\CarbonImmutable;
@@ -107,12 +109,18 @@ final class WidgetEdit
             return ['ok' => false, 'message' => self::MESSAGES['imageNotSaved']];
         }
         // The hash is over the bytes, so the page's image address changes with them.
-        DB::table('widget')->where('id', $id)->update([
-            'image_path' => $path,
-            'image_hash' => hash('sha256', $bytes),
-            'image_staged_tier' => 'bucket',
-            'updated_at' => self::now(),
-        ]);
+        try {
+            StagedStorage::claim($path, fn () => DB::table('widget')->where('id', $id)->update([
+                'image_path' => $path,
+                'image_hash' => hash('sha256', $bytes),
+                'image_staged_tier' => 'bucket',
+                'updated_at' => self::now(),
+            ]));
+        } catch (PicturePathReserved $e) {
+            Log::error("widgetImage: {$path} was not claimed", ['error' => $e->getMessage()]);
+
+            return ['ok' => false, 'message' => self::MESSAGES['imageNotSaved']];
+        }
         HubCache::invalidate([HubCache::widget($id)]);
         if (is_string($before) && $before !== $path) {
             StagedObjects::remove([$before]);

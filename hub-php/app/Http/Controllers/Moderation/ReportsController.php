@@ -186,6 +186,7 @@ class ReportsController extends ModerationController
         return match ($result) {
             'restored' => $done(true, "Put {$what} back in the gallery. Its reports are open again.", 'item'),
             'no_report' => $done(false, "This can't be put back here because no report was upheld when it was withdrawn. If the author withdrew it, they can put it back from the edit page.", 'withdrawn'),
+            'unknown' => $done(false, self::NOT_SAVED, 'withdrawn'),
             'live' => $done(false, 'Nothing changed. The item is not withdrawn, or another moderator got there first.', 'item'),
             default => $done(false, 'That item no longer exists.', 'queue'),
         };

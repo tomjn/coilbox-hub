@@ -321,6 +321,29 @@ class OwnershipTest extends ModerationTestCase
         $this->assertSame(self::OWNER, $this->owner('game'));
     }
 
+    public function test_a_game_request_declined_by_another_moderator_at_the_same_moment_stays_declined(): void
+    {
+        $declined = false;
+        // The other moderator's answer lands after this one read the request and before it is decided.
+        DB::beforeExecuting(function (string $sql) use (&$declined): void {
+            if ($declined || ! str_starts_with($sql, 'update') || ! str_contains($sql, 'game_ownership_request')) {
+                return;
+            }
+            $declined = true;
+            DB::table('game_ownership_request')->where('id', $this->ids['game'])->update(['state' => 'declined', 'decided_by' => self::STRANGER]);
+        });
+
+        $this->decide('game', true, extra: ['what' => 'Game: byar', 'asker' => 'Asker'])
+            ->assertSessionMissing('ownershipDone')
+            ->assertSessionHas('ownershipError', OwnershipRequests::NOT_DECIDED);
+
+        $this->assertTrue($declined);
+        $this->assertSame('declined', $this->state('game'));
+        $this->assertSame(self::STRANGER, DB::table('game_ownership_request')->where('id', $this->ids['game'])->value('decided_by'));
+        $this->assertSame(self::OWNER, $this->owner('game'));
+        $this->assertSame(0, DB::table('community_point')->where('kind', CommunityPoints::GAME_OWNER)->count());
+    }
+
     public function test_approving_an_author_covers_every_map_credited_to_them(): void
     {
         $this->decide('author', true);

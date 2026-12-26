@@ -41,21 +41,23 @@ final class ItemRestore
     {
         try {
             return DB::table('report')->where(self::upheldBy($itemId, $deletedAt))->exists() ? 'restorable' : 'no_report';
-        } catch (QueryException) {
+        } catch (QueryException $e) {
+            report($e);
+
             return 'unknown';
         }
     }
 
     /**
      * Put the item back. Returns `restored`, `no_report` (nothing says a
-     * moderator's report-queue withdrawal made it), `live` (not withdrawn) or
-     * `gone`. A write failure throws.
+     * moderator's report-queue withdrawal made it), `unknown` (the reports could
+     * not be read), `live` (not withdrawn) or `gone`. A write failure throws.
      *
      * The item, its reports and the points change in one transaction, so a
      * failure changes none of them. Reads come first, so a failed read stops
      * before anything is written.
      *
-     * @return 'restored'|'no_report'|'live'|'gone'
+     * @return 'restored'|'no_report'|'unknown'|'live'|'gone'
      */
     public static function restore(string $itemId, string $moderatorId): string
     {
@@ -67,8 +69,9 @@ final class ItemRestore
             return 'live';
         }
         $deletedAt = (string) $item->deleted_at;
-        if (self::check($itemId, $deletedAt) === 'no_report') {
-            return 'no_report';
+        $check = self::check($itemId, $deletedAt);
+        if ($check !== 'restorable') {
+            return $check;
         }
 
         $result = DB::transaction(fn () => self::apply($itemId, $moderatorId, $item->author_id, $deletedAt));

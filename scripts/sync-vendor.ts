@@ -91,11 +91,22 @@ async function sha256(content: string): Promise<string> {
 
 async function fetchUpstream(dir: string, file: string): Promise<string> {
   const url = `https://raw.githubusercontent.com/${REPO}/${REF}/${dir}/${file}`;
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(`Could not read ${url}: ${response.status}`);
+  // GitHub sometimes cannot serve a file for a moment, so a 5xx or a failed
+  // connection is tried again. Any other status, such as a 404, is not.
+  for (let attempt = 1; ; attempt++) {
+    let status: number | undefined;
+    try {
+      const response = await fetch(url);
+      if (response.ok) return await response.text();
+      status = response.status;
+    } catch (error) {
+      if (attempt === 3) throw error;
+    }
+    if (status !== undefined && (status < 500 || attempt === 3)) {
+      throw new Error(`Could not read ${url}: ${status}`);
+    }
+    await Bun.sleep(2000);
   }
-  return response.text();
 }
 
 function fail(message: string): never {
