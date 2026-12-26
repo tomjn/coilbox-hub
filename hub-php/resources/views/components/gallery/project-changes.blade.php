@@ -6,8 +6,8 @@
     use App\Domain\Gallery\ModProject;
 
     $changes = ModProject::changelog($payload);
-    $details = $changes === [] ? [] : ModProject::details($payload);
     $shown = array_slice($changes, 0, ModProject::CHANGELOG_ROW_LIMIT);
+    $details = $shown === [] ? [] : ModProject::details($payload, array_column($shown, 'unit'));
     $hidden = count($changes) - count($shown);
     $pictured = collect($shown)->contains(fn ($change) => isset($units[$change['unit']]));
     $name = fn (string $def) => $names[mb_strtolower($def)] ?? null;
@@ -55,7 +55,11 @@
               @foreach ($detail['fields'] as [$path, $value])
                 <div class="contents">
                   <dt class="break-all text-neutral-400">{{ $path }}</dt>
-                  <dd class="whitespace-pre-wrap break-all text-neutral-100">{{ $value }}</dd>
+                  @if ($value === null)
+                    <dd class="font-sans text-neutral-400">Too long or too deeply nested to show here.</dd>
+                  @else
+                    <dd class="whitespace-pre-wrap break-all text-neutral-100">{{ $value }}</dd>
+                  @endif
                 </div>
               @endforeach
             </dl>

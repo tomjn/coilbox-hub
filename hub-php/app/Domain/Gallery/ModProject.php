@@ -2,6 +2,9 @@
 
 namespace App\Domain\Gallery;
 
+use App\Domain\Gallery\Workshop\Lua;
+use App\Domain\Gallery\Workshop\Room;
+use App\Domain\Gallery\Workshop\TooLarge;
 use stdClass;
 
 /**
@@ -18,17 +21,6 @@ final class ModProject
      * the page caps the list and says how many more there are.
      */
     public const CHANGELOG_ROW_LIMIT = 200;
-
-    private const INDENT = '  ';
-
-    /** Width at which a Lua table of nothing but scalars stays on one line. */
-    private const INLINE_WIDTH = 60;
-
-    private const LUA_KEYWORDS = [
-        'and', 'break', 'do', 'else', 'elseif', 'end', 'false', 'for', 'function',
-        'if', 'in', 'local', 'nil', 'not', 'or', 'repeat', 'return', 'then', 'true',
-        'until', 'while',
-    ];
 
     /**
      * @return array{overrides: array<string, int>, text: array<string, int>, clones: array<string, string|null>, menus: array<string, int>, disabled: array<string, true>}
@@ -227,20 +219,23 @@ final class ModProject
     /**
      * The values behind every row of the changelog, keyed the way the changelog
      * keys its units. Each entry holds `fields` as [path, Lua source] pairs in
-     * path order, `text` as [language, field, words] and `menu` as operations
+     * path order, with null for a value too long to show, `text` as [language, field, words] and `menu` as operations
      * with `op`, `unit` and, for a move, `before`. Takes a payload decoded with
      * `Json::decode()`. An entry that is not the shape Coilbox writes is left
      * out.
      *
-     * @return array<string, array{fields: list<array{string, string}>, text: list<array{string, string, string}>, menu: list<array<string, string|null>>}>
+     * @param  list<string>|null  $units  The units to read, or null for all of them
+     * @return array<string, array{fields: list<array{string, string|null}>, text: list<array{string, string, string}>, menu: list<array<string, string|null>>}>
      */
-    public static function details(mixed $payload): array
+    public static function details(mixed $payload, ?array $units = null): array
     {
+        $wanted = $units === null ? null : array_flip($units);
+        $room = new Room;
         $edits = self::object(self::object($payload)['edits'] ?? null);
         $out = [];
-        $detail = function (string|int $raw) use (&$out): ?string {
+        $detail = function (string|int $raw) use (&$out, $wanted): ?string {
             $key = self::unitKey($raw);
-            if ($key === null) {
+            if ($key === null || ($wanted !== null && ! isset($wanted[$key]))) {
                 return null;
             }
             $out[$key] ??= ['fields' => [], 'text' => [], 'menu' => []];
@@ -257,7 +252,7 @@ final class ModProject
             $paths = array_map('strval', array_keys($record));
             sort($paths, SORT_STRING);
             foreach ($paths as $path) {
-                $out[$key]['fields'][] = [$path, self::fieldValue($record[$path])];
+                $out[$key]['fields'][] = [$path, self::fieldValue($record[$path], $room)];
             }
         }
         foreach (self::object($edits['text'] ?? null) ?? [] as $raw => $languages) {
@@ -329,120 +324,23 @@ final class ModProject
     }
 
     /**
-     * Only what the changelog needs is here. A table of nothing but scalars stays on one line up to sixty
-     * columns, a sequence is written with its indices, and an object's keys are
-     * sorted by byte, which is code point order for UTF-8.
+     * A field's new value as Lua, or null when it is too long or too deeply
+     * nested to show. Only a table can grow far past its size in the project,
+     * so only tables use up the room. One that does not fit leaves the room as
+     * it was, for the values after it.
      */
-    private static function fieldValue(mixed $value): string
+    private static function fieldValue(mixed $value, Room &$room): ?string
     {
-        return self::luaLiteral($value, '');
-    }
-
-    private static function luaLiteral(mixed $value, string $indent): string
-    {
-        if ($value === null) {
-            return 'nil';
-        }
-        if (is_bool($value)) {
-            return $value ? 'true' : 'false';
-        }
-        if (is_int($value)) {
-            return (string) $value;
-        }
-        if (is_float($value)) {
-            return self::luaNumber($value);
-        }
-        if (is_string($value)) {
-            return self::luaString($value);
-        }
-
-        $inner = $indent.self::INDENT;
-        $entries = [];
-        if (is_array($value) && array_is_list($value)) {
-            foreach ($value as $i => $item) {
-                $entries[] = ['['.($i + 1).']', $item];
+        if (Lua::isTable($value)) {
+            $after = clone $room;
+            try {
+                $after->value($value);
+            } catch (TooLarge) {
+                return null;
             }
-        } else {
-            $props = self::record($value) ?? [];
-            $keys = array_map('strval', array_keys($props));
-            sort($keys, SORT_STRING);
-            foreach ($keys as $key) {
-                $entries[] = [self::luaKey($key), $props[$key]];
-            }
-        }
-        $parts = array_map(fn ($entry) => $entry[0].' = '.self::luaLiteral($entry[1], $inner), $entries);
-        $scalars = array_reduce($entries, fn ($all, $entry) => $all && ! (is_array($entry[1]) || is_object($entry[1])), true);
-        if ($parts === []) {
-            return '{}';
-        }
-        $inline = '{ '.implode(', ', $parts).' }';
-        if ($scalars && mb_strlen($inline) + mb_strlen($indent) <= self::INLINE_WIDTH) {
-            return $inline;
+            $room = $after;
         }
 
-        return "{\n".implode("\n", array_map(fn ($part) => $inner.$part.',', $parts))."\n".$indent.'}';
-    }
-
-    private static function luaString(string $value): string
-    {
-        $out = '"';
-        foreach (str_split($value) as $byte) {
-            $code = ord($byte);
-            $out .= match (true) {
-                $byte === '\\' => '\\\\',
-                $byte === '"' => '\\"',
-                $byte === "\n" => '\\n',
-                $byte === "\r" => '\\r',
-                $byte === "\t" => '\\t',
-                $code < 0x20 || $code === 0x7F => '\\'.str_pad((string) $code, 3, '0', STR_PAD_LEFT),
-                default => $byte,
-            };
-        }
-
-        return $out.'"';
-    }
-
-    private static function luaKey(string $key): string
-    {
-        if (preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $key) === 1 && ! in_array($key, self::LUA_KEYWORDS, true)) {
-            return $key;
-        }
-        if (preg_match('/^-?(0|[1-9][0-9]{0,14})$/', $key) === 1 && $key !== '-0') {
-            return '['.$key.']';
-        }
-
-        return '['.self::luaString($key).']';
-    }
-
-    /** A float the way JavaScript's `String(n)` writes it, minus the `+` of an exponent. */
-    private static function luaNumber(float $value): string
-    {
-        if ($value == 0) {
-            return '0';
-        }
-        if (preg_match('/^(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/', json_encode($value), $m) !== 1) {
-            return (string) $value;
-        }
-        $sign = $m[1];
-        $point = strlen($m[2]) + (int) ($m[4] ?? 0);
-        $digits = $m[2].($m[3] ?? '');
-        $trimmed = ltrim($digits, '0');
-        $point -= strlen($digits) - strlen($trimmed);
-        $digits = rtrim($trimmed, '0');
-        $k = strlen($digits);
-
-        if ($k <= $point && $point <= 21) {
-            return $sign.$digits.str_repeat('0', $point - $k);
-        }
-        if (0 < $point && $point <= 21) {
-            return $sign.substr($digits, 0, $point).'.'.substr($digits, $point);
-        }
-        if (-6 < $point && $point <= 0) {
-            return $sign.'0.'.str_repeat('0', -$point).$digits;
-        }
-        $exponent = $point - 1;
-        $mantissa = $k === 1 ? $digits : $digits[0].'.'.substr($digits, 1);
-
-        return $sign.$mantissa.'e'.($exponent < 0 ? '-' : '').abs($exponent);
+        return Lua::literal($value, '');
     }
 }
