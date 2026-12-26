@@ -59,9 +59,6 @@ use Illuminate\Support\Facades\DB;
  */
 final class AssetResolver
 {
-    /** Which rung answered. */
-    public const SOURCES = ['static', 'bucket', 'placeholder'];
-
     /**
      * The columns serving needs. Narrow on purpose, since every column here is
      * one a page may disclose. `bytes_missing_at` is read to drop a row.
