@@ -56,8 +56,6 @@ final class OwnershipRequests
 
     public const NOT_MOVED = 'The request is approved, but the ownership change was not saved. The request has left the queue, so ask the requester to send it again.';
 
-    public const NOT_SAVED = 'The hub could not save that decision. Try again in a few minutes.';
-
     public const NOT_DECIDED = 'That request was not decided. Another moderator may have decided it first, so check the list below.';
 
     public const NOT_CHECKED = 'The decision was sent, but the hub could not check whether it saved. Reload the page to see where the request stands.';

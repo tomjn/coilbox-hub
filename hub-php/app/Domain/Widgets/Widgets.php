@@ -203,7 +203,6 @@ final class Widgets
             'size' => $row->size === null ? null : (int) $row->size,
             'fetched_at' => $time($row->fetched_at),
             'fetch_error' => $row->fetch_error,
-            'fetch_error_at' => $time($row->fetch_error_at),
             'unreachable_since' => $time(self::failingSince($row)),
             'image_url' => $row->image_path !== null && $row->image_hash !== null && $row->image_staged_tier === 'bucket'
                 ? self::IMAGE_PREFIX.rawurlencode((string) $row->id).'/'.$row->image_hash : null,

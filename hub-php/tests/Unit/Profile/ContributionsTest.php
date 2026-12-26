@@ -2,7 +2,6 @@
 
 namespace Tests\Unit\Profile;
 
-use App\Domain\Account\Caller;
 use App\Domain\Gallery\GalleryQuery;
 use App\Domain\Profile\Contributions;
 use App\Support\HubCache;
@@ -35,7 +34,7 @@ class ContributionsTest extends TestCase
 
     private function load(): ?array
     {
-        return Contributions::load(Caller::nobody(), self::ACCOUNT);
+        return Contributions::load(self::ACCOUNT);
     }
 
     /** A map id the test can name in a word. */

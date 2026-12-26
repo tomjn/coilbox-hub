@@ -117,10 +117,8 @@ final class Mismatch
                 if (! array_key_exists($key, $found)) {
                     continue;
                 }
-                $value = $found[$key];
-                $text = $value === null ? null : (is_string($value) ? $value : json_encode($value));
-                if ($text !== $archive->{$key}) {
-                    $diff[$key] = $value;
+                if ($found[$key] !== $archive->{$key}) {
+                    $diff[$key] = $found[$key];
                 }
             }
             if ($diff === []) {
