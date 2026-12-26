@@ -46,7 +46,7 @@ final class Units
                 $value = $value[0] ?? null;
             }
 
-            return $value === null ? null : (string) $value;
+            return is_string($value) ? $value : null;
         };
 
         $q = $first($params['q'] ?? null);

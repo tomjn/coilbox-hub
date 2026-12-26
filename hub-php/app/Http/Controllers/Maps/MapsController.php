@@ -66,7 +66,7 @@ class MapsController extends Controller
 
         // Counted outside the cached page, which a new replay does not refresh.
         $totals = MapTotals::page($slug, $page['mapName'], $facts, $page['picture']);
-        $heat = (string) $request->query('heat', '');
+        $heat = self::text($request, 'heat') ?? '';
 
         return view('maps.show', $page + [
             'slug' => $slug,
@@ -74,7 +74,7 @@ class MapsController extends Controller
             'ownershipTargets' => $ownershipTargets,
             'replayCount' => ReplayList::countOf('map', $page['mapName']),
             'replayTotals' => $totals,
-            'milestoneTimes' => $totals === null ? null : MilestoneTimes::page($page['mapName'], $facts, array_map(fn (string $key) => $request->query($key), MilestoneTimes::PARAMS)),
+            'milestoneTimes' => $totals === null ? null : MilestoneTimes::page($page['mapName'], $facts, array_map(fn (string $key) => self::text($request, $key), MilestoneTimes::PARAMS)),
             // The map card's heat layer, the first it has when the address names none it has.
             'heat' => isset($totals['card']['layers'][$heat]) ? $heat : array_key_first($totals['card']['layers'] ?? []),
             // Read outside the cached page, which a download ping never refreshes.
@@ -92,9 +92,17 @@ class MapsController extends Controller
     {
         $page = MapPage::cached($slug);
         abort_if($page === null, 404);
-        $layer = MapTotals::heat($page['mapName'], $page['facts'], (string) $request->query('layer', 'orders'));
+        $layer = MapTotals::heat($page['mapName'], $page['facts'], self::text($request, 'layer') ?? 'orders');
         abort_if($layer === null, 404);
 
         return HeatPicture::response($layer);
+    }
+
+    /** A query value, or null when the address gives a list in its place. */
+    private static function text(Request $request, string $key): ?string
+    {
+        $value = $request->query($key);
+
+        return is_string($value) ? $value : null;
     }
 }

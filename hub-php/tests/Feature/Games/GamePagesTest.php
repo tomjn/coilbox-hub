@@ -146,4 +146,13 @@ class GamePagesTest extends TestCase
             ->assertSee('Commander')
             ->assertSee('value="com"', false);
     }
+
+    public function test_a_list_in_the_units_address_is_treated_as_missing(): void
+    {
+        $this->seedBa();
+
+        foreach (['q', 'faction', 'retired', 'page'] as $name) {
+            $this->get('/games/BA/units?'.$name.'[0][]=x')->assertOk()->assertSee('href="/games/BA/units/armu01"', false);
+        }
+    }
 }
