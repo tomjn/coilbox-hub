@@ -25,7 +25,6 @@ final class WidgetOwnership
         'sent' => 'Request sent. A moderator will look at it.',
         'already' => 'You have already asked for this widget. A moderator will look at it.',
         'owner' => 'You already own this widget.',
-        'notSaved' => 'The request could not be sent. Try again in a few minutes.',
         'notSent' => 'The form did not reach the hub. Reload the page and try again.',
     ];
 
