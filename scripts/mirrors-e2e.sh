@@ -37,7 +37,7 @@ PHP84_BIN="$(brew --prefix php@8.4)/bin"
 TMP=""
 DB_CONTAINER=""
 USER_ID=""
-JJ_DISABLED=0
+OTHER_MIRRORS=""
 MIRRORS_INSERTED=0
 STARTED_PORTS=()
 # The local MariaDB that scripts/local-services.sh up mariadb starts.
@@ -96,8 +96,8 @@ cleanup() {
       # archive_mirror rows go with them by cascade.
       printf "delete from archive where internal_name like 'E2E Map v1.0 %%' or upload_mirror_id in ('e2e-a', 'e2e-b');\ndelete from mirror where id in ('e2e-a', 'e2e-b');\n" | sql >/dev/null
     fi
-    if [[ $JJ_DISABLED -eq 1 ]]; then
-      echo "update mirror set enabled = true where id = 'jj-darkstars';" | sql >/dev/null
+    if [[ -n "$OTHER_MIRRORS" ]]; then
+      echo "update mirror set enabled = true where id in ($OTHER_MIRRORS);" | sql >/dev/null
     fi
     if [[ -n "$USER_ID" ]]; then
       # Refresh tokens and linked providers go with the account by cascade. Access
@@ -194,9 +194,13 @@ insert into mirror (id, name, base_url, public_key, enabled, healthy) values
   ('e2e-a', 'E2E mirror A', 'http://127.0.0.1:$MIRROR_A_PORT', '${MIRROR_PUBLIC[a]}', true, true),
   ('e2e-b', 'E2E mirror B', 'http://127.0.0.1:$MIRROR_B_PORT', '${MIRROR_PUBLIC[b]}', true, true);
 SQL
-# Disabled for the run so the real mirror gets no upload. Cleanup turns it back on.
-echo "update mirror set enabled = false where id = 'jj-darkstars';" | sql >/dev/null
-JJ_DISABLED=1
+# The hub picks any healthy mirror for an upload, so every other mirror is switched
+# off for the run. Cleanup turns the ones that were on back on.
+OTHER_MIRRORS="$(echo "select coalesce(group_concat(quote(id)), '') from mirror where enabled and id not in ('e2e-a', 'e2e-b');" | sql)"
+if [[ -n "$OTHER_MIRRORS" ]]
+then
+  echo "update mirror set enabled = false where id in ($OTHER_MIRRORS);" | sql >/dev/null
+fi
 
 # --- 3. Start the mirrors and the hub ---
 
@@ -336,11 +340,11 @@ echo "hub took a mismatch report"
 
 # --- 8. The uploader withdraws it, and both mirrors delete it ---
 
-# Through the hub's remove_archive as the test user, the way the uploads page calls it.
+# As the test user, with the same call the uploads page makes.
 removed="$(hub_tinker '
-echo "removed:", json_encode(App\Data\Data::forUser("'"$USER_ID"'", "aal1")->rpc("remove_archive", ["p_id" => "'"$ARCHIVE_ID"'", "p_reason" => "withdrawn", "p_note" => null])), "\n";
+echo "removed:", App\Domain\Mirrors\Removal::removeArchive(App\Domain\Account\Caller::account("'"$USER_ID"'", "aal1"), "'"$ARCHIVE_ID"'", "withdrawn", null), "\n";
 ' | sed -n 's/^removed://p' | tail -n 1)"
-[[ "$removed" == '"removed"' ]] || die "remove_archive answered $removed"
+[[ "$removed" == "removed" ]] || die "withdrawing the archive answered $removed"
 echo "uploader withdrew the archive"
 
 open_reports="$(echo "select count(*) from archive_mismatch where archive_id = '$ARCHIVE_ID' and (not (handled_how <=> 'removed') or ip is not null);" | sql)"
