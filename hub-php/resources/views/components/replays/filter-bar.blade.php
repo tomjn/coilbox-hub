@@ -10,7 +10,6 @@
 @php
     $control = Ui::FIELD.' min-h-9';
     $label = 'text-sm uppercase tracking-wide text-neutral-400';
-    $chevron = '<svg aria-hidden="true" viewBox="0 0 16 16" class="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-neutral-400"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"></path></svg>';
     $length = ReplayList::lengthChoice($filters);
     // A length a quick link set is shown by that link, so it does not open "More filters".
     $hidden = ['min_players', 'max_players', ...($length === null ? ['min_length', 'max_length'] : []), 'from', 'to', 'analysis', 'track', 'stats'];
@@ -80,7 +79,7 @@
                 @foreach ($choices($held, $filters[$name]) as $value => $text)
                     <option value="{{ $value }}" @selected($filters[$name] === (string) $value)>{{ $text }}</option>
                 @endforeach
-            </select>{!! $chevron !!}
+            </select><x-ui.select-chevron />
         </div>
     @endforeach
     {{-- Without a game there is no list to choose from, so a link's faction or version is kept as it is, and shown with a link that removes it. --}}
@@ -122,7 +121,7 @@
                             <option value="">With or without</option>
                             <option value="yes" @selected($filters[$name] === 'yes')>With {{ $thing }}</option>
                             <option value="no" @selected($filters[$name] === 'no')>Without {{ $thing }}</option>
-                        </select>{!! $chevron !!}
+                        </select><x-ui.select-chevron />
                     </div>
                 </div>
             @endforeach
