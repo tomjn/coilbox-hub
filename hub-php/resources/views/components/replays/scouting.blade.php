@@ -48,7 +48,7 @@
                         @foreach ($entry['types'] as $type)
                             @php($label = $unitNames[$type['name']] ?? $type['name'])
                             <li title="{{ $label }}" class="flex w-[4.5rem] flex-col items-center gap-0.5 rounded-md border border-neutral-800 bg-neutral-900/60 p-1 text-center">
-                                <x-replays.unit-tile-picture :picture="$buildpics[$type['name']] ?? null" :label="$label" />
+                                @include('replays.partials.unit-tile-picture', ['picture' => $buildpics[$type['name']] ?? null, 'label' => $label])
                                 @if ($type['detected'] !== null)
                                     <span class="text-[11px] leading-tight {{ $muted }}">Detected {!! $link($entry['side'], $type['detected']) !!}</span>
                                 @endif

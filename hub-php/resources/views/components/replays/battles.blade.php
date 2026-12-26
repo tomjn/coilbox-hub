@@ -89,7 +89,7 @@
                                                 $label = $unitNames[$name] ?? $name;
                                             @endphp
                                             <li data-type="{{ $type }}" title="{{ $label }}" class="flex w-[4.5rem] flex-col items-center gap-0.5 rounded-md border border-neutral-800 bg-neutral-900/60 p-1 text-center">
-                                                <x-replays.unit-tile-picture :picture="$buildpics[$name] ?? null" :label="$label" />
+                                                @include('replays.partials.unit-tile-picture', ['picture' => $buildpics[$name] ?? null, 'label' => $label])
                                                 <span class="text-sm font-semibold tabular-nums"><span data-count="present">{{ $tile['present'] }}</span><span class="sr-only"> there</span></span>
                                                 <span data-show="lost" class="text-[11px] leading-tight tabular-nums text-red-400" @if ($tile['lost'] === 0) hidden @endif>&minus;<span data-count="lost">{{ $tile['lost'] }}</span><span class="sr-only"> lost</span></span>
                                             </li>

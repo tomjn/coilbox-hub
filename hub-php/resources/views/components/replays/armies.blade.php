@@ -67,7 +67,7 @@
                                     $tile = $tiles[$team['team']][$type] ?? null;
                                 @endphp
                                 <li data-type="{{ $type }}" @if ($tile === null) hidden @endif title="{{ $label }}" class="flex w-[4.5rem] flex-col items-center gap-0.5 rounded-md border border-neutral-800 bg-neutral-900/60 p-1 text-center">
-                                    <x-replays.unit-tile-picture :picture="$buildpics[$name] ?? null" :label="$label" />
+                                    @include('replays.partials.unit-tile-picture', ['picture' => $buildpics[$name] ?? null, 'label' => $label])
                                     <span class="text-sm font-semibold tabular-nums"><span data-count="alive">{{ $tile['alive'] ?? 0 }}</span><span class="sr-only"> alive</span></span>
                                     <span class="flex gap-1.5 text-[11px] leading-tight tabular-nums">
                                         <span data-show="building" class="text-amber-400" @if (($tile['building'] ?? 0) === 0) hidden @endif>+<span data-count="building">{{ $tile['building'] ?? 0 }}</span><span class="sr-only"> being built</span></span>
