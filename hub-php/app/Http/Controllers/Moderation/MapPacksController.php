@@ -7,11 +7,11 @@ use App\Domain\Maps\Packs;
 use App\Domain\Moderation\Access;
 use App\Domain\Moderation\GameDecisions;
 use App\Domain\Moderation\MapPacks;
-use App\Domain\Moderation\Queue;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 /**
@@ -42,7 +42,7 @@ class MapPacksController extends ModerationController
         if ($client === null) {
             return Access::refuse(self::LIST.'/'.rawurlencode($id));
         }
-        $pack = Queue::isUuid($id) ? MapPacks::one($id) : null;
+        $pack = Str::isUuid($id) ? MapPacks::one($id) : null;
         if ($pack === null) {
             abort(404);
         }
@@ -77,7 +77,7 @@ class MapPacksController extends ModerationController
     public function save(Request $request): RedirectResponse
     {
         $id = trim((string) $request->input('id', ''));
-        if (! Queue::isUuid($id)) {
+        if (! Str::isUuid($id)) {
             return $this->say($request, 'notSent');
         }
         $text = MapPacks::readText((string) $request->input('title', ''), (string) $request->input('blurb', ''));
@@ -96,7 +96,7 @@ class MapPacksController extends ModerationController
     {
         $id = trim((string) $request->input('id', ''));
         $featured = $request->input('featured') === 'true';
-        if (! Queue::isUuid($id)) {
+        if (! Str::isUuid($id)) {
             return $this->say($request, 'notSent');
         }
         if (($refused = $this->refused($request)) !== null) {
@@ -110,7 +110,7 @@ class MapPacksController extends ModerationController
     public function add(Request $request): RedirectResponse
     {
         $id = trim((string) $request->input('id', ''));
-        if (! Queue::isUuid($id)) {
+        if (! Str::isUuid($id)) {
             return $this->say($request, 'notSent');
         }
         $names = MapPacks::parsePastedMapNames((string) $request->input('names', ''));
@@ -128,7 +128,7 @@ class MapPacksController extends ModerationController
     {
         $id = trim((string) $request->input('id', ''));
         $mapName = (string) $request->input('map', '');
-        if (! Queue::isUuid($id) || $mapName === '') {
+        if (! Str::isUuid($id) || $mapName === '') {
             return $this->say($request, 'notSent');
         }
         if (($refused = $this->refused($request)) !== null) {
@@ -148,7 +148,7 @@ class MapPacksController extends ModerationController
     public function delete(Request $request): RedirectResponse
     {
         $id = trim((string) $request->input('id', ''));
-        if (! Queue::isUuid($id)) {
+        if (! Str::isUuid($id)) {
             return $this->say($request, 'notSent');
         }
         if (($refused = $this->refused($request)) !== null) {

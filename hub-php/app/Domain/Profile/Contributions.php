@@ -14,6 +14,7 @@ use App\Support\HubCache;
 use App\Support\TextOrder;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * What an account has given the hub, for `/profile/<id>`.
@@ -27,14 +28,12 @@ final class Contributions
     /** Gallery cards shown on a profile, newest first. One row of the gallery's grid. */
     public const RECENT_ITEMS = 3;
 
-    private const UUID = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/D';
-
     /** A profile address's id, lower cased, or null when it is not a UUID. */
     public static function parseAccountId(string $raw): ?string
     {
         $id = strtolower($raw);
 
-        return preg_match(self::UUID, $id) === 1 ? $id : null;
+        return Str::isUuid($id) ? $id : null;
     }
 
     /** @return array<string, mixed>|null */

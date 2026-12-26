@@ -5,6 +5,7 @@ namespace App\Domain\Gallery;
 use App\Domain\Account\Caller;
 use App\Domain\Account\Capabilities;
 use App\Domain\Account\NotAllowed;
+use App\Domain\Container\Container;
 use App\Support\Dates;
 use App\Support\Text;
 use App\Support\Values;
@@ -34,9 +35,6 @@ final class ItemWrites
 
     /** The columns an author or a moderator may change. */
     public const COLUMNS = ['title', 'description', 'tags', 'deleted_at'];
-
-    /** `item_kind_check`. */
-    public const KINDS = ['preset', 'challenge', 'setup-pack', 'scenario', 'blueprint', 'mod-project', 'module'];
 
     public const TOO_MANY = 'Too many published in the last hour. Try again later.';
 
@@ -175,7 +173,7 @@ final class ItemWrites
      */
     public static function refusal(array $item): ?string
     {
-        if (array_key_exists('kind', $item) && ! in_array($item['kind'], self::KINDS, true)) {
+        if (array_key_exists('kind', $item) && ! in_array($item['kind'], Container::GALLERY_KINDS, true)) {
             return 'item_kind_check';
         }
         if (array_key_exists('kind_version', $item) && (int) $item['kind_version'] <= 0) {
