@@ -138,12 +138,13 @@ class ReplayReaderTest extends TestCase
         $value = $awards[0]->value;
         $this->assertInstanceOf(Awards::class, $value);
         $this->assertCount(13, $value->awards);
-        $this->assertSame(
-            [[5, 18970600.0], [3, 10094460.0], [4, 9247160.0]],
-            array_map(fn ($a) => [$a->team, $a->value], $value->named('fightingUnitsDestroyed')),
-        );
-        $this->assertSame([[2, 1299408.63]], array_map(fn ($a) => [$a->team, $a->value], $value->named('mostDamageTaken')));
-        $this->assertSame([[null, null]], array_map(fn ($a) => [$a->team, $a->value], $value->named('cow')));
+        $named = fn (string $name) => array_values(array_map(
+            fn ($a) => [$a->team, $a->value],
+            array_filter($value->awards, fn ($a) => $a->name === $name),
+        ));
+        $this->assertSame([[5, 18970600.0], [3, 10094460.0], [4, 9247160.0]], $named('fightingUnitsDestroyed'));
+        $this->assertSame([[2, 1299408.63]], $named('mostDamageTaken'));
+        $this->assertSame([[null, null]], $named('cow'));
     }
 
     public function test_it_reads_a_splinter_faction_replay(): void
