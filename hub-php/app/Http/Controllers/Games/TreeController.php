@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Games;
 
 use App\Domain\Gallery\GalleryQuery;
+use App\Domain\Gallery\SearchParams;
 use App\Domain\Games\Cached;
 use App\Domain\Games\Labels;
 use App\Http\Controllers\Controller;
@@ -10,8 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
- * The build tree. One action reads the `v` and `faction` keys, and only when
- * one of them is present, so a stray query on the plain URL changes nothing.
+ * The build tree.
  */
 class TreeController extends Controller
 {
@@ -22,14 +22,10 @@ class TreeController extends Controller
             abort(404);
         }
 
-        $version = null;
-        $factionParam = null;
-        $query = self::firstValues($request);
-        if (isset($query['v']) || isset($query['faction'])) {
-            $version = $query['v'] ?? null;
-            $trimmed = trim($query['faction'] ?? '');
-            $factionParam = $trimmed !== '' ? $trimmed : null;
-        }
+        $query = SearchParams::fromRequest($request);
+        $version = $query->get('v');
+        $trimmed = trim($query->get('faction') ?? '');
+        $factionParam = $trimmed !== '' ? $trimmed : null;
 
         $factions = Cached::gameFactions($shortname);
         $faction = $factionParam ?? ($factions[0]['key'] ?? null);
@@ -71,29 +67,6 @@ class TreeController extends Controller
                 'active' => $faction === $option['key'],
             ], $factions),
         ]);
-    }
-
-    /**
-     * The first value of each query key. Next reads a repeated key as a list
-     * and takes its head, where PHP's own parsing keeps the last.
-     *
-     * @return array<string, string>
-     */
-    private static function firstValues(Request $request): array
-    {
-        $values = [];
-        foreach (explode('&', (string) $request->server->get('QUERY_STRING')) as $pair) {
-            if ($pair === '') {
-                continue;
-            }
-            [$key, $value] = [...explode('=', $pair, 2), ''];
-            $key = urldecode($key);
-            if (! array_key_exists($key, $values)) {
-                $values[$key] = urldecode($value);
-            }
-        }
-
-        return $values;
     }
 
     /** How many levels deep React ran a walk before it queued the rest, measured against 8 games. */
