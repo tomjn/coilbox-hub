@@ -68,6 +68,8 @@ class MapHaveLookupTest extends TestCase
             $this->assertFalse(MapHave::parse($body)['ok']);
         }
         $this->assertSame(self::bad('Unknown field: since'), self::have(['keys' => [self::KEY], 'since' => 'yesterday']));
+        // A digit and a line break is not an array index, so it does not jump ahead of `b`.
+        $this->assertSame(self::bad('Unknown field: b'), self::have(['keys' => [self::KEY], 'b' => 1, "1\n" => 1]));
         $this->assertSame(self::bad('keys[1] unknown field: facts_digest'), self::have(['keys' => [self::KEY, self::KEY + ['facts_digest' => 'd']]]));
         $this->assertSame(self::bad('keys[0] must be a JSON object.'), self::have(['keys' => [self::COMET]]));
         $this->assertSame(self::bad('`keys` must not be empty.'), self::have(['keys' => []]));
