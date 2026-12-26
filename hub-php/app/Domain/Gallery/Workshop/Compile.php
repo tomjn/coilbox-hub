@@ -327,42 +327,45 @@ final class Compile
 
     /**
      * Write a dotted path into a definition, creating whatever it has to pass
-     * through. A step of digits is an array index counted from zero. Returns
-     * the container, which is a new one when `$target` was the wrong kind.
+     * through. A step of digits is an array index counted from zero. A container
+     * of the wrong kind is replaced. It writes in place, so a long list is not
+     * copied for each change to it.
      *
      * @param  list<string>  $steps
      */
-    private static function writePath(mixed $target, array $steps, mixed $value): mixed
+    private static function writePath(mixed &$target, array $steps, mixed $value): void
     {
-        $step = $steps[0];
-        $rest = array_slice($steps, 1);
-        $index = self::arrayIndex($step);
+        $at = &$target;
+        foreach ($steps as $step) {
+            $index = self::arrayIndex($step);
 
-        if (is_array($target)) {
-            $container = $index === null ? new stdClass : $target;
-        } elseif ($target instanceof stdClass) {
-            $container = $target;
-        } else {
-            $container = $index === null ? new stdClass : [];
-        }
-
-        if (is_array($container)) {
-            while (count($container) <= $index) {
-                $container[] = null;
+            if (is_array($at)) {
+                if ($index === null) {
+                    $at = new stdClass;
+                }
+            } elseif (! $at instanceof stdClass) {
+                $at = $index === null ? new stdClass : [];
             }
-            $container[$index] = $rest === [] ? $value : self::writePath($container[$index], $rest, $value);
 
-            return $container;
+            if (is_array($at)) {
+                while (count($at) <= $index) {
+                    $at[] = null;
+                }
+                $at = &$at[$index];
+
+                continue;
+            }
+
+            // PHP cannot hold a property named from a NUL byte. No editor writes one.
+            if (str_starts_with($step, "\0")) {
+                throw new TooLarge;
+            }
+            if (! property_exists($at, $step)) {
+                $at->{$step} = null;
+            }
+            $at = &$at->{$step};
         }
-
-        // PHP cannot hold a property named from a NUL byte. No editor writes one.
-        if (str_starts_with($step, "\0")) {
-            throw new TooLarge;
-        }
-        $held = property_exists($container, $step) ? $container->{$step} : null;
-        $container->{$step} = $rest === [] ? $value : self::writePath($held, $rest, $value);
-
-        return $container;
+        $at = $value;
     }
 
     /** @return array{string, mixed}|null The key as written and its value */
@@ -397,44 +400,83 @@ final class Compile
             usort($numbered, fn ($a, $b) => $a[0] <=> $b[0]);
             $entries = array_map(fn ($pair) => $pair[1], $numbered);
         }
+        // The value keeps the name a string, because PHP turns a key of digits into an int.
         $out = [];
         foreach ($entries as $entry) {
             if (! is_string($entry)) {
                 continue;
             }
             $unit = mb_strtolower(Js::trim($entry), 'UTF-8');
-            if ($unit !== '' && ! in_array($unit, $out, true)) {
-                $out[] = $unit;
+            if ($unit !== '') {
+                $out[$unit] ??= $unit;
             }
         }
 
-        return $out;
+        return array_values($out);
     }
 
     /** Replay a menu's operations over a list. Used only for a copy the project owns. */
     private static function applyBuildMenu(array $inherited, array $ops): array
     {
-        $list = $inherited;
-        foreach ($ops as $op) {
-            if ($op['op'] === 'add') {
-                if (! in_array($op['unit'], $list, true)) {
-                    $list[] = $op['unit'];
-                }
-            } elseif ($op['op'] === 'remove') {
-                $list = array_values(array_filter($list, fn ($entry) => $entry !== $op['unit']));
+        // No name is in the list twice, so it is held as a chain keyed by
+        // name, and each operation costs the same however long the list is.
+        $names = [];
+        $prev = [];
+        $next = [];
+        $first = $last = null;
+
+        $insert = function (string $unit, ?string $before) use (&$names, &$prev, &$next, &$first, &$last): void {
+            $after = $before === null ? $last : $prev[$before];
+            $names[$unit] = $unit;
+            $prev[$unit] = $after;
+            $next[$unit] = $before;
+            if ($after === null) {
+                $first = $unit;
             } else {
-                $at = array_search($op['unit'], $list, true);
-                if ($at === false) {
-                    continue;
+                $next[$after] = $unit;
+            }
+            if ($before === null) {
+                $last = $unit;
+            } else {
+                $prev[$before] = $unit;
+            }
+        };
+        $remove = function (string $unit) use (&$names, &$prev, &$next, &$first, &$last): void {
+            if ($prev[$unit] === null) {
+                $first = $next[$unit];
+            } else {
+                $next[$prev[$unit]] = $next[$unit];
+            }
+            if ($next[$unit] === null) {
+                $last = $prev[$unit];
+            } else {
+                $prev[$next[$unit]] = $prev[$unit];
+            }
+            unset($names[$unit], $prev[$unit], $next[$unit]);
+        };
+
+        foreach ($inherited as $unit) {
+            $insert($unit, null);
+        }
+        foreach ($ops as $op) {
+            $unit = $op['unit'];
+            $held = isset($names[$unit]);
+            if ($op['op'] === 'add') {
+                if (! $held) {
+                    $insert($unit, null);
                 }
-                array_splice($list, $at, 1);
-                $before = $op['before'] === null ? false : array_search($op['before'], $list, true);
-                if ($before === false) {
-                    $list[] = $op['unit'];
-                } else {
-                    array_splice($list, $before, 0, [$op['unit']]);
+            } elseif ($held) {
+                $remove($unit);
+                if ($op['op'] === 'move') {
+                    $before = $op['before'];
+                    $insert($unit, $before !== null && isset($names[$before]) ? $before : null);
                 }
             }
+        }
+
+        $list = [];
+        for ($unit = $first; $unit !== null; $unit = $next[$unit]) {
+            $list[] = $unit;
         }
 
         return $list;
@@ -447,13 +489,13 @@ final class Compile
         $patch = $edits['overrides'][$clone['key']] ?? null;
         if ($patch !== null) {
             foreach (Js::sorted($patch) as [$path, $value]) {
-                $def = self::writePath($def, explode('.', $path), Js::copy($value));
+                self::writePath($def, explode('.', $path), Js::copy($value));
             }
         }
         $ops = $edits['menus'][$clone['key']] ?? null;
         if ($ops !== null) {
             $key = self::buildOptionsEntry($def)[0] ?? 'buildoptions';
-            $def = self::writePath($def, [$key], self::applyBuildMenu(self::buildOptionsOf($def), $ops));
+            self::writePath($def, [$key], self::applyBuildMenu(self::buildOptionsOf($def), $ops));
         }
 
         return $def;
