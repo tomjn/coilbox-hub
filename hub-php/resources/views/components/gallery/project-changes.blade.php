@@ -56,7 +56,7 @@
                 <div class="contents">
                   <dt class="break-all text-neutral-400">{{ $path }}</dt>
                   @if ($value === null)
-                    <dd class="font-sans text-neutral-400">Too long or too deeply nested to show here.</dd>
+                    <dd class="text-neutral-400">Too long or too deeply nested to show here.</dd>
                   @else
                     <dd class="whitespace-pre-wrap break-all text-neutral-100">{{ $value }}</dd>
                   @endif
