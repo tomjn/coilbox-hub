@@ -100,7 +100,8 @@ class EnginePagesTest extends ModerationTestCase
         $this->engine();
 
         $this->signedIn()->get('/engines/2026.09.03/amd64-linux')->assertOk()
-            ->assertSeeInOrder(['can never be uploaded again', 'Withdraw recoil_2026.09.03_amd64-linux.7z']);
+            ->assertSeeInOrder(['can never be uploaded again', 'Withdraw recoil_2026.09.03_amd64-linux.7z'])
+            ->assertSee('Edit note');
     }
 
     public function test_the_list_and_page_are_noindex_and_not_in_the_sitemap(): void
@@ -234,6 +235,7 @@ class EnginePagesTest extends ModerationTestCase
 
         $this->signedIn()->post('/engines/2026.09.03/amd64-linux/note', ['note' => 'Hijacked.']);
         $this->signedIn()->post('/engines/2026.09.03/amd64-linux/withdraw');
+        $this->flushSession();
         $this->post('/engines/2026.09.03/amd64-linux/note', ['note' => 'Hijacked.']);
 
         $archive = DB::table('archive')->first();
@@ -263,13 +265,6 @@ class EnginePagesTest extends ModerationTestCase
         $this->grantCapability();
         $this->signedIn()->get('/engines/2026.09.03/amd64-linux')->assertOk()
             ->assertSee('/moderation/archives/remove', false)->assertSee('/note"', false);
-    }
-
-    public function test_the_page_has_an_edit_note_heading_for_the_uploader(): void
-    {
-        $this->engine();
-
-        $this->signedIn()->get('/engines/2026.09.03/amd64-linux')->assertSee('Edit note');
     }
 
     public function test_a_moderator_removing_an_engine_from_its_page_lands_on_the_list_with_a_confirmation(): void

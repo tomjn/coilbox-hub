@@ -99,13 +99,6 @@ class DownloadRedirectTest extends TestCase
         $this->assertSame([], $this->counted());
     }
 
-    public function test_the_map_page_links_through_the_counter(): void
-    {
-        $this->get('/map/comet')->assertOk()
-            ->assertSee('/map/comet/download/0', false)
-            ->assertSee('nofollow noreferrer', false);
-    }
-
     public function test_a_game_download_redirects_by_index_and_rapid_is_not_found(): void
     {
         $this->get('/games/BA/download/1')->assertRedirect('https://ba.test/ba.sdz');

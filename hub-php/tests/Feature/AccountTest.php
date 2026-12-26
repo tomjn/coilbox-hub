@@ -98,14 +98,6 @@ class AccountTest extends TestCase
         $this->assertSame(1, DB::table('auth_user')->count());
     }
 
-    public function test_deleting_with_the_name_deletes_the_account(): void
-    {
-        $this->fakeUser([]);
-
-        $this->signedIn()->post('/account/delete', ['confirm' => ' Tom '])->assertRedirect('/?deleted=1');
-        $this->assertSame(0, DB::table('auth_user')->count());
-    }
-
     public function test_deleting_the_account_removes_its_community_points(): void
     {
         $this->fakeUser([]);

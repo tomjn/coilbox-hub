@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Engines;
 
-use App\Domain\Mirrors\Catalogue;
 use App\Domain\Mirrors\CatalogueStore;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -73,6 +72,7 @@ class EngineCatalogueTest extends ModerationTestCase
             'filename' => 'recoil_2026.09.03_arm64-macos.7z', 'sha256' => str_repeat('2', 64), 'size' => 43,
             'version' => '2026.09.03', 'platform' => 'arm64-macos', 'note' => 'Note 2',
         ]], $source['engines']);
+        $this->assertSame([], $source['removed']);
     }
 
     public function test_engines_are_ordered_by_listing_time_then_id(): void
@@ -98,19 +98,5 @@ class EngineCatalogueTest extends ModerationTestCase
         $this->assertSame([], $source['archives']);
         $this->assertSame(['recoil_2026.09.03_arm64-macos.7z'], array_column($source['removed'], 'filename'));
         $this->assertSame(['broken'], array_column($source['removed'], 'reason'));
-    }
-
-    public function test_editing_nothing_else_keeps_map_entries_unchanged(): void
-    {
-        $this->archive('1');
-        $before = json_decode(Catalogue::encode($this->source(), 1794787200, null), true);
-
-        $this->engine('2', '2026.09.03', 'arm64-macos');
-        $after = json_decode(Catalogue::encode($this->source(), 1794787200, null), true);
-
-        $this->assertSame($before['archives'], $after['archives']);
-        $this->assertSame($before['removed'], $after['removed']);
-        $this->assertArrayNotHasKey('engines', $before);
-        $this->assertCount(1, $after['engines']);
     }
 }

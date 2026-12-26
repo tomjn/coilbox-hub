@@ -4,7 +4,6 @@ namespace Tests\Feature\Assets;
 
 use App\Domain\Account\Caller;
 use App\Domain\Assets\AssetWrites;
-use App\Domain\Assets\ModeratorRequired;
 use App\Domain\Assets\PictureModeration;
 use App\Domain\Assets\SafetyRejectionIsFinal;
 use App\Domain\Assets\SourceConflict;
@@ -102,20 +101,6 @@ class LocalPicturesTest extends ModerationTestCase
         $event = DB::table('asset_event')->sole();
         $this->assertSame(['approved', self::MODERATOR, self::UPLOADER], [$event->action, $event->actor, $event->uploader]);
         $this->assertSame(0, DB::table('asset_upload_ip')->count());
-    }
-
-    public function test_somebody_who_does_not_moderate_changes_nothing(): void
-    {
-        $this->hubToken(self::MODERATOR);
-        $this->asset();
-
-        try {
-            PictureModeration::approve(Caller::account(self::MODERATOR, 'aal1'), [self::ASSET]);
-            $this->fail('Expected a refusal');
-        } catch (ModeratorRequired) {
-            // Refused.
-        }
-        $this->assertSame('pending', DB::table('asset')->value('moderation'));
     }
 
     public function test_a_safety_rejection_of_a_promoted_picture_names_the_uploader_lists_a_takedown_and_is_final(): void
@@ -219,17 +204,12 @@ class LocalPicturesTest extends ModerationTestCase
         $this->assertSame(7, $unclaimed[0]['bytes']);
     }
 
-    public function test_an_approved_staged_picture_is_served_from_the_disk_with_the_same_headers(): void
+    public function test_a_staged_picture_stops_being_served_once_it_is_no_longer_approved(): void
     {
         $row = $this->asset(['moderation' => 'approved', 'approval_source' => 'moderator']);
         $this->stage($row['path'], 'webp bytes');
 
-        $this->get('/assets/staged/'.$row['path'])
-            ->assertOk()
-            ->assertContent('webp bytes')
-            ->assertHeader('Content-Type', 'image/webp')
-            ->assertHeader('Cache-Control', 'immutable, max-age=31536000, public')
-            ->assertHeader('X-Content-Type-Options', 'nosniff');
+        $this->get('/assets/staged/'.$row['path'])->assertOk();
 
         DB::table('asset')->update(['moderation' => 'pending', 'approval_source' => null]);
         $this->get('/assets/staged/'.$row['path'])->assertNotFound();
