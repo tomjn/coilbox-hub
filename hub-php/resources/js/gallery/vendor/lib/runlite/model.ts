@@ -5,10 +5,9 @@
  *
  * Upstream's model.ts carries run progress, history, save files and their
  * parsers, and reaches the container and campaign models to do it. The
- * generator only needs the shapes it writes, so those are what is here. A
- * generator that starts writing a new field fails typecheck the moment it is
- * synced. `isBattleNode` is the one piece of logic restated here, and
- * `scripts/sync-vendor.ts` checks it against upstream.
+ * generator only needs the shapes it writes, so those are what is here.
+ * `isBattleNode` is the one piece of logic restated here, and it must match
+ * Coilbox's. Nothing compares this file with Coilbox.
  */
 
 import type { MapDownloadHint } from "@/lib/campaign/model";

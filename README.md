@@ -108,7 +108,7 @@ Pushes do not deploy to Vercel, because `vercel.json` turns Git deployments off.
 ## Repository map
 
 - `hub-php/` is the hub. `hub-php/AGENTS.md` describes its code layout and how to work on it.
-- `scripts/` holds `local-services.sh`, `sync-vendor.ts`, the Vercel build check and `mirrors-e2e.sh`, an end to end check of uploads through two local mirrors.
+- `scripts/` holds `local-services.sh`, `sync-vendor.ts` and `mirrors-e2e.sh`, an end to end check of uploads through two local mirrors.
 - `next.config.ts` holds the Vercel redirects, and `app/` the placeholder page Next needs to build.
 - `docs/superpowers/` holds working plans and specs for past features.
 

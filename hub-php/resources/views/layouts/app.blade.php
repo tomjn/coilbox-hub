@@ -38,7 +38,7 @@
     <meta property="og:type" content="{{ $ogType ?? 'website' }}">
     @isset($ogImage)<meta property="og:image" content="{{ $ogImage }}"><meta name="twitter:card" content="summary_large_image">@endisset
     @isset($robots)<meta name="robots" content="{{ $robots }}">@endisset
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @vite(['resources/css/app.css'])
     @stack('head')
 </head>
 <body class="min-h-full flex flex-col">

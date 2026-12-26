@@ -38,8 +38,7 @@ use Illuminate\Support\Facades\DB;
  * - release unit: `unit_name, full_name, faction_key, build_options, stats`
  * - unit ref: `unit_name, full_name, faction_key`
  * - stat change: `key, label, from, to`, both sides as the compare page prints
- *   them, and `fromValue, toValue`, the raw values. An entry cached before
- *   those two existed has neither, so readers must cope without them.
+ *   them, and `fromValue, toValue`, the raw values
  * - unit change: a unit ref plus `renamed` and `faction` (each null or
  *   `['from', 'to']`), `stats` (stat changes) and `builds` (`gained`, `lost`)
  * - release changes: `added, removed, addedKnown, removedKnown, changed, unchanged`

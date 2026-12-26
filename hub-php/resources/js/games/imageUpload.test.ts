@@ -50,7 +50,6 @@ test("an empty file asks for a file without sending", async () => {
 });
 
 test("a converted picture's sentence also rides in the note field, for the server to show after the reload", async () => {
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const send = vi.fn(async (_previous: unknown, _sentForm: FormData) => ({ ok: true, message: "Banner uploaded." }));
   const big = new File([PNG, new Uint8Array(GAME_BRANDING_MAX_BYTES)], "banner.png", { type: "image/png" });
   const convert = vi.fn(async (): Promise<ConvertResult> => ({ ok: true, file: pngFile(), message: "Shrunk from 513 KB to 1 KB." }));
@@ -61,7 +60,6 @@ test("a converted picture's sentence also rides in the note field, for the serve
 });
 
 test("a picture sent unchanged carries no note", async () => {
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const send = vi.fn(async (_previous: unknown, _sentForm: FormData) => ({ ok: true, message: "Banner uploaded." }));
 
   await sendGameImage(send, null, form(pngFile()), unusedConvert);
@@ -123,7 +121,6 @@ test("a WebP logo is always handed to convert, even inside its box and under the
   // `convert`'s call arguments with the real two-argument shape, which the
   // assertion on `convert.mock.calls[0]` below reads.
   const convert = vi.fn(
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     async (_file: File, _kind: GameImageKind): Promise<ConvertResult> => ({
       ok: true,
       file: converted,
@@ -147,7 +144,6 @@ test("bytes that are not a readable PNG or WebP header are handed to convert", a
   // `convert`'s call arguments with the real two-argument shape, which the
   // assertion on `convert.mock.calls[0]` below reads.
   const convert = vi.fn(
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     async (_file: File, _kind: GameImageKind): Promise<ConvertResult> => ({
       ok: true,
       file: pngFile("banner.webp"),
@@ -166,7 +162,6 @@ test("a real PNG over the byte limit is handed to convert, and its file replaces
   // Both parameters are unused in the body: they are here so bun records
   // `send`'s call arguments with the real two-argument shape, which the
   // assertion on `send.mock.calls[0]` below reads to find the sent FormData.
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const send = vi.fn(async (_previous: unknown, _sentForm: FormData) => ({ ok: true, message: "Logo uploaded." }));
   const converted = pngFile("logo.webp");
   const convert = vi.fn(async (): Promise<ConvertResult> => ({ ok: true, file: converted, message: "Shrunk from 704 KB to 12 KB." }));
