@@ -81,7 +81,7 @@ final class OwnershipRequests
     }
 
     /**
-     * The requests in one state, newest first, for one kind or all of them.
+     * The requests in one state, newest first, of every kind.
      * `$client` is the moderator's own client, and map and author requests
      * are read as {@see MapOwnership::requests()} lets it. A kind whose read
      * failed is named in `failed` rather than showing as having no requests.
@@ -92,14 +92,11 @@ final class OwnershipRequests
      *
      * @return array{rows: list<array{kind: string, id: string, what: string, href: ?string, state: string, requested_by: string, requested_by_name: string, created_at: CarbonImmutable, note: ?string, decided_by: ?string, decided_by_name: ?string, decided_at: ?CarbonImmutable, owner: ?string, replaces: bool}>, failed: list<string>}
      */
-    public static function list(Caller $client, ?string $kind, string|array $state, ?int $latest = null): array
+    public static function list(Caller $client, string|array $state, ?int $latest = null): array
     {
         $rows = [];
         $failed = [];
         foreach (array_keys(self::KINDS) as $each) {
-            if ($kind !== null && $kind !== $each) {
-                continue;
-            }
             try {
                 array_push($rows, ...match ($each) {
                     'game' => self::games($state, $latest),
@@ -129,7 +126,7 @@ final class OwnershipRequests
     public static function decided(Caller $client, int $limit): array
     {
         // Each kind's newest `$limit` are enough, because the newest `$limit` overall come from them.
-        $all = self::list($client, null, ['approved', 'declined'], $limit);
+        $all = self::list($client, ['approved', 'declined'], $limit);
         $rows = array_values(array_filter($all['rows'], fn (array $row) => $row['decided_at'] !== null));
         usort($rows, fn (array $a, array $b) => $b['decided_at'] <=> $a['decided_at']);
 

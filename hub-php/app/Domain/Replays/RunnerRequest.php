@@ -137,8 +137,7 @@ final class RunnerRequest
             return [];
         }
         $value = $json[$field];
-        if (! is_array($value) || ($value !== [] && array_is_list($value))
-            || count(array_intersect(array_keys($value), ['only', 'except'])) !== 1 || count($value) !== 1) {
+        if (! is_array($value) || count($value) !== 1 || ! in_array(array_key_first($value), ['only', 'except'], true)) {
             return $field.' must be an object with one of only or except.';
         }
         $key = array_key_first($value);

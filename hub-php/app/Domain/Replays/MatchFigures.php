@@ -47,12 +47,7 @@ final class MatchFigures
         $sha256 = DB::table('replay_stats')->where('game_id', $gameId)->value('sha256');
         $stats = $sha256 === null ? null : MatchStats::kept($gameId);
 
-        return $stats === null ? null : self::from($stats, (string) $sha256);
-    }
-
-    public static function from(MatchStats $stats, string $sha256 = ''): self
-    {
-        return new self($stats, $sha256);
+        return $stats === null ? null : new self($stats, (string) $sha256);
     }
 
     /**

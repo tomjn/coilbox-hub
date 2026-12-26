@@ -39,7 +39,7 @@ class SkinsController extends Controller
             'description' => $skin['description'] ?? ($skin['author'] !== null ? 'A skin by '.$skin['author'].'.' : 'A Coilbox skin.'),
             'skin' => $skin,
             // Coilbox reads the listing from the API, then installs from its repo (coilbox#5805).
-            'shareUrl' => Site::importOrigin().'/api/v1/skins/'.rawurlencode($skin['id']),
+            'shareUrl' => Site::url().'/api/v1/skins/'.rawurlencode($skin['id']),
             'filters' => GalleryQuery::parseFilters([]),
             'canManage' => Skins::mayManage($skin, $userId, fn () => $moderator),
             'signedIn' => $userId !== null,

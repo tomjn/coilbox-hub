@@ -276,14 +276,7 @@ final class Tree
                     'morph_targets' => $row['r_morph_targets'] ?? $row['morph_targets'] ?? null,
                 ];
             }
-            $rows[] = [
-                'unit_name' => $row['unit_name'],
-                'full_name' => $row['full_name'] ?? null,
-                'build_options' => $row['build_options'] ?? [],
-                'faction_key' => $row['faction_key'] ?? null,
-                'stats' => $row['stats'] ?? null,
-                'morph_targets' => $row['morph_targets'] ?? [],
-            ];
+            $rows[] = $row;
         }
 
         $scoped = $factionKey !== null && $factionKey !== ''

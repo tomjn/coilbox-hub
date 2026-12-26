@@ -2,14 +2,12 @@
 
 namespace App\Domain\Mirrors;
 
-use App\Domain\Account\Caller;
 use App\Domain\Account\Capabilities;
 use App\Domain\Engines\Engines;
 use App\Domain\Engines\EngineUploaders;
 use App\Domain\Replays\ReplayListing;
 use App\Support\Bearer;
 use App\Support\Site;
-use App\Support\Values;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -38,7 +36,8 @@ final class Uploads
             return self::fail(400, 'The request body must be JSON.', 'bad_request');
         }
         // Engine uploads are refused before the facts are checked, so someone without the grant learns that first.
-        if (is_array($decoded) && ($decoded['kind'] ?? null) === 'engine' && ! self::isModerator($auth->caller) && ! EngineUploaders::has($auth->userId)) {
+        // Asked as the caller, because the second factor rule depends on their session.
+        if (is_array($decoded) && ($decoded['kind'] ?? null) === 'engine' && ! Capabilities::isModerator($auth->caller) && ! EngineUploaders::has($auth->userId)) {
             return self::notEngineUploader();
         }
         $facts = UploadFacts::parse($decoded);
@@ -52,7 +51,7 @@ final class Uploads
         }
 
         try {
-            $result = self::begin($auth->userId, self::isModerator($auth->caller), $facts, (int) config('hub.mirrors.reservation'));
+            $result = self::begin($auth->userId, Capabilities::isModerator($auth->caller), $facts, (int) config('hub.mirrors.reservation'));
 
             $outcome = $result['outcome'];
             if ($outcome === 'created' || $outcome === 'reissued') {
@@ -92,12 +91,6 @@ final class Uploads
             'kind' => $row['kind'],
             'reserved_until' => $row['reserved_until'],
         ]]];
-    }
-
-    /** Asked as the caller, because the second factor rule depends on their session. */
-    private static function isModerator(Caller $client): bool
-    {
-        return Capabilities::isModerator($client);
     }
 
     /**
@@ -378,11 +371,11 @@ final class Uploads
         foreach ($checks as $check => $query) {
             $found = $query->first();
             if ($found !== null) {
-                return ['check' => $check, 'existing' => Values::jsonbKeys([
+                return ['check' => $check, 'existing' => [
                     'id' => $found->id, 'filename' => $found->filename, 'kind' => $found->kind, 'state' => $found->state,
                     'internal_name' => $found->internal_name, 'shortname' => $found->shortname,
                     'version' => $found->version, 'platform' => $found->platform,
-                ])];
+                ]];
             }
         }
 

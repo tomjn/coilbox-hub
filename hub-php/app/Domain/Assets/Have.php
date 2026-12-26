@@ -54,17 +54,6 @@ final class Have
     }
 
     /**
-     * @template T
-     *
-     * @param  list<T>  $identities
-     * @return list<list<T>>
-     */
-    public static function queryChunks(array $identities, int $size = self::KEYS_PER_QUERY): array
-    {
-        return array_chunk($identities, $size);
-    }
-
-    /**
      * Which identity a row answers for, read back from its columns. A select
      * list without `faction_key` and `icon_type` can only return unit and map rows.
      *
@@ -115,7 +104,7 @@ final class Have
     public static function fetchSourceHashes(array $identities): ?array
     {
         $hashes = [];
-        foreach (self::queryChunks($identities) as $chunk) {
+        foreach (array_chunk($identities, self::KEYS_PER_QUERY) as $chunk) {
             try {
                 $rows = AssetRows::whereIdentities(DB::table('asset'), $chunk)->get(self::HAVE_COLUMNS)->map(fn (object $row) => (array) $row)->all();
             } catch (QueryException) {

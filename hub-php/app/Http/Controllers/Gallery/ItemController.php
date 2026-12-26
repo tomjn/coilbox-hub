@@ -96,7 +96,7 @@ class ItemController extends Controller
         try {
             // False means a report on this item is already open. Dropping this one is intended.
             Reports::file([
-                'item_id' => (string) $request->input('item_id', $id),
+                'item_id' => $id,
                 'reason' => mb_substr($reason, 0, Reports::MAX_REASON),
                 'reporter_id' => HubSession::userId(),
             ]);
@@ -195,7 +195,7 @@ class ItemController extends Controller
             'commands' => $this->commands($item),
             'controls' => $controls,
             'art' => ItemArt::for($kind, $item['mode']),
-            'origin' => Site::importOrigin(),
+            'origin' => Site::url(),
         ]);
     }
 
@@ -214,7 +214,7 @@ class ItemController extends Controller
         if ($item['kind'] === 'preset') {
             // A host matches a faction by its first word, and only the
             // game's full list says whether that reaches one faction or two.
-            $factions = $item['game_key'] !== null ? PresetCommands::factionsFor($item['game_key']) : [];
+            $factions = $item['game_key'] !== null ? GamesCached::gameFactions($item['game_key']) : [];
 
             return PresetCommands::commands($item['payload'], $factions);
         }

@@ -141,7 +141,6 @@ final class ItemContainer
         $payload = $container instanceof stdClass ? ($container->payload ?? null) : null;
         $pieces = $payload instanceof stdClass ? ($payload->pieces ?? null) : null;
         $geometry = $payload instanceof stdClass && property_exists($payload, 'geometry') ? $payload->geometry : null;
-        $hasGeometry = $payload instanceof stdClass && property_exists($payload, 'geometry');
 
         $clean = is_array($pieces);
         if ($clean) {
@@ -161,7 +160,7 @@ final class ItemContainer
                     }
                 }
             }
-            if ($meshed && ! ($hasGeometry && is_string($geometry))) {
+            if ($meshed && ! is_string($geometry)) {
                 $clean = false;
             }
         }

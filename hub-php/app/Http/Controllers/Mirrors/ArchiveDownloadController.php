@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Mirrors;
 
 use App\Domain\Downloads\Downloads;
-use App\Domain\Mirrors\Sources;
 use App\Http\Controllers\Controller;
 use App\Support\Api;
 use Illuminate\Http\JsonResponse;
@@ -34,6 +33,6 @@ class ArchiveDownloadController extends Controller
         // A file with no map or game row to count against still downloads.
         Downloads::record((string) $copy->kind, (string) ($isGame ? $copy->shortname : $copy->internal_name), $request);
 
-        return redirect()->away($copy->base_url.'/'.($isGame ? 'games' : 'maps').'/'.Sources::segment((string) $copy->filename));
+        return redirect()->away($copy->base_url.'/'.($isGame ? 'games' : 'maps').'/'.rawurlencode((string) $copy->filename));
     }
 }

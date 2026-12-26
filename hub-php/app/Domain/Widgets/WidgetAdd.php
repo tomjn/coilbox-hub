@@ -42,7 +42,7 @@ final class WidgetAdd
         }
         $url = trim($url);
         if (strlen($url) > self::MAX_URL) {
-            return self::tooLong();
+            return self::invalid('The address may be at most '.self::MAX_URL.' characters.');
         }
         if (! WidgetFile::isHttps($url)) {
             return self::refuse('not_https', self::NOT_HTTPS);
@@ -198,12 +198,6 @@ final class WidgetAdd
     private static function refuse(string $reason, string $message, int $status = 422): array
     {
         return ['ok' => false, 'reason' => $reason, 'message' => $message, 'status' => $status];
-    }
-
-    /** @return array{ok: false, reason: string, message: string, status: int} */
-    private static function tooLong(): array
-    {
-        return self::invalid('The address may be at most '.self::MAX_URL.' characters.');
     }
 
     /** @return array{ok: false, reason: string, message: string, status: int} */

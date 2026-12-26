@@ -280,16 +280,7 @@ final class Stats
     /** `JSON.stringify` of a decoded value, numbers written the way JavaScript writes them. */
     private static function json(mixed $value): string
     {
-        if ($value === null) {
-            return 'null';
-        }
-        if (is_bool($value)) {
-            return $value ? 'true' : 'false';
-        }
-        if (is_int($value) || is_float($value)) {
-            return Js::number($value);
-        }
-        if (is_string($value)) {
+        if (! is_array($value)) {
             return Js::stringify($value);
         }
         if (array_is_list($value)) {

@@ -110,7 +110,7 @@ final class Upload
 
         $since = now()->utc()->subHour()->format('Y-m-d H:i:s.u');
 
-        $existing = self::fetchExisting($identity);
+        $replacing = self::fetchExisting($identity);
         $isRender = $identity['keyedOn'] === 'unit' && str_starts_with($identity['variant'], Asset::unitRenderVariantPrefix());
         $unitRenders = $isRender
             ? self::count(fn () => DB::table('asset')
@@ -120,10 +120,9 @@ final class Upload
             : 0;
         $recent = self::count(fn () => self::recentUploads($userId, $identity, $since));
 
-        if ($existing === false) {
+        if ($replacing === false) {
             return self::QUOTA_UNAVAILABLE;
         }
-        $replacing = $existing;
 
         // Rides along on a refusal for another account's row and on acceptance, and on nothing in between.
         $conflict = $replacing !== null && ! $isRender ? SourceConflict::detect($replacing, $declaration, $userId) : null;
@@ -175,7 +174,7 @@ final class Upload
     public static function skipsQueue(Caller $user): bool
     {
         foreach (['can_publish_unreviewed', 'can_moderate'] as $capability) {
-            if (self::hasCapability($user, $capability)) {
+            if (Capabilities::granted($user, $capability)) {
                 return true;
             }
         }
@@ -206,7 +205,7 @@ final class Upload
     /** `can_replace_any_asset` alone. A moderator does not get it by being one. */
     public static function mayReplaceAnyAsset(Caller $user): bool
     {
-        return self::hasCapability($user, 'can_replace_any_asset');
+        return Capabilities::granted($user, 'can_replace_any_asset');
     }
 
     /**
@@ -322,10 +321,5 @@ final class Upload
         } catch (QueryException) {
             return null;
         }
-    }
-
-    private static function hasCapability(Caller $user, string $capability): bool
-    {
-        return Capabilities::granted($user, $capability);
     }
 }

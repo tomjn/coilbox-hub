@@ -89,7 +89,6 @@ final class HubSession
 
     public static function signOut(): void
     {
-        session()->forget([self::SUPABASE, self::HUB, 'nav']);
         request()->attributes->remove('hub.session');
         session()->invalidate();
         session()->regenerateToken();

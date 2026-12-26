@@ -3,7 +3,6 @@
 namespace App\Domain\Engines;
 
 use App\Domain\Mirrors\CatalogueChanges;
-use App\Domain\Mirrors\Sources;
 use App\Support\Site;
 use App\Support\Text;
 use Carbon\CarbonImmutable;
@@ -129,7 +128,7 @@ final class Engines
         }
         foreach ($held as $copy) {
             $row = $byId[(string) $copy->archive_id];
-            $sources[(string) $copy->archive_id][] = $copy->base_url.'/engines/'.Sources::segment((string) $row->filename);
+            $sources[(string) $copy->archive_id][] = $copy->base_url.'/engines/'.rawurlencode((string) $row->filename);
         }
 
         return array_map(fn ($row) => [

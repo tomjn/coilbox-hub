@@ -13,7 +13,6 @@
         <button type="button" data-report-open @if ($refused) hidden @endif class="self-start text-sm text-neutral-400 transition-colors hover:text-neutral-200 active:text-neutral-200">Report this</button>
         <form method="post" action="/item/{{ $itemId }}/report" class="flex flex-col gap-2 rounded-md border border-neutral-800 bg-black p-3" data-report-form @if (! $refused) hidden @endif>
             @csrf
-            <input type="hidden" name="item_id" value="{{ $itemId }}">
             <label class="text-sm text-neutral-400" for="reason">What is wrong with it? No account needed.</label>
             <textarea id="reason" name="reason" rows="3" required maxlength="1000" @if ($refused) aria-describedby="report-error" @endif class="w-full rounded border border-neutral-800 bg-card px-3 py-2 text-sm text-neutral-100 focus-visible:border-neutral-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-400">{{ $refused ? old('reason') : '' }}</textarea>
             @if ($refused)

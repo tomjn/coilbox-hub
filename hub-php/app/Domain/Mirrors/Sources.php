@@ -143,12 +143,6 @@ final class Sources
             ->groupBy('internal_name')->selectRaw('internal_name, max(listed_at) as uploaded_at');
     }
 
-    /** One URL path segment: PHP's `rawurlencode`. */
-    public static function segment(string $value): string
-    {
-        return rawurlencode($value);
-    }
-
     /**
      * The healthy, enabled mirrors holding each archive, keyed by the
      * archive's `internal_name` field.
@@ -174,7 +168,7 @@ final class Sources
             // The keys in the order Postgres's jsonb gave them.
             $out[(string) $archive->internal_name][] = [
                 'kind' => 'url',
-                'value' => $copy->base_url.'/'.$folder.'/'.self::segment((string) $archive->filename),
+                'value' => $copy->base_url.'/'.$folder.'/'.rawurlencode((string) $archive->filename),
                 'sha256' => (string) $archive->sha256,
                 'filename' => (string) $archive->filename,
             ];

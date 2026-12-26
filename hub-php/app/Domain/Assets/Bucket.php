@@ -49,16 +49,15 @@ final class Bucket
             ->where('moderation', 'approved')
             ->orderByDesc('tier')
             ->first(['mime', 'tier']);
-        $row = $row === null ? null : (array) $row;
         if ($row === null) {
             return null;
         }
-        if ($row['tier'] === 'static') {
+        if ($row->tier === 'static') {
             return ['promoted' => Cdn::staticTierUrl($path)];
         }
 
         $bytes = Staging::download($admin, $path);
 
-        return $bytes === null ? null : ['bytes' => $bytes, 'mime' => (string) $row['mime']];
+        return $bytes === null ? null : ['bytes' => $bytes, 'mime' => (string) $row->mime];
     }
 }

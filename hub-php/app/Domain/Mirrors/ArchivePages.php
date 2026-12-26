@@ -38,7 +38,6 @@ final class ArchivePages
         $rows = DB::table('archive')->where('state', '<>', 'failed')
             ->where(fn ($q) => $q->where('uploader', $user)->orWhereIn('game_id', $owned))
             ->orderByDesc('created_at')->orderBy('id')->get();
-        $ts = fn ($value) => Dates::stored($value);
 
         return $rows->map(fn ($a) => [
             'id' => $a->id,
@@ -47,7 +46,7 @@ final class ArchivePages
             'state' => $a->state,
             'internal_name' => $a->internal_name,
             'version' => $a->version,
-            'removed_at' => $ts($a->removed_at),
+            'removed_at' => Dates::stored($a->removed_at),
             'removal_reason' => $a->removal_reason,
             'mine' => $a->uploader === $user,
         ])->all();
@@ -139,14 +138,13 @@ final class ArchivePages
                 'linked' => (bool) $copy->enabled && (bool) $copy->healthy,
             ];
         }
-        $ts = fn ($value) => Dates::stored($value);
 
         return $archives->map(fn ($a) => [
             'filename' => $a->filename,
             'state' => $a->state,
-            'created_at' => $ts($a->created_at),
-            'listed_at' => $ts($a->listed_at),
-            'removed_at' => $ts($a->removed_at),
+            'created_at' => Dates::stored($a->created_at),
+            'listed_at' => Dates::stored($a->listed_at),
+            'removed_at' => Dates::stored($a->removed_at),
             'removal_reason' => $a->removal_reason,
             'mine' => $a->uploader === $user,
             'mirrors' => $held[$a->id] ?? [],
@@ -181,15 +179,15 @@ final class ArchivePages
         }
         foreach ($held as $copy) {
             $archive = $byId[$copy->archive_id];
-            $copies[$copy->archive_id][] = $copy->base_url.'/'.$archive->kind.'s/'.Sources::segment((string) $archive->filename);
+            $copies[$copy->archive_id][] = $copy->base_url.'/'.$archive->kind.'s/'.rawurlencode((string) $archive->filename);
         }
 
         $rows = [];
         foreach ($byId as $id => $a) {
             $page = match ($a->kind) {
-                'map' => isset($slugs[$a->internal_name]) ? '/map/'.Sources::segment((string) $slugs[$a->internal_name]) : null,
+                'map' => isset($slugs[$a->internal_name]) ? '/map/'.rawurlencode((string) $slugs[$a->internal_name]) : null,
                 'engine' => Engines::pagePath((string) $a->version, (string) $a->platform),
-                default => isset($shortnames[$a->game_id]) ? '/games/'.Sources::segment((string) $shortnames[$a->game_id]) : null,
+                default => isset($shortnames[$a->game_id]) ? '/games/'.rawurlencode((string) $shortnames[$a->game_id]) : null,
             };
             $rows[$id] = [
                 'id' => $a->id,

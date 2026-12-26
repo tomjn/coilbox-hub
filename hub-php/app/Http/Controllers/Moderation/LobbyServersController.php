@@ -42,8 +42,6 @@ class LobbyServersController extends ModerationController
             'label' => $fields['label'] ?? '', 'host' => $fields['host'] ?? '', 'port' => self::port($request), 'slug' => $fields['slug'] ?? '',
         ] + self::connection($request), (string) HubSession::userId());
         if ($added['errors'] !== []) {
-            Waiting::forget();
-
             return redirect(self::PAGE.'#lobby-add')
                 ->with('lobbyServersState', ['ok' => false, 'message' => 'The server was not added. Check the fields marked below.'])
                 // A plain array, because sessions are stored as JSON and a message bag does not survive that.

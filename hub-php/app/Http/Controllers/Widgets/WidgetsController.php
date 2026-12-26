@@ -27,7 +27,7 @@ class WidgetsController extends Controller
             'widget' => $widget,
             'widgetPath' => Widgets::pagePath($widget['id']),
             // Coilbox reads the listing from the API, then installs from its source address.
-            'shareUrl' => Site::importOrigin().'/api/v1/widgets/'.rawurlencode($widget['id']),
+            'shareUrl' => Site::url().'/api/v1/widgets/'.rawurlencode($widget['id']),
             'filters' => GalleryQuery::parseFilters([]),
             'canEdit' => WidgetEdit::mayEdit($widget, $userId, fn () => Access::isModerator(HubSession::caller())),
             // Signed in and not the owner. Signed out visitors see nothing to ask.
