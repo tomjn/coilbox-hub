@@ -33,9 +33,6 @@ final class AnalysisFacts
      */
     public const READS = [1, self::VERSION];
 
-    /** `GAME_SPEED` in the engine. */
-    private const FRAMES_PER_SECOND = 30;
-
     /** The living value's sample period when the replay holds no statistics history. A choice for the chart, not the engine's. */
     private const PERIOD_SECONDS = 30;
 
@@ -110,7 +107,7 @@ final class AnalysisFacts
                 || (int) $team === (int) $from || ! isset($allies[(int) $team], $allies[(int) $from]) || $allies[(int) $team] !== $allies[(int) $from]) {
                 continue;
             }
-            $seconds = max(0, intdiv((int) ($frame - $start), self::FRAMES_PER_SECOND));
+            $seconds = max(0, intdiv((int) ($frame - $start), Replay::FRAMES_PER_SECOND));
             $out[(int) $team] = min($out[(int) $team] ?? PHP_INT_MAX, $seconds);
         }
         ksort($out);
@@ -139,7 +136,7 @@ final class AnalysisFacts
                 || (int) $team === (int) $from || ! isset($allies[(int) $team], $allies[(int) $from]) || $allies[(int) $team] !== $allies[(int) $from]) {
                 continue;
             }
-            $seconds = max(0, intdiv((int) ($frame - $start), self::FRAMES_PER_SECOND));
+            $seconds = max(0, intdiv((int) ($frame - $start), Replay::FRAMES_PER_SECOND));
             $out[(int) $team] = min($out[(int) $team] ?? PHP_INT_MAX, $seconds);
         }
         ksort($out);
@@ -172,7 +169,7 @@ final class AnalysisFacts
                 || $team === null || ! isset($out[(int) $team])) {
                 continue;
             }
-            $seconds = max(0, intdiv((int) ($frame - $start), self::FRAMES_PER_SECOND));
+            $seconds = max(0, intdiv((int) ($frame - $start), Replay::FRAMES_PER_SECOND));
             $out[(int) $team][$name] = min($out[(int) $team][$name] ?? PHP_INT_MAX, $seconds);
         }
         ksort($out);
@@ -306,7 +303,7 @@ final class AnalysisFacts
         foreach ($teams as $team) {
             $frames = json_decode((string) ($team->history ?? ''), true)['frame'] ?? [];
             if (count($frames) >= 2 && $frames[1] > $frames[0]) {
-                return max(1, (int) round(($frames[1] - $frames[0]) / self::FRAMES_PER_SECOND));
+                return max(1, (int) round(($frames[1] - $frames[0]) / Replay::FRAMES_PER_SECOND));
             }
         }
 
@@ -341,13 +338,13 @@ final class AnalysisFacts
             $now[$unit['team']][$slot[$unit['bucket']] * 2 + 1] += $sign * $unit['energy'];
         };
         $snapshot = function (int $frame) use (&$now, &$series, &$seconds) {
-            $seconds[] = intdiv($frame, self::FRAMES_PER_SECOND);
+            $seconds[] = intdiv($frame, Replay::FRAMES_PER_SECOND);
             foreach ($now as $team => $sample) {
                 $series[$team][] = $sample;
             }
         };
 
-        $step = $period * self::FRAMES_PER_SECOND;
+        $step = $period * Replay::FRAMES_PER_SECOND;
         $next = 0;
         $ordered = $lines;
         usort($ordered, fn ($a, $b) => (self::num($a['frame'] ?? null) ?? 0) <=> (self::num($b['frame'] ?? null) ?? 0));
@@ -632,7 +629,7 @@ final class AnalysisFacts
         $quiet = [];
         foreach ($watches as $team => $w) {
             if (isset($allies[$team])) {
-                $quiet[$team] = max($w['longest'], ($w['emptied'] ?? $endFrame) - $w['since']) / self::FRAMES_PER_SECOND;
+                $quiet[$team] = max($w['longest'], ($w['emptied'] ?? $endFrame) - $w['since']) / Replay::FRAMES_PER_SECOND;
             }
         }
 

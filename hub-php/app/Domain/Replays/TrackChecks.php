@@ -15,9 +15,6 @@ use RuntimeException;
  */
 final class TrackChecks
 {
-    /** `GAME_SPEED` in the engine. */
-    private const FRAMES_PER_SECOND = 30;
-
     /**
      * Checks one track. Answers `listed`, the refusal's reason, or null when
      * the track is not waiting for a check.
@@ -76,8 +73,8 @@ final class TrackChecks
         $duration = (int) DB::table('replay')->where('game_id', $row->game_id)->value('duration');
         $frames = $track->lastFrame - $track->firstFrame;
         // The recorder writes one more block at game over, which can be a frame past the one the engine timed the match at.
-        if ($track->framesPerSecond !== self::FRAMES_PER_SECOND
-            || (intdiv($frames, self::FRAMES_PER_SECOND) !== $duration && intdiv($frames - 1, self::FRAMES_PER_SECOND) !== $duration)) {
+        if ($track->framesPerSecond !== Replay::FRAMES_PER_SECOND
+            || (intdiv($frames, Replay::FRAMES_PER_SECOND) !== $duration && intdiv($frames - 1, Replay::FRAMES_PER_SECOND) !== $duration)) {
             return ['length_mismatch', "The track has {$frames} frames at {$track->framesPerSecond} a second, and the replay lasted {$duration} seconds."];
         }
 

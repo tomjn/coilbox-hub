@@ -16,8 +16,6 @@ use Illuminate\Support\Facades\DB;
  */
 final class ReplayCheck
 {
-    private const FRAMES_PER_SECOND = 30;
-
     /** @param  array<string, mixed>  $summary  already checked by {@see ReplaySummary::parse()} */
     public static function difference(Replay $replay, array $summary): ?string
     {
@@ -99,7 +97,7 @@ final class ReplayCheck
     {
         $samples = $replay->endOfGame?->teams[$team] ?? [];
         if ($samples !== [] && self::finalTotalsOnly($replay)) {
-            return intdiv($samples[0]->frame, $replay->header->teamStatPeriod * self::FRAMES_PER_SECOND) + 1;
+            return intdiv($samples[0]->frame, $replay->header->teamStatPeriod * Replay::FRAMES_PER_SECOND) + 1;
         }
 
         return count($samples);
@@ -115,7 +113,7 @@ final class ReplayCheck
     {
         $over = self::serverGameOver($replay);
 
-        return $over === null ? $replay->header->gameTime : intdiv($over, self::FRAMES_PER_SECOND);
+        return $over === null ? $replay->header->gameTime : intdiv($over, Replay::FRAMES_PER_SECOND);
     }
 
     /** The unit list the replay carries, read only from Beyond All Reason's. */

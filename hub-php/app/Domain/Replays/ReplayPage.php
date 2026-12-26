@@ -72,8 +72,6 @@ final class ReplayPage
             'one' => '%s damage landed within %s elmos of one spot', 'many' => '%s damage landed within %s elmos of one spot'],
     ];
 
-    private const FRAMES_PER_SECOND = 30;
-
     /** `CHART_PALETTE` in Coilbox's `src/lib/chartPalette.ts`. */
     private const PALETTE = ['#b979c5', '#27a902', '#1c58fc', '#9a5835', '#067396', '#cf027e', '#4296fb', '#fa5e75'];
 
@@ -234,7 +232,7 @@ final class ReplayPage
     /** A frame as match time, as the event list shows it. */
     public static function time(int $frame): string
     {
-        return $frame <= Stream::PREGAME ? 'Pre-game' : self::duration(intdiv($frame, self::FRAMES_PER_SECOND));
+        return $frame <= Stream::PREGAME ? 'Pre-game' : self::duration(intdiv($frame, Replay::FRAMES_PER_SECOND));
     }
 
     /** `formatTotal`: whole numbers with separators below 10,000, then 12.3K and 1.2M. */
@@ -558,12 +556,12 @@ final class ReplayPage
     public static function opening(array $orders, array $units, ?float $minutes): array
     {
         if ($minutes !== null) {
-            $last = $minutes * 60 * self::FRAMES_PER_SECOND;
+            $last = $minutes * 60 * Replay::FRAMES_PER_SECOND;
             $orders = array_values(array_filter($orders, fn ($o) => $o['frame'] <= $last));
         }
         $entries = array_map(fn ($e) => [
             // A pre-game order counts as the first second.
-            'time' => self::time($e['frame']), 'seconds' => intdiv(max(0, $e['frame']), self::FRAMES_PER_SECOND),
+            'time' => self::time($e['frame']), 'seconds' => intdiv(max(0, $e['frame']), Replay::FRAMES_PER_SECOND),
             'label' => $units[$e['unit_def_id']]['label'] ?? 'Unit '.$e['unit_def_id'],
             'name' => $units[$e['unit_def_id']]['name'] ?? null, 'count' => $e['count'],
         ], self::folded($orders));

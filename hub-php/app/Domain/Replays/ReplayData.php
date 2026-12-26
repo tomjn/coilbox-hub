@@ -31,9 +31,6 @@ final class ReplayData
     /** A week's folder name, the date the set was written. */
     public const WEEK = '/^\d{4}-\d{2}-\d{2}$/';
 
-    /** `GAME_SPEED` in the engine. */
-    private const FRAMES_PER_SECOND = 30;
-
     /** Replays read at a time, to keep memory flat as the list grows. */
     private const CHUNK = 200;
 
@@ -336,7 +333,7 @@ final class ReplayData
                         'team' => $number,
                         'position' => $i + 1,
                         'frame' => $frame,
-                        'seconds' => round($frame / self::FRAMES_PER_SECOND, 2),
+                        'seconds' => round($frame / Replay::FRAMES_PER_SECOND, 2),
                         'unit_def_id' => $def,
                         'unit_name' => $names[$def] ?? null,
                     ];

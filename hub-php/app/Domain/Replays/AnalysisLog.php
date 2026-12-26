@@ -22,9 +22,6 @@ final class AnalysisLog
     /** The first logger version that writes `resource_transfer` lines. An older log has none, whether or not teams shared. */
     public const TRANSFER_LOGGER_VERSION = 9;
 
-    /** `GAME_SPEED` in the engine. */
-    private const FRAMES_PER_SECOND = 30;
-
     private const FLOATS = ['metalUsed', 'energyUsed', 'metalProduced', 'energyProduced', 'metalExcess', 'energyExcess',
         'metalReceived', 'energyReceived', 'metalSent', 'energySent', 'damageDealt', 'damageReceived'];
 
@@ -129,7 +126,7 @@ final class AnalysisLog
                 return null;
             }
         } else {
-            $seconds = intdiv((int) ($over['frame'] ?? 0), self::FRAMES_PER_SECOND);
+            $seconds = intdiv((int) ($over['frame'] ?? 0), Replay::FRAMES_PER_SECOND);
             if ($seconds !== (int) $replay->duration) {
                 return ['outcome_mismatch', "The run lasted {$seconds} game seconds, and the replay {$replay->duration}."];
             }
