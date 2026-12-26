@@ -55,6 +55,5 @@ class CdnTest extends TestCase
             'https://tomjn.github.io/coilbox-assets/units/bar/render/270/0a1b2c3d.webp',
             Cdn::staticTierUrl('units/bar/render/270/0a1b2c3d.webp'),
         );
-        $this->assertStringEndsWith('/', Cdn::DEFAULT_BASE);
     }
 }

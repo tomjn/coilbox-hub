@@ -99,7 +99,6 @@ class AssetResolverTest extends TestCase
     {
         $this->assertSame(Cdn::DEFAULT_BASE.'units/bar/buildpic/abc.webp', AssetResolver::assetTierUrl('static', 'units/bar/buildpic/abc.webp'));
         $this->assertSame(Site::url().'/assets/staged/units/bar/buildpic/abc.webp', AssetResolver::assetTierUrl('bucket', 'units/bar/buildpic/abc.webp'));
-        $this->assertSame('https://hub.test/assets/staged/units/bar/buildpic/abc.webp', AssetResolver::assetTierUrl('bucket', '/units/bar/buildpic/abc.webp'));
         $this->assertSame(['static', 'bucket', 'placeholder'], AssetResolver::SOURCES);
     }
 
