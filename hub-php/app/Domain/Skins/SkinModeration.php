@@ -3,15 +3,12 @@
 namespace App\Domain\Skins;
 
 use App\Domain\Moderation\Meters;
-use App\Domain\Moderation\ReportRefused;
 use App\Domain\Moderation\Reports;
 use App\Domain\Moderation\Waiting;
 use App\Domain\Points\CommunityPoints;
 use App\Support\HubCache;
-use App\Support\Text;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
-use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -22,15 +19,6 @@ use Illuminate\Support\Facades\DB;
  */
 final class SkinModeration
 {
-    public const MESSAGES = [
-        'sent' => 'Reported. Thank you. A moderator will look at it.',
-        'noReason' => 'Say what is wrong, in a sentence or two.',
-        'notSaved' => 'That could not be sent. Try again in a few minutes.',
-    ];
-
-    /** The longest reason, the same as a gallery item report's. */
-    public const MAX_REASON = 1000;
-
     /**
      * Files a report on a listed skin. The caller has checked the listing. An
      * open report on it already holds it, and a second is dropped without an
@@ -40,24 +28,7 @@ final class SkinModeration
      */
     public static function report(string $reporterId, string $skinId, mixed $reason): array
     {
-        $reason = trim(Text::unixLines(is_string($reason) ? $reason : ''));
-        if ($reason === '') {
-            return ['ok' => false, 'message' => self::MESSAGES['noReason']];
-        }
-        try {
-            Reports::file([
-                'skin_id' => $skinId,
-                'kind' => Skins::KIND,
-                'reason' => mb_substr($reason, 0, self::MAX_REASON),
-                'reporter_id' => $reporterId,
-            ]);
-        } catch (ReportRefused|QueryException $e) {
-            report($e);
-
-            return ['ok' => false, 'message' => self::MESSAGES['notSaved']];
-        }
-
-        return ['ok' => true, 'message' => self::MESSAGES['sent']];
+        return Reports::send($reporterId, ['skin_id' => $skinId, 'kind' => Skins::KIND], $reason);
     }
 
     /**
@@ -74,15 +45,8 @@ final class SkinModeration
             if (! self::move($moderatorId, $skinId, 'listed', 'removed', 'removed', $at)) {
                 return null;
             }
-            $handled = Reports::close(fn (Builder $report) => $report->where('skin_id', $skinId), $moderatorId, 'upheld', Meters::iso($at));
-            foreach ($handled as $row) {
-                // A moderator does not earn points for upholding their own report.
-                if ($row['reporter_id'] !== $moderatorId) {
-                    CommunityPoints::award($row['reporter_id'], CommunityPoints::REPORT, (string) $row['id']);
-                }
-            }
 
-            return count($handled);
+            return count(Reports::close(fn (Builder $report) => $report->where('skin_id', $skinId), $moderatorId, 'upheld', Meters::iso($at)));
         });
         if ($closed !== null) {
             self::changed($skinId);
@@ -106,11 +70,11 @@ final class SkinModeration
                 return false;
             }
             if ($removedAt !== null) {
-                $ids = DB::table('report')->where('skin_id', $skinId)->where('outcome', 'upheld')
-                    ->where('handled_at', $removedAt)->pluck('id')->all();
-                DB::table('report')->whereIn('id', $ids)->update(['handled_at' => null, 'handled_by' => null, 'outcome' => null]);
+                // The time as it was read, because it has to match to the microsecond.
+                $ids = Reports::reopen(fn (Builder $report) => $report->where('skin_id', $skinId)
+                    ->where('outcome', 'upheld')->where('handled_at', $removedAt));
                 foreach ($ids as $id) {
-                    CommunityPoints::revoke(CommunityPoints::REPORT, (string) $id);
+                    CommunityPoints::revoke(CommunityPoints::REPORT, $id);
                 }
             }
 

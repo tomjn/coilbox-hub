@@ -2,9 +2,13 @@
 
 namespace App\Domain\Moderation;
 
+use App\Domain\Maps\Js;
+use App\Domain\Points\CommunityPoints;
 use App\Support\Dates;
+use App\Support\Text;
 use Closure;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -19,6 +23,7 @@ use Illuminate\Support\Str;
  *   wrong, a skin report's kind is `skin`, and other reports have none.
  * - While a report on something is open, another on it is dropped without
  *   an error.
+ * - Upholding a report pays whoever sent it.
  * - Only a moderator reads, closes or reopens reports. Every caller of
  *   {@see close()} and {@see reopen()} has checked that first, with
  *   {@see Access::moderatorCaller()}.
@@ -31,6 +36,13 @@ final class Reports
     /** `report_reason_check`: a reason's length once trimmed. */
     public const MAX_REASON = 1000;
 
+    /** What {@see send()} tells the person reporting. */
+    private const MESSAGES = [
+        'sent' => 'Reported. Thank you. A moderator will look at it.',
+        'noReason' => 'Say what is wrong, in a sentence or two.',
+        'notSaved' => 'That could not be sent. Try again in a few minutes.',
+    ];
+
     /** What each report column names: table and key. */
     private const TARGETS = [
         'item_id' => ['item', 'id'],
@@ -38,6 +50,31 @@ final class Reports
         'replay_id' => ['replay', 'game_id'],
         'skin_id' => ['skin', 'id'],
     ];
+
+    /**
+     * Files what somebody typed about a skin or a replay, cut to
+     * {@see MAX_REASON} as the browser counts it. The caller has checked the
+     * thing is listed. A report dropped because one is open counts as sent.
+     *
+     * @param  array{replay_id: string}|array{skin_id: string, kind: string}  $target
+     * @return array{ok: bool, message: string}
+     */
+    public static function send(string $reporterId, array $target, mixed $reason): array
+    {
+        $reason = Js::trim(Text::unixLines(is_string($reason) ? $reason : ''));
+        if ($reason === '') {
+            return ['ok' => false, 'message' => self::MESSAGES['noReason']];
+        }
+        try {
+            self::file($target + ['reason' => Js::slice($reason, self::MAX_REASON), 'reporter_id' => $reporterId]);
+        } catch (ReportRefused|QueryException $e) {
+            report($e);
+
+            return ['ok' => false, 'message' => self::MESSAGES['notSaved']];
+        }
+
+        return ['ok' => true, 'message' => self::MESSAGES['sent']];
+    }
 
     /**
      * Files a report. False when an open report on the same thing already
@@ -80,8 +117,9 @@ final class Reports
     }
 
     /**
-     * Closes the open reports `$which` keeps, as `$outcome` at `$at`. Answers
-     * the ones it closed, each with its reporter.
+     * Closes the open reports `$which` keeps, as `$outcome` at `$at`, and pays
+     * each reporter when that is `upheld`. Answers the ones it closed, each
+     * with its reporter.
      *
      * @param  Closure(Builder): mixed  $which
      * @param  'upheld'|'dismissed'  $outcome
@@ -89,7 +127,7 @@ final class Reports
      */
     public static function close(Closure $which, string $moderatorId, string $outcome, string $at): array
     {
-        return DB::transaction(function () use ($which, $moderatorId, $outcome, $at) {
+        $closed = DB::transaction(function () use ($which, $moderatorId, $outcome, $at) {
             $rows = DB::table('report')->whereNull('handled_at')->where($which)->lockForUpdate()->get(['id', 'reporter_id'])
                 ->map(fn (object $row) => ['id' => (string) $row->id, 'reporter_id' => $row->reporter_id === null ? null : (string) $row->reporter_id])->all();
             if ($rows !== []) {
@@ -99,6 +137,15 @@ final class Reports
 
             return $rows;
         });
+        // After the transaction, so a failed payment does not undo the closing.
+        foreach ($outcome === 'upheld' ? $closed : [] as $row) {
+            // A moderator does not earn points for upholding their own report.
+            if ($row['reporter_id'] !== $moderatorId) {
+                CommunityPoints::award($row['reporter_id'], CommunityPoints::REPORT, $row['id']);
+            }
+        }
+
+        return $closed;
     }
 
     /**

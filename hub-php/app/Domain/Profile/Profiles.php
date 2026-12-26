@@ -2,6 +2,7 @@
 
 namespace App\Domain\Profile;
 
+use App\Domain\Account\AccountRules;
 use App\Domain\Account\Caller;
 use App\Domain\Account\NotAllowed;
 use Illuminate\Database\QueryException;
@@ -31,10 +32,6 @@ final class Profiles
 
     /** The sign in provider's fields tried for a name, in order. */
     private const NAME_FIELDS = ['full_name', 'name', 'preferred_username', 'user_name'];
-
-    private const MIN = 2;
-
-    private const MAX = 40;
 
     /** An account's display name, or null when it has none. */
     public static function name(string $userId): ?string
@@ -136,7 +133,7 @@ final class Profiles
                 return $held;
             }
             $suffix = $number === 1 ? '' : ' '.$number;
-            $candidate = $suffix === '' ? $base : rtrim(mb_substr($base, 0, self::MAX - mb_strlen($suffix)), ' ').$suffix;
+            $candidate = $suffix === '' ? $base : rtrim(mb_substr($base, 0, AccountRules::DISPLAY_NAME_MAX - mb_strlen($suffix)), ' ').$suffix;
             $now = now('UTC')->format('Y-m-d H:i:s.u');
             $inserted = DB::table('profile')->insertOrIgnore([
                 'user_id' => $userId, 'display_name' => $candidate, 'created_at' => $now, 'updated_at' => $now,
@@ -172,6 +169,6 @@ final class Profiles
     {
         $length = mb_strlen($name);
 
-        return $length >= self::MIN && $length <= self::MAX;
+        return $length >= AccountRules::DISPLAY_NAME_MIN && $length <= AccountRules::DISPLAY_NAME_MAX;
     }
 }
