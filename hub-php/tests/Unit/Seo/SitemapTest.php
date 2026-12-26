@@ -75,6 +75,12 @@ class SitemapTest extends TestCase
         $this->assertContains('https://hub.example/games/a%20b/units/q%3Fz', $urls);
     }
 
+    public function test_the_characters_javascript_leaves_alone_are_not_escaped(): void
+    {
+        $urls = $this->urls([...self::EMPTY, 'games' => [['shortname' => 'g', 'units' => ["it's(1)!*"], 'releases' => 0]]]);
+        $this->assertContains("https://hub.example/games/g/units/it's(1)!*", $urls);
+    }
+
     public function test_a_sitemap_at_the_protocol_limit_is_accepted(): void
     {
         $items = array_map(fn ($i) => ['id' => (string) $i, 'updated_at' => '2026-10-03T00:00:00Z'], range(1, Sitemap::LIMIT - 7));

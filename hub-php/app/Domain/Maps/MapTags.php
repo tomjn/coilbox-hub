@@ -15,6 +15,7 @@ final class MapTags
     /** Wind and tidal tags compare with what one solar collector makes. */
     public const SOLAR_COLLECTOR_ENERGY = 20;
 
+    /** The engine's map square, in elmos. */
     public const ELMOS_PER_SQUARE = 512;
 
     /** The `map` columns {@see of} reads. */

@@ -127,18 +127,18 @@ class AutohostReplayTest extends ModerationTestCase
      *
      * @param  list<string>|null  $startUnits
      */
-    private function sfRelease(int $count, bool $full, ?array $startUnits = null): void
+    private function sfRelease(int $count, bool $full, ?array $startUnits = null, string $game = 'aaaaaaaa-0000-4000-8000-000000000001', string $shortname = 'sf'): void
     {
         $now = '2026-11-20 10:00:00.000000';
-        DB::table('game')->insert(['id' => 'aaaaaaaa-0000-4000-8000-000000000001', 'shortname' => 'sf', 'display_name' => 'SplinterFaction',
+        DB::table('game')->insert(['id' => $game, 'shortname' => $shortname, 'display_name' => 'SplinterFaction',
             'links' => '[]', 'conquest_factions' => '[]', 'start_units' => $startUnits === null ? null : json_encode($startUnits),
             'created_at' => $now, 'updated_at' => $now]);
-        DB::table('game_version')->insert(['game_id' => 'aaaaaaaa-0000-4000-8000-000000000001', 'version' => '0.1.95',
+        DB::table('game_version')->insert(['game_id' => $game, 'version' => '0.1.95',
             'first_seen_at' => $now, 'last_seen_at' => $now, 'reported_in_full' => $full]);
         for ($i = $count; $i >= 1; $i--) {
             $name = sprintf('u%03d', $i);
             $stats = json_encode(['metalCost' => $i, 'energyCost' => 10 * $i, 'buildTime' => 100]);
-            $id = DB::table('game_unit')->insertGetId(['game_id' => 'aaaaaaaa-0000-4000-8000-000000000001', 'unit_name' => $name, 'full_name' => 'Unit '.$i,
+            $id = DB::table('game_unit')->insertGetId(['game_id' => $game, 'unit_name' => $name, 'full_name' => 'Unit '.$i,
                 'build_options' => '[]', 'stats' => $stats, 'facts_digest' => 'd', 'morph_targets' => '[]',
                 'last_seen_at' => $now, 'created_at' => $now, 'updated_at' => $now]);
             DB::table('game_unit_revision')->insert(['unit_id' => $id, 'version' => '0.1.95', 'full_name' => 'Unit '.$i,
@@ -202,6 +202,14 @@ class AutohostReplayTest extends ModerationTestCase
         DB::table('game')->delete();
         $this->sfRelease(100, true, self::sfPickedNames());
         $this->assertSame([], self::sfNames(), 'fewer units than the highest id');
+    }
+
+    public function test_units_are_named_from_the_release_in_full_when_two_games_share_a_name_and_a_release(): void
+    {
+        $this->sfRelease(140, false, self::sfPickedNames());
+        $this->sfRelease(140, true, self::sfPickedNames(), 'aaaaaaaa-0000-4000-8000-000000000002', 'sf2');
+
+        $this->assertSame('u009', self::sfNames()[9] ?? null);
     }
 
     public function test_a_faction_pick_on_a_unit_that_is_not_a_start_unit_drops_the_catalogue_names(): void

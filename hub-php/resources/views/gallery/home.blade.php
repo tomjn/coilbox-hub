@@ -29,9 +29,7 @@
 <main id="main-content" tabindex="-1" class="relative mx-auto flex w-full max-w-5xl flex-1 flex-col gap-12 px-6 py-16">
     {{-- Fixed to the viewport, so it stays put as the page scrolls. The mask
          fades it from full at the bottom to nothing at the top. --}}
-    <div aria-hidden="true" class="pointer-events-none fixed inset-0 z-0 overflow-hidden" style="mask-image:linear-gradient(to top, black, transparent);-webkit-mask-image:linear-gradient(to top, black, transparent)">
-        <x-ui.coil-art drawing="hub" :strength="0.11" class="h-full w-full" />
-    </div>
+    <x-ui.art-backdrop drawing="hub" :strength="0.11" />
 
     {{-- Laid out like coilbox.org's homepage hero: the mark above the words on
          a narrow screen, beside them from the lg breakpoint. --}}
@@ -61,19 +59,7 @@
                 <ul class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     @foreach ($row['list']['cards'] as $card)
                         <li>
-                            @if (isset($card['widget']))
-                                <x-gallery.widget-card :widget="$card['widget']" :filters="$filters" />
-                            @elseif (isset($card['skin']))
-                                <x-gallery.skin-card :skin="$card['skin']" :filters="$filters" />
-                            @else
-                                @php $item = $card['item']; @endphp
-                                <x-gallery.item-card :item="$item" :filters="$filters" :origin="$origin"
-                                    :picture="$item['map_name'] ? ($row['list']['pictures'][$item['map_name']] ?? null) : null"
-                                    :shape="$row['list']['shapes'][$item['id']] ?? null"
-                                    :counts="$row['list']['counts'][$item['id']] ?? null"
-                                    :units="$row['list']['units'][$item['id']] ?? null"
-                                    :title="$row['list']['titles'][$item['id']] ?? null" />
-                            @endif
+                            <x-gallery.card :card="$card" :list="$row['list']" :filters="$filters" :origin="$origin" />
                         </li>
                     @endforeach
                 </ul>

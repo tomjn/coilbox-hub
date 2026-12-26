@@ -298,7 +298,7 @@ final class RunnerWork
      * @param  array<string, string>  $headers
      * @return array{status: int, body: array<string, mixed>, headers: array<string, string>}
      */
-    private static function refuse(int $status, string $message, string $reason, array $extra = [], array $headers = []): array
+    public static function refuse(int $status, string $message, string $reason, array $extra = [], array $headers = []): array
     {
         return ['status' => $status, 'body' => ['error' => $message, 'reason' => $reason] + $extra, 'headers' => $headers];
     }

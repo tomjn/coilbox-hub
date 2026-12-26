@@ -11,7 +11,7 @@
 
 @section('content')
 <main id="main-content" tabindex="-1" class="relative flex-1">
-    <x-games.backdrop.archives />
+    <x-ui.art-backdrop drawing="archives" :strength="0.05" />
     <div class="{{ Ui::PAGE_READING }} relative z-10 flex flex-col gap-8 py-12">
         <x-ui.page-header title="Release changes" :crumbs="[['label' => 'Games', 'href' => '/games'], ['label' => $gameTitle, 'href' => '/games/'.$shortname], ['label' => 'Release changes']]">
             Which units one release added, removed or changed compared with another.

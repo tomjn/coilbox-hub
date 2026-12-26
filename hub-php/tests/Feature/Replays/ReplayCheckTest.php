@@ -7,6 +7,7 @@ use App\Domain\Replays\LobbyServers;
 use App\Domain\Replays\ReplayChecks;
 use App\Domain\Replays\ReplayReader;
 use App\Jobs\CheckReplay;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -478,6 +479,36 @@ class ReplayCheckTest extends ModerationTestCase
         $this->assertRefused(self::SF, 'summary_mismatch', '"'.$summary['units'][0]['name'].'", which the catalogue does not have for this game');
     }
 
+    public function test_the_release_in_full_is_the_one_checked_when_two_games_share_a_name_and_a_release(): void
+    {
+        $now = '2026-08-21 10:00:00.000000';
+        foreach (['aaaaaaaa-0000-4000-8000-000000000001' => false, 'aaaaaaaa-0000-4000-8000-000000000002' => true] as $id => $full) {
+            DB::table('game')->insert(['id' => $id, 'shortname' => $full ? 'SF2' : 'SF', 'display_name' => 'SplinterFaction',
+                'links' => '[]', 'conquest_factions' => '[]', 'created_at' => $now, 'updated_at' => $now]);
+            DB::table('game_version')->insert(['game_id' => $id, 'version' => '0.1.95',
+                'first_seen_at' => $now, 'last_seen_at' => $now, 'reported_in_full' => $full]);
+        }
+        $summary = self::summary('sf-tumult');
+        $this->uploaded(self::SF, 'sf-tumult', $summary, 'Player');
+
+        $this->check(self::SF);
+
+        $this->assertRefused(self::SF, 'summary_mismatch', '"'.$summary['units'][0]['name'].'", which the catalogue does not have for this game');
+    }
+
+    /** MariaDB matches the two names, and SQLite does not. */
+    public function test_a_catalogue_name_with_a_space_at_its_end_does_not_stop_the_check(): void
+    {
+        $now = '2026-08-21 10:00:00.000000';
+        DB::table('game')->insert(['id' => 'aaaaaaaa-0000-4000-8000-000000000001', 'shortname' => 'SF', 'display_name' => 'SplinterFaction ',
+            'links' => '[]', 'conquest_factions' => '[]', 'created_at' => $now, 'updated_at' => $now]);
+        $this->uploaded(self::SF, 'sf-tumult', self::summary('sf-tumult'), 'Player');
+
+        $this->check(self::SF);
+
+        $this->assertSame('listed', DB::table('replay')->where('game_id', self::SF)->value('state'));
+    }
+
     public function test_a_replay_with_no_game_over_is_refused(): void
     {
         $this->uploaded(self::MF, 'mf-valles', self::summary('mf-valles'), 'probe');
@@ -567,6 +598,27 @@ class ReplayCheckTest extends ModerationTestCase
         }
 
         $this->assertRefused(self::SF, 'check_failed', 'The mirror answered 503');
+    }
+
+    public function test_a_download_stops_once_the_mirror_sends_more_than_the_uploads_size(): void
+    {
+        $this->uploaded(self::SF, 'sf-tumult', self::summary('sf-tumult'), 'Player');
+        $size = strlen(self::file('sf-tumult'));
+        $timeout = null;
+        Http::swap(new Factory);
+        Http::fake(function ($request, array $options) use ($size, &$timeout) {
+            $timeout = $options['timeout'];
+            $options['progress']($size, $size);
+            $options['progress'](0, $size + 1);
+        });
+
+        try {
+            $this->check(self::SF);
+            $this->fail('The download should stop.');
+        } catch (RuntimeException $e) {
+            $this->assertSame("The mirror is sending more than the replay's {$size} bytes.", $e->getMessage());
+        }
+        $this->assertSame(60, $timeout);
     }
 
     public function test_a_replay_that_is_not_being_checked_is_left_alone(): void

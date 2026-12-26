@@ -150,9 +150,9 @@ class GamePagesTest extends TestCase
             ->assertSee('value="com"', false);
     }
 
-    public function test_a_unit_cell_encodes_the_unit_name_in_its_link(): void
+    public function test_a_unit_card_encodes_the_unit_name_in_its_link(): void
     {
-        $html = Blade::render('<x-games.unit-cell game="BA" :unit="$unit" :picture="$picture" />', [
+        $html = Blade::render('<x-games.unit-card game="BA" :unit="$unit" :picture="$picture" />', [
             'unit' => ['unit_name' => 'arm#1%', 'full_name' => 'Arm'],
             'picture' => ['from' => 'asset', 'url' => '/p.png'],
         ]);

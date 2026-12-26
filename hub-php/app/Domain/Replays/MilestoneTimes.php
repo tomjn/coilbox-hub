@@ -30,9 +30,6 @@ final class MilestoneTimes
     /** How many players a milestone's records list. */
     public const RECORDS = 10;
 
-    /** `GAME_SPEED` in the engine. */
-    private const FRAMES_PER_SECOND = 30;
-
     /** The faction filter's value for teams with no known faction. */
     public const UNKNOWN = 'unknown';
 
@@ -440,7 +437,7 @@ final class MilestoneTimes
             $frames = $history['frame'] ?? [];
             foreach ($frames as $i => $frame) {
                 if (($history['metal_received'][$i] ?? 0) > 0 || ($history['energy_received'][$i] ?? 0) > 0) {
-                    $seconds = intdiv((int) ($i === 0 ? 0 : $frames[$i - 1]), self::FRAMES_PER_SECOND);
+                    $seconds = intdiv((int) ($i === 0 ? 0 : $frames[$i - 1]), Replay::FRAMES_PER_SECOND);
                     $out[(int) $team->team] = min($out[(int) $team->team] ?? PHP_INT_MAX, $seconds);
                     break;
                 }

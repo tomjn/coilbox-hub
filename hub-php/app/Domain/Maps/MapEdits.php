@@ -146,7 +146,9 @@ final class MapEdits
             ];
         }
         try {
-            self::checkSources($rows);
+            foreach ($rows as $row) {
+                MapTables::check('map_download_source', $row);
+            }
             // The new list and the old one's removal in one transaction, so a failure leaves the list the editor had.
             DB::transaction(function () use ($map, $rows) {
                 $held = DB::table('map_download_source')->where('map_id', $map['id'])->lockForUpdate()->get(['id', 'kind', 'value', 'sha256']);
@@ -240,7 +242,7 @@ final class MapEdits
             'sort_order' => $last === [] ? 0 : max($last) + 1,
         ];
         try {
-            self::checkSources([$row]);
+            MapTables::check('map_download_source', $row);
             DB::table('map_download_source')->insert($row);
         } catch (QueryException|Refused $e) {
             Log::error("addDownloadSource: {$slug} was not saved", ['error' => $e->getMessage()]);
@@ -290,22 +292,6 @@ final class MapEdits
         $isMap = $target === 'map';
 
         return MapOwnership::ask($session, $userId, $isMap ? $page['mapId'] : null, $isMap ? null : substr($target, strlen('author:')), $note !== '' ? $note : null);
-    }
-
-    /**
-     * The checks on `map_download_source`, which MariaDB does not hold.
-     *
-     * @param  list<array<string, mixed>>  $rows
-     *
-     * @throws Refused
-     */
-    private static function checkSources(array $rows): void
-    {
-        foreach ($rows as $row) {
-            if (($violation = MapTables::violation('map_download_source', $row)) !== null) {
-                throw new Refused($violation);
-            }
-        }
     }
 
     private static function no(string $message): array

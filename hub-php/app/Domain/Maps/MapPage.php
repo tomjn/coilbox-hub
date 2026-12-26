@@ -7,6 +7,7 @@ use App\Domain\Assets\Asset;
 use App\Domain\Assets\AssetResolver;
 use App\Domain\Gallery\GalleryQuery;
 use App\Domain\Gallery\Items;
+use App\Domain\Games\Js as GamesJs;
 use App\Domain\Moderation\MapOwnership;
 use App\Support\HubCache;
 use Illuminate\Database\QueryException;
@@ -152,7 +153,7 @@ final class MapPage
             return null;
         }
 
-        return str_replace(['{springname}', '{filename}'], [self::encodeURIComponent($mapName), self::encodeURIComponent($filename)], $template);
+        return str_replace(['{springname}', '{filename}'], [GamesJs::encodeURIComponent($mapName), GamesJs::encodeURIComponent($filename)], $template);
     }
 
     /**
@@ -262,11 +263,5 @@ final class MapPage
         $parts = self::triple($value);
 
         return $parts === null ? null : array_map(fn ($c) => min(1, max(0, $c)), $parts);
-    }
-
-    /** JavaScript's `encodeURIComponent`. */
-    public static function encodeURIComponent(string $value): string
-    {
-        return strtr(rawurlencode($value), ['%21' => '!', '%2A' => '*', '%27' => "'", '%28' => '(', '%29' => ')']);
     }
 }

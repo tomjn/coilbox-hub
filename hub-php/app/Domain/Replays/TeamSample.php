@@ -35,4 +35,15 @@ final readonly class TeamSample
     {
         return new self(...array_values(unpack('lframe/g12f/l7i', $bytes, $at)));
     }
+
+    /** The totals by the names in {@see ReplaySummary::TOTALS}, in that order. @return array<string, int|float> */
+    public function totals(): array
+    {
+        $totals = [];
+        foreach (ReplaySummary::TOTALS as $key) {
+            $totals[$key] = $this->{lcfirst(str_replace('_', '', ucwords($key, '_')))};
+        }
+
+        return $totals;
+    }
 }

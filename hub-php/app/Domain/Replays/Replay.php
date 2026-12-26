@@ -11,6 +11,9 @@ use App\Domain\Replays\Stream\Stream;
  */
 final readonly class Replay
 {
+    /** `GAME_SPEED` in the engine. */
+    public const FRAMES_PER_SECOND = 30;
+
     public function __construct(
         public Header $header,
         public StartScript $script,

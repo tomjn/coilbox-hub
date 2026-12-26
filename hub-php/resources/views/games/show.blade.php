@@ -29,7 +29,7 @@
 <main id="main-content" tabindex="-1" class="relative flex-1">
     @if ($banner)
         <img src="{{ $banner }}" alt="" decoding="async" class="h-40 w-full object-cover sm:h-56"/>
-        <x-games.backdrop.games-blank />
+        <x-ui.art-backdrop drawing="games" :strength="0" />
     @elseif ($bannerRenders !== [])
         {{-- The game's own units where a banner would be. Decorative, as a banner is. --}}
         <div aria-hidden="true" data-banner-renders class="flex h-40 items-end justify-center overflow-hidden border-b border-neutral-800 bg-[radial-gradient(ellipse_at_50%_100%,rgb(255_255_255/0.08),transparent_70%)] sm:h-56">
@@ -37,9 +37,9 @@
                 <img src="{{ $render['url'] }}" alt="" width="{{ $render['width'] }}" height="{{ $render['height'] }}" decoding="async" class="-mx-6 aspect-square h-[88%] w-auto shrink-0 object-contain {{ $i % 2 === 1 ? 'mb-[3%] brightness-75' : '-mb-[2%]' }}"/>
             @endforeach
         </div>
-        <x-games.backdrop.games-blank />
+        <x-ui.art-backdrop drawing="games" :strength="0" />
     @else
-        <x-games.backdrop.games />
+        <x-ui.art-backdrop drawing="games" :strength="0.05" />
     @endif
     <div class="relative z-10 flex flex-col gap-8 py-12 {{ Ui::PAGE_READING }}">
         <div class="flex flex-col gap-3">

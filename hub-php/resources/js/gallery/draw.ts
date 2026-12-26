@@ -19,6 +19,7 @@ import {
   WALL_THICKNESS,
 } from "@/lib/gallery/blueprintPreview";
 import type { GalaxyShape } from "@/lib/gallery/conquestGalaxy";
+import type { PackBlueprint } from "@/lib/gallery/setupPackPreview";
 import type { RunShape } from "@/lib/gallery/warpathRun";
 import type { RunNodeType } from "@/lib/runlite/model";
 
@@ -127,54 +128,10 @@ interface LabelSystem {
   y: number;
   radius: number;
   anchor: Anchor;
-  capital?: boolean;
-  name?: string;
+  name: string;
 }
 
-function placeLabels(systems: readonly LabelSystem[]): (LabelSide | null)[] {
-  const order = systems
-    .map((_, i) => i)
-    .filter((i) => systems[i].name)
-    .sort((a, b) => Number(systems[b].capital) - Number(systems[a].capital));
-
-  const placed: LabelBox[] = [];
-  const result: (LabelSide | null)[] = systems.map(() => null);
-
-  for (const i of order) {
-    const system = systems[i];
-    const width = system.name!.length * LABEL_CHAR_WIDTH;
-    const candidates: [LabelSide, LabelBox][] = [
-      [
-        "below",
-        labelBox(
-          system.x,
-          system.y + system.radius + LABEL_GAP_FROM_STAR,
-          system.anchor,
-          width,
-        ),
-      ],
-      [
-        "above",
-        labelBox(
-          system.x,
-          system.y - system.radius - LABEL_GAP_FROM_STAR,
-          system.anchor,
-          width,
-        ),
-      ],
-    ];
-    const fit = candidates.find(
-      ([, box]) => !placed.some((p) => boxesOverlap(p, box)),
-    );
-    if (fit) {
-      placed.push(fit[1]);
-      result[i] = fit[0];
-    }
-  }
-  return result;
-}
-
-function boxFor(system: LabelSystem & { name: string }, side: LabelSide): LabelBox {
+function boxFor(system: LabelSystem, side: LabelSide): LabelBox {
   const baselineY =
     system.y + (side === "below" ? 1 : -1) * (system.radius + LABEL_GAP_FROM_STAR);
   return labelBox(
@@ -186,7 +143,7 @@ function boxFor(system: LabelSystem & { name: string }, side: LabelSide): LabelB
 }
 
 function placeReveal(
-  system: LabelSystem & { name: string },
+  system: LabelSystem,
   taken: readonly LabelBox[],
 ): LabelSide | null {
   const below = boxFor(system, "below");
@@ -209,7 +166,7 @@ export interface SystemDraw {
   textY: number | null;
 }
 
-function systemText(system: SystemDraw): string {
+export function systemText(system: SystemDraw): string {
   return (
     `<text${attrs([
       ["x", system.x],
@@ -248,14 +205,16 @@ export function conquestGalaxyArtParts(
     y: at(system.y),
     radius: 2.1,
     anchor: labelAnchor(system.x),
-    capital: true,
     name: system.name!,
   }));
-  const capitalSides = labelled ? placeLabels(capitalGeometry) : [];
-  const capitalBoxes = capitalGeometry.flatMap((geometry, idx) => {
-    const side = capitalSides[idx];
-    return side ? [boxFor(geometry, side)] : [];
-  });
+  const capitalBoxes: LabelBox[] = [];
+  const capitalSides = labelled
+    ? capitalGeometry.map((geometry) => {
+        const side = placeReveal(geometry, capitalBoxes);
+        if (side) capitalBoxes.push(boxFor(geometry, side));
+        return side;
+      })
+    : [];
   const capitalSideByIndex = new Map<number, LabelSide>();
   capitals.forEach(({ i }, idx) => {
     const side = capitalSides[idx];
@@ -717,6 +676,21 @@ function buildOrder(runs: BuildingRun[], units: Units, names: Names): string {
   );
 }
 
+/** "3 buildings, 1 terrain step, in build order". */
+function countCaption(shape: BlueprintShape): string {
+  const buildings = shape.squares.length;
+  const steps = shape.terrain.length;
+  return (
+    [
+      ...(buildings > 0
+        ? [`${buildings} ${buildings === 1 ? "building" : "buildings"}`]
+        : []),
+      ...(steps > 0 ? [`${steps} terrain ${steps === 1 ? "step" : "steps"}`] : []),
+    ].join(", ") +
+    (shape.ordered && buildings > 0 ? ", in build order" : "")
+  );
+}
+
 /** The item page's plan with its count line, designed for note and lists. */
 export function blueprintLayout(
   shape: BlueprintShape,
@@ -727,15 +701,6 @@ export function blueprintLayout(
   names: Names,
   roles: BuildingRoles,
 ): string {
-  const buildings = shape.squares.length;
-  const steps = shape.terrain.length;
-  const counts = [
-    ...(buildings > 0
-      ? [`${buildings} ${buildings === 1 ? "building" : "buildings"}`]
-      : []),
-    ...(steps > 0 ? [`${steps} terrain ${steps === 1 ? "step" : "steps"}`] : []),
-  ].join(", ");
-
   return (
     `<div class="flex flex-col gap-3">` +
     blueprintLayoutArt(
@@ -745,9 +710,7 @@ export function blueprintLayout(
       units,
       roles,
     ) +
-    `<p class="text-sm text-neutral-400">${esc(counts)}${
-      shape.ordered && buildings > 0 ? ", in build order" : ""
-    }</p>` +
+    `<p class="text-sm text-neutral-400">${esc(countCaption(shape))}</p>` +
     (designedFor
       ? `<p class="text-sm text-neutral-400">Designed for ${esc(designedFor)}</p>`
       : "") +
@@ -763,35 +726,16 @@ export function blueprintLayout(
 /** The box a setup pack draws a layout in, matching `aspect-[4/3]`. */
 export const LAYOUT_BOX: PlanBox = { width: 320, height: 240 };
 
-/** A layout a setup pack carries, as `setupPackBlueprints` returns it. */
-export interface PackLayout {
-  name: string;
-  game: string | null;
-  shape: BlueprintShape;
-}
-
 /** The Blueprints section of a setup pack page. */
 export function packBlueprints(
-  blueprints: PackLayout[],
+  blueprints: PackBlueprint[],
   gameKey: string | null,
   units: Units,
   roles: BuildingRoles,
 ): string {
   const items = blueprints
     .map((layout) => {
-      const buildings = layout.shape.squares.length;
-      const steps = layout.shape.terrain.length;
       const ours = layout.game === null || layout.game === gameKey;
-      const caption =
-        [
-          ...(buildings > 0
-            ? [`${buildings} ${buildings === 1 ? "building" : "buildings"}`]
-            : []),
-          ...(steps > 0
-            ? [`${steps} terrain ${steps === 1 ? "step" : "steps"}`]
-            : []),
-        ].join(", ") +
-        (layout.shape.ordered && buildings > 0 ? ", in build order" : "");
       return (
         `<li class="flex flex-col gap-2">` +
         blueprintLayoutArt(
@@ -802,7 +746,7 @@ export function packBlueprints(
           ours ? roles : NO_ROLES,
         ) +
         `<p class="break-words text-sm text-neutral-100">${esc(layout.name.trim() || "Untitled layout")}</p>` +
-        `<p class="text-sm text-neutral-400">${esc(caption)}</p></li>`
+        `<p class="text-sm text-neutral-400">${esc(countCaption(layout.shape))}</p></li>`
       );
     })
     .join("");

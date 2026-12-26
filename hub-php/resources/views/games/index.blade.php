@@ -7,7 +7,7 @@
 
 @section('content')
 <main id="main-content" tabindex="-1" class="relative flex-1">
-    <x-games.backdrop.games />
+    <x-ui.art-backdrop drawing="games" :strength="0.05" />
     <div class="relative z-10 flex flex-col gap-8 py-12 {{ Ui::PAGE_READING }}">
         <x-ui.page-header title="Games">
             The games people play, what they are called, and every unit in them. <a class="{{ Ui::LINK }}" href="/add">Add your own game</a>

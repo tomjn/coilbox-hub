@@ -5,6 +5,7 @@ namespace App\Domain\Replays;
 use App\Domain\Replays\Lua\Awards;
 use App\Domain\Replays\Stream\ChatMessage;
 use App\Domain\Replays\Stream\Event;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
@@ -18,7 +19,7 @@ use RuntimeException;
 final class ReplayChecks
 {
     /** Seconds to wait for the mirror, leaving the rest of the job's 80 for the check. */
-    public const FETCH_TIMEOUT = 60;
+    private const FETCH_TIMEOUT = 60;
 
     /**
      * Checks one replay. Answers `listed`, the refusal's reason, or null when
@@ -110,24 +111,38 @@ final class ReplayChecks
     /** The replay's file from the mirror it was uploaded to. */
     public static function fetch(object $row): string
     {
+        return self::request($row, '/replays/'.$row->game_id.'.sdfz', 'replay')->body();
+    }
+
+    /**
+     * The mirror's answer for a file, stopped at the size the upload gave.
+     * With `$sink` the file goes to that path and is not held in memory.
+     *
+     * @param  object  $row  the upload's `size` and `upload_mirror_id`
+     * @param  string  $what  what the file is, for the messages
+     *
+     * @throws RuntimeException when the mirror does not give the file
+     */
+    public static function request(object $row, string $path, string $what, ?string $sink = null): Response
+    {
         $base = DB::table('mirror')->where('id', $row->upload_mirror_id)->value('base_url');
         if ($base === null) {
             throw new RuntimeException("The mirror {$row->upload_mirror_id} is not in the hub's list.");
         }
         $size = (int) $row->size;
         $response = Http::timeout(self::FETCH_TIMEOUT)->withOptions([
-            // Stop reading at the size the upload gave, so a wrong file cannot fill memory.
-            'progress' => function ($total, $downloaded) use ($size) {
+            // Stop reading at the size the upload gave, so a wrong file cannot fill memory or the disk.
+            'progress' => function ($total, $downloaded) use ($size, $what) {
                 if ($total > $size || $downloaded > $size) {
-                    throw new RuntimeException('The mirror is sending more than the replay\'s '.$size.' bytes.');
+                    throw new RuntimeException("The mirror is sending more than the {$what}'s {$size} bytes.");
                 }
             },
-        ])->get(rtrim((string) $base, '/').'/replays/'.$row->game_id.'.sdfz');
+        ] + ($sink === null ? [] : ['sink' => $sink]))->get(rtrim((string) $base, '/').$path);
         if (! $response->successful()) {
-            throw new RuntimeException("The mirror answered {$response->status()} for the replay file.");
+            throw new RuntimeException("The mirror answered {$response->status()} for the {$what} file.");
         }
 
-        return $response->body();
+        return $response;
     }
 
     /** @return string the reason */
@@ -190,11 +205,7 @@ final class ReplayChecks
             $starts = $replay->stream->startPositions();
             $teams = [];
             foreach ($script->teams as $id => $team) {
-                $sample = $end->finalTotals($id);
-                $totals = [];
-                foreach (ReplaySummary::TOTALS as $key) {
-                    $totals[$key] = $sample?->{lcfirst(str_replace('_', '', ucwords($key, '_')))};
-                }
+                $totals = $end->finalTotals($id)?->totals() ?? array_fill_keys(ReplaySummary::TOTALS, null);
                 $teams[] = ['game_id' => $gameId, 'team' => $id, 'ally_team' => $team->allyTeam,
                     'won' => in_array($team->allyTeam, $winners, true)] + $totals + [
                         'start_x' => $starts[$id]->x ?? null, 'start_z' => $starts[$id]->z ?? null,

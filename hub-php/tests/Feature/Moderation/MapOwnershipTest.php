@@ -138,7 +138,9 @@ class MapOwnershipTest extends ModerationTestCase
         $this->assertSame('refused', AuthorMerge::merge($moderator, 'beherith', [str_repeat('k', 257)], '', ''));
         $this->assertSame('refused', AuthorMerge::merge($moderator, str_repeat('k', 257), ['bherith'], '', ''));
         $this->assertSame('refused', AuthorMerge::merge($moderator, 'beherith', ['bherith'], '', str_repeat('n', 2001)));
+        $this->assertSame('refused', AuthorMerge::merge($moderator, 'beherith', ['bherith'], str_repeat('n', 257), ''));
         $this->assertSame(0, DB::table('author_alias')->count());
+        $this->assertSame(0, DB::table('author_name')->count());
     }
 
     public function test_anybody_reads_the_recorded_merges(): void

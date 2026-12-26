@@ -419,6 +419,7 @@ class ReplayPageTest extends ModerationTestCase
         $this->get('/replays/ffffffffffffffffffffffffffffffff')->assertNotFound();
         $this->get('/replays/not-a-game-id')->assertNotFound();
         $this->get('/replays/'.strtoupper(self::SF))->assertNotFound();
+        $this->get('/replays/'.self::SF.'%0A')->assertNotFound();
         DB::table('replay')->where('game_id', self::SF)->update(['state' => 'removed']);
         $this->get('/replays/'.self::SF)->assertNotFound();
         $this->get('/replays/'.self::SF.'/heat.png')->assertNotFound();
