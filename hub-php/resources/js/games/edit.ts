@@ -2,8 +2,7 @@ import { sendGameImage } from "./imageUpload";
 
 /**
  * The parts of a game's edit page that need the browser: the two ordered
- * lists, from the Next app's `DownloadSourcesForm.tsx` and
- * `ConquestFactionsForm.tsx`, and the picture uploads, from `GameImageForm.tsx`.
+ * lists and the picture uploads.
  *
  * Each list is held here and written into one hidden JSON field on every
  * change, because order is part of what it means and parallel fields would

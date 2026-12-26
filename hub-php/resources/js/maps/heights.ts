@@ -1,18 +1,16 @@
 /**
  * Turning a height overlay's pixels back into elmos (#194).
  *
- * Arithmetic and nothing else. No database, no three.js and no browser API, so
- * the browser chunk that draws the terrain can import it without dragging the
- * resolver in behind it, and a test can check the numbers without a canvas.
+ * Arithmetic and nothing else: no database, three.js or browser API.
  *
  * ## The range is the picture's, not the map's
  *
- * `public.asset.world_height_min` and `world_height_max` are documented as the
+ * `asset.world_height_min` and `world_height_max` are documented as the
  * elmo height this picture's darkest and brightest samples mean. #181 rescales
  * each stored overlay into the window that map's own samples occupy, so the pair
  * on the row is what decodes that particular file and nothing else does.
  *
- * `public.map.world_height_min` and `world_height_max` are the terrain's own
+ * `map.world_height_min` and `world_height_max` are the terrain's own
  * span. They are different numbers, they are right there on the facts the page
  * already has, and decoding with them gives terrain that looks plausible and is
  * wrong. Whoever comes to this next will reach for the catalog's pair, which is

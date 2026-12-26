@@ -36,8 +36,6 @@
     unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
-/* Copied from the Next app's app/globals.css. */
-
 /* The page and card colours of coilbox.org's dark theme. There is no light
    theme on purpose, so the site reads as the same product as the app. */
 :root {
@@ -185,8 +183,7 @@ summary {
     -webkit-tap-highlight-color: rgb(255 255 255 / 0.1);
 }
 
-/* Cross-document view transitions replace React's ViewTransition: one page
-   fades into the next, the header stays put. */
+/* One page fades into the next, the header stays put. */
 @view-transition {
     navigation: auto;
 }
