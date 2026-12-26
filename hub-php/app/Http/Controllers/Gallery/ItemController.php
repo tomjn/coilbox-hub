@@ -84,21 +84,28 @@ class ItemController extends Controller
     /** Anyone may report, signed in or not. The moderators see the reason. */
     public function report(Request $request, string $id): RedirectResponse
     {
-        $reason = trim((string) $request->input('reason', ''));
-        if ($reason !== '') {
-            try {
-                Reports::file([
-                    'item_id' => (string) $request->input('item_id', $id),
-                    'reason' => mb_substr($reason, 0, Reports::MAX_REASON),
-                    'reporter_id' => HubSession::userId(),
-                ]);
-            } catch (ReportRefused|QueryException $e) {
-                report($e);
-            }
-            HubCache::invalidate([HubCache::item($id)]);
-        }
+        $back = redirect()->back(fallback: '/item/'.$id)->withFragment('item-report');
+        $answer = fn (bool $ok, string $message) => $back->with('itemReport', ['id' => $id, 'ok' => $ok, 'message' => $message]);
 
-        return redirect()->back(fallback: '/item/'.$id)->with('reported', $id);
+        $reason = trim((string) $request->input('reason', ''));
+        if ($reason === '') {
+            return $answer(false, 'Say what is wrong, in a sentence or two.')->withInput($request->only('reason'));
+        }
+        try {
+            // False means a report on this item is already open. Dropping this one is intended.
+            Reports::file([
+                'item_id' => (string) $request->input('item_id', $id),
+                'reason' => mb_substr($reason, 0, Reports::MAX_REASON),
+                'reporter_id' => HubSession::userId(),
+            ]);
+        } catch (ReportRefused|QueryException $e) {
+            report($e);
+
+            return $answer(false, 'That could not be sent. Try again in a few minutes.')->withInput($request->only('reason'));
+        }
+        HubCache::invalidate([HubCache::item($id)]);
+
+        return $answer(true, 'Reported. Thank you.');
     }
 
     /**
