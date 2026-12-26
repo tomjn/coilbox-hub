@@ -129,7 +129,6 @@ class LocalMapsTest extends ModerationTestCase
     public function test_a_lookup_answers_with_the_mirror_copies_then_the_owners_downloads(): void
     {
         $sha = str_repeat('ab', 32);
-        $this->seedMapLicence();
         $this->seedMapArchive('Comet 1.0', ['https://m.test']);
         $this->seedMap(self::COMET, 'Comet 1.0', 'comet', ['display_name' => 'Comet', 'map_version' => '1.0', 'archive_filename' => 'comet_1.0.sd7', 'water_coverage' => 0.5, 'curated_tags' => '["classic"]', 'appearance' => '{"sky":"blue"}']);
         $this->seedMap(self::DUNE, 'Dune 1.0', 'dune');
@@ -157,7 +156,6 @@ class LocalMapsTest extends ModerationTestCase
 
     public function test_a_lookup_gives_null_for_a_map_version_and_archive_filename_the_catalogue_lacks(): void
     {
-        $this->seedMapLicence();
         $this->seedMap(self::DUNE, 'Dune 1.0', 'dune');
 
         $facts = $this->postJson('/api/v1/maps/lookup', ['names' => ['Dune 1.0']])->assertOk()->json('results.0.map');
@@ -170,7 +168,6 @@ class LocalMapsTest extends ModerationTestCase
 
     public function test_the_listing_filters_by_author_tag_play_players_and_size(): void
     {
-        $this->seedMapLicence();
         $this->seedMap(self::COMET, 'Comet 1.0', 'comet', ['description' => 'Rocky islands in a frozen sea', 'water_coverage' => 0.5]);
         $this->seedMap(self::DUNE, 'Dune 1.0', 'dune', ['description' => 'Running sand', 'width_elmos' => 20000]);
         $this->seedCredits(self::COMET, [['[teh]Beherith', 'beherith']]);
@@ -212,7 +209,6 @@ class LocalMapsTest extends ModerationTestCase
 
     public function test_a_profile_lists_the_maps_and_games_the_account_owns_not_the_ones_it_sent(): void
     {
-        $this->seedMapLicence();
         DB::table('profile')->insert(['user_id' => self::USER, 'display_name' => 'Zyx Owner', 'created_at' => '2026-10-01 10:00:00.000000', 'updated_at' => '2026-10-01 10:00:00.000000']);
         DB::table('game')->insert([
             'id' => 'bbbbbbbb-0000-4000-8000-000000000001', 'shortname' => 'ZYX', 'display_name' => 'Zyx Game', 'links' => '[]', 'conquest_factions' => '[]',

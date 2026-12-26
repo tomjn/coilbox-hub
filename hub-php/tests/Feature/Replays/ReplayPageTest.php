@@ -29,16 +29,11 @@ class ReplayPageTest extends ModerationTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config([
-            'hub.mirrors.secret_key' => self::fixtureKeys()['hub_secret_key'],
-            'hub.mirrors.next_secret_key' => '',
-            'app.url' => 'https://hub.test',
-        ]);
         $this->replayMirror();
         Queue::fake();
     }
 
-    /** The map catalogue holds a map with a minimap and a licence that lets it be shown. */
+    /** The map catalogue holds a map with a minimap. */
     private function catalogue(string $mapName, string $slug, int $width, int $height): void
     {
         $now = '2026-10-01 10:00:00.000000';
@@ -49,12 +44,6 @@ class ReplayPageTest extends ModerationTestCase
             'appearance' => '{}', 'curated_tags' => '[]', 'source_hash' => 'h', 'source_archive' => $slug,
             'catalog_version' => 1, 'facts_digest' => 'd', 'seen_at' => $now, 'created_at' => $now, 'updated_at' => $now,
         ]);
-        if (DB::table('asset_licence')->doesntExist()) {
-            DB::table('asset_licence')->insert([
-                'id' => 'bbbbbbbb-0000-4000-8000-000000000001', 'all_maps' => true, 'checked_at' => $now, 'checked_by' => 'test',
-                'redistribute_extracted' => 'allowed', 'redistribute_rendered' => 'allowed', 'created_at' => $now, 'updated_at' => $now,
-            ]);
-        }
         DB::table('asset')->insert([
             'id' => 'cccccccc-0000-4000-8000-00000000000'.$n, 'map_name' => $mapName, 'variant' => 'minimap',
             'source_hash' => 'raw', 'hash' => str_repeat((string) $n, 64), 'encode_profile' => 'webp', 'path' => 'maps/'.$slug.'.webp',
@@ -74,8 +63,7 @@ class ReplayPageTest extends ModerationTestCase
     private function listSf(): void
     {
         $this->catalogue('Tumult', 'tumult', 6144, 6144);
-        $this->uploaded(self::SF, 'sf-tumult', self::summary('sf-tumult'), 'Player');
-        $this->check(self::SF);
+        $this->checkSfTumult();
         $this->assertSame('listed', DB::table('replay')->where('game_id', self::SF)->value('state'));
     }
 
@@ -466,8 +454,7 @@ class ReplayPageTest extends ModerationTestCase
 
     public function test_a_replay_with_no_map_size_gets_heat_when_its_facts_are_read_again(): void
     {
-        $this->uploaded(self::SF, 'sf-tumult', self::summary('sf-tumult'), 'Player');
-        $this->check(self::SF);
+        $this->checkSfTumult();
         $this->assertNull(DB::table('replay')->where('game_id', self::SF)->value('order_heat'));
         $this->artisan('replays:page-facts')->expectsOutputToContain('Wrote 0 replays.')->assertSuccessful();
 

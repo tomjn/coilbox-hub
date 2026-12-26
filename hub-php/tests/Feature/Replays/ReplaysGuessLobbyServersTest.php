@@ -22,11 +22,7 @@ class ReplaysGuessLobbyServersTest extends ModerationTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config([
-            'app.url' => 'https://hub.test',
-            'hub.mirrors.secret_key' => self::fixtureKeys()['hub_secret_key'], 'hub.mirrors.next_secret_key' => '',
-            'hub.mirrors.reservation' => 86400,
-        ]);
+        config(['hub.mirrors.reservation' => 86400]);
         $this->replayMirror();
         Queue::fake();
         foreach ([['Beyond All Reason', self::S4], ['Zero-K', 'zero-k.info'], ['Recoil', 'lobby.recoilengine.org'], ['Other', 'other.test']] as [$label, $host]) {

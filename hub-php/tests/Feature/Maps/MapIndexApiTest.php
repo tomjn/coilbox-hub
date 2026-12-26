@@ -23,7 +23,6 @@ class MapIndexApiTest extends TestCase
 
     private function catalogue(): void
     {
-        $this->seedMapLicence();
         $this->seedMap(self::COMET, 'Comet 1.0', 'comet', [
             'display_name' => 'Comet', 'map_version' => '1.0', 'archive_filename' => 'comet_1.0.sd7', 'water_coverage' => 0.5,
             'description' => 'Rocky islands in a frozen sea', 'created_at' => '2026-10-02 10:00:00.000000',
@@ -72,7 +71,6 @@ class MapIndexApiTest extends TestCase
 
     public function test_a_held_minimap_is_the_picture_the_pictures_route_would_give(): void
     {
-        $this->seedMapLicence();
         $this->seedMapPicture('Comet 1.0');
         $this->seedMap(self::COMET, 'Comet 1.0', 'comet');
         $this->seedMap(self::DUNE, 'Dune 1.0', 'dune');
