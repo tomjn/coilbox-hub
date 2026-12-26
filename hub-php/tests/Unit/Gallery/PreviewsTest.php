@@ -7,6 +7,16 @@ use PHPUnit\Framework\TestCase;
 
 class PreviewsTest extends TestCase
 {
+    public function test_challenge_numbers_print_as_the_app_prints_them(): void
+    {
+        $stats = Previews::challengeStats(['settings' => [
+            'nodeCount' => 3, 'factionCount' => 1.2, 'difficulty' => 0, 'ascension' => 'high', 'layout' => 'ring',
+        ]]);
+
+        $this->assertSame([['Systems', '3'], ['Enemies', '1.2'], ['Layout', 'ring']], $stats);
+        $this->assertSame([['Systems', '0.30000000000000004']], Previews::challengeStats(['settings' => ['nodeCount' => 0.1 + 0.2]]));
+    }
+
     public function test_colour_is_read_as_a_coilbox_rgb_tuple_not_an_rgb_object(): void
     {
         $this->assertSame('rgb(230 61 51)', Previews::participantColorCss([0.9, 0.24, 0.2]));
