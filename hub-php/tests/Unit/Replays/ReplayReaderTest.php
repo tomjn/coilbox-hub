@@ -158,7 +158,7 @@ class ReplayReaderTest extends TestCase
         $this->assertSame('Tumult', $r->script->map);
         $this->assertSame('Player', $r->script->players[0]->name);
         $ai = $r->script->ais[0];
-        $this->assertSame(['Enemy', 'NullAI', 1, 1, 0], [$ai->name, $ai->shortName, $ai->team, $ai->allyTeam, $ai->host]);
+        $this->assertSame(['Enemy', 1, 1], [$ai->name, $ai->team, $ai->allyTeam]);
         $this->assertNull($r->script->allyTeams[0]->startBox);
 
         $starts = $r->stream->startPositions();

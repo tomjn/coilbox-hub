@@ -70,13 +70,9 @@ final readonly class StartScript
             $ais[$id] = new Ai(
                 id: $id,
                 name: $a->get('name') ?? '',
-                shortName: $a->get('shortname') ?? '',
-                version: self::nonEmpty($a->get('version')),
                 team: $team,
                 allyTeam: $teams[$team]->allyTeam ?? null,
                 side: $teams[$team]->side ?? null,
-                colour: $teams[$team]->colour ?? null,
-                host: $a->int('host'),
             );
         }
 
