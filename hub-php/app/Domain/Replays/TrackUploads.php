@@ -85,7 +85,7 @@ final class TrackUploads
         }
 
         DB::transaction(function () use ($mirrorId, $held) {
-            $now = self::now();
+            $now = now('UTC')->format('Y-m-d H:i:s.u');
             $rows = DB::table('replay_track')->where('state', 'uploading')->where('upload_mirror_id', $mirrorId)
                 ->whereIn('sha256', $held)->lockForUpdate()->get(['game_id', 'format_version', 'replacing']);
             foreach ($rows as $row) {
@@ -125,7 +125,7 @@ final class TrackUploads
      */
     private static function reserve(string $user, string $gameId, int $version, string $sha256, int $size, HubKeys $keys, ?object $row, ?object $listed): array
     {
-        $now = self::now();
+        $now = now('UTC')->format('Y-m-d H:i:s.u');
         $live = $row !== null && $row->reserved_until !== null && (string) $row->reserved_until >= $now;
         if ($live && $row->uploader !== $user) {
             return ['status' => 409, 'body' => [
@@ -183,11 +183,6 @@ final class TrackUploads
     private static function row(string $gameId, int $version, bool $replacing): Builder
     {
         return DB::table('replay_track')->where('game_id', $gameId)->where('format_version', $version)->where('replacing', $replacing);
-    }
-
-    private static function now(): string
-    {
-        return CarbonImmutable::now('UTC')->format('Y-m-d H:i:s.u');
     }
 
     /** @return array{status: int, body: array<string, mixed>} */

@@ -10,7 +10,6 @@ use App\Domain\Assets\StagedStorage;
 use App\Domain\Games\ImageUpload;
 use App\Domain\Widgets\WidgetEdit;
 use App\Support\HubCache;
-use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -62,7 +61,7 @@ final class SkinEdit
                 'image_path' => $path,
                 'image_hash' => hash('sha256', $bytes),
                 'image_staged_tier' => 'bucket',
-                'updated_at' => self::now(),
+                'updated_at' => now('UTC')->format('Y-m-d H:i:s.u'),
             ]));
         } catch (PicturePathReserved $e) {
             Log::error("skinImage: {$path} was not claimed", ['error' => $e->getMessage()]);
@@ -81,17 +80,12 @@ final class SkinEdit
     public static function removeImage(string $id): array
     {
         $path = DB::table('skin')->where('id', $id)->value('image_path');
-        DB::table('skin')->where('id', $id)->update(['image_path' => null, 'image_hash' => null, 'image_staged_tier' => null, 'updated_at' => self::now()]);
+        DB::table('skin')->where('id', $id)->update(['image_path' => null, 'image_hash' => null, 'image_staged_tier' => null, 'updated_at' => now('UTC')->format('Y-m-d H:i:s.u')]);
         HubCache::invalidate([HubCache::skin($id)]);
         if (is_string($path)) {
             StagedObjects::remove([$path]);
         }
 
         return ['ok' => true, 'message' => self::MESSAGES['imageRemoved']];
-    }
-
-    private static function now(): string
-    {
-        return CarbonImmutable::now('UTC')->format('Y-m-d H:i:s.u');
     }
 }

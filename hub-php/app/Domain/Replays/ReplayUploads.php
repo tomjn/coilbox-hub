@@ -76,7 +76,7 @@ final class ReplayUploads
         }
 
         return DB::transaction(function () use ($mirrorId, $held) {
-            $now = self::now();
+            $now = now('UTC')->format('Y-m-d H:i:s.u');
             $gameIds = DB::table('replay')->where('state', 'uploading')->where('upload_mirror_id', $mirrorId)
                 ->whereIn('sha256', $held)->lockForUpdate()->pluck('game_id')->all();
             if ($gameIds === []) {
@@ -105,7 +105,7 @@ final class ReplayUploads
      */
     private static function begin(string $user, bool $autohost, array $request, bool $seeded, HubKeys $keys): array
     {
-        $now = self::now();
+        $now = now('UTC')->format('Y-m-d H:i:s.u');
         $gameId = $request['game_id'];
         $sender = ['game_id' => $gameId, 'user_id' => $user, 'name' => $request['name'], 'sent_at' => $now, 'seeded' => $seeded,
             'lobby_host' => $request['lobby']['host'] ?? null, 'lobby_port' => $request['lobby']['port'] ?? null, 'autohost' => $autohost];
@@ -249,11 +249,6 @@ final class ReplayUploads
         }
 
         return ['game_id' => $gameId, 'sha256' => $sha256, 'size' => $size, 'name' => $name, 'summary' => $summary, 'lobby' => $lobby];
-    }
-
-    private static function now(): string
-    {
-        return CarbonImmutable::now('UTC')->format('Y-m-d H:i:s.u');
     }
 
     private static function epoch(string $stored): int
