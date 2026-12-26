@@ -77,23 +77,27 @@ final class AnalysisFacts
             'by_unit' => self::byUnit($lines, $units, $allies),
             // Added within version 1 too, so facts kept earlier lack it.
             'firsts' => self::firsts($lines, $units, $allies),
+            // Units (#807). A captured unit was taken, not given.
             // Added within version 1 too, so facts kept earlier lack it.
-            'given' => self::given($lines, $allies),
+            'given' => self::firstHelp($lines, $allies, 'unit_given', fn (array $line) => ($line['captured'] ?? false) !== true),
+            // Metal or energy (tomjn/coilbox#5585). The line's frame is when the share was asked for.
             // Added within version 1 too. Logs from logger version 9 have the lines, and older facts lack the key.
-            'transfers' => self::transfers($lines, $allies),
+            'transfers' => self::firstHelp($lines, $allies, 'resource_transfer',
+                fn (array $line) => in_array($line['resource'] ?? null, ['metal', 'energy'], true) && self::num($line['amount'] ?? null) > 0),
         ];
     }
 
     /**
-     * When an ally first shared metal or energy with each team, in game
-     * seconds from the start. The line's frame is when the share was
-     * asked for. Teams never given a share are left out. The issue for the line is tomjn/coilbox#5585.
+     * When an ally first helped each team, in game seconds from the start,
+     * from the lines of `$kind` that `$counts` takes. Teams never helped are
+     * left out.
      *
      * @param  list<array<string, mixed>>  $lines
      * @param  array<int, int>  $allies
+     * @param  callable(array<string, mixed>): bool  $counts
      * @return list<array{team: int, seconds: int}>
      */
-    private static function transfers(array $lines, array $allies): array
+    private static function firstHelp(array $lines, array $allies, string $kind, callable $counts): array
     {
         $start = self::num(self::first($lines, 'game_start')['frame'] ?? null) ?? 0;
         $out = [];
@@ -101,38 +105,7 @@ final class AnalysisFacts
             $frame = self::num($line['frame'] ?? null);
             $team = self::num($line['team'] ?? null);
             $from = self::num($line['from'] ?? null);
-            $amount = self::num($line['amount'] ?? null);
-            if ($line['kind'] !== 'resource_transfer' || ! in_array($line['resource'] ?? null, ['metal', 'energy'], true)
-                || $frame === null || $team === null || $from === null || $amount === null || $amount <= 0
-                || (int) $team === (int) $from || ! isset($allies[(int) $team], $allies[(int) $from]) || $allies[(int) $team] !== $allies[(int) $from]) {
-                continue;
-            }
-            $seconds = max(0, intdiv((int) ($frame - $start), Replay::FRAMES_PER_SECOND));
-            $out[(int) $team] = min($out[(int) $team] ?? PHP_INT_MAX, $seconds);
-        }
-        ksort($out);
-
-        return array_map(fn ($team, $seconds) => ['team' => $team, 'seconds' => $seconds], array_keys($out), array_values($out));
-    }
-
-    /**
-     * When an ally first gave each team a unit, in game seconds from the
-     * start (#807). A captured unit was taken, not given. Teams never given a
-     * unit are left out.
-     *
-     * @param  list<array<string, mixed>>  $lines
-     * @param  array<int, int>  $allies
-     * @return list<array{team: int, seconds: int}>
-     */
-    private static function given(array $lines, array $allies): array
-    {
-        $start = self::num(self::first($lines, 'game_start')['frame'] ?? null) ?? 0;
-        $out = [];
-        foreach ($lines as $line) {
-            $frame = self::num($line['frame'] ?? null);
-            $team = self::num($line['team'] ?? null);
-            $from = self::num($line['from'] ?? null);
-            if ($line['kind'] !== 'unit_given' || ($line['captured'] ?? false) === true || $frame === null || $team === null || $from === null
+            if ($line['kind'] !== $kind || $frame === null || $team === null || $from === null || ! $counts($line)
                 || (int) $team === (int) $from || ! isset($allies[(int) $team], $allies[(int) $from]) || $allies[(int) $team] !== $allies[(int) $from]) {
                 continue;
             }
