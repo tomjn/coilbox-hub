@@ -79,7 +79,7 @@ test("each picture is tinted once for each colour and reused at every zoom", () 
   for (let i = 0; i < 5; i++) sprites.sprite("tank", "#f00", 2);
   sprites.sprite("tank", "#00f", 2);
   expect(sprites.sprite("tank", "#f00", 2)).toBe(red);
-  expect(sprites.tinted).toBe(2);
+  expect(edges).toHaveLength(2);
   // Tinted at the largest it is drawn, so a zoomed in icon is never stretched.
   expect(edges[0]).toBe(Math.ceil(sprites.edge("tank", 100, 2)));
   expect(sprites.sprite("missing", "#f00", 2)).toBeNull();

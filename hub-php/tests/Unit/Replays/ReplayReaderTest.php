@@ -57,10 +57,7 @@ class ReplayReaderTest extends TestCase
         $this->assertSame([], $s->ais);
         $charlson = $s->players[3];
         $this->assertSame('Charlson', $charlson->name);
-        $this->assertSame([3, 0, 'Cortex', 'EG', '[23.22]', 23.22, 6.68], [
-            $charlson->team, $charlson->allyTeam, $charlson->side, $charlson->countryCode,
-            $charlson->skill, $charlson->rating(), $charlson->skillUncertainty,
-        ]);
+        $this->assertSame([3, 0, 'Cortex'], [$charlson->team, $charlson->allyTeam, $charlson->side]);
         $this->assertTrue($s->players[6]->spectator);
         $this->assertNull($s->players[6]->team);
         $this->assertSame(['left' => 0.0, 'top' => 0.0, 'right' => 1.0, 'bottom' => 0.3], $s->allyTeams[0]->startBox);
@@ -78,11 +75,9 @@ class ReplayReaderTest extends TestCase
             '2/lua' => 295, '2/selection' => 145, '3/lua' => 349, '3/selection' => 107,
             '4/lua' => 195, '4/selection' => 85, '5/lua' => 225, '5/selection' => 134,
         ], $this->orderCounts($r));
-        $this->assertCount(76, $r->stream->selections);
         $this->assertCount(46, $r->stream->chat);
         $this->assertSame('ex go ahead', $r->stream->chat[0]->text);
         $this->assertSame(-1, $r->stream->chat[0]->frame);
-        $this->assertCount(24, $r->stream->systemMessages);
 
         $died = $r->stream->eventsOf(Event::TEAM_DIED);
         $this->assertSame([0, 1, 2], array_map(fn (Event $e) => $e->data['team'], $died));
@@ -138,12 +133,13 @@ class ReplayReaderTest extends TestCase
         $value = $awards[0]->value;
         $this->assertInstanceOf(Awards::class, $value);
         $this->assertCount(13, $value->awards);
-        $this->assertSame(
-            [[5, 18970600.0], [3, 10094460.0], [4, 9247160.0]],
-            array_map(fn ($a) => [$a->team, $a->value], $value->named('fightingUnitsDestroyed')),
-        );
-        $this->assertSame([[2, 1299408.63]], array_map(fn ($a) => [$a->team, $a->value], $value->named('mostDamageTaken')));
-        $this->assertSame([[null, null]], array_map(fn ($a) => [$a->team, $a->value], $value->named('cow')));
+        $named = fn (string $name) => array_values(array_map(
+            fn ($a) => [$a->team, $a->value],
+            array_filter($value->awards, fn ($a) => $a->name === $name),
+        ));
+        $this->assertSame([[5, 18970600.0], [3, 10094460.0], [4, 9247160.0]], $named('fightingUnitsDestroyed'));
+        $this->assertSame([[2, 1299408.63]], $named('mostDamageTaken'));
+        $this->assertSame([[null, null]], $named('cow'));
     }
 
     public function test_it_reads_a_splinter_faction_replay(): void
@@ -157,7 +153,7 @@ class ReplayReaderTest extends TestCase
         $this->assertSame('Tumult', $r->script->map);
         $this->assertSame('Player', $r->script->players[0]->name);
         $ai = $r->script->ais[0];
-        $this->assertSame(['Enemy', 'NullAI', 1, 1, 0], [$ai->name, $ai->shortName, $ai->team, $ai->allyTeam, $ai->host]);
+        $this->assertSame(['Enemy', 1, 1], [$ai->name, $ai->team, $ai->allyTeam]);
         $this->assertNull($r->script->allyTeams[0]->startBox);
 
         $starts = $r->stream->startPositions();
@@ -190,7 +186,8 @@ class ReplayReaderTest extends TestCase
         $this->assertSame('Metal Factions v2.58', $r->script->gameType);
         $this->assertSame('Valles Marineris 2.6.1', $r->script->map);
         $probe = $r->script->players[0];
-        $this->assertSame(['probe', 0, 0, 'aven', [1.0, 0.0, 0.0]], [$probe->name, $probe->team, $probe->allyTeam, $probe->side, $probe->colour]);
+        $this->assertSame(['probe', 0, 0, 'aven'], [$probe->name, $probe->team, $probe->allyTeam, $probe->side]);
+        $this->assertSame([1.0, 0.0, 0.0], $r->script->teams[0]->colour);
 
         $starts = $r->stream->startPositions();
         $this->assertSame([672.0, 0.0, 6135.0], [$starts[0]->x, $starts[0]->y, $starts[0]->z]);

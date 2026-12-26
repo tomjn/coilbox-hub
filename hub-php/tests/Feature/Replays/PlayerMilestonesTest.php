@@ -48,7 +48,7 @@ class PlayerMilestonesTest extends ModerationTestCase
         $this->assertSame('listed', DB::table('replay')->where('game_id', self::SF)->value('state'));
         $this->game = (string) DB::table('replay')->where('game_id', self::SF)->value('game');
         $this->milestones();
-        $this->assertNull(LobbyServers::create('Beyond All Reason', self::HOST, 8200, self::MODERATOR));
+        $this->assertSame([], LobbyServers::add(['label' => 'Beyond All Reason', 'host' => self::HOST, 'port' => 8200], self::MODERATOR)['errors']);
         $this->assertNull(LobbyServers::setSlug((int) DB::table('lobby_server')->value('id'), 'bar'));
         $analysis = DB::table('replay_analysis_submission')->insertGetId([
             'game_id' => self::SF, 'user_id' => self::USER, 'logger_version' => 6, 'sha256' => hash('sha256', $events = file_get_contents(base_path('tests/Fixtures/replays/sf-tumult.events.jsonl'))),

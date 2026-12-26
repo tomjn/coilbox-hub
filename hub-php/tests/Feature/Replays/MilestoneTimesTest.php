@@ -577,7 +577,7 @@ class MilestoneTimesTest extends ModerationTestCase
     /** Both matches' human seat is account 7 on a server with player pages. */
     private function accounts(): void
     {
-        $this->assertNull(LobbyServers::create('Main', 'lobby.test', 8200, self::MODERATOR));
+        $this->assertSame([], LobbyServers::add(['label' => 'Main', 'host' => 'lobby.test', 'port' => 8200], self::MODERATOR)['errors']);
         $this->assertNull(LobbyServers::setSlug((int) DB::table('lobby_server')->value('id'), 'main'));
         DB::table('replay')->update(['lobby_host' => 'lobby.test', 'lobby_port' => 8200]);
         DB::table('replay_player')->where('kind', 'player')->update(['account_id' => 7]);

@@ -39,7 +39,7 @@ class LobbyServerOwnershipTest extends ModerationTestCase
             'app.url' => 'https://hub.test',
         ]);
         Storage::fake('staged');
-        $this->assertNull(LobbyServers::create('Beyond All Reason', 'server4.beyondallreason.info', 8200, self::MODERATOR));
+        $this->assertSame([], LobbyServers::add(['label' => 'Beyond All Reason', 'host' => 'server4.beyondallreason.info', 'port' => 8200], self::MODERATOR)['errors']);
         $this->id = (int) DB::table('lobby_server')->value('id');
         $this->assertNull(LobbyServers::setSlug($this->id, 'bar'));
         DB::table('lobby_server_address')->where('lobby_server_id', $this->id)->update(['protocol' => 'tachyon', 'tls' => 'direct', 'self_signed' => true]);

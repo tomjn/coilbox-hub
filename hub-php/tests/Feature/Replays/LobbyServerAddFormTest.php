@@ -138,8 +138,8 @@ class LobbyServerAddFormTest extends ModerationTestCase
 
     public function test_a_server_without_an_address_name_is_marked_on_the_moderation_page(): void
     {
-        $this->assertNull(LobbyServers::create('Nameless', self::BAR, 8200, self::MODERATOR));
-        $this->assertNull(LobbyServers::create('Named', 'lobby.springrts.com', 8200, self::MODERATOR));
+        $this->assertSame([], LobbyServers::add(['label' => 'Nameless', 'host' => self::BAR, 'port' => 8200], self::MODERATOR)['errors']);
+        $this->assertSame([], LobbyServers::add(['label' => 'Named', 'host' => 'lobby.springrts.com', 'port' => 8200], self::MODERATOR)['errors']);
         LobbyServers::setSlug((int) DB::table('lobby_server')->where('label', 'Named')->value('id'), 'named');
 
         $page = $this->signedIn()->get('/moderation/lobby-servers')->assertOk();
@@ -149,9 +149,9 @@ class LobbyServerAddFormTest extends ModerationTestCase
 
     public function test_a_moderator_gives_every_server_without_an_address_name_one_from_its_name(): void
     {
-        $this->assertNull(LobbyServers::create('Nameless', self::BAR, 8200, self::MODERATOR));
-        $this->assertNull(LobbyServers::create('Nameless', 'lobby.springrts.com', 8200, self::MODERATOR));
-        $this->assertNull(LobbyServers::create('Kept', 'lobby2.springrts.com', 8200, self::MODERATOR));
+        $this->assertSame([], LobbyServers::add(['label' => 'Nameless', 'host' => self::BAR, 'port' => 8200], self::MODERATOR)['errors']);
+        $this->assertSame([], LobbyServers::add(['label' => 'Nameless', 'host' => 'lobby.springrts.com', 'port' => 8200], self::MODERATOR)['errors']);
+        $this->assertSame([], LobbyServers::add(['label' => 'Kept', 'host' => 'lobby2.springrts.com', 'port' => 8200], self::MODERATOR)['errors']);
         LobbyServers::setSlug((int) DB::table('lobby_server')->where('label', 'Kept')->value('id'), 'mine');
 
         $this->signedIn()->post('/moderation/lobby-servers/slugs')->assertSessionHas('lobbyServersState.ok', true);

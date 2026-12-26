@@ -202,11 +202,6 @@ final class MatchStats
         return $this->file['loggerVersion'];
     }
 
-    public function recorderVersion(): int
-    {
-        return $this->file['recorderVersion'];
-    }
-
     public function framesPerSecond(): int
     {
         return $this->file['framesPerSecond'];
@@ -220,12 +215,6 @@ final class MatchStats
     public function lastFrame(): int
     {
         return $this->file['lastFrame'];
-    }
-
-    /** @return list<mixed> the keys of the parts the writer could not make */
-    public function missing(): array
-    {
-        return $this->file['missing'];
     }
 
     /**

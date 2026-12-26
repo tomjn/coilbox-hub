@@ -129,11 +129,10 @@ export const tintOnCanvas: Tint = (picture, edge, fill) => {
 /**
  * The tinted pictures. `sprite` tints a picture the first time it is asked
  * for in a colour, at its largest edge for `pixelRatio`, and gives the same
- * one after. `tinted` counts the tints, for the tests.
+ * one after.
  */
 export class IconSprites {
   private readonly cache = new Map<string, CanvasImageSource | null>();
-  tinted = 0;
 
   constructor(
     private readonly sizes: Readonly<Record<string, number>>,
@@ -153,7 +152,6 @@ export class IconSprites {
     let sprite = this.cache.get(key);
     if (sprite === undefined) {
       sprite = this.tint(picture, Math.ceil(iconEdge(this.sizes[type] ?? 1) * MOST_GROWTH * pixelRatio), fill);
-      this.tinted++;
       this.cache.set(key, sprite);
     }
     return sprite;

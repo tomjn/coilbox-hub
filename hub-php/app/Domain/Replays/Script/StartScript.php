@@ -56,10 +56,6 @@ final readonly class StartScript
                 team: $team,
                 allyTeam: $teams[$team]->allyTeam ?? null,
                 side: $teams[$team]->side ?? null,
-                colour: $teams[$team]->colour ?? null,
-                skill: $p->get('skill'),
-                skillUncertainty: $p->float('skilluncertainty'),
-                countryCode: self::nonEmpty($p->get('countrycode')),
                 accountId: self::accountId($p->get('accountid') ?? $p->get('lobbyid')),
             );
         }
@@ -70,13 +66,9 @@ final readonly class StartScript
             $ais[$id] = new Ai(
                 id: $id,
                 name: $a->get('name') ?? '',
-                shortName: $a->get('shortname') ?? '',
-                version: self::nonEmpty($a->get('version')),
                 team: $team,
                 allyTeam: $teams[$team]->allyTeam ?? null,
                 side: $teams[$team]->side ?? null,
-                colour: $teams[$team]->colour ?? null,
-                host: $a->int('host'),
             );
         }
 

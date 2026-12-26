@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { clampView, MAX_ZOOM, panBy, toBox, type View, viewOfBox, WHOLE, zoomAbout } from "./view";
+import { clampView, MAX_ZOOM, panBy, type View, viewOfBox, WHOLE, zoomAbout } from "./view";
 
 test("the map point under the pointer stays under it after a zoom", () => {
   const pointer = { x: 0.3, y: 0.7 };
@@ -7,9 +7,8 @@ test("the map point under the pointer stays under it after a zoom", () => {
   for (const factor of [2, 1.5, 3, 0.5]) {
     const under = { x: view.x + pointer.x / view.zoom, y: view.y + pointer.y / view.zoom };
     view = zoomAbout(view, pointer.x, pointer.y, factor);
-    const at = toBox(view, under.x, under.y);
-    expect(at.x).toBeCloseTo(pointer.x, 10);
-    expect(at.y).toBeCloseTo(pointer.y, 10);
+    expect(view.x + pointer.x / view.zoom).toBeCloseTo(under.x, 10);
+    expect(view.y + pointer.y / view.zoom).toBeCloseTo(under.y, 10);
   }
 });
 

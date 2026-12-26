@@ -6,11 +6,11 @@
  * no Rust side, so this reads the file itself: the header and index first,
  * then the info chunk, then each window's main chunk as the view asks for it,
  * each by a byte range. Only the columns a top down view draws are decoded:
- * a unit's place, facing, build progress and team, each weapon's and
- * builder's target, each shot's path (#897), where each feature stood and
- * when, each unit type's facts (#902), and each unit's health, state, shield
- * charge and stockpile (#913, #931), and which ally teams saw it (#968). The curves are Coilbox's
- * `replayTrack/curves.ts`, in the same order.
+ * a unit's place, facing, build progress and team, each shot's path
+ * (#897), where each feature stood and when, each unit type's facts (#902),
+ * and each unit's health, state and shield charge (#913, #931), and which
+ * ally teams saw it (#968). The curves are Coilbox's `replayTrack/curves.ts`,
+ * in the same order.
  *
  * Typed arrays read in the machine's byte order and the file is little
  * endian, as every machine a browser runs on is.
@@ -23,7 +23,7 @@ const INDEX_ENTRY = 16;
 const BLOCK = 64;
 const ESCAPE = -32768;
 const FRACTION_FULL = 65_535;
-/** The first recorder version whose status keys have the state bits, shield charge and stockpile. */
+/** The first recorder version whose status keys have the state bits and shield charge. */
 const STATE_RECORDER_VERSION = 7;
 /** The first recorder version whose status keys always say which ally teams saw each unit. */
 export const SIGHT_RECORDER_VERSION = 11;
@@ -196,30 +196,12 @@ export interface TrackWindow {
   statusFlags: Uint8Array | null;
   /** Shield charge as a part of the unit type's `shieldPower`, `FRACTION_FULL` for full. Null before recorder version 7. */
   statusShield: Uint16Array | null;
-  /** Shots the unit's stockpile holds. Null before recorder version 7. */
-  statusStockpile: Uint16Array | null;
   /** `sightStride` entries a status key: each ally team's `Sight` bits as they stand at that key. Null before recorder version 11. */
   statusSight: Uint8Array | null;
   /** One more than the highest ally team that saw anything in the window. */
   sightStride: number;
   teamKeyFrame: Uint32Array;
   teamKeyTeam: Uint8Array;
-  /** `unitCount + 1` entries. A unit's target tracks are from its start to the next unit's. */
-  unitTargetStart: Uint32Array;
-  /** For each target track, the weapon number from 1, or 0 for builder work. */
-  targetWeapon: Uint8Array;
-  /** Target tracks + 1 entries. A track's keys are from its start to the next track's. */
-  targetKeyStart: Uint32Array;
-  targetFrame: Uint32Array;
-  /** One of `TargetKind`, or a kind this reader does not know. */
-  targetKind: Uint8Array;
-  /** An index in this window's units or projectiles or in the features, by kind. */
-  targetRef: Uint32Array;
-  /** Builder work's build power, 255 for full. */
-  targetPower: Uint8Array;
-  /** Elmos, for a key whose kind is 128 or more, else NaN. */
-  targetX: Float32Array;
-  targetZ: Float32Array;
   projectileCount: number;
   /** 65,535 for debris, which has no weapon. */
   projectileWeapon: Uint16Array;
@@ -477,7 +459,7 @@ export function readWindow(chunk: ArrayBuffer, h: TrackHeader, k: number): Track
   const keys = unitTransformStart[n];
   const statusKeys = unitStatusStart[n];
   // A writer leaves out a status column whose keys are all 0, so a missing one reads 0.
-  const perStatusKey = <T extends Uint8Array | Uint16Array>(id: number, empty: T): T => {
+  const perStatusKey = <T extends Uint8Array>(id: number, empty: T): T => {
     const column = c.get(id);
     if (!column) return empty;
     if (column.length < statusKeys) throw new TrackError(`Column ${id} has fewer keys than the units count.`);
@@ -485,34 +467,6 @@ export function readWindow(chunk: ArrayBuffer, h: TrackHeader, k: number): Track
   };
   const states = h.recorderVersion >= STATE_RECORDER_VERSION;
   const sight = h.recorderVersion >= SIGHT_RECORDER_VERSION ? readSight(c, unitStatusStart, n) : null;
-
-  // Target keys are few, 26,984 in the whole of Coilbox's BAR benchmark match, so they are decoded with the rest.
-  const unitTargetStart = starts(counts(10));
-  const targetTracks = unitTargetStart[n];
-  const perTrack = (id: number) => {
-    const column = c.get(id) ?? new Uint8Array(targetTracks);
-    if (column.length < targetTracks) throw new TrackError(`Column ${id} has fewer values than the target tracks.`);
-    return column;
-  };
-  const targetWeapon = perTrack(40) as Uint8Array;
-  const targetKeyStart = starts(perTrack(41));
-  const targetKeys = targetKeyStart[targetTracks];
-  const perKey = (id: number, empty: typeof Uint8Array | typeof Uint32Array = Uint8Array) => {
-    const column = c.get(id) ?? new empty(targetKeys);
-    if (column.length < targetKeys) throw new TrackError(`Column ${id} has fewer keys than the target tracks count.`);
-    return column;
-  };
-  const targetKind = perKey(43) as Uint8Array;
-  const targetX = new Float32Array(targetKeys).fill(NaN);
-  const targetZ = new Float32Array(targetKeys).fill(NaN);
-  const placeX = c.get(46) ?? new Int32Array(0);
-  const placeZ = c.get(48) ?? new Int32Array(0);
-  for (let j = 0, next = 0; j < targetKeys; j++) {
-    if (targetKind[j] < 128) continue;
-    if (next >= placeX.length || next >= placeZ.length) throw new TrackError("Columns 46 to 48 ran out of target positions.");
-    targetX[j] = placeX[next] * step;
-    targetZ[j] = placeZ[next++] * step;
-  }
 
   const shots = c.get(80) ?? new Uint32Array(0);
   const p = shots.length;
@@ -561,20 +515,10 @@ export function readWindow(chunk: ArrayBuffer, h: TrackHeader, k: number): Track
     statusHealth: wrapping(33, unitStatusStart, new Uint16Array(unitStatusStart[n])),
     statusFlags: states ? perStatusKey(35, new Uint8Array(statusKeys)) : null,
     statusShield: states ? wrapping(36, unitStatusStart, new Uint16Array(statusKeys)) : null,
-    statusStockpile: states ? perStatusKey(37, new Uint16Array(statusKeys)) : null,
     statusSight: sight?.bits ?? null,
     sightStride: sight?.stride ?? 0,
     teamKeyFrame: times(14, unitTeamKeyStart),
     teamKeyTeam: (c.get(15) as Uint8Array | undefined) ?? new Uint8Array(unitTeamKeyStart[n]),
-    unitTargetStart,
-    targetWeapon,
-    targetKeyStart,
-    targetFrame: times(42, targetKeyStart, targetTracks),
-    targetKind,
-    targetRef: perKey(44, Uint32Array) as Uint32Array,
-    targetPower: perKey(45) as Uint8Array,
-    targetX,
-    targetZ,
     projectileCount: p,
     projectileWeapon: (c.get(81) as Uint16Array | undefined) ?? new Uint16Array(p),
     projectileFirst,
@@ -742,13 +686,6 @@ export function shieldAt(w: TrackWindow, unit: number, frame: number): number | 
   return at / FRACTION_FULL;
 }
 
-/** Shots the unit's stockpile holds at `frame`, held until the next key. Null when the track is from before recorder version 7 or the unit has no status keys. */
-export function stockpileAt(w: TrackWindow, unit: number, frame: number): number | null {
-  if (!w.statusStockpile) return null;
-  const key = heldKey(w, unit, frame);
-  return key < 0 ? null : w.statusStockpile[key];
-}
-
 /** The bits of what an ally team knows of a unit. */
 export const Sight = {
   /** In line of sight. */
@@ -775,58 +712,6 @@ export function teamAt(w: TrackWindow, unit: number, frame: number): number {
   const lo = w.unitTeamKeyStart[unit];
   const after = countAtOrBefore(w.teamKeyFrame, lo, w.unitTeamKeyStart[unit + 1], frame);
   return after === 0 ? w.unitTeam[unit] : w.teamKeyTeam[lo + after - 1];
-}
-
-/** What a target key points at. A kind not listed here is read as nothing. */
-export const TargetKind = {
-  Nothing: 0,
-  Unit: 1,
-  Feature: 2,
-  Projectile: 4,
-  Building: 16,
-  ReclaimingUnit: 17,
-  ReclaimingFeature: 18,
-  Resurrecting: 19,
-  Capturing: 20,
-  Position: 128,
-  Terraforming: 129,
-} as const;
-
-const KNOWN_TARGET_KINDS: ReadonlySet<number> = new Set(Object.values(TargetKind));
-
-export interface TargetMark {
-  kind: number;
-  /** An index in the window's units or projectiles or in the features, by kind. 0 for a position. */
-  ref: number;
-  /** Elmos, for a position or terraforming, else NaN. */
-  x: number;
-  z: number;
-  /** Builder work's build power, 0 to 1. 0 for a weapon. */
-  power: number;
-}
-
-/**
- * The target of weapon `weapon` (from 1, or 0 for builder work) of unit `unit`
- * at `frame`: its last key at or before it. False when it has none then, or
- * the key is nothing or a kind this reader does not know.
- */
-export function targetAt(w: TrackWindow, unit: number, weapon: number, frame: number, out: TargetMark): boolean {
-  for (let t = w.unitTargetStart[unit]; t < w.unitTargetStart[unit + 1]; t++) {
-    if (w.targetWeapon[t] !== weapon) continue;
-    const lo = w.targetKeyStart[t];
-    const after = countAtOrBefore(w.targetFrame, lo, w.targetKeyStart[t + 1], frame);
-    if (after === 0) return false;
-    const key = lo + after - 1;
-    const kind = w.targetKind[key];
-    if (kind === TargetKind.Nothing || !KNOWN_TARGET_KINDS.has(kind)) return false;
-    out.kind = kind;
-    out.ref = w.targetRef[key];
-    out.x = w.targetX[key];
-    out.z = w.targetZ[key];
-    out.power = w.targetPower[key] / 255;
-    return true;
-  }
-  return false;
 }
 
 /** Calls `visit` with each unit alive at `frame`. */

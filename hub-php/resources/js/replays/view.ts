@@ -36,11 +36,6 @@ export function panBy(view: View, dx: number, dy: number): View {
   return clampView({ zoom: view.zoom, x: view.x - dx / view.zoom, y: view.y - dy / view.zoom });
 }
 
-/** Where the map point `px`, `py` is in the box. */
-export function toBox(view: View, px: number, py: number): { x: number; y: number } {
-  return { x: (px - view.x) * view.zoom, y: (py - view.y) * view.zoom };
-}
-
 /**
  * The view that fits a box of the map, given as fractions of the map like
  * every other place here. The box fills the shorter way of the view, centred,

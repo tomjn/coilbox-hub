@@ -47,7 +47,7 @@ class PlayerClaimsTest extends ModerationTestCase
         $this->travelTo('2026-11-30 12:00:00');
         $this->uploaded(self::SF, 'sf-tumult', self::summary('sf-tumult'), 'Player');
         $this->check(self::SF);
-        $this->assertNull(LobbyServers::create('Beyond All Reason', self::HOST, 8200, self::MODERATOR));
+        $this->assertSame([], LobbyServers::add(['label' => 'Beyond All Reason', 'host' => self::HOST, 'port' => 8200], self::MODERATOR)['errors']);
         $this->serverId = (int) DB::table('lobby_server')->value('id');
         $this->assertNull(LobbyServers::setSlug($this->serverId, 'bar'));
         $this->game = $this->match(1, 'OldName', '2026-10-02 18:00:00');

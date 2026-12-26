@@ -99,7 +99,7 @@ class LobbyServersTest extends ModerationTestCase
 
     private function bar(string ...$hosts): void
     {
-        $this->assertNull(LobbyServers::create('Beyond All Reason', array_shift($hosts), 8200, self::MODERATOR));
+        $this->assertSame([], LobbyServers::add(['label' => 'Beyond All Reason', 'host' => array_shift($hosts), 'port' => 8200], self::MODERATOR)['errors']);
         $id = (int) DB::table('lobby_server')->value('id');
         foreach ($hosts as $host) {
             $this->assertNull(LobbyServers::addAddress($id, $host, 8200));
@@ -124,7 +124,7 @@ class LobbyServersTest extends ModerationTestCase
         $this->assertNull(LobbyServers::of(self::GAME_ID));
         $this->assertSame([['host' => 'lobby.springfightclub.com', 'port' => 8200, 'replays' => 1]], LobbyServers::unknown());
 
-        $this->assertNull(LobbyServers::create('Spring', 'lobby.springfightclub.com', 8200, self::MODERATOR));
+        $this->assertSame([], LobbyServers::add(['label' => 'Spring', 'host' => 'lobby.springfightclub.com', 'port' => 8200], self::MODERATOR)['errors']);
 
         $this->assertSame('Spring', LobbyServers::of(self::GAME_ID)?->label);
         $this->assertSame([], LobbyServers::unknown());
@@ -239,7 +239,7 @@ class LobbyServersTest extends ModerationTestCase
 
     public function test_a_guessed_server_counts_as_the_replay_s_server(): void
     {
-        $this->assertNull(LobbyServers::create('Zero-K', 'zero-k.info', 8200, self::MODERATOR));
+        $this->assertSame([], LobbyServers::add(['label' => 'Zero-K', 'host' => 'zero-k.info', 'port' => 8200], self::MODERATOR)['errors']);
         $this->send('alice')->assertCreated();
         $this->listed();
         DB::table('replay')->update(['game' => 'Zero-K']);
