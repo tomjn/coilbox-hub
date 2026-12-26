@@ -78,9 +78,9 @@ final class AnalysisFacts
             'awards' => self::awards($lines, $units, $allies),
             // Added within version 1, so facts kept earlier lack it.
             'by_unit' => self::byUnit($lines, $units, $allies),
-            // Added within version 1 too. `replays:milestone-times` fills it in.
+            // Added within version 1 too, so facts kept earlier lack it.
             'firsts' => self::firsts($lines, $units, $allies),
-            // Added within version 1 too. `replays:milestone-times` fills it in.
+            // Added within version 1 too, so facts kept earlier lack it.
             'given' => self::given($lines, $allies),
             // Added within version 1 too. Logs from logger version 9 have the lines, and older facts lack the key.
             'transfers' => self::transfers($lines, $allies),

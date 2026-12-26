@@ -237,21 +237,6 @@ Replays shared before #789 have no lobby server, because no sender named one, so
 
 A replay whose game's address no server in the list has is skipped and named in the output. Add the address on `/moderation/lobby-servers` and run the command again. `/moderation/lobby-servers` counts how many of each address's replays are guesses. A sender who later names a server replaces the guess. Running the command again changes nothing.
 
-## Milestone times from analyses kept before #805
-
-The hub keeps each team's milestone times when it keeps an analysis. Analyses kept before that need one run of `replays:milestone-times`, in `/srv/www/hub.coilbox.org/current`, once the release with it is live:
-
-1. `sudo -u www-data php artisan replays:milestone-times --dry-run` lists the analysed replays it would do and writes nothing.
-2. `sudo -u www-data php artisan replays:milestone-times` works their analysis facts out again from the kept logs and keeps the times.
-
-Until then, map pages say "No data" for milestone times. Running it again changes nothing.
-
-A replay whose kept log no longer reads is printed as an error, and the command exits with a failure after doing the rest. That replay has no milestone times until a new analysis is sent for it. Running the command again does not fix it.
-
-### Help marks on milestone records (#807)
-
-A map page's fastest players say when an ally gave the player's team units or resources first. Analyses kept before #807 do not hold the units allies gave, so their records show no help until the same two steps above run again after the #807 release. The command works out again only the analyses that lack it.
-
 ### Server replays listed before #960
 
 The hub takes an analysis of a replay a dedicated server recorded, such as every Zero-K replay, only when it has kept the frame of the replay's first game over report. It keeps that when it lists a replay. Replays listed before need one run of `replays:page-facts --server`, in `/srv/www/hub.coilbox.org/current`, once the release with it is live:
