@@ -7,7 +7,6 @@ use App\Domain\Links\Fetched;
 use App\Domain\Links\SafeFetch;
 use App\Domain\Widgets\WidgetAdd;
 use App\Support\Text;
-use Carbon\CarbonImmutable;
 use stdClass;
 
 /**
@@ -41,7 +40,7 @@ final class SkinSource
         $max = Container::MAX_CONTAINER_BYTES;
         $fetched = $this->fetch->fetch(self::url($repo), 'application/json, */*', $max, null, true, $etag === null ? [] : ['If-None-Match' => $etag]);
         if ($etag !== null && $fetched->failure === Fetched::STATUS && $fetched->status === 304) {
-            return ['ok' => true, 'unchanged' => true, 'fetched_at' => self::now()];
+            return ['ok' => true, 'unchanged' => true, 'fetched_at' => now('UTC')->format('Y-m-d H:i:s.u')];
         }
         if ($fetched->failure !== null) {
             return self::refuse('unreachable', $fetched->failure === Fetched::STATUS && $fetched->status === 404
@@ -77,14 +76,9 @@ final class SkinSource
             'sha256' => hash('sha256', $reply->body),
             'size' => strlen($reply->body),
             'etag' => $reply->header('etag'),
-            'fetched_at' => self::now(),
+            'fetched_at' => now('UTC')->format('Y-m-d H:i:s.u'),
             'details' => $details,
         ];
-    }
-
-    private static function now(): string
-    {
-        return CarbonImmutable::now('UTC')->format('Y-m-d H:i:s.u');
     }
 
     /** @return array{ok: false, reason: string, message: string} */

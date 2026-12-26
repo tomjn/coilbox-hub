@@ -2,6 +2,7 @@
 
 namespace App\Domain\Mirrors;
 
+use App\Support\Api;
 use App\Support\Values;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
@@ -73,11 +74,11 @@ final class Mismatch
     {
         $decoded = json_decode($raw, true);
         if (json_last_error() !== JSON_ERROR_NONE) {
-            return self::fail(400, 'The request body must be JSON.', 'bad_request');
+            return Api::refusal(400, 'The request body must be JSON.', 'bad_request');
         }
         $report = self::parse($decoded);
         if (is_string($report)) {
-            return self::fail(400, $report, 'bad_request');
+            return Api::refusal(400, $report, 'bad_request');
         }
 
         try {
@@ -89,10 +90,10 @@ final class Mismatch
         return match ($outcome) {
             'recorded' => ['status' => 202, 'body' => ['outcome' => 'recorded']],
             'already' => ['status' => 200, 'body' => ['outcome' => 'already']],
-            'unknown_archive' => self::fail(404, 'The hub lists no archive with this hash.', 'unknown_archive'),
-            'agrees' => self::fail(422, 'Every field matches what the hub already says.', 'agrees'),
-            'rate_limited' => self::fail(429, 'Too many reports from this address. Try again later.', 'rate_limited'),
-            default => self::fail(503, 'Reports are unavailable just now.', 'unavailable'),
+            'unknown_archive' => Api::refusal(404, 'The hub lists no archive with this hash.', 'unknown_archive'),
+            'agrees' => Api::refusal(422, 'Every field matches what the hub already says.', 'agrees'),
+            'rate_limited' => Api::refusal(429, 'Too many reports from this address. Try again later.', 'rate_limited'),
+            default => Api::refusal(503, 'Reports are unavailable just now.', 'unavailable'),
         };
     }
 
@@ -139,11 +140,5 @@ final class Mismatch
 
             return ['outcome' => 'recorded'];
         });
-    }
-
-    /** @return array{status: int, body: array<string, mixed>} */
-    private static function fail(int $status, string $message, string $reason): array
-    {
-        return ['status' => $status, 'body' => ['error' => $message, 'reason' => $reason]];
     }
 }

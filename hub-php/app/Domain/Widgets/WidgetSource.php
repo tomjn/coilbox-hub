@@ -5,7 +5,6 @@ namespace App\Domain\Widgets;
 use App\Domain\Container\Container;
 use App\Domain\Links\Fetched;
 use App\Domain\Links\SafeFetch;
-use Carbon\CarbonImmutable;
 
 /**
  * Fetches a widget's source address once and checks the file is a widget that
@@ -36,7 +35,7 @@ final class WidgetSource
         $from = WidgetAddress::page($url)['raw'] ?? $url;
         $fetched = $this->fetch->fetch($from, 'text/plain, */*', $max, null, true, $etag === null ? [] : ['If-None-Match' => $etag]);
         if ($etag !== null && $fetched->failure === Fetched::STATUS && $fetched->status === 304) {
-            return ['ok' => true, 'unchanged' => true, 'fetched_at' => self::now()];
+            return ['ok' => true, 'unchanged' => true, 'fetched_at' => now('UTC')->format('Y-m-d H:i:s.u')];
         }
         if ($fetched->failure !== null) {
             return self::failed($fetched, $from);
@@ -70,14 +69,9 @@ final class WidgetSource
             'sha256' => hash('sha256', $body),
             'size' => strlen($body),
             'etag' => $reply->header('etag'),
-            'fetched_at' => self::now(),
+            'fetched_at' => now('UTC')->format('Y-m-d H:i:s.u'),
             'details' => WidgetFile::details($body),
         ];
-    }
-
-    private static function now(): string
-    {
-        return CarbonImmutable::now('UTC')->format('Y-m-d H:i:s.u');
     }
 
     /** @return array{ok: false, reason: string, message: string} */

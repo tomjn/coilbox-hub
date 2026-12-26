@@ -5,6 +5,7 @@ namespace App\Domain\Replays;
 use App\Domain\Mirrors\HubKeys;
 use App\Domain\Mirrors\UploadToken;
 use App\Jobs\CheckReplayTrack;
+use App\Support\Api;
 use App\Support\Bearer;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
@@ -26,49 +27,49 @@ final class TrackUploads
     public static function start(Bearer $auth, string $gameId, string $raw): array
     {
         if (preg_match(self::GAME_ID, $gameId) !== 1) {
-            return self::fail(400, 'The game id must be 32 lower case hex characters.', 'bad_request');
+            return Api::refusal(400, 'The game id must be 32 lower case hex characters.', 'bad_request');
         }
         $json = json_decode($raw, true);
         if (! is_array($json) || ($json !== [] && array_is_list($json))) {
-            return self::fail(400, 'Send the track as a JSON object.', 'bad_request');
+            return Api::refusal(400, 'Send the track as a JSON object.', 'bad_request');
         }
         $version = $json['format_version'] ?? null;
         if (! is_int($version) || $version < 1) {
-            return self::fail(400, 'format_version must be the version in the track\'s header, a whole number of at least 1.', 'bad_request');
+            return Api::refusal(400, 'format_version must be the version in the track\'s header, a whole number of at least 1.', 'bad_request');
         }
         $sha256 = $json['sha256'] ?? null;
         if (! is_string($sha256) || preg_match('/\A[0-9a-f]{64}\z/', $sha256) !== 1) {
-            return self::fail(400, 'sha256 must be 64 lowercase hex characters.', 'bad_request');
+            return Api::refusal(400, 'sha256 must be 64 lowercase hex characters.', 'bad_request');
         }
         $size = $json['size'] ?? null;
         if (! is_int($size) || $size < 1) {
-            return self::fail(400, 'size must be a whole number of bytes, at least 1.', 'bad_request');
+            return Api::refusal(400, 'size must be a whole number of bytes, at least 1.', 'bad_request');
         }
         $recorder = $json['recorder_version'] ?? null;
         if ($recorder !== null && (! is_int($recorder) || $recorder < 1)) {
-            return self::fail(400, 'recorder_version must be the version in the track\'s header, a whole number of at least 1.', 'bad_request');
+            return Api::refusal(400, 'recorder_version must be the version in the track\'s header, a whole number of at least 1.', 'bad_request');
         }
         if (DB::table('replay')->where('game_id', $gameId)->where('state', 'listed')->doesntExist()) {
-            return self::fail(404, 'The hub has no listed replay with this game id.', 'not_listed');
+            return Api::refusal(404, 'The hub has no listed replay with this game id.', 'not_listed');
         }
         // A mirror names a track by its game id alone, so a second format needs a name of its own first.
         if ($version !== TrackFile::FORMAT) {
-            return self::fail(422, 'The hub takes track format '.TrackFile::FORMAT.' only.', 'unknown_format');
+            return Api::refusal(422, 'The hub takes track format '.TrackFile::FORMAT.' only.', 'unknown_format');
         }
         if (DB::table('replay_analysis')->where('game_id', $gameId)->doesntExist()) {
-            return self::fail(409, 'Send an analysis of this replay first. A track is taken once one has passed.', 'no_analysis');
+            return Api::refusal(409, 'Send an analysis of this replay first. A track is taken once one has passed.', 'no_analysis');
         }
 
         $keys = HubKeys::fromConfig();
         if ($keys === null) {
-            return self::fail(503, 'Uploads are not set up on this hub yet.', 'not_configured');
+            return Api::refusal(503, 'Uploads are not set up on this hub yet.', 'not_configured');
         }
 
         try {
             // As for replays, two senders racing for a new track can deadlock on MariaDB.
             return DB::transaction(fn () => self::begin($auth->userId, $gameId, $version, $recorder, $sha256, $size, $keys), 3);
         } catch (UniqueConstraintViolationException) {
-            return self::fail(409, 'Someone else is sending this track just now. Try again later.', 'uploading');
+            return Api::refusal(409, 'Someone else is sending this track just now. Try again later.', 'uploading');
         }
     }
 
@@ -85,7 +86,7 @@ final class TrackUploads
         }
 
         DB::transaction(function () use ($mirrorId, $held) {
-            $now = self::now();
+            $now = now('UTC')->format('Y-m-d H:i:s.u');
             $rows = DB::table('replay_track')->where('state', 'uploading')->where('upload_mirror_id', $mirrorId)
                 ->whereIn('sha256', $held)->lockForUpdate()->get(['game_id', 'format_version', 'replacing']);
             foreach ($rows as $row) {
@@ -125,7 +126,7 @@ final class TrackUploads
      */
     private static function reserve(string $user, string $gameId, int $version, string $sha256, int $size, HubKeys $keys, ?object $row, ?object $listed): array
     {
-        $now = self::now();
+        $now = now('UTC')->format('Y-m-d H:i:s.u');
         $live = $row !== null && $row->reserved_until !== null && (string) $row->reserved_until >= $now;
         if ($live && $row->uploader !== $user) {
             return ['status' => 409, 'body' => [
@@ -141,7 +142,7 @@ final class TrackUploads
             return ['status' => 200, 'body' => ['track' => Tracks::answer($listed)]];
         }
         if ($mirror === null) {
-            return self::fail(503, 'No mirror takes tracks yet.', 'no_track_mirror');
+            return Api::refusal(503, 'No mirror takes tracks yet.', 'no_track_mirror');
         }
 
         $until = CarbonImmutable::now('UTC')->addSeconds((int) config('hub.mirrors.reservation'));
@@ -183,16 +184,5 @@ final class TrackUploads
     private static function row(string $gameId, int $version, bool $replacing): Builder
     {
         return DB::table('replay_track')->where('game_id', $gameId)->where('format_version', $version)->where('replacing', $replacing);
-    }
-
-    private static function now(): string
-    {
-        return CarbonImmutable::now('UTC')->format('Y-m-d H:i:s.u');
-    }
-
-    /** @return array{status: int, body: array<string, mixed>} */
-    private static function fail(int $status, string $message, string $reason): array
-    {
-        return ['status' => $status, 'body' => ['error' => $message, 'reason' => $reason]];
     }
 }

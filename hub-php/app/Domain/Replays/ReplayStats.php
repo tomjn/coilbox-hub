@@ -3,6 +3,7 @@
 namespace App\Domain\Replays;
 
 use App\Jobs\CheckReplayStats;
+use App\Support\Api;
 use App\Support\Bearer;
 use Illuminate\Support\Facades\DB;
 
@@ -21,26 +22,26 @@ final class ReplayStats
     public static function submit(Bearer $auth, string $gameId, string $raw): array
     {
         if (preg_match(self::GAME_ID, $gameId) !== 1) {
-            return self::fail(400, 'The game id must be 32 lower case hex characters.', 'bad_request');
+            return Api::refusal(400, 'The game id must be 32 lower case hex characters.', 'bad_request');
         }
         $json = json_decode($raw, true);
         if (! is_array($json) || ($json !== [] && array_is_list($json))) {
-            return self::fail(400, 'Send the stats as a JSON object.', 'bad_request');
+            return Api::refusal(400, 'Send the stats as a JSON object.', 'bad_request');
         }
         $version = $json['stats_version'] ?? null;
         if (! is_int($version) || $version < 1) {
-            return self::fail(400, 'stats_version must be the file\'s statsVersion, a whole number of at least 1.', 'bad_request');
+            return Api::refusal(400, 'stats_version must be the file\'s statsVersion, a whole number of at least 1.', 'bad_request');
         }
         $file = is_string($json['file'] ?? null) ? base64_decode($json['file'], true) : false;
         if ($file === false || $file === '') {
-            return self::fail(400, 'file must be the gzip file in base64.', 'bad_request');
+            return Api::refusal(400, 'file must be the gzip file in base64.', 'bad_request');
         }
         if (DB::table('replay')->where('game_id', $gameId)->where('state', 'listed')->doesntExist()) {
-            return self::fail(404, 'The hub has no listed replay with this game id.', 'not_listed');
+            return Api::refusal(404, 'The hub has no listed replay with this game id.', 'not_listed');
         }
         $waiting = self::waitingFor($gameId);
         if ($waiting !== null) {
-            return self::fail(409, $waiting[1], $waiting[0]);
+            return Api::refusal(409, $waiting[1], $waiting[0]);
         }
 
         $sha256 = hash('sha256', $file);
@@ -201,11 +202,5 @@ final class ReplayStats
     {
         return ['id' => (int) $row->id, 'game_id' => $row->game_id, 'stats_version' => (int) $row->stats_version,
             'state' => $row->state, 'reason' => $row->reason];
-    }
-
-    /** @return array{status: int, body: array<string, mixed>} */
-    private static function fail(int $status, string $message, string $reason): array
-    {
-        return ['status' => $status, 'body' => ['error' => $message, 'reason' => $reason]];
     }
 }

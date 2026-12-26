@@ -6,6 +6,7 @@ use App\Domain\Account\Capabilities;
 use App\Domain\Engines\Engines;
 use App\Domain\Engines\EngineUploaders;
 use App\Domain\Replays\ReplayListing;
+use App\Support\Api;
 use App\Support\Bearer;
 use App\Support\Site;
 use Carbon\CarbonImmutable;
@@ -33,7 +34,7 @@ final class Uploads
     {
         $decoded = json_decode($raw, true);
         if (json_last_error() !== JSON_ERROR_NONE) {
-            return self::fail(400, 'The request body must be JSON.', 'bad_request');
+            return Api::refusal(400, 'The request body must be JSON.', 'bad_request');
         }
         // Engine uploads are refused before the facts are checked, so someone without the grant learns that first.
         // Asked as the caller, because the second factor rule depends on their session.
@@ -42,12 +43,12 @@ final class Uploads
         }
         $facts = UploadFacts::parse($decoded);
         if (is_string($facts)) {
-            return self::fail(400, $facts, 'bad_request');
+            return Api::refusal(400, $facts, 'bad_request');
         }
 
         $keys = HubKeys::fromConfig();
         if ($keys === null) {
-            return self::fail(503, 'Uploads are not set up on this hub yet.', 'not_configured');
+            return Api::refusal(503, 'Uploads are not set up on this hub yet.', 'not_configured');
         }
 
         try {
@@ -64,7 +65,7 @@ final class Uploads
             // Falls through to the same answer as an outcome the hub does not know.
         }
 
-        return self::fail(503, 'Uploads are unavailable just now.', 'unavailable');
+        return Api::refusal(503, 'Uploads are unavailable just now.', 'unavailable');
     }
 
     /** @return array{status: int, body: array<string, mixed>} */
@@ -128,7 +129,7 @@ final class Uploads
     /** @return array{status: int, body: array<string, mixed>} */
     private static function notEngineUploader(): array
     {
-        return self::fail(403, "You can't upload engines. Ask a moderator for the engine uploader grant.", 'not_engine_uploader');
+        return Api::refusal(403, "You can't upload engines. Ask a moderator for the engine uploader grant.", 'not_engine_uploader');
     }
 
     /**
@@ -141,22 +142,22 @@ final class Uploads
         $reason = $result['reason'] ?? null;
 
         if ($reason === 'unknown_game') {
-            return self::fail(422, 'The hub does not know a game called "'.$facts['shortname'].'".', 'unknown_game');
+            return Api::refusal(422, 'The hub does not know a game called "'.$facts['shortname'].'".', 'unknown_game');
         }
         if ($reason === 'unknown_map') {
-            return self::fail(422, 'The hub has no facts for the map "'.$facts['internal_name'].'". Send the map to the hub first.', 'unknown_map');
+            return Api::refusal(422, 'The hub has no facts for the map "'.$facts['internal_name'].'". Send the map to the hub first.', 'unknown_map');
         }
         if ($reason === 'not_owner') {
-            return self::fail(403, 'You do not own the game "'.$facts['shortname'].'".', 'not_owner');
+            return Api::refusal(403, 'You do not own the game "'.$facts['shortname'].'".', 'not_owner');
         }
         if ($reason === 'no_mirror') {
-            return self::fail(503, 'No mirror can take an upload just now.', 'no_mirror');
+            return Api::refusal(503, 'No mirror can take an upload just now.', 'no_mirror');
         }
         if ($reason === 'not_engine_uploader') {
             return self::notEngineUploader();
         }
         if ($reason === 'no_engine_mirror') {
-            return self::fail(503, 'No mirror takes engines yet.', 'no_engine_mirror');
+            return Api::refusal(503, 'No mirror takes engines yet.', 'no_engine_mirror');
         }
         if ($reason === 'duplicate') {
             $existing = is_array($result['existing'] ?? null) ? $result['existing'] : [];
@@ -174,7 +175,7 @@ final class Uploads
             ]];
         }
 
-        return self::fail(503, 'Uploads are unavailable just now.', 'unavailable');
+        return Api::refusal(503, 'Uploads are unavailable just now.', 'unavailable');
     }
 
     /**
@@ -380,11 +381,5 @@ final class Uploads
         }
 
         return null;
-    }
-
-    /** @return array{status: int, body: array<string, mixed>} */
-    private static function fail(int $status, string $message, string $reason): array
-    {
-        return ['status' => $status, 'body' => ['error' => $message, 'reason' => $reason]];
     }
 }
