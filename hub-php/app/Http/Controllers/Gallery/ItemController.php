@@ -96,7 +96,7 @@ class ItemController extends Controller
         try {
             // False means a report on this item is already open. Dropping this one is intended.
             Reports::file([
-                'item_id' => (string) $request->input('item_id', $id),
+                'item_id' => $id,
                 'reason' => mb_substr($reason, 0, Reports::MAX_REASON),
                 'reporter_id' => HubSession::userId(),
             ]);
@@ -195,7 +195,7 @@ class ItemController extends Controller
             'commands' => $this->commands($item),
             'controls' => $controls,
             'art' => ItemArt::for($kind, $item['mode']),
-            'origin' => Site::importOrigin(),
+            'origin' => Site::url(),
         ]);
     }
 

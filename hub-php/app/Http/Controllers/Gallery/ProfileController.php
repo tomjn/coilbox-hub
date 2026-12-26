@@ -37,7 +37,7 @@ class ProfileController extends Controller
             // Read here, not in Contributions::cached, so a new award shows straight away.
             'points' => CommunityPoints::total($accountId),
             'own' => HubSession::userId() === $accountId,
-            'origin' => Site::importOrigin(),
+            'origin' => Site::url(),
         ]);
     }
 }

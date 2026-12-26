@@ -11,12 +11,6 @@ final class Site
         return rtrim((string) config('app.url'), '/');
     }
 
-    /** The origin an import link carries. The same as {@see url()} here: there are no preview deployments. */
-    public static function importOrigin(): string
-    {
-        return self::url();
-    }
-
     public static function absolute(string $path): string
     {
         return self::url().'/'.ltrim($path, '/');

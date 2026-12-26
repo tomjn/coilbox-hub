@@ -22,7 +22,7 @@ class GalleryController extends Controller
             'newest' => Listings::newest(),
             'featured' => Listings::featured(),
             'filters' => GalleryQuery::parseFilters([]),
-            'origin' => Site::importOrigin(),
+            'origin' => Site::url(),
         ]);
     }
 
@@ -69,7 +69,7 @@ class GalleryController extends Controller
             'facets' => Listings::facets(),
             'accounts' => $accounts,
             'lastPage' => max(1, (int) ceil($page['count'] / GalleryQuery::PAGE_SIZE)),
-            'origin' => Site::importOrigin(),
+            'origin' => Site::url(),
         ]);
     }
 }
