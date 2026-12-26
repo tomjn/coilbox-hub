@@ -122,6 +122,13 @@ trait ChecksReplays
         (new CheckReplay($gameId))->handle();
     }
 
+    /** Uploads the SplinterFaction fixture unchanged and runs the real check on it. */
+    private function checkSfTumult(): void
+    {
+        $this->uploaded(self::SF, 'sf-tumult', self::summary('sf-tumult'), 'Player');
+        $this->check(self::SF);
+    }
+
     /** Sends the SplinterFaction fixture's log for `$gameId` and runs the real check on it. */
     private function checkAnalysis(string $gameId = self::SF, string $user = self::USER): string
     {

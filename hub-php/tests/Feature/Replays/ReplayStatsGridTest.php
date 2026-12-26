@@ -30,8 +30,7 @@ class ReplayStatsGridTest extends ModerationTestCase
         parent::setUp();
         $this->replayMirror();
         Queue::fake();
-        $this->uploaded(self::SF, 'sf-tumult', self::summary('sf-tumult'), 'Player');
-        $this->check(self::SF);
+        $this->checkSfTumult();
         $this->assertSame([0 => 0, 1 => 1], DB::table('replay_team')->where('game_id', self::SF)->orderBy('team')->pluck('ally_team', 'team')->all());
     }
 

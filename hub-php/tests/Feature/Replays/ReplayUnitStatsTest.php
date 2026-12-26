@@ -24,8 +24,7 @@ class ReplayUnitStatsTest extends ModerationTestCase
         parent::setUp();
         $this->replayMirror();
         Queue::fake();
-        $this->uploaded(self::SF, 'sf-tumult', self::summary('sf-tumult'), 'Player');
-        $this->check(self::SF);
+        $this->checkSfTumult();
     }
 
     /**

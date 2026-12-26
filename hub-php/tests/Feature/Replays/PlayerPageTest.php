@@ -33,8 +33,7 @@ class PlayerPageTest extends ModerationTestCase
         Queue::fake();
         $this->travelTo('2026-11-30 12:00:00');
         $this->catalogue();
-        $this->uploaded(self::SF, 'sf-tumult', self::summary('sf-tumult'), 'Player');
-        $this->check(self::SF);
+        $this->checkSfTumult();
         $this->assertSame('listed', DB::table('replay')->where('game_id', self::SF)->value('state'));
     }
 

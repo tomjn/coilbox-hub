@@ -40,8 +40,7 @@ class ReplayListTest extends ModerationTestCase
 
     private function listSf(): void
     {
-        $this->uploaded(self::SF, 'sf-tumult', self::summary('sf-tumult'), 'Player');
-        $this->check(self::SF);
+        $this->checkSfTumult();
         $this->assertSame('listed', DB::table('replay')->where('game_id', self::SF)->value('state'));
     }
 

@@ -590,8 +590,7 @@ class ReplayCheckTest extends ModerationTestCase
         $this->assertSame(['Harith23' => 647820, 'Manathan' => 520465, 'ex0rc1st' => 652776, 'Charlson' => 656717,
             '[Error]NoHorny' => 275850, '[Error]MarketMaker' => 278528, 'Slimelamp' => 212216, 'SKALLBAG' => 185845], $ids, 'players and spectators');
 
-        $this->uploaded(self::SF, 'sf-tumult', self::summary('sf-tumult'), 'Player');
-        $this->check(self::SF);
+        $this->checkSfTumult();
         $this->assertSame([null], DB::table('replay_player')->where('game_id', self::SF)->where('kind', '<>', 'ai')->pluck('account_id')->unique()->values()->all());
     }
 

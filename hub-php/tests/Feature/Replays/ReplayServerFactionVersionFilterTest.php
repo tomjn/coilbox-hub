@@ -32,8 +32,7 @@ class ReplayServerFactionVersionFilterTest extends ModerationTestCase
         parent::setUp();
         $this->replayMirror();
         Queue::fake();
-        $this->uploaded(self::SF, 'sf-tumult', self::summary('sf-tumult'), 'Player');
-        $this->check(self::SF);
+        $this->checkSfTumult();
         $this->assertSame('listed', DB::table('replay')->where('game_id', self::SF)->value('state'));
         // It is only the row the matches copy, so it stays out of the lists.
         DB::table('replay')->where('game_id', self::SF)->update(['state' => 'checking']);

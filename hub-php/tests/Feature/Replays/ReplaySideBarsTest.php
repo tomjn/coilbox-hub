@@ -25,8 +25,7 @@ class ReplaySideBarsTest extends ModerationTestCase
         parent::setUp();
         $this->replayMirror();
         Queue::fake();
-        $this->uploaded(self::SF, 'sf-tumult', self::summary('sf-tumult'), 'Player');
-        $this->check(self::SF);
+        $this->checkSfTumult();
         DB::table('replay_team')->insert(['game_id' => self::SF, 'team' => 2, 'ally_team' => 2, 'won' => false, 'colour' => '#22c55e', 'build_orders' => '[]']);
     }
 

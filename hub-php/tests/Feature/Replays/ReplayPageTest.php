@@ -69,8 +69,7 @@ class ReplayPageTest extends ModerationTestCase
     private function listSf(): void
     {
         $this->catalogue('Tumult', 'tumult', 6144, 6144);
-        $this->uploaded(self::SF, 'sf-tumult', self::summary('sf-tumult'), 'Player');
-        $this->check(self::SF);
+        $this->checkSfTumult();
         $this->assertSame('listed', DB::table('replay')->where('game_id', self::SF)->value('state'));
     }
 
@@ -461,8 +460,7 @@ class ReplayPageTest extends ModerationTestCase
 
     public function test_a_replay_with_no_map_size_gets_heat_when_its_facts_are_read_again(): void
     {
-        $this->uploaded(self::SF, 'sf-tumult', self::summary('sf-tumult'), 'Player');
-        $this->check(self::SF);
+        $this->checkSfTumult();
         $this->assertNull(DB::table('replay')->where('game_id', self::SF)->value('order_heat'));
         $this->artisan('replays:page-facts')->expectsOutputToContain('Wrote 0 replays.')->assertSuccessful();
 
