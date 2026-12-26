@@ -12,11 +12,10 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The `/maps` grid and rows as MariaDB queries on `map` (#987). Each filter
- * keeps the meaning it had as a column of the old `map_browse` view. Only the
- * maps on screen are read, with a window count of every map the filters keep,
- * so a page is one query plus the mirror links. Search uses the full text
- * index (#989).
+ * The `/maps` grid and rows as MariaDB queries on `map` (#987). Only the maps
+ * on screen are read, with a window count of every map the filters keep, so a
+ * page is one query plus the mirror links. Search uses the full text index
+ * (#989).
  */
 final class Browse
 {

@@ -33,7 +33,7 @@ final class MapSubmit
 
     private const POINT_FIELDS = ['x', 'z', 'y', 'meta'];
 
-    /** The lengths `public.map` accepts. `author` is a whole credit string, so longer than one column. */
+    /** The lengths `map` accepts. `author` is a whole credit string, so longer than one column. */
     private const MAX_LENGTHS = [
         'map_name' => 256,
         'display_name' => 256,

@@ -149,8 +149,7 @@ class GameApiController extends Controller
             return Api::error($parsed['error'], $parsed['status']);
         }
 
-        // Download sources travel apart from the facts and never enter
-        // `submit_game_facts`. They are offered and held, not written.
+        // Download sources are offered and held apart from the facts, not written.
         $downloads = $parsed['submission']['downloads'];
         $facts = $parsed['submission'];
         unset($facts['downloads']);
@@ -230,8 +229,7 @@ class GameApiController extends Controller
 
         $admin = Caller::server();
 
-        // Asked through the visitor's own client. The picture is stored only
-        // after this finds the game.
+        // The picture is stored only after this finds the game.
         $owned = Editor::editableGame($auth->caller, $auth->userId, $shortname);
         if ($owned === null) {
             return Api::error("Only the game's owner or a moderator may send its art.", 403);
@@ -239,8 +237,6 @@ class GameApiController extends Controller
 
         // A repeat of the bytes already on the row writes nothing.
         $hash = hash('sha256', $bytes);
-        // The Next route named the banner columns for every kind but the logo,
-        // so a card upload overwrote the banner. Each kind writes its own here.
         $pathColumn = $kind.'_path';
         $hashColumn = $kind.'_hash';
         try {

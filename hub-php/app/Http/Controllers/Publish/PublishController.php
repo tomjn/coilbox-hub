@@ -36,8 +36,7 @@ class PublishController extends Controller
                 default => 'Publish',
             },
             'description' => 'Share a '.Labels::kindsSingular().' you have made.',
-            // Only decides which panel is drawn. Publishing asks the auth
-            // server who is signed in before it writes.
+            // Only decides which panel is drawn. publish() checks again.
             'signedIn' => HubSession::signedIn(),
             'name' => Nav::current()['name'] ?? null,
         ]);

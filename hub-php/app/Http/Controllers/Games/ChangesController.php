@@ -85,8 +85,7 @@ class ChangesController extends Controller
     }
 
     /**
-     * The first value of each query key. Next reads a repeated key as a list
-     * and takes its head, where PHP's own parsing keeps the last.
+     * The first value of each query key, where PHP's own parsing keeps the last.
      *
      * @return array<string, string>
      */

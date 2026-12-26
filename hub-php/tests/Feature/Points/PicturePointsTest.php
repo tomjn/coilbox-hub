@@ -96,7 +96,7 @@ class PicturePointsTest extends ModerationTestCase
     public function test_a_replacement_moves_the_points_to_the_new_uploader_once_approved(): void
     {
         $this->grantCapability();
-        // The database hands a picture to another account only if that account may replace any.
+        // `AssetWrites` hands a picture to another account only if that account may replace any.
         $this->grantCapability('can_replace_any_asset', self::REPLACER);
         $this->asset(['moderation' => 'approved', 'approval_source' => 'moderator']);
         CommunityPoints::award(self::UPLOADER, CommunityPoints::PICTURE, self::ASSET);

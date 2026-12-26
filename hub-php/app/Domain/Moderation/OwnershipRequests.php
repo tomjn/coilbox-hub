@@ -82,7 +82,7 @@ final class OwnershipRequests
 
     /**
      * The requests in one state, newest first, of every kind.
-     * `$client` is the moderator's own client, and map and author requests
+     * `$client` is the moderator's own caller, and map and author requests
      * are read as {@see MapOwnership::requests()} lets it. A kind whose read
      * failed is named in `failed` rather than showing as having no requests.
      *
@@ -237,7 +237,7 @@ final class OwnershipRequests
     /** @return list<array<string, mixed>> */
     private static function maps(?Caller $client, string|array $state, ?int $latest): array
     {
-        // Left joined, as the embed was, so a request whose map is gone still shows.
+        // Left joined, so a request whose map is gone still shows.
         $found = self::mapRequests($client, 'map_id', $state, $latest, ['m.slug', 'm.map_name', 'm.owner_user_id']);
 
         return array_map(fn (array $r) => self::row('map', $r, 'Map: '.($r['map_name'] ?? 'unknown'),

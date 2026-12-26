@@ -88,7 +88,6 @@ final class Removal
 
     /**
      * Removes or withdraws a listed archive. Answers `removed` or why not.
-     * Was `remove_archive`.
      */
     public static function removeArchive(?Caller $client, string $id, ?string $reason, ?string $note): string
     {
@@ -138,7 +137,7 @@ final class Removal
         });
     }
 
-    /** Closes an archive's open mismatch reports for a moderator. Answers how many. Was `dismiss_archive_mismatches`. */
+    /** Closes an archive's open mismatch reports for a moderator. Answers how many. */
     public static function dismissMismatches(?Caller $client, string $archiveId): int
     {
         $user = $client?->userId();

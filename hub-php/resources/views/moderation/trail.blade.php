@@ -51,7 +51,7 @@
                                 <p class="{{ $safety ? 'text-red-400' : 'text-neutral-400' }}">{{ $assetState($asset) }}</p>
                                 @if ($asset['moderation'] === 'rejected')
                                     @if ($safety)
-                                        {{-- No button. A safety rejection is not a call to revisit, and the database refuses one anyway. --}}
+                                        {{-- No button. A safety rejection is not a call to revisit, and `PictureModeration::return` refuses one anyway. --}}
                                         <span class="text-sm text-red-400">Final</span>
                                     @else
                                         <form method="post" action="/moderation/trail/return">

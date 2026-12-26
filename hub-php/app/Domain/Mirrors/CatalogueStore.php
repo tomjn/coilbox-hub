@@ -139,7 +139,7 @@ final class CatalogueStore
 
     /**
      * Stores a signed catalogue. A lower sequence never replaces a higher
-     * one. Was `store_catalogue`.
+     * one.
      */
     public static function store(int $seq, int $changes, int $generatedAt, string $body, string $sig, ?string $nextKey): void
     {

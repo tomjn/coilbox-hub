@@ -23,8 +23,7 @@ use Tests\Feature\Moderation\ModerationTestCase;
 
 /**
  * Maps in the database: submissions, lookups, the listing, the author views,
- * editing, ownership and moderation, as the code that calls the data client
- * sees them.
+ * editing, ownership and moderation.
  */
 class LocalMapsTest extends ModerationTestCase
 {
@@ -375,7 +374,7 @@ class LocalMapsTest extends ModerationTestCase
         $counts = fn () => array_map(fn (string $table) => DB::table($table)->count(), ['map', 'map_source_conflict', 'author_alias', 'author_name', 'map_pack_map']);
         $before = $counts();
 
-        // Only the hub's own server code, with the admin client, may call these.
+        // Only the hub's own server code, with the server caller, may call these.
         foreach ([Caller::nobody(), Caller::account(self::USER, 'aal1')] as $client) {
             $this->assertNull(Lookup::facts($client, ['Comet 1.0']));
             $this->assertSame(['ok' => false, 'rateLimited' => false], Submit::write($client, [['entry' => ['map_name' => 'New 1.0'], 'slug' => 'new', 'slug_alternative' => 'new-1', 'facts_digest' => 'd']], self::USER));
@@ -385,7 +384,7 @@ class LocalMapsTest extends ModerationTestCase
         }
         $this->assertArrayHasKey('Comet 1.0', Lookup::facts(Caller::server(), ['Comet 1.0']));
 
-        // Nobody signed in, and the admin client, may edit no map.
+        // Nobody signed in, and the server caller, may edit no map.
         $this->assertFalse(MapEdits::canEdit(Caller::nobody(), self::COMET));
         $this->assertFalse(MapEdits::canEdit(Caller::server(), self::COMET));
         $this->assertFalse(MapEdits::canEdit(null, self::COMET));

@@ -8,14 +8,14 @@ use stdClass;
 /**
  * The rules on an item's container, which stay in PHP because they read its
  * JSON (#991): its size, that it is a Coilbox frame, that a module holds no
- * game geometry, the `mode` column and `clone_count`.
+ * game geometry, the `mode` column and `cloneCount()`.
  */
 final class ItemContainer
 {
     /** `item_container_check`: the container's jsonb text, in bytes. */
     public const MAX_BYTES = 524288;
 
-    /** What `clone_count` trims a key of. */
+    /** What `cloneCount()` trims a key of. */
     private const SPACE = " \t\n\r\f\v";
 
     /**
@@ -50,9 +50,8 @@ final class ItemContainer
     }
 
     /**
-     * `public.clone_count(item)`: the distinct keys of the project's clone
-     * edits, trimmed and lower cased, that name an object. Takes the
-     * `payload.edits.clones` value.
+     * The distinct keys of the project's clone edits, trimmed and lower cased,
+     * that name an object. Takes the `payload.edits.clones` value.
      */
     public static function cloneCount(mixed $clones): int
     {

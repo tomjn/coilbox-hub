@@ -6,14 +6,15 @@ use Carbon\CarbonImmutable;
 use stdClass;
 
 /**
- * Values between the API's JSON and MariaDB columns, for `/api/v1` responses
- * only. Timestamps go out as `2026-11-19T10:00:00.123+00:00` and JSON objects
- * keep their keys shortest first, the forms Coilbox was built against. Pages
- * take Carbon times and format them with {@see Dates}.
+ * Values between the API's JSON and MariaDB columns. The output forms are for
+ * `/api/v1` responses, and the class also stores values. Timestamps go out as
+ * `2026-11-19T10:00:00.123+00:00` and JSON objects keep their keys shortest
+ * first, the forms Coilbox was built against. Pages take Carbon times and
+ * format them with {@see Dates}.
  */
 final class Values
 {
-    /** A stored value as PostgREST would answer with it. */
+    /** A stored value in the form Coilbox was built to read. */
     public static function read(string $type, mixed $value): mixed
     {
         if ($value === null) {
@@ -48,7 +49,7 @@ final class Values
     }
 
     /**
-     * A Postgres `real` as PostgREST writes it: rounded to single precision,
+     * A single precision number as the API writes it: rounded to single precision,
      * then the shortest decimal that rounds back to it, whole numbers without
      * a fraction. MariaDB keeps it as a double.
      */

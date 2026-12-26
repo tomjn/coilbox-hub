@@ -53,7 +53,6 @@ final class Reports
                 return self::error(503, 'unavailable');
             }
 
-            // Replays and their tracks are only ever in MariaDB, whichever database holds the mirrors.
             // The next sync report carries the same hashes, so a failure here waits for that.
             try {
                 ReplayUploads::received($opened['mirror'], $payload['held']);
@@ -88,8 +87,7 @@ final class Reports
 
     /**
      * Records a mirror's report: lists the mirror's uploads, revives failed
-     * ones it now holds, and records which listed archives it holds. Was
-     * `record_mirror_report`.
+     * ones it now holds, and records which listed archives it holds.
      *
      * @param  array<string, mixed>  $payload
      * @return array{outcome: string, changed?: bool, check?: array{kind: string, size: int, filename: string}|null}
@@ -189,7 +187,7 @@ final class Reports
         });
     }
 
-    /** Records whether a mirror passed the hub's check. Answers whether its health changed. Was `set_mirror_health`. */
+    /** Records whether a mirror passed the hub's check. Answers whether its health changed. */
     public static function setHealth(string $mirrorId, bool $healthy): bool
     {
         return DB::transaction(function () use ($mirrorId, $healthy) {

@@ -51,7 +51,6 @@ final class Items
 
     /**
      * The rows of a query, each column in the shape described above.
-     * Select `container` with {@see containerText()} to get it as text.
      *
      * @return list<array<string, mixed>>
      */
@@ -166,7 +165,7 @@ final class Items
 
     /**
      * Each game key, map name and kind some live item has, for the gallery's
-     * filter chips. This was the `item_facet` view.
+     * filter chips.
      *
      * @return list<array{facet: string, value: string}>
      */

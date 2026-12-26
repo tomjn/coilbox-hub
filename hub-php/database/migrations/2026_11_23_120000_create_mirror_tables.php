@@ -101,7 +101,7 @@ return new class extends Migration
             $table->foreign('archive_id')->references('id')->on('archive')->cascadeOnDelete();
         });
 
-        // One row. See `public.catalogue_state` in 20261117120000_hub_mirrors.sql.
+        // One row.
         Schema::create('catalogue_state', function (Blueprint $table) {
             self::binary($table);
             $table->boolean('id')->primary();

@@ -13,11 +13,7 @@ use Illuminate\Support\Facades\DB;
  */
 final class UploadIp
 {
-    /**
-     * The address the request came from, or null. `x-real-ip` first, because
-     * the proxy sets it to one address. The leftmost `x-forwarded-for` entry
-     * is one a client can choose, so it is only the fallback.
-     */
+    /** The address the request came from, or null. */
     public static function clientIp(Request $request): ?string
     {
         // Nginx talks to PHP directly and passes the client's headers through untouched, so a

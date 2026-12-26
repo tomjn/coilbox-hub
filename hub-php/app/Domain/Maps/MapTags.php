@@ -7,16 +7,14 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * A map's tags: the ones worked out from its facts and the ones curators gave
- * it, as the old `map_listing.tags` column held them. {@see of} works them out
- * for a row read, and {@see has} asks the same question in SQL. Both use
- * single precision arithmetic.
+ * it. {@see of} works them out for a row read, and {@see has} asks the same
+ * question in SQL. Both use single precision arithmetic.
  */
 final class MapTags
 {
-    /** `constant.solar_collector_energy` in `map_listing`. */
+    /** Wind and tidal tags compare with what one solar collector makes. */
     public const SOLAR_COLLECTOR_ENERGY = 20;
 
-    /** `constant.elmos_per_square` in `map_listing`. */
     public const ELMOS_PER_SQUARE = 512;
 
     /** The `map` columns {@see of} reads. */

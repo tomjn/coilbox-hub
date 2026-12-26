@@ -12,9 +12,9 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
 /**
- * `/ops`, the stats page (issue #113). Behind
- * `is_moderator()` because no other capability fits. The numbers count
- * pictures in every moderation state.
+ * `/ops`, the stats page (issue #113). Behind `Access::moderatorCaller()`
+ * because no other capability fits. The numbers count pictures in every
+ * moderation state.
  */
 class OpsController extends ModerationController
 {

@@ -24,7 +24,7 @@ final class ArchivePages
 
     /**
      * The visitor's own uploads, and every upload of a game they own, newest
-     * first. Empty for somebody signed out. Was `my_archives`.
+     * first. Empty for somebody signed out.
      *
      * @return list<array<string, mixed>>
      */
@@ -55,7 +55,7 @@ final class ArchivePages
     /**
      * Reported archives first, then the newest listed uploads whose file name
      * holds the query, then the newest removals with who removed each and the
-     * note. Null for anybody but a moderator. Was `moderation_archives`.
+     * note. Null for anybody but a moderator.
      *
      * @return array{reported: list<array<string, mixed>>, recent: list<array<string, mixed>>, removed: list<array<string, mixed>>}|null
      */
@@ -111,7 +111,7 @@ final class ArchivePages
     /**
      * Every upload of a map's archive except failed ones, newest first, with
      * the mirrors that last reported holding each. Null for anybody who may
-     * not edit the map. Was `map_mirror_status`.
+     * not edit the map.
      *
      * @return list<array<string, mixed>>|null
      */

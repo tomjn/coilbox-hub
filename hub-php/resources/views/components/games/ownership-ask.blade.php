@@ -2,8 +2,8 @@
     Asking to own a game nobody owns, for a signed in visitor. Rare, so it
     folds down to one quiet line. After a request the page says what
     happened, and a visitor with an open request is told so in place of the
-    form. The open request is read here, with the visitor's own client, so
-    the game page's cached read stays the same for everybody.
+    form. The open request is read here, for the visitor's own id, so the
+    game page's cached read stays the same for everybody.
 --}}
 @use('App\Auth\HubSession')
 @use('App\Domain\Games\GameEdits')

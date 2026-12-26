@@ -24,7 +24,7 @@ final class Access
     }
 
     /**
-     * The signed in visitor's own client when they may moderate, otherwise
+     * The signed in visitor's own caller when they may moderate, otherwise
      * null. Every page and every action asks this first.
      */
     public static function moderatorCaller(): ?Caller
@@ -41,7 +41,7 @@ final class Access
     }
 
     /**
-     * What a moderation page does once `is_moderator()` has said no. A
+     * What a moderation page does once `moderatorCaller()` has said no. A
      * moderator who has not entered a code this session is sent to enter one.
      * Everybody else gets a 404, because whether these pages exist is not
      * something a stranger needs to learn. `$next` is the page to come back to.

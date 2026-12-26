@@ -12,7 +12,7 @@ use Laravel\Socialite\Two\TwitchProvider;
 use SocialiteProviders\Discord\Provider as DiscordProvider;
 
 /**
- * The browser sign in once it runs on the hub (#602, part 3b): Socialite
+ * The browser sign in (#602): Socialite
  * sends the browser to the provider and reads who came back. Socialite keeps
  * a random `state` in the session and refuses a callback that does not bring
  * it back, so another site cannot sign somebody in as itself.

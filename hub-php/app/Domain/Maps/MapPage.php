@@ -30,7 +30,7 @@ final class MapPage
      * looks exactly like a map the hub never heard of.
      *
      * Held between requests under the catalog's tag, the map's own, pictures
-     * and items, as `mapPageCached` was.
+     * and items.
      *
      * @return array<string, mixed>|null
      */

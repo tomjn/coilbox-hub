@@ -142,7 +142,7 @@ class AssetRoutesTest extends TestCase
 
     public function test_a_row_that_cannot_be_written_is_a_503(): void
     {
-        // The database refuses a picture at a path whose object is being deleted.
+        // `AssetWrites` refuses a picture at a path whose object is being deleted.
         DB::table('staged_object_deletion')->insert(['path' => $this->stagedPath(), 'reserved_at' => now('UTC')->format('Y-m-d H:i:s.u')]);
 
         $this->upload()->assertStatus(503)->assertExactJson(['error' => 'The asset was uploaded but its record could not be written.']);

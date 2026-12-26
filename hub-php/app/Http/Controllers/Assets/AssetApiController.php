@@ -106,7 +106,7 @@ class AssetApiController extends Controller
             return $auth;
         }
 
-        // `request.formData()` takes multipart and urlencoded bodies and throws on anything else.
+        // Multipart and urlencoded bodies are taken. Anything else is a 415.
         $type = strtolower((string) $request->headers->get('Content-Type', ''));
         if (! str_starts_with($type, 'multipart/form-data') && ! str_starts_with($type, 'application/x-www-form-urlencoded')) {
             return Api::error('The request body must be multipart/form-data with an "asset" JSON part and a "file" part.', 415);

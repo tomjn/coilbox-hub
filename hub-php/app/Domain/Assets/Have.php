@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
  * Identity keys and the batch have check.
  *
  * Given a list of identities, what `source_hash` the hub holds for each.
- * Answered entirely from `public.asset`.
+ * Answered entirely from `asset`.
  */
 final class Have
 {

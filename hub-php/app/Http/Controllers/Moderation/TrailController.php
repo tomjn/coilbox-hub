@@ -40,8 +40,8 @@ class TrailController extends ModerationController
     }
 
     /**
-     * Put an editorial rejection back in the queue. The database refuses a
-     * safety rejection, for this button and a hand written post alike.
+     * Put an editorial rejection back in the queue. `PictureModeration::return`
+     * refuses a safety rejection, for this button and a hand written post alike.
      */
     public function return(Request $request): RedirectResponse
     {

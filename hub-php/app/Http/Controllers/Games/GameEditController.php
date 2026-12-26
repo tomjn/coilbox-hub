@@ -36,7 +36,6 @@ class GameEditController extends ModerationController
     {
         $session = HubSession::caller();
         $userId = HubSession::userId();
-        // The Next page sent a stranger to /auth/sign-in, which never existed.
         if ($session === null || $userId === null) {
             return redirect('/sign-in?next='.rawurlencode('/games/'.$shortname.'/edit'));
         }

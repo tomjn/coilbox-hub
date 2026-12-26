@@ -15,10 +15,7 @@ use Illuminate\Testing\TestResponse;
 use Tests\Concerns\SeedsGameCatalogue;
 use Tests\TestCase;
 
-/**
- * `POST /api/v1/games/facts` and the download offers: `submit_game_facts`,
- * `offer_game_download_sources` and `decide_game_download_offer` done in PHP.
- */
+/** `POST /api/v1/games/facts` and the download offers. */
 class LocalGameFactsTest extends TestCase
 {
     use RefreshDatabase;
@@ -150,7 +147,7 @@ class LocalGameFactsTest extends TestCase
         $this->assertSame($notAllowed, GameDecisions::decideOffer(Caller::server(), 7, true));
         $this->assertSame('held', DB::table('game_download_offer')->where('id', 7)->value('state'));
 
-        // Only the hub's own server code, with the admin client, writes facts and offers.
+        // Only the hub's own server code, with the server caller, writes facts and offers.
         foreach ([Caller::nobody(), Caller::account(self::OWNER, 'aal1')] as $client) {
             $this->assertSame(['ok' => false], Submit::submitGameFacts($client, ['shortname' => 'X', 'release' => '1', 'units' => []], self::OWNER));
             $this->assertNull(Submit::offerGameDownloadSources($client, 'BA', [['kind' => 'rapid', 'value' => 'x:z']], self::OWNER));

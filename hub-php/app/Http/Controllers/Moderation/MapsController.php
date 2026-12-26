@@ -21,8 +21,7 @@ use Illuminate\View\View;
  * `/moderation/ownership` (#732).
  *
  * Each write passes the caller's own session to {@see MapModeration}, which
- * refuses one that may not moderate. Clearing a map still takes the secret
- * key, as only it could call `clear_map_facts`.
+ * refuses one that may not moderate.
  */
 class MapsController extends ModerationController
 {

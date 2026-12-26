@@ -39,7 +39,7 @@ class Drawings
     private static ?array $all = null;
 
     /**
-     * Every drawing, keyed by `id`, in the order of `ALL_DRAWINGS`.
+     * Every drawing, keyed by `id`.
      *
      * @return array<string, array>
      */

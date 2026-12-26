@@ -3,11 +3,10 @@
 namespace App\Domain\Assets;
 
 /**
- * The words the hub uses for a row in `public.asset`.
+ * The words the hub uses for a row in `asset`.
  *
- * The literal lists are repeated in the migrations as check constraints, and
- * `AssetTest` compares the two. The names Coilbox also has to know are read
- * from `resources/vendor/asset-vocabulary.json`, copied from Coilbox.
+ * The names Coilbox also has to know are read from
+ * `resources/vendor/asset-vocabulary.json`, copied from Coilbox.
  */
 final class Asset
 {

@@ -13,7 +13,7 @@ Route::post('/widgets/new', [WidgetAddController::class, 'check']);
 Route::post('/widgets', [WidgetAddController::class, 'save']);
 Route::get('/widget/{id}', [WidgetsController::class, 'show']);
 
-// Claiming and editing a listing (#713). Each write checks the owner or asks is_moderator() itself.
+// Claiming and editing a listing (#713). Each write checks the owner or asks Access::isModerator() itself.
 Route::get('/widget/{id}/edit', [WidgetEditController::class, 'edit']);
 Route::post('/widget/{id}/edit', [WidgetEditController::class, 'save']);
 Route::post('/widget/{id}/image', [WidgetEditController::class, 'image']);

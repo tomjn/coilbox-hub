@@ -29,7 +29,7 @@ use InvalidArgumentException;
  */
 final class ItemWrites
 {
-    /** `enforce_publish_rate_limit`: items one account may publish in an hour. */
+    /** Items one account may publish in an hour. */
     public const PUBLISH_PER_HOUR = 20;
 
     /** The columns an author or a moderator may change. */
@@ -80,7 +80,6 @@ final class ItemWrites
             'tags' => Values::json($item['tags']),
             'container' => Values::json($item['container']),
             'author_id' => $authorId,
-            // What `public.current_author_name()` gave as the default.
             'author_name' => DB::table('profile')->where('user_id', $authorId)->value('display_name') ?? 'Unknown',
             'created_at' => $now,
             'updated_at' => $now,
@@ -144,8 +143,8 @@ final class ItemWrites
     }
 
     /**
-     * `set_item_featured`: a moderator puts a live item at the top of the
-     * gallery, or takes any item off it. True when a row changed.
+     * A moderator puts a live item at the top of the gallery, or takes any
+     * item off it. True when a row changed.
      *
      * @throws NotAllowed unless the session may moderate now
      */

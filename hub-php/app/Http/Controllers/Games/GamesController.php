@@ -176,7 +176,7 @@ class GamesController extends Controller
         return array_filter(Cached::treeUnitPictures($shortname, $names), fn (array $picture) => $picture['from'] !== 'placeholder' && ! $picture['substituted']);
     }
 
-    /** `ShownTo` with `owner` and `moderators`: the named owner, or a moderator who has entered their code. */
+    /** The named owner, or a moderator who has entered their code. */
     public static function shownTo(?string $owner): bool
     {
         $nav = Nav::current();
