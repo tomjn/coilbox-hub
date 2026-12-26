@@ -153,13 +153,13 @@ final class PresetCommands
             }
         }
         if ($randomSides > 0) {
-            $notCarried[] = "{$randomSides} bot".self::plural($randomSides).' had a random faction. A lobby cannot roll one, so '.($randomSides === 1 ? 'it gets' : 'they get').' the game\'s first. Set '.($randomSides === 1 ? 'it' : 'them').' in the lobby by hand.';
+            $notCarried[] = "{$randomSides} bot".Compile::plural($randomSides).' had a random faction. A lobby cannot roll one, so '.($randomSides === 1 ? 'it gets' : 'they get').' the game\'s first. Set '.($randomSides === 1 ? 'it' : 'them').' in the lobby by hand.';
         }
         foreach ($contested as $word => $n) {
-            $notCarried[] = "{$n} bot".self::plural($n).' get'.($n === 1 ? 's' : '')." the game's first faction, because this game has more than one starting \"{$word}\". Set ".($n === 1 ? 'it' : 'them').' in the lobby by hand.';
+            $notCarried[] = "{$n} bot".Compile::plural($n).' get'.($n === 1 ? 's' : '')." the game's first faction, because this game has more than one starting \"{$word}\". Set ".($n === 1 ? 'it' : 'them').' in the lobby by hand.';
         }
         if ($renamed > 0) {
-            $notCarried[] = "{$renamed} bot".self::plural($renamed).' '.($renamed === 1 ? 'was' : 'were')." renamed. A lobby only takes letters, digits and brackets in a bot's name.";
+            $notCarried[] = "{$renamed} bot".Compile::plural($renamed).' '.($renamed === 1 ? 'was' : 'were')." renamed. A lobby only takes letters, digits and brackets in a bot's name.";
         }
         if (array_filter($shared, fn ($n) => $n > 1) !== []) {
             $notCarried[] = 'Players sharing control of one team. The host assigns those slots itself.';
@@ -168,10 +168,10 @@ final class PresetCommands
             $notCarried[] = "{$badBoxes} start box".($badBoxes === 1 ? '' : 'es').' the grid does not allow, so that team picks anywhere.';
         }
         if ($preset['badOptions'] > 0) {
-            $notCarried[] = "{$preset['badOptions']} mod option".self::plural($preset['badOptions']).' with a line break in the name or value, which a chat command cannot hold.';
+            $notCarried[] = "{$preset['badOptions']} mod option".Compile::plural($preset['badOptions']).' with a line break in the name or value, which a chat command cannot hold.';
         }
         if ($preset['disabledUnits'] > 0) {
-            $notCarried[] = "{$preset['disabledUnits']} disabled unit".self::plural($preset['disabledUnits']).', which no autohost command can restrict.';
+            $notCarried[] = "{$preset['disabledUnits']} disabled unit".Compile::plural($preset['disabledUnits']).', which no autohost command can restrict.';
         }
         if ($preset['advantage']) {
             $notCarried[] = "A resource advantage for the first team, which is not the same as a lobby's handicap.";
@@ -190,11 +190,6 @@ final class PresetCommands
             // typed field a game's own Lua can turn into something else (issue #3121).
             'typedValuesNote' => null,
         ];
-    }
-
-    private static function plural(int $n): string
-    {
-        return $n === 1 ? '' : 's';
     }
 
     /** A string value, or null for anything else. */
