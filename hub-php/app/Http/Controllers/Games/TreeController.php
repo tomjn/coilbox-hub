@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers\Games;
 
+use App\Domain\Gallery\GalleryQuery;
 use App\Domain\Games\Cached;
-use App\Domain\Games\Js;
 use App\Domain\Games\Labels;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
@@ -64,9 +64,10 @@ class TreeController extends Controller
             'toggles' => count($factions) < 2 ? null : array_map(fn (array $option) => [
                 'key' => $option['key'],
                 'label' => $option['name'],
-                'href' => '/games/'.$shortname.'/tree?'.Js::searchParams(
-                    ($version !== null && $version !== '' ? ['v' => $version] : []) + ['faction' => $option['key']],
-                ),
+                'href' => '/games/'.$shortname.'/tree?'.GalleryQuery::queryString([
+                    ...($version !== null && $version !== '' ? [['v', $version]] : []),
+                    ['faction', $option['key']],
+                ]),
                 'active' => $faction === $option['key'],
             ], $factions),
         ]);
