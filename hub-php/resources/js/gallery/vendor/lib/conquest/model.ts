@@ -8,11 +8,9 @@
  * compile and has no use for. The generator itself touches almost none of it.
  * It imports two constants and a few types, so those are what is here.
  *
- * The types cannot drift silently. They describe what `generateGalaxy` writes,
- * so a generator that starts writing a new field fails typecheck the moment
- * `bun run sync:vendor` brings it in. The constants can, since a changed value
- * still compiles and would quietly move every node's difficulty, so
- * `scripts/sync-vendor.ts` checks both against upstream on every CI run.
+ * Nothing compares this file with Coilbox. The constants must match Coilbox's,
+ * since a changed value would quietly move every node's difficulty. The types
+ * describe what `generateGalaxy` writes.
  */
 
 import type { PlanetId } from "./planets";

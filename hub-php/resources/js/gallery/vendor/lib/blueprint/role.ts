@@ -5,10 +5,9 @@
  * layout the way the in-game blueprint widget does: yellow for energy, red for
  * a building with a weapon, green for a builder. Not vendored, because that
  * file reaches its unit type through `@/content/bindings`, the Tauri binding
- * layer, and the hub's `@/` is a different root. The rule and the colours below
- * are upstream's word for word, and `scripts/sync-vendor.ts` checks that they
- * still are, so a change there goes red here rather than drawing a different
- * colour from the app.
+ * layer, and the hub's `@/` is a different root. The colours below must match
+ * Coilbox's, or the hub draws a building in a different colour from the app.
+ * Nothing compares this file with Coilbox.
  */
 
 export type BuildingRole = "builder" | "weapon" | "energy" | "other";

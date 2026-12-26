@@ -3,9 +3,8 @@
  *
  * A challenge payload carries the recipe and not the result, so the only way to
  * show the thing a person would recognise is to run the generator the app runs.
- * That generator is vendored in `lib/conquest` and drift checked, because a
- * copy of it that fell behind would keep drawing the old galaxy with nothing to
- * catch it.
+ * That generator is copied into `lib/conquest`. Nothing compares the copy with
+ * Coilbox, so a copy that falls behind keeps drawing the old galaxy.
  *
  * Same seed, same graph. Positions, lanes, capitals and starting territory are
  * all settled before the generator first touches installed content, so passing
