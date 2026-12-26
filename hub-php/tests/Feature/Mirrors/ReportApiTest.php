@@ -182,11 +182,10 @@ class ReportApiTest extends TestCase
         $this->archive();
 
         $this->send()->assertStatus(403)->assertExactJson(['error' => 'unknown_mirror']);
+        $this->assertSame(0, DB::table('archive_mirror')->count());
         DB::table('archive')->delete();
         DB::table('mirror')->delete();
         $this->send()->assertStatus(403)->assertExactJson(['error' => 'unknown_mirror']);
-
-        $this->assertSame(0, DB::table('archive_mirror')->count());
     }
 
     public function test_wrong_key_is_403_and_nothing_recorded(): void

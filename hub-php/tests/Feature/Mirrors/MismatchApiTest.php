@@ -61,7 +61,7 @@ class MismatchApiTest extends TestCase
         $this->archive();
         $this->send(self::report())->assertStatus(202);
 
-        $this->send(self::report())->assertStatus(200)->assertExactJson(['outcome' => 'already']);
+        $this->send(['found' => ['version' => '9']] + self::report())->assertStatus(200)->assertExactJson(['outcome' => 'already']);
 
         $this->assertSame(1, DB::table('archive_mismatch')->count());
     }

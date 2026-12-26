@@ -218,7 +218,7 @@ class OwnershipTest extends ModerationTestCase
         $this->assertSame('approved', $this->state($kind));
         $this->assertSame(self::ASKER, $this->owner($kind));
         // A decided request cannot be decided again.
-        $this->decide($kind, false);
+        $this->decide($kind, false)->assertSessionHas('ownershipError', OwnershipRequests::NOT_DECIDED);
         $this->assertSame('approved', $this->state($kind));
     }
 
@@ -306,6 +306,7 @@ class OwnershipTest extends ModerationTestCase
     public function test_a_decision_says_what_happened(): void
     {
         $this->decide('game', true, extra: ['what' => 'Game: byar', 'asker' => 'Asker'])->assertSessionHas('ownershipDone', 'Approved. Asker now owns Game: byar.');
+        $this->assertSame(self::MODERATOR, DB::table('game_ownership_request')->where('id', $this->ids['game'])->value('decided_by'));
         $this->decide('widget', false, extra: ['what' => 'Widget: Unit stats', 'asker' => 'Asker'])->assertSessionHas('ownershipDone', "Declined Asker's request for Widget: Unit stats.");
 
         $this->as(self::MODERATOR)->get('/moderation/ownership')->assertSee("Declined Asker's request for Widget: Unit stats.");

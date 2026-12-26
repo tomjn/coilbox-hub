@@ -133,6 +133,7 @@ class ArchivesTest extends ModerationTestCase
             ->assertSee('<a href="/map/newer" class="text-neutral-300 underline underline-offset-4 hover:text-neutral-100 active:text-neutral-100">Newer</a>, version 1.0', false)
             ->assertSee('Not Comet')
             ->assertSee('Download from jj.darkstars.co.uk')
+            ->assertSee('https://jj.darkstars.co.uk/maps/Comet%20Catcher.sd7', false)
             ->assertSee('Dismiss the reports')
             ->assertSee('Remove it for good<span class="sr-only">, Newer.sd7</span>', false)
             ->assertSee('No healthy mirror holds a copy right now.')
