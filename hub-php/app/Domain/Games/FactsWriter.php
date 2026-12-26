@@ -310,7 +310,6 @@ final class FactsWriter
                         DB::table('game_unit_revision')->insert([...FactRows::stored('game_unit_revision', $revision), 'recorded_at' => $now]);
                     }
                 } elseif (! $exists) {
-                    self::check('game_unit_revision', $revision);
                     DB::table('game_unit_revision')->insert([...FactRows::stored('game_unit_revision', $revision), 'recorded_at' => $now]);
                     $outcome = 'recorded';
                 } else {

@@ -94,6 +94,22 @@ class LocalGameFactsTest extends TestCase
         $this->assertSame('{}', DB::table('game_unit')->where('unit_name', 'armsolar')->value('stats'));
     }
 
+    public function test_a_refused_revision_for_unchanged_facts_is_not_written(): void
+    {
+        $unit = ['name' => 'armcom', 'full_name' => 'Arm Commander', 'faction_key' => null, 'build_options' => [], 'stats' => (object) [], 'morph_targets' => []];
+        FactsWriter::write(['shortname' => 'BA', 'release' => '3.0', 'units' => [['unit' => $unit, 'facts_digest' => 'same']]], self::OWNER);
+
+        $results = FactsWriter::write([
+            'shortname' => 'BA', 'release' => '3.1',
+            'units' => [['unit' => ['full_name' => str_repeat('x', 257)] + $unit, 'facts_digest' => 'same']],
+        ], self::OWNER);
+
+        $this->assertSame([
+            ['kind' => 'unit', 'name' => 'armcom', 'outcome' => 'refused', 'said' => 'new row for relation "game_unit_revision" violates check constraint "game_unit_revision_full_name_check"'],
+        ], $results);
+        $this->assertSame(0, DB::table('game_unit_revision')->where('version', '3.1')->count());
+    }
+
     public function test_a_complete_report_retires_what_it_leaves_out_and_marks_the_release(): void
     {
         $response = $this->submit([
