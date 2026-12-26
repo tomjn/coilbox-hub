@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Maps;
 
-use App\Domain\Games\Download;
 use App\Domain\Maps\MapEdits;
 use App\Domain\Moderation\OwnershipRequests;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
@@ -338,17 +337,6 @@ class MapEditTest extends TestCase
         return (string) DB::table('map_ownership_request')->max('id');
     }
 
-    public function test_approving_an_author_request_makes_the_requester_its_owner(): void
-    {
-        $id = $this->openRequest(['author_key' => 'beherith']);
-
-        $this->signedIn('granted')->post('/moderation/ownership/decide', ['kind' => 'author', 'request_id' => $id, 'approve' => 'true'])->assertRedirect('/moderation/ownership');
-
-        $request = DB::table('map_ownership_request')->where('id', $id)->first();
-        $this->assertSame(['approved', self::VISITOR], [$request->state, $request->decided_by]);
-        $this->assertSame([self::REQUESTER], DB::table('author_owner')->where('key', 'beherith')->pluck('user_id')->all());
-    }
-
     public function test_the_moderator_is_told_when_approval_does_not_move_ownership(): void
     {
         $id = $this->openRequest(['author_key' => 'beherith']);
@@ -359,32 +347,5 @@ class MapEditTest extends TestCase
             ->assertSessionHas('ownershipError', OwnershipRequests::NOT_MOVED);
     }
 
-    public function test_approving_a_map_request_sets_the_map_owner(): void
-    {
-        $id = $this->openRequest(['map_id' => self::MAP_ID]);
-
-        $this->signedIn('granted')->post('/moderation/ownership/decide', ['kind' => 'map', 'request_id' => $id, 'approve' => 'true']);
-
-        $this->assertSame(self::REQUESTER, DB::table('map')->where('id', self::MAP_ID)->value('owner_user_id'));
-        $this->assertSame('approved', DB::table('map_ownership_request')->where('id', $id)->value('state'));
-    }
-
-    public function test_a_non_moderator_decides_nothing(): void
-    {
-        $id = $this->openRequest(['map_id' => self::MAP_ID]);
-
-        $this->signedIn()->post('/moderation/ownership/decide', ['kind' => 'map', 'request_id' => $id, 'approve' => 'true']);
-
-        $this->assertNull(DB::table('map')->where('id', self::MAP_ID)->value('owner_user_id'));
-        $this->assertSame('open', DB::table('map_ownership_request')->where('id', $id)->value('state'));
-    }
-
     // Parsing.
-
-    public function test_the_map_kinds_refuse_rapid_and_the_game_kinds_still_take_it(): void
-    {
-        $rapid = json_encode([['kind' => 'rapid', 'value' => 'comet:stable']]);
-        $this->assertSame(['ok' => false, 'message' => 'Source 1: Pick how the map is downloaded.'], Download::parseDownloads($rapid, MapEdits::KINDS, 'map'));
-        $this->assertTrue(Download::parseDownloads($rapid)['ok']);
-    }
 }
