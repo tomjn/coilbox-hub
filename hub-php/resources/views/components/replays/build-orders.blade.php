@@ -32,7 +32,6 @@
     $ordered = array_values(array_filter($openings, fn ($o) => $o['build']['orders'] !== []));
     $buckets = ['economy' => 'Economy', 'defence' => 'Defence', 'offence' => 'Offence', 'other' => 'Other', 'unclassified' => 'Unclassified'];
     $shown = $minutes === null ? null : rtrim(rtrim(number_format($minutes, 2, '.', ''), '0'), '.');
-    $field = 'w-32 rounded-md border border-neutral-500 bg-card px-2 py-1.5 text-sm text-neutral-100 placeholder:text-neutral-400';
     $chip = 'inline-flex min-h-8 items-center rounded-full border px-3 text-sm transition-colors';
     $chipOff = 'border-neutral-800 text-neutral-300 hover:border-neutral-600 hover:text-neutral-100 active:border-neutral-500 active:text-neutral-100';
     $chipOn = 'border-neutral-200 bg-neutral-200 font-medium text-neutral-900';
@@ -75,17 +74,7 @@
                     @endforeach
                 </div>
             </div>
-            <form method="get" action="{{ $action }}" class="flex flex-wrap items-end gap-2">
-                <input type="hidden" name="tab" value="builds">
-                @if ($ready !== null && $list === 'orders')
-                    <input type="hidden" name="list" value="orders">
-                @endif
-                <label class="flex flex-col gap-1 text-xs text-neutral-400">
-                    Or up to minute
-                    <input type="text" inputmode="decimal" name="minutes" value="{{ $shown }}" placeholder="Whole match" class="{{ $field }}">
-                </label>
-                <button type="submit" class="{{ App\Support\Ui::button('ghost', 'md') }} min-h-9">Apply</button>
-            </form>
+            <x-replays.minute-form :action="$action" :minutes="$minutes" :hidden="['tab' => 'builds'] + ($ready !== null && $list === 'orders' ? ['list' => 'orders'] : [])" label="Or up to minute" placeholder="Whole match" />
         </div>
 
         @if ($ordered !== [])

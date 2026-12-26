@@ -17,7 +17,6 @@
     @php
         $control = Ui::FIELD;
         $label = 'text-sm font-medium text-neutral-200';
-        $chevron = '<svg aria-hidden="true" viewBox="0 0 16 16" class="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-neutral-400"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"></path></svg>';
         $chosen = $times['chosen'];
         $narrowed = array_filter($chosen, fn ($v) => $v !== null) !== [];
         $games = $times['milestones'] === [] ? 0 : $times['analysed'];
@@ -45,7 +44,7 @@
                         @foreach ($times['options']['area'] as $area)
                             <option value="{{ $area }}" @selected($chosen['area'] === $area)>Start area {{ $area }}</option>
                         @endforeach
-                    </select>{!! $chevron !!}
+                    </select><x-ui.select-chevron />
                 </div>
             </div>
             <div class="flex flex-col gap-1.5">
@@ -56,7 +55,7 @@
                         @foreach ($times['options']['size'] as $size)
                             <option value="{{ $size }}" @selected($chosen['size'] === $size)>{{ GameTotals::sizeLabel($size) }}</option>
                         @endforeach
-                    </select>{!! $chevron !!}
+                    </select><x-ui.select-chevron />
                 </div>
             </div>
             <div class="flex flex-col gap-1.5">
@@ -67,7 +66,7 @@
                         @foreach ($times['options']['faction'] as $value => $name)
                             <option value="{{ $value }}" @selected($chosen['faction'] === (string) $value)>{{ $name }}</option>
                         @endforeach
-                    </select>{!! $chevron !!}
+                    </select><x-ui.select-chevron />
                 </div>
             </div>
             <div class="flex flex-wrap items-center gap-3">
@@ -130,7 +129,7 @@
                                 @foreach ($records['options'] as $key => $name)
                                     <option value="{{ $key }}" @selected($records['milestone'] === (string) $key)>{{ $name }}</option>
                                 @endforeach
-                            </select>{!! $chevron !!}
+                            </select><x-ui.select-chevron />
                         </div>
                     </div>
                     <label class="inline-flex min-h-9 cursor-pointer items-center gap-2 text-sm text-neutral-300">

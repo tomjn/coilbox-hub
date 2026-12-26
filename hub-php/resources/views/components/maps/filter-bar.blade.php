@@ -14,7 +14,6 @@
 @php
     $control = Ui::FIELD;
     $label = 'text-sm font-medium text-neutral-200';
-    $chevron = '<svg aria-hidden="true" viewBox="0 0 16 16" class="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-neutral-400"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"></path></svg>';
     $chipOff = 'border-neutral-800 text-neutral-300 hover:border-neutral-600 active:border-neutral-500 hover:text-neutral-100 active:text-neutral-100';
     $chipOn = 'border-amber-500 text-amber-400';
     $sizeLabels = ['small' => 'Small, up to 12 squares', 'medium' => 'Medium, up to 20 squares', 'large' => 'Large, over 20 squares'];
@@ -54,7 +53,7 @@
                 @foreach (Listing::SORTS as $sort)
                     <option value="{{ $sort }}" @selected($filters['sort'] === $sort)>{{ $sortLabels[$sort] }}</option>
                 @endforeach
-            </select>{!! $chevron !!}
+            </select><x-ui.select-chevron />
         </div>
         {{-- Without scripting a new sort order needs a button, and the one in More filters may be closed. --}}
         <noscript><button type="submit" class="{{ Ui::button() }}">Apply</button></noscript>
@@ -85,7 +84,7 @@
                             @foreach (Listing::SIZES as $size)
                                 <option value="{{ $size }}" @selected($filters['size'] === $size)>{{ $sizeLabels[$size] }}</option>
                             @endforeach
-                        </select>{!! $chevron !!}
+                        </select><x-ui.select-chevron />
                     </div>
                 </div>
                 <div class="flex flex-col gap-1.5">
@@ -100,7 +99,7 @@
                             @foreach (MapTotals::BANDS as $band)
                                 <option value="{{ $band }}" @selected($filters['played'] === $band)>{{ $playedLabels[$band] }}</option>
                             @endforeach
-                        </select>{!! $chevron !!}
+                        </select><x-ui.select-chevron />
                     </div>
                     <p id="maps-played-hint" class="text-sm text-neutral-400">From shared replays</p>
                 </div>

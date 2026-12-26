@@ -5,8 +5,8 @@
  * time. From `data-reveal-frame` on, the grid shows who lost, so it sets
  * `data-ending` and the page's style hides it until "Show who won" is ticked.
  */
-import { clockTime, onClock } from "./clock";
-import { COLUMNS, figuresAt, formatTotal, LOW_IS_GOOD, loadStats, shadeColour, shades } from "./stats";
+import { clockTime } from "./clock";
+import { COLUMNS, figuresAt, formatTotal, LOW_IS_GOOD, onStatsSecond, shadeColour, shades } from "./stats";
 
 function mount(grid: HTMLElement): void {
   const url = grid.dataset.url;
@@ -18,32 +18,23 @@ function mount(grid: HTMLElement): void {
   const cells = new Map<string, HTMLElement>();
   for (const cell of grid.querySelectorAll<HTMLElement>("td[data-column]")) cells.set(`${cell.closest<HTMLElement>("tr")?.dataset.team}:${cell.dataset.column}`, cell);
 
-  let second = -1;
-  onClock((frame) => {
-    void loadStats(url).then((stats) => {
-      const at = Math.floor((frame - stats.firstFrame) / stats.framesPerSecond);
-      // Once for each second of match time, however often the map draws.
-      if (at === second) return;
-      second = at;
-      const figures = figuresAt(stats, Math.round(frame), teams);
-      for (const column of COLUMNS) {
-        const values = teams.map((team) => figures.get(team)?.[column] ?? null);
-        const shade = shades(values, LOW_IS_GOOD.includes(column));
-        teams.forEach((team, i) => {
-          const cell = cells.get(`${team}:${column}`);
-          if (!cell) return;
-          const v = values[i];
-          cell.textContent = v === null ? "-" : formatTotal(v);
-          cell.style.backgroundColor = shadeColour(shade[i]);
-        });
-      }
-      if (time) time.textContent = clockTime(at);
-      // So Apply, and a link made from it, keep the time the grid shows.
-      if (minutes) minutes.value = String(Math.round((at / 60) * 100) / 100);
-      grid.dataset.ending = String(frame >= reveal);
-    }, () => {
-      // The grid keeps the server's minute when the file cannot be read.
-    });
+  onStatsSecond(url, (stats, frame, at) => {
+    const figures = figuresAt(stats, Math.round(frame), teams);
+    for (const column of COLUMNS) {
+      const values = teams.map((team) => figures.get(team)?.[column] ?? null);
+      const shade = shades(values, LOW_IS_GOOD.includes(column));
+      teams.forEach((team, i) => {
+        const cell = cells.get(`${team}:${column}`);
+        if (!cell) return;
+        const v = values[i];
+        cell.textContent = v === null ? "-" : formatTotal(v);
+        cell.style.backgroundColor = shadeColour(shade[i]);
+      });
+    }
+    if (time) time.textContent = clockTime(at);
+    // So Apply, and a link made from it, keep the time the grid shows.
+    if (minutes) minutes.value = String(Math.round((at / 60) * 100) / 100);
+    grid.dataset.ending = String(frame >= reveal);
   });
 }
 

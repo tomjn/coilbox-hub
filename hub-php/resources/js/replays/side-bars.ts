@@ -6,9 +6,9 @@
  * match time. From `data-reveal-frame` on it sets `data-ending`, as the stats
  * grid does.
  */
-import { clockTime, onClock } from "./clock";
+import { clockTime } from "./clock";
 import { rate, type Series, shares, sumBySide } from "./side-shares";
-import { figuresAt, formatTotal, loadStats } from "./stats";
+import { figuresAt, formatTotal, onStatsSecond } from "./stats";
 
 type Row = "total" | "army" | "metal" | "energy" | "value_killed";
 
@@ -25,38 +25,29 @@ function mount(block: HTMLElement): void {
   const teams = [...sideOf.keys()];
   const rows = [...block.querySelectorAll<HTMLElement>("[data-row]")];
 
-  let second = -1;
-  onClock((frame) => {
-    void loadStats(url).then((stats) => {
-      const at = Math.floor((frame - stats.firstFrame) / stats.framesPerSecond);
-      // Once for each second of match time, however often the map draws.
-      if (at === second) return;
-      second = at;
-      const figures = figuresAt(stats, Math.round(frame), teams);
-      for (const row of rows) {
-        const name = row.dataset.row as Row;
-        const column = PRODUCTION[name];
-        const byTeam = new Map(teams.map((team) => {
-          if (column === undefined) return [team, figures.get(team)?.[name as "total" | "army" | "value_killed"] ?? null];
-          const series = history.get(team)?.[column];
-          return [team, series ? rate(series, frame, stats.framesPerSecond) : null];
-        }));
-        const sums = sumBySide(byTeam, sideOf);
-        const sides = [...row.querySelectorAll<HTMLElement>("[data-share]")].map((bar) => Number(bar.dataset.share));
-        const amounts = sides.map((side) => sums.get(side) ?? 0);
-        const share = shares(amounts);
-        sides.forEach((side, i) => {
-          const amount = row.querySelector<HTMLElement>(`[data-amount="${side}"]`);
-          if (amount) amount.textContent = formatTotal(amounts[i]);
-          const bar = row.querySelector<HTMLElement>(`[data-share="${side}"]`);
-          if (bar) bar.style.width = `${share[i]}%`;
-        });
-      }
-      if (time) time.textContent = clockTime(at);
-      block.dataset.ending = String(frame >= reveal);
-    }, () => {
-      // The bars keep the server's minute when the file cannot be read.
-    });
+  onStatsSecond(url, (stats, frame, at) => {
+    const figures = figuresAt(stats, Math.round(frame), teams);
+    for (const row of rows) {
+      const name = row.dataset.row as Row;
+      const column = PRODUCTION[name];
+      const byTeam = new Map(teams.map((team) => {
+        if (column === undefined) return [team, figures.get(team)?.[name as "total" | "army" | "value_killed"] ?? null];
+        const series = history.get(team)?.[column];
+        return [team, series ? rate(series, frame, stats.framesPerSecond) : null];
+      }));
+      const sums = sumBySide(byTeam, sideOf);
+      const sides = [...row.querySelectorAll<HTMLElement>("[data-share]")].map((bar) => Number(bar.dataset.share));
+      const amounts = sides.map((side) => sums.get(side) ?? 0);
+      const share = shares(amounts);
+      sides.forEach((side, i) => {
+        const amount = row.querySelector<HTMLElement>(`[data-amount="${side}"]`);
+        if (amount) amount.textContent = formatTotal(amounts[i]);
+        const bar = row.querySelector<HTMLElement>(`[data-share="${side}"]`);
+        if (bar) bar.style.width = `${share[i]}%`;
+      });
+    }
+    if (time) time.textContent = clockTime(at);
+    block.dataset.ending = String(frame >= reveal);
   });
 }
 

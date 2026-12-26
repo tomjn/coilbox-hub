@@ -23,19 +23,11 @@
     }
     ksort($sides);
     $clock = ReplayPage::duration(intdiv($frame - $figures->firstFrame(), $figures->framesPerSecond()));
-    $shown = $minutes === null ? null : rtrim(rtrim(number_format($minutes, 2, '.', ''), '0'), '.');
-    $field = 'w-32 rounded-md border border-neutral-500 bg-card px-2 py-1.5 text-sm text-neutral-100 placeholder:text-neutral-400';
 @endphp
 <section data-stats-grid data-url="{{ $figures->url($gameId) }}" data-reveal-frame="{{ $reveal }}" data-ending="{{ $frame >= $reveal ? 'true' : 'false' }}" class="group flex flex-col gap-2">
     <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
         <h2 class="text-sm font-medium">Teams at <span data-stats-time class="tabular-nums">{{ $clock }}</span></h2>
-        <form method="get" action="{{ $base }}" class="flex flex-wrap items-end gap-2">
-            <label class="flex flex-col gap-1 text-xs text-neutral-400">
-                At minute
-                <input type="text" inputmode="decimal" name="minutes" value="{{ $shown }}" placeholder="End of match" class="{{ $field }}">
-            </label>
-            <button type="submit" class="{{ App\Support\Ui::button('ghost', 'md') }} min-h-9">Apply</button>
-        </form>
+        <x-replays.minute-form :action="$base" :minutes="$minutes" />
     </div>
     <p class="hidden text-sm text-neutral-400 group-data-[ending=true]:block [body:has(#replays-show-results:checked)_&]:hidden">At this time the figures show who won, so they are hidden with the result. <label for="replays-show-results" class="cursor-pointer text-neutral-300 underline underline-offset-4 hover:text-white">Show who won</label>, or choose an earlier minute.</p>
     <div class="flex flex-col gap-2 group-data-[ending=true]:hidden [body:has(#replays-show-results:checked)_&]:flex">
