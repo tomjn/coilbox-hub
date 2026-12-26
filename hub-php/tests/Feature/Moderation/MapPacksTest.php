@@ -8,10 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Tests\Concerns\SeedsModerationRows;
 
-/**
- * The map pack actions and pages, ported from
- * `app/moderation/map-packs/actions.test.ts`.
- */
+/** The map pack actions and pages. */
 class MapPacksTest extends ModerationTestCase
 {
     use SeedsModerationRows;

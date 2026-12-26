@@ -10,11 +10,11 @@ use Tests\Concerns\SeedsGameUnitFacts;
 use Tests\TestCase;
 
 /**
- * Ported from `lib/games/sides.test.ts`: which start unit a side is drawn with,
- * against rows shaped like the reads. Random is not a side, a start unit the
- * catalog files under no side is not drawn, a start unit with no buildpic held
- * is drawn with a placeholder rather than dropped, and a game that has named
- * no start unit at all falls back to a random sample of its own units.
+ * Which start unit a side is drawn with, against rows shaped like the reads.
+ * Random is not a side, a start unit the catalog files under no side is not
+ * drawn, a start unit with no buildpic held is drawn with a placeholder rather
+ * than dropped, and a game that has named no start unit at all falls back to a
+ * random sample of its own units.
  */
 class SidesTest extends TestCase
 {

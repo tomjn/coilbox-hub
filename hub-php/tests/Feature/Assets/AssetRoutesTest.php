@@ -14,11 +14,7 @@ use Illuminate\Support\Str;
 use Tests\TestCase;
 use Tests\Unit\Assets\ImageAndCapsTest;
 
-/**
- * The asset routes end to end against the database and the staged disk.
- * Ported from `app/api/v1/assets/upload/route.test.ts`, `app/assets/staged/[...path]/route.test.ts`
- * and `app/assets/games/[shortname]/[kind]/[hash]/route.test.ts`.
- */
+/** The asset routes end to end against the database and the staged disk. */
 class AssetRoutesTest extends TestCase
 {
     use RefreshDatabase;

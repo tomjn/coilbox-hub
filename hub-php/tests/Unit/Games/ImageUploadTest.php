@@ -8,10 +8,7 @@ use App\Domain\Games\ImageUpload;
 use Illuminate\Http\UploadedFile;
 use Tests\TestCase;
 
-/**
- * The server's checks on an uploaded picture, the `refuseImageFile` cases of
- * `lib/games/imageUpload.test.ts`, and the two lists the edit forms post.
- */
+/** The server's checks on an uploaded picture, and the two lists the edit forms post. */
 class ImageUploadTest extends TestCase
 {
     private static function bytes(int $count): UploadedFile

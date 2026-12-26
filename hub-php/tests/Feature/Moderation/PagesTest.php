@@ -13,8 +13,7 @@ use Tests\Concerns\SeedsModerationRows;
 
 /**
  * The reports, trail, users and stats pages rendered from seeded rows,
- * the report action, and the bar every page wears
- * (`components/ModerationNav.test.tsx`).
+ * the report action, and the bar every page wears.
  */
 class PagesTest extends ModerationTestCase
 {

@@ -25,7 +25,7 @@ class GameEditTest extends TestCase
 
     private const MODERATOR = 'cccccccc-cccc-cccc-cccc-cccccccccccc';
 
-    /** 2x2, 8 bit RGB, the frozen PNG the Next tests use. */
+    /** 2x2, 8 bit RGB, a frozen PNG. */
     private const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAEklEQVQImWMQqTghUnGCAUIBACJuBVHwJsa1AAAAAElFTkSuQmCC';
 
     protected function setUp(): void

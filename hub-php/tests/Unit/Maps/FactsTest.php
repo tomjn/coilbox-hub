@@ -9,7 +9,7 @@ use PHPUnit\Framework\TestCase;
 
 class FactsTest extends TestCase
 {
-    /** The fixture from `facts.test.ts`, with extra appearance keys that test number and key formatting. */
+    /** A fixture with extra appearance keys that test number and key formatting. */
     private static function entry(): array
     {
         Js::parse(<<<'JSON'

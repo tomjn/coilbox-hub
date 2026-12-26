@@ -6,9 +6,8 @@ use App\Domain\Games\Stats;
 use Tests\TestCase;
 
 /**
- * Ported from `lib/games/stats.test.ts`. The blob is schemaless, so what is under
- * test is the honesty rules: known keys lead, unknown keys still print, as
- * words, and absent stays absent.
+ * The blob is schemaless, so what is under test is the honesty rules: known keys
+ * lead, unknown keys still print, as words, and absent stays absent.
  */
 class StatsTest extends TestCase
 {

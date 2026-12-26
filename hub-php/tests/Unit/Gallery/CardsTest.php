@@ -486,7 +486,7 @@ class CardsTest extends TestCase
         $this->assertSame([], $units);
     }
 
-    // projectCountLine (no Next test, covered here for the PHP helper)
+    // projectCountLine
 
     public function test_the_project_count_line_leaves_out_what_nothing_changed(): void
     {
