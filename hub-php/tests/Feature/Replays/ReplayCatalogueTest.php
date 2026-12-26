@@ -139,7 +139,6 @@ class ReplayCatalogueTest extends ModerationTestCase
         ReplayListing::remove(self::GAME_ID, 'refused');
         DB::table('replay')->delete();
         $this->replay(self::GAME_ID, 'listed', self::sha('b'));
-        $this->catalogue();
 
         $catalogue = $this->catalogue();
 

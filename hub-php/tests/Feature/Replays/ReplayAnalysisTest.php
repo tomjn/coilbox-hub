@@ -43,7 +43,6 @@ class ReplayAnalysisTest extends ModerationTestCase
             'received_at' => '2026-11-26 09:00:00.000000', 'created_at' => '2026-11-26 09:00:00.000000', 'updated_at' => '2026-11-26 09:00:00.000000',
         ]);
         DB::table('replay_sender')->insert(['game_id' => self::SF, 'user_id' => self::ALICE, 'name' => 'Player', 'sent_at' => '2026-11-26 09:00:00.000000']);
-        // Each bearer token is one account: `alice` and `bob`.
         Http::fake([
             'mirror.test/*' => Http::response($bytes),
         ]);
@@ -138,7 +137,6 @@ class ReplayAnalysisTest extends ModerationTestCase
 
     public function test_a_runner_key_sends_an_analysis_as_its_account(): void
     {
-        DB::table('auth_user')->where('id', self::ALICE)->delete();
         DB::table('auth_user')->insert([
             'id' => self::ALICE, 'email' => self::ALICE.'@example.test', 'email_confirmed_at' => '2026-01-01 00:00:00.000000',
             'app_metadata' => '{}', 'user_metadata' => '{}', 'is_anonymous' => false,

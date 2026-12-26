@@ -72,7 +72,7 @@ class PromotionApiTest extends ModerationTestCase
             'bytes_missing_at' => null, 'faction_key' => null, ...$over,
         ];
         DB::table('asset')->insert($row);
-        if ($stage && ! DB::table('staged_object')->where('path', $row['path'])->exists()) {
+        if ($stage) {
             StagedObjects::upload($row['path'], 'bytes', 'image/webp', false);
         }
 

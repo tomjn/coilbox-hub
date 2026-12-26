@@ -10,13 +10,11 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use stdClass;
-use Tests\Concerns\SeedsGalleryRows;
 use Tests\TestCase;
 
 class PublisherTest extends TestCase
 {
     use RefreshDatabase;
-    use SeedsGalleryRows;
 
     private const AUTHOR = 'aaaaaaaa-0000-4000-8000-00000000000a';
 
@@ -605,9 +603,7 @@ class PublisherTest extends TestCase
 
     public function test_publish_maps_the_rate_limit_triggers_errcode_to_a_rate_limited_status(): void
     {
-        $now = now('UTC')->format('Y-m-d H:i:s.u');
         for ($i = 0; $i < ItemWrites::PUBLISH_PER_HOUR; $i++) {
-            $this->galleryItem(['author_id' => self::AUTHOR, 'created_at' => $now]);
             RateLimiter::hit(ItemWrites::publishKey(self::AUTHOR), 3600);
         }
 
@@ -616,7 +612,7 @@ class PublisherTest extends TestCase
         $this->assertFalse($outcome['ok']);
         $this->assertSame('rate_limited', $outcome['status']);
         $this->assertSame('Could not publish it: Too many published in the last hour. Try again later.', $outcome['reason']);
-        $this->assertSame(ItemWrites::PUBLISH_PER_HOUR, DB::table('item')->count());
+        $this->assertSame(0, DB::table('item')->count());
     }
 
     public function test_publish_maps_any_other_database_error_to_a_storage_error_status(): void

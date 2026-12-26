@@ -19,10 +19,7 @@ use Illuminate\Support\Facades\Storage;
 use Tests\Feature\Moderation\ModerationTestCase;
 use Tests\Unit\Assets\ImageAndCapsTest;
 
-/**
- * Pictures in MariaDB and staged pictures on the disk: uploads, moderation,
- * the triggers and functions, and serving.
- */
+/** Pictures in MariaDB and staged pictures on the disk: uploads, moderation, the event trail and serving. */
 class LocalPicturesTest extends ModerationTestCase
 {
     private const UPLOADER = '11111111-1111-1111-1111-111111111111';

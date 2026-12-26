@@ -24,11 +24,9 @@ class ContributionsTest extends TestCase
     private const OTHER = 'c0000000-0000-0000-0000-000000000002';
 
     /** The account's profile. */
-    private function seedBase(bool $withProfile = true): void
+    private function seedBase(): void
     {
-        if ($withProfile) {
-            DB::table('profile')->insert(['user_id' => self::ACCOUNT, 'display_name' => 'Zyx Contributor', 'created_at' => '2026-10-01 10:00:00.000000', 'updated_at' => '2026-10-01 10:00:00.000000']);
-        }
+        DB::table('profile')->insert(['user_id' => self::ACCOUNT, 'display_name' => 'Zyx Contributor', 'created_at' => '2026-10-01 10:00:00.000000', 'updated_at' => '2026-10-01 10:00:00.000000']);
     }
 
     private function load(): ?array
@@ -57,8 +55,6 @@ class ContributionsTest extends TestCase
 
     public function test_an_account_with_no_profile_row_has_no_profile_page(): void
     {
-        $this->seedBase(withProfile: false);
-
         $this->assertNull($this->load());
     }
 

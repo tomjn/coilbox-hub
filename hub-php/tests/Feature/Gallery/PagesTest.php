@@ -22,7 +22,7 @@ class PagesTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['cache.default' => 'array', 'app.url' => 'https://hub.test']);
+        config(['app.url' => 'https://hub.test']);
     }
 
     public function test_the_developers_page_documents_every_items_parameter(): void

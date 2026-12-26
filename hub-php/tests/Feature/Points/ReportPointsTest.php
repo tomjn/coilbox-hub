@@ -26,9 +26,6 @@ class ReportPointsTest extends ModerationTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config([
-            'app.url' => 'https://hub.test',
-        ]);
         foreach ([self::REPORTER => 'Reporter', self::MODERATOR => 'Moddy'] as $id => $name) {
             DB::table('profile')->insert(['user_id' => $id, 'display_name' => $name, 'created_at' => '2026-10-01 10:00:00.000000', 'updated_at' => '2026-10-01 10:00:00.000000']);
         }

@@ -54,7 +54,6 @@ class WidgetAddTest extends ModerationTestCase
         $this->app->instance(Network::class, $this->network);
     }
 
-    /** A signed in session for the moderator, the way HubSession stores one. */
     private static function widgetFile(string $header = self::SOURCE, string $extra = ''): string
     {
         return "-- @updateURL {$header}\nfunction widget:GetInfo()\n  return {\n    name = \"Unit stats\",\n    desc = \"Shows unit stats on hover\",\n    author = \"Someone\",\n    license = \"GPL-2.0-or-later\",\n  }\nend\n{$extra}";
@@ -312,7 +311,7 @@ class WidgetAddTest extends ModerationTestCase
         ];
     }
 
-    /** The wording changed in #777. The codes Coilbox acts on did not. */
+    /** Coilbox acts on these reason codes, so they must not change. */
     #[DataProvider('reasonCodes')]
     public function test_each_refusal_keeps_its_reason_code(string $reason, string $case): void
     {

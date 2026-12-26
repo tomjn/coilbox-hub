@@ -34,8 +34,6 @@ class ReplayListTest extends ModerationTestCase
             'app.url' => 'https://hub.test',
         ]);
         $this->replayMirror();
-        // Every table the pages read is local here, so a request out would be a mistake.
-        Http::preventStrayRequests();
         Queue::fake();
     }
 

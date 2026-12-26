@@ -186,9 +186,8 @@ class MilestoneTimesTest extends ModerationTestCase
         $this->assertGreaterThanOrEqual(2, count($page['options']['area']));
 
         // The second match's area, which only it started in.
-        $areas = MilestoneTimes::page('Tumult', ['width_elmos' => 7168, 'height_elmos' => 7168], []);
         $empty = null;
-        foreach ($areas['options']['area'] as $area) {
+        foreach ($page['options']['area'] as $area) {
             $narrowed = MilestoneTimes::page('Tumult', ['width_elmos' => 7168, 'height_elmos' => 7168], ['area' => (string) $area]);
             if ($narrowed['listed'] > 0 && $narrowed['analysed'] === 0) {
                 $empty = $area;

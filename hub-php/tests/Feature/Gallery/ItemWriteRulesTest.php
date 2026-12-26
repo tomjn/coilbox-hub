@@ -13,10 +13,9 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
- * Who may write to an item or a report (#991), path by path. These are the
- * rules Postgres's policies held: a stranger changes nothing, the author
- * changes the words and withdraws, and a moderator does both and also
- * features, decides reports and puts items back.
+ * Who may write to an item or a report (#991), path by path: a stranger changes
+ * nothing, the author changes the words and withdraws, and a moderator does both
+ * and also features, decides reports and puts items back.
  */
 class ItemWriteRulesTest extends TestCase
 {

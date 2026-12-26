@@ -14,9 +14,8 @@ use Tests\Concerns\SeedsGameCatalogue;
 use Tests\TestCase;
 
 /**
- * Who may write to a game (#1001), path by path. These are the rules
- * Postgres's policies held: a stranger changes nothing, and the owner and a
- * moderator change what an owner may.
+ * Who may write to a game (#1001), path by path: a stranger changes nothing,
+ * and the owner and a moderator change what an owner may.
  */
 class GameWriteRulesTest extends TestCase
 {

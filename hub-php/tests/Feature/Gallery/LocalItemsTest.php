@@ -260,8 +260,6 @@ class LocalItemsTest extends ModerationTestCase
 
     public function test_the_current_author_name_is_the_display_name_or_unknown(): void
     {
-        $this->hubToken(self::MODERATOR);
-
         $this->assertSame('Moddy', Author::currentName(self::MODERATOR));
         $this->assertSame('Stranger', Author::currentName(self::STRANGER));
         $this->assertSame('Unknown', Author::currentName('99999999-9999-4999-8999-999999999999'));

@@ -52,18 +52,12 @@ class EngineCatalogueTest extends ModerationTestCase
         ]);
     }
 
-    /** @return array<string, mixed> */
-    private function source(): array
-    {
-        return CatalogueStore::source();
-    }
-
     public function test_a_listed_engine_is_in_engines_and_not_archives(): void
     {
         $this->archive('1');
         $this->engine('2', '2026.09.03', 'arm64-macos');
 
-        $source = $this->source();
+        $source = CatalogueStore::source();
 
         $this->assertSame(['Map 1.sd7'], array_column($source['archives'], 'filename'));
         $this->assertSame([[
@@ -82,7 +76,7 @@ class EngineCatalogueTest extends ModerationTestCase
 
         $this->assertSame(
             ['recoil_2_amd64-windows.7z', 'recoil_2_amd64-linux.7z', 'recoil_2_arm64-macos.7z'],
-            array_column($this->source()['engines'], 'filename'),
+            array_column(CatalogueStore::source()['engines'], 'filename'),
         );
     }
 
@@ -90,7 +84,7 @@ class EngineCatalogueTest extends ModerationTestCase
     {
         $this->engine('2', '2026.09.03', 'arm64-macos', ['state' => 'removed', 'removal_reason' => 'broken', 'removed_at' => '2026-11-18 11:00:00.000000']);
 
-        $source = $this->source();
+        $source = CatalogueStore::source();
 
         $this->assertSame([], $source['engines']);
         $this->assertSame([], $source['archives']);

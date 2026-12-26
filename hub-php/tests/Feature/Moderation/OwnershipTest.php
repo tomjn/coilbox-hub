@@ -53,8 +53,6 @@ class OwnershipTest extends ModerationTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config([
-        ]);
         DB::table('game')->insert([
             'id' => self::GAME, 'shortname' => 'byar', 'display_name' => 'Beyond All Reason', 'links' => '[]', 'conquest_factions' => '[]',
             'owner_user_id' => self::OWNER, 'created_at' => self::AT, 'updated_at' => self::AT,

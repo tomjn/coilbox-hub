@@ -55,7 +55,6 @@ class ReplaysGuessLobbyServersTest extends ModerationTestCase
     /** The uploader sends the replay again, naming a server. */
     private function sendAgain(string $host): TestResponse
     {
-        // After the check, because this fakes every other request as a failure.
         $bytes = self::file('bar-tangerine');
 
         return $this->call('POST', '/api/v1/replays/uploads', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$this->hubToken(self::USER), 'CONTENT_TYPE' => 'application/json'], json_encode([

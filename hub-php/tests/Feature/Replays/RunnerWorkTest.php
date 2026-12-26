@@ -7,7 +7,6 @@ use App\Domain\Replays\ReplayModeration;
 use App\Domain\Replays\ReplaySeeders;
 use App\Domain\Replays\RunnerKeys;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Testing\TestResponse;
 use Tests\Concerns\SeedsRunnerReplays;
 use Tests\Feature\Moderation\ModerationTestCase;
@@ -21,15 +20,6 @@ class RunnerWorkTest extends ModerationTestCase
     {
         parent::setUp();
         $this->setUpRunnerReplays();
-        RateLimiter::clear('runner-claim|'.self::ALICE);
-        RateLimiter::clear('runner-claim|'.self::BOB);
-    }
-
-    protected function tearDown(): void
-    {
-        RateLimiter::clear('runner-claim|'.self::ALICE);
-        RateLimiter::clear('runner-claim|'.self::BOB);
-        parent::tearDown();
     }
 
     /** @param array<string, mixed> $body */

@@ -54,7 +54,7 @@ class ViewerTest extends TestCase
     private function hideRelease(string $shortname, string $version, string $at): void
     {
         DB::table('game_version')->where('game_id', $this->gameId($shortname))->where('version', $version)
-            ->update(['hidden_at' => Carbon::parse((string) $at)->utc()->format('Y-m-d H:i:s.u')]);
+            ->update(['hidden_at' => Carbon::parse($at)->utc()->format('Y-m-d H:i:s.u')]);
     }
 
     /** @return list<string> */

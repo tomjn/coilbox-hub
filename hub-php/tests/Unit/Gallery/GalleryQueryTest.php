@@ -212,7 +212,6 @@ class GalleryQueryTest extends TestCase
     {
         $this->assertSame([self::ADA], GalleryQuery::parseFilters(['account' => self::ADA])->account);
         $this->assertSame([self::ADA, self::BOB], GalleryQuery::parseFilters(['account' => [self::ADA, self::BOB, self::ADA]])->account);
-        // A value the database cannot read as a uuid would fail the whole query.
         $this->assertSame([self::ADA], GalleryQuery::parseFilters(['account' => ['Alice', '', strtoupper(self::ADA)]])->account);
         $this->assertSame([], GalleryQuery::parseFilters([])->account);
     }

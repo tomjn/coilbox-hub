@@ -102,7 +102,7 @@ class ReplayMapDrawingsTest extends ModerationTestCase
         $this->get('/replays/'.self::BAR.'?tab=events&show=chat')->assertOk()->assertSee('ex0rc1st marked the map: Push here');
     }
 
-    /** The unit map's key replaced the paragraph beside the map (#952). Its drawing entry shows only for a replay with drawings. */
+    /** The unit map's key (#952). Its drawing entry shows only for a replay with drawings. */
     public function test_the_key_has_a_drawing_entry_only_for_a_replay_with_drawings(): void
     {
         $this->checked();

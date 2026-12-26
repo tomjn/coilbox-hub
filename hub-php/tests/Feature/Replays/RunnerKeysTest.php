@@ -24,7 +24,6 @@ class RunnerKeysTest extends ModerationTestCase
     {
         parent::setUp();
         Queue::fake();
-        DB::table('auth_user')->whereIn('id', [self::USER, self::OTHER_USER])->delete();
         foreach ([self::USER, self::OTHER_USER] as $id) {
             DB::table('auth_user')->insert([
                 'id' => $id, 'email' => $id.'@example.test', 'email_confirmed_at' => '2026-01-01 00:00:00.000000',

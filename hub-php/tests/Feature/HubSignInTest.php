@@ -43,7 +43,6 @@ class HubSignInTest extends TestCase
             'services.twitch' => ['client_id' => 'twitch-id', 'client_secret' => 'twitch-secret'],
             'services.google' => ['client_id' => 'google-id', 'client_secret' => 'google-secret'],
         ]);
-        DB::table('auth_user')->delete();
     }
 
     /** @return array<string, array{string}> */
