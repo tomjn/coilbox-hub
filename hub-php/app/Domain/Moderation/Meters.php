@@ -148,27 +148,6 @@ final class Meters
         return $meter['used'] === null ? null : $meter['used'] / $meter['allowance'];
     }
 
-    /**
-     * The meters past the alert fraction, as lines to print. A `dashboard`
-     * meter has no number, so it can neither raise nor clear an alert.
-     *
-     * @param  array{meters: list<array<string, mixed>>}  $report
-     * @return list<string>
-     */
-    public static function headroomAlerts(array $report): array
-    {
-        $out = [];
-        foreach ($report['meters'] as $meter) {
-            $full = self::headroom($meter);
-            if ($full !== null && $full >= self::ALERT_FRACTION) {
-                $out[] = $meter['name'].': '.self::formatBytes($meter['used'] ?? 0).' of '.self::formatBytes($meter['allowance'])
-                    .', which is past '.round(self::ALERT_FRACTION * 100).'% of the allowance.';
-            }
-        }
-
-        return $out;
-    }
-
     /** A byte count in binary units, which is what the allowances are written in. */
     public static function formatBytes(int|float $bytes): string
     {
