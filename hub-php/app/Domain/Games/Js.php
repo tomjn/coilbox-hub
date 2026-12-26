@@ -14,7 +14,10 @@ final class Js
     /** JavaScript's `String.prototype.trim`: Unicode white space and line terminators, not only ASCII. */
     public static function trim(string $value): string
     {
-        return (string) preg_replace('/^[\s\x{00A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}\x{FEFF}]+|[\s\x{00A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}\x{FEFF}]+$/u', '', $value);
+        // Not `\s`, which also takes U+0085 and U+180E.
+        $space = '[\t\n\x{0B}\f\r \x{A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}\x{FEFF}]';
+
+        return (string) preg_replace('/^'.$space.'+|'.$space.'+$/u', '', $value);
     }
 
     /** JavaScript's `.length`: UTF-16 code units. */

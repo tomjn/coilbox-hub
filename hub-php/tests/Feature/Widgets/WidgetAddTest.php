@@ -460,6 +460,16 @@ class WidgetAddTest extends ModerationTestCase
         $this->assertSame([], $this->network->connections);
     }
 
+    public function test_a_refused_second_address_clears_the_first_widgets_details(): void
+    {
+        $this->serve(self::SOURCE, self::widgetFile());
+
+        $this->signedIn()->post('/widgets/new', ['source_url' => self::SOURCE]);
+        $this->post('/widgets/new', ['source_url' => 'http://widgets.example/unit_stats.lua']);
+
+        $this->get('/widgets/new')->assertOk()->assertSee(WidgetAdd::NOT_HTTPS)->assertDontSee('value="Unit stats"', false);
+    }
+
     public function test_saving_without_the_first_step_goes_back_to_it(): void
     {
         $this->signedIn()->post('/widgets', ['title' => 'X', 'author' => 'Y'])->assertRedirect('/widgets/new');

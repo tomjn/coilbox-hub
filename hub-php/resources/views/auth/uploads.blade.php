@@ -39,7 +39,7 @@
                             <span class="min-w-0 break-all text-base font-medium">{{ $a['filename'] }}</span>
                             <span class="shrink-0 rounded-full border px-2 py-0.5 text-xs {{ $stateClass }}">{{ $stateLabel }}</span>
                         </div>
-                        <p class="text-sm text-neutral-400">{{ ($a['kind'] === 'game' ? 'Game: ' : 'Map: ').$a['internal_name'].($a['version'] !== '' ? ', version '.$a['version'] : '').'.' }}</p>
+                        <p class="text-sm text-neutral-400">{{ (['game' => 'Game: ', 'engine' => 'Engine: '][$a['kind']] ?? 'Map: ').$a['internal_name'].($a['version'] !== '' ? ', version '.$a['version'] : '').'.' }}</p>
                         @unless ($a['mine'])
                             <p class="text-sm text-neutral-400">Somebody else uploaded this to a game you own.</p>
                         @endunless

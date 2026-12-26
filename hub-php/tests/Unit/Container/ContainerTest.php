@@ -47,6 +47,13 @@ class ContainerTest extends TestCase
         $this->assertNotContains('campaign', Container::GALLERY_KINDS);
     }
 
+    public function test_trim_removes_what_javascripts_trim_removes(): void
+    {
+        $this->assertSame('a', Container::trim("\t\u{A0}\u{3000}\u{FEFF}a \u{2028}\r\n"));
+        // Neither is white space to JavaScript.
+        $this->assertSame("\u{85}a\u{180E}", Container::trim(" \u{85}a\u{180E} "));
+    }
+
     public function test_the_publish_ceiling_matches_the_apps_import_ceiling(): void
     {
         $this->assertSame(512 * 1024, Container::MAX_CONTAINER_BYTES);

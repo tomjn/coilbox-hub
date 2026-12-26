@@ -4,7 +4,7 @@
 @props(['game', 'unit', 'picture', 'eager' => false])
 @php $label = $unit['full_name'] ?? $unit['unit_name']; @endphp
 <li>
-    <a href="/games/{{ $game }}/units/{{ $unit['unit_name'] }}" class="group flex h-full min-w-0 flex-col items-center gap-2 rounded-md border border-neutral-900 p-3 transition-colors hover:border-neutral-600 active:border-neutral-500">
+    <a href="/games/{{ $game }}/units/{{ \App\Domain\Games\UnitRelease::unitSegment($unit['unit_name']) }}" class="group flex h-full min-w-0 flex-col items-center gap-2 rounded-md border border-neutral-900 p-3 transition-colors hover:border-neutral-600 active:border-neutral-500">
         <span class="flex h-16 w-full items-center justify-center">
             @if ($picture['from'] === 'placeholder')
                 {{-- Square and quiet: the cell prints the name below. --}}
