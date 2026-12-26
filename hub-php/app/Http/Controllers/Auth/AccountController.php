@@ -51,8 +51,8 @@ class AccountController
         if ($name === null) {
             abort(500, 'Could not read your display name. Reload the page to try again.');
         }
-        $user = self::account() ?? abort(500, 'Could not read your account. Reload the page to try again.');
-        $identities = $user['identities'] ?? [];
+        $user = self::account();
+        $identities = $user['identities'];
         if ($identities === []) {
             abort(500, 'Could not read how you sign in. Reload the page to try again.');
         }
@@ -133,8 +133,7 @@ class AccountController
         if ($provider === null) {
             abort(400, 'Unknown sign in provider');
         }
-        $user = self::account();
-        if ($user !== null && self::verifiedFactors($user) !== [] && HubSession::aal() !== 'aal2') {
+        if (self::verifiedFactors(self::account()) !== [] && HubSession::aal() !== 'aal2') {
             return redirect(self::stepUpPath('/account#sign-in-methods'));
         }
         if (! HubSignIn::configured($provider)) {
@@ -149,13 +148,10 @@ class AccountController
         HubSession::signedIn() || abort(redirect('/publish'));
         $fail = fn (string $error) => redirect('/account#sign-in-methods')->with('unlink', ['error' => $error, 'identityId' => $request->input('identityId')]);
         $user = self::account();
-        if ($user === null) {
-            return $fail('Could not read how you sign in. Try again.');
-        }
         if (self::verifiedFactors($user) !== [] && HubSession::aal() !== 'aal2') {
             return $fail('Enter a code from your authenticator before changing how you sign in.');
         }
-        $identities = $user['identities'] ?? [];
+        $identities = $user['identities'];
         $owned = collect($identities)->firstWhere('identity_id', $request->input('identityId'));
         if ($owned === null) {
             return $fail('That is not one of the ways you sign in.');
@@ -174,11 +170,7 @@ class AccountController
     {
         HubSession::signedIn() || abort(redirect('/publish'));
         $fail = fn (string $error) => redirect('/account#second-factor')->with('enrol', ['error' => $error]);
-        $user = self::account();
-        if ($user === null) {
-            return $fail('Could not read your authenticators. Try again.');
-        }
-        if (self::verifiedFactors($user) !== [] && HubSession::aal() !== 'aal2') {
+        if (self::verifiedFactors(self::account()) !== [] && HubSession::aal() !== 'aal2') {
             return $fail(self::NEEDS_CODE_FIRST);
         }
         $userId = (string) HubSession::userId();
@@ -196,8 +188,7 @@ class AccountController
         if ($code === null) {
             return $fail(self::CODE_UNREADABLE);
         }
-        $user = self::account();
-        $pending = collect($user['factors'] ?? [])->first(fn ($factor) => ($factor['id'] ?? null) === $request->input('factorId') && ($factor['status'] ?? '') === 'unverified');
+        $pending = collect(self::account()['factors'])->first(fn ($factor) => ($factor['id'] ?? null) === $request->input('factorId') && ($factor['status'] ?? '') === 'unverified');
         if ($pending === null) {
             session()->forget('enrolment');
 
@@ -219,8 +210,7 @@ class AccountController
         if (HubSession::aal() !== 'aal2') {
             return $fail(self::NEEDS_CODE_FIRST);
         }
-        $user = self::account();
-        $owned = collect($user['factors'] ?? [])->firstWhere('id', $request->input('factorId'));
+        $owned = collect(self::account()['factors'])->firstWhere('id', $request->input('factorId'));
         if ($owned === null) {
             return $fail('That authenticator is not on your account.');
         }
@@ -239,8 +229,7 @@ class AccountController
         if (HubSession::aal() === 'aal2') {
             return redirect($next);
         }
-        $user = self::account();
-        $factors = $user ? self::verifiedFactors($user) : [];
+        $factors = self::verifiedFactors(self::account());
         if ($factors === []) {
             return redirect('/account');
         }
@@ -256,8 +245,7 @@ class AccountController
         if ($code === null) {
             return $back(self::CODE_UNREADABLE);
         }
-        $user = self::account();
-        $verified = $user ? self::verifiedFactors($user) : [];
+        $verified = self::verifiedFactors(self::account());
         $named = $request->input('factorId');
         $chosen = $named
             ? collect($verified)->firstWhere('id', $named)
@@ -280,15 +268,16 @@ class AccountController
 
     /**
      * The signed in account's providers and authenticators, in the shape
-     * Supabase Auth gave them. Null when signed out.
+     * Supabase Auth gave them. Call it only once the visitor is known to be
+     * signed in.
      *
-     * @return array<string, mixed>|null
+     * @return array{identities: list<array<string, mixed>>, factors: list<array<string, mixed>>}
      */
-    private static function account(): ?array
+    private static function account(): array
     {
-        $userId = HubSession::userId();
+        $userId = (string) HubSession::userId();
 
-        return $userId === null ? null : ['id' => $userId, 'identities' => HubAccounts::identities($userId), 'factors' => Factors::all($userId)];
+        return ['identities' => HubAccounts::identities($userId), 'factors' => Factors::all($userId)];
     }
 
     /**
