@@ -56,6 +56,7 @@ class WidgetAddController extends Controller
         if ($userId === null) {
             return redirect('/sign-in?next='.rawurlencode('/widgets/new'));
         }
+        $request->session()->forget(self::DRAFT);
         $url = $request->input('source_url');
         $games = $request->input('games', []);
         $checked = $add->check($url, is_array($games) ? array_values($games) : $games);
