@@ -52,7 +52,7 @@ final class SourceConflict
      *
      * @param  array{assetId: string, sourceArchive: string, heldSourceHash: string, reportedSourceHash: string, reportedBy: string}  $conflict
      */
-    public static function record(array $conflict): bool
+    public static function record(array $conflict): void
     {
         try {
             DB::table('asset_source_conflict')->insertOrIgnore([
@@ -63,10 +63,8 @@ final class SourceConflict
                 'reported_by' => $conflict['reportedBy'],
                 'at' => now('UTC')->format('Y-m-d H:i:s.u'),
             ]);
-
-            return true;
         } catch (QueryException) {
-            return false;
+            // A lost record must not break the upload.
         }
     }
 }

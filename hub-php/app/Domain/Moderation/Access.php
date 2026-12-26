@@ -18,16 +18,8 @@ use Illuminate\Http\RedirectResponse;
  */
 final class Access
 {
-    public const ANSWERS = ['granted', 'verify', 'enrol', 'none'];
-
     /** Where an account sets up a second factor. */
     public const ENROL_PATH = '/account#second-factor';
-
-    /** Anything that is not one of the answers is `none`. */
-    public static function toCapabilityAccess(mixed $value): string
-    {
-        return in_array($value, self::ANSWERS, true) ? $value : 'none';
-    }
 
     /** Whether this client's session may moderate. An error is a no. */
     public static function isModerator(?Caller $client): bool

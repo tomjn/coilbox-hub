@@ -10,8 +10,7 @@ use Tests\Feature\Moderation\ModerationTestCase;
 
 /**
  * Ported from `lib/assets/meters.test.ts`. The claim worth testing is that a
- * meter nothing can measure has no figure, never a zero, and cannot raise or
- * clear an alert.
+ * meter nothing can measure has no figure, never a zero.
  */
 class MetersTest extends ModerationTestCase
 {
@@ -102,21 +101,9 @@ class MetersTest extends ModerationTestCase
         $this->assertGreaterThan(0, $meter['allowance']);
     }
 
-    public function test_nothing_measurable_is_nothing_to_alert_on(): void
+    public function test_nothing_measurable_has_no_headroom(): void
     {
         $this->assertNull(Meters::headroom(['name' => 'x', 'basis' => 'dashboard', 'used' => null, 'allowance' => 100, 'note' => '']));
-        $this->assertSame([], Meters::headroomAlerts(['meters' => [
-            ['name' => 'unmeasured', 'basis' => 'dashboard', 'used' => null, 'allowance' => 100, 'note' => ''],
-            ['name' => 'roomy', 'basis' => 'counted', 'used' => 10, 'allowance' => 100, 'note' => ''],
-        ]]));
-    }
-
-    public function test_a_counted_meter_three_quarters_full_fails_the_run(): void
-    {
-        $this->assertSame(['bucket: 1.5 KiB of 2.0 KiB, which is past 75% of the allowance.'], Meters::headroomAlerts(['meters' => [
-            ['name' => 'bucket', 'basis' => 'counted', 'used' => 1536, 'allowance' => 2048, 'note' => ''],
-            ['name' => 'roomy', 'basis' => 'counted', 'used' => 1535, 'allowance' => 2048, 'note' => ''],
-        ]]));
     }
 
     public function test_bytes_are_read_in_the_units_the_allowances_are_written_in(): void

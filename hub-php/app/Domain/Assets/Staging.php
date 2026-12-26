@@ -41,16 +41,6 @@ final class Staging
         return StagedObjects::download(ltrim($path, '/'));
     }
 
-    /** @param list<string> $paths */
-    public static function remove(Caller $server, array $paths): void
-    {
-        if ($paths === []) {
-            return;
-        }
-        self::mustBeServer($server);
-        StagedObjects::remove(array_map(fn (string $p) => ltrim($p, '/'), $paths));
-    }
-
     private static function mustBeServer(Caller $caller): void
     {
         if (! $caller->isServer()) {
