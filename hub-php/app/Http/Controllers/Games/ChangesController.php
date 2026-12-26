@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Games;
 
+use App\Domain\Gallery\SearchParams;
 use App\Domain\Games\Cached;
 use App\Domain\Games\Changes;
 use App\Domain\Games\Labels;
@@ -10,8 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
- * What changed between two releases. One action reads the `from` and `to`
- * keys, and only when one of them is present.
+ * What changed between two releases.
  */
 class ChangesController extends Controller
 {
@@ -24,12 +24,10 @@ class ChangesController extends Controller
         }
 
         $asked = ['from' => null, 'to' => null];
-        $query = self::firstValues($request);
-        if (isset($query['from']) || isset($query['to'])) {
-            foreach (array_keys($asked) as $key) {
-                $value = trim($query[$key] ?? '');
-                $asked[$key] = $value !== '' ? $value : null;
-            }
+        $query = SearchParams::fromRequest($request);
+        foreach (array_keys($asked) as $key) {
+            $value = trim($query->get($key) ?? '');
+            $asked[$key] = $value !== '' ? $value : null;
         }
 
         $releases = Cached::gameReleases($shortname);
@@ -82,27 +80,5 @@ class ChangesController extends Controller
             'removed' => Changes::groupByFaction($changes['removed'], $factions),
             'changed' => Changes::groupByFaction($changes['changed'], $factions),
         ]);
-    }
-
-    /**
-     * The first value of each query key, where PHP's own parsing keeps the last.
-     *
-     * @return array<string, string>
-     */
-    private static function firstValues(Request $request): array
-    {
-        $values = [];
-        foreach (explode('&', (string) $request->server->get('QUERY_STRING')) as $pair) {
-            if ($pair === '') {
-                continue;
-            }
-            [$key, $value] = [...explode('=', $pair, 2), ''];
-            $key = urldecode($key);
-            if (! array_key_exists($key, $values)) {
-                $values[$key] = urldecode($value);
-            }
-        }
-
-        return $values;
     }
 }

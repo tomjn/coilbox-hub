@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Games;
 
 use App\Domain\Gallery\GalleryQuery;
 use App\Domain\Games\Cached;
-use App\Domain\Games\Js;
 use App\Domain\Games\Labels;
 use App\Domain\Games\Units;
 use App\Http\Controllers\Controller;
@@ -33,7 +32,7 @@ class UnitsController extends Controller
         $lastPage = max(1, (int) ceil($grid['count'] / Units::UNIT_PAGE_SIZE));
 
         $href = function (array $pairs) use ($shortname): string {
-            $suffix = Js::searchParams($pairs);
+            $suffix = GalleryQuery::queryString(array_map(null, array_keys($pairs), $pairs));
 
             return '/games/'.$shortname.'/units'.($suffix !== '' ? '?'.$suffix : '');
         };

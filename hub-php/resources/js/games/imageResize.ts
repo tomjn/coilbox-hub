@@ -1,4 +1,3 @@
-// Copied from the Next app's `lib/games/imageResize.ts`, with local imports.
 import { GAME_BRANDING_MAX_BYTES, type GameImageKind } from "./branding";
 import type { ImageHeader } from "./imageHeader";
 
@@ -7,7 +6,8 @@ import type { ImageHeader } from "./imageHeader";
  * (#356, #359).
  *
  * The server only ever stores PNG or WebP, under {@link GAME_BRANDING_MAX_BYTES}
- * (`lib/api/gameBranding.ts`), and it keeps refusing anything else, because a
+ * (`GameBranding::MAX_BYTES` on the server), and it keeps refusing anything
+ * else, because a
  * request can skip the browser. Getting a photo under that limit, and getting a
  * JPEG accepted at all, is this file's job: decode whatever was chosen, draw it
  * no larger than the game page ever shows it, and encode it as
@@ -21,12 +21,10 @@ import type { ImageHeader } from "./imageHeader";
  * is that check, and it is the only thing standing between a small WebP and a
  * pointless re-encode.
  *
- * - Logo: a 64px tile (`components/GameLogo.tsx`) on the game page and the
- *   game card, and 128x128
- *   flat on the link preview (`app/games/[shortname]/opengraph-image.tsx`,
- *   which renders at a fixed pixel size with no notion of device pixels). The
- *   page's 64px doubled for 2x screens and the preview's 128px land on the same
- *   number, so 128 is the box.
+ * - Logo: 128x128, the size the link preview draws it at (`App\Domain\Og\Card`).
+ *   The game page and game card draw it in a 96x64 tile
+ *   (`components/games/logo.blade.php`), so 128 is also twice that height.
+ *   A square box for both.
  * - Banner: `h-40` (160px) below the `sm` breakpoint and `sm:h-56` (224px) at
  *   and above it, always `w-full` with no width cap of its own - it is the one
  *   element on the page wider than the `max-w-5xl` (1024px) column everything
@@ -67,8 +65,8 @@ export const MAX_DIMENSION_ROUNDS = 4;
 /** Below this on either edge, shrinking further stops being worth it. */
 export const MIN_DIMENSION = 32;
 
-/** A byte count in the same units the rest of this form's messages use
- *  (`lib/games/imageUpload.ts`), so a resize note and a refusal read alike. */
+/** A byte count in KB, as the server's messages give it, so a resize note and
+ *  a refusal read alike. */
 function kilobytes(bytes: number): string {
   return `${Math.ceil(bytes / 1024)} KB`;
 }
@@ -197,10 +195,9 @@ async function encodeAttempt(
 
 /**
  * Shrink and, when the source is not already WebP, convert `file` for upload
- * as a game's `kind`. Browser only - decoding and canvas encoding both need a
- * real engine, which is why this is exercised by hand in one (#356, #359) and
- * not by `bun test`. {@link fitWithinBox}, {@link planImageUpload} and
- * {@link describeConversion} carry the parts that can run headless.
+ * as a game's `kind`. Browser only: decoding and canvas encoding both need a
+ * real engine, so no test runs this (#356, #359). {@link fitWithinBox},
+ * {@link planImageUpload} and {@link describeConversion} are the parts tests cover.
  *
  * Tries each quality step in {@link QUALITY_STEPS} at the current dimensions,
  * then steps the dimensions down by {@link DIMENSION_STEP_FACTOR} and tries

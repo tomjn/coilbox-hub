@@ -1,6 +1,5 @@
 /**
- * The card half of the Next app's `lib/gallery/cardShapes.ts`: which drawing a
- * card gets from the parts of its container. The database read stays in PHP.
+ * Which drawing a card gets from the parts of its container. PHP reads the database.
  */
 
 import type { BuildingRoles } from "@/lib/blueprint/role";

@@ -6,13 +6,10 @@ import type { MapPreview, PreviewAppearance, PreviewPoint } from "./types";
 /**
  * The map drawn as terrain, in three.js (#194).
  *
- * The only module in the hub that imports three, and it is imported from
- * exactly one place: an `await import()` inside `MapPreview.tsx`, behind the
- * button that opens the view. Everything three brings with it therefore lands in
- * a chunk nothing fetches until somebody asks for it, so a map page costs
- * nothing extra to read and `/maps` never pulls it at all. Keep it that way. A
- * static import of this file from anywhere is a bundle regression that nothing
- * else will catch.
+ * The only module in the hub that imports three, and `page.js` loads it with
+ * `import()` only on a map page that has a preview, so no other page fetches
+ * three. Keep it that way. A static import of this file is a bundle regression
+ * that nothing else will catch.
  *
  * ## The relief is displaced on the processor, not in the vertex shader
  *
@@ -23,7 +20,7 @@ import type { MapPreview, PreviewAppearance, PreviewPoint } from "./types";
  * a few milliseconds on a mesh this size and gives ground that catches the light
  * the way ground does.
  *
- * It is also the only way the eight bit steps come out. `lib/maps/heights.ts`
+ * It is also the only way the eight bit steps come out. `./heights.ts`
  * argues that at length: quantisation is what terraces, and interpolating
  * between two equal samples cannot undo it, so the field is low passed before it
  * ever becomes geometry.
@@ -31,7 +28,7 @@ import type { MapPreview, PreviewAppearance, PreviewPoint } from "./types";
  * ## It carries the same three layers the flat figure does
  *
  * Start positions, metal spots and geothermal vents, from the same stored points
- * `components/MapFigure.tsx` draws over the minimap. The 3D view replaces that
+ * `components/maps/figure.blade.php` draws over the minimap. The 3D view replaces that
  * figure once it has drawn, so anything only the figure showed would be a fact
  * the reader loses by having a better browser.
  *
@@ -56,8 +53,7 @@ import type { MapPreview, PreviewAppearance, PreviewPoint } from "./types";
  * The durable tier is GitHub Pages and the staging tier is the hub's own
  * `/assets/staged/` route. Both answer `access-control-allow-origin: *`, so
  * `crossOrigin = "anonymous"` is enough and the canvas stays untainted.
- * Without it `getImageData` throws and WebGL refuses the texture, which is why
- * a failure here is reported to the visitor rather than swallowed.
+ * Without it `getImageData` throws and WebGL refuses the texture.
  *
  * ## What it follows
  *
@@ -238,7 +234,7 @@ function sampleGrid(
  * it, as coarse or as fine as the caller asks for.
  *
  * The picture's top row is the far edge, which is the same reading
- * `components/MapFigure.tsx` takes when it stretches the whole minimap over the
+ * `components/maps/figure.blade.php` takes when it stretches the whole minimap over the
  * whole frame. The two have to agree, because the same picture is the flat
  * figure and this surface.
  *
@@ -579,9 +575,7 @@ function groundPicker(
  * Draw `preview` inside `host`, and hand back the layer switches.
  *
  * Throws when the browser has no WebGL, when either picture will not load, or
- * when the overlay cannot be read pixel by pixel. The caller shows the visitor
- * what happened: this is a view somebody asked for by pressing a button, and
- * silently leaving them with an empty box is worse than saying it did not work.
+ * when the overlay cannot be read pixel by pixel. The reader then keeps the flat figure.
  */
 export async function drawTerrain(
   host: HTMLElement,

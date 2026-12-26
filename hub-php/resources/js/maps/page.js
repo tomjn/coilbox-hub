@@ -25,7 +25,7 @@ if (report) {
     });
 
     // Posted in place, so the reader stays where they are. A failure to reach
-    // the hub at all says so in the form, the same words the Next app used.
+    // the hub at all says so in the form.
     form?.addEventListener('submit', async (event) => {
         event.preventDefault();
         const send = form.querySelector('button[type="submit"]');

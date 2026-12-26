@@ -1,5 +1,5 @@
 // The preview data the map page hands the terrain, built by
-// App\Domain\Maps\MapPage::preview(). The shape of `lib/maps/preview.ts`.
+// App\Domain\Maps\MapPage::preview().
 
 import type { HeightRange } from "./heights";
 
