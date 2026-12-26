@@ -64,17 +64,21 @@ final class AnalysisFacts
             }
         }
         $grid = OrderHeat::grid((int) ($header['mapSizeX'] ?? 0), (int) ($header['mapSizeZ'] ?? 0));
+        // These two come before the sort, so its copy of the log is not held while living() holds one of its own.
+        $living = self::living($lines, $units, self::period($teams), (int) $endFrame);
+        $perTeam = self::perTeam($lines, $units, $allies);
+        $ordered = self::ordered($lines);
 
         return [
             'v' => self::VERSION,
             'grid' => $grid,
             'deaths' => $grid === null ? [] : self::deaths($lines, $grid),
             'damage' => $grid === null ? [] : self::damage($lines, $header, $grid),
-            'living' => self::living($lines, $units, self::period($teams), (int) $endFrame),
-            'teams' => self::perTeam($lines, $units, $allies),
-            'awards' => self::awards($lines, $units, $allies),
+            'living' => $living,
+            'teams' => $perTeam,
+            'awards' => self::awards($lines, $ordered, $units, $allies),
             // Added within version 1, so facts kept earlier lack it.
-            'by_unit' => self::byUnit($lines, $units, $allies),
+            'by_unit' => self::byUnit($ordered, $units, $allies),
             // Added within version 1 too, so facts kept earlier lack it.
             'firsts' => self::firsts($lines, $units, $allies),
             // Units (#807). A captured unit was taken, not given.
@@ -416,27 +420,39 @@ final class AnalysisFacts
     }
 
     /**
+     * The log by frame, and by {@see AWARD_KINDS} within a frame.
+     *
+     * @param  list<array<string, mixed>>  $lines
+     * @return list<array<string, mixed>>
+     */
+    private static function ordered(array $lines): array
+    {
+        $rank = array_flip(self::AWARD_KINDS);
+        usort($lines, fn ($a, $b) => [(self::num($a['frame'] ?? null) ?? 0), $rank[$a['kind']] ?? -1] <=> [(self::num($b['frame'] ?? null) ?? 0), $rank[$b['kind']] ?? -1]);
+
+        return $lines;
+    }
+
+    /**
      * What each team's units did, by unit name: how many it finished, and the
      * metal each of its units destroyed. A kill counts as for the awards, a
      * finished enemy unit with a price. Start units were not built, so they are
      * not finished here. Only units the summary lists have a name, and the rest
      * are added up apart.
      *
-     * @param  list<array<string, mixed>>  $lines
+     * @param  list<array<string, mixed>>  $ordered  from {@see ordered()}
      * @param  array<int, array<string, mixed>>  $units
      * @param  array<int, int>  $allies
      * @return list<array{team: int, finished: list<array{0: string, 1: int}>, kills: list<array{0: string, 1: float}>, unnamed_finished: int, unnamed_kills: float}>
      */
-    private static function byUnit(array $lines, array $units, array $allies): array
+    private static function byUnit(array $ordered, array $units, array $allies): array
     {
         $out = [];
         foreach (array_keys($allies) as $team) {
             $out[$team] = ['team' => $team, 'finished' => [], 'kills' => [], 'unnamed_finished' => 0, 'unnamed_kills' => 0.0];
         }
         $finished = [];
-        $rank = array_flip(self::AWARD_KINDS);
-        usort($lines, fn ($a, $b) => [(self::num($a['frame'] ?? null) ?? 0), $rank[$a['kind']] ?? -1] <=> [(self::num($b['frame'] ?? null) ?? 0), $rank[$b['kind']] ?? -1]);
-        foreach ($lines as $line) {
+        foreach ($ordered as $line) {
             $id = self::num($line['unit'] ?? null);
             $team = self::num($line['team'] ?? null);
             if ($id === null || $team === null || ! isset($out[(int) $team])) {
@@ -484,12 +500,13 @@ final class AnalysisFacts
      * `matchAwards`. Awards go to teams in the match, so Gaia wins nothing and
      * destroying its units is not a kill. Every amount is in metal.
      *
-     * @param  list<array<string, mixed>>  $lines
+     * @param  list<array<string, mixed>>  $lines  as written, which decides the game start and game over lines read
+     * @param  list<array<string, mixed>>  $ordered  from {@see ordered()}
      * @param  array<int, array<string, mixed>>  $units
      * @param  array<int, int>  $allies
      * @return array{awards: list<array{id: string, places: list<array{place: int, team: int, score: float|null}>}>, unpriced: int}
      */
-    private static function awards(array $lines, array $units, array $allies): array
+    private static function awards(array $lines, array $ordered, array $units, array $allies): array
     {
         $over = self::first($lines, 'game_over');
         $endFrame = self::num($over['frame'] ?? null);
@@ -528,9 +545,6 @@ final class AnalysisFacts
         };
 
         $unpriced = 0;
-        $rank = array_flip(self::AWARD_KINDS);
-        $ordered = $lines;
-        usort($ordered, fn ($a, $b) => [(self::num($a['frame'] ?? null) ?? 0), $rank[$a['kind']] ?? -1] <=> [(self::num($b['frame'] ?? null) ?? 0), $rank[$b['kind']] ?? -1]);
         foreach ($ordered as $line) {
             $frame = self::num($line['frame'] ?? null);
             $id = self::num($line['unit'] ?? null);

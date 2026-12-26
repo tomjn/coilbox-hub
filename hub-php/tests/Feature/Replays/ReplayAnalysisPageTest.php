@@ -291,6 +291,21 @@ class ReplayAnalysisPageTest extends ModerationTestCase
         $this->assertSame([['team' => 0, 'buildings' => 0, 'units' => 0, 'unknown' => 2, 'kills' => 0, 'losses' => 0]], $facts['teams']);
     }
 
+    /** A log's frames can be in any order, because the file comes from a stranger. */
+    public function test_awards_use_the_game_over_line_written_first_not_the_earliest_frame(): void
+    {
+        $teams = [(object) ['team' => 0, 'ally_team' => 0, 'history' => null], (object) ['team' => 1, 'ally_team' => 1, 'history' => null]];
+        $lines = [
+            ['kind' => 'game_over', 'frame' => 900, 'teams' => [['team' => 0, 'metalProduced' => 500]]],
+            ['kind' => 'game_over', 'frame' => 300, 'teams' => [['team' => 1, 'metalProduced' => 700]]],
+        ];
+        $log = AnalysisLog::parse(implode("\n", array_map('json_encode', $lines)));
+
+        $facts = AnalysisFacts::of($log, (object) ['game' => null, 'summary' => null], $teams);
+
+        $this->assertSame([['id' => 'produced', 'places' => [['place' => 1, 'team' => 0, 'score' => 500.0]]]], $facts['awards']['awards']);
+    }
+
     public function test_recorded_awards_win_over_ones_worked_out(): void
     {
         DB::table('replay')->where('game_id', self::SF)->update(['extra' => json_encode(['bar.awards' => [['name' => 'sleep', 'team' => 1, 'value' => 30]]])]);
