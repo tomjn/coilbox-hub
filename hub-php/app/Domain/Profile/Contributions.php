@@ -49,7 +49,7 @@ final class Contributions
     /**
      * Null when the account has no display name, which is no public profile.
      *
-     * @return array{name: string, maps: array{count: int, recent: list<array{slug: string, label: string}>}, pictures: array{count: int}, games: array{count: int, recent: list<array{shortname: string, label: string}>}, items: array{count: int, recent: list<array<string, mixed>>, cards: array<string, mixed>}}|null
+     * @return array{name: string, maps: array{count: int, recent: list<array<string, mixed>>, pictures: array<string, array<string, mixed>>}, pictures: array{count: int}, games: array{count: int, recent: list<array{shortname: string, label: string, logo: ?string}>}, items: array{count: int, recent: list<array<string, mixed>>, cards: array<string, mixed>}}|null
      */
     public static function load(string $userId): ?array
     {
