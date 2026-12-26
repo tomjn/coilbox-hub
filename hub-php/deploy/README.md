@@ -237,26 +237,6 @@ Replays shared before #789 have no lobby server, because no sender named one, so
 
 A replay whose game's address no server in the list has is skipped and named in the output. Add the address on `/moderation/lobby-servers` and run the command again. `/moderation/lobby-servers` counts how many of each address's replays are guesses. A sender who later names a server replaces the guess. Running the command again changes nothing.
 
-### Server replays listed before #960
-
-The hub takes an analysis of a replay a dedicated server recorded, such as every Zero-K replay, only when it has kept the frame of the replay's first game over report. It keeps that when it lists a replay. Replays listed before need one run of `replays:page-facts --server`, in `/srv/www/hub.coilbox.org/current`, once the release with it is live:
-
-1. `sudo -u www-data php artisan replays:page-facts --server --dry-run` lists the listed replays whose teams have no samples and writes nothing.
-2. `sudo -u www-data php artisan replays:page-facts --server` reads each file again from its mirror and keeps the frame.
-
-A replay whose teams have no samples but whose file holds no team at all is not a server's. It is read again on each run and changes nothing.
-
-Since #962 a server's replay lasts until its first game over report, not the header's length. The same two steps fix replays listed before the #962 release, including ones the steps above already read. The dry run also lists each server replay whose length runs past its report. The second step sets the length and counts the replay again in its game and map totals. Run both steps again after the #962 release, even if you ran them for #960.
-
-### Autohost replays listed before #964
-
-Since #964 the hub checks analyses of Beyond All Reason replays an autohost recorded, which hold one statistics sample per team. Such a replay lasts until its first game over report, and the hub keeps that report's frame and the sample count a run should have. Replays listed before the #964 release need the same two steps, run again after that release, in `/srv/www/hub.coilbox.org/current`:
-
-1. `sudo -u www-data php artisan replays:page-facts --server --dry-run` also lists each listed replay whose teams have one sample each, and writes nothing.
-2. `sudo -u www-data php artisan replays:page-facts --server` reads each file again from its mirror. It keeps the report's frame and the sample counts, sets the length and counts the replay again in its game and map totals.
-
-These replays have no kept analysis, so runners are offered them again. A runner that already reported a failure on one is not offered it again until its logger or recorder version changes.
-
 ## Counting finished units again
 
 A team's finished unit count could be one short (#1056). Kept analyses still show, but keep the old count until they are worked out again. Once the release with the fix is live, run these in `/srv/www/hub.coilbox.org/current`:

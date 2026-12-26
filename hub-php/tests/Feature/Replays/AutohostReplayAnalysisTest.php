@@ -143,25 +143,6 @@ class AutohostReplayAnalysisTest extends ModerationTestCase
         $this->assertStringContainsString('Team 0 has 63 samples in the run and 64 in the replay', $period->detail);
     }
 
-    public function test_an_autohost_replay_listed_before_gets_its_length_and_sample_counts_from_its_file(): void
-    {
-        $this->listed();
-        // As the hub listed it before #964.
-        DB::table('replay')->update(['server_game_over' => null, 'duration' => 935]);
-        DB::table('replay_team')->update(['samples' => 1]);
-        DB::table('replay_map_share')->update(['duration' => 935]);
-
-        $this->artisan('replays:page-facts --server --dry-run')->expectsOutputToContain('Would write 1 replay.')->assertSuccessful();
-        $this->assertSame(935, (int) DB::table('replay')->value('duration'));
-        $this->artisan('replays:page-facts --server')->expectsOutputToContain('Wrote 1 replay.')->assertSuccessful();
-        $replay = DB::table('replay')->first();
-        $this->assertSame([self::FIRST_REPORT, 930, 930], [(int) $replay->server_game_over, (int) $replay->duration, (int) DB::table('replay_map_share')->value('duration')]);
-        $this->assertSame([self::SAMPLES], DB::table('replay_team')->distinct()->pluck('samples')->map(fn ($s) => (int) $s)->all());
-        $this->artisan('replays:page-facts --server')->expectsOutputToContain('Wrote 0 replays.')->assertSuccessful();
-
-        $this->assertSame('kept', $this->checked(self::log(self::FIRST_REPORT))->state);
-    }
-
     public function test_a_players_replay_keeps_its_own_sample_count_and_length(): void
     {
         $replay = (new ReplayReader)->readBytes(self::file('sf-tumult'));
