@@ -141,24 +141,15 @@
                     <p class="text-sm text-neutral-400">To add or remove an authenticator, <a href="{{ AccountController::stepUpPath('/account#second-factor') }}" class="{{ Ui::LINK }}">enter a code from one you already have</a>.</p>
                 @endif
                 @if ($enrolment)
-                    @php $hasQr = $enrolment['qrCode'] !== ''; $uri = $enrolment['uri'] ?? null; @endphp
                     <ol class="flex flex-col gap-6 border-t border-neutral-800 pt-5">
                         <li class="flex flex-col gap-3">
                             <h3 class="text-sm font-medium">1. Add the hub to your authenticator app</h3>
-                            @if ($uri)
-                                {{-- On a phone the app is usually on the same device, so a QR code cannot be scanned. --}}
-                                <a href="{{ $uri }}" class="{{ Ui::button('ghost', 'base', 'self-start'.($hasQr ? ' sm:hidden' : '')) }}">Open in your authenticator app</a>
-                            @endif
-                            @if ($hasQr)
-                                @if ($uri)
-                                    <p class="text-sm text-neutral-400 sm:hidden">Or, if the app is on another device, scan this code with it.</p>
-                                @endif
-                                <p class="text-sm text-neutral-400 {{ $uri ? 'hidden sm:block' : '' }}">Scan this code with the app.</p>
-                                <img src="{{ $enrolment['qrCode'] }}" alt="QR code to add the hub to your authenticator app" class="w-48 self-start rounded bg-white sm:w-56">
-                                @if ($uri)
-                                    <p class="hidden text-sm text-neutral-400 sm:block">If you cannot scan it, <a href="{{ $uri }}" class="{{ Ui::LINK }}">open this link</a> on the device with your authenticator app.</p>
-                                @endif
-                            @endif
+                            {{-- On a phone the app is usually on the same device, so a QR code cannot be scanned. --}}
+                            <a href="{{ $enrolment['uri'] }}" class="{{ Ui::button('ghost', 'base', 'self-start sm:hidden') }}">Open in your authenticator app</a>
+                            <p class="text-sm text-neutral-400 sm:hidden">Or, if the app is on another device, scan this code with it.</p>
+                            <p class="text-sm text-neutral-400 hidden sm:block">Scan this code with the app.</p>
+                            <img src="{{ $enrolment['qrCode'] }}" alt="QR code to add the hub to your authenticator app" class="w-48 self-start rounded bg-white sm:w-56">
+                            <p class="hidden text-sm text-neutral-400 sm:block">If you cannot scan it, <a href="{{ $enrolment['uri'] }}" class="{{ Ui::LINK }}">open this link</a> on the device with your authenticator app.</p>
                             <p class="text-sm text-neutral-400">Or type this key into the app, and choose a time based code:</p>
                             {{-- Shown in groups of four, but copied as one key, because the groups are spans with no spaces between them. --}}
                             <code class="select-all self-start rounded bg-neutral-900 px-3 py-2 font-mono text-base text-neutral-100">@foreach (str_split($enrolment['secret'], 4) as $chunk)<span class="mr-[0.5em] inline-block last:mr-0">{{ $chunk }}</span>@endforeach</code>
