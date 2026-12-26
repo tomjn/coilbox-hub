@@ -31,7 +31,8 @@ class StartScriptTest extends TestCase
         $this->assertSame('SplinterFaction 0.1.95', $script->gameType);
         $this->assertSame([0, 2], array_keys($script->players));
         $ann = $script->players[2];
-        $this->assertSame(['Ann', 1, 3, 'Fed', [0.5, 0.25, 1.0], 30.5, null], [$ann->name, $ann->team, $ann->allyTeam, $ann->side, $ann->colour, $ann->rating(), $ann->countryCode]);
+        $this->assertSame(['Ann', 1, 3, 'Fed'], [$ann->name, $ann->team, $ann->allyTeam, $ann->side]);
+        $this->assertSame([0.5, 0.25, 1.0], $script->teams[1]->colour);
         $this->assertTrue($script->players[0]->spectator);
         $this->assertNull($script->players[0]->team);
         $this->assertSame(['Bot', 1, 3], [$script->ais[4]->name, $script->ais[4]->team, $script->ais[4]->allyTeam]);

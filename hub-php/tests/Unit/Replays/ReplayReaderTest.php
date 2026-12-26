@@ -57,10 +57,7 @@ class ReplayReaderTest extends TestCase
         $this->assertSame([], $s->ais);
         $charlson = $s->players[3];
         $this->assertSame('Charlson', $charlson->name);
-        $this->assertSame([3, 0, 'Cortex', 'EG', '[23.22]', 23.22, 6.68], [
-            $charlson->team, $charlson->allyTeam, $charlson->side, $charlson->countryCode,
-            $charlson->skill, $charlson->rating(), $charlson->skillUncertainty,
-        ]);
+        $this->assertSame([3, 0, 'Cortex'], [$charlson->team, $charlson->allyTeam, $charlson->side]);
         $this->assertTrue($s->players[6]->spectator);
         $this->assertNull($s->players[6]->team);
         $this->assertSame(['left' => 0.0, 'top' => 0.0, 'right' => 1.0, 'bottom' => 0.3], $s->allyTeams[0]->startBox);
@@ -191,7 +188,8 @@ class ReplayReaderTest extends TestCase
         $this->assertSame('Metal Factions v2.58', $r->script->gameType);
         $this->assertSame('Valles Marineris 2.6.1', $r->script->map);
         $probe = $r->script->players[0];
-        $this->assertSame(['probe', 0, 0, 'aven', [1.0, 0.0, 0.0]], [$probe->name, $probe->team, $probe->allyTeam, $probe->side, $probe->colour]);
+        $this->assertSame(['probe', 0, 0, 'aven'], [$probe->name, $probe->team, $probe->allyTeam, $probe->side]);
+        $this->assertSame([1.0, 0.0, 0.0], $r->script->teams[0]->colour);
 
         $starts = $r->stream->startPositions();
         $this->assertSame([672.0, 0.0, 6135.0], [$starts[0]->x, $starts[0]->y, $starts[0]->z]);

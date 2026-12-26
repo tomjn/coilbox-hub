@@ -56,10 +56,6 @@ final readonly class StartScript
                 team: $team,
                 allyTeam: $teams[$team]->allyTeam ?? null,
                 side: $teams[$team]->side ?? null,
-                colour: $teams[$team]->colour ?? null,
-                skill: $p->get('skill'),
-                skillUncertainty: $p->float('skilluncertainty'),
-                countryCode: self::nonEmpty($p->get('countrycode')),
                 accountId: self::accountId($p->get('accountid') ?? $p->get('lobbyid')),
             );
         }
