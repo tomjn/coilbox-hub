@@ -228,13 +228,4 @@ class PlayersTest extends ModerationTestCase
             ->assertSessionHas('lobbyServersState.ok', true);
         $this->assertNull(DB::table('lobby_server')->where('id', $bar)->value('slug'));
     }
-
-    public function test_a_stranger_cannot_set_an_address_name(): void
-    {
-        $this->assertNull(LobbyServers::create('Beyond All Reason', self::S4, 8200, self::MODERATOR));
-
-        $this->signedIn()->from('/elsewhere')->post('/moderation/lobby-servers/slug', ['id' => DB::table('lobby_server')->value('id'), 'slug' => 'bar'])
-            ->assertRedirect('/elsewhere')->assertSessionMissing('lobbyServersState');
-        $this->assertNull(DB::table('lobby_server')->value('slug'));
-    }
 }

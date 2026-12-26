@@ -25,7 +25,6 @@ class UsageApiTest extends TestCase
         $response = $this->postJson('/api/v1/usage', ['version' => '1.35.0', 'first_this_week' => true]);
 
         $response->assertNoContent();
-        $this->assertSame('', $response->getContent());
         $this->assertSame(1, DB::table('app_usage')->where('period', 'day')->where('version', '1.35.0')->value('count'));
         $this->assertSame(1, DB::table('app_usage')->where('period', 'week')->where('version', '1.35.0')->value('count'));
     }

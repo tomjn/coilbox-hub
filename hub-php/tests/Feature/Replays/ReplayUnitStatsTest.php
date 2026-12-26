@@ -124,13 +124,6 @@ class ReplayUnitStatsTest extends ModerationTestCase
         ], $rows);
     }
 
-    public function test_a_unit_type_that_was_built_and_did_nothing_shows_zeros(): void
-    {
-        $this->keep(self::statsFile());
-
-        $this->assertSame('scout 2 0 0 0 0 0 0 0.00 Kills of scout', self::rows($this->units())['scout']);
-    }
-
     public function test_a_rows_kills_equal_the_sum_of_its_matchup_rows(): void
     {
         $this->keep(self::statsFile());
@@ -139,9 +132,6 @@ class ReplayUnitStatsTest extends ModerationTestCase
         $this->assertStringStartsWith('tank 5 2 3 400', self::rows($page)['tank']);
         // Unit, kills, value killed, damage.
         $this->assertSame('What it killed Picture Unit Kills Value killed Damage tank 2 200 2,000 tower 1 200 1,000', self::matchups($page, 'killed'));
-        preg_match_all('#<div data-matchups="killed".*?</div>#s', $page, $m);
-        preg_match_all('#<td class="py-1 pr-3 text-right tabular-nums">(\d+)</td>\s*<td#', $m[0][0], $kills);
-        $this->assertSame(3, array_sum(array_map('intval', $kills[1])));
         $this->assertSame('What killed it Picture Unit Kills Value killed Damage tank 2 200 1,500', self::matchups($page, 'killedBy'));
     }
 

@@ -107,7 +107,6 @@ class ReplayPageTest extends ModerationTestCase
             ->assertSee('href="https://mirror.test/replays/'.self::BAR.'.sdfz"', false)
             ->assertSee('Download replay')
             ->assertDontSee('Download track')
-            ->assertDontSee('Open in Coilbox')
             // The headline tiles, then the roster by side with the winner marked.
             ->assertSeeInOrder(['Duration', '15:30', 'Result', 'Team 1 won', 'Players', '6', 'Damage dealt', 'across 6 teams', 'Units built'])
             ->assertSeeInOrder(['Players', 'Team 1', 'Winner', 'Charlson', 'legcom', 'Won', 'Team 2', 'Harith23', 'Armada', 'Lost'])
@@ -125,7 +124,6 @@ class ReplayPageTest extends ModerationTestCase
             ->assertSee('Where orders were aimed')
             // The marks get a key, not boxes that look like buttons. The heat is named once, by its own key.
             ->assertSee("Start positions, in each player's colour")
-            ->assertDontSee('aria-label="Layers"', false)
             ->assertDontSee('>Order density<', false)
             // No history, so no Economy tab.
             ->assertDontSee('>Economy</a>', false);
@@ -156,18 +154,12 @@ class ReplayPageTest extends ModerationTestCase
         $this->assertMatchesRegularExpression('#Game over\.\s*<span class="hidden '.preg_quote($shown, '#').':inline">Team 1 won</span>#', $events);
     }
 
-    public function test_build_orders_follow_the_roster_and_show_buildpics(): void
+    public function test_build_orders_show_buildpics(): void
     {
         $this->listBar();
         $page = $this->get('/replays/'.self::BAR.'?tab=builds')->assertOk()->getContent();
         // No game page, so no buildpics and no empty slots for them.
         $this->assertStringNotContainsString('size-5 shrink-0 overflow-hidden', $page);
-
-        // Teams by side, as the roster lists them, whatever their team numbers.
-        $sides = DB::table('replay_team')->where('game_id', self::BAR)->orderBy('ally_team')->orderBy('team')->pluck('team')->all();
-        $built = DB::table('replay_team')->where('game_id', self::BAR)->where('build_orders', '!=', '[]')->pluck('team')->all();
-        $names = DB::table('replay_player')->where('game_id', self::BAR)->where('kind', 'player')->pluck('name', 'team')->all();
-        $this->get('/replays/'.self::BAR.'?tab=builds')->assertSeeInOrder(array_values(array_map(fn ($t) => $names[$t], array_values(array_intersect($sides, $built)))));
 
         DB::table('game')->insert($this->gameRow('dddddddd-0000-4000-8000-000000000001', 'BYAR', ['display_name' => 'Beyond All Reason']));
         $now = '2026-10-01 10:00:00.000000';

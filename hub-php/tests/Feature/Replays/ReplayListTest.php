@@ -283,7 +283,6 @@ class ReplayListTest extends ModerationTestCase
         $this->assertSame([self::SF], $this->listed('?format=1v1'));
         $this->assertSame([self::BAR], $this->listed('?format=teams'));
         $this->assertSame([], $this->listed('?format=ffa'));
-        $this->get('/replays?format=teams')->assertSee('<a aria-current="true" class="', false);
         $this->assertMatchesRegularExpression('#<a aria-current="true" class="[^"]*" href="/replays\?format=teams">Teams</a>#', $this->get('/replays?format=teams')->getContent());
 
         // Every one of the six players on a team of their own is a free for all.
