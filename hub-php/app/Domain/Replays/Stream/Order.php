@@ -3,9 +3,8 @@
 namespace App\Domain\Replays\Stream;
 
 /**
- * Commands a player sent. An order from the player's selection names no
- * units, because it goes to whatever the player had selected. A Lua widget
- * or an AI names its units.
+ * Commands a player sent, and whether they came from the player's selection,
+ * a Lua widget or an AI. The units they went to are not kept.
  */
 final readonly class Order
 {
@@ -25,10 +24,6 @@ final readonly class Order
         /** The AI number and its team, for an AI order. */
         public ?int $ai,
         public ?int $team,
-        /** @var list<int> */
-        public array $units,
-        /** True when the commands go to the units one for one, not each to all. */
-        public bool $pairwise,
         /** @var list<Command> */
         public array $commands,
         /** Where the packet starts in the decompressed file, as for `Event::$at`. */

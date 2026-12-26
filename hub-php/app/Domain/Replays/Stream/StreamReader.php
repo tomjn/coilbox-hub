@@ -238,19 +238,19 @@ final class StreamReader
                 $command = $this->command($r, $end, false);
                 $this->done($r, $end);
 
-                return new Order($this->frame, ord($bytes[$p + 3]), Order::SELECTION, null, null, [], false, [$command], $p);
+                return new Order($this->frame, ord($bytes[$p + 3]), Order::SELECTION, null, null, [$command], $p);
             case self::AICOMMANDS:
                 return $this->unitCommands($p, $len);
             default:
                 $this->sized16($p, $len, 8);
-                ['player' => $player, 'ai' => $ai, 'team' => $team, 'unit' => $unit] = unpack('Cplayer/Cai/Cteam/vunit', $bytes, $p + 3);
+                ['player' => $player, 'ai' => $ai, 'team' => $team] = unpack('Cplayer/Cai/Cteam', $bytes, $p + 3);
                 $r = $p + 8;
                 $command = $this->command($r, $end, ord($bytes[$p]) === self::AICOMMAND_TRACKED);
                 $this->done($r, $end);
 
                 return $ai === self::NO_AI
-                    ? new Order($this->frame, $player, Order::LUA, null, null, [$unit], false, [$command], $p)
-                    : new Order($this->frame, $player, Order::AI, $ai, $team, [$unit], false, [$command], $p);
+                    ? new Order($this->frame, $player, Order::LUA, null, null, [$command], $p)
+                    : new Order($this->frame, $player, Order::AI, $ai, $team, [$command], $p);
         }
     }
 
@@ -311,7 +311,9 @@ final class StreamReader
             $this->bad($p);
         }
         $r = $p + 15;
-        $units = $this->shorts($r, $end, $h['units']);
+        // The unit ids are not kept. Reading them moves past them and refuses
+        // a list that does not fit the packet.
+        $this->shorts($r, $end, $h['units']);
         if ($r + 2 > $end) {
             $this->bad($p);
         }
@@ -328,7 +330,7 @@ final class StreamReader
         }
         $this->done($r, $end);
 
-        return new Order($this->frame, $h['player'], Order::LUA, null, null, $units, $h['pairwise'] !== 0, $commands, $p);
+        return new Order($this->frame, $h['player'], Order::LUA, null, null, $commands, $p);
     }
 
     /**
