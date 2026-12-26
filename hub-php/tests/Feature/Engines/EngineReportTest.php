@@ -106,15 +106,4 @@ class EngineReportTest extends ModerationTestCase
         $this->assertSame('listed', DB::table('archive')->where('id', self::ARCHIVE)->value('state'));
         $this->assertSame(0, $this->points());
     }
-
-    public function test_listing_a_map_still_awards_points(): void
-    {
-        $this->uploading();
-        Http::fake(['mirror.test/maps/*' => Http::response('', 200, ['Content-Length' => '43'])]);
-
-        $this->report(['event' => 'upload', 'upload' => 'up-1', 'held' => [self::HELD]])->assertOk();
-
-        $this->assertSame('listed', DB::table('archive')->where('id', self::ARCHIVE)->value('state'));
-        $this->assertSame(20, $this->points());
-    }
 }

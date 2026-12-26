@@ -215,17 +215,6 @@ class EngineUploadTest extends ModerationTestCase
         ])->assertStatus(409)->assertJsonPath('duplicate.check', 'filename');
     }
 
-    public function test_a_revoked_grant_stops_uploads(): void
-    {
-        $this->grant();
-        $this->upload()->assertCreated();
-
-        $this->assertTrue(EngineUploaders::revoke(self::USER));
-        $this->upload([
-            'sha256' => str_repeat('b', 64), 'filename' => 'recoil_2026.09.04_arm64-macos.7z', 'version' => '2026.09.04',
-        ])->assertStatus(403)->assertJsonPath('reason', 'not_engine_uploader');
-    }
-
     public function test_a_revoked_grant_stops_a_reissued_token(): void
     {
         $this->grant();

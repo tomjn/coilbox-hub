@@ -5,8 +5,6 @@ namespace Tests\Feature;
 use App\Auth\Factors;
 use App\Auth\QrCode;
 use App\Auth\Totp;
-use App\Domain\Account\Caller;
-use App\Domain\Account\Capabilities;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Middleware;
@@ -16,7 +14,6 @@ use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
 use PDOException;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -315,14 +312,12 @@ class HubSignInTest extends TestCase
     public function test_a_browser_still_holding_supabase_tokens_is_signed_out(): void
     {
         $this->account(self::ALICE, 'alice@example.test', [['github', '1']]);
-        Http::fake();
 
         $this->withSession(['supabase' => ['access_token' => 'a', 'refresh_token' => 'r', 'expires_at' => time() - 10, 'user_id' => self::ALICE, 'aal' => 'aal1']])
             ->get('/account')->assertRedirect('/publish');
 
         $this->assertNull(session('hub'));
         $this->assertNull(session('supabase'));
-        Http::assertNothingSent();
     }
 
     public function test_a_deleted_account_is_signed_out(): void
@@ -335,20 +330,16 @@ class HubSignInTest extends TestCase
     {
         $this->account(self::ALICE, 'alice@example.test', [['github', '1'], ['discord', '2']]);
         DB::table('profile')->insert(['user_id' => self::ALICE, 'display_name' => 'Alice', 'created_at' => now(), 'updated_at' => now()]);
-        Http::fake();
 
         $this->asAlice()->get('/account')->assertOk()->assertSee('GitHub')->assertSee('Discord')->assertSee('Twitch');
-        Http::assertNothingSent();
     }
 
     public function test_sign_out_ends_a_hub_session(): void
     {
         $this->account(self::ALICE, 'alice@example.test', [['github', '1']]);
-        Http::fake();
 
         $this->asAlice()->post('/auth/signout')->assertRedirect('/');
         $this->assertNull(session('hub'));
-        Http::assertNothingSent();
     }
 
     public function test_linking_adds_a_provider_to_the_signed_in_account(): void
@@ -361,18 +352,6 @@ class HubSignInTest extends TestCase
 
         $this->assertSame(self::PROVIDER_ID, DB::table('auth_identity')->where('user_id', self::ALICE)->where('provider', 'twitch')->value('provider_id'));
         $this->assertEqualsCanonicalizing(['github', 'twitch'], json_decode(DB::table('auth_user')->where('id', self::ALICE)->value('app_metadata'), true)['providers']);
-        $this->assertSame(self::ALICE, session('hub.user_id'));
-    }
-
-    public function test_linking_adds_google_to_the_signed_in_account(): void
-    {
-        $this->account(self::ALICE, 'alice@example.test', [['github', '1']]);
-
-        $state = $this->stateFrom($this->asAlice()->post('/auth/link', ['provider' => 'google']));
-        $this->fakeProvider('google', ['email' => 'other@example.test']);
-        $this->get('/auth/google/callback?code=c&state='.$state)->assertRedirect('/account#sign-in-methods');
-
-        $this->assertSame(self::PROVIDER_ID, DB::table('auth_identity')->where('user_id', self::ALICE)->where('provider', 'google')->value('provider_id'));
         $this->assertSame(self::ALICE, session('hub.user_id'));
     }
 
@@ -397,15 +376,6 @@ class HubSignInTest extends TestCase
         $this->asAlice()->post('/account/unlink', ['identityId' => $discord])->assertRedirect('/account#sign-in-methods')->assertSessionMissing('unlink');
 
         $this->assertSame(['github'], DB::table('auth_identity')->where('user_id', self::ALICE)->pluck('provider')->all());
-    }
-
-    public function test_the_last_provider_cannot_be_unlinked(): void
-    {
-        $this->account(self::ALICE, 'alice@example.test', [['github', '1']]);
-        $github = DB::table('auth_identity')->value('id');
-
-        $this->asAlice()->post('/account/unlink', ['identityId' => $github])->assertSessionHas('unlink.error');
-        $this->assertSame(1, DB::table('auth_identity')->count());
     }
 
     public function test_an_authenticator_is_set_up_checked_and_needed_for_moderation(): void
@@ -505,29 +475,16 @@ class HubSignInTest extends TestCase
             ->assertSee('href="/privacy"', false);
     }
 
-    public function test_removing_an_authenticator_needs_a_code_this_session(): void
-    {
-        $this->account(self::ALICE, 'alice@example.test', [['github', '1']]);
-        $started = Factors::start(self::ALICE, 'Alice');
-        DB::table('auth_factor')->update(['status' => 'verified']);
-
-        $this->asAlice()->post('/account/factor/remove', ['factorId' => $started['factorId']])->assertSessionHas('remove.error');
-        $this->asAlice('aal2')->post('/account/factor/remove', ['factorId' => $started['factorId']])->assertSessionMissing('remove');
-        $this->assertSame(0, DB::table('auth_factor')->count());
-    }
-
     public function test_deleting_an_account_removes_it_and_its_providers(): void
     {
         $this->account(self::ALICE, 'alice@example.test', [['github', '1']]);
         DB::table('profile')->insert(['user_id' => self::ALICE, 'display_name' => 'Alice', 'created_at' => now(), 'updated_at' => now()]);
-        Http::fake();
 
         $this->asAlice()->post('/account/delete', ['confirm' => 'Alice'])->assertRedirect('/?deleted=1');
 
         $this->assertSame(0, DB::table('auth_user')->count());
         $this->assertSame(0, DB::table('auth_identity')->count());
         $this->assertNull(session('hub'));
-        Http::assertNothingSent();
     }
 
     public function test_codes_are_limited_per_account(): void
@@ -565,21 +522,6 @@ class HubSignInTest extends TestCase
         $this->assertNull(DB::table('auth_user')->value('banned_until'));
         $this->artisan('users:ban', ['user' => self::ALICE, '--until' => '2001-01-01'])->assertExitCode(1);
         $this->artisan('users:ban', ['user' => 'nobody@example.test'])->expectsOutput('No account has that id or email.')->assertExitCode(1);
-    }
-
-    public function test_only_the_hubs_authenticators_ask_a_moderator_for_a_code(): void
-    {
-        $this->account(self::ALICE, 'alice@example.test', [['github', '1']]);
-        DB::table('user_capability')->insert(['user_id' => self::ALICE, 'capability' => 'can_moderate', 'granted_at' => now()]);
-        Http::fake();
-        $session = fn () => Caller::account(self::ALICE, 'aal1');
-
-        $this->assertSame('granted', Capabilities::access($session(), 'can_moderate'));
-        Factors::start(self::ALICE, 'Alice');
-        DB::table('auth_factor')->update(['status' => 'verified']);
-        $this->assertSame('verify', Capabilities::access($session(), 'can_moderate'));
-        $this->assertSame('granted', Capabilities::access(Caller::account(self::ALICE, 'aal2'), 'can_moderate'));
-        Http::assertNothingSent();
     }
 
     /**

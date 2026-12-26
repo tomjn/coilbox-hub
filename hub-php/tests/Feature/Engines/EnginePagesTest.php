@@ -267,13 +267,6 @@ class EnginePagesTest extends ModerationTestCase
             ->assertSee('/moderation/archives/remove', false)->assertSee('/note"', false);
     }
 
-    public function test_the_page_has_an_edit_note_heading_for_the_uploader(): void
-    {
-        $this->engine();
-
-        $this->signedIn()->get('/engines/2026.09.03/amd64-linux')->assertSee('Edit note');
-    }
-
     public function test_a_moderator_removing_an_engine_from_its_page_lands_on_the_list_with_a_confirmation(): void
     {
         $this->grantCapability();

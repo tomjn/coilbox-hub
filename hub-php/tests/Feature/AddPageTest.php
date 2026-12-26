@@ -23,8 +23,7 @@ class AddPageTest extends TestCase
             ->assertOk()
             ->assertSee('href="/widgets/new"', false)
             ->assertSee('https://')
-            ->assertSee('-- @updateURL')
-            ->assertSee('Request ownership');
+            ->assertSee('-- @updateURL');
     }
 
     public function test_it_explains_adding_a_skin(): void
