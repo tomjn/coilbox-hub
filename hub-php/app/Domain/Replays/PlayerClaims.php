@@ -61,7 +61,7 @@ final class PlayerClaims
                 'user_id' => $userId,
                 'requested_by_name' => is_string($name) && $name !== '' ? $name : 'Unknown',
                 'state' => $contested ? 'open' : 'approved',
-                'created_at' => self::now(),
+                'created_at' => now('UTC')->format('Y-m-d H:i:s.u'),
             ]);
 
             return $contested ? self::WAITING : self::CLAIMED;
@@ -134,7 +134,7 @@ final class PlayerClaims
             $claim = self::onAccount($serverId, $accountId)->where('state', 'approved')
                 ->when($holder !== null, fn ($q) => $q->where('user_id', $holder));
 
-            return $claim->update(['state' => 'removed', 'decided_by' => $by, 'decided_at' => self::now()]) > 0;
+            return $claim->update(['state' => 'removed', 'decided_by' => $by, 'decided_at' => now('UTC')->format('Y-m-d H:i:s.u')]) > 0;
         });
     }
 
@@ -193,7 +193,7 @@ final class PlayerClaims
             if ($claim === null) {
                 return false;
             }
-            $decided = ['decided_by' => $moderatorId, 'decided_at' => self::now()];
+            $decided = ['decided_by' => $moderatorId, 'decided_at' => now('UTC')->format('Y-m-d H:i:s.u')];
             if ($approve) {
                 self::onAccount((int) $claim->lobby_server_id, (int) $claim->account_id)->where('state', 'approved')
                     ->update(['state' => 'removed'] + $decided);
@@ -213,10 +213,5 @@ final class PlayerClaims
     private static function onAccount(int $serverId, int $accountId): Builder
     {
         return DB::table('player_claim')->where('lobby_server_id', $serverId)->where('account_id', $accountId);
-    }
-
-    private static function now(): string
-    {
-        return CarbonImmutable::now('UTC')->format('Y-m-d H:i:s.u');
     }
 }

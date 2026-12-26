@@ -38,8 +38,6 @@ final class Removal
         'other' => 'Removed by a moderator',
     ];
 
-    private const REASONS = ['withdrawn', 'broken', 'wrong_facts', 'rights', 'harmful', 'other'];
-
     private const MESSAGES = [
         'removed' => 'Removed. The hub stopped linking it, and mirrors delete it on their next sync.',
         'not_allowed' => 'You cannot remove this archive.',
@@ -106,7 +104,7 @@ final class Removal
             if ($archive === null) {
                 return 'not_found';
             }
-            if ($reason === null || ! in_array($reason, self::REASONS, true)) {
+            if ($reason === null || ! isset(self::LABELS[$reason])) {
                 return 'bad_reason';
             }
             $owner = $archive->game_id === null ? null : DB::table('game')->where('id', $archive->game_id)->value('owner_user_id');

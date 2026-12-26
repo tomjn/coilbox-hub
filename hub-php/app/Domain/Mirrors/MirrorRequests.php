@@ -83,7 +83,7 @@ final class MirrorRequests
                 return self::refuse('key_taken');
             }
 
-            $now = self::now();
+            $now = now('UTC')->format('Y-m-d H:i:s.u');
             DB::table('mirror_request')->upsert(
                 [
                     'public_key' => $key, 'mirror_id' => $id, 'name' => $name, 'base_url' => $url, 'requested_by' => $userId, 'requested_at' => $now, 'checked_at' => $now,
@@ -174,11 +174,12 @@ final class MirrorRequests
 
             $added = Registry::add($moderator, $locked->mirror_id, $locked->name, $locked->base_url, $locked->public_key);
             if (! $added['ok']) {
-                self::waiting($key)->update(['checked_at' => self::now()]);
+                self::waiting($key)->update(['checked_at' => now('UTC')->format('Y-m-d H:i:s.u')]);
 
                 return $added;
             }
-            self::waiting($key)->update(['checked_at' => self::now(), 'state' => 'approved', 'decided_at' => self::now(), 'decided_by' => $moderatorId]);
+            $now = now('UTC')->format('Y-m-d H:i:s.u');
+            self::waiting($key)->update(['checked_at' => $now, 'state' => 'approved', 'decided_at' => $now, 'decided_by' => $moderatorId]);
 
             return self::answer(true, 'approved');
         }, 3);
@@ -196,7 +197,7 @@ final class MirrorRequests
             return self::answer(false, 'bad_reason');
         }
 
-        return self::waiting($key)->update(['state' => 'rejected', 'decided_at' => self::now(), 'decided_by' => $moderatorId, 'rejection_reason' => $reason]) > 0
+        return self::waiting($key)->update(['state' => 'rejected', 'decided_at' => now('UTC')->format('Y-m-d H:i:s.u'), 'decided_by' => $moderatorId, 'rejection_reason' => $reason]) > 0
             ? self::answer(true, 'rejected')
             : self::answer(false, 'not_found');
     }
@@ -237,11 +238,6 @@ final class MirrorRequests
         }
 
         return null;
-    }
-
-    private static function now(): string
-    {
-        return now()->format('Y-m-d H:i:s.u');
     }
 
     /** @return array{ok: bool, message: string, field?: string} */
