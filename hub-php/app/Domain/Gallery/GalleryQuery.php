@@ -102,14 +102,13 @@ final class GalleryQuery
 
     /**
      * Featured first, then the reader's order, then the id so paging never
-     * shows one item twice. Featured items go first because their
-     * `featured_at` is set: a descending column would otherwise put the nulls
-     * first in Postgres and last in MariaDB. Titles sort as {@see TextOrder}
-     * gives them. `$query` reads `item`.
+     * shows one item twice. Featured items go first because a descending
+     * `featured_at` puts the nulls last in MariaDB. Titles sort as
+     * {@see TextOrder} gives them. `$query` reads `item`.
      */
     public static function applyOrder(Builder $query, string $sort): Builder
     {
-        $query->orderByRaw('item.featured_at is null')->orderByDesc('item.featured_at');
+        $query->orderByDesc('item.featured_at');
         $sort === 'title' ? TextOrder::orderBy($query, 'item.title') : $query->orderByDesc('item.created_at');
 
         return $query->orderBy('item.id');

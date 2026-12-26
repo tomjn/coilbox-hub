@@ -179,8 +179,6 @@ class GalleryQueryTest extends TestCase
 
     public function test_items_nobody_has_featured_sort_last_not_first(): void
     {
-        // Postgres sorts nulls first on a descending column, so the default
-        // would put every unfeatured item above the featured ones.
         $this->galleryItem(['title' => 'Alpha']);
         $this->galleryItem(['title' => 'Beta']);
         $this->galleryItem(['title' => 'Zulu', 'featured_at' => '2026-02-01 00:00:00.000000']);

@@ -34,12 +34,10 @@
         @endif
         @foreach ($unit['stats'] as $stat)
             @php
-                // An entry cached before the raw values were added has neither.
-                $hasValues = array_key_exists('fromValue', $stat) && array_key_exists('toValue', $stat);
-                $fromRecords = $hasValues ? Stats::tabularStatRows($stat['fromValue']) : null;
-                $toRecords = $hasValues ? Stats::tabularStatRows($stat['toValue']) : null;
-                $differing = $hasValues ? Stats::differingRecords($stat['fromValue'], $stat['toValue']) : null;
-                $delta = $hasValues ? Stats::statDelta($stat['fromValue'], $stat['toValue']) : null;
+                $fromRecords = Stats::tabularStatRows($stat['fromValue']);
+                $toRecords = Stats::tabularStatRows($stat['toValue']);
+                $differing = Stats::differingRecords($stat['fromValue'], $stat['toValue']);
+                $delta = Stats::statDelta($stat['fromValue'], $stat['toValue']);
                 $name = $unit['full_name'] ?? $unit['unit_name'];
             @endphp
             @if ($fromRecords !== null || $toRecords !== null)
