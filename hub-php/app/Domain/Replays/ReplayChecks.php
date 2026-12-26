@@ -190,11 +190,7 @@ final class ReplayChecks
             $starts = $replay->stream->startPositions();
             $teams = [];
             foreach ($script->teams as $id => $team) {
-                $sample = $end->finalTotals($id);
-                $totals = [];
-                foreach (ReplaySummary::TOTALS as $key) {
-                    $totals[$key] = $sample?->{lcfirst(str_replace('_', '', ucwords($key, '_')))};
-                }
+                $totals = $end->finalTotals($id)?->totals() ?? array_fill_keys(ReplaySummary::TOTALS, null);
                 $teams[] = ['game_id' => $gameId, 'team' => $id, 'ally_team' => $team->allyTeam,
                     'won' => in_array($team->allyTeam, $winners, true)] + $totals + [
                         'start_x' => $starts[$id]->x ?? null, 'start_z' => $starts[$id]->z ?? null,

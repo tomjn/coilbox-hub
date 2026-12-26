@@ -178,8 +178,7 @@ final class ReplayCheck
             return "The summary's totals are not for the teams the file has totals for: ".json_encode(array_keys($file)).'.';
         }
         foreach ($file as $team => $sample) {
-            foreach (ReplaySummary::TOTALS as $key) {
-                $value = $sample->{lcfirst(str_replace('_', '', ucwords($key, '_')))};
+            foreach ($sample->totals() as $key => $value) {
                 $same = is_float($value) ? self::f32($sent[$team][$key]) === self::f32($value) : $sent[$team][$key] == $value;
                 if (! $same) {
                     return "The summary's {$key} for team {$team} is ".json_encode($sent[$team][$key]).' and the file says '.json_encode($value).'.';

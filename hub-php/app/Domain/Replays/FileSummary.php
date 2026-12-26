@@ -41,12 +41,7 @@ final class FileSummary
             if ($samples === []) {
                 continue;
             }
-            $sample = $samples[array_key_last($samples)];
-            $entry = ['team' => $team];
-            foreach (ReplaySummary::TOTALS as $key) {
-                $entry[$key] = $sample->{lcfirst(str_replace('_', '', ucwords($key, '_')))};
-            }
-            $totals[] = $entry;
+            $totals[] = ['team' => $team] + $samples[array_key_last($samples)]->totals();
         }
 
         $starts = [];
