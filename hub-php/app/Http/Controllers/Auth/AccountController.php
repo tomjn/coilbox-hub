@@ -210,7 +210,7 @@ class AccountController
         HubSession::upgrade();
         session()->forget('enrolment');
 
-        return redirect('/account#second-factor')->with('confirm', ['done' => true, 'hub' => true]);
+        return redirect('/account#second-factor')->with('confirm', ['done' => true]);
     }
 
     public function removeFactor(Request $request): RedirectResponse
