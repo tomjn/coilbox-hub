@@ -61,13 +61,12 @@ final class Accounts
         foreach (DB::table('user_capability')->orderBy('capability')->get() as $row) {
             $capabilities[$row->user_id][] = (string) $row->capability;
         }
-        $pattern = $search === null ? null : self::ilike('%'.$search.'%');
 
         $rows = [];
         foreach ($users as $user) {
             $id = strtolower((string) ($user['id'] ?? ''));
             $name = $names[$id] ?? null;
-            if ($search !== null && $id !== $search && ($name === null || preg_match($pattern, $name) !== 1)) {
+            if ($search !== null && $id !== $search && ($name === null || mb_stripos($name, $search) === false)) {
                 continue;
             }
             $rows[] = [
@@ -80,26 +79,5 @@ final class Accounts
         usort($rows, fn (array $a, array $b) => $b['created_at'] <=> $a['created_at'] ?: strcmp($a['id'], $b['id']));
 
         return array_slice($rows, max($offset ?? 0, 0), self::PAGE_SIZE);
-    }
-
-    /** A Postgres `ilike` pattern as a regular expression: `%` any run, `_` one character, `\` escapes. */
-    private static function ilike(string $pattern): string
-    {
-        $out = '';
-        $length = mb_strlen($pattern);
-        for ($i = 0; $i < $length; $i++) {
-            $char = mb_substr($pattern, $i, 1);
-            if ($char === '\\' && $i + 1 < $length) {
-                $out .= preg_quote(mb_substr($pattern, ++$i, 1), '/');
-            } elseif ($char === '%') {
-                $out .= '.*';
-            } elseif ($char === '_') {
-                $out .= '.';
-            } else {
-                $out .= preg_quote($char, '/');
-            }
-        }
-
-        return '/\A'.$out.'\z/isu';
     }
 }

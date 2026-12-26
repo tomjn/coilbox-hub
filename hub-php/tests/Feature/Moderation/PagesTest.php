@@ -272,6 +272,31 @@ class PagesTest extends ModerationTestCase
         $this->assertSame(50, substr_count($html, 'href="/profile/User'));
     }
 
+    #[DataProvider('literalSearches')]
+    public function test_an_account_search_takes_wildcard_characters_literally(string $term, string $found, string $leftOut): void
+    {
+        foreach ([$found, $leftOut] as $i => $name) {
+            $id = sprintf('%08d-0000-4000-8000-000000000000', $i + 1);
+            DB::table('auth_user')->insert([
+                'id' => $id, 'email' => null, 'app_metadata' => '{}', 'user_metadata' => '{}', 'is_anonymous' => false,
+                'created_at' => '2026-10-01 00:00:00.000000', 'copied_at' => '2026-01-01 00:00:00.000000', 'copy_hash' => '',
+            ]);
+            DB::table('profile')->insert(['user_id' => $id, 'display_name' => $name, 'created_at' => '2026-10-01 00:00:00.000000', 'updated_at' => '2026-10-01 00:00:00.000000']);
+        }
+
+        $this->signedIn()->get('/moderation/users?q='.urlencode($term))->assertOk()
+            ->assertSeeText($found)->assertDontSeeText($leftOut);
+    }
+
+    public static function literalSearches(): array
+    {
+        return [
+            'underscore' => ['A_B', 'xa_by', 'xaxby'],
+            'percent' => ['%', '100% Rae', 'Plain Ana'],
+            'backslash' => ['a\\b', 'za\\bz', 'zabz'],
+        ];
+    }
+
     public function test_an_account_with_no_name_shows_as_unknown_with_no_profile_link(): void
     {
         $html = $this->signedIn()->get('/moderation/users')->assertOk()->getContent();

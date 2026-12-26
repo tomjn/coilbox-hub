@@ -78,7 +78,7 @@
                                 <p class="rounded-md border border-amber-800/70 bg-amber-950/40 px-3 py-2 text-amber-200">No address name. {{ $s['label'] }} is missing from the <a href="/servers" class="{{ Ui::LINK }}">servers list</a> and the API until it has one.</p>
                             @endif
                             @unless ($s['listed'])
-                                <p class="text-neutral-400">Unlisted. It is left off the <a href="/servers" class="{{ Ui::LINK }}">servers list</a>{{ $s['slug'] === null ? ', and it has no page until it has an address name.' : ', and its page still opens.' }}</p>
+                                <p class="text-neutral-400">Unlisted. It is left off the <a href="/servers" class="{{ Ui::LINK }}">servers list</a> and Coilbox{{ $s['slug'] === null ? ', and it has no page until it has an address name.' : ', and its page still opens.' }}</p>
                             @endunless
                             <form method="post" action="/moderation/lobby-servers/slug" class="flex flex-wrap items-end gap-3">
                                 @csrf
@@ -95,7 +95,7 @@
                                         <div class="flex flex-wrap items-center justify-between gap-3">
                                             <span><span class="break-all font-mono text-neutral-200">{{ $a['host'] }}:{{ $a['port'] }}</span> <span class="text-neutral-400">{{ $replays($a['replays']) }}{{ $a['guessed'] > 0 ? ', '.$a['guessed'].' of them guessed from the game because no sender named a server' : '' }}</span></span>
                                             <x-moderation.confirm label="Remove" :name="$a['host'].':'.$a['port']" size="sm">
-                                                <p>{{ $a['replays'] === 0 ? 'No replay was sent with this address.' : 'The '.$replays($a['replays']).' sent with it keep the address, but belong to no server until one has it again.' }}</p>
+                                                <p>{{ $a['replays'] === 0 ? 'No replay was sent with this address.' : 'The '.$replays($a['replays']).' sent with it '.($a['replays'] === 1 ? 'keeps the address, but belongs' : 'keep the address, but belong').' to no server until one has it again.' }}</p>
                                                 <form method="post" action="/moderation/lobby-servers/addresses/remove">
                                                     @csrf
                                                     <input type="hidden" name="id" value="{{ $a['id'] }}">

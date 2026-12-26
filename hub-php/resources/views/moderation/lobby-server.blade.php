@@ -55,7 +55,7 @@
                     <input type="checkbox" name="listed" value="1" @checked($checked('listed')) class="mt-0.5 size-6 shrink-0">
                     <span class="flex flex-col gap-1">
                         <span class="text-neutral-200">Listed</span>
-                        <span class="text-neutral-400">Shown on the servers list. Unlisted, the page still opens for anyone with the link.</span>
+                        <span class="text-neutral-400">Shown on the servers list and to Coilbox. Unlisted, the page still opens for anyone with the link.</span>
                     </span>
                 </label>
                 <div>

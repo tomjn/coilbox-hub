@@ -5,7 +5,7 @@
     // The gallery's filter chips, so a filter looks the same everywhere on the hub.
     $chip = fn (bool $active) => $active
         ? 'rounded-full bg-neutral-100 px-3 py-1 text-sm font-medium text-neutral-900'
-        : 'rounded-full border border-neutral-800 px-3 py-1 text-sm text-neutral-400 transition-colors hover:border-neutral-600 active:border-neutral-500 hover:text-neutral-200 active:text-neutral-200';
+        : 'rounded-full border border-neutral-700 px-3 py-1 text-sm text-neutral-300 transition-colors hover:border-neutral-500 active:border-neutral-400 hover:text-white active:text-white';
     $rowLabel = 'w-12 shrink-0 text-sm uppercase tracking-wide text-neutral-400';
     $kinds = OwnershipRequests::KINDS;
     // What approving gives the asker, on each card, so nobody has to remember it.
