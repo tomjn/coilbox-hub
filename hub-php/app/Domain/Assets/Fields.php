@@ -6,14 +6,15 @@ use App\Domain\Maps\Js as MapsJs;
 use stdClass;
 
 /**
- * The field readers the three asset request parsers share. Each returns
- * `['ok' => true, 'value' => ...]` or `['ok' => false, 'error' => ...]`.
+ * The field readers the asset request parsers and the map have check share.
+ * Each returns `['ok' => true, 'value' => ...]` or `['ok' => false, 'error' => ...]`.
  */
 final class Fields
 {
     /**
      * The lengths the hub accepts, measured after trimming. The untrimmed value
      * is what gets used, because the unique indexes are on the stored text.
+     * The map have check reads `map_name` and `source_hash` with these too.
      */
     public const MAX_LENGTHS = [
         'game' => 64,

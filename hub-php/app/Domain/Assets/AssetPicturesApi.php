@@ -28,7 +28,7 @@ final class AssetPicturesApi
     /** @return array{ok: true, keys: list<array<string, string>>}|array{ok: false, error: string, status: int} */
     public static function parse(mixed $body): array
     {
-        return Batch::parse($body, self::MAX_KEYS, self::parseKey(...), fn (array $identity) => $identity);
+        return Batch::parse($body, self::MAX_KEYS, self::parseKey(...), Have::identityKey(...));
     }
 
     /**
