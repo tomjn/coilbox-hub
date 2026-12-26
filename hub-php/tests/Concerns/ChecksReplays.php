@@ -122,6 +122,27 @@ trait ChecksReplays
         (new CheckReplay($gameId))->handle();
     }
 
+    /**
+     * Keeps a match stats file for the SplinterFaction replay, and gives its hash.
+     *
+     * @param  array<string, mixed>  $file
+     */
+    private function keep(array $file): string
+    {
+        $bytes = gzencode(json_encode($file));
+        $sha = hash('sha256', $bytes);
+        $id = DB::table('replay_stats_submission')->insertGetId([
+            'game_id' => self::SF, 'user_id' => self::USER, 'stats_version' => $file['statsVersion'], 'sha256' => $sha, 'size' => strlen($bytes),
+            'state' => 'kept', 'sent_at' => '2026-12-06 10:00:00.000000', 'checked_at' => '2026-12-06 10:00:00.000000',
+        ]);
+        DB::table('replay_stats')->insert([
+            'game_id' => self::SF, 'stats_version' => $file['statsVersion'], 'submission_id' => $id, 'sha256' => $sha,
+            'size' => strlen($bytes), 'file' => $bytes, 'kept_at' => '2026-12-06 10:00:00.000000',
+        ]);
+
+        return $sha;
+    }
+
     /** Uploads the SplinterFaction fixture unchanged and runs the real check on it. */
     private function checkSfTumult(): void
     {

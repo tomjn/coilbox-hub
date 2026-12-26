@@ -74,21 +74,6 @@ class ReplaySideBarsTest extends ModerationTestCase
         ] + ($version >= 2 ? ['kills' => $kills] : []);
     }
 
-    /** @param array<string, mixed> $file */
-    private function keep(array $file): void
-    {
-        $bytes = gzencode(json_encode($file));
-        $sha = hash('sha256', $bytes);
-        $id = DB::table('replay_stats_submission')->insertGetId([
-            'game_id' => self::SF, 'user_id' => self::USER, 'stats_version' => $file['statsVersion'], 'sha256' => $sha, 'size' => strlen($bytes),
-            'state' => 'kept', 'sent_at' => '2026-12-06 10:00:00.000000', 'checked_at' => '2026-12-06 10:00:00.000000',
-        ]);
-        DB::table('replay_stats')->insert([
-            'game_id' => self::SF, 'stats_version' => $file['statsVersion'], 'submission_id' => $id, 'sha256' => $sha,
-            'size' => strlen($bytes), 'file' => $bytes, 'kept_at' => '2026-12-06 10:00:00.000000',
-        ]);
-    }
-
     /** Running metal totals at frames 0, 900 and 1800: team 0 makes 900 a minute, team 1 1,500 and team 2 600. Energy stays 0. */
     private function keepHistory(): void
     {
