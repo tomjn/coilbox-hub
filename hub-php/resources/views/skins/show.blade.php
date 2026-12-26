@@ -85,7 +85,7 @@
                 @endif
 
                 <div class="flex flex-col gap-4 border-t border-neutral-900 pt-6">
-                    <x-skins.report-button :path="Skins::pagePath($skin['id'])" :signed-in="$signedIn" :state="session('skinReport')" />
+                    <x-ui.report-form noun="skin" :path="Skins::pagePath($skin['id'])" :signed-in="$signedIn" :state="session('skinReport')">Say if it misleads or abuses players.</x-ui.report-form>
                     @if ($moderator)
                         <x-moderation.confirm label="Remove the listing" :name="$skin['title']">
                             <p>It leaves the gallery, this page stops answering for everyone but moderators, and its repo cannot be added again. Every open report on it is upheld. Copies players have installed stay. You can restore it.</p>

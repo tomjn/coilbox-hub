@@ -209,7 +209,7 @@
     @endif
 
     <div class="flex flex-col gap-4 {{ App\Support\Ui::PAGE_WIDE }}">
-        <x-replays.report-button :game-id="$replay['game_id']" :signed-in="$signedIn" :state="session('replayReport')" />
+        <x-ui.report-form noun="replay" :path="'/replays/'.$replay['game_id']" :signed-in="$signedIn" :state="session('replayReport')">If you played in this match and want it taken down, say so.</x-ui.report-form>
         @if ($moderator)
             <x-replays.moderate :game-id="$replay['game_id']" :chat-count="count(array_filter($replay['timeline'], fn ($r) => $r['kind'] === 'Chat'))" />
         @endif
