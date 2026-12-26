@@ -327,42 +327,45 @@ final class Compile
 
     /**
      * Write a dotted path into a definition, creating whatever it has to pass
-     * through. A step of digits is an array index counted from zero. Returns
-     * the container, which is a new one when `$target` was the wrong kind.
+     * through. A step of digits is an array index counted from zero. A container
+     * of the wrong kind is replaced. It writes in place, so a long list is not
+     * copied for each change to it.
      *
      * @param  list<string>  $steps
      */
-    private static function writePath(mixed $target, array $steps, mixed $value): mixed
+    private static function writePath(mixed &$target, array $steps, mixed $value): void
     {
-        $step = $steps[0];
-        $rest = array_slice($steps, 1);
-        $index = self::arrayIndex($step);
+        $at = &$target;
+        foreach ($steps as $step) {
+            $index = self::arrayIndex($step);
 
-        if (is_array($target)) {
-            $container = $index === null ? new stdClass : $target;
-        } elseif ($target instanceof stdClass) {
-            $container = $target;
-        } else {
-            $container = $index === null ? new stdClass : [];
-        }
-
-        if (is_array($container)) {
-            while (count($container) <= $index) {
-                $container[] = null;
+            if (is_array($at)) {
+                if ($index === null) {
+                    $at = new stdClass;
+                }
+            } elseif (! $at instanceof stdClass) {
+                $at = $index === null ? new stdClass : [];
             }
-            $container[$index] = $rest === [] ? $value : self::writePath($container[$index], $rest, $value);
 
-            return $container;
+            if (is_array($at)) {
+                while (count($at) <= $index) {
+                    $at[] = null;
+                }
+                $at = &$at[$index];
+
+                continue;
+            }
+
+            // PHP cannot hold a property named from a NUL byte. No editor writes one.
+            if (str_starts_with($step, "\0")) {
+                throw new TooLarge;
+            }
+            if (! property_exists($at, $step)) {
+                $at->{$step} = null;
+            }
+            $at = &$at->{$step};
         }
-
-        // PHP cannot hold a property named from a NUL byte. No editor writes one.
-        if (str_starts_with($step, "\0")) {
-            throw new TooLarge;
-        }
-        $held = property_exists($container, $step) ? $container->{$step} : null;
-        $container->{$step} = $rest === [] ? $value : self::writePath($held, $rest, $value);
-
-        return $container;
+        $at = $value;
     }
 
     /** @return array{string, mixed}|null The key as written and its value */
@@ -486,13 +489,13 @@ final class Compile
         $patch = $edits['overrides'][$clone['key']] ?? null;
         if ($patch !== null) {
             foreach (Js::sorted($patch) as [$path, $value]) {
-                $def = self::writePath($def, explode('.', $path), Js::copy($value));
+                self::writePath($def, explode('.', $path), Js::copy($value));
             }
         }
         $ops = $edits['menus'][$clone['key']] ?? null;
         if ($ops !== null) {
             $key = self::buildOptionsEntry($def)[0] ?? 'buildoptions';
-            $def = self::writePath($def, [$key], self::applyBuildMenu(self::buildOptionsOf($def), $ops));
+            self::writePath($def, [$key], self::applyBuildMenu(self::buildOptionsOf($def), $ops));
         }
 
         return $def;
