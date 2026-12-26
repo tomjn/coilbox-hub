@@ -7,6 +7,7 @@ use App\Support\HubCache;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\SeedsGameCatalogue;
+use Tests\Concerns\SeedsMapRows;
 use Tests\TestCase;
 
 /** The games listing, a game's page and its units grid, over the game tables. */
@@ -14,6 +15,7 @@ class GamePagesTest extends TestCase
 {
     use RefreshDatabase;
     use SeedsGameCatalogue;
+    use SeedsMapRows;
 
     /**
      * Balanced Annihilation with one release, a side, the lobby's random slot,
@@ -154,5 +156,47 @@ class GamePagesTest extends TestCase
         foreach (['q', 'faction', 'retired', 'page'] as $name) {
             $this->get('/games/BA/units?'.$name.'[0][]=x')->assertOk()->assertSee('href="/games/BA/units/armu01"', false);
         }
+    }
+
+    public function test_a_game_page_read_that_failed_is_not_kept(): void
+    {
+        $this->seedBa();
+
+        $this->failQueriesOn('game');
+        $this->get('/games/BA')->assertStatus(500);
+
+        $this->failQueriesOn(null);
+        $this->get('/games/BA')->assertOk()->assertSee('Balanced Annihilation');
+    }
+
+    public function test_a_listing_read_that_failed_is_not_kept(): void
+    {
+        $this->seedBa();
+
+        $this->failQueriesOn('game');
+        $this->get('/games')->assertOk()->assertSee('The catalog could not be read just now.');
+
+        $this->failQueriesOn(null);
+        $this->get('/games')->assertOk()->assertSee('Balanced Annihilation');
+    }
+
+    public function test_a_unit_grid_read_that_failed_is_not_kept(): void
+    {
+        $this->seedBa();
+        $this->get('/games/BA')->assertOk();
+
+        $this->failQueriesOn('game_unit');
+        $this->get('/games/BA/units')->assertOk()->assertSee('The catalogue could not be read just now.');
+
+        $this->failQueriesOn(null);
+        $this->get('/games/BA/units')->assertOk()->assertSee('href="/games/BA/units/armu01"', false);
+    }
+
+    public function test_an_unknown_game_is_still_kept_as_not_found(): void
+    {
+        $this->get('/games/BA')->assertNotFound();
+        $this->seedBa();
+
+        $this->get('/games/BA')->assertNotFound();
     }
 }

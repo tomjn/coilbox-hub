@@ -3,6 +3,7 @@
 namespace Tests\Unit\Games;
 
 use App\Domain\Games\Page;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -94,11 +95,12 @@ class PageTest extends TestCase
         $this->assertNull(Page::loadGamePage('XX'));
     }
 
-    public function test_a_failed_read_is_not_found(): void
+    public function test_a_failed_read_is_thrown(): void
     {
         $this->addGame();
 
-        $this->assertNull($this->withBrokenDatabase(fn () => Page::loadGamePage('BA')));
+        $this->expectException(QueryException::class);
+        $this->withBrokenDatabase(fn () => Page::loadGamePage('BA'));
     }
 
     public function test_no_release_reported_yet_means_no_claim_about_freshness(): void

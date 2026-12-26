@@ -2,6 +2,7 @@
 
 namespace App\Domain\Games;
 
+use App\Support\HubCache;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
@@ -283,6 +284,8 @@ final class Changes
                 ->orderByDesc('v.last_seen_at')
                 ->get(['v.version', 'v.last_seen_at']);
         } catch (QueryException) {
+            HubCache::doNotKeep();
+
             return null;
         }
 
@@ -309,6 +312,8 @@ final class Changes
                 ->map(fn (object $row) => Stored::row($row, ['build_options', 'stats']))->all();
             $held = self::releases($shortname)->whereIn('v.version', $versions)->get(['v.version', 'v.reported_in_full']);
         } catch (QueryException) {
+            HubCache::doNotKeep();
+
             return null;
         }
 

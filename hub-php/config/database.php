@@ -42,6 +42,8 @@ return [
             'journal_mode' => null,
             'synchronous' => null,
             'transaction_mode' => 'DEFERRED',
+            // As on mariadb below, so the tests can check it.
+            'mask_bindings_in_exception_messages' => true,
         ],
 
         'mysql' => [
@@ -82,6 +84,8 @@ return [
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
+            // Not a Laravel default. Keeps people's emails and names out of the log when a query fails.
+            'mask_bindings_in_exception_messages' => true,
         ],
 
         'pgsql' => [

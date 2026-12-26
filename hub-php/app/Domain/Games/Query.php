@@ -3,6 +3,7 @@
 namespace App\Domain\Games;
 
 use App\Domain\Mirrors\Sources;
+use App\Support\HubCache;
 use App\Support\TextOrder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -67,6 +68,8 @@ final class Query
             $counts = self::counts($games);
             $downloads = self::downloads(array_column($games, 'id'));
         } catch (QueryException $e) {
+            HubCache::doNotKeep();
+
             return ['games' => [], 'error' => $e->getMessage()];
         }
 

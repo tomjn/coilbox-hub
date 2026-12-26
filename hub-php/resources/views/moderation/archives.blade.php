@@ -17,7 +17,7 @@
     <x-ui.art-backdrop drawing="archives" :strength="0.08" />
     <x-moderation.nav current="archives" />
     <div class="relative z-10 {{ Ui::PAGE_READING }} flex flex-col gap-6 py-12">
-        <x-ui.page-header title="Uploads">Maps, games and engines uploaded from Coilbox to the hub's mirrors. Removing one is permanent.</x-ui.page-header>
+        <x-ui.page-header title="Uploads">Maps, games and engines uploaded from Coilbox to the hub's mirrors. Removing one is permanent. <a href="#archives-removed" class="text-neutral-300 underline underline-offset-4 hover:text-neutral-100 active:text-neutral-100">See what was removed</a>.</x-ui.page-header>
 
         <x-moderation.notice :state="$state" />
 
@@ -84,6 +84,38 @@
                             <li class="{{ $card }}">
                                 @include('moderation.partials.archive-facts', ['a' => $a])
                                 @include('moderation.partials.archive-remove', ['a' => $a])
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
+            </section>
+
+            <section class="flex flex-col gap-4 border-t border-neutral-900 pt-6" aria-labelledby="archives-removed">
+                <h2 id="archives-removed" class="{{ Ui::SECTION_LABEL }} scroll-mt-24">Removed</h2>
+                <p class="text-sm text-neutral-400">The newest removals first. Only moderators see the notes and who removed each upload.</p>
+                @if ($removed === [])
+                    <p class="{{ Ui::CARD }} text-sm text-neutral-400">Nothing has been removed yet.</p>
+                @else
+                    <ul class="flex flex-col gap-4">
+                        @foreach ($removed as $a)
+                            <li class="{{ $card }}">
+                                @include('moderation.partials.archive-facts', ['a' => $a])
+                                <dl class="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm">
+                                    <dt class="text-neutral-400">Reason</dt>
+                                    <dd>{{ Removal::LABELS[$a['removal_reason']] ?? 'Removed' }}</dd>
+                                    <dt class="text-neutral-400">Note</dt>
+                                    <dd class="wrap-anywhere">{{ $a['removal_note'] ?? 'None' }}</dd>
+                                    <dt class="text-neutral-400">Removed by</dt>
+                                    <dd>
+                                        @if ($a['removed_by_name'])
+                                            <a href="/profile/{{ $a['removed_by'] }}" class="text-neutral-300 underline underline-offset-4 hover:text-neutral-100 active:text-neutral-100">{{ $a['removed_by_name'] }}</a>
+                                        @else
+                                            An account with no profile name <span class="break-all font-mono text-neutral-500">{{ $a['removed_by'] }}</span>
+                                        @endif
+                                    </dd>
+                                    <dt class="text-neutral-400">Removed</dt>
+                                    <dd><x-ui.date-time :value="$a['removed_at']" /></dd>
+                                </dl>
                             </li>
                         @endforeach
                     </ul>

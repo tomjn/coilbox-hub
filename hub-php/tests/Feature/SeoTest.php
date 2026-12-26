@@ -2,10 +2,15 @@
 
 namespace Tests\Feature;
 
+use App\Domain\Assets\StagedObjects;
+use App\Domain\Games\Cached;
 use App\Http\Middleware\NoRobots;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 use Tests\Concerns\SeedsGalleryRows;
 use Tests\Concerns\SeedsGameUnitFacts;
 use Tests\Concerns\SeedsMapRows;
@@ -62,6 +67,7 @@ class SeoTest extends TestCase
         $this->assertContains('/map/x/mirror', $downloads);
         $this->assertContains('/games/x/download/x', $downloads);
         $this->assertContains('/replays/data/x/x', $downloads);
+        $this->assertContains('/api/v1/archives/x/download/x', $downloads);
 
         foreach ($downloads as $path) {
             $this->assertTrue($this->disallowed($robots, $path), "robots.txt lets crawlers fetch {$path}");
@@ -115,5 +121,48 @@ class SeoTest extends TestCase
     public function test_pages_link_their_card(): void
     {
         $this->get('/publish')->assertSee('<meta property="og:image" content="https://hub.test/opengraph-image">', false);
+    }
+
+    /** A small red PNG. */
+    private function png(): string
+    {
+        $image = imagecreatetruecolor(64, 64);
+        imagefill($image, 0, 0, 0xFF0000);
+        ob_start();
+        imagepng($image);
+
+        return (string) ob_get_clean();
+    }
+
+    public function test_a_map_card_drawn_without_its_minimap_is_not_kept(): void
+    {
+        $this->seedMap('22222222-2222-4222-8222-222222222222', 'Seed', 'seed');
+        $this->seedMapLicence();
+        $this->seedMapPicture('Seed');
+        $down = true;
+        Http::fake(function () use (&$down) {
+            return $down ? throw new ConnectionException('The fetch failed.') : Http::response($this->png());
+        });
+
+        $without = $this->get('/map/seed/opengraph-image')->assertOk()->getContent();
+
+        $down = false;
+        $this->assertNotSame($without, $this->get('/map/seed/opengraph-image')->assertOk()->getContent());
+    }
+
+    public function test_a_game_card_drawn_without_its_logo_is_not_kept(): void
+    {
+        Storage::fake('staged');
+        $logo = $this->png();
+        StagedObjects::upload('games/BA/logo.png', $logo, 'image/png', false);
+        $this->insertGame('BA', ['logo_path' => 'games/BA/logo.png', 'logo_hash' => hash('sha256', $logo), 'logo_staged_tier' => 'bucket']);
+        // The page is cached, so only the logo read fails.
+        $this->assertNotNull(Cached::gamePage('BA'));
+
+        $this->failQueriesOn('game');
+        $without = $this->get('/games/BA/opengraph-image')->assertOk()->getContent();
+
+        $this->failQueriesOn(null);
+        $this->assertNotSame($without, $this->get('/games/BA/opengraph-image')->assertOk()->getContent());
     }
 }

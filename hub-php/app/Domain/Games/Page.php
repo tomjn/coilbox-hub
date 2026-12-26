@@ -3,6 +3,7 @@
 namespace App\Domain\Games;
 
 use App\Domain\Mirrors\Sources;
+use App\Support\HubCache;
 use App\Support\TextOrder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -23,8 +24,8 @@ final class Page
     ];
 
     /**
-     * Null when the game is not there, the viewer may not see it, or a read
-     * fails.
+     * Null when the game is not there or the viewer may not see it. A failed
+     * read of the game's own rows is thrown, so it is never cached as not found.
      *
      * The page is an array with the keys `shortname`, `display_name`,
      * `description`, `links`, `conquest_factions`, `faction_count`,
@@ -35,28 +36,26 @@ final class Page
      * `base_game`, `base` (a related game or null) and `mutators`.
      *
      * @return array<string, mixed>|null
+     *
+     * @throws QueryException when the read fails
      */
     public static function loadGamePage(string $shortname, ?Viewer $viewer = null): ?array
     {
         $viewer ??= Viewer::anyone();
-        try {
-            $held = $viewer->games(DB::table('game as g'))->where('g.shortname', $shortname)
-                ->first(array_map(fn (string $column) => 'g.'.$column, self::COLUMNS));
-            if ($held === null) {
-                return null;
-            }
-            $held = (array) $held;
-            $counts = Query::counts([$held])[$held['id']];
-            $factions = TextOrder::orderBy(DB::table('game_faction')->where('game_id', $held['id']), 'name')
-                ->get(['key', 'name', 'logo_path', 'tagline', 'description'])->map(fn ($row) => (array) $row)->all();
-            $sources = DB::table('game_download_source')->where('game_id', $held['id'])->orderBy('sort_order')->orderBy('id')
-                ->get(['kind', 'value', 'asset', 'filename'])->map(fn ($row) => (array) $row)->all();
-            $release = $viewer->versions(DB::table('game_version as v')->join('game as g', 'g.id', '=', 'v.game_id'))
-                ->where('v.game_id', $held['id'])->orderByRaw('v.last_seen_at is null desc')->orderByDesc('v.last_seen_at')
-                ->value('v.version');
-        } catch (QueryException) {
+        $held = $viewer->games(DB::table('game as g'))->where('g.shortname', $shortname)
+            ->first(array_map(fn (string $column) => 'g.'.$column, self::COLUMNS));
+        if ($held === null) {
             return null;
         }
+        $held = (array) $held;
+        $counts = Query::counts([$held])[$held['id']];
+        $factions = TextOrder::orderBy(DB::table('game_faction')->where('game_id', $held['id']), 'name')
+            ->get(['key', 'name', 'logo_path', 'tagline', 'description'])->map(fn ($row) => (array) $row)->all();
+        $sources = DB::table('game_download_source')->where('game_id', $held['id'])->orderBy('sort_order')->orderBy('id')
+            ->get(['kind', 'value', 'asset', 'filename'])->map(fn ($row) => (array) $row)->all();
+        $release = $viewer->versions(DB::table('game_version as v')->join('game as g', 'g.id', '=', 'v.game_id'))
+            ->where('v.game_id', $held['id'])->orderByRaw('v.last_seen_at is null desc')->orderByDesc('v.last_seen_at')
+            ->value('v.version');
 
         $base = ($held['base_game'] ?? null) ? Mutators::loadBaseGame($held['base_game'], $viewer) : null;
         $mutators = Mutators::loadMutators($held['shortname'], $viewer);
@@ -123,6 +122,8 @@ final class Page
                 ->orderBy('id')
                 ->get(['faction_key', 'path']);
         } catch (QueryException) {
+            HubCache::doNotKeep();
+
             // The stored logos are the best left to show.
             return $factions;
         }
@@ -149,6 +150,8 @@ final class Page
         try {
             $copies = Sources::gameUploads($gameId);
         } catch (QueryException) {
+            HubCache::doNotKeep();
+
             return [];
         }
 

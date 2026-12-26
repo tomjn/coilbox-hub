@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Auth\AccountBanned;
 use App\Auth\CoilboxSignIn;
 use App\Auth\HubAccounts;
 use App\Auth\HubSession;
@@ -13,7 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\View\View;
 use Laravel\Socialite\Two\InvalidStateException;
-use RuntimeException;
+use Throwable;
 
 class SignInController
 {
@@ -97,7 +98,11 @@ class SignInController
 
         try {
             $userId = HubAccounts::signIn($profile);
-        } catch (RuntimeException) {
+        } catch (AccountBanned) {
+            return $failed(null);
+        } catch (Throwable $e) {
+            report($e);
+
             return $failed(null);
         }
         HubSession::startHub($userId);

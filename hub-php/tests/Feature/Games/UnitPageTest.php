@@ -5,8 +5,11 @@ namespace Tests\Feature\Games;
 use App\Domain\Games\Cached;
 use App\Domain\Games\Units;
 use App\Support\Ui;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\Concerns\SeedsGameUnitFacts;
+use Tests\Concerns\SeedsMapRows;
 use Tests\TestCase;
 
 /** One unit's page and its comparisons, from the game's rows in the database. */
@@ -14,6 +17,7 @@ class UnitPageTest extends TestCase
 {
     use RefreshDatabase;
     use SeedsGameUnitFacts;
+    use SeedsMapRows;
 
     private const COM = [
         'unit_name' => 'armcom', 'full_name' => 'Commander', 'faction_key' => 'arm',
@@ -262,5 +266,77 @@ class UnitPageTest extends TestCase
         $this->addGame();
 
         $this->get('/games/BA/units/armcom/compare?with=armsolar')->assertNotFound();
+    }
+
+    public function test_a_unit_page_read_that_failed_is_not_kept(): void
+    {
+        $this->addUnitCatalog();
+        $this->get('/games/BA')->assertOk();
+
+        $this->failQueriesOn('game_unit');
+        $this->get('/games/BA/units/armcom')->assertStatus(500);
+
+        $this->failQueriesOn(null);
+        $this->get('/games/BA/units/armcom')->assertOk()->assertSee('Solar Collector');
+    }
+
+    public function test_a_tree_read_that_failed_is_not_kept(): void
+    {
+        $this->addUnitCatalog();
+        $this->get('/games/BA')->assertOk();
+
+        $this->failQueriesOn('game_unit');
+        $this->get('/games/BA/tree')->assertStatus(500);
+
+        $this->failQueriesOn(null);
+        $this->get('/games/BA/tree')->assertOk();
+    }
+
+    public function test_a_changes_read_that_failed_is_not_kept(): void
+    {
+        $this->addGame();
+        $this->insertUnits('BA', [[
+            'unit_name' => 'armcom',
+            'game_unit_revision' => [
+                ['version' => 'r1', 'full_name' => 'Commander', 'faction_key' => 'arm', 'build_options' => [], 'stats' => ['health' => 3000]],
+                ['version' => 'r2', 'full_name' => 'Commander', 'faction_key' => 'arm', 'build_options' => [], 'stats' => ['health' => 3500]],
+            ],
+        ]]);
+        $this->get('/games/BA')->assertOk();
+
+        $this->failQueriesOn('game_unit');
+        $this->get('/games/BA/changes')->assertOk()->assertSee('The catalogue could not be read just now.');
+
+        $this->failQueriesOn(null);
+        $this->get('/games/BA/changes')->assertOk()->assertDontSee('could not be read')->assertSee('3,500');
+    }
+
+    public function test_a_release_comparison_read_that_failed_is_not_kept(): void
+    {
+        $this->addUnitCatalog();
+        $this->get('/games/BA')->assertOk();
+
+        $this->failQueriesOn('game_unit');
+        $this->get('/games/BA/units/armcom/compare?left=r1&right=r2')->assertStatus(500);
+
+        $this->failQueriesOn(null);
+        $this->get('/games/BA/units/armcom/compare?left=r1&right=r2')->assertOk();
+    }
+
+    public function test_a_unit_page_built_without_the_unit_list_is_not_kept(): void
+    {
+        $this->addUnitCatalog();
+        $failing = true;
+        // Only the game's whole unit list reads these three columns together.
+        DB::beforeExecuting(function (string $sql, array $bindings, $connection) use (&$failing) {
+            if ($failing && preg_match('/build_options.{1,8}morph_targets.{1,8}removed_at/', $sql) === 1) {
+                throw new QueryException($connection->getName(), $sql, $bindings, new \Exception('The read failed.'));
+            }
+        });
+
+        $this->get('/games/BA/units/armsolar')->assertOk()->assertSee('Nothing builds this.');
+
+        $failing = false;
+        $this->get('/games/BA/units/armsolar')->assertOk()->assertDontSee('Nothing builds this.');
     }
 }

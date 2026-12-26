@@ -53,7 +53,7 @@ class MirrorsTest extends ModerationTestCase
 
         $this->get('/moderation/mirrors')->assertNotFound();
         $this->signedIn()->get('/moderation/mirrors')->assertNotFound();
-        $this->signedIn()->post('/moderation/mirrors/add', ['id' => 'x', 'name' => 'X', 'base_url' => 'https://x.test', 'public_key' => self::KEY]);
+        $this->signedIn()->post('/moderation/mirrors/add', ['id' => 'x', 'name' => 'X', 'base_url' => 'https://x.test', 'public_key' => 'C'.substr(self::KEY, 1)]);
         $this->signedIn()->post('/moderation/mirrors/remove', ['mirror_id' => 'jj-darkstars']);
         $this->signedIn()->post('/moderation/mirrors/enable', ['mirror_id' => 'jj-darkstars']);
         $this->insertRequest();
@@ -135,6 +135,26 @@ class MirrorsTest extends ModerationTestCase
                 ->assertSessionHasInput('name', 'X');
         }));
         $this->assertSame(1, DB::table('mirror')->count());
+    }
+
+    public function test_a_public_key_already_on_the_hub_is_refused(): void
+    {
+        $this->mirror('jj-darkstars');
+
+        $this->signedIn()->from('/moderation/mirrors')
+            ->post('/moderation/mirrors/add', ['id' => 'x', 'name' => 'X', 'base_url' => 'https://x.example.org', 'public_key' => self::KEY])
+            ->assertSessionHas('mirrorsState', ['ok' => false, 'message' => 'A mirror with that public key is already on the hub.']);
+
+        $this->assertSame(['jj-darkstars'], DB::table('mirror')->pluck('id')->all());
+    }
+
+    public function test_an_address_without_https_is_refused(): void
+    {
+        $this->signedIn()->from('/moderation/mirrors')
+            ->post('/moderation/mirrors/add', ['id' => 'x', 'name' => 'X', 'base_url' => 'http://x.example.org', 'public_key' => self::KEY])
+            ->assertSessionHas('mirrorsState', ['ok' => false, 'message' => 'The address must start with https:// and have no query string or # part.']);
+
+        $this->assertSame(0, DB::table('mirror')->count());
     }
 
     public function test_removing_a_mirror_that_took_uploads_switches_it_off_and_counts_as_done(): void
