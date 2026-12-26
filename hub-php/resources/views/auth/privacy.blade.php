@@ -14,7 +14,7 @@
             Coilbox Hub is run by Tom J Nowell. This page says what the hub keeps about you, why, and how to have it removed.
             For anything about your data, email <a class="{{ $link }}" href="mailto:admin@tomjn.com">admin@tomjn.com</a>.
         </p>
-        <p class="text-sm text-neutral-400">Last updated 13 December 2026.</p>
+        <p class="text-sm text-neutral-400">Last updated 26 December 2026.</p>
     </header>
 
     <section aria-labelledby="browsing-heading" class="flex flex-col gap-4">
@@ -24,6 +24,7 @@
             <li>The hub sets two cookies. One keeps your session working, and the hub stores your IP address and browser details with the session until it ends. The other stops other websites sending forms to the hub as you.</li>
             <li>To count downloads without counting the same person twice, the hub keeps a scrambled code made from the day, your IP address and what you downloaded. It cannot be turned back into your address, and it is deleted after a day.</li>
             <li>Coilbox sends the hub a short report once a day saying which version it is and whether this is its first report that week, so we can count how many people use each version each day and each week. The hub keeps only those counts. They hold nothing that identifies you, not even your IP address. You can turn the report off in Coilbox's settings.</li>
+            <li>If a file you download from the hub does not match what the hub says about it, Coilbox sends a report of the difference. The hub keeps your IP address with the report until a moderator closes it or the file is removed from the hub. There is no time limit on that.</li>
             <li>The web server keeps logs, which include IP addresses, for a short time to keep the hub running and secure.</li>
         </ul>
     </section>
@@ -53,6 +54,10 @@
             The presets, packs, games, maps and pictures you send to the hub are public, with your display name on them.
             The hub also keeps the reports you make, the community points you earn and, for moderators, the decisions you make, so moderation has a record.
         </p>
+        <p class="text-neutral-300">
+            When you upload a picture that a moderator has to approve, the hub keeps your IP address with it. It is deleted if the picture is approved.
+            While the picture is waiting, or if it is rejected, the address is kept with no time limit, even after you delete your account.
+        </p>
     </section>
 
     <section aria-labelledby="others-heading" class="flex flex-col gap-4">
@@ -77,6 +82,7 @@
         <ul class="flex list-disc flex-col gap-2 pl-6 text-neutral-300">
             <li>pictures you uploaded, which other people's pages may use</li>
             <li>reports you made, and moderation decisions you took</li>
+            <li>the IP address kept with a picture that is still waiting or was rejected</li>
         </ul>
         <p class="text-neutral-300">If a moderator removed a picture you uploaded for safety reasons, your display name and your username from the service you signed in with stay with that record, so it still says who uploaded it.</p>
     </section>

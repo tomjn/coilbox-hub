@@ -27,6 +27,14 @@ class PrivacyPageTest extends TestCase
             ->assertDontSee('no analytics');
     }
 
+    public function test_the_privacy_page_says_where_ip_addresses_are_kept(): void
+    {
+        $this->get('/privacy')
+            ->assertOk()
+            ->assertSee('keeps your IP address with the report until a moderator closes it')
+            ->assertSee('the hub keeps your IP address with it');
+    }
+
     public function test_every_page_links_to_it_from_the_footer(): void
     {
         $this->get('/add')->assertOk()->assertSee('href="/privacy"', false);
