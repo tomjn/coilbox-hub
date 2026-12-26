@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Moderation;
 
-use App\Domain\Account\Caller;
 use App\Domain\Moderation\ReportQueue;
 use App\Domain\Moderation\Waiting;
 use App\Support\Dates;
@@ -517,7 +516,7 @@ class PagesTest extends ModerationTestCase
     {
         $this->seedWaiting();
 
-        $counts = $this->withBrokenDatabase(fn () => Waiting::counts(Caller::server()));
+        $counts = $this->withBrokenDatabase(fn () => Waiting::counts());
 
         $this->assertSame([], $counts);
         $this->assertMatchesRegularExpression('#>Reports<span[^>]*>3<span#', $this->bar(), 'a failed read is not kept for the next page');
