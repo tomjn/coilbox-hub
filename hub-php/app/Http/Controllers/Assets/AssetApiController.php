@@ -190,9 +190,4 @@ class AssetApiController extends Controller
             self::NO_STORE,
         );
     }
-
-    public function preflight()
-    {
-        return Api::preflight();
-    }
 }

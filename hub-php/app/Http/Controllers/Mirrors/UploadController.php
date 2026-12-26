@@ -8,7 +8,6 @@ use App\Support\Api;
 use App\Support\Bearer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
 
 /** `POST /api/v1/uploads` and `GET /api/v1/uploads/{id}`, for signed-in Coilbox users. */
 class UploadController extends Controller
@@ -42,10 +41,5 @@ class UploadController extends Controller
         $result = Uploads::status($auth, $id);
 
         return Api::json($result['body'], $result['status'], 'no-store');
-    }
-
-    public function preflight(): Response
-    {
-        return Api::preflight();
     }
 }

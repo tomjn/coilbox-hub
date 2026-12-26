@@ -7,7 +7,6 @@ use App\Http\Controllers\Controller;
 use App\Support\Api;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
 
 /**
  * `GET /api/v1/archives/search?springname=&category=`, the springfiles-shaped
@@ -24,10 +23,5 @@ class ArchiveSearchController extends Controller
         $category = $request->query('category');
 
         return Api::json(ArchiveSearch::find($name, is_string($category) ? $category : null), 200, 'no-store');
-    }
-
-    public function preflight(): Response
-    {
-        return Api::preflight();
     }
 }

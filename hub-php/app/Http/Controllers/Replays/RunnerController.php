@@ -73,11 +73,6 @@ class RunnerController extends Controller
         return self::answer($result);
     }
 
-    public function preflight(): Response
-    {
-        return Api::preflight();
-    }
-
     /**
      * Counts a claim against the account. Gives the `429` once the account has
      * made 120 in five minutes. The 120 is a choice and not a measurement. It is

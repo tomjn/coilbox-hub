@@ -54,9 +54,4 @@ class EngineApiController extends Controller
 
         return new Response('', 204, Api::CORS_HEADERS);
     }
-
-    public function preflight(): Response
-    {
-        return Api::preflight();
-    }
 }

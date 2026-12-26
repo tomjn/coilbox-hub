@@ -92,9 +92,4 @@ class WidgetApiController extends Controller
     {
         return Widgets::api($widget) + ['page_url' => Site::url().Widgets::pagePath($widget['id'])];
     }
-
-    public function preflight(): Response
-    {
-        return Api::preflight();
-    }
 }

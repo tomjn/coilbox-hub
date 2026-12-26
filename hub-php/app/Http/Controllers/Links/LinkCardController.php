@@ -46,9 +46,4 @@ class LinkCardController extends Controller
             'Content-Security-Policy' => "default-src 'none'",
         ]);
     }
-
-    public function preflight(): Response
-    {
-        return Api::preflight();
-    }
 }

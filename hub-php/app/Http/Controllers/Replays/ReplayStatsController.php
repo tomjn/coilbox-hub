@@ -48,9 +48,4 @@ class ReplayStatsController extends Controller
 
         return new Response((string) gzdecode($file), 200, $headers);
     }
-
-    public function preflight(): Response
-    {
-        return Api::preflight();
-    }
 }

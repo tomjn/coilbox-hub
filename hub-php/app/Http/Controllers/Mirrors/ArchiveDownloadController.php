@@ -9,7 +9,6 @@ use App\Support\Api;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -36,10 +35,5 @@ class ArchiveDownloadController extends Controller
         Downloads::record((string) $copy->kind, (string) ($isGame ? $copy->shortname : $copy->internal_name), $request);
 
         return redirect()->away($copy->base_url.'/'.($isGame ? 'games' : 'maps').'/'.Sources::segment((string) $copy->filename));
-    }
-
-    public function preflight(): Response
-    {
-        return Api::preflight();
     }
 }
