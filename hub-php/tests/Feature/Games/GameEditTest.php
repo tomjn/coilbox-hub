@@ -112,7 +112,8 @@ class GameEditTest extends TestCase
             ->assertSee('No banner yet')
             ->assertSee('No card art yet')
             ->assertSee('Choose a new logo')
-            ->assertSee('Choose a banner');
+            ->assertSee('Choose a banner')
+            ->assertSee('Save downloads');
     }
 
     public function test_a_save_sent_from_another_page_goes_back_there_without_an_anchor(): void
