@@ -62,6 +62,7 @@ class SeoTest extends TestCase
         $this->assertContains('/map/x/mirror', $downloads);
         $this->assertContains('/games/x/download/x', $downloads);
         $this->assertContains('/replays/data/x/x', $downloads);
+        $this->assertContains('/api/v1/archives/x/download/x', $downloads);
 
         foreach ($downloads as $path) {
             $this->assertTrue($this->disallowed($robots, $path), "robots.txt lets crawlers fetch {$path}");
