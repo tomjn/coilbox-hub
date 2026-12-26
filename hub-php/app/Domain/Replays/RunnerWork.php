@@ -4,6 +4,7 @@ namespace App\Domain\Replays;
 
 use App\Support\Bearer;
 use App\Support\Site;
+use App\Support\Text;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\ConcurrencyErrorDetector;
 use Illuminate\Database\QueryException;
@@ -147,7 +148,7 @@ final class RunnerWork
         if ($detail !== null && ! is_string($detail)) {
             return self::refuse(400, 'detail must be text.', 'bad_request');
         }
-        $detail = $detail === null ? null : mb_substr($detail, 0, self::DETAIL_CHARACTERS);
+        $detail = $detail === null ? null : mb_substr(Text::unixLines($detail), 0, self::DETAIL_CHARACTERS);
 
         $kept = DB::transaction(function () use ($auth, $id, $claim, $reason, $detail): bool {
             if (! self::release($auth, $id)) {

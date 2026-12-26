@@ -4,6 +4,7 @@ namespace App\Domain\Widgets;
 
 use App\Domain\Games\GameArt;
 use App\Domain\Games\RichText;
+use App\Support\Text;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -79,7 +80,7 @@ final class WidgetAdd
             if ($value !== null && ! is_string($value)) {
                 return self::invalid('"'.$field.'" must be text.');
             }
-            $value = $value === null ? '' : trim($value);
+            $value = $value === null ? '' : trim(Text::unixLines($value));
             if ($value === '' && in_array($field, ['title', 'author'], true)) {
                 return self::invalid('Give the widget\'s '.$field.'.');
             }

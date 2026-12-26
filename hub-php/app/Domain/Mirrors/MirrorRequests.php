@@ -3,6 +3,7 @@
 namespace App\Domain\Mirrors;
 
 use App\Domain\Account\Caller;
+use App\Support\Text;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -190,7 +191,7 @@ final class MirrorRequests
      */
     public static function reject(string $moderatorId, string $key, string $reason): array
     {
-        $reason = trim($reason);
+        $reason = trim(Text::unixLines($reason));
         if ($reason === '' || mb_strlen($reason) > self::REASON_MAX || ! mb_check_encoding($reason, 'UTF-8')) {
             return self::answer(false, 'bad_reason');
         }

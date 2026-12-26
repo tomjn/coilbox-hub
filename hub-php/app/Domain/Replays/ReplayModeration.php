@@ -5,6 +5,7 @@ namespace App\Domain\Replays;
 use App\Domain\Maps\Js;
 use App\Domain\Moderation\ReportRefused;
 use App\Domain\Moderation\Reports;
+use App\Support\Text;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
@@ -42,7 +43,7 @@ final class ReplayModeration
         if ($reporterId === null) {
             return ['ok' => false, 'message' => self::MESSAGES['signedOut']];
         }
-        $reason = Js::trim(is_string($reason) ? $reason : '');
+        $reason = Js::trim(Text::unixLines(is_string($reason) ? $reason : ''));
         if ($reason === '') {
             return ['ok' => false, 'message' => self::MESSAGES['noReason']];
         }

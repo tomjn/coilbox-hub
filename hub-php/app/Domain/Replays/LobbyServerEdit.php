@@ -8,6 +8,7 @@ use App\Domain\Assets\StagedObjectException;
 use App\Domain\Assets\StagedObjects;
 use App\Domain\Assets\StagedStorage;
 use App\Domain\Games\ImageUpload;
+use App\Support\Text;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -88,7 +89,7 @@ final class LobbyServerEdit
             if (! is_string($value)) {
                 return self::no('Send the '.$field.' as text.');
             }
-            $values[$field] = trim($value);
+            $values[$field] = trim(Text::unixLines($value));
         }
         if ($values['label'] === '' || mb_strlen($values['label']) > LobbyServers::LABEL_MAX) {
             return self::no(LobbyServers::badLabel());

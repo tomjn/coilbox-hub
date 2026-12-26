@@ -11,6 +11,7 @@ use App\Domain\Moderation\GameDecisions;
 use App\Domain\Points\CommunityPoints;
 use App\Domain\Profile\Author;
 use App\Support\HubCache;
+use App\Support\Text;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\DB;
@@ -102,7 +103,7 @@ final class GameEdits
             return self::no($messages['notAllowed']);
         }
         $tagline = trim((string) preg_replace('/\s+/u', ' ', $tagline));
-        $description = trim((string) preg_replace('/\r\n?/', "\n", $description));
+        $description = trim(Text::unixLines($description));
         $values = [
             'tagline' => self::orNull(mb_substr($tagline, 0, self::TAGLINE_MAX)),
             'description' => self::orNull(trim(mb_substr($description, 0, self::FACTION_DESCRIPTION_MAX))),
@@ -175,7 +176,7 @@ final class GameEdits
      */
     public static function requestOwnership(Caller $session, string $userId, string $shortname, string $note): string
     {
-        $note = mb_substr(trim($note), 0, self::OWNERSHIP_NOTE_MAX);
+        $note = mb_substr(trim(Text::unixLines($note)), 0, self::OWNERSHIP_NOTE_MAX);
         try {
             // Somebody may ask to own only a game they can see.
             $gameId = (new Viewer($userId, Access::isModerator($session)))->games(DB::table('game as g'))
@@ -248,7 +249,7 @@ final class GameEdits
 
         return self::updateGame($messages, $session, $userId, $shortname, [
             'display_name' => self::orNull(mb_substr(trim($displayName), 0, 256)),
-            'description' => self::orNull(mb_substr(trim($description), 0, 4000)),
+            'description' => self::orNull(mb_substr(trim(Text::unixLines($description)), 0, 4000)),
             'links' => self::linksFromForm($labels, $urls),
         ], 'editGameDetails');
     }
@@ -322,7 +323,7 @@ final class GameEdits
         if ($game === null) {
             return self::no($messages['notAllowed']);
         }
-        $snippet = mb_substr(trim($snippet), 0, 2000);
+        $snippet = mb_substr(trim(Text::unixLines($snippet)), 0, 2000);
         try {
             $rows = GameWrites::update('game_unit', $game, $userId, ['unit_name' => $unitName], ['snippet' => self::orNull($snippet)]);
         } catch (QueryException $e) {

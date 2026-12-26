@@ -5,6 +5,7 @@ namespace App\Domain\Moderation;
 use App\Domain\Account\Caller;
 use App\Domain\Account\Capabilities;
 use App\Domain\Maps\Packs;
+use App\Support\Text;
 use App\Support\TextOrder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -140,7 +141,7 @@ final class MapPacks
     {
         $title = trim($title);
         // A browser counts a line break as one character and sends it as two.
-        $blurb = trim((string) preg_replace('/\r\n?/', "\n", $blurb));
+        $blurb = trim(Text::unixLines($blurb));
         if ($title === '' || mb_strlen($title) > self::TITLE_MAX || mb_strlen($blurb) > self::BLURB_MAX) {
             return null;
         }

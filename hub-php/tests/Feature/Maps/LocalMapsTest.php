@@ -94,6 +94,16 @@ class LocalMapsTest extends ModerationTestCase
         $this->assertSame(['nixa'], DB::table('map_author')->pluck('key')->all());
     }
 
+    public function test_a_description_with_windows_line_breaks_sent_again_is_unchanged(): void
+    {
+        $entry = ['description' => "Two bases.\r\nOne hill."] + self::ENTRY;
+        $this->assertSame('stored', $this->submit($entry)['outcome']);
+        // The digest covers the text, so it is kept as Coilbox sends it.
+        $this->assertSame($entry['description'], DB::table('map')->value('description'));
+
+        $this->assertSame('unchanged', $this->submit($entry)['outcome']);
+    }
+
     public function test_one_bad_entry_is_refused_alone_and_the_rate_limit_refuses_the_batch(): void
     {
         $this->seedMap(self::DUNE, 'Dune 1.0', 'comet-catcher-remake-1-8');

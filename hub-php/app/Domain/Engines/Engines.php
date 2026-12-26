@@ -5,6 +5,7 @@ namespace App\Domain\Engines;
 use App\Domain\Mirrors\CatalogueChanges;
 use App\Domain\Mirrors\Sources;
 use App\Support\Site;
+use App\Support\Text;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -83,7 +84,7 @@ final class Engines
     public static function setNote(string $archiveId, string $userId, bool $moderator, string $note): string
     {
         // A browser counts a line break as one character and sends it as two.
-        $note = trim((string) preg_replace('/\r\n?/', "\n", $note));
+        $note = trim(Text::unixLines($note));
 
         return DB::transaction(function () use ($archiveId, $userId, $moderator, $note) {
             $row = DB::table('archive')->where('id', $archiveId)->where('kind', 'engine')->where('state', 'listed')->lockForUpdate()->first();

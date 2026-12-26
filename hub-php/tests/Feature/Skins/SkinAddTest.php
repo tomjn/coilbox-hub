@@ -190,6 +190,15 @@ class SkinAddTest extends ModerationTestCase
         $this->submit()->assertCreated();
     }
 
+    public function test_a_description_at_its_longest_counts_a_line_break_once(): void
+    {
+        $this->serveRelease(self::skinJson(['description' => str_repeat("a\r\n", 999).'zz']));
+
+        $this->submit()->assertCreated();
+
+        $this->assertSame(str_repeat("a\n", 999).'zz', DB::table('skin')->value('description'));
+    }
+
     public function test_a_repo_with_no_release_or_no_skin_json_is_unreachable(): void
     {
         $this->serve(self::LATEST, 'Not Found', [], 404);
