@@ -3,14 +3,10 @@ import { IMAGE_HEADER_BYTES, readImageHeader } from "./imageHeader";
 import { type ConvertResult, convertImageForUpload, IMAGE_TARGETS, planImageUpload } from "./imageResize";
 
 /**
- * The browser half of a picture upload on a game's edit page, from the Next
- * app's `lib/games/imageUpload.ts`. The server half, and the rest of the
- * messages, are `App\Domain\Games\ImageUpload`.
- *
- * One change from the Next code. The Next form sent its upload to a server
- * action and stitched the conversion sentence onto the answer in the browser.
- * Here the form posts and the page reloads, so the sentence also rides along
- * in the `note` field and the server puts it in front of its own answer.
+ * The browser half of a picture upload on a game's edit page. The server half,
+ * and the rest of the messages, are `App\Domain\Games\ImageUpload`. The form
+ * posts and the page reloads, so the conversion sentence rides along in the
+ * `note` field and the server puts it in front of its own answer.
  */
 
 /** The answer an upload form shows. */

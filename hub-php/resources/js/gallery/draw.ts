@@ -1,7 +1,5 @@
 /**
- * Vanilla ports of the drawings in the Next app's `components/ItemPreview.tsx`.
- * Each function returns the markup the React component renders, with the same
- * elements, attributes, numbers and Tailwind classes. `useId` is a counter.
+ * The gallery drawings as markup strings. `useId` is a counter.
  */
 
 import {
