@@ -48,12 +48,7 @@
                         @foreach ($entry['types'] as $type)
                             @php($label = $unitNames[$type['name']] ?? $type['name'])
                             <li title="{{ $label }}" class="flex w-[4.5rem] flex-col items-center gap-0.5 rounded-md border border-neutral-800 bg-neutral-900/60 p-1 text-center">
-                                <span class="size-12 overflow-hidden rounded-sm bg-neutral-900">
-                                    @isset($buildpics[$type['name']])
-                                        <img src="{{ $buildpics[$type['name']] }}" alt="" width="48" height="48" loading="lazy" decoding="async" class="size-12 object-cover">
-                                    @endisset
-                                </span>
-                                <span class="line-clamp-2 w-full break-words text-[11px] leading-tight text-neutral-300">{{ $label }}</span>
+                                <x-replays.unit-tile-picture :picture="$buildpics[$type['name']] ?? null" :label="$label" />
                                 @if ($type['detected'] !== null)
                                     <span class="text-[11px] leading-tight {{ $muted }}">Detected {!! $link($entry['side'], $type['detected']) !!}</span>
                                 @endif
