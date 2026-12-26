@@ -4,9 +4,7 @@
 @php
     $path = Widgets::pagePath($widget['id']);
     $edit = session('widgetEdit');
-    $image = session('widgetImage');
     $section = 'flex flex-col gap-4 border-t border-neutral-900 pt-6';
-    $answer = fn ($a) => is_array($a) ? '<p role="'.($a['ok'] ? 'status' : 'alert').'" class="text-sm '.($a['ok'] ? 'text-neutral-300' : 'text-red-400').'">'.e($a['message']).'</p>' : '';
     $crumbs = [
         ['label' => 'Gallery', 'href' => '/gallery'],
         ['label' => 'Widgets', 'href' => '/gallery?kind='.Widgets::KIND],
@@ -31,7 +29,9 @@
 
         <section class="{{ $section }}" aria-labelledby="widget-details">
             <h2 id="widget-details" class="{{ Ui::SECTION_LABEL }}">Details</h2>
-            {!! $answer($edit) !!}
+            @if (is_array($edit))
+                <p role="{{ $edit['ok'] ? 'status' : 'alert' }}" class="text-sm {{ $edit['ok'] ? 'text-neutral-300' : 'text-red-400' }}">{{ $edit['message'] }}</p>
+            @endif
             <form method="post" action="{{ $path }}/edit" class="flex flex-col gap-4">
                 @csrf
                 <label class="flex flex-col gap-1.5 text-sm">
@@ -53,32 +53,7 @@
             </form>
         </section>
 
-        <section class="{{ $section }}" aria-labelledby="widget-image">
-            <h2 id="widget-image" class="{{ Ui::SECTION_LABEL }}">Image</h2>
-            <p class="text-sm text-neutral-400">Shown on the listing and its gallery card, cropped to 3 by 2. PNG or WebP, up to {{ $maxImageKb }} KB. A larger picture or a JPEG is shrunk or converted before it is sent.</p>
-            @if ($widget['image_url'] !== null)
-                <img src="{{ $widget['image_url'] }}" alt="The current image" class="aspect-[3/2] w-full max-w-sm rounded-md border border-neutral-800 bg-black object-cover">
-            @endif
-            {!! $answer($image) !!}
-            {{-- The game picture script shrinks or converts the file and writes what it did into `note`. --}}
-            <form method="post" action="{{ $path }}/image" enctype="multipart/form-data" class="flex flex-col gap-3" data-game-image>
-                @csrf
-                <input type="hidden" name="kind" value="card">
-                <input type="hidden" name="note" value="">
-                <label for="widget-image-file" class="text-sm text-neutral-400">Image file</label>
-                <input id="widget-image-file" type="file" name="image" accept="image/png,image/webp,image/jpeg" required class="{{ App\Support\Ui::FILE }}">
-                <p role="alert" class="hidden text-sm text-red-400" data-refusal></p>
-                <div class="flex flex-wrap items-center gap-3">
-                    <button type="submit" class="{{ Ui::button() }}" data-label="{{ $widget['image_url'] === null ? 'Upload image' : 'Replace image' }}">{{ $widget['image_url'] === null ? 'Upload image' : 'Replace image' }}</button>
-                </div>
-            </form>
-            @if ($widget['image_url'] !== null)
-                <form method="post" action="{{ $path }}/image/remove">
-                    @csrf
-                    <button type="submit" class="{{ Ui::button('quiet') }}">Remove image</button>
-                </form>
-            @endif
-        </section>
+        <x-ui.picture-form id="widget-image" name="Image" :path="$path" :url="$widget['image_url']" :max-image-kb="$maxImageKb" :answer="session('widgetImage')" shape="aspect-[3/2] w-full max-w-sm object-cover">Shown on the listing and its gallery card, cropped to 3 by 2.</x-ui.picture-form>
     </div>
 </main>
 @vite('resources/js/games/edit.ts')
