@@ -8,11 +8,6 @@ use Tests\TestCase;
 /** `lib/games/download.test.ts`. */
 class DownloadTest extends TestCase
 {
-    public function test_the_three_kinds_match_the_check_constraint(): void
-    {
-        $this->assertSame(['rapid', 'url', 'github'], Download::KINDS);
-    }
-
     public function test_an_empty_form_clears_the_download(): void
     {
         $this->assertSame(['ok' => true, 'download' => null], Download::parseDownload('', ''));

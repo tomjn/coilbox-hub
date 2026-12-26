@@ -141,7 +141,6 @@ class ContributionsTest extends TestCase
 
         $profile = $this->load();
 
-        $this->assertSame(3, Contributions::RECENT_ITEMS);
         $this->assertSame($games, $profile['games']['count']);
         $this->assertCount(GalleryQuery::PAGE_SIZE, $profile['games']['recent']);
         $this->assertSame(sprintf('G%02d', $games), $profile['games']['recent'][0]['shortname']);

@@ -66,7 +66,5 @@ class UsageTest extends TestCase
         Log::shouldReceive('error')->once()->withArgs(fn (string $message, array $context = []) => ! array_key_exists('ip', $context));
 
         $this->withBrokenDatabase(fn () => Usage::record('1.35.0', true));
-
-        $this->assertTrue(true);
     }
 }

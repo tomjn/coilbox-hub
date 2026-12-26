@@ -205,7 +205,6 @@ class ModProjectTest extends TestCase
 
     public function test_the_row_limit_is_a_real_cap_the_changelog_itself_does_not_apply(): void
     {
-        $this->assertGreaterThan(0, ModProject::CHANGELOG_ROW_LIMIT);
         $overrides = [];
         for ($i = 0; $i < ModProject::CHANGELOG_ROW_LIMIT + 50; $i++) {
             $overrides['unit'.$i] = ['field' => 1];

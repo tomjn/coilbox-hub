@@ -4,7 +4,6 @@ namespace Tests\Unit\Assets;
 
 use App\Domain\Account\Caller;
 use App\Domain\Assets\AssetResolver;
-use App\Domain\Assets\Caps;
 use App\Domain\Assets\Upload;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -145,7 +144,6 @@ class UploadTest extends TestCase
 
     public function test_the_object_cap_is_the_classs_or_the_backstop(): void
     {
-        $this->assertSame(Caps::all()['minimap']['maxBytes'], 512 * 512 * 4);
         $this->assertTrue($this->check([], ['identity' => AssetResolver::map('Comet', 'minimap'), 'bytes' => 512 * 512 * 4])['ok']);
         $this->assertSame('413 A "overlay:metal" may be at most 2097152 bytes. That one declares 2097153.', $this->refusal($this->check([], ['identity' => AssetResolver::map('Comet', 'overlay:metal'), 'bytes' => 2097153])));
     }

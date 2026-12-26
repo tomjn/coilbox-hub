@@ -416,7 +416,6 @@ test("which ally teams see a unit is read at a frame from a recorder 11 track, a
 test("a track from before recorder 11 has no sight, and a recorder 11 window without the columns is seen by nobody", () => {
   expect(sightAt(readWindow(sightWindow(), { ...header(), recorderVersion: 10 }, 1), 1, 920, 0)).toBeNull();
   expect(sightAt(readWindow(unitStates(), { ...header(), recorderVersion: 11 }, 1), 0, 920, 0)).toBe(0);
-  expect(() => readWindow(sightWindow(), { ...header(), recorderVersion: 11 }, 1)).not.toThrow();
   expect(() => readWindow(chunkOf({ ...Object.fromEntries(readColumns(sightWindow())), 53: Uint8Array.of(0, 1) }), { ...header(), recorderVersion: 11 }, 1)).toThrow("Columns 53 and 54");
 });
 

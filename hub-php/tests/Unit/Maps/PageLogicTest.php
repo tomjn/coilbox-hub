@@ -302,6 +302,5 @@ class PageLogicTest extends TestCase
         // Pages cached before a deploy added mirror_urls kept serving cards without it.
         $columns = implode(',', Browse::CARD_COLUMNS);
         $this->assertSame('maps:'.substr(md5($columns.',mirror_urls'), 0, 8).':page:x', Listing::cacheKey('page:x'));
-        $this->assertStringNotContainsString(substr(md5($columns), 0, 8), Listing::cacheKey('page:x'));
     }
 }

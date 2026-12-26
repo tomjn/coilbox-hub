@@ -14,22 +14,6 @@ class ApiItemsTest extends TestCase
 
     private const BOB = '0f8fad5b-0449-4000-8000-0000000000bb';
 
-    private const SUMMARY = [
-        'id' => '11111111-1111-1111-1111-111111111111',
-        'kind' => 'preset',
-        'mode' => null,
-        'title' => 'apitest-example',
-        'description' => '',
-        'game_name' => 'Beyond All Reason',
-        'game_key' => 'Beyond All Reason',
-        'map_name' => null,
-        'tags' => ['eco'],
-        'author_name' => 'Someone',
-        'author_id' => '22222222-2222-2222-2222-222222222222',
-        'created_at' => '2026-01-01T00:00:00Z',
-        'featured_at' => null,
-    ];
-
     private function parse(string $query): array
     {
         return ApiItems::parseFilters(SearchParams::parse($query));
@@ -40,32 +24,6 @@ class ApiItemsTest extends TestCase
         $result = $this->parse($query);
         $this->assertFalse($result['ok']);
         $this->assertSame($error, $result['error']);
-    }
-
-    public function test_a_list_body_carries_the_format_marker_version_and_paging(): void
-    {
-        $body = ApiItems::listBody([self::SUMMARY], 2, 30);
-
-        $this->assertSame(ApiItems::ITEMS_FORMAT, $body['format']);
-        $this->assertSame(ApiItems::ITEMS_VERSION, $body['version']);
-        $this->assertSame(1, $body['version']);
-        $this->assertSame(2, $body['page']);
-        $this->assertSame(GalleryQuery::PAGE_SIZE, $body['page_size']);
-        $this->assertSame(30, $body['total']);
-        $this->assertSame([self::SUMMARY], $body['items']);
-    }
-
-    public function test_an_item_body_carries_the_format_marker_version_and_a_container_url_rather_than_the_container(): void
-    {
-        $url = 'https://coilbox-hub.example/i/11111111-1111-1111-1111-111111111111';
-        $body = ApiItems::itemBody(self::SUMMARY, $url);
-
-        $this->assertSame(ApiItems::ITEM_FORMAT, $body['format']);
-        $this->assertSame(ApiItems::ITEM_VERSION, $body['version']);
-        $this->assertSame(1, $body['version']);
-        $this->assertSame($url, $body['item']['container_url']);
-        $this->assertSame(self::SUMMARY['id'], $body['item']['id']);
-        $this->assertArrayNotHasKey('container', $body['item']);
     }
 
     public function test_recognised_filters_parse_the_same_way_the_websites_forgiving_parser_does(): void

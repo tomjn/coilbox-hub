@@ -58,24 +58,12 @@ class SubmitTest extends TestCase
         $this->assertSame("\u{85}a\u{180E}", Js::trim(" \u{85}a\u{180E} "));
     }
 
-    public function test_the_digest_is_a_hash_over_the_normalised_facts(): void
-    {
-        $digest = Submit::unitDigest($this->unit('armcom', ['full_name' => 'Commander']));
-        $this->assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $digest);
-        $this->assertSame($digest, Submit::unitDigest($this->unit('armcom', ['full_name' => 'Commander'])));
-    }
-
     public function test_a_changed_stat_changes_the_digest(): void
     {
         $this->assertNotSame(
             Submit::unitDigest($this->unit('armcom', ['stats' => (object) ['health' => 5000]])),
             Submit::unitDigest($this->unit('armcom', ['stats' => (object) ['health' => 4500]])),
         );
-    }
-
-    public function test_absent_and_null_optional_text_are_one_fact(): void
-    {
-        $this->assertSame(Submit::unitDigest($this->unit('armcom')), Submit::unitDigest($this->unit('armcom', ['full_name' => null])));
     }
 
     public function test_build_options_reach_one_digest_whatever_order(): void

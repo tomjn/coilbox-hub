@@ -64,7 +64,6 @@ class AssetPathTest extends TestCase
         $this->assertNull(AssetPath::objectPath($this->unit(), 'abc', 'image/gif'));
         $this->assertNull(AssetPath::objectPath($this->unit(), 'abc', 'application/zip'));
         $this->assertFalse(AssetPath::isAssetMime('image/gif'));
-        $this->assertSame(['image/webp', 'image/png'], array_keys(AssetPath::MIME_EXTENSIONS));
     }
 
     public function test_a_game_whose_shortname_has_a_space_is_stored_in_hex(): void

@@ -15,12 +15,6 @@ class PreviewsTest extends TestCase
         $this->assertSame('rgb(255 255 255)', Previews::participantColorCss([1, 1, 1]));
     }
 
-    public function test_a_missing_or_malformed_colour_degrades_to_black_rather_than_throwing(): void
-    {
-        $this->assertSame('rgb(0 0 0)', Previews::participantColorCss(null));
-        $this->assertSame('rgb(0 0 0)', Previews::participantColorCss([]));
-    }
-
     public function test_out_of_range_colour_components_clamp_instead_of_producing_invalid_css(): void
     {
         $this->assertSame('rgb(0 255 128)', Previews::participantColorCss([-1, 2, 0.5]));

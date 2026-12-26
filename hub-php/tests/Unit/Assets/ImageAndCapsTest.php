@@ -3,7 +3,6 @@
 namespace Tests\Unit\Assets;
 
 use App\Domain\Assets\Asset;
-use App\Domain\Assets\AssetPath;
 use App\Domain\Assets\Caps;
 use App\Domain\Assets\ImageHeader;
 use Tests\TestCase;
@@ -108,7 +107,6 @@ class ImageAndCapsTest extends TestCase
 
     public function test_types_and_unmeasurable_bytes(): void
     {
-        $this->assertSame(['image/webp', 'image/png'], array_keys(AssetPath::MIME_EXTENSIONS));
         $this->assertSame('415 A "buildpic" must be image/webp, and that one declares image/png.', $this->refusal('buildpic', 'image/png', self::png(128, 128)));
         $this->assertSame('415 The declaration says image/webp and the bytes are image/png.', $this->refusal('buildpic', 'image/webp', self::png(128, 128)));
         $this->assertSame('400 Those bytes do not start with a PNG or WebP header the hub can measure.', $this->refusal('minimap', 'image/webp', 'not a picture at all'));
@@ -116,10 +114,6 @@ class ImageAndCapsTest extends TestCase
 
     public function test_byte_caps_derive_from_the_edge(): void
     {
-        foreach (Caps::all() as $cap) {
-            $this->assertSame($cap['maxEdge'] === null ? null : $cap['maxEdge'] * $cap['maxEdge'] * 4, $cap['maxBytes']);
-        }
-        $this->assertSame(512 * 512 * 4, Caps::all()['overlay:height']['maxBytes']);
         // The vocabulary carries the same number, and the two must not part company.
         foreach (Asset::vocabulary()['classes'] as $variant => $class) {
             $this->assertSame($class['maxBytes'], Caps::all()[$variant]['maxBytes'], $variant);

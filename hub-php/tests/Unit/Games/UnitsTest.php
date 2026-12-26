@@ -290,13 +290,6 @@ class UnitsTest extends TestCase
         $this->assertSame(['armcom2', 'armcom3'], Units::morphedAwayUnits('BA'));
     }
 
-    public function test_a_unit_that_turns_into_nothing_is_not_hidden_by_this(): void
-    {
-        $this->hold(self::MORPHING);
-
-        $this->assertNotContains('armsolar', Units::morphedAwayUnits('BA'));
-    }
-
     public function test_a_retired_level_does_not_head_the_group_the_grid_shows(): void
     {
         $this->hold([

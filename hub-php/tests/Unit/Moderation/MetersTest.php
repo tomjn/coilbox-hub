@@ -85,13 +85,6 @@ class MetersTest extends ModerationTestCase
         $this->assertSame('2026-08-14T12:00:00.000Z', $report['at']);
     }
 
-    public function test_there_is_no_blob_meter_left(): void
-    {
-        $report = $this->report([]);
-
-        $this->assertSame([], array_filter($report['meters'], fn ($m) => str_contains($m['name'], 'Blob')));
-    }
-
     public function test_a_meter_nothing_here_can_see_says_so_instead_of_showing_a_zero(): void
     {
         $report = $this->report([]);

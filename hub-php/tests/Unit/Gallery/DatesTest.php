@@ -35,12 +35,7 @@ class DatesTest extends TestCase
         $this->assertSame('', Dates::format('not a date'));
     }
 
-    public function test_september_is_written_sept(): void
-    {
-        $this->assertSame('3 Sept 2026', Dates::format('2026-09-03T10:00:00.000Z'));
-    }
-
-    public function test_every_other_month_is_its_three_letter_name(): void
+    public function test_every_month_is_its_three_letter_name(): void
     {
         $expected = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'];
         foreach ($expected as $i => $name) {

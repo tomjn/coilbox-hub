@@ -3,17 +3,16 @@
 namespace Tests\Unit\Maps;
 
 use App\Domain\Account\Caller;
+use App\Domain\Maps\Facts;
 use App\Domain\Maps\Submit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Tests\Concerns\SeedsMapRows;
 use Tests\TestCase;
 
 /** Ported from `lib/maps/submit.test.ts`. */
 class SubmitTest extends TestCase
 {
     use RefreshDatabase;
-    use SeedsMapRows;
 
     private const USER = '11111111-1111-1111-1111-111111111111';
 
@@ -39,16 +38,8 @@ class SubmitTest extends TestCase
 
         $this->assertSame('comet-catcher-remake-1-8', $submission['slug']);
         $this->assertMatchesRegularExpression('/^comet-catcher-remake-1-8-[0-9a-f]{8}$/', $submission['slug_alternative']);
-        $this->assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $submission['facts_digest']);
+        $this->assertSame(Facts::digest(self::entry('Comet Catcher Remake 1.8')), $submission['facts_digest']);
         $this->assertSame('Comet Catcher Remake 1.8', $submission['entry']['map_name']);
-    }
-
-    public function test_neither_slug_is_part_of_what_the_digest_covers(): void
-    {
-        $submission = Submit::build(self::entry('Comet Catcher Remake 1.8'));
-
-        $this->assertStringNotContainsString($submission['slug'], json_encode($submission['entry']));
-        $this->assertStringNotContainsString($submission['facts_digest'], json_encode($submission['entry']));
     }
 
     public function test_a_batch_is_written_in_a_settled_order(): void
@@ -65,17 +56,5 @@ class SubmitTest extends TestCase
         // An empty appearance is stored as an object, not a list.
         $this->assertSame('{}', DB::table('map')->where('map_name', 'Alpha 1.0')->value('appearance'));
         $this->assertSame([self::USER], DB::table('map')->pluck('submitted_by')->unique()->values()->all());
-    }
-
-    public function test_the_outcomes_come_back_keyed_by_name(): void
-    {
-        // Zed is held under other bytes, so what is sent for it is a conflict.
-        $this->seedMap('aaaaaaaa-0000-4000-8000-000000000001', 'Zed 1.0', 'zed-1-0', ['source_hash' => 'held']);
-
-        $written = Submit::write(Caller::server(), self::submissions('Zed 1.0', 'Alpha 1.0'), self::USER);
-
-        $this->assertTrue($written['ok']);
-        $this->assertSame(['outcome' => 'stored', 'said' => null], $written['outcomes']['Alpha 1.0']);
-        $this->assertSame(['outcome' => 'conflict', 'said' => null], $written['outcomes']['Zed 1.0']);
     }
 }

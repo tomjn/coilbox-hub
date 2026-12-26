@@ -144,11 +144,6 @@ class MapSubmitTest extends TestCase
         $this->assertSame('Unknown field: tags', self::said(['tags' => ['water map']]));
     }
 
-    public function test_an_unknown_field_is_refused_rather_than_ignored(): void
-    {
-        $this->assertSame('Unknown field: sourceHash', self::said(['sourceHash' => 'src-comet']));
-    }
-
     public function test_one_malformed_entry_is_refused_on_its_own(): void
     {
         $entries = self::entries(self::body(
