@@ -2,6 +2,7 @@
 
 namespace App\Domain\Replays;
 
+use App\Domain\Games\Stored;
 use App\Domain\Profile\Author;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
@@ -144,7 +145,7 @@ final class PlayerClaims
      * is the waiting ones, `approved` every claim that stands, the first ones
      * included. `holder_user_id` is who holds the account now.
      *
-     * @return list<array{id: int, label: string, slug: ?string, server_id: int, account_id: int, name: ?string, user_id: string, holder_user_id: ?string, requested_by_name: string, state: string, created_at: string, decided_by: ?string, decided_at: ?string}>
+     * @return list<array{id: int, label: string, slug: ?string, server_id: int, account_id: int, name: ?string, user_id: string, holder_user_id: ?string, requested_by_name: string, state: string, created_at: CarbonImmutable, decided_by: ?string, decided_at: ?CarbonImmutable}>
      */
     public static function requests(string|array $state, ?int $latest = null): array
     {
@@ -158,22 +159,8 @@ final class PlayerClaims
             : $query->whereNotNull('c.decided_at')->orderByDesc('c.decided_at')->orderByDesc('c.id')->limit($latest);
 
         return $query
-            ->get(['c.id', 'c.lobby_server_id', 'c.account_id', 's.label', 's.slug', 'p.name', 'c.user_id', 'h.user_id as holder', 'c.requested_by_name', 'c.state', 'c.created_at', 'c.decided_by', 'c.decided_at'])
-            ->map(fn ($r) => [
-                'id' => (int) $r->id,
-                'server_id' => (int) $r->lobby_server_id,
-                'account_id' => (int) $r->account_id,
-                'label' => (string) $r->label,
-                'slug' => $r->slug === null ? null : (string) $r->slug,
-                'name' => $r->name === null ? null : (string) $r->name,
-                'user_id' => (string) $r->user_id,
-                'holder_user_id' => $r->holder === null ? null : (string) $r->holder,
-                'requested_by_name' => (string) $r->requested_by_name,
-                'state' => (string) $r->state,
-                'created_at' => CarbonImmutable::parse((string) $r->created_at, 'UTC')->utc()->format('Y-m-d\TH:i:s\Z'),
-                'decided_by' => $r->decided_by === null ? null : (string) $r->decided_by,
-                'decided_at' => $r->decided_at === null ? null : CarbonImmutable::parse((string) $r->decided_at, 'UTC')->utc()->format('Y-m-d\TH:i:s.u\Z'),
-            ])->all();
+            ->get(['c.id', 'c.lobby_server_id as server_id', 'c.account_id', 's.label', 's.slug', 'p.name', 'c.user_id', 'h.user_id as holder_user_id', 'c.requested_by_name', 'c.state', 'c.created_at', 'c.decided_by', 'c.decided_at'])
+            ->map(fn (object $row) => Stored::row($row, times: ['created_at', 'decided_at']))->all();
     }
 
     /**

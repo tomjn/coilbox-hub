@@ -2,6 +2,7 @@
 
 namespace App\Domain\Widgets;
 
+use App\Domain\Games\Stored;
 use App\Support\Text;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
@@ -73,7 +74,7 @@ final class WidgetOwnership
      * widgets, oldest first, for the ownership page. With `$latest` it gives
      * the newest `$latest` decided requests instead, for any widget.
      *
-     * @return list<array{id: int, widget_id: string, title: string, listed: bool, owner_user_id: ?string, requested_by: string, requested_by_name: string, note: ?string, state: string, created_at: string, decided_by: ?string, decided_at: ?string}>
+     * @return list<array{id: int, widget_id: string, title: string, widget_state: string, listed: bool, owner_user_id: ?string, requested_by: string, requested_by_name: string, note: ?string, state: string, created_at: CarbonImmutable, decided_by: ?string, decided_at: ?CarbonImmutable}>
      */
     public static function requests(string|array $state, ?int $latest = null): array
     {
@@ -86,20 +87,11 @@ final class WidgetOwnership
 
         return $query
             ->get(['r.id', 'r.widget_id', 'w.title', 'w.state as widget_state', 'w.owner_user_id', 'r.requested_by', 'r.requested_by_name', 'r.note', 'r.state', 'r.created_at', 'r.decided_by', 'r.decided_at'])
-            ->map(fn ($r) => [
-                'id' => (int) $r->id,
-                'widget_id' => (string) $r->widget_id,
-                'title' => (string) $r->title,
-                'listed' => $r->widget_state === 'listed',
-                'owner_user_id' => $r->owner_user_id === null ? null : (string) $r->owner_user_id,
-                'requested_by' => (string) $r->requested_by,
-                'requested_by_name' => (string) $r->requested_by_name,
-                'note' => $r->note,
-                'state' => (string) $r->state,
-                'created_at' => CarbonImmutable::parse((string) $r->created_at, 'UTC')->utc()->format('Y-m-d\TH:i:s\Z'),
-                'decided_by' => $r->decided_by === null ? null : (string) $r->decided_by,
-                'decided_at' => $r->decided_at === null ? null : CarbonImmutable::parse((string) $r->decided_at, 'UTC')->utc()->format('Y-m-d\TH:i:s.u\Z'),
-            ])->all();
+            ->map(function (object $row) {
+                $request = Stored::row($row, times: ['created_at', 'decided_at']);
+
+                return $request + ['listed' => $request['widget_state'] === 'listed'];
+            })->all();
     }
 
     /**

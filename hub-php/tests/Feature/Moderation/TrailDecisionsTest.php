@@ -175,7 +175,7 @@ class TrailDecisionsTest extends ModerationTestCase
         $newest = LobbyServerOwnership::requests(['approved', 'declined'], 2);
 
         $this->assertCount(2, $newest);
-        $this->assertSame(['2026-11-26T10:00:03.000000Z', '2026-11-26T10:00:02.000000Z'], array_column($newest, 'decided_at'));
+        $this->assertSame(['2026-11-26 10:00:03.000000', '2026-11-26 10:00:02.000000'], array_map(fn (array $r) => $r['decided_at']->format('Y-m-d H:i:s.u'), $newest));
         $this->assertCount(1, WidgetOwnership::requests(['approved', 'declined'], 1));
     }
 
