@@ -87,7 +87,7 @@
         @endif
 
         @if ($snippetEditor)
-            {{-- For the owner or a moderator. The policy on the write would refuse
+            {{-- For the owner or a moderator. `GameWrites` would refuse
                  anybody else, but a form that can never succeed should not be here. --}}
             <section class="flex flex-col gap-3" aria-labelledby="unit-snippet-edit">
                 <h2 id="unit-snippet-edit" class="{{ $heading }}">Author snippet</h2>

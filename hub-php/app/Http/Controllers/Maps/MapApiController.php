@@ -249,8 +249,8 @@ class MapApiController extends Controller
     }
 
     /**
-     * One result per map in request order. A map the function answered nothing
-     * for is a hub bug, so the request fails rather than inventing an outcome.
+     * One result per map in request order. A map with no outcome is a hub bug,
+     * so the request fails rather than inventing one.
      *
      * @param  list<array<string, mixed>>  $entries
      * @param  array<string, array{outcome: string, said: string|null}>  $outcomes

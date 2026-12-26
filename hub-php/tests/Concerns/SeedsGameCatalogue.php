@@ -122,7 +122,7 @@ trait SeedsGameCatalogue
         ]);
     }
 
-    /** A published item for a game, counted in `game_browse.item_count`. */
+    /** A published item for a game, counted in the games listing's item count. */
     protected function seedItem(string $id, string $gameKey): void
     {
         DB::table('item')->insert([

@@ -9,17 +9,16 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * Authenticator apps once sign in runs on the hub (#602, part 3b), in
- * `auth_factor`. A factor is `unverified` until its first code is entered.
- * Entering a code from a verified one raises the session to `aal2`.
+ * Authenticator apps (#602), in `auth_factor`. A factor is `unverified` until
+ * its first code is entered. Entering a code from a verified one raises the
+ * session to `aal2`.
  */
 final class Factors
 {
     public const ISSUER = 'Coilbox Hub';
 
     /**
-     * Every factor on an account, in the shape Supabase Auth gave them, so the
-     * account pages read both the same way.
+     * Every factor on an account, in the shape Supabase Auth gave them.
      *
      * @return list<array{id: string, status: string, created_at: CarbonImmutable}>
      */

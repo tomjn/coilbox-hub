@@ -73,8 +73,7 @@ class TreeController extends Controller
     }
 
     /**
-     * The first value of each query key. Next reads a repeated key as a list
-     * and takes its head, where PHP's own parsing keeps the last.
+     * The first value of each query key, where PHP's own parsing keeps the last.
      *
      * @return array<string, string>
      */
@@ -95,16 +94,14 @@ class TreeController extends Controller
         return $values;
     }
 
-    /** How many levels deep React ran a walk before it queued the rest, measured against 8 games. */
+    /** How many levels deep a walk runs before the rest is queued, measured against 8 games. */
     private const WALK_DEPTH = 5;
 
     /**
      * Which builds each unit unfolds, so a unit opens once on the page and
-     * every later mention is a plain link (#266). The React page claimed units
-     * as its components ran. It ran each subtree depth first down to
-     * WALK_DEPTH levels and queued anything deeper until the rest had run, so
-     * a unit two branches share goes to the shallower claim. The same order
-     * here keeps the same parent winning.
+     * every later mention is a plain link (#266). Each subtree is walked depth
+     * first down to WALK_DEPTH levels and anything deeper is queued until the
+     * rest has run, so a unit two branches share goes to the shallower claim.
      *
      * @param  array{factions: list<array<string, mixed>>, ungrouped: list<array<string, mixed>>}  $tree
      * @param  array<string, array<string, mixed>>  $byName

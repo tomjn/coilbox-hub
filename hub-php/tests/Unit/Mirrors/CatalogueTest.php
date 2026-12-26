@@ -12,7 +12,7 @@ class CatalogueTest extends TestCase
 {
     use MirrorFixtures;
 
-    /** The lists of a fixture catalogue, shaped as `catalogue_source` returns them. */
+    /** The lists of a fixture catalogue, shaped as `CatalogueStore::source()` returns them. */
     private static function sourceFrom(string $fixture, int $seq): array
     {
         $json = json_decode(self::fixture($fixture), true, flags: JSON_THROW_ON_ERROR);

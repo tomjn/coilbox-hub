@@ -11,10 +11,9 @@ use Illuminate\Support\Str;
 use Laravel\Socialite\Contracts\User as ProviderUser;
 
 /**
- * Accounts once sign in runs on the hub (#602, part 3b). A provider account
- * leads to the hub account its `auth_identity` row names, which for anybody
- * from before the switch is their Supabase account's id, so their items, maps
- * and moderator rights stay theirs.
+ * Accounts (#602). A provider account leads to the hub account its
+ * `auth_identity` row names, which for anybody from before the switch is their
+ * Supabase account's id, so their items, maps and moderator rights stay theirs.
  *
  * A provider account the hub has not seen joins the one account whose
  * confirmed email matches, but only when the provider says the address is

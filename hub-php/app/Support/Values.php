@@ -6,10 +6,11 @@ use Carbon\CarbonImmutable;
 use stdClass;
 
 /**
- * Values between the API's JSON and MariaDB columns, for `/api/v1` responses
- * only. Timestamps go out as `2026-11-19T10:00:00.123+00:00` and JSON objects
- * keep their keys shortest first, the forms Coilbox was built against. Pages
- * take Carbon times and format them with {@see Dates}.
+ * Values between the API's JSON and MariaDB columns. The output forms are for
+ * `/api/v1` responses, and the class also stores values. Timestamps go out as
+ * `2026-11-19T10:00:00.123+00:00` and JSON objects keep their keys shortest
+ * first, the forms Coilbox was built against. Pages take Carbon times and
+ * format them with {@see Dates}.
  */
 final class Values
 {
