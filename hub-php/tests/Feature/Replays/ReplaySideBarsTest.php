@@ -23,11 +23,9 @@ class ReplaySideBarsTest extends ModerationTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['app.url' => 'https://hub.test']);
         $this->replayMirror();
         Queue::fake();
-        $this->uploaded(self::SF, 'sf-tumult', self::summary('sf-tumult'), 'Player');
-        $this->check(self::SF);
+        $this->checkSfTumult();
         DB::table('replay_team')->insert(['game_id' => self::SF, 'team' => 2, 'ally_team' => 2, 'won' => false, 'colour' => '#22c55e', 'build_orders' => '[]']);
     }
 
@@ -74,21 +72,6 @@ class ReplaySideBarsTest extends ModerationTestCase
             'value' => ['step' => 30, 'classes' => $classes, 'teams' => [0, 1, 2],
                 'alive' => ['metal' => $alive, 'energy' => $alive], 'production' => ['metal' => $production, 'energy' => $production]],
         ] + ($version >= 2 ? ['kills' => $kills] : []);
-    }
-
-    /** @param array<string, mixed> $file */
-    private function keep(array $file): void
-    {
-        $bytes = gzencode(json_encode($file));
-        $sha = hash('sha256', $bytes);
-        $id = DB::table('replay_stats_submission')->insertGetId([
-            'game_id' => self::SF, 'user_id' => self::USER, 'stats_version' => $file['statsVersion'], 'sha256' => $sha, 'size' => strlen($bytes),
-            'state' => 'kept', 'sent_at' => '2026-12-06 10:00:00.000000', 'checked_at' => '2026-12-06 10:00:00.000000',
-        ]);
-        DB::table('replay_stats')->insert([
-            'game_id' => self::SF, 'stats_version' => $file['statsVersion'], 'submission_id' => $id, 'sha256' => $sha,
-            'size' => strlen($bytes), 'file' => $bytes, 'kept_at' => '2026-12-06 10:00:00.000000',
-        ]);
     }
 
     /** Running metal totals at frames 0, 900 and 1800: team 0 makes 900 a minute, team 1 1,500 and team 2 600. Energy stays 0. */

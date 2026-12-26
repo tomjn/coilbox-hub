@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Replays;
 
-use App\Domain\Replays\ReplayAnalyses;
 use App\Domain\Replays\TrackChecks;
 use Illuminate\Database\Connection;
 use Illuminate\Database\QueryException;
@@ -28,11 +27,6 @@ class ReplayListTest extends ModerationTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config([
-            'hub.mirrors.secret_key' => self::fixtureKeys()['hub_secret_key'],
-            'hub.mirrors.next_secret_key' => '',
-            'app.url' => 'https://hub.test',
-        ]);
         $this->replayMirror();
         Queue::fake();
     }
@@ -46,8 +40,7 @@ class ReplayListTest extends ModerationTestCase
 
     private function listSf(): void
     {
-        $this->uploaded(self::SF, 'sf-tumult', self::summary('sf-tumult'), 'Player');
-        $this->check(self::SF);
+        $this->checkSfTumult();
         $this->assertSame('listed', DB::table('replay')->where('game_id', self::SF)->value('state'));
     }
 
@@ -83,16 +76,6 @@ class ReplayListTest extends ModerationTestCase
             'origin' => 'extracted', 'tier' => 'static', 'mime' => 'image/webp', 'bytes' => 40, 'width' => 128, 'height' => 128,
             'source_archive' => 'tangerine', 'seen_at' => $now, 'moderation' => 'approved', 'created_at' => $now, 'updated_at' => $now,
         ]);
-    }
-
-    private function analyse(string $gameId): void
-    {
-        $events = file_get_contents(base_path('tests/Fixtures/replays/sf-tumult.events.jsonl'));
-        $id = DB::table('replay_analysis_submission')->insertGetId([
-            'game_id' => $gameId, 'user_id' => self::USER, 'logger_version' => 6, 'sha256' => hash('sha256', $events),
-            'size' => strlen($events), 'events' => $events, 'state' => 'checking', 'sent_at' => '2026-11-26 10:00:00.000000',
-        ]);
-        $this->assertSame('kept', ReplayAnalyses::check($id));
     }
 
     public function test_the_page_with_no_replays_says_so_and_is_in_the_navigation(): void
@@ -417,7 +400,7 @@ class ReplayListTest extends ModerationTestCase
     public function test_the_analysis_filter_and_mark(): void
     {
         $this->listBoth();
-        $this->analyse(self::SF);
+        $this->assertSame('kept', $this->checkAnalysis(self::SF));
 
         $this->assertSame([self::SF], $this->listed('?analysis=yes'));
         $this->assertSame([self::BAR], $this->listed('?analysis=no'));

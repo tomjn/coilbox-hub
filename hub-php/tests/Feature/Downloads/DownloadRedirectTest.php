@@ -24,7 +24,6 @@ class DownloadRedirectTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->seedMapLicence();
         $this->seedMap(self::MAP_ID, self::COMET, 'comet', [
             'display_name' => 'Comet Catcher Remake', 'description' => 'A remake', 'archive_filename' => 'comet.sd7', 'height_elmos' => 10240,
         ]);

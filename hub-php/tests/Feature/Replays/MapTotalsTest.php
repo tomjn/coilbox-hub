@@ -27,35 +27,14 @@ class MapTotalsTest extends ModerationTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config([
-            'app.url' => 'https://hub.test',
-            'hub.mirrors.secret_key' => self::fixtureKeys()['hub_secret_key'], 'hub.mirrors.next_secret_key' => '',
-        ]);
         $this->replayMirror();
         Queue::fake();
-        $this->catalogue();
-    }
-
-    /** The catalogue's Tumult, 7168 elmos square, with a minimap and a licence to show it. */
-    private function catalogue(): void
-    {
-        $now = '2026-10-01 10:00:00.000000';
-        DB::table('map')->insert([
-            'id' => 'aaaaaaaa-0000-4000-8000-000000000001', 'map_name' => 'Tumult', 'slug' => 'tumult', 'display_name' => 'Tumult',
-            'width_elmos' => 7168, 'height_elmos' => 7168, 'world_height_min' => 0.0, 'world_height_max' => 100.0,
-            'appearance' => '{}', 'curated_tags' => '[]', 'source_hash' => 'h', 'source_archive' => 'tumult',
-            'catalog_version' => 1, 'facts_digest' => 'd', 'seen_at' => $now, 'created_at' => $now, 'updated_at' => $now,
-        ]);
-        DB::table('asset_licence')->insert([
-            'id' => 'bbbbbbbb-0000-4000-8000-000000000001', 'all_maps' => true, 'checked_at' => $now, 'checked_by' => 'test',
-            'redistribute_extracted' => 'allowed', 'redistribute_rendered' => 'allowed', 'created_at' => $now, 'updated_at' => $now,
-        ]);
+        $this->seedTumult();
     }
 
     private function listed(): void
     {
-        $this->uploaded(self::SF, 'sf-tumult', self::summary('sf-tumult'), 'Player');
-        $this->check(self::SF);
+        $this->checkSfTumult();
         $this->assertSame('listed', DB::table('replay')->where('game_id', self::SF)->value('state'));
     }
 
@@ -91,17 +70,6 @@ class MapTotalsTest extends ModerationTestCase
     private function page(): array
     {
         return MapTotals::page('tumult', 'Tumult', ['width_elmos' => 7168, 'height_elmos' => 7168], []);
-    }
-
-    private function analyse(): string
-    {
-        $events = file_get_contents(base_path('tests/Fixtures/replays/sf-tumult.events.jsonl'));
-        $id = DB::table('replay_analysis_submission')->insertGetId([
-            'game_id' => self::SF, 'user_id' => self::USER, 'logger_version' => 6, 'sha256' => hash('sha256', $events),
-            'size' => strlen($events), 'events' => $events, 'state' => 'checking', 'sent_at' => '2026-11-26 10:00:00.000000',
-        ]);
-
-        return ReplayAnalyses::check($id);
     }
 
     /** @return array<string, array{replays: int, sum: int}> */
@@ -171,7 +139,7 @@ class MapTotalsTest extends ModerationTestCase
     {
         $this->listed();
         $this->second();
-        $this->assertSame('kept', $this->analyse());
+        $this->assertSame('kept', $this->checkAnalysis());
 
         $expected = [
             'damage' => ['replays' => 1, 'sum' => 9038 + 158 + 158],
@@ -182,7 +150,7 @@ class MapTotalsTest extends ModerationTestCase
 
         // A run from a newer logger replaces the kept one, with the same match's figures.
         DB::table('replay_analysis')->update(['logger_version' => 5]);
-        $this->assertSame('kept', $this->analyse());
+        $this->assertSame('kept', $this->checkAnalysis());
         $this->assertSame($expected, $this->totals());
 
         // Working the facts out again counts them once too.
@@ -210,7 +178,7 @@ class MapTotalsTest extends ModerationTestCase
     {
         $this->listed();
         $this->second();
-        $this->analyse();
+        $this->checkAnalysis();
         // The fixture's player made no faction pick.
         DB::table('replay_player')->where('game_id', self::SF)->where('kind', 'player')->update(['faction' => 'Fed']);
         MapTotals::refresh(self::SF);
@@ -430,7 +398,7 @@ class MapTotalsTest extends ModerationTestCase
     public function test_a_list_in_the_map_address_is_treated_as_missing(): void
     {
         $this->listed();
-        $this->analyse();
+        $this->checkAnalysis();
 
         foreach (['heat', 'ms_area', 'ms_size', 'ms_faction', 'ms_for', 'ms_alone'] as $name) {
             $this->get('/map/tumult?'.$name.'[]=a')->assertOk();

@@ -2,6 +2,7 @@
 
 namespace Tests\Concerns;
 
+use App\Domain\Replays\ReplayAnalyses;
 use App\Jobs\CheckReplay;
 use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Support\Facades\DB;
@@ -23,9 +24,16 @@ trait ChecksReplays
 
     private const SF = '9cf5d76a4468b019403831ac99faf0f7';
 
-    /** A mirror that takes replays, which a check fetches the file from. */
+    /**
+     * A mirror that takes replays, which a check fetches the file from, and the
+     * hub's address and keys that go with it.
+     */
     private function replayMirror(): void
     {
+        config([
+            'app.url' => 'https://hub.test',
+            'hub.mirrors.secret_key' => self::fixtureKeys()['hub_secret_key'], 'hub.mirrors.next_secret_key' => '',
+        ]);
         DB::table('mirror')->insert([
             'id' => 'jj-darkstars', 'name' => 'jj.darkstars.co.uk', 'base_url' => 'https://mirror.test',
             'public_key' => self::fixtureKeys()['mirror_public_key'], 'enabled' => true, 'healthy' => true,
@@ -112,5 +120,57 @@ trait ChecksReplays
     private function check(string $gameId): void
     {
         (new CheckReplay($gameId))->handle();
+    }
+
+    /** The catalogue's Tumult, 7168 elmos square, the map the SplinterFaction replay was played on. */
+    private function seedTumult(): void
+    {
+        $now = '2026-10-01 10:00:00.000000';
+        DB::table('map')->insert([
+            'id' => 'aaaaaaaa-0000-4000-8000-000000000001', 'map_name' => 'Tumult', 'slug' => 'tumult', 'display_name' => 'Tumult',
+            'width_elmos' => 7168, 'height_elmos' => 7168, 'world_height_min' => 0.0, 'world_height_max' => 100.0,
+            'appearance' => '{}', 'curated_tags' => '[]', 'source_hash' => 'h', 'source_archive' => 'tumult',
+            'catalog_version' => 1, 'facts_digest' => 'd', 'seen_at' => $now, 'created_at' => $now, 'updated_at' => $now,
+        ]);
+    }
+
+    /**
+     * Keeps a match stats file for the SplinterFaction replay, and gives its hash.
+     *
+     * @param  array<string, mixed>  $file
+     */
+    private function keep(array $file): string
+    {
+        $bytes = gzencode(json_encode($file));
+        $sha = hash('sha256', $bytes);
+        $id = DB::table('replay_stats_submission')->insertGetId([
+            'game_id' => self::SF, 'user_id' => self::USER, 'stats_version' => $file['statsVersion'], 'sha256' => $sha, 'size' => strlen($bytes),
+            'state' => 'kept', 'sent_at' => '2026-12-06 10:00:00.000000', 'checked_at' => '2026-12-06 10:00:00.000000',
+        ]);
+        DB::table('replay_stats')->insert([
+            'game_id' => self::SF, 'stats_version' => $file['statsVersion'], 'submission_id' => $id, 'sha256' => $sha,
+            'size' => strlen($bytes), 'file' => $bytes, 'kept_at' => '2026-12-06 10:00:00.000000',
+        ]);
+
+        return $sha;
+    }
+
+    /** Uploads the SplinterFaction fixture unchanged and runs the real check on it. */
+    private function checkSfTumult(): void
+    {
+        $this->uploaded(self::SF, 'sf-tumult', self::summary('sf-tumult'), 'Player');
+        $this->check(self::SF);
+    }
+
+    /** Sends the SplinterFaction fixture's log for `$gameId` and runs the real check on it. */
+    private function checkAnalysis(string $gameId = self::SF, string $user = self::USER): string
+    {
+        $events = file_get_contents(base_path('tests/Fixtures/replays/sf-tumult.events.jsonl'));
+        $id = DB::table('replay_analysis_submission')->insertGetId([
+            'game_id' => $gameId, 'user_id' => $user, 'logger_version' => 6, 'sha256' => hash('sha256', $events),
+            'size' => strlen($events), 'events' => $events, 'state' => 'checking', 'sent_at' => '2026-11-26 10:00:00.000000',
+        ]);
+
+        return ReplayAnalyses::check($id);
     }
 }

@@ -28,11 +28,9 @@ class ReplayStatsGridTest extends ModerationTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['app.url' => 'https://hub.test']);
         $this->replayMirror();
         Queue::fake();
-        $this->uploaded(self::SF, 'sf-tumult', self::summary('sf-tumult'), 'Player');
-        $this->check(self::SF);
+        $this->checkSfTumult();
         $this->assertSame([0 => 0, 1 => 1], DB::table('replay_team')->where('game_id', self::SF)->orderBy('team')->pluck('ally_team', 'team')->all());
     }
 
@@ -104,23 +102,6 @@ class ReplayStatsGridTest extends ModerationTestCase
             'value' => ['step' => 30, 'classes' => $classes, 'teams' => [0, 1],
                 'alive' => ['metal' => $alive, 'energy' => $alive], 'production' => ['metal' => $production, 'energy' => $production]],
         ] + ($version >= 2 ? ['kills' => $kills] : []);
-    }
-
-    /** @param array<string, mixed> $file */
-    private function keep(array $file): string
-    {
-        $bytes = gzencode(json_encode($file));
-        $sha = hash('sha256', $bytes);
-        $id = DB::table('replay_stats_submission')->insertGetId([
-            'game_id' => self::SF, 'user_id' => self::USER, 'stats_version' => $file['statsVersion'], 'sha256' => $sha, 'size' => strlen($bytes),
-            'state' => 'kept', 'sent_at' => '2026-12-06 10:00:00.000000', 'checked_at' => '2026-12-06 10:00:00.000000',
-        ]);
-        DB::table('replay_stats')->insert([
-            'game_id' => self::SF, 'stats_version' => $file['statsVersion'], 'submission_id' => $id, 'sha256' => $sha,
-            'size' => strlen($bytes), 'file' => $bytes, 'kept_at' => '2026-12-06 10:00:00.000000',
-        ]);
-
-        return $sha;
     }
 
     /** The cells of a team's row on the page, in column order. */

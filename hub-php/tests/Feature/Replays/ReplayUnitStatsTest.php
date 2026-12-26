@@ -22,11 +22,9 @@ class ReplayUnitStatsTest extends ModerationTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['app.url' => 'https://hub.test']);
         $this->replayMirror();
         Queue::fake();
-        $this->uploaded(self::SF, 'sf-tumult', self::summary('sf-tumult'), 'Player');
-        $this->check(self::SF);
+        $this->checkSfTumult();
     }
 
     /**
@@ -66,21 +64,6 @@ class ReplayUnitStatsTest extends ModerationTestCase
         }
 
         return $file;
-    }
-
-    /** @param array<string, mixed> $file */
-    private function keep(array $file): void
-    {
-        $bytes = gzencode(json_encode($file));
-        $sha = hash('sha256', $bytes);
-        $id = DB::table('replay_stats_submission')->insertGetId([
-            'game_id' => self::SF, 'user_id' => self::USER, 'stats_version' => $file['statsVersion'], 'sha256' => $sha, 'size' => strlen($bytes),
-            'state' => 'kept', 'sent_at' => '2026-12-06 10:00:00.000000', 'checked_at' => '2026-12-06 10:00:00.000000',
-        ]);
-        DB::table('replay_stats')->insert([
-            'game_id' => self::SF, 'stats_version' => $file['statsVersion'], 'submission_id' => $id, 'sha256' => $sha,
-            'size' => strlen($bytes), 'file' => $bytes, 'kept_at' => '2026-12-06 10:00:00.000000',
-        ]);
     }
 
     /** Each row of the unit table as text, by unit name. @return array<string, string> */
@@ -254,18 +237,7 @@ class ReplayUnitStatsTest extends ModerationTestCase
     {
         $this->keep(self::statsFile());
         $game = DB::table('replay')->where('game_id', self::SF)->value('game');
-        DB::table('game')->insert($this->gameRow('dddddddd-0000-4000-8000-000000000002', 'SF', ['display_name' => $game]));
-        $now = '2026-10-01 10:00:00.000000';
-        DB::table('game_unit')->insert([
-            'game_id' => 'dddddddd-0000-4000-8000-000000000002', 'unit_name' => 'tank', 'full_name' => 'Heavy Tank', 'build_options' => '[]', 'stats' => '{}',
-            'facts_digest' => 'd', 'morph_targets' => '[]', 'last_seen_at' => $now, 'created_at' => $now, 'updated_at' => $now,
-        ]);
-        DB::table('asset')->insert([
-            'id' => 'cccccccc-0000-4000-8000-000000000098', 'game' => 'SF', 'unit_name' => 'tank', 'variant' => 'buildpic',
-            'source_hash' => 'raw', 'hash' => str_repeat('8', 64), 'encode_profile' => 'webp', 'path' => 'units/tank.webp',
-            'origin' => 'extracted', 'tier' => 'static', 'mime' => 'image/webp', 'bytes' => 40, 'width' => 64, 'height' => 64,
-            'source_archive' => 'sf', 'seen_at' => $now, 'moderation' => 'approved', 'created_at' => $now, 'updated_at' => $now,
-        ]);
+        $this->seedHeavyTank($game);
 
         $page = $this->units('&unit=tower');
         $this->assertMatchesRegularExpression('#<tr data-unit-row="tank".*?<img src="[^"]*units/tank\.webp".*?<a href="/games/SF/units/tank"[^>]*>Heavy Tank</a>#s', $page);

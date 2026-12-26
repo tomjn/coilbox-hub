@@ -5,11 +5,11 @@ namespace Tests\Feature\Replays;
 use App\Domain\Replays\LobbyServers;
 use App\Domain\Replays\MapTotals;
 use App\Domain\Replays\MilestoneTimes;
-use App\Domain\Replays\ReplayAnalyses;
 use App\Domain\Replays\ReplayListing;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Tests\Concerns\ChecksReplays;
+use Tests\Concerns\SeedsGameCatalogue;
 use Tests\Feature\Moderation\ModerationTestCase;
 
 /**
@@ -23,6 +23,7 @@ use Tests\Feature\Moderation\ModerationTestCase;
 class PlayerMilestonesTest extends ModerationTestCase
 {
     use ChecksReplays;
+    use SeedsGameCatalogue;
 
     private const HOST = 'server4.beyondallreason.info';
 
@@ -33,55 +34,24 @@ class PlayerMilestonesTest extends ModerationTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config([
-            'app.url' => 'https://hub.test',
-            'hub.mirrors.secret_key' => self::fixtureKeys()['hub_secret_key'], 'hub.mirrors.next_secret_key' => '',
-        ]);
         $this->replayMirror();
         Queue::fake();
         $this->travelTo('2026-11-30 12:00:00');
-        $this->catalogue();
-        $this->uploaded(self::SF, 'sf-tumult', self::summary('sf-tumult'), 'Player');
-        $this->check(self::SF);
+        $this->seedTumult();
+        $this->checkSfTumult();
         $this->assertSame('listed', DB::table('replay')->where('game_id', self::SF)->value('state'));
         $this->game = (string) DB::table('replay')->where('game_id', self::SF)->value('game');
         $this->milestones();
         $this->assertSame([], LobbyServers::add(['label' => 'Beyond All Reason', 'host' => self::HOST, 'port' => 8200], self::MODERATOR)['errors']);
         $this->assertNull(LobbyServers::setSlug((int) DB::table('lobby_server')->value('id'), 'bar'));
-        $analysis = DB::table('replay_analysis_submission')->insertGetId([
-            'game_id' => self::SF, 'user_id' => self::USER, 'logger_version' => 6, 'sha256' => hash('sha256', $events = file_get_contents(base_path('tests/Fixtures/replays/sf-tumult.events.jsonl'))),
-            'size' => strlen($events), 'events' => $events, 'state' => 'checking', 'sent_at' => '2026-11-26 10:00:00.000000',
-        ]);
-        $this->assertSame('kept', ReplayAnalyses::check($analysis));
-    }
-
-    private function catalogue(): void
-    {
-        $now = '2026-10-01 10:00:00.000000';
-        DB::table('map')->insert([
-            'id' => 'aaaaaaaa-0000-4000-8000-000000000001', 'map_name' => 'Tumult', 'slug' => 'tumult', 'display_name' => 'Tumult',
-            'width_elmos' => 7168, 'height_elmos' => 7168, 'world_height_min' => 0.0, 'world_height_max' => 100.0,
-            'appearance' => '{}', 'curated_tags' => '[]', 'source_hash' => 'h', 'source_archive' => 'tumult',
-            'catalog_version' => 1, 'facts_digest' => 'd', 'seen_at' => $now, 'created_at' => $now, 'updated_at' => $now,
-        ]);
-        DB::table('asset_licence')->insert([
-            'id' => 'bbbbbbbb-0000-4000-8000-000000000001', 'all_maps' => true, 'checked_at' => $now, 'checked_by' => 'test',
-            'redistribute_extracted' => 'allowed', 'redistribute_rendered' => 'allowed', 'created_at' => $now, 'updated_at' => $now,
-        ]);
+        $this->assertSame('kept', $this->checkAnalysis());
     }
 
     /** The replay's game in the catalogue, with a unit of each kind and an owner's milestone. */
     private function milestones(): void
     {
         $now = '2026-10-01 10:00:00.000000';
-        DB::table('game')->insert([
-            'id' => self::CATALOGUE_GAME, 'shortname' => 'SF', 'display_name' => $this->game, 'description' => null, 'links' => '[]',
-            'start_units' => null, 'submitted_by' => null, 'created_at' => $now, 'updated_at' => $now, 'owner_user_id' => null,
-            'logo_path' => null, 'logo_hash' => null, 'banner_path' => null, 'banner_hash' => null, 'hidden_at' => null,
-            'hidden_by' => null, 'logo_staged_tier' => null, 'banner_staged_tier' => null, 'featured_at' => null,
-            'featured_by' => null, 'card_path' => null, 'card_hash' => null, 'card_staged_tier' => null,
-            'conquest_factions' => '[]', 'base_game' => null,
-        ]);
+        DB::table('game')->insert($this->gameRow(self::CATALOGUE_GAME, 'SF', ['display_name' => $this->game]));
         $units = [
             'unit48' => ['["unit60"]', '{}'],
             'unit60' => ['["unit48"]', '{"maxVelocity":40}'],
@@ -90,11 +60,7 @@ class PlayerMilestonesTest extends ModerationTestCase
         ];
         $i = 0;
         foreach ($units as $name => [$options, $stats]) {
-            DB::table('game_unit')->insert([
-                'id' => 100 + $i++, 'game_id' => self::CATALOGUE_GAME, 'unit_name' => $name, 'full_name' => null, 'faction_key' => null,
-                'build_options' => $options, 'stats' => $stats, 'facts_digest' => 'd'.$name, 'source_version' => '1',
-                'removed_at' => null, 'last_seen_at' => $now, 'created_at' => $now, 'updated_at' => $now, 'snippet' => null, 'morph_targets' => '[]',
-            ]);
+            DB::table('game_unit')->insert($this->unitRow(100 + $i++, self::CATALOGUE_GAME, $name, ['build_options' => $options, 'stats' => $stats]));
         }
         DB::table('game_milestone_unit')->insert(['game_id' => self::CATALOGUE_GAME, 'unit_name' => 'unit9', 'label' => 'Radar', 'created_at' => $now, 'updated_at' => $now]);
     }

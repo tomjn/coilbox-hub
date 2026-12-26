@@ -28,10 +28,6 @@ class AutohostReplayAnalysisTest extends ModerationTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config([
-            'hub.mirrors.secret_key' => self::fixtureKeys()['hub_secret_key'], 'hub.mirrors.next_secret_key' => '',
-            'app.url' => 'https://hub.test',
-        ]);
         $this->replayMirror();
         Queue::fake();
     }

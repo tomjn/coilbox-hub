@@ -30,7 +30,6 @@ class ArchiveDownloadApiTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->seedMapLicence();
         $this->seedMap(self::MAP_ID, 'Comet Catcher 1.8', 'comet');
         DB::table('game')->insert($this->gameRow(self::GAME_ID, 'bar'));
         DB::table('mirror')->insert([
