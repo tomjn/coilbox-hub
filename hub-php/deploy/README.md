@@ -279,13 +279,6 @@ A team's finished unit count could be one short (#1056). Kept analyses still sho
 1. `sudo -u www-data php artisan replays:analysis-facts --dry-run` lists every analysis kept in the old version and writes nothing.
 2. `sudo -u www-data php artisan replays:analysis-facts` works each one out again from its kept log. It can be run again.
 
-## Map figures from replays
-
-Each map page's team sizes and faction win rates come from `replay_map_share`. Replays counted before the release that added them (#800) hold neither, so the page says "No data" for both until they are counted again. After that release, run these once in `/srv/www/hub.coilbox.org/current`:
-
-1. `sudo -u www-data php artisan replays:map-totals --dry-run` lists the replays it would count.
-2. `sudo -u www-data php artisan replays:map-totals` counts them.
-
 ## Taking a map down, or putting it back (#986)
 
 A map whose `listed` column is false has no page, no card on `/maps`, no entry in `GET /api/v1/maps` or the map lookup, and no line in the sitemap. A map pack that names it still shows it, marked taken down. The `asset_licence` rows for maps no longer decide this. They stay as the record of the August 2026 decision, and the migration that added `listed` unlisted every map one of them denied.

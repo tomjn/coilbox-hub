@@ -208,26 +208,6 @@ class MapTotalsTest extends ModerationTestCase
         $this->assertSame(['orders' => ['replays' => 2, 'sum' => $other + 3]], $this->totals());
     }
 
-    public function test_the_command_counts_replays_listed_before_the_totals_and_drops_removed_ones(): void
-    {
-        $this->listed();
-        $counted = $this->snapshot();
-        DB::table('replay_map_share')->delete();
-        DB::table('replay_map_total')->delete();
-
-        $this->artisan('replays:map-totals --dry-run')->expectsOutput(self::SF)->expectsOutput('Would count 1 replay.')->assertOk();
-        $this->assertSame([], $this->snapshot());
-
-        $this->artisan('replays:map-totals')->expectsOutput('Counted 1 replay.')->assertOk();
-        $this->assertSame($counted, $this->snapshot());
-        $this->artisan('replays:map-totals')->expectsOutput('Counted 0 replays.')->assertOk();
-
-        // A replay that stopped being listed without being taken out.
-        DB::table('replay')->update(['state' => 'removed']);
-        $this->artisan('replays:map-totals')->expectsOutput('Counted 1 replay.')->assertOk();
-        $this->assertSame([], $this->snapshot());
-    }
-
     public function test_the_map_page_shows_the_figures_with_the_replays_behind_each(): void
     {
         $this->listed();
@@ -428,20 +408,6 @@ class MapTotalsTest extends ModerationTestCase
         $this->get('/map/tumult')->assertOk()->assertSeeInOrder([
             'Win rate by faction in Other Game', '50% (1 of 2)', 'Win rate by faction in '.e($game), 'No data',
         ], false);
-    }
-
-    public function test_the_command_counts_shares_kept_before_team_sizes_and_factions(): void
-    {
-        $this->listed();
-        $counted = (array) DB::table('replay_map_share')->first(['game', 'sides', 'largest_side', 'figures']);
-        $totals = $this->snapshot();
-        DB::table('replay_map_share')->update(['game' => null, 'sides' => null, 'largest_side' => null, 'figures' => null]);
-        $this->get('/map/tumult')->assertOk()->assertSeeInOrder(['Team sizes', 'No data', 'Win rate by faction', 'No data']);
-
-        $this->artisan('replays:map-totals')->expectsOutput('Counted 1 replay.')->assertOk();
-        $this->assertSame($counted, (array) DB::table('replay_map_share')->first(['game', 'sides', 'largest_side', 'figures']));
-        $this->assertSame($totals, $this->snapshot());
-        $this->artisan('replays:map-totals')->expectsOutput('Counted 0 replays.')->assertOk();
     }
 
     public function test_starts_are_counted_at_declared_positions_and_otherwise_by_group(): void

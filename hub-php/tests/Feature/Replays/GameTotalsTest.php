@@ -491,7 +491,7 @@ class GameTotalsTest extends ModerationTestCase
     {
         $this->listed();
         $this->another(str_repeat('a', 32), self::PAIRS);
-        // A map share kept before #800, until `replays:map-totals` counts it again.
+        // A map share kept before #800.
         DB::table('replay_map_share')->where('game_id', self::SF)->update(['game' => null, 'sides' => null, 'largest_side' => null, 'figures' => null]);
 
         $maps = $this->page()['maps'];
