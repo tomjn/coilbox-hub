@@ -441,6 +441,55 @@ class LobbyServerPagesTest extends ModerationTestCase
         $this->assertSame('http://51.81.81.166:8090/find', DB::table('lobby_server')->where('id', $id)->value('map_service_url'));
     }
 
+    /**
+     * The fields a browser would send from the Details form of a drawn page.
+     *
+     * @return array<string, string>
+     */
+    private function detailsForm(TestResponse $page, int $id): array
+    {
+        $html = new \DOMDocument;
+        @$html->loadHTML($page->assertOk()->getContent());
+        $xpath = new \DOMXPath($html);
+        $form = '//form[@action="/moderation/lobby-servers/'.$id.'"]';
+        $fields = [];
+        foreach ($xpath->query($form.'//input[@name][not(@type="checkbox") or @checked]') as $input) {
+            $fields[$input->getAttribute('name')] = $input->getAttribute('value');
+        }
+        foreach ($xpath->query($form.'//textarea[@name]') as $area) {
+            $fields[$area->getAttribute('name')] = $area->textContent;
+        }
+
+        return $fields;
+    }
+
+    public function test_a_refused_map_service_address_leaves_the_listed_box_ticked(): void
+    {
+        $id = $this->server('Beyond All Reason', self::BAR, 'bar');
+        $page = '/moderation/lobby-servers/'.$id;
+        $this->signedIn()->post($page.'/map-service', ['map_service_url' => 'ftp://example.com'])
+            ->assertSessionHas('lobbyServersState.ok', false);
+
+        $fields = $this->detailsForm($this->signedIn()->get($page), $id);
+        $this->signedIn()->post($page, $fields)->assertSessionHas('lobbyServersState.ok', true);
+
+        $this->assertTrue((bool) DB::table('lobby_server')->where('id', $id)->value('listed'));
+    }
+
+    public function test_a_refused_details_form_keeps_the_listed_box_unticked(): void
+    {
+        $id = $this->server('Beyond All Reason', self::BAR, 'bar');
+        $page = '/moderation/lobby-servers/'.$id;
+
+        // An empty name arrives as null, which must still count as the Details form.
+        foreach (['', 'Beyond All Reason'] as $label) {
+            $this->save($id, ['label' => $label, 'website' => 'example.com', 'listed' => null])
+                ->assertSessionHas('lobbyServersState.ok', false);
+
+            $this->assertArrayNotHasKey('listed', $this->detailsForm($this->signedIn()->get($page), $id));
+        }
+    }
+
     public function test_the_api_leaves_out_unlisted_servers_and_servers_with_no_address_name(): void
     {
         $bar = $this->server('Beyond All Reason', self::BAR, 'bar');
