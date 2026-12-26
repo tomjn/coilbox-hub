@@ -62,8 +62,7 @@ final class Reports
                 Log::warning('Marking replays and tracks received after a report failed: '.$e->getMessage());
             }
 
-            $check = is_array($result['check'] ?? null) ? $result['check'] : null;
-            $healthy = HealthCheck::check((string) $mirror->base_url, $check, in_array('engine', $payload['kinds'] ?? [], true));
+            $healthy = HealthCheck::check((string) $mirror->base_url, $result['check'], in_array('engine', $payload['kinds'] ?? [], true));
             $healthChanged = self::setHealth($opened['mirror'], $healthy);
 
             // Map and game pages are cached for a week. Their download lists
@@ -93,7 +92,7 @@ final class Reports
      * `record_mirror_report`.
      *
      * @param  array<string, mixed>  $payload
-     * @return array{outcome: string, listed?: int, changed?: bool, check?: array{kind: string, size: int, filename: string}|null}
+     * @return array{outcome: string, changed?: bool, check?: array{kind: string, size: int, filename: string}|null}
      */
     public static function record(string $mirrorId, array $payload): array
     {
@@ -104,15 +103,14 @@ final class Reports
             if ($mirror === null) {
                 return ['outcome' => 'unknown_mirror'];
             }
-            $sentAt = isset($payload['sent_at']) ? (int) $payload['sent_at'] : null;
+            $sentAt = $payload['sent_at'];
             // An equal value is accepted. An upload report and a sync report can share a second.
-            if ($sentAt !== null && $mirror->last_report_sent_at !== null && $sentAt < (int) $mirror->last_report_sent_at) {
+            if ($mirror->last_report_sent_at !== null && $sentAt < (int) $mirror->last_report_sent_at) {
                 return ['outcome' => 'stale'];
             }
-            $held = array_values(array_unique(array_map('strval', is_array($payload['held'] ?? null) ? $payload['held'] : [])));
-            $kinds = is_array($payload['kinds'] ?? null) ? $payload['kinds'] : [];
-            $features = is_array($payload['features'] ?? null) ? $payload['features'] : [];
-            $number = fn (string $key) => isset($payload[$key]) ? (int) $payload[$key] : null;
+            $held = $payload['held'];
+            $kinds = $payload['kinds'] ?? [];
+            $features = $payload['features'] ?? [];
 
             DB::table('mirror')->where('id', $mirrorId)->update([
                 'last_report_at' => $now,
@@ -121,8 +119,8 @@ final class Reports
                 'takes_tracks' => in_array('track', $kinds, true),
                 'replaces_tracks' => in_array('track', $kinds, true) && in_array('replace_track', $features, true),
                 'last_report_sent_at' => $sentAt,
-                'last_catalogue_seq' => $number('catalogue_seq'),
-                'last_catalogue_generated_at' => $number('catalogue_generated_at'),
+                'last_catalogue_seq' => $payload['catalogue_seq'],
+                'last_catalogue_generated_at' => $payload['catalogue_generated_at'],
             ]);
 
             $listing = ['state' => 'listed', 'listed_at' => $now, 'reserved_until' => null];
@@ -185,7 +183,6 @@ final class Reports
 
             return [
                 'outcome' => 'recorded',
-                'listed' => $listed + $revived,
                 'changed' => $listed + $revived + count($new) + count($gone) > 0,
                 'check' => $pick === null ? null : ['kind' => $pick->kind, 'size' => (int) $pick->size, 'filename' => $pick->filename],
             ];

@@ -139,14 +139,14 @@ final class CatalogueStore
 
     /**
      * Stores a signed catalogue. A lower sequence never replaces a higher
-     * one. Answers whether this one is now served. Was `store_catalogue`.
+     * one. Was `store_catalogue`.
      */
-    public static function store(int $seq, int $changes, int $generatedAt, string $body, string $sig, ?string $nextKey): bool
+    public static function store(int $seq, int $changes, int $generatedAt, string $body, string $sig, ?string $nextKey): void
     {
-        return DB::transaction(function () use ($seq, $changes, $generatedAt, $body, $sig, $nextKey) {
+        DB::transaction(function () use ($seq, $changes, $generatedAt, $body, $sig, $nextKey) {
             $state = DB::table('catalogue_state')->where('id', true)->lockForUpdate()->first();
             if ($state === null) {
-                return false;
+                return;
             }
             $written = $state->seq === null || $seq > (int) $state->seq;
             $set = ['built_changes' => max((int) $state->built_changes, $changes)];
@@ -158,8 +158,6 @@ final class CatalogueStore
                 }
             }
             DB::table('catalogue_state')->where('id', true)->update($set);
-
-            return $written;
         });
     }
 }

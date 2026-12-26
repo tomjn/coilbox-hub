@@ -81,7 +81,7 @@ final class Removal
             return ['ok' => false, 'message' => 'The reports could not be dismissed just now. Try again.'];
         }
 
-        return is_int($count) && $count > 0
+        return $count > 0
             ? ['ok' => true, 'message' => $count === 1 ? 'Dismissed 1 report.' : "Dismissed $count reports."]
             : ['ok' => false, 'message' => 'There were no open reports to dismiss.'];
     }

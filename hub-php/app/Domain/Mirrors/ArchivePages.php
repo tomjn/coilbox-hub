@@ -47,12 +47,9 @@ final class ArchivePages
             'state' => $a->state,
             'internal_name' => $a->internal_name,
             'version' => $a->version,
-            'created_at' => $ts($a->created_at),
-            'listed_at' => $ts($a->listed_at),
             'removed_at' => $ts($a->removed_at),
             'removal_reason' => $a->removal_reason,
             'mine' => $a->uploader === $user,
-            'via_game' => $a->game_id !== null && in_array($a->game_id, $owned, true),
         ])->all();
     }
 
@@ -204,7 +201,6 @@ final class ArchivePages
                 'platform' => $a->platform,
                 'shortname' => $a->shortname,
                 'author' => $a->author,
-                'size' => (int) $a->size,
                 'listed_at' => Dates::stored($a->listed_at),
                 'page' => $page,
                 'uploader' => $a->uploader,
