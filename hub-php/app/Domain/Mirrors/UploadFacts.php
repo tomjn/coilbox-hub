@@ -4,6 +4,7 @@ namespace App\Domain\Mirrors;
 
 use App\Domain\Engines\EngineFilename;
 use App\Domain\Engines\Engines;
+use App\Support\Text;
 
 /**
  * The facts a Coilbox client sends when it asks to upload an archive. Reads the
@@ -71,6 +72,7 @@ final class UploadFacts
         }
 
         $description = $json['description'] ?? null;
+        $description = is_string($description) ? Text::unixLines($description) : $description;
         if ($description !== null && (! is_string($description) || mb_strlen($description) > 4000)) {
             return 'description must be null or text of at most 4000 characters.';
         }
@@ -113,7 +115,7 @@ final class UploadFacts
         }
 
         $note = $json['note'] ?? null;
-        $note = is_string($note) ? trim($note) : '';
+        $note = is_string($note) ? trim(Text::unixLines($note)) : '';
         if ($note === '' || mb_strlen($note) > Engines::NOTE_MAX) {
             return 'note is required, 1 to '.Engines::NOTE_MAX.' characters.';
         }

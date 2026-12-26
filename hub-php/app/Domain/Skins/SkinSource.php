@@ -6,6 +6,7 @@ use App\Domain\Container\Container;
 use App\Domain\Links\Fetched;
 use App\Domain\Links\SafeFetch;
 use App\Domain\Widgets\WidgetAdd;
+use App\Support\Text;
 use Carbon\CarbonImmutable;
 use stdClass;
 
@@ -61,7 +62,7 @@ final class SkinSource
         $details = [];
         foreach (self::FIELDS as $field => $key) {
             $value = $json->{$key} ?? null;
-            $value = is_string($value) ? trim($value) : '';
+            $value = is_string($value) ? trim(Text::unixLines($value)) : '';
             if (mb_strlen($value) > WidgetAdd::MAX[$field]) {
                 return self::refuse('invalid', 'The "'.$key.'" in skin.json may be at most '.WidgetAdd::MAX[$field].' characters.');
             }

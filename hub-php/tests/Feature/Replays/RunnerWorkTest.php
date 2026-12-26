@@ -243,6 +243,16 @@ class RunnerWorkTest extends ModerationTestCase
         $this->assertSame(2000, mb_strlen((string) DB::table('replay_work_failure')->value('detail')));
     }
 
+    public function test_fail_counts_a_line_break_in_the_detail_once(): void
+    {
+        $this->listed($this->a);
+        $id = $this->claimId($this->claim());
+
+        $this->act('fail', $id, self::ALICE, ['reason' => 'crashed', 'detail' => str_repeat("a\r\n", 1000)])->assertStatus(204);
+
+        $this->assertSame(str_repeat("a\n", 1000), DB::table('replay_work_failure')->value('detail'));
+    }
+
     public function test_fail_refuses_an_unknown_reason(): void
     {
         $this->listed($this->a);

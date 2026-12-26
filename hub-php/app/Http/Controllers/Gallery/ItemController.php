@@ -23,6 +23,7 @@ use App\Http\Controllers\Controller;
 use App\Support\HubCache;
 use App\Support\Nav;
 use App\Support\Site;
+use App\Support\Text;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -88,7 +89,7 @@ class ItemController extends Controller
         $back = redirect()->back(fallback: '/item/'.$id)->withFragment('item-report');
         $answer = fn (bool $ok, string $message) => $back->with('itemReport', ['id' => $id, 'ok' => $ok, 'message' => $message]);
 
-        $reason = trim((string) $request->input('reason', ''));
+        $reason = trim(Text::unixLines((string) $request->input('reason', '')));
         if ($reason === '') {
             return $answer(false, 'Say what is wrong, in a sentence or two.')->withInput($request->only('reason'));
         }

@@ -8,6 +8,7 @@ use App\Domain\Moderation\Reports;
 use App\Domain\Moderation\Waiting;
 use App\Domain\Points\CommunityPoints;
 use App\Support\HubCache;
+use App\Support\Text;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
@@ -39,7 +40,7 @@ final class SkinModeration
      */
     public static function report(string $reporterId, string $skinId, mixed $reason): array
     {
-        $reason = trim(is_string($reason) ? $reason : '');
+        $reason = trim(Text::unixLines(is_string($reason) ? $reason : ''));
         if ($reason === '') {
             return ['ok' => false, 'message' => self::MESSAGES['noReason']];
         }

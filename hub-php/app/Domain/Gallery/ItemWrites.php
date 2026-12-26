@@ -6,6 +6,7 @@ use App\Domain\Account\Caller;
 use App\Domain\Account\Capabilities;
 use App\Domain\Account\NotAllowed;
 use App\Support\Dates;
+use App\Support\Text;
 use App\Support\Values;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
@@ -61,6 +62,7 @@ final class ItemWrites
         if (RateLimiter::tooManyAttempts($key, self::PUBLISH_PER_HOUR)) {
             throw new TooManyPublished(self::TOO_MANY);
         }
+        $item['description'] = Text::unixLines((string) $item['description']);
         $refused = self::refusal($item) ?? ItemContainer::violation($item['kind'], $item['container']);
         if ($refused !== null) {
             throw new ItemRefused($refused);
@@ -108,6 +110,9 @@ final class ItemWrites
         $refused = array_diff(array_keys($values), self::COLUMNS);
         if ($refused !== []) {
             throw new InvalidArgumentException('An author may not change item.'.implode(', ', $refused).'.');
+        }
+        if (array_key_exists('description', $values)) {
+            $values['description'] = Text::unixLines((string) $values['description']);
         }
         if (($name = self::refusal($values)) !== null) {
             throw new ItemRefused($name);

@@ -2,6 +2,8 @@
 
 namespace App\Domain\Games;
 
+use App\Support\Text;
+
 /**
  * The hub's small rich text: paragraphs split on blank
  * lines, line breaks kept, `**bold**`, `*italic*` and `_italic_`. Nothing else
@@ -15,7 +17,7 @@ final class RichText
     /** @return list<list<list<array>>> paragraphs of lines of nodes */
     public static function parse(string $raw): array
     {
-        $normalised = Js::trim((string) preg_replace('/\r\n?/', "\n", $raw));
+        $normalised = Js::trim(Text::unixLines($raw));
         if ($normalised === '') {
             return [];
         }

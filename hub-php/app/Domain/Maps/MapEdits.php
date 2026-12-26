@@ -8,6 +8,7 @@ use App\Domain\Games\Download;
 use App\Domain\Mirrors\ArchivePages;
 use App\Domain\Moderation\MapOwnership;
 use App\Support\HubCache;
+use App\Support\Text;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -285,7 +286,7 @@ final class MapEdits
         if ($page === null || ! in_array($target, array_column(self::ownershipTargets($page), 'value'), true)) {
             return 'notSent';
         }
-        $note = mb_substr(trim($note), 0, 2000);
+        $note = mb_substr(trim(Text::unixLines($note)), 0, 2000);
         $isMap = $target === 'map';
 
         return MapOwnership::ask($session, $userId, $isMap ? $page['mapId'] : null, $isMap ? null : substr($target, strlen('author:')), $note !== '' ? $note : null);

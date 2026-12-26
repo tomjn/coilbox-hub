@@ -4,6 +4,7 @@ namespace App\Domain\Maps;
 
 use App\Domain\Moderation\ReportRefused;
 use App\Domain\Moderation\Reports;
+use App\Support\Text;
 use Illuminate\Database\QueryException;
 
 /**
@@ -42,7 +43,7 @@ final class Report
         if (! is_string($kind) || ! array_key_exists($kind, self::KINDS)) {
             return ['ok' => false, 'message' => self::MESSAGES['noKind']];
         }
-        $reason = Js::trim(is_string($reason) ? $reason : '');
+        $reason = Js::trim(Text::unixLines(is_string($reason) ? $reason : ''));
         if ($reason === '') {
             return ['ok' => false, 'message' => self::MESSAGES['noReason']];
         }

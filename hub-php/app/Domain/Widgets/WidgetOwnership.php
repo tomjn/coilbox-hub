@@ -2,6 +2,7 @@
 
 namespace App\Domain\Widgets;
 
+use App\Support\Text;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -34,7 +35,7 @@ final class WidgetOwnership
     /** Answers which of {@see MESSAGES} to show. */
     public static function request(string $userId, string $widgetId, string $note): string
     {
-        $note = mb_substr(trim($note), 0, self::MAX_NOTE);
+        $note = mb_substr(trim(Text::unixLines($note)), 0, self::MAX_NOTE);
         $name = DB::table('profile')->where('user_id', $userId)->value('display_name');
 
         return DB::transaction(function () use ($userId, $widgetId, $note, $name) {

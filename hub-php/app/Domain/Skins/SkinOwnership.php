@@ -4,6 +4,7 @@ namespace App\Domain\Skins;
 
 use App\Domain\Widgets\WidgetOwnership;
 use App\Support\HubCache;
+use App\Support\Text;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -30,7 +31,7 @@ final class SkinOwnership
     /** Answers which of {@see MESSAGES} to show. */
     public static function request(string $userId, string $skinId, string $note): string
     {
-        $note = mb_substr(trim($note), 0, self::MAX_NOTE);
+        $note = mb_substr(trim(Text::unixLines($note)), 0, self::MAX_NOTE);
         $name = DB::table('profile')->where('user_id', $userId)->value('display_name');
 
         return DB::transaction(function () use ($userId, $skinId, $note, $name) {
