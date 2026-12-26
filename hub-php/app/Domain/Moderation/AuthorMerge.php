@@ -29,8 +29,6 @@ final class AuthorMerge
     /** A ceiling on recorded merges, which grow at the speed of a person. */
     public const ALIAS_PAGE_SIZE = 500;
 
-    public const OUTCOMES = ['merged', 'chained', 'refused'];
-
     /**
      * The busiest keys first, the key breaking ties so the order is stable.
      *
@@ -194,8 +192,6 @@ final class AuthorMerge
         if ($into === '') {
             return 'refused';
         }
-        $keys = array_values(array_map('strval', array_filter($keys, fn ($key) => $key !== null)));
-
         try {
             return DB::transaction(function () use ($into, $keys, $name, $note) {
                 if (DB::table('author_alias')->where('from_key', $into)->exists()) {

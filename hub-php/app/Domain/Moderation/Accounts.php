@@ -50,7 +50,7 @@ final class Accounts
      *
      * @throws NotAllowed when the session may not moderate
      */
-    public static function page(?Caller $session, ?string $search, ?int $offset): array
+    public static function page(?Caller $session, ?string $search, int $offset): array
     {
         if (! Capabilities::isModerator($session)) {
             throw new NotAllowed('The account directory is for moderators.');
@@ -64,7 +64,7 @@ final class Accounts
 
         $rows = [];
         foreach ($users as $user) {
-            $id = strtolower((string) ($user['id'] ?? ''));
+            $id = strtolower((string) $user['id']);
             $name = $names[$id] ?? null;
             if ($search !== null && $id !== $search && ($name === null || mb_stripos($name, $search) === false)) {
                 continue;
@@ -72,12 +72,12 @@ final class Accounts
             $rows[] = [
                 'id' => $id,
                 'display_name' => $name ?? '',
-                'created_at' => CarbonImmutable::parse($user['created_at'] ?? 'now', 'UTC'),
+                'created_at' => CarbonImmutable::parse($user['created_at'], 'UTC'),
                 'capabilities' => $capabilities[$id] ?? [],
             ];
         }
         usort($rows, fn (array $a, array $b) => $b['created_at'] <=> $a['created_at'] ?: strcmp($a['id'], $b['id']));
 
-        return array_slice($rows, max($offset ?? 0, 0), self::PAGE_SIZE);
+        return array_slice($rows, max($offset, 0), self::PAGE_SIZE);
     }
 }

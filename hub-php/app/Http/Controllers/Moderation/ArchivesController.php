@@ -34,10 +34,10 @@ class ArchivesController extends ModerationController
 
         return view('moderation.archives', [
             'term' => $term,
-            'error' => ! is_array($data),
-            'reported' => is_array($data['reported'] ?? null) ? $data['reported'] : [],
-            'recent' => is_array($data['recent'] ?? null) ? $data['recent'] : [],
-            'removed' => is_array($data['removed'] ?? null) ? $data['removed'] : [],
+            'error' => $data === null,
+            'reported' => $data['reported'] ?? [],
+            'recent' => $data['recent'] ?? [],
+            'removed' => $data['removed'] ?? [],
         ]);
     }
 
