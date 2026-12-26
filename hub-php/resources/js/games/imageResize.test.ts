@@ -37,7 +37,7 @@ test("logo and banner boxes are doubled for a 2x screen from the CSS sizes on th
 });
 
 test("a PNG or WebP inside its box and under the byte limit needs no work", () => {
-  const header = { mime: "image/png" as const, width: 64, height: 64, lossless: true, bitDepth: 8, grayscale: false };
+  const header = { mime: "image/png" as const, width: 64, height: 64 };
   expect(planImageUpload(header, 100_000, 512 * 1024, IMAGE_TARGETS.logo)).toBe("unchanged");
 });
 
@@ -46,12 +46,12 @@ test("a file the header parser cannot read - including every JPEG - always conve
 });
 
 test("a PNG or WebP over the byte limit converts even though the header reads fine", () => {
-  const header = { mime: "image/webp" as const, width: 64, height: 64, lossless: false, bitDepth: 8, grayscale: false };
+  const header = { mime: "image/webp" as const, width: 64, height: 64 };
   expect(planImageUpload(header, 600 * 1024, 512 * 1024, IMAGE_TARGETS.logo)).toBe("convert");
 });
 
 test("a PNG or WebP taller or wider than its box converts even though it is small", () => {
-  const header = { mime: "image/png" as const, width: 4000, height: 3000, lossless: true, bitDepth: 8, grayscale: false };
+  const header = { mime: "image/png" as const, width: 4000, height: 3000 };
   expect(planImageUpload(header, 1000, 512 * 1024, IMAGE_TARGETS.banner)).toBe("convert");
 });
 
