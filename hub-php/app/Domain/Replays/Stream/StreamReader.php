@@ -150,7 +150,7 @@ final class StreamReader
                         254 => ChatMessage::EVERYONE,
                         default => ChatMessage::PLAYER,
                     };
-                    $chat[] = new ChatMessage($this->frame, ord($bytes[$p + 2]), $audience,$this->cstr($p + 4, $p + $len));
+                    $chat[] = new ChatMessage($this->frame, ord($bytes[$p + 2]), $audience, $this->cstr($p + 4, $p + $len));
                     break;
                 case self::MAPDRAW:
                     $drawings[] = $this->mapDraw($p, $len);
@@ -273,7 +273,7 @@ final class StreamReader
             }
             $value = $decoder->decode($data);
             if ($value !== null) {
-                return new LuaMessage($this->frame, $player,$decoder->kind(), $value);
+                return new LuaMessage($this->frame, $player, $decoder->kind(), $value);
             }
         }
 

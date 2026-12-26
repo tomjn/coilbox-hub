@@ -88,7 +88,8 @@ final readonly class StartScript
             ais: $ais,
             teams: $teams,
             allyTeams: $allyTeams,
-            modOptions: ($game->children['modoptions'] ?? new Section)->keys,        );
+            modOptions: ($game->children['modoptions'] ?? new Section)->keys,
+        );
     }
 
     /** Whether this is a copy of a replay that Coilbox pointed at another game, as its `[coilbox]` section says. */

@@ -84,6 +84,7 @@ final readonly class EndOfGame
         return new self(
             winningAllyTeams: $winners,
             players: array_sum($counts) > 0 ? $players : [],
-            teams: $teams,        );
+            teams: $teams,
+        );
     }
 }
