@@ -51,6 +51,13 @@ class SubmitTest extends TestCase
         $this->assertSame('{"a":[1.5,1000000000000000,123456789012345680000],"z":1,"😀":2,"�":3}', Js::canonicalJson($value));
     }
 
+    public function test_trim_removes_what_javascripts_trim_removes(): void
+    {
+        $this->assertSame('a', Js::trim("\t\u{A0}\u{3000}\u{FEFF}a \u{2028}\r\n"));
+        // Neither is white space to JavaScript.
+        $this->assertSame("\u{85}a\u{180E}", Js::trim(" \u{85}a\u{180E} "));
+    }
+
     public function test_the_digest_is_a_hash_over_the_normalised_facts(): void
     {
         $digest = Submit::unitDigest($this->unit('armcom', ['full_name' => 'Commander']));

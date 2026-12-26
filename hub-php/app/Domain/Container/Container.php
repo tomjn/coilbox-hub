@@ -361,7 +361,10 @@ final class Container
     /** JavaScript's `String.prototype.trim`, which also strips Unicode spaces. */
     public static function trim(string $text): string
     {
-        return (string) preg_replace('/^[\s\x{FEFF}\x{A0}]+|[\s\x{FEFF}\x{A0}]+$/u', '', $text);
+        // Not `\s`, which also takes U+0085 and U+180E.
+        $space = '[\t\n\x{0B}\f\r \x{A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}\x{FEFF}]';
+
+        return (string) preg_replace('/^'.$space.'+|'.$space.'+$/u', '', $text);
     }
 
     private static function isNumber(mixed $value): bool
