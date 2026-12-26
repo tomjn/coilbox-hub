@@ -99,11 +99,11 @@ final class MapDrawings
      *
      * @param  array{0: int, 1: int}|null  $mapSize
      */
-    public static function write(string $gameId, Replay $replay, ?array $mapSize): int
+    public static function write(string $gameId, Replay $replay, ?array $mapSize): void
     {
         $rows = self::of($replay, $mapSize);
 
-        return DB::transaction(function () use ($gameId, $rows) {
+        DB::transaction(function () use ($gameId, $rows) {
             $hidden = DB::table('replay_drawing')->where('game_id', $gameId)->whereNotNull('hidden_at')->get()->keyBy('seq');
             DB::table('replay_drawing')->where('game_id', $gameId)->delete();
             $insert = array_map(fn ($r) => ['game_id' => $gameId] + $r + [
@@ -113,8 +113,6 @@ final class MapDrawings
                 DB::table('replay_drawing')->insert($chunk);
             }
             DB::table('replay')->where('game_id', $gameId)->update(['drawings_at' => now('UTC')->format('Y-m-d H:i:s.u')]);
-
-            return count($rows);
         });
     }
 

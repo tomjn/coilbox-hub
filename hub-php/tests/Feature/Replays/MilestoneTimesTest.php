@@ -11,7 +11,6 @@ use App\Domain\Replays\Players;
 use App\Domain\Replays\ReplayAnalyses;
 use App\Domain\Replays\ReplayListing;
 use App\Domain\Replays\ReplayModeration;
-use App\Domain\Replays\ReplayPage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -575,29 +574,6 @@ class MilestoneTimesTest extends ModerationTestCase
         $this->assertSame(0, DB::table('replay_unit_first')->count());
     }
 
-    public function test_the_command_keeps_times_for_analyses_kept_before_them(): void
-    {
-        $this->listed();
-        $this->analyse();
-        $facts = json_decode(DB::table('replay_analysis')->value('facts'), true);
-        unset($facts['firsts']);
-        DB::table('replay_analysis')->update(['facts' => json_encode($facts)]);
-        DB::table('replay_unit_first')->delete();
-
-        $this->artisan('replays:milestone-times --dry-run')->expectsOutput('Would do 1 replay.')->assertOk();
-        $this->assertSame(0, DB::table('replay_unit_first')->count());
-
-        $this->artisan('replays:milestone-times')->expectsOutput(self::SF.' (facts worked out again)')->assertOk();
-        $this->assertSame(24, (int) DB::table('replay_unit_first')->where('unit_name', 'unit48')->value('seconds'));
-        $this->assertArrayHasKey('firsts', json_decode(DB::table('replay_analysis')->value('facts'), true));
-
-        // A second run finds nothing changed, so the figures keep their time.
-        $before = DB::table('replay_figures_time')->where('kind', MilestoneTimes::KIND)->value('worked_out_at');
-        $this->travel(1)->hours();
-        $this->artisan('replays:milestone-times')->expectsOutput(self::SF)->assertOk();
-        $this->assertSame($before, DB::table('replay_figures_time')->where('kind', MilestoneTimes::KIND)->value('worked_out_at'));
-    }
-
     /** Both matches' human seat is account 7 on a server with player pages. */
     private function accounts(): void
     {
@@ -841,17 +817,5 @@ class MilestoneTimesTest extends ModerationTestCase
         $facts = AnalysisFacts::of($log, (object) ['game' => null, 'summary' => null], $teams);
 
         $this->assertSame([['team' => 0, 'seconds' => 10]], $facts['given']);
-    }
-
-    public function test_the_command_works_out_facts_kept_before_gifts_were(): void
-    {
-        $this->listed();
-        $this->analyse();
-        $facts = json_decode(DB::table('replay_analysis')->value('facts'), true);
-        unset($facts['given']);
-        DB::table('replay_analysis')->update(['facts' => json_encode($facts)]);
-
-        $this->artisan('replays:milestone-times')->expectsOutput(self::SF.' (facts worked out again)')->assertOk();
-        $this->assertSame([], ReplayPage::facts(self::SF)['given']);
     }
 }

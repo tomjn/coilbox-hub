@@ -215,71 +215,18 @@ A deploy does not copy the file. After a change to `deploy/hub-schedule.cron`, r
 
 If no set appears on a Monday, `journalctl -u cron --since today | grep schedule:run` shows whether cron ran the scheduler, and `storage/logs/laravel-<date>.log` shows any error.
 
-## Players from replays listed before #792
+## Lobby server address names
 
-The hub works out a player from each listed replay as it is listed. Replays listed before that need one run of `replays:players`, in `/srv/www/hub.coilbox.org/current`, once the release with it is live:
-
-1. `sudo -u www-data php artisan replays:players --dry-run` lists the replays it would count and writes nothing.
-2. `sudo -u www-data php artisan replays:players` counts them and prints how many players there are.
-
-Only replays sent with a lobby address on a server in the moderation page's "Lobby servers" list make players, and only for seats with an account number. Replays checked before #789 have no account numbers, so they make none. Running it again counts the same players. A moderator adding, editing or removing a lobby server updates the players by itself, with no need to run this again.
-
-3. On the moderation page's "Lobby servers" list, give each server an address name. Player pages need it for their addresses.
-
-Run both commands once more after the release with player pages (#793) is live, even if you ran them before. This run records when each player's figures were last worked out, and a player page shows no date until it has been recorded.
-
-### Account numbers for replays checked before #789 (#831)
-
-Replays checked before #789 have no account numbers, so `replays:players` makes no players from them. `replays:account-numbers` reads each such replay's file again from its mirror, fills in the missing account numbers, then works out the replay's players. Run it in `/srv/www/hub.coilbox.org/current` once the release with it is live:
-
-1. `sudo -u www-data php artisan replays:account-numbers --dry-run` lists the listed replays it would read and writes nothing.
-2. `sudo -u www-data php artisan replays:account-numbers` reads them and says how many account numbers each file gave.
-
-It reads only listed replays that have a seat with no account number. A replay whose file has none (a game that does not write them) is read again on each run and changes nothing. A replay that gets numbers still makes no players until it has a lobby server, which a sender gives by sending the replay again (#832). The hub works out its players by itself when that sender's replay arrives, and the command does the same for replays that already have a server, so there is no need to run `replays:players` after it. Running the command again changes nothing.
+On the moderation page's "Lobby servers" list, give each server an address name. Player pages need it for their addresses.
 
 ### Lobby servers for replays shared before #789 (#847)
 
-Replays shared before #789 have no lobby server, because no sender named one, so they make no players. `replays:guess-lobby-servers` gives each listed replay with no server the one its game is played on: Zero-K replays get `zero-k.info:8200`, Beyond All Reason replays get `server4.beyondallreason.info:8200`, and every other game gets `lobby.recoilengine.org:8200`. Then it works out the replay's players. Run it in `/srv/www/hub.coilbox.org/current` once the release with it is live, after `replays:account-numbers`:
+Replays shared before #789 have no lobby server, because no sender named one, so they make no players. `replays:guess-lobby-servers` gives each listed replay with no server the one its game is played on: Zero-K replays get `zero-k.info:8200`, Beyond All Reason replays get `server4.beyondallreason.info:8200`, and every other game gets `lobby.recoilengine.org:8200`. Then it works out the replay's players. Run it in `/srv/www/hub.coilbox.org/current` once the release with it is live:
 
 1. `sudo -u www-data php artisan replays:guess-lobby-servers --dry-run` lists each replay, its game and the server it would get, and writes nothing.
 2. `sudo -u www-data php artisan replays:guess-lobby-servers` gives them those servers.
 
 A replay whose game's address no server in the list has is skipped and named in the output. Add the address on `/moderation/lobby-servers` and run the command again. `/moderation/lobby-servers` counts how many of each address's replays are guesses. A sender who later names a server replaces the guess. Running the command again changes nothing.
-
-## Milestone times from analyses kept before #805
-
-The hub keeps each team's milestone times when it keeps an analysis. Analyses kept before that need one run of `replays:milestone-times`, in `/srv/www/hub.coilbox.org/current`, once the release with it is live:
-
-1. `sudo -u www-data php artisan replays:milestone-times --dry-run` lists the analysed replays it would do and writes nothing.
-2. `sudo -u www-data php artisan replays:milestone-times` works their analysis facts out again from the kept logs and keeps the times.
-
-Until then, map pages say "No data" for milestone times. Running it again changes nothing.
-
-A replay whose kept log no longer reads is printed as an error, and the command exits with a failure after doing the rest. That replay has no milestone times until a new analysis is sent for it. Running the command again does not fix it.
-
-### Help marks on milestone records (#807)
-
-A map page's fastest players say when an ally gave the player's team units or resources first. Analyses kept before #807 do not hold the units allies gave, so their records show no help until the same two steps above run again after the #807 release. The command works out again only the analyses that lack it.
-
-### Server replays listed before #960
-
-The hub takes an analysis of a replay a dedicated server recorded, such as every Zero-K replay, only when it has kept the frame of the replay's first game over report. It keeps that when it lists a replay. Replays listed before need one run of `replays:page-facts --server`, in `/srv/www/hub.coilbox.org/current`, once the release with it is live:
-
-1. `sudo -u www-data php artisan replays:page-facts --server --dry-run` lists the listed replays whose teams have no samples and writes nothing.
-2. `sudo -u www-data php artisan replays:page-facts --server` reads each file again from its mirror and keeps the frame.
-
-A replay whose teams have no samples but whose file holds no team at all is not a server's. It is read again on each run and changes nothing.
-
-Since #962 a server's replay lasts until its first game over report, not the header's length. The same two steps fix replays listed before the #962 release, including ones the steps above already read. The dry run also lists each server replay whose length runs past its report. The second step sets the length and counts the replay again in its game and map totals. Run both steps again after the #962 release, even if you ran them for #960.
-
-### Autohost replays listed before #964
-
-Since #964 the hub checks analyses of Beyond All Reason replays an autohost recorded, which hold one statistics sample per team. Such a replay lasts until its first game over report, and the hub keeps that report's frame and the sample count a run should have. Replays listed before the #964 release need the same two steps, run again after that release, in `/srv/www/hub.coilbox.org/current`:
-
-1. `sudo -u www-data php artisan replays:page-facts --server --dry-run` also lists each listed replay whose teams have one sample each, and writes nothing.
-2. `sudo -u www-data php artisan replays:page-facts --server` reads each file again from its mirror. It keeps the report's frame and the sample counts, sets the length and counts the replay again in its game and map totals.
-
-These replays have no kept analysis, so runners are offered them again. A runner that already reported a failure on one is not offered it again until its logger or recorder version changes.
 
 ## Counting finished units again
 
@@ -287,22 +234,6 @@ A team's finished unit count could be one short (#1056). Kept analyses still sho
 
 1. `sudo -u www-data php artisan replays:analysis-facts --dry-run` lists every analysis kept in the old version and writes nothing.
 2. `sudo -u www-data php artisan replays:analysis-facts` works each one out again from its kept log. It can be run again.
-
-## Map figures from replays
-
-Each map page's team sizes and faction win rates come from `replay_map_share`. Replays counted before the release that added them (#800) hold neither, so the page says "No data" for both until they are counted again. After that release, run these once in `/srv/www/hub.coilbox.org/current`:
-
-1. `sudo -u www-data php artisan replays:map-totals --dry-run` lists the replays it would count.
-2. `sudo -u www-data php artisan replays:map-totals` counts them.
-
-## Map drawings from replays checked before #899
-
-The replay check keeps what players drew on the map, which the unit map draws and the "Events and chat" tab lists. Replays checked before that have none until `replays:map-drawings` reads their files again from their mirrors. Run it in `/srv/www/hub.coilbox.org/current` once the release with it is live:
-
-1. `sudo -u www-data php artisan replays:map-drawings --dry-run` lists the listed replays it would read and writes nothing.
-2. `sudo -u www-data php artisan replays:map-drawings` reads them and says how many drawings each file gave.
-
-A replay whose file cannot be fetched or read is printed as an error, and the command exits with a failure after doing the rest. Running it again reads only the replays that failed. To read one replay again, give its game id after the command name.
 
 ## Taking a map down, or putting it back (#986)
 
@@ -313,28 +244,12 @@ Run these in `/srv/www/hub.coilbox.org/current`, with the map's page address nam
 1. `sudo -u www-data php artisan tinker --execute="echo DB::table('map')->where('slug', 'the-slug')->update(['listed' => false]);"` takes the map down. It prints `1` when it found the map. Use `true` to put it back.
 2. `sudo -u www-data php artisan tinker --execute="App\Support\HubCache::invalidate([App\Support\HubCache::MAPS]);"` clears the pages and listings that held the map. Without it the map stays visible until its cached pages expire.
 
-## Start position counts on maps (#987)
-
-`/maps` filters and sorts by `map.start_positions`, the number of start points a map has. The migration that added the column counted them for every map. A map the old release stores while the deploy runs keeps 0 until it is counted. Once the release with the column is live, run these in `/srv/www/hub.coilbox.org/current`:
-
-1. `sudo -u www-data php artisan maps:start-positions --dry-run` lists each map whose count would change and writes nothing.
-2. `sudo -u www-data php artisan maps:start-positions` sets them.
-3. `sudo -u www-data php artisan tinker --execute="App\Support\HubCache::invalidate([App\Support\HubCache::MAPS]);"` clears the cached listings, if step 2 changed any map.
-
 ## ZK Library map downloads
 
 `maps:zklib-downloads` adds the ZK Library's copy of each map (`cdn.zklib.nk0.dev`) as the map's first download source, with its SHA-256. It matches a copy to a map only when the hash equals `map.source_hash`, so a different build with the same filename is left out. It reads every page of the ZK Library before it writes, and running it again adds nothing twice. It is not scheduled. Run it again by hand when the ZK Library has archived more maps. Once the release with `map_download_source.sha256` is live, run these in `/srv/www/hub.coilbox.org/current`:
 
 1. `sudo -u www-data php artisan maps:zklib-downloads --dry-run` counts what it would add and what it could not match, and writes nothing.
 2. `sudo -u www-data php artisan maps:zklib-downloads` adds them and clears each changed map's cached page.
-
-## Author names in map search (#989)
-
-Map search finds a map by the people it credits through `map.author_names`. The migration that added the column left it empty, so until it is filled a search for an author finds nothing. Storing a map and merging authors keep it up to date. Once the release with the column is live, run these in `/srv/www/hub.coilbox.org/current`:
-
-1. `sudo -u www-data php artisan maps:author-names --dry-run` lists each map whose names would change and writes nothing.
-2. `sudo -u www-data php artisan maps:author-names` sets them.
-3. `sudo -u www-data php artisan tinker --execute="App\Support\HubCache::invalidate([App\Support\HubCache::MAPS]);"` clears the cached listings.
 
 ## Staged pictures return 404
 

@@ -5,8 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Team sizes and factions for each map's page (#800). Shares kept before this
- * hold none until `php artisan replays:map-totals` counts them again.
+ * Team sizes and factions for each map's page (#800).
  */
 return new class extends Migration
 {

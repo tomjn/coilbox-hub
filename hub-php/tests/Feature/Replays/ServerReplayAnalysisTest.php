@@ -149,18 +149,6 @@ class ServerReplayAnalysisTest extends ModerationTestCase
             json_encode(['format_version' => 1, 'sha256' => str_repeat('a', 64), 'size' => 1000]))->assertCreated();
     }
 
-    public function test_a_server_replay_listed_before_gets_its_first_game_over_report_from_its_file(): void
-    {
-        $this->listed(self::ZK, 'zk-terra2', 'TheCamerasEye');
-        DB::table('replay')->update(['server_game_over' => null]);
-
-        $this->artisan('replays:page-facts --server --dry-run')->expectsOutputToContain('Would write 1 replay.')->assertSuccessful();
-        $this->assertNull(DB::table('replay')->where('game_id', self::ZK)->value('server_game_over'));
-        $this->artisan('replays:page-facts --server')->expectsOutputToContain('Wrote 1 replay.')->assertSuccessful();
-        $this->assertSame(self::FIRST_REPORT, (int) DB::table('replay')->where('game_id', self::ZK)->value('server_game_over'));
-        $this->artisan('replays:page-facts --server')->expectsOutputToContain('Wrote 0 replays.')->assertSuccessful();
-    }
-
     /** The fixture with its header's length set to `$seconds`, as a server that ran on after the game over writes it. */
     private static function ranOn(int $seconds): string
     {
@@ -175,19 +163,6 @@ class ServerReplayAnalysisTest extends ModerationTestCase
         $this->assertSame(intdiv(self::FIRST_REPORT, 30), (int) DB::table('replay')->where('game_id', self::ZK)->value('duration'));
         $this->assertSame(595, (int) DB::table('replay_map_share')->where('game_id', self::ZK)->value('duration'));
         $this->get('/replays/'.self::ZK)->assertOk()->assertSee('9:55')->assertDontSee('10:40');
-    }
-
-    public function test_a_server_replay_listed_before_gets_its_length_from_its_first_game_over_report(): void
-    {
-        $this->listed(self::ZK, 'zk-terra2', 'TheCamerasEye', self::ranOn(640));
-        DB::table('replay')->update(['duration' => 640]);
-        DB::table('replay_map_share')->update(['duration' => 640]);
-
-        $this->artisan('replays:page-facts --server --dry-run')->expectsOutputToContain('Would write 1 replay.')->assertSuccessful();
-        $this->assertSame(640, (int) DB::table('replay')->value('duration'));
-        $this->artisan('replays:page-facts --server')->expectsOutputToContain('Wrote 1 replay.')->assertSuccessful();
-        $this->assertSame([595, 595], [(int) DB::table('replay')->value('duration'), (int) DB::table('replay_map_share')->value('duration')]);
-        $this->artisan('replays:page-facts --server')->expectsOutputToContain('Wrote 0 replays.')->assertSuccessful();
     }
 
     public function test_a_server_replay_with_no_game_over_report_is_still_refused(): void

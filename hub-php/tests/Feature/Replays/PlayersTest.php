@@ -201,28 +201,6 @@ class PlayersTest extends ModerationTestCase
         $this->assertSame($once, [self::players(), self::names('bar', 7)]);
     }
 
-    public function test_the_command_builds_players_from_replays_listed_before_and_drops_removed_ones(): void
-    {
-        $this->server('Beyond All Reason', self::S4, 'bar');
-        $this->match(self::ONE, self::S4, '2026-11-01 18:00:00', [['player', 'Alice', 7]]);
-        $this->match(self::TWO, self::S4, '2026-11-02 18:00:00', [['player', 'Bob', 8]]);
-        $built = self::players();
-        DB::table('player_replay')->delete();
-        DB::table('player_name')->delete();
-        DB::table('player')->delete();
-
-        $this->artisan('replays:players --dry-run')->expectsOutput(self::ONE)->expectsOutput('Would count 2 replays.')->assertOk();
-        $this->assertSame([], self::players());
-
-        $this->artisan('replays:players')->expectsOutput('Counted 2 replays.')->expectsOutput('Players: 2.')->assertOk();
-        $this->assertSame($built, self::players());
-
-        // A replay that stopped being listed without being taken out.
-        DB::table('replay')->where('game_id', self::TWO)->update(['state' => 'removed']);
-        $this->artisan('replays:players')->expectsOutput('Counted 2 replays.')->expectsOutput('Players: 1.')->assertOk();
-        $this->assertSame(['Alice'], array_column(self::players(), 'name'));
-    }
-
     public function test_moderators_set_a_servers_address_name(): void
     {
         $this->assertNull(LobbyServers::create('Beyond All Reason', self::S4, 8200, self::MODERATOR));

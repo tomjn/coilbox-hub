@@ -8,8 +8,7 @@ use Illuminate\Support\Facades\Schema;
 /**
  * How many start positions each map has, kept on the map so `/maps` can filter
  * and sort by it without counting `map_point` on every view (#987). Storing a
- * map's facts writes it. A map the live release stores before the new one is up
- * keeps 0, so `php artisan maps:start-positions` sets those after the deploy.
+ * map's facts writes it.
  */
 return new class extends Migration
 {

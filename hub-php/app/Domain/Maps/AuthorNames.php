@@ -145,15 +145,12 @@ final class AuthorNames
 
     /**
      * Write `map.author_names`, which search reads (#989), for these maps: the
-     * shown name of each person they credit. Answers the maps whose names
-     * changed, by id, as old and new. A dry run writes nothing.
+     * shown name of each person they credit.
      *
      * @param  list<string>  $mapIds
-     * @return array<string, array{0: string|null, 1: string|null}>
      */
-    public static function store(array $mapIds, bool $dryRun = false): array
+    public static function store(array $mapIds): void
     {
-        $changed = [];
         foreach (array_chunk(array_values(array_unique($mapIds)), 500) as $chunk) {
             $held = DB::table('map')->whereIn('id', $chunk)->pluck('author_names', 'id')->all();
             $people = self::ofMaps(array_map('strval', array_keys($held)));
@@ -165,14 +162,9 @@ final class AuthorNames
                 if ($new === $old) {
                     continue;
                 }
-                $changed[(string) $id] = [$old === null ? null : (string) $old, $new];
-                if (! $dryRun) {
-                    DB::table('map')->where('id', $id)->update(['author_names' => $new]);
-                }
+                DB::table('map')->where('id', $id)->update(['author_names' => $new]);
             }
         }
-
-        return $changed;
     }
 
     /**

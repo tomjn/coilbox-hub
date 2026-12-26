@@ -161,28 +161,6 @@ class BrowseTest extends TestCase
         $this->assertSame(['Delta'], array_column(Browse::newest('uploaded', 1), 'map_name'));
     }
 
-    public function test_the_backfill_sets_start_positions_from_the_points_after_a_dry_run(): void
-    {
-        $this->holdCatalog();
-        DB::table('map')->where('id', self::ALPHA)->update(['start_positions' => 0]);
-        DB::table('map')->where('id', self::DELTA)->update(['start_positions' => 9]);
-
-        $this->artisan('maps:start-positions', ['--dry-run' => true])
-            ->expectsOutput('Alpha 1.0: 0 to 2')
-            ->expectsOutput('Delta: 9 to 6')
-            ->expectsOutput('Would change 2 maps.')
-            ->expectsOutput('Dry run: nothing was written.')
-            ->assertExitCode(0);
-        $this->assertSame(0, (int) DB::table('map')->where('id', self::ALPHA)->value('start_positions'));
-
-        $this->artisan('maps:start-positions')->expectsOutput('Changed 2 maps.')->assertExitCode(0);
-        $this->assertSame([2, 6], [
-            (int) DB::table('map')->where('id', self::ALPHA)->value('start_positions'),
-            (int) DB::table('map')->where('id', self::DELTA)->value('start_positions'),
-        ]);
-        $this->artisan('maps:start-positions')->expectsOutput('Changed 0 maps.')->assertExitCode(0);
-    }
-
     public function test_a_page_reads_no_start_points(): void
     {
         $this->holdCatalog();

@@ -8,8 +8,7 @@ use Illuminate\Support\Facades\Schema;
 /**
  * What players drew on the map during a replay (#899). One row per point or
  * line, with the frame an erase took it off the map. Erases are not kept.
- * `replay.drawings_at` says the check or `replays:map-drawings` has read the
- * file for them.
+ * `replay.drawings_at` says when the file was read for them.
  *
  * Only a new table and a new nullable column, so the live release keeps
  * working while this runs.

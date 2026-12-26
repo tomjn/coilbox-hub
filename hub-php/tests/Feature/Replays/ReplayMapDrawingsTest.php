@@ -2,6 +2,9 @@
 
 namespace Tests\Feature\Replays;
 
+use App\Domain\Replays\MapDrawings;
+use App\Domain\Replays\ReplayPageFacts;
+use App\Domain\Replays\ReplayReader;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
@@ -34,7 +37,7 @@ class ReplayMapDrawingsTest extends ModerationTestCase
     }
 
     /** Player 2 is ex0rc1st on team 2, and player 6 is a spectator. */
-    private function checked(): void
+    private function checked(): string
     {
         $bytes = self::withDrawings('bar-tangerine', [
             [300, 2, 'point', 1000, 1000, 'Push here'],
@@ -52,6 +55,8 @@ class ReplayMapDrawingsTest extends ModerationTestCase
             'size' => 100, 'upload_mirror_id' => 'jj-darkstars', 'upload_id' => '44444444-4444-4444-8444-444444444444',
             'recorder_version' => 1, 'created_at' => $now, 'updated_at' => $now, 'checked_at' => $now,
         ]);
+
+        return $bytes;
     }
 
     /** @return list<array<string, mixed>> */
@@ -148,26 +153,16 @@ class ReplayMapDrawingsTest extends ModerationTestCase
         $this->assertSame(0, DB::table('replay_drawing')->count());
     }
 
-    public function test_the_command_keeps_drawings_for_replays_checked_before_them(): void
+    public function test_writing_drawings_again_keeps_a_hidden_label_hidden(): void
     {
-        $this->checked();
+        $bytes = $this->checked();
         DB::table('replay_drawing')->where('seq', 0)->update(['hidden_at' => '2026-11-27 10:00:00.000000', 'hidden_by' => self::MODERATOR]);
         $before = self::rows();
-        DB::table('replay')->update(['drawings_at' => null]);
-        DB::table('replay_drawing')->where('seq', '>', 0)->delete();
 
-        $this->artisan('replays:map-drawings', ['--dry-run' => true])
-            ->expectsOutput(self::BAR.' '.DB::table('replay')->value('map'))
-            ->expectsOutput('Would read 1 replay.')->expectsOutput('Dry run: nothing was written.')->assertSuccessful();
-        $this->assertSame(1, DB::table('replay_drawing')->count());
+        MapDrawings::write(self::BAR, (new ReplayReader)->readBytes($bytes), ReplayPageFacts::mapSize((string) DB::table('replay')->value('map')));
 
-        $this->artisan('replays:map-drawings')->expectsOutput(self::BAR.': 4 drawings')->expectsOutput('Read 1 replay.')->assertSuccessful();
         $this->assertSame($before, self::rows());
-        // A label a moderator hid stays hidden.
-        $this->assertSame(self::MODERATOR, DB::table('replay_drawing')->where('seq', 0)->value('hidden_by'));
-
-        // Every replay has its drawings now, so nothing is read.
-        $this->artisan('replays:map-drawings')->expectsOutput('Read 0 replays.')->assertSuccessful();
+        $this->assertSame([0 => self::MODERATOR], DB::table('replay_drawing')->whereNotNull('hidden_at')->pluck('hidden_by', 'seq')->all());
     }
 
     private function as(string $userId): static
