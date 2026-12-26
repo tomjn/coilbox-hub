@@ -3,9 +3,8 @@
 namespace App\Domain\Widgets;
 
 use App\Domain\Games\Stored;
-use App\Support\Text;
+use App\Domain\Moderation\ListingOwnership;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -29,44 +28,18 @@ final class WidgetOwnership
         'notSent' => 'The form did not reach the hub. Reload the page and try again.',
     ];
 
-    /** The longest note, the same as a map request's. */
-    public const MAX_NOTE = 2000;
+    public const MAX_NOTE = ListingOwnership::MAX_NOTE;
 
     /** Answers which of {@see MESSAGES} to show. */
     public static function request(string $userId, string $widgetId, string $note): string
     {
-        $note = mb_substr(trim(Text::unixLines($note)), 0, self::MAX_NOTE);
-        $name = DB::table('profile')->where('user_id', $userId)->value('display_name');
-
-        return DB::transaction(function () use ($userId, $widgetId, $note, $name) {
-            // Locked, so two requests sent at once cannot both pass the open check.
-            $widget = DB::table('widget')->where('id', $widgetId)->where('state', 'listed')->lockForUpdate()->first(['owner_user_id']);
-            if ($widget === null) {
-                return 'notSent';
-            }
-            if ($widget->owner_user_id === $userId) {
-                return 'owner';
-            }
-            if (self::open()->where('widget_id', $widgetId)->where('requested_by', $userId)->exists()) {
-                return 'already';
-            }
-            DB::table('widget_ownership_request')->insert([
-                'widget_id' => $widgetId,
-                'requested_by' => $userId,
-                'requested_by_name' => is_string($name) && $name !== '' ? $name : 'Unknown',
-                'note' => $note !== '' ? $note : null,
-                'state' => 'open',
-                'created_at' => self::now(),
-            ]);
-
-            return 'sent';
-        });
+        return self::shared()->request($userId, $widgetId, $note);
     }
 
     /** Whether this person has an open request for the widget. */
     public static function asked(string $userId, string $widgetId): bool
     {
-        return self::open()->where('widget_id', $widgetId)->where('requested_by', $userId)->exists();
+        return self::shared()->asked($userId, $widgetId);
     }
 
     /**
@@ -95,39 +68,16 @@ final class WidgetOwnership
     }
 
     /**
-     * A moderator's answer. The caller has checked they are one. Approving
-     * moves ownership in the same transaction as the state, so a request never
-     * leaves the queue approved without its owner set. False when there was no
-     * open request with that id.
+     * A moderator's answer. The caller has checked they are one. False when
+     * there was no open request with that id.
      */
     public static function decide(string $moderatorId, int $id, bool $approve): bool
     {
-        return DB::transaction(function () use ($moderatorId, $id, $approve) {
-            $request = self::open()->where('id', $id)->lockForUpdate()->first(['widget_id', 'requested_by']);
-            if ($request === null) {
-                return false;
-            }
-            DB::table('widget_ownership_request')->where('id', $id)->update([
-                'state' => $approve ? 'approved' : 'declined',
-                'decided_by' => $moderatorId,
-                'decided_at' => self::now(),
-            ]);
-            if ($approve) {
-                DB::table('widget')->where('id', $request->widget_id)
-                    ->update(['owner_user_id' => $request->requested_by, 'updated_at' => self::now()]);
-            }
-
-            return true;
-        });
+        return self::shared()->decide($moderatorId, $id, $approve) !== null;
     }
 
-    private static function open(): Builder
+    private static function shared(): ListingOwnership
     {
-        return DB::table('widget_ownership_request')->where('state', 'open');
-    }
-
-    private static function now(): string
-    {
-        return CarbonImmutable::now('UTC')->format('Y-m-d H:i:s.u');
+        return new ListingOwnership('widget', listing: true);
     }
 }
