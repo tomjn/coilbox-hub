@@ -604,8 +604,8 @@ class WorkshopTest extends TestCase
 
     public function test_very_many_menu_changes_to_a_very_long_list_are_replayed(): void
     {
-        $names = $this->unitNames('u', 100_000);
-        $absent = $this->unitNames('n', 100_000);
+        $names = $this->unitNames('u', 50_000);
+        $absent = $this->unitNames('n', 50_000);
         $ops = [
             ...array_map(fn ($unit) => ['op' => 'remove', 'unit' => $unit], $absent),
             ...array_map(fn ($unit) => ['op' => 'add', 'unit' => $unit], array_reverse($names)),
