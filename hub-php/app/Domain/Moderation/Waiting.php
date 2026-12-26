@@ -64,7 +64,7 @@ final class Waiting
         $reads = [
             'reports' => fn () => DB::table('report')->whereNull('handled_at')->count(),
             'pictures' => fn () => DB::table('asset')->where('moderation', 'pending')->count(),
-            'ownership' => fn () => self::sum([
+            'ownership' => fn () => array_sum([
                 DB::table('game_ownership_request')->where('state', 'open')->count(),
                 DB::table('map_ownership_request')->where('state', 'open')->count(),
                 count(WidgetOwnership::requests('open')),
@@ -94,15 +94,5 @@ final class Waiting
         }
 
         return ['counts' => $counts, 'complete' => count($counts) === count($reads)];
-    }
-
-    /**
-     * A total, or null when any part of it is unknown.
-     *
-     * @param  list<int|null>  $parts
-     */
-    private static function sum(array $parts): ?int
-    {
-        return in_array(null, $parts, true) ? null : array_sum($parts);
     }
 }
