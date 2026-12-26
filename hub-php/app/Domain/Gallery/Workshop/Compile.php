@@ -212,7 +212,7 @@ final class Compile
         return "do\n(function(...)\n{$lua}\nend)()\nend";
     }
 
-    private static function plural(int $n): string
+    public static function plural(int $n): string
     {
         return $n === 1 ? '' : 's';
     }

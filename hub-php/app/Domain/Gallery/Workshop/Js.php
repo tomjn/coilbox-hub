@@ -14,22 +14,6 @@ final class Js
     /** The characters JavaScript's `\s` and `trim()` treat as white space. */
     public const WS = '\t\n\x{0B}\x{0C}\r \x{A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}\x{FEFF}';
 
-    /** `typeof x === "number"`. */
-    public static function isNumber(mixed $value): bool
-    {
-        return is_int($value) || is_float($value);
-    }
-
-    /** `Number.isInteger`. */
-    public static function isInteger(mixed $value): bool
-    {
-        if (is_int($value)) {
-            return true;
-        }
-
-        return is_float($value) && is_finite($value) && floor($value) === $value;
-    }
-
     /** `Object.keys` and `Object.entries` order: integer-like keys ascending, then the rest as written. @return list<array{string, mixed}> */
     public static function entries(mixed $value): array
     {

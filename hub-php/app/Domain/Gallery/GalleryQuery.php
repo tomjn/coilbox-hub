@@ -7,6 +7,7 @@ use App\Domain\Skins\Skins;
 use App\Domain\Widgets\Widgets;
 use App\Support\TextOrder;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Str;
 
 /**
  * How a gallery listing reads the database. The `/gallery` page and `GET /api/v1/items` both
@@ -31,8 +32,6 @@ final class GalleryQuery
     public const ITEM_SUMMARY_COLUMNS = 'id,kind,mode,title,description,game_name,game_key,map_name,tags,author_name,author_id,created_at,featured_at';
 
     public const SORT_ORDERS = ['newest', 'title'];
-
-    private const UUID = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/';
 
     /**
      * The highest page whose first row number is still a safe integer in
@@ -126,7 +125,7 @@ final class GalleryQuery
             // Anything that is not a uuid is dropped.
             account: array_values(array_filter(
                 array_map(strtolower(...), self::many($params['account'] ?? null)),
-                fn ($id) => preg_match(self::UUID, $id) === 1,
+                Str::isUuid(...),
             )),
             q: self::one($params['q'] ?? null),
             sort: $sort !== null && in_array($sort, self::SORT_ORDERS, true) ? $sort : 'newest',
