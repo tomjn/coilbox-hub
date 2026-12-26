@@ -66,19 +66,19 @@ final class AssetRows
      *
      * @param  list<array<string, string>>  $identities
      */
-    public static function whereIdentities(Builder $query, array $identities, string $prefix = ''): Builder
+    public static function whereIdentities(Builder $query, array $identities): Builder
     {
-        return $query->where(function (Builder $any) use ($identities, $prefix) {
+        return $query->where(function (Builder $any) use ($identities) {
             $any->whereRaw('1 = 0');
             foreach ($identities as $identity) {
-                $any->orWhere(function (Builder $one) use ($identity, $prefix) {
+                $any->orWhere(function (Builder $one) use ($identity) {
                     match ($identity['keyedOn']) {
-                        'unit' => $one->where($prefix.'game', $identity['game'])->where($prefix.'unit_name', $identity['unitName']),
-                        'faction' => $one->where($prefix.'game', $identity['game'])->where($prefix.'faction_key', $identity['factionKey']),
-                        'icon' => $one->where($prefix.'game', $identity['game'])->where($prefix.'icon_type', $identity['iconType']),
-                        'map' => $one->where($prefix.'map_name', $identity['mapName']),
+                        'unit' => $one->where('game', $identity['game'])->where('unit_name', $identity['unitName']),
+                        'faction' => $one->where('game', $identity['game'])->where('faction_key', $identity['factionKey']),
+                        'icon' => $one->where('game', $identity['game'])->where('icon_type', $identity['iconType']),
+                        'map' => $one->where('map_name', $identity['mapName']),
                     };
-                    $one->where($prefix.'variant', $identity['variant']);
+                    $one->where('variant', $identity['variant']);
                 });
             }
         });

@@ -27,10 +27,6 @@ class GameTotalsTest extends ModerationTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config([
-            'app.url' => 'https://hub.test',
-            'hub.mirrors.secret_key' => self::fixtureKeys()['hub_secret_key'], 'hub.mirrors.next_secret_key' => '',
-        ]);
         $this->replayMirror();
         Queue::fake();
     }
@@ -74,17 +70,6 @@ class GameTotalsTest extends ModerationTestCase
                 'team' => $number, 'ally_team' => $ally, 'faction' => $faction, 'won' => $won]);
         }
         $this->assertTrue(ReplayListing::publish($gameId));
-    }
-
-    private function analyse(): string
-    {
-        $events = file_get_contents(base_path('tests/Fixtures/replays/sf-tumult.events.jsonl'));
-        $id = DB::table('replay_analysis_submission')->insertGetId([
-            'game_id' => self::SF, 'user_id' => self::USER, 'logger_version' => 6, 'sha256' => hash('sha256', $events),
-            'size' => strlen($events), 'events' => $events, 'state' => 'checking', 'sent_at' => '2026-11-26 10:00:00.000000',
-        ]);
-
-        return ReplayAnalyses::check($id);
     }
 
     private function snapshot(): array
@@ -281,7 +266,7 @@ class GameTotalsTest extends ModerationTestCase
     {
         $this->listed();
         $this->another(self::SECOND, [['Fed', 0, true], ['Loz', 1, false]]);
-        $this->assertSame('kept', $this->analyse());
+        $this->assertSame('kept', $this->checkAnalysis());
 
         $page = $this->page();
         $this->assertSame(1, $page['analysed']);
@@ -293,7 +278,7 @@ class GameTotalsTest extends ModerationTestCase
 
         // A run from a newer logger replaces the kept one, with the same match's figures.
         DB::table('replay_analysis')->update(['logger_version' => 5]);
-        $this->assertSame('kept', $this->analyse());
+        $this->assertSame('kept', $this->checkAnalysis());
         ReplayAnalyses::writeFacts(self::SF);
         $this->assertSame($kept, $this->snapshot());
 
@@ -305,7 +290,7 @@ class GameTotalsTest extends ModerationTestCase
     public function test_a_units_kills_are_the_value_of_the_enemy_units_it_destroyed(): void
     {
         $this->listed();
-        $this->analyse();
+        $this->checkAnalysis();
         // One finished enemy unit, def 20 on team 1, destroyed by a unit of def 59 on the player's team.
         $this->assertSame([['name' => 'Unit number 59', 'key' => 'unit59', 'amount' => 1000, 'replays' => 1]], $this->page()['killers']);
 
@@ -355,7 +340,7 @@ class GameTotalsTest extends ModerationTestCase
     {
         $this->listed();
         $this->another(self::SECOND, [['Fed', 0, true], ['Loz', 1, false]], ['game_version' => '9.9']);
-        $this->analyse();
+        $this->checkAnalysis();
         $this->game(DB::table('replay')->where('game_id', self::SF)->value('game'));
 
         $this->get('/games/sf')->assertOk()
@@ -419,22 +404,6 @@ class GameTotalsTest extends ModerationTestCase
         $this->assertStringStartsWith('2026-11-20 10:00:00', $this->page($first)['worked_out_at']);
     }
 
-    /** Tumult in the catalogue, with a licence to show it. The other maps are in no catalogue. */
-    private function map(): void
-    {
-        $now = '2026-10-01 10:00:00.000000';
-        DB::table('map')->insert([
-            'id' => 'aaaaaaaa-0000-4000-8000-000000000001', 'map_name' => 'Tumult', 'slug' => 'tumult', 'display_name' => 'Tumult',
-            'width_elmos' => 7168, 'height_elmos' => 7168, 'world_height_min' => 0.0, 'world_height_max' => 100.0,
-            'appearance' => '{}', 'curated_tags' => '[]', 'source_hash' => 'h', 'source_archive' => 'tumult',
-            'catalog_version' => 1, 'facts_digest' => 'd', 'seen_at' => $now, 'created_at' => $now, 'updated_at' => $now,
-        ]);
-        DB::table('asset_licence')->insert([
-            'id' => 'bbbbbbbb-0000-4000-8000-000000000001', 'all_maps' => true, 'checked_at' => $now, 'checked_by' => 'test',
-            'redistribute_extracted' => 'allowed', 'redistribute_rendered' => 'allowed', 'created_at' => $now, 'updated_at' => $now,
-        ]);
-    }
-
     /** Two against two. */
     private const PAIRS = [['Fed', 0, true], ['Fed', 0, true], ['Loz', 1, false], ['Loz', 1, false]];
 
@@ -459,7 +428,7 @@ class GameTotalsTest extends ModerationTestCase
             array_map(fn ($m) => [$m['map'], $m['matches'], $m['sizes']], $maps['rows']),
         );
 
-        $this->map();
+        $this->seedTumult();
         $this->game(DB::table('replay')->where('game_id', self::SF)->value('game'));
         $this->get('/games/sf')->assertOk()
             ->assertSeeInOrder(['Maps played', 'Zed Valley', 'Mostly 2 v 2: 100% of 3 replays', 'href="/map/tumult"', 'Mostly 1 v 1: 100% of 2 replays', 'Alpha', 'From 6 replays.', 'Team sizes'], false)

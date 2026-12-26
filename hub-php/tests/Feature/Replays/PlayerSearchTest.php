@@ -28,14 +28,9 @@ class PlayerSearchTest extends ModerationTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config([
-            'app.url' => 'https://hub.test',
-            'hub.mirrors.secret_key' => self::fixtureKeys()['hub_secret_key'], 'hub.mirrors.next_secret_key' => '',
-        ]);
         $this->replayMirror();
         Queue::fake();
-        $this->uploaded(self::SF, 'sf-tumult', self::summary('sf-tumult'), 'Player');
-        $this->check(self::SF);
+        $this->checkSfTumult();
         $this->assertSame('listed', DB::table('replay')->where('game_id', self::SF)->value('state'));
     }
 

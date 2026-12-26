@@ -279,14 +279,14 @@ final class ReplayPage
     {
         sort($winners);
 
-        return $winners === [] ? 'Nobody won' : self::andList(array_map(fn ($a) => 'Team '.($a + 1), $winners), ', ').' won';
+        return $winners === [] ? 'Nobody won' : implode(', ', array_map(fn ($a) => 'Team '.($a + 1), $winners)).' won';
     }
 
     /** @param list<string> $names */
-    private static function andList(array $names, ?string $glue = null): string
+    private static function andList(array $names): string
     {
-        if ($glue !== null || count($names) < 2) {
-            return implode($glue ?? '', $names);
+        if (count($names) < 2) {
+            return implode('', $names);
         }
 
         return implode(', ', array_slice($names, 0, -1)).' and '.$names[array_key_last($names)];
@@ -341,7 +341,7 @@ final class ReplayPage
         $tiles = [
             ['label' => 'Duration', 'icon' => 'clock', 'value' => self::duration($duration), 'sub' => null],
             ['label' => 'Result', 'icon' => 'trophy', 'value' => $result, 'sub' => null],
-            ['label' => 'Players', 'icon' => 'users', 'value' => (string) $players->count(), 'sub' => $bots === 0 ? null : ($bots === 1 ? '1 of them bots' : $bots.' of them bots')],
+            ['label' => 'Players', 'icon' => 'users', 'value' => (string) $players->count(), 'sub' => $bots === 0 ? null : $bots.' of them bots'],
         ];
         $measured = $teams->filter(fn ($t) => $t->damage_dealt !== null);
         if ($measured->isNotEmpty()) {

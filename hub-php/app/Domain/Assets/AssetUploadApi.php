@@ -180,7 +180,7 @@ final class AssetUploadApi
     private static function heightRange(stdClass $value, string $variant): array
     {
         if ($variant !== Asset::MAP_HEIGHT_OVERLAY_VARIANT) {
-            return Js::has($value, 'world_height_min') || Js::has($value, 'world_height_max')
+            return property_exists($value, 'world_height_min') || property_exists($value, 'world_height_max')
                 ? ['ok' => false, 'error' => '`world_height_min` and `world_height_max` belong to "'.Asset::MAP_HEIGHT_OVERLAY_VARIANT.'" and to nothing else.']
                 : ['ok' => true, 'value' => ['worldHeightMin' => null, 'worldHeightMax' => null]];
         }

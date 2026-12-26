@@ -23,12 +23,12 @@ final class Browse
     /** The columns of `map` a card shows. */
     public const CARD_COLUMNS = ['id', 'map_name', 'slug', 'display_name', 'map_version', 'width_elmos', 'height_elmos', 'start_positions', 'featured_at'];
 
-    /** Which column each plain order reads, and whether it goes up. */
+    /** Which column each plain order reads. Every one goes down. */
     private const SORTS = [
-        'size' => ['(case when m.width_elmos >= m.height_elmos then m.width_elmos else m.height_elmos end)', false],
-        'players' => ['m.start_positions', false],
-        'added' => ['m.created_at', false],
-        'uploaded' => ['u.uploaded_at', false],
+        'size' => '(case when m.width_elmos >= m.height_elmos then m.width_elmos else m.height_elmos end)',
+        'players' => 'm.start_positions',
+        'added' => 'm.created_at',
+        'uploaded' => 'u.uploaded_at',
     ];
 
     /**
@@ -151,8 +151,7 @@ final class Browse
         } elseif (isset($windows['played'])) {
             $query->orderByRaw('coalesce(p.recent, 0) desc');
         } elseif (isset(self::SORTS[$sort])) {
-            [$column, $ascending] = self::SORTS[$sort];
-            $query->orderByRaw($column.($ascending ? ' asc' : ' desc'));
+            $query->orderByRaw(self::SORTS[$sort].' desc');
         }
 
         return self::byName($query);

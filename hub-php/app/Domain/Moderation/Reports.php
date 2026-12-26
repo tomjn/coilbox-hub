@@ -94,7 +94,7 @@ final class Reports
                 ->map(fn (object $row) => ['id' => (string) $row->id, 'reporter_id' => $row->reporter_id === null ? null : (string) $row->reporter_id])->all();
             if ($rows !== []) {
                 DB::table('report')->whereIn('id', array_column($rows, 'id'))->whereNull('handled_at')
-                    ->update(['handled_at' => Carbon::parse((string) $at)->utc()->format('Y-m-d H:i:s.u'), 'handled_by' => $moderatorId, 'outcome' => $outcome]);
+                    ->update(['handled_at' => Carbon::parse($at)->utc()->format('Y-m-d H:i:s.u'), 'handled_by' => $moderatorId, 'outcome' => $outcome]);
             }
 
             return $rows;

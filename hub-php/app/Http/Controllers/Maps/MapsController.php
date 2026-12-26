@@ -83,7 +83,7 @@ class MapsController extends Controller
             'description' => $description,
             'ogTitle' => $title,
             'ogType' => 'article',
-            'origin' => Site::importOrigin(),
+            'origin' => Site::url(),
         ]);
     }
 

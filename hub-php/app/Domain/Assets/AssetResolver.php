@@ -254,7 +254,7 @@ final class AssetResolver
         $wanted = self::ladderIdentities($identities);
         $held = [];
 
-        foreach (Have::queryChunks($wanted) as $chunk) {
+        foreach (array_chunk($wanted, Have::KEYS_PER_QUERY) as $chunk) {
             try {
                 $rows = AssetRows::whereIdentities(DB::table('asset')->where('moderation', 'approved'), $chunk)
                     ->get(AssetRows::columns(self::SERVE_COLUMNS))->map(AssetRows::read(...))->all();
@@ -267,7 +267,7 @@ final class AssetResolver
             $held = array_merge($held, self::heldRows($rows));
         }
 
-        foreach (Have::queryChunks($wanted) as $chunk) {
+        foreach (array_chunk($wanted, Have::KEYS_PER_QUERY) as $chunk) {
             try {
                 $pending = AssetRows::whereIdentities(DB::table('asset')->where('moderation', 'pending')->whereNull('bytes_missing_at'), $chunk)
                     ->get(AssetRows::columns(self::PENDING_COLUMNS))->map(AssetRows::read(...))->all();

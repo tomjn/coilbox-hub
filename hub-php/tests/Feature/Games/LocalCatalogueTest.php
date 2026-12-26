@@ -57,15 +57,18 @@ class LocalCatalogueTest extends TestCase
 
     public function test_sample_units_come_only_from_visible_games(): void
     {
+        // Two live units and the removed one, so all three would show if the removed filter broke.
+        DB::table('game_unit')->where('unit_name', 'corcom')->delete();
+
         $rows = [];
-        foreach (Sides::sampleUnits(['BA', 'HID'], 10) as $shortname => $units) {
+        foreach (Sides::sampleUnits(['BA', 'HID']) as $shortname => $units) {
             foreach ($units as $unit) {
                 $rows[] = ['shortname' => $shortname] + $unit;
             }
         }
 
-        $this->assertCount(3, $rows);
+        $this->assertCount(2, $rows);
         $this->assertSame(['BA'], array_values(array_unique(array_column($rows, 'shortname'))));
-        $this->assertEqualsCanonicalizing(['armcom', 'armsolar', 'corcom'], array_column($rows, 'unit_name'));
+        $this->assertEqualsCanonicalizing(['armcom', 'armsolar'], array_column($rows, 'unit_name'));
     }
 }

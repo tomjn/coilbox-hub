@@ -164,8 +164,8 @@ final class Listing
     /** Whether the reader has narrowed the catalog. The uploaded sort counts, because it hides maps never uploaded. Other sorts and the page do not. @param array<string, mixed> $filters */
     public static function isFiltered(array $filters): bool
     {
-        return (bool) ($filters['q'] !== null || $filters['tag'] || $filters['author'] !== null || $filters['size'] || $filters['players'] !== null
-            || $filters['play'] || $filters['played'] || $filters['featured'] || $filters['sort'] === 'uploaded');
+        return $filters['q'] !== null || $filters['tag'] || $filters['author'] !== null || $filters['size'] || $filters['players'] !== null
+            || $filters['play'] || $filters['played'] || $filters['featured'] || $filters['sort'] === 'uploaded';
     }
 
     /** Whether this is the unfiltered first page in the default order, the page that shows the sections. @param array<string, mixed> $filters */

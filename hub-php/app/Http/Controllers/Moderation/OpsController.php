@@ -26,18 +26,12 @@ class OpsController extends ModerationController
         $now = new DateTimeImmutable;
         $report = Meters::fetch($now);
         $unclaimed = Orphans::unclaimed(Orphans::CLEANUP_BATCH);
-        $since = null;
-        foreach ($unclaimed as $object) {
-            if ($since === null || $object['created_at'] < $since) {
-                $since = $object['created_at'];
-            }
-        }
 
         return view('moderation.ops', [
             'report' => $report,
             'promotion' => Promotion::status($now),
             'stuckDeletions' => count(Orphans::abandonedDeletions($now)),
-            'swept' => ['objects' => count($unclaimed), 'bytes' => array_sum(array_column($unclaimed, 'bytes')), 'since' => $since],
+            'swept' => ['objects' => count($unclaimed), 'bytes' => array_sum(array_column($unclaimed, 'bytes')), 'since' => $unclaimed[0]['created_at'] ?? null],
             'usage' => [
                 'weekUsers' => Usage::users('week', 26),
                 'dayUsers' => Usage::users('day', 30),

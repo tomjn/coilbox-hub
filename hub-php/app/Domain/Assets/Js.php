@@ -70,16 +70,10 @@ final class Js
         return null;
     }
 
-    /** A property, or null when absent. `undefined` and `null` differ in JS, so see {@see has()}. */
+    /** A property, or null when absent. It cannot tell a missing field from a null one, so use `property_exists()` for that. */
     public static function get(stdClass $record, string $field): mixed
     {
         return property_exists($record, $field) ? $record->{$field} : null;
-    }
-
-    /** Whether a field is present and not `undefined`. JSON has no `undefined`, so present means set. */
-    public static function has(stdClass $record, string $field): bool
-    {
-        return property_exists($record, $field);
     }
 
     public static function isNumber(mixed $value): bool

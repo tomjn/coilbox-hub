@@ -162,7 +162,7 @@ final class Sides
 
     /**
      * A few live units of each named game the viewer may see, at random, in
-     * one query whatever the number of games. Six at most for each game.
+     * one query whatever the number of games. `SAMPLE_SIZE` at most for each game.
      * Empty when nothing is asked for or the read fails: a sample is what
      * stands in for missing facts, so failing to get one leaves the card as
      * it was rather than the page.
@@ -170,11 +170,10 @@ final class Sides
      * @param  list<string>  $shortnames
      * @return array<string, list<array{unit_name: string, full_name: string|null}>>
      */
-    public static function sampleUnits(array $shortnames, int $count = self::SAMPLE_SIZE, ?Viewer $viewer = null): array
+    public static function sampleUnits(array $shortnames, ?Viewer $viewer = null): array
     {
         $sampled = [];
-        $count = min(max($count, 0), 6);
-        if ($shortnames === [] || $count === 0) {
+        if ($shortnames === []) {
             return $sampled;
         }
         $ranked = ($viewer ?? Viewer::anyone())->games(DB::table('game_unit as u')->join('game as g', 'g.id', '=', 'u.game_id'))
@@ -183,7 +182,7 @@ final class Sides
             ->select('g.shortname', 'u.unit_name', 'u.full_name')
             ->selectRaw('row_number() over (partition by u.game_id order by '.DB::query()->getGrammar()->compileRandom('').') as pick');
         try {
-            $rows = DB::query()->fromSub($ranked, 's')->where('s.pick', '<=', $count)->get();
+            $rows = DB::query()->fromSub($ranked, 's')->where('s.pick', '<=', self::SAMPLE_SIZE)->get();
         } catch (QueryException) {
             HubCache::doNotKeep();
 

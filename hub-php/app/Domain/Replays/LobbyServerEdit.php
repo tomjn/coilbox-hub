@@ -49,7 +49,33 @@ final class LobbyServerEdit
      */
     public static function saveBranding(int $id, array $input): array
     {
-        return self::write($id, $input, self::BRANDING, ['listed']);
+        $values = [];
+        foreach (self::BRANDING as $field) {
+            $value = $input[$field] ?? '';
+            if (! is_string($value)) {
+                return self::no('Send the '.$field.' as text.');
+            }
+            $values[$field] = trim(Text::unixLines($value));
+        }
+        if ($values['label'] === '' || mb_strlen($values['label']) > LobbyServers::LABEL_MAX) {
+            return self::no(LobbyServers::badLabel());
+        }
+        if (mb_strlen($values['description']) > self::DESCRIPTION_MAX) {
+            return self::no('The description may be at most '.self::DESCRIPTION_MAX.' characters.');
+        }
+        if ($values['website'] !== '' && ! self::address($values['website'], ['http', 'https'])) {
+            return self::no('Give the website as a full address starting https:// or http://, up to '.self::URL_MAX.' characters.');
+        }
+        if ($values['discord'] !== '' && ! self::address($values['discord'], ['https'], self::DISCORD_HOSTS)) {
+            return self::no('Give the Discord link as an invite address starting https://discord.gg/ or https://discord.com/.');
+        }
+        if (DB::table('lobby_server')->where('id', $id)->doesntExist()) {
+            return self::no(self::GONE);
+        }
+        $listed = (bool) ($input['listed'] ?? false);
+        DB::table('lobby_server')->where('id', $id)->update(array_map(fn ($v) => $v === '' ? null : $v, $values) + ['listed' => $listed]);
+
+        return ['ok' => true, 'message' => 'Server saved.'];
     }
 
     /**
@@ -73,46 +99,6 @@ final class LobbyServerEdit
         DB::table('lobby_server')->where('id', $id)->update(['map_service_url' => $url === '' ? null : $url]);
 
         return ['ok' => true, 'message' => $url === '' ? 'Map service taken away.' : 'Map service saved.'];
-    }
-
-    /**
-     * @param  array<string, mixed>  $input
-     * @param  list<string>  $fields  text fields to write
-     * @param  list<string>  $ticks  checkboxes to write, false when absent
-     * @return array{ok: bool, message: string}
-     */
-    private static function write(int $id, array $input, array $fields, array $ticks): array
-    {
-        $values = [];
-        foreach ($fields as $field) {
-            $value = $input[$field] ?? '';
-            if (! is_string($value)) {
-                return self::no('Send the '.$field.' as text.');
-            }
-            $values[$field] = trim(Text::unixLines($value));
-        }
-        if ($values['label'] === '' || mb_strlen($values['label']) > LobbyServers::LABEL_MAX) {
-            return self::no(LobbyServers::badLabel());
-        }
-        if (mb_strlen($values['description']) > self::DESCRIPTION_MAX) {
-            return self::no('The description may be at most '.self::DESCRIPTION_MAX.' characters.');
-        }
-        if ($values['website'] !== '' && ! self::address($values['website'], ['http', 'https'])) {
-            return self::no('Give the website as a full address starting https:// or http://, up to '.self::URL_MAX.' characters.');
-        }
-        if ($values['discord'] !== '' && ! self::address($values['discord'], ['https'], self::DISCORD_HOSTS)) {
-            return self::no('Give the Discord link as an invite address starting https://discord.gg/ or https://discord.com/.');
-        }
-        if (DB::table('lobby_server')->where('id', $id)->doesntExist()) {
-            return self::no(self::GONE);
-        }
-        $checked = [];
-        foreach ($ticks as $tick) {
-            $checked[$tick] = (bool) ($input[$tick] ?? false);
-        }
-        DB::table('lobby_server')->where('id', $id)->update(array_map(fn ($v) => $v === '' ? null : $v, $values) + $checked);
-
-        return ['ok' => true, 'message' => 'Server saved.'];
     }
 
     /**

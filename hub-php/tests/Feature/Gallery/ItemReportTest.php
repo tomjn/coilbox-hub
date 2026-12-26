@@ -44,6 +44,16 @@ class ItemReportTest extends TestCase
         $this->assertSame(['Spam'], DB::table('report')->pluck('reason')->all());
     }
 
+    public function test_a_report_counts_for_the_item_in_the_address_whatever_the_form_sends(): void
+    {
+        $other = '22222222-2222-4222-8222-222222222222';
+        DB::table('item')->insert((array) DB::table('item')->where('id', self::ITEM)->first(['kind', 'kind_version', 'title', 'description', 'game_name', 'map_name', 'tags', 'container', 'author_id', 'author_name', 'created_at', 'updated_at', 'import_count']) + ['id' => $other]);
+
+        $this->post(self::PAGE.'/report', ['reason' => 'Spam', 'item_id' => $other]);
+
+        $this->assertSame([self::ITEM], DB::table('report')->pluck('item_id')->all());
+    }
+
     public function test_a_second_report_while_one_is_open_is_thanked_and_dropped(): void
     {
         $this->report('Spam');

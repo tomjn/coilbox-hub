@@ -33,12 +33,7 @@ class LobbyServersTest extends ModerationTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config([
-            'hub.mirrors.secret_key' => self::fixtureKeys()['hub_secret_key'],
-            'hub.mirrors.next_secret_key' => '',
-            'hub.mirrors.reservation' => 86400,
-            'app.url' => 'https://hub.test',
-        ]);
+        config(['hub.mirrors.reservation' => 86400]);
         $this->replayMirror();
         Queue::fake();
         $this->grantCapability();

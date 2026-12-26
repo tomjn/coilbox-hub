@@ -137,7 +137,6 @@ class SeoTest extends TestCase
     public function test_a_map_card_drawn_without_its_minimap_is_not_kept(): void
     {
         $this->seedMap('22222222-2222-4222-8222-222222222222', 'Seed', 'seed');
-        $this->seedMapLicence();
         $this->seedMapPicture('Seed');
         $down = true;
         Http::fake(function () use (&$down) {
@@ -169,7 +168,6 @@ class SeoTest extends TestCase
     public function test_a_map_card_whose_minimap_fetch_got_a_server_error_is_not_kept(): void
     {
         $this->seedMap('22222222-2222-4222-8222-222222222222', 'Seed', 'seed');
-        $this->seedMapLicence();
         $this->seedMapPicture('Seed');
         $status = 503;
         Http::fake(function () use (&$status) {
@@ -199,7 +197,6 @@ class SeoTest extends TestCase
     public function test_a_map_card_whose_minimap_does_not_exist_is_kept(): void
     {
         $this->seedMap('22222222-2222-4222-8222-222222222222', 'Seed', 'seed');
-        $this->seedMapLicence();
         $this->seedMapPicture('Seed');
         $status = 404;
         Http::fake(function () use (&$status) {

@@ -33,7 +33,6 @@ class MapEditTest extends TestCase
     {
         parent::setUp();
 
-        $this->seedMapLicence();
         $this->seedMap(self::MAP_ID, self::COMET, 'comet', [
             'display_name' => 'Comet Catcher Remake', 'archive_filename' => 'comet.sd7', 'height_elmos' => 10240,
             'world_height_min' => 0, 'world_height_max' => 890,
