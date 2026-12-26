@@ -1,8 +1,6 @@
 @extends('layouts.app', ['title' => 'Map packs - Moderation'])
 @use('App\Domain\Moderation\MapPacks')
 @use('App\Support\Ui')
-@php
-@endphp
 
 @section('content')
 <main id="main-content" tabindex="-1" class="relative flex-1">

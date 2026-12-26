@@ -9,7 +9,7 @@
     $muted = 'text-neutral-400';
     $link = fn (int $side, array $at, string $class = '') => '<a href="'.e($base.'?'.http_build_query(['minutes' => round($at['time'] / 60, 2), 'as' => $side + 1]).'#replay-map').'" data-moment-seek data-frame="'.$at['frame'].'" data-side="'.$side.'" class="tabular-nums underline underline-offset-4 hover:text-white active:text-white '.$class.'">'.ReplayPage::duration($at['time']).'</a>';
 @endphp
-<section data-scouting class="flex flex-col gap-2">
+<section class="flex flex-col gap-2">
     <h2 class="text-sm font-medium">Scouting</h2>
     <div class="grid gap-3 sm:grid-cols-2">
         @foreach ($sides as $entry)

@@ -21,7 +21,6 @@
 
     <form action="/item/{{ $id }}/edit" method="post" class="group flex flex-col gap-6" novalidate>
         @csrf
-        <input type="hidden" name="id" value="{{ $id }}">
 
         <div class="flex flex-col gap-2">
             <label for="title" class="font-medium">Title</label>
@@ -54,7 +53,6 @@
         <p class="text-sm text-neutral-400">{{ $withdrawn ? 'Nobody else can see it, and its import link gives nothing. You can put it back.' : 'It leaves the gallery and its import link stops working. Nothing is deleted, and you can put it back later.' }}</p>
         <form action="/item/{{ $id }}/withdraw" method="post" class="group">
             @csrf
-            <input type="hidden" name="id" value="{{ $id }}">
             <input type="hidden" name="withdrawn" value="{{ $withdrawn ? 'false' : 'true' }}">
             <button type="submit" class="{{ Ui::button($withdrawn ? 'ghost' : 'destructive') }}" data-busy-label="{{ $withdrawn ? 'Putting it back…' : 'Withdrawing…' }}">{{ $withdrawn ? 'Put it back' : 'Withdraw it' }}</button>
         </form>

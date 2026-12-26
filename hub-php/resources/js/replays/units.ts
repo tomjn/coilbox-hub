@@ -325,7 +325,7 @@ interface Marks {
  * once, then each one under construction on its own with its own opacity, then
  * the team's icons.
  */
-function paint(ctx: CanvasRenderingContext2D, track: Track, w: TrackWindow, frame: number, styles: Map<number, TeamStyle>, pixelRatio: number, view: View, effects: boolean, states: StateSwitches, drawings: readonly Drawing[], { marks, sprites }: Marks, drawn: DrawnMark[], selected: number, rings: readonly Ring[], viewer: Viewer): number {
+function paint(ctx: CanvasRenderingContext2D, track: Track, w: TrackWindow, frame: number, styles: Map<number, TeamStyle>, pixelRatio: number, view: View, effects: boolean, states: StateSwitches, drawings: readonly Drawing[], { marks, sprites }: Marks, drawn: DrawnMark[], selected: number, rings: readonly Ring[], viewer: Viewer): void {
   const { width, height } = ctx.canvas;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
@@ -553,7 +553,6 @@ function paint(ctx: CanvasRenderingContext2D, track: Track, w: TrackWindow, fram
     ctx.setLineDash([]);
     ctx.lineCap = "butt";
   }
-  return at.size;
 }
 
 function mount(root: HTMLElement): void {
