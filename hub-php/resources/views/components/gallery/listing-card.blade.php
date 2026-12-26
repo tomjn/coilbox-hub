@@ -35,7 +35,7 @@
                     </dd></div>
                 @endif
                 @if ($listing['author'] !== null)
-                    <div class="flex min-w-0 gap-1.5"><dt class="sr-only">Author</dt><dd class="break-words">by <a href="{{ GalleryQuery::filterHref($filters, ['author' => [$listing['author']]]) }}" class="hover:text-neutral-200 active:text-neutral-200">{{ $listing['author'] }}</a></dd></div>
+                    <div class="flex min-w-0 gap-1.5"><dt class="sr-only">Author</dt><dd class="min-w-0 break-words">by <a href="{{ GalleryQuery::filterHref($filters, ['author' => [$listing['author']]]) }}" class="hover:text-neutral-200 active:text-neutral-200">{{ $listing['author'] }}</a></dd></div>
                 @endif
             </dl>
         @endif
