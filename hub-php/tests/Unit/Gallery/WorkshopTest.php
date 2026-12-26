@@ -323,6 +323,19 @@ class WorkshopTest extends TestCase
         $this->assertSame('!addBot Bot50000 0 BARb', $lines[49_999]);
     }
 
+    public function test_long_names_cut_to_the_same_start_are_numbered_from_one_count(): void
+    {
+        // Eight names that share their first 19 letters, each used twice, so all of them count through "xxxxxxxxxxxxxxxxxxN".
+        $names = array_map(fn (string $last) => str_repeat('x', 19).$last, ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j']);
+        $bots = array_merge(...array_map(fn (string $name) => array_fill(0, 2, ['kind' => 'ai', 'name' => $name, 'ai' => ['shortName' => 'BARb']]), $names));
+        $added = array_map(fn (string $line) => explode(' ', $line)[1], $this->startingWith($this->presetFor(['participants' => $bots])['lines'], '!addBot'));
+
+        $cut = str_repeat('x', 19);
+        $this->assertSame([$cut.'a', $cut.'2', $cut.'b', $cut.'3', $cut.'c', $cut.'4'], array_slice($added, 0, 6));
+        // The one digit numbers run out, so the start is cut one shorter.
+        $this->assertSame([$cut.'h', $cut.'9', $cut.'i', str_repeat('x', 18).'10', $cut.'j', str_repeat('x', 18).'11'], array_slice($added, 14));
+    }
+
     public function test_a_side_rolled_at_launch_is_asked_for_as_the_games_first_and_said_so(): void
     {
         $commands = $this->presetFor(['participants' => [$this->ai(['side' => '__random__'])]]);
