@@ -9,6 +9,7 @@ use App\Domain\Assets\PictureModeration;
 use App\Domain\Assets\Staging;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -32,8 +33,6 @@ final class Queue
 
     /** Deliberately not `path`. */
     private const TILE_COLUMNS = 'id, game, unit_name, map_name, faction_key, icon_type, variant, width, height, bytes, origin, source_archive, seen_at';
-
-    private const UUID = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iD';
 
     /**
      * A map is not scoped to a game, so its caption names none. A unit is, and
@@ -159,12 +158,6 @@ final class Queue
         return trim($caption['name'].' '.$caption['detail']);
     }
 
-    /** Whether a value off a form or query string may be used as an id at all. */
-    public static function isUuid(mixed $value): bool
-    {
-        return is_string($value) && preg_match(self::UUID, $value) === 1;
-    }
-
     /**
      * The ids a form may act on: uuids only, once each, at most a page.
      *
@@ -173,7 +166,7 @@ final class Queue
      */
     public static function pictureIds(array $values): array
     {
-        return array_slice(array_values(array_unique(array_filter($values, self::isUuid(...)))), 0, self::PAGE_SIZE);
+        return array_slice(array_values(array_unique(array_filter($values, Str::isUuid(...)))), 0, self::PAGE_SIZE);
     }
 
     /**

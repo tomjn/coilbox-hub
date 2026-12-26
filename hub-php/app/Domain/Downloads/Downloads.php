@@ -4,13 +4,13 @@ namespace App\Domain\Downloads;
 
 use App\Domain\Gallery\Items;
 use App\Domain\Games\Viewer;
-use App\Domain\Moderation\Queue;
 use App\Domain\Seo\Crawlers;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\IpUtils;
 
 /**
@@ -146,7 +146,7 @@ final class Downloads
      */
     private static function targetId(string $kind, string $target): ?string
     {
-        if (in_array($kind, ['item', 'widget', 'skin'], true) && ! Queue::isUuid($target)) {
+        if (in_array($kind, ['item', 'widget', 'skin'], true) && ! Str::isUuid($target)) {
             return null;
         }
         try {
