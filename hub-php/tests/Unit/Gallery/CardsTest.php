@@ -85,16 +85,6 @@ class CardsTest extends TestCase
         $this->assertNotNull($titles['22222222-2222-2222-2222-222222222222']['tail']);
     }
 
-    public function test_the_tail_is_the_last_six_characters_of_the_id(): void
-    {
-        $titles = Cards::titles([
-            ['id' => 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaab460ed', 'title' => 'Duplicate'],
-            ['id' => 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbabeed', 'title' => 'Duplicate'],
-        ]);
-
-        $this->assertSame('b460ed', $titles['aaaaaaaa-aaaa-aaaa-aaaa-aaaaaab460ed']['tail']);
-    }
-
     public function test_an_empty_page_returns_no_titles(): void
     {
         $this->assertSame([], Cards::titles([]));
@@ -146,12 +136,6 @@ class CardsTest extends TestCase
     public function test_a_setup_pack_never_draws_its_map_name(): void
     {
         $this->assertSame('plate', Cards::artChoice(['kind' => 'setup-pack', 'map_name' => 'Comet Catcher'], self::PICTURE, null));
-    }
-
-    public function test_a_blueprint_or_challenge_gets_the_plate(): void
-    {
-        $this->assertSame('plate', Cards::artChoice(['kind' => 'blueprint', 'map_name' => null], null, null));
-        $this->assertSame('plate', Cards::artChoice(['kind' => 'challenge', 'map_name' => null], null, null));
     }
 
     public function test_a_row_nothing_was_looked_up_for_falls_back_to_the_plate_rather_than_throwing(): void

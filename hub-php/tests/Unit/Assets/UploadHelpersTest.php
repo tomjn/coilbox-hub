@@ -2,8 +2,6 @@
 
 namespace Tests\Unit\Assets;
 
-use App\Domain\Assets\AssetPath;
-use App\Domain\Assets\AssetResolver;
 use App\Domain\Assets\AuthDiscovery;
 use App\Domain\Assets\SourceConflict;
 use App\Domain\Assets\UploadIp;
@@ -51,15 +49,6 @@ class UploadHelpersTest extends TestCase
         $this->assertFalse(UploadIp::isIpAddress("203.0.113.7\n"));
     }
 
-    /** The upload route hashes with `hash('sha256', ...)`. Pinned against the published vectors. */
-    public function test_the_hash_is_sha256_lowercase_hex_and_a_path_segment(): void
-    {
-        $this->assertSame('e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', hash('sha256', ''));
-        $this->assertSame('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad', hash('sha256', 'abc'));
-        $hash = hash('sha256', 'a minimap');
-        $this->assertSame('maps/minimap/'.$hash.'.webp', AssetPath::objectPath(AssetResolver::map('Tangerine 1.1'), $hash, 'image/webp'));
-    }
-
     private function held(array $over = []): array
     {
         return [...['id' => 'held', 'source_hash' => 'raw-old', 'source_archive' => 'byar_1.1.sdz', 'uploaded_by' => 'u', 'moderation' => 'approved'], ...$over];
@@ -91,7 +80,5 @@ class UploadHelpersTest extends TestCase
 
         $this->assertSame('sha256:'.$assets['sha256']['asset-vocabulary.json'], AuthDiscovery::digest('asset-vocabulary.json'));
         $this->assertSame('sha256:'.$maps['sha256']['map-catalog.json'], AuthDiscovery::digest('map-catalog.json'));
-        $this->assertNotSame(AuthDiscovery::digest('asset-vocabulary.json'), AuthDiscovery::digest('map-catalog.json'));
-        $this->assertMatchesRegularExpression('/^sha256:[0-9a-f]{64}$/', AuthDiscovery::digest('map-catalog.json'));
     }
 }

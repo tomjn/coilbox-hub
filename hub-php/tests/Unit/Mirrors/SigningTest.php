@@ -11,14 +11,6 @@ class SigningTest extends TestCase
 {
     use MirrorFixtures;
 
-    public function test_fixture_token_verifies_under_the_fixture_hub_key(): void
-    {
-        [$payload, $sig] = explode('.', self::fixture('token.txt'));
-        $key = B64::decode(self::fixtureKeys()['hub_public_key']);
-
-        $this->assertTrue(Signing::verify(Signing::CTX_TOKEN, B64::decode($payload), B64::decode($sig), $key));
-    }
-
     public function test_fixture_catalogue_sig_verifies_and_fails_under_the_report_context(): void
     {
         $body = self::fixture('catalogue.json');

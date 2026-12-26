@@ -86,33 +86,6 @@ class ChangesTest extends TestCase
         $this->assertSame(1, $changes['unchanged']);
     }
 
-    public function test_both_lists_are_known_when_both_releases_are_complete(): void
-    {
-        $changes = Changes::diffReleases([$this->unit('a')], [$this->unit('b')], self::FULL);
-
-        $this->assertTrue($changes['addedKnown']);
-        $this->assertTrue($changes['removedKnown']);
-    }
-
-    public function test_a_unit_neither_release_holds_is_nowhere_in_the_answer(): void
-    {
-        // A revision is the only evidence a release held a unit, and
-        // `removed_at` is today's state and not a release's.
-        $changes = Changes::diffReleases([$this->unit('a')], [$this->unit('a')], self::FULL);
-
-        $this->assertSame([], $changes['added']);
-        $this->assertSame([], $changes['removed']);
-        $this->assertSame(1, $changes['unchanged']);
-    }
-
-    public function test_a_unit_with_the_same_facts_in_both_releases_is_unchanged(): void
-    {
-        $changes = Changes::diffReleases([$this->unit('a')], [$this->unit('a')], self::FULL);
-
-        $this->assertSame([], $changes['changed']);
-        $this->assertSame(1, $changes['unchanged']);
-    }
-
     public function test_a_changed_stat_is_listed_with_both_values_and_its_label(): void
     {
         $changes = Changes::diffReleases(
@@ -263,15 +236,6 @@ class ChangesTest extends TestCase
         ], Changes::diffReleases($units, $units, self::FULL));
     }
 
-    public function test_a_unit_held_by_an_intermediate_release_only_is_nowhere_in_a_pair_that_skips_it(): void
-    {
-        // Release 2 held `mid` and releases 1 and 3 did not. Comparing 1 with 3
-        // must not invent it: only revisions in the two releases asked for count.
-        $changes = Changes::diffReleases([$this->unit('a')], [$this->unit('a')], self::FULL);
-
-        $this->assertNotContains('mid', $this->names($changes['added']));
-    }
-
     public function test_an_added_unit_keeps_its_name_and_faction_a_removed_one_its_older_ones(): void
     {
         $changes = Changes::diffReleases(
@@ -360,11 +324,13 @@ class ChangesTest extends TestCase
     public function test_load_release_changes_reads_both_releases_and_splits_the_rows_by_release(): void
     {
         $this->insertGame('game');
-        $this->insertReleases('game', [['version' => '1', 'reported_in_full' => true], ['version' => '2', 'reported_in_full' => true]]);
+        $this->insertReleases('game', [['version' => '1', 'reported_in_full' => true], ['version' => '2', 'reported_in_full' => true], ['version' => '3', 'reported_in_full' => true]]);
         $this->insertUnits('game', [
             $this->held('kept', ['1' => [], '2' => ['stats' => ['health' => 2]]]),
             $this->held('gone', ['1' => []]),
             $this->held('fresh', ['2' => []]),
+            // Only in a release nobody asked about.
+            $this->held('mid', ['3' => []]),
         ]);
 
         $changes = Changes::loadReleaseChanges('game', '1', '2');
@@ -372,6 +338,7 @@ class ChangesTest extends TestCase
         $this->assertSame(['fresh'], $this->names($changes['added']));
         $this->assertSame(['gone'], $this->names($changes['removed']));
         $this->assertSame(['kept'], $this->names($changes['changed']));
+        $this->assertSame(0, $changes['unchanged']);
     }
 
     public function test_load_release_changes_reads_the_units_in_one_go_rather_than_one_read_each(): void

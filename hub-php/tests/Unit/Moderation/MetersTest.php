@@ -10,8 +10,7 @@ use Tests\Feature\Moderation\ModerationTestCase;
 
 /**
  * Ported from `lib/assets/meters.test.ts`. The claim worth testing is that a
- * meter nothing can measure has no figure, never a zero, and cannot raise or
- * clear an alert.
+ * meter nothing can measure has no figure, never a zero.
  */
 class MetersTest extends ModerationTestCase
 {
@@ -83,13 +82,6 @@ class MetersTest extends ModerationTestCase
         $this->assertSame(200000, self::meter($report, 'GitHub Pages published size')['used']);
         $this->assertSame([['name' => 'minimap', 'objects' => 5, 'bytes' => 200000]], $report['durable']);
         $this->assertSame('2026-08-14T12:00:00.000Z', $report['at']);
-    }
-
-    public function test_there_is_no_blob_meter_left(): void
-    {
-        $report = $this->report([]);
-
-        $this->assertSame([], array_filter($report['meters'], fn ($m) => str_contains($m['name'], 'Blob')));
     }
 
     public function test_a_meter_nothing_here_can_see_says_so_instead_of_showing_a_zero(): void

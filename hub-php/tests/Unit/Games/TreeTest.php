@@ -235,7 +235,7 @@ class TreeTest extends TestCase
     private function stored(): array
     {
         return [
-            ['unit_name' => 'armcom', 'full_name' => 'Commander', 'build_options' => ['armsolar'], 'faction_key' => 'arm', 'removed_at' => null],
+            ['unit_name' => 'armcom', 'full_name' => 'Commander', 'build_options' => ['armsolar', 'armbrawl'], 'faction_key' => 'arm', 'removed_at' => null],
             ['unit_name' => 'armsolar', 'full_name' => 'Solar Collector', 'build_options' => [], 'faction_key' => 'arm', 'removed_at' => null],
             ['unit_name' => 'corcom', 'full_name' => 'Commander', 'build_options' => [], 'faction_key' => 'core', 'removed_at' => null],
             ['unit_name' => 'armbrawl', 'full_name' => 'Brawler', 'build_options' => [], 'faction_key' => 'arm', 'removed_at' => '2026-01-01'],
@@ -263,13 +263,6 @@ class TreeTest extends TestCase
         $this->assertNotNull($tree);
         $this->assertSame(['armcom'], array_column($tree['factions'], 'root'));
         $this->assertSame(['armcom', 'armsolar'], $this->names($tree['factions'][0]['units']));
-    }
-
-    public function test_a_retired_unit_is_left_out_of_the_tree_rather_than_taking_it_down(): void
-    {
-        $this->hold($this->stored(), ['armcom']);
-
-        $this->assertStringNotContainsString('armbrawl', json_encode(Tree::loadTree('BA')));
     }
 
     public function test_a_faction_scope_keeps_the_whole_walk_to_that_sides_units(): void

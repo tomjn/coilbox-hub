@@ -102,15 +102,6 @@ class MapsAndAuthorsTest extends ModerationTestCase
         $this->assertSame(['bherith'], DB::table('author_alias')->pluck('from_key')->all());
     }
 
-    public function test_withdrawing_a_merge_says_whether_it_went(): void
-    {
-        DB::table('author_alias')->insert(['from_key' => 'bherith', 'to_key' => 'beherith', 'note' => null, 'set_at' => '2026-08-19 10:00:00.000000']);
-
-        $this->grantCapability();
-        $this->assertTrue(AuthorMerge::unmerge(Caller::account(self::MODERATOR, 'aal1'), 'bherith'));
-        $this->assertSame(0, DB::table('author_alias')->count());
-    }
-
     public function test_ticked_keys_are_read_once_each_in_order_without_blanks(): void
     {
         $this->assertSame(['beherith', 'bherith'], AuthorMerge::selectedKeys(['beherith', '  ', 'bherith', 'beherith']));

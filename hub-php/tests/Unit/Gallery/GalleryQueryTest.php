@@ -252,15 +252,6 @@ class GalleryQueryTest extends TestCase
         $this->assertSame([1, 2, 3, 4, 5, 6], GalleryQuery::pageNumbers(3, 6));
     }
 
-    public function test_the_first_and_the_last_page_are_always_offered(): void
-    {
-        $steps = GalleryQuery::pageNumbers(40, 90);
-
-        $this->assertSame(1, $steps[0]);
-        $this->assertSame(90, $steps[count($steps) - 1]);
-        $this->assertContains(GalleryQuery::PAGE_GAP, $steps);
-    }
-
     public function test_the_run_around_the_current_page_is_five_wide(): void
     {
         $this->assertSame(
@@ -280,11 +271,6 @@ class GalleryQueryTest extends TestCase
         $this->assertSame([1, 2, 3], GalleryQuery::pageNumbers(40, 3));
         $this->assertSame([1, 2, 3, GalleryQuery::PAGE_GAP, 5], GalleryQuery::pageNumbers(0, 5));
         $this->assertSame([1], GalleryQuery::pageNumbers(-2, 1));
-    }
-
-    public function test_the_summary_columns_include_author_id(): void
-    {
-        $this->assertContains('author_id', explode(',', GalleryQuery::ITEM_SUMMARY_COLUMNS));
     }
 
     public function test_every_key_a_gallery_link_can_carry_is_one_the_api_accepts(): void

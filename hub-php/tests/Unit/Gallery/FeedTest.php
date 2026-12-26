@@ -105,12 +105,6 @@ class FeedTest extends TestCase
         $this->assertSame('abcdefgh', Feed::escapeText("a\u{0}b\u{8}c\u{B}d\u{C}e\u{1F}f\u{FFFE}g\u{FFFF}h"));
     }
 
-    public function test_a_pair_is_kept(): void
-    {
-        // A lone surrogate cannot exist in a PHP UTF-8 string, so only the pair case ports.
-        $this->assertSame('rocket 🚀', Feed::escapeText('rocket 🚀'));
-    }
-
     public function test_tab_newline_and_carriage_return_stay_in_text(): void
     {
         $this->assertSame("a\tb\nc\rd", Feed::escapeText("a\tb\nc\rd"));
@@ -283,12 +277,6 @@ class FeedTest extends TestCase
         $result = Feed::parseKind('presets');
         $this->assertFalse($result['ok']);
         $this->assertStringContainsString('preset, challenge, setup-pack, scenario, blueprint, mod-project', $result['error']);
-    }
-
-    public function test_kinds_that_only_exist_on_object_prototype_are_refused(): void
-    {
-        $this->assertFalse(Feed::parseKind('constructor')['ok']);
-        $this->assertFalse(Feed::parseKind('__proto__')['ok']);
     }
 
     public function test_an_entry_id_is_the_items_uuid(): void

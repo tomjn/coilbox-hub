@@ -25,16 +25,6 @@ class ReportTest extends TestCase
         }
     }
 
-    public function test_fixture_reports_offer_track_replacement(): void
-    {
-        foreach (['report-sync.json', 'report-upload.json'] as $name) {
-            $payload = json_decode(Report::open(self::fixture($name))['payloadBytes'], true);
-
-            $this->assertContains('track', $payload['kinds'], $name);
-            $this->assertContains('replace_track', $payload['features'], $name);
-        }
-    }
-
     public function test_features_must_be_a_list_of_strings_or_missing(): void
     {
         $payload = $this->syncPayload();

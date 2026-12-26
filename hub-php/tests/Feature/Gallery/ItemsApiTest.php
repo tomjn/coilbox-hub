@@ -137,6 +137,7 @@ class ItemsApiTest extends TestCase
 
         $response->assertOk();
         $response->assertJsonPath('format', 'coilbox-hub-item');
+        $response->assertJsonPath('version', 1);
         $response->assertJsonPath('item.id', self::ID);
         $response->assertJsonPath('item.container_url', 'https://hub.test/i/'.self::ID);
         $response->assertJsonMissingPath('item.container');
