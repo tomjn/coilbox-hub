@@ -8,7 +8,8 @@
     $section = 'flex flex-col gap-4 border-t border-neutral-900 pt-6';
     $label = 'flex flex-col gap-1.5 text-sm';
     $value = fn (string $field) => (string) old($field, $server->{$field} ?? '');
-    $checked = fn (string $field) => session()->hasOldInput() ? old($field) !== null : (bool) $server->{$field};
+    // An unticked box sends nothing, so the name tells whether the Details form was the one refused. It can be null.
+    $checked = fn (string $field) => array_key_exists('label', session()->getOldInput()) ? old($field) !== null : (bool) $server->{$field};
     $crumbs = [['label' => 'Lobby servers', 'href' => '/moderation/lobby-servers'], ['label' => $server->label]];
 @endphp
 
