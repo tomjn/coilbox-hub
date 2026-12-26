@@ -32,7 +32,7 @@ class ReplaysGuessLobbyServersTest extends ModerationTestCase
         $this->replayMirror();
         Queue::fake();
         foreach ([['Beyond All Reason', self::S4], ['Zero-K', 'zero-k.info'], ['Recoil', 'lobby.recoilengine.org'], ['Other', 'other.test']] as [$label, $host]) {
-            $this->assertNull(LobbyServers::create($label, $host, 8200, self::MODERATOR));
+            $this->assertSame([], LobbyServers::add(['label' => $label, 'host' => $host, 'port' => 8200], self::MODERATOR)['errors']);
         }
     }
 

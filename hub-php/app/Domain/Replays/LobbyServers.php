@@ -274,19 +274,6 @@ final class LobbyServers
     }
 
     /**
-     * Adds a server with no address name, so it is off `/servers` until it has
-     * one. The moderators' form goes through {@see add} instead.
-     *
-     * @return string|null what is wrong, or null when the server was added
-     */
-    public static function create(string $label, string $host, int $port, string $by): ?string
-    {
-        $errors = self::add(['label' => $label, 'host' => $host, 'port' => $port], $by)['errors'];
-
-        return $errors === [] ? null : reset($errors);
-    }
-
-    /**
      * Adds a server with its first address and its address name. An empty `slug` says "work one out
      * from the name": the name as a slug, cut to 40 characters, with `-2`,
      * `-3` and so on after it while another server has it, or the host when

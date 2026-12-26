@@ -49,7 +49,7 @@ class PlayersTest extends ModerationTestCase
 
     private function server(string $label, string $host, string $slug): int
     {
-        $this->assertNull(LobbyServers::create($label, $host, 8200, self::MODERATOR));
+        $this->assertSame([], LobbyServers::add(['label' => $label, 'host' => $host, 'port' => 8200], self::MODERATOR)['errors']);
         $id = (int) DB::table('lobby_server')->where('label', $label)->value('id');
         $this->assertNull(LobbyServers::setSlug($id, $slug));
 
@@ -203,8 +203,8 @@ class PlayersTest extends ModerationTestCase
 
     public function test_moderators_set_a_servers_address_name(): void
     {
-        $this->assertNull(LobbyServers::create('Beyond All Reason', self::S4, 8200, self::MODERATOR));
-        $this->assertNull(LobbyServers::create('Spring', self::SFC, 8200, self::MODERATOR));
+        $this->assertSame([], LobbyServers::add(['label' => 'Beyond All Reason', 'host' => self::S4, 'port' => 8200], self::MODERATOR)['errors']);
+        $this->assertSame([], LobbyServers::add(['label' => 'Spring', 'host' => self::SFC, 'port' => 8200], self::MODERATOR)['errors']);
         $this->grantCapability();
         $bar = (int) DB::table('lobby_server')->where('label', 'Beyond All Reason')->value('id');
         $spring = (int) DB::table('lobby_server')->where('label', 'Spring')->value('id');

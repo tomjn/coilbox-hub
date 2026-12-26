@@ -47,7 +47,7 @@ class ReplayServerFactionVersionFilterTest extends ModerationTestCase
 
     private function server(string $label, string $host, ?string $slug, bool $listed = true): int
     {
-        $this->assertNull(LobbyServers::create($label, $host, 8200, self::MODERATOR));
+        $this->assertSame([], LobbyServers::add(['label' => $label, 'host' => $host, 'port' => 8200], self::MODERATOR)['errors']);
         $id = (int) DB::table('lobby_server')->where('label', $label)->value('id');
         if ($slug !== null) {
             $this->assertNull(LobbyServers::setSlug($id, $slug));

@@ -65,7 +65,7 @@ class LineBreakLimitTest extends ModerationTestCase
 
     private function server(): int
     {
-        $this->assertNull(LobbyServers::create('A server', 'lobby.example.org', 8200, self::MODERATOR));
+        $this->assertSame([], LobbyServers::add(['label' => 'A server', 'host' => 'lobby.example.org', 'port' => 8200], self::MODERATOR)['errors']);
 
         return (int) DB::table('lobby_server')->value('id');
     }

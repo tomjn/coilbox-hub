@@ -62,7 +62,7 @@ class PlayerPageTest extends ModerationTestCase
 
     private function server(?string $slug = 'bar'): int
     {
-        $this->assertNull(LobbyServers::create('Beyond All Reason', self::HOST, 8200, self::MODERATOR));
+        $this->assertSame([], LobbyServers::add(['label' => 'Beyond All Reason', 'host' => self::HOST, 'port' => 8200], self::MODERATOR)['errors']);
         $id = (int) DB::table('lobby_server')->value('id');
         if ($slug !== null) {
             $this->assertNull(LobbyServers::setSlug($id, $slug));
@@ -458,7 +458,7 @@ class PlayerPageTest extends ModerationTestCase
 
     private function otherServer(): void
     {
-        $this->assertNull(LobbyServers::create('SpringRTS', 'lobby.springrts.com', 8200, self::MODERATOR));
+        $this->assertSame([], LobbyServers::add(['label' => 'SpringRTS', 'host' => 'lobby.springrts.com', 'port' => 8200], self::MODERATOR)['errors']);
         $this->assertNull(LobbyServers::setSlug((int) DB::table('lobby_server')->where('label', 'SpringRTS')->value('id'), 'spring'));
     }
 
