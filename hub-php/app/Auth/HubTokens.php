@@ -9,7 +9,7 @@ use Illuminate\Support\Str;
 use Laravel\Sanctum\PersonalAccessToken;
 
 /**
- * Coilbox's tokens once the hub signs it in (#602, part 3c). Access tokens are
+ * Coilbox's tokens (#602). Access tokens are
  * Sanctum's, `id|secret`, stored hashed and good for
  * `hub.tokens.access_seconds`. Refresh tokens are the hub's own, stored hashed
  * in `auth_refresh_token`, and change on every use as Supabase's did.

@@ -168,8 +168,7 @@ final class Upload
 
     /**
      * Whether the uploader may skip the queue: `can_publish_unreviewed` or
-     * `can_moderate`. Asked with the uploader's own client, because
-     * `has_capability()` answers for the caller. False when unanswerable.
+     * `can_moderate`. Asked of the uploader's own caller. False when unanswerable.
      */
     public static function skipsQueue(Caller $user): bool
     {

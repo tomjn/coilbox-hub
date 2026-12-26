@@ -33,8 +33,6 @@ final class Units
      * The grid's own shape of the query string, parsed and bounded. Values may
      * be strings or lists of them, as a query string arrives.
      *
-     * Returns `['q' => ?string, 'retired' => bool, 'faction' => ?string, 'page' => int]`.
-     *
      * @param  array<string, string|list<string>|null>  $params
      * @return array{q: ?string, retired: bool, faction: ?string, page: int}
      */
@@ -92,8 +90,7 @@ final class Units
             if ($filters['q'] !== null) {
                 // Either name is a name. A visitor who typed "commander" is
                 // looking for armcom, whose def key does not say Commander.
-                // `%` and `_` match as they did in the old `ilike` filter, and
-                // `*` is `%`.
+                // `%` and `_` are wildcards in the search, and `*` is `%`.
                 $pattern = '%'.str_replace('*', '%', $filters['q']).'%';
                 $like = 'lower(%s) like lower(?)'.(DB::connection()->getDriverName() === 'sqlite' ? " escape '\\'" : '');
                 $query->where(fn (Builder $named) => $named->whereRaw(sprintf($like, 'u.unit_name'), [$pattern])

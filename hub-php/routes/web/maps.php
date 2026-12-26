@@ -19,7 +19,7 @@ Route::get('/map/{slug}/mirror', [DownloadRedirectController::class, 'mapMirror'
 Route::post('/map/{slug}/report', [MapReportController::class, 'store']);
 
 // A map's owner, an owner of one of its authors, or a moderator. Each write
-// asks can_edit_map before it writes.
+// asks MapEdits::canEdit() before it writes.
 Route::get('/map/{slug}/edit', [MapEditController::class, 'edit']);
 Route::post('/map/{slug}/edit/downloads', [MapEditController::class, 'downloads']);
 Route::post('/map/{slug}/ownership', [MapEditController::class, 'requestOwnership']);

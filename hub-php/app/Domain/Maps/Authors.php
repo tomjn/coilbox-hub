@@ -3,9 +3,9 @@
 namespace App\Domain\Maps;
 
 /**
- * How a credit becomes an author key, `public.author_credits` and
- * `public.author_key` in PHP (#599). The same rules key a credit when a map
- * is submitted and when a reader filters by author, so the two always agree.
+ * How a credit becomes an author key (#599). The same rules key a credit when
+ * a map is submitted and when a reader filters by author, so the two always
+ * agree.
  */
 final class Authors
 {
@@ -19,8 +19,8 @@ final class Authors
     private const SPACE = '[\s\p{Z}]';
 
     /**
-     * `author_credits`: one credit string split into its authors on `&`, `+`,
-     * `,` and the word `and`, each trimmed, blanks dropped.
+     * One credit string split into its authors on `&`, `+`, `,` and the word
+     * `and`, each trimmed, blanks dropped.
      *
      * @return list<string>
      */
@@ -32,9 +32,8 @@ final class Authors
     }
 
     /**
-     * `author_key`: lower cased, a clan tag in brackets dropped from either
-     * end, punctuation and spaces trimmed from both ends, and runs of spaces
-     * made one.
+     * Lower cased, a clan tag in brackets dropped from either end, punctuation
+     * and spaces trimmed from both ends, and runs of spaces made one.
      */
     public static function key(?string $credit): string
     {
@@ -48,8 +47,7 @@ final class Authors
     }
 
     /**
-     * `resolved_author_key`: the key a maintainer merged this one into, or
-     * itself.
+     * The key a maintainer merged this one into, or itself.
      *
      * @param  array<string, string>  $aliases  from key => to key
      */

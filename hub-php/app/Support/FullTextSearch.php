@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\DB;
  * of a word. SQLite, which the tests run on locally, has no full text index or
  * `regexp`, so there every part uses `like` anywhere in the text.
  *
- * MariaDB does not stem words, so `glittering` no longer finds Glitters.
+ * MariaDB does not stem words, so `glittering` does not find Glitters.
  */
 final class FullTextSearch
 {

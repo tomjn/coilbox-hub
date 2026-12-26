@@ -24,11 +24,11 @@ use RuntimeException;
  * a game. Hiding, featuring and deciding offers are {@see GameDecisions}.
  *
  * Each edit asks {@see Editor::editable()} first, with the visitor's own
- * client, so a refusal says so before any write is tried. The writes go
+ * caller, so a refusal says so before any write is tried. The writes go
  * through {@see GameWrites}, which holds who may change what. The art is
  * written only after that check found the game.
  *
- * Every method answers `['ok' => bool, 'message' => string]`, shown beside
+ * Each edit answers `['ok' => bool, 'message' => string]`, shown beside
  * the form. A null session means signed out.
  */
 final class GameEdits
@@ -341,7 +341,7 @@ final class GameEdits
     /**
      * A logo, banner or card from the edit page. The art columns are not ones
      * {@see GameWrites::update()} lets an owner set, so the picture is stored
-     * and the row written only after the visitor's own client finds the game
+     * and the row written only after the visitor's own caller finds the game
      * editable.
      *
      * @return array{ok: bool, message: string}

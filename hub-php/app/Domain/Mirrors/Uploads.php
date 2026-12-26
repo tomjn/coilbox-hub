@@ -212,7 +212,7 @@ final class Uploads
 
     /**
      * Reserves an upload on a healthy mirror for `$user`, or answers why
-     * not. Was `begin_archive_upload`.
+     * not.
      *
      * @param  array<string, mixed>  $facts  checked by {@see UploadFacts::parse()}
      * @return array<string, mixed>
@@ -306,7 +306,7 @@ final class Uploads
 
     /**
      * One of `$user`'s uploads, its reservation extended while it is still
-     * uploading. Null for anybody else's. Was `archive_upload_status`.
+     * uploading. Null for anybody else's.
      *
      * @return array{id: string, kind: string, state: string, filename: string, reserved_until: int|null}|null
      */

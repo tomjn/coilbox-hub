@@ -161,7 +161,7 @@ final class GameDecisions
     }
 
     /**
-     * Put a game above the rule on the listing. Asks `is_moderator` and
+     * Put a game above the rule on the listing. Asks `Access::isModerator()` and
      * nothing else, because an owner may hide their game but not feature it.
      *
      * @return array{ok: bool, message: string}

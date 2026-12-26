@@ -13,8 +13,8 @@ use Laravel\Socialite\Two\InvalidStateException;
 use Throwable;
 
 /**
- * Coilbox's sign in once the hub runs it (#602, part 3c), the steps Supabase
- * Auth ran for `/api/v1/auth/authorize` and the `pkce` grant (#592).
+ * Coilbox's sign in (#602), the steps Supabase Auth ran for
+ * `/api/v1/auth/authorize` and the `pkce` grant (#592).
  *
  * 1. Coilbox opens the browser at `/api/v1/auth/authorize` with a provider, a
  *    PKCE challenge and a loopback `redirect_to`.

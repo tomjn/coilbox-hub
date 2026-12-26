@@ -16,10 +16,10 @@ use Illuminate\Support\Facades\DB;
 /**
  * Saying that several author keys are one person (issues #193 and #442).
  *
- * `public.author_key` folds case and clan tags. What no rule can know is that
+ * {@see Authors::key} folds case and clan tags. What no rule can know is that
  * `bherith` is a typo or that `original from Beherith` is Beherith, and
- * `public.author_alias` records that judgement. An alias resolves once and
- * stops, and `merge_author_keys` keeps it that way.
+ * `author_alias` records that judgement. An alias resolves once and stops, and
+ * {@see merge} keeps it that way.
  */
 final class AuthorMerge
 {
@@ -43,7 +43,7 @@ final class AuthorMerge
         }
     }
 
-    /** An `ilike` pattern for a search anywhere in a key, or null for none. */
+    /** A `like` pattern for a search anywhere in a key, or null for none. */
     public static function searchPattern(?string $search): ?string
     {
         $trimmed = trim($search ?? '');

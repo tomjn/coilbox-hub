@@ -25,9 +25,9 @@ class DownloadRedirectController extends Controller
     }
 
     /**
-     * A map card's download button. A random hub mirror copy, so no one mirror
-     * carries every download. Only a hub mirror copy carries a hash. With none
-     * left since the listing was drawn, the map page says where else to look.
+     * A map card's download button. A random copy the hub holds a hash for, so
+     * no one mirror carries every download. With none left since the listing
+     * was drawn, the map page says where else to look.
      */
     public function mapMirror(Request $request, string $slug): RedirectResponse
     {

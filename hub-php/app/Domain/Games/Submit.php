@@ -8,8 +8,8 @@ use Illuminate\Database\QueryException;
 /**
  * The database half of a game facts submission: the
  * digest the hub works out for itself, and the one call that decides and
- * writes the whole game in {@see FactsWriter}, because one request touches
- * five tables and a retirement pass that needs the whole unit list.
+ * writes the whole game in {@see FactsWriter}, because one request writes
+ * several tables and a retirement pass that needs the whole unit list.
  *
  * Only the hub's own server code may call these.
  */

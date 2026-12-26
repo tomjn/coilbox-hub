@@ -17,7 +17,7 @@ use RuntimeException;
  *
  * Reads see every moderation state. They never select `path`: a pending row's path names an
  * object nobody has reviewed, so it stays on the server and the browser gets
- * `/moderation/assets/<id>` instead, which checks `is_moderator()` per request.
+ * `/moderation/assets/<id>` instead, which checks `Access::moderatorCaller()` per request.
  *
  * The three writes take the moderator's own session, so the trail names the
  * decider, and {@see PictureModeration} checks it may moderate.
@@ -95,8 +95,7 @@ final class Queue
 
     /**
      * Which of these assets somebody has reported different source bytes for.
-     * A second read
-     * rather than an embed, and a failure is no marks rather than no queue.
+     * A failure is no marks rather than no queue.
      *
      * @param  list<string>  $assetIds
      * @return array<string, true>

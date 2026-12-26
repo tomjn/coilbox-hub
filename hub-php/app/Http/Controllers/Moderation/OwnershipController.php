@@ -11,9 +11,8 @@ use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
- * `/moderation/ownership`: every request to own a game, a map, an author's
- * maps or a widget, filtered by kind and state, and the one route that
- * decides them (#732). See {@see OwnershipRequests}.
+ * `/moderation/ownership`: every ownership request, filtered by kind and
+ * state, and the one route that decides them (#732). See {@see OwnershipRequests}.
  */
 class OwnershipController extends ModerationController
 {

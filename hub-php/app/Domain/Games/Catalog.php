@@ -3,10 +3,8 @@
 namespace App\Domain\Games;
 
 /**
- * What every reader of the game catalog tables needs to agree on, such as what
- * counts as a usable link (#223). The column list is held by the
- * `20260821100000_game_catalog.sql` migration, so rows are plain arrays with
- * the column names as keys.
+ * Reading the JSON columns of the game catalogue tables (#223).
+ * Rows are plain arrays with the column names as keys.
  */
 final class Catalog
 {

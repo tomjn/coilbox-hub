@@ -113,7 +113,7 @@ final class FactsWriter
                 }
             }
 
-            // Factions are always accepted, so only units can show new facts.
+            // A faction answers accepted whether or not it changed, so only units can show new facts.
             $reported = array_filter($units, fn (array $unit) => in_array($unit['outcome'], ['accepted', 'recorded'], true));
             if ($isNew || $reported !== []) {
                 $points = CommunityPoints::award($submittedBy, CommunityPoints::GAME_FACTS, $gameId.':'.$release);

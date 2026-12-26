@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * A match stats file, as Coilbox's `docs/reference/match-stats-format.md`
  * describes it (#900). It is one gzip JSON object with tables written as
- * columns. This reader knows versions 1 to 5: the header, `unitTypes`,
+ * columns. This reader knows versions 1 to 9: the header, `unitTypes`,
  * `composition` and `value`, version 2's `kills` and `teamUnitTypes`,
  * version 3's `mobile` column on `unitTypes`, version 4's `battles` with
  * its `battleRules`, version 5's `advantage` and `keyMoments` with their

@@ -63,7 +63,7 @@ final class SkinModeration
     /**
      * Takes a listing down and upholds every open report on it, each reporter
      * earning their points as for any upheld report. The caller has checked they
-     * are a moderator and passes their client. Answers how many reports closed,
+     * are a moderator. Answers how many reports closed,
      * or null when there is no listed skin with this id.
      */
     public static function remove(string $moderatorId, string $skinId): ?int

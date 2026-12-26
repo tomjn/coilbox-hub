@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Tests\Concerns\SeedsGameUnitFacts;
 use Tests\TestCase;
 
-/** These cover the queue read. */
+/** Reading the queue of waiting offers. */
 class OffersTest extends TestCase
 {
     use RefreshDatabase;

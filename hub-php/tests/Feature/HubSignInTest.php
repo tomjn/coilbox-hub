@@ -19,7 +19,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Http\Message\RequestInterface;
 use Tests\TestCase;
 
-/** The browser sign in once it runs on the hub (#602, part 3b). */
+/** The browser sign in (#602). */
 class HubSignInTest extends TestCase
 {
     use RefreshDatabase;

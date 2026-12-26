@@ -327,7 +327,7 @@ class UploadTest extends TestCase
     public function test_a_replacement_goes_back_to_the_queue_as_the_uploaders(): void
     {
         $this->world(['existing' => $this->held(['bytes_missing_at' => self::LOST, 'approval_source' => 'moderator'])]);
-        // The database refuses to hand a picture to another account that lacks this.
+        // `AssetWrites` refuses to hand a picture to another account that lacks this.
         DB::table('user_capability')->insert(['user_id' => 'new-owner', 'capability' => 'can_replace_any_asset', 'granted_at' => '2026-01-01 00:00:00.000000']);
         $id = Upload::write('new-owner', $this->declaration(), self::HASH, 'p', ['width' => 128, 'height' => 128], 'held', false);
         $this->assertSame('held', $id);
