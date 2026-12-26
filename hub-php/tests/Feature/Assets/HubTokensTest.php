@@ -5,10 +5,13 @@ namespace Tests\Feature\Assets;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Psr7\Response;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
+use PDOException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -26,6 +29,9 @@ class HubTokensTest extends TestCase
     private const LOOPBACK = 'http://127.0.0.1:41234/oauth2callback?state=coilbox-state';
 
     private const VERIFIER = 'a-verifier-that-is-long-enough-for-pkce-0123456789';
+
+    /** What a failure on the hub's side adds to Coilbox's address. */
+    private const FAULT = '&error=server_error&error_description=Could%20not%20sign%20you%20in%20just%20now.%20Try%20again.';
 
     /** The fields of Supabase's `/auth/v1/token` answer, in its order (#592). */
     private const ANSWER = ['access_token', 'token_type', 'expires_in', 'expires_at', 'refresh_token', 'user'];
@@ -249,6 +255,67 @@ class HubTokensTest extends TestCase
 
         $this->getJson('/api/v1/profile', ['Authorization' => 'Bearer '.$tokens['access_token']])->assertStatus(401);
         $this->refresh($tokens['refresh_token'])->assertStatus(400)->assertJsonPath('error_code', 'user_banned');
+    }
+
+    public function test_a_banned_account_goes_back_to_coilbox_as_banned(): void
+    {
+        Exceptions::fake();
+        DB::table('auth_user')->where('id', self::ALICE)->update(['banned_until' => '9999-12-31 23:59:59.000000']);
+
+        $this->assertSame(
+            self::LOOPBACK.'&error=access_denied&error_code=user_banned&error_description=User%20is%20banned',
+            $this->finishFailing(null),
+        );
+        $this->assertSame(0, DB::table('auth_sign_in')->count());
+        Exceptions::assertNothingReported();
+    }
+
+    /** @return array<string, array{string}> */
+    public static function faults(): array
+    {
+        return [
+            'finding the account' => ['/^select .* from .auth_identity./'],
+            'keeping the code' => ['/^update .auth_sign_in./'],
+        ];
+    }
+
+    #[DataProvider('faults')]
+    public function test_a_database_fault_goes_back_to_coilbox_as_a_fault_and_is_reported(string $fault): void
+    {
+        Exceptions::fake();
+
+        $this->assertSame(self::LOOPBACK.self::FAULT, $this->finishFailing($fault));
+        $this->assertSame(0, DB::table('auth_sign_in')->count());
+        Exceptions::assertReportedCount(1);
+        Exceptions::assertReported(QueryException::class);
+    }
+
+    public function test_a_fault_that_also_stops_the_tidy_up_still_goes_back_to_coilbox(): void
+    {
+        Exceptions::fake();
+
+        $this->assertSame(self::LOOPBACK.self::FAULT, $this->finishFailing('/^(select .* from .auth_identity.|delete from .auth_sign_in.)/'));
+        Exceptions::assertReportedCount(2);
+    }
+
+    /**
+     * Comes back from the provider while queries matching `$fault` fail, and
+     * answers the address the browser is sent to.
+     */
+    private function finishFailing(?string $fault): string
+    {
+        $state = $this->stateFor('github');
+        $this->fakeGithub();
+        if ($fault !== null) {
+            DB::connection()->beforeExecuting(function (string $query, array $bindings) use ($fault) {
+                if (preg_match($fault, $query)) {
+                    throw new QueryException('testing', $query, $bindings, new PDOException('server has gone away'));
+                }
+            });
+        }
+
+        return (string) $this->get('/auth/github/callback?code=provider-code&state='.rawurlencode($state))
+            ->assertStatus(302)->headers->get('Location');
     }
 
     /** @param array<string, string> $override */

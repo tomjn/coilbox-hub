@@ -11,11 +11,14 @@ use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Middleware;
 use GuzzleHttp\Psr7\Response;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
+use PDOException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Http\Message\RequestInterface;
 use Tests\TestCase;
@@ -253,12 +256,31 @@ class HubSignInTest extends TestCase
         $this->assertNotContains(session('hub.user_id'), [self::ALICE, self::BOB]);
     }
 
+    public function test_a_database_fault_during_sign_in_asks_to_try_again_and_is_reported(): void
+    {
+        Exceptions::fake();
+        $this->account(self::ALICE, 'alice@example.test', [['github', self::PROVIDER_ID]]);
+        DB::connection()->beforeExecuting(function (string $query, array $bindings) {
+            if (preg_match('/^select .* from .auth_identity./', $query)) {
+                throw new QueryException('testing', $query, $bindings, new PDOException('server has gone away'));
+            }
+        });
+
+        $this->signInWith('github', [])->assertRedirect('/?error=sign_in_failed&provider=github');
+
+        $this->assertNull(session('hub'));
+        Exceptions::assertReportedCount(1);
+        Exceptions::assertReported(QueryException::class);
+    }
+
     public function test_a_banned_account_cannot_sign_in(): void
     {
+        Exceptions::fake();
         $this->account(self::ALICE, 'alice@example.test', [['github', self::PROVIDER_ID]], ['banned_until' => '2999-01-01 00:00:00.000000']);
 
         $this->signInWith('github', [])->assertRedirect('/?error=sign_in_failed&provider=github');
         $this->assertNull(session('hub'));
+        Exceptions::assertNothingReported();
     }
 
     public function test_the_redirect_after_sign_in_stays_on_the_site(): void
