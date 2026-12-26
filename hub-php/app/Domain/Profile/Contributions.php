@@ -7,6 +7,7 @@ use App\Domain\Gallery\GalleryQuery;
 use App\Domain\Gallery\Items;
 use App\Domain\Games\GameArt;
 use App\Domain\Games\Viewer;
+use App\Domain\Maps\AuthorNames;
 use App\Domain\Maps\Authors;
 use App\Domain\Maps\Browse;
 use App\Domain\Maps\Listing;
@@ -130,10 +131,7 @@ final class Contributions
         if ($keys === []) {
             return [];
         }
-        $aliases = [];
-        foreach (DB::table('author_alias')->whereIn('from_key', $keys)->get(['from_key', 'to_key']) as $alias) {
-            $aliases[(string) $alias->from_key] = (string) $alias->to_key;
-        }
+        $aliases = AuthorNames::aliases($keys);
 
         return array_values(array_unique(array_map(fn (string $key) => Authors::resolve($key, $aliases), $keys)));
     }
