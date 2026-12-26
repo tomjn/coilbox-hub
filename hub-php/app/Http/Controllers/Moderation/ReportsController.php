@@ -151,7 +151,7 @@ class ReportsController extends ModerationController
     /**
      * Put back an item a moderator withdrew (#782), from the queue's undo or
      * the item's withdrawn page. A non-moderator is refused with a 403, or
-     * sent to enter a code or enrol if that is what stands in the way.
+     * sent to enter a code if that is what stands in the way.
      */
     public function restore(Request $request): RedirectResponse
     {
@@ -159,7 +159,7 @@ class ReportsController extends ModerationController
         $userId = HubSession::userId();
         if ($client === null || $userId === null) {
             $access = Access::capabilityAccess('can_moderate');
-            abort_if(! in_array($access, ['verify', 'enrol'], true), 403);
+            abort_if($access !== 'verify', 403);
 
             return Access::refuse('/moderation');
         }

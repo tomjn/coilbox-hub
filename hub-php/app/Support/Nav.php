@@ -9,7 +9,7 @@ use App\Auth\HubSession;
  *
  * PHP renders every page and caches the data rather than the HTML, so the header is drawn on the server from the session. The sign in
  * work stores `['id', 'name', 'moderation']` under the `nav` session key.
- * `moderation` is `granted`, `verify`, `enrol` or `none`.
+ * `moderation` is `granted`, `verify` or `none`.
  */
 final class Nav
 {

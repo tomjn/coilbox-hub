@@ -18,9 +18,7 @@ final class Capabilities
 {
     /**
      * `none` without the capability, `granted` in a session that entered a
-     * second factor or for an account with none, otherwise `verify`. `enrol`
-     * would follow from a rule that every holder must have a second factor,
-     * which the hub does not have.
+     * second factor or for an account with none, otherwise `verify`.
      */
     public static function access(?Caller $session, string $capability): string
     {
