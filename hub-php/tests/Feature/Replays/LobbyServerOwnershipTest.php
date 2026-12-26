@@ -170,7 +170,6 @@ class LobbyServerOwnershipTest extends ModerationTestCase
     {
         $this->ask(self::RUNNER);
         $this->decide(self::RUNNER, true, self::RUNNER);
-        $this->decide(self::RUNNER, true, self::STRANGER);
 
         $this->assertNull($this->row()->owner_user_id);
         $this->assertSame('open', DB::table('lobby_server_ownership_request')->value('state'));

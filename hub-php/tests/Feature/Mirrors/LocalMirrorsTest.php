@@ -293,12 +293,11 @@ class LocalMirrorsTest extends ModerationTestCase
         $iso = fn (?DateTimeInterface $at) => $at === null ? null : CarbonImmutable::instance($at)->toIso8601String();
         $status = array_map(fn (array $a) => array_replace($a, [
             'created_at' => $iso($a['created_at']), 'listed_at' => $iso($a['listed_at']), 'removed_at' => $iso($a['removed_at']),
-            'mirrors' => array_map(fn (array $m) => array_replace($m, ['last_seen_at' => $iso($m['last_seen_at'])]), $a['mirrors']),
         ]), ArchivePages::forMap($session, self::MAP));
         $this->assertSame([[
             'filename' => 'Comet Catcher 1.8.sd7', 'state' => 'listed', 'created_at' => '2026-11-18T09:00:00+00:00',
             'listed_at' => '2026-11-18T10:00:00+00:00', 'removed_at' => null, 'removal_reason' => null, 'mine' => true,
-            'mirrors' => [['name' => 'jj.darkstars.co.uk', 'linked' => true, 'last_seen_at' => '2026-11-18T10:00:00+00:00']],
+            'mirrors' => [['name' => 'jj.darkstars.co.uk', 'linked' => true]],
         ]], $status);
     }
 }

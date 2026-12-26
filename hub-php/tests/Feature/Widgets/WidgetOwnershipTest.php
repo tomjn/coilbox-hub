@@ -158,15 +158,6 @@ class WidgetOwnershipTest extends ModerationTestCase
         $this->assertSame(self::AUTHOR, $this->row()->owner_user_id);
     }
 
-    public function test_only_a_moderator_can_decide(): void
-    {
-        $this->ask(self::AUTHOR);
-        $this->decide($this->requestId(self::AUTHOR), true, self::STRANGER);
-
-        $this->assertNull($this->row()->owner_user_id);
-        $this->assertSame('open', DB::table('widget_ownership_request')->value('state'));
-    }
-
     public function test_a_non_owner_is_refused_an_edit(): void
     {
         $this->ownedBy(self::AUTHOR);

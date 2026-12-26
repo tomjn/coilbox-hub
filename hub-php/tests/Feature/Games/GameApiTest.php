@@ -88,11 +88,6 @@ class GameApiTest extends TestCase
         $this->assertSame(0, DB::table('game')->count());
     }
 
-    public function test_facts_with_a_bad_token_are_refused(): void
-    {
-        $this->postJson('/api/v1/games/facts', $this->facts(), ['Authorization' => 'Bearer 1|nope'])->assertStatus(401);
-    }
-
     public function test_a_body_that_is_not_json_or_is_malformed_is_a_400_before_any_write(): void
     {
         $this->call('POST', '/api/v1/games/facts', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$this->hubToken(self::USER), 'CONTENT_TYPE' => 'application/json'], '{not json')

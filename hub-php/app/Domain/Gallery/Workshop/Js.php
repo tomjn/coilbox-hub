@@ -30,12 +30,6 @@ final class Js
         return is_float($value) && is_finite($value) && floor($value) === $value;
     }
 
-    /** A decoded JSON object, which `typeof x === "object" && !Array.isArray(x)` accepts. */
-    public static function isRecord(mixed $value): bool
-    {
-        return $value instanceof stdClass;
-    }
-
     /** `Object.keys` and `Object.entries` order: integer-like keys ascending, then the rest as written. @return list<array{string, mixed}> */
     public static function entries(mixed $value): array
     {
@@ -55,12 +49,6 @@ final class Js
         }
 
         return [...$out, ...$rest];
-    }
-
-    /** Code point order, which is also UTF-8 byte order. */
-    public static function compareKeys(string|int $a, string|int $b): int
-    {
-        return strcmp((string) $a, (string) $b);
     }
 
     /** A map with its keys in code point order. @return list<array{string, mixed}> */

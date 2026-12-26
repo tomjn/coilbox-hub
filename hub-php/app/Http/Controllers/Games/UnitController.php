@@ -139,7 +139,7 @@ class UnitController extends Controller
         return new JsonResponse($units, 200, ['Cache-Control' => Api::SUCCESS_CACHE], Api::JSON_FLAGS);
     }
 
-    private function compareUnits(string $shortname, string $unit, ?string $asked, ?string $askedRelease): View
+    private function compareUnits(string $shortname, string $unit, string $asked, ?string $askedRelease): View
     {
         // A hidden game is invisible at every level, as on the game's own page.
         $game = Cached::gamePage($shortname);
@@ -162,9 +162,8 @@ class UnitController extends Controller
             'gameName' => $gameName,
             'unitLabel' => $self['label'],
             'resolved' => $resolved,
-            'asked' => $asked,
             'askedRelease' => $askedRelease,
-            'pickerCurrent' => $found ? $resolved['unit']['name'] : ($asked !== null ? Js::trim($asked) : null),
+            'pickerCurrent' => $found ? $resolved['unit']['name'] : Js::trim($asked),
             'pickerLabel' => $found ? 'Compare with a different unit' : 'Compare with',
             'title' => 'Compare '.$self['label'].' with '.($found ? $resolved['unit']['label'] : 'another unit').' - '.$gameName,
         ];

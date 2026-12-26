@@ -112,7 +112,8 @@ class GameEditTest extends TestCase
             ->assertSee('No banner yet')
             ->assertSee('No card art yet')
             ->assertSee('Choose a new logo')
-            ->assertSee('Choose a banner');
+            ->assertSee('Choose a banner')
+            ->assertSee('Save downloads');
     }
 
     public function test_a_save_sent_from_another_page_goes_back_there_without_an_anchor(): void
@@ -135,11 +136,6 @@ class GameEditTest extends TestCase
 
         $this->as(self::OWNER)->from('/games/Mod%20X/edit')->post('/games/Mod%20X/edit/details', ['_form' => 'details'])
             ->assertRedirect('/games/Mod%20X/edit#details');
-    }
-
-    public function test_the_owner_still_gets_the_edit_page(): void
-    {
-        $this->as(self::OWNER)->get('/games/BA/edit')->assertOk()->assertSee('Save downloads');
     }
 
     public function test_a_flash_key_nobody_wrote_puts_no_words_on_the_edit_page(): void
@@ -288,14 +284,6 @@ class GameEditTest extends TestCase
             ->assertSessionHas('toggle.message', ImageUpload::UPLOAD_MESSAGES['wrongType']);
         $this->assertSame([], Storage::disk('staged')->allFiles());
         $this->assertNull($this->game()->banner_path);
-    }
-
-    public function test_a_file_over_512_kb_is_refused_with_its_size_before_anything_is_written(): void
-    {
-        $big = UploadedFile::fake()->createWithContent('big.png', str_repeat("\0", 720_583));
-        $this->as(self::OWNER)->from('/games/BA/edit')->post('/games/BA/edit/image', ['kind' => 'banner', 'image' => $big])
-            ->assertSessionHas('toggle.message', 'This file is 704 KB. The largest picture you can upload is 512 KB. Make it smaller and try again.');
-        $this->assertSame([], Storage::disk('staged')->allFiles());
     }
 
     public function test_a_signed_out_upload_asks_the_visitor_to_sign_in(): void

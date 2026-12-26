@@ -98,9 +98,4 @@ final class Asset
     {
         return in_array($value, self::mapVariants(), true);
     }
-
-    public static function isModeratorRejectionKind(string $value): bool
-    {
-        return in_array($value, self::MODERATOR_REJECTION_KINDS, true);
-    }
 }

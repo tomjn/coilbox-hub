@@ -70,11 +70,6 @@ final class SearchParams
         return $this->getAll($name)[0] ?? null;
     }
 
-    public function has(string $name): bool
-    {
-        return $this->get($name) !== null;
-    }
-
     /**
      * Each key as a bare string when given once, or a list when given more
      * than once.

@@ -142,23 +142,15 @@ final class Page
      *
      * @return list<array<string, mixed>>
      */
-    private static function mirrorCopies(?string $gameId): array
+    private static function mirrorCopies(string $gameId): array
     {
-        if ($gameId === null) {
-            return [];
-        }
         try {
-            $copies = Sources::gameUploads($gameId);
+            return Sources::gameUploads($gameId);
         } catch (QueryException) {
             HubCache::doNotKeep();
 
             return [];
         }
-
-        return is_array($copies) ? array_values(array_filter(
-            $copies,
-            fn ($copy) => is_array($copy) && ($copy['kind'] ?? null) === 'url' && is_string($copy['value'] ?? null) && is_string($copy['filename'] ?? null),
-        )) : [];
     }
 
     /**

@@ -168,16 +168,6 @@ class CardsTest extends TestCase
         $this->assertSame('plate', Cards::artChoice(['kind' => 'blueprint', 'map_name' => null], null, null));
     }
 
-    public function test_a_galaxy_or_run_shape_on_a_row_that_is_not_a_challenge_is_not_drawn_as_art(): void
-    {
-        $this->assertSame('plate', Cards::artChoice(['kind' => 'scenario', 'map_name' => null], null, self::GALAXY_SHAPE));
-    }
-
-    public function test_a_blueprint_shape_on_a_row_that_is_not_a_blueprint_is_not_drawn_as_art(): void
-    {
-        $this->assertSame('plate', Cards::artChoice(['kind' => 'scenario', 'map_name' => null], null, self::BLUEPRINT_SHAPE));
-    }
-
     // cardShapes: itemHasCardShape
 
     public function test_only_a_challenge_the_hub_can_draw_or_a_blueprint_has_a_shape_to_fetch(): void

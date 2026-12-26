@@ -13,7 +13,6 @@ use App\Domain\Profile\Author;
 use App\Support\HubCache;
 use App\Support\Text;
 use Illuminate\Database\QueryException;
-use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
@@ -375,7 +374,7 @@ final class GameEdits
         $admin = Caller::server();
         try {
             Staging::putGameImage($admin, $path, $bytes, $header['mime']);
-        } catch (StagedObjectException|ConnectionException $e) {
+        } catch (StagedObjectException $e) {
             Log::error("uploadGameImage: the bucket refused {$path}", ['error' => $e->getMessage()]);
 
             return self::no($messages['notSaved']);

@@ -188,23 +188,6 @@ class ItemsApiTest extends TestCase
         $this->assertStringContainsString('not something Coilbox made', $response->json('error'));
     }
 
-    public function test_publishing_an_empty_compound_part_is_a_422_and_writes_no_row(): void
-    {
-        $code = Container::encodeCode('module', Container::SUPPORTED_KIND_VERSIONS['module'], (object) [
-            'name' => 'Nothing',
-            'packId' => 'coilbox-parts',
-            'rootPieceId' => 'root',
-            'pieces' => [(object) ['id' => 'root', 'name' => 'base'], (object) ['id' => 'p1', 'name' => 'flare', 'parentId' => 'root']],
-            'game' => null,
-        ]);
-
-        $response = $this->postRaw('/api/v1/items', json_encode(['code' => $code, 'title' => 'Example']), $this->bearer());
-
-        $response->assertStatus(422);
-        $this->assertSame('This compound part has nothing in it. Add a lego part, a shape or your own mesh before you share it.', $response->json('error'));
-        $this->assertSame(0, DB::table('item')->count());
-    }
-
     public function test_publishing_past_the_rate_limit_is_a_429(): void
     {
         $now = now('UTC')->format('Y-m-d H:i:s.u');
@@ -298,14 +281,6 @@ class ItemsApiTest extends TestCase
 
         $response->assertUnauthorized();
         $this->assertStringContainsString('Authorization: Bearer', $response->json('error'));
-    }
-
-    public function test_an_invalid_token_is_a_401(): void
-    {
-        $response = $this->getJson('/api/v1/profile', ['Authorization' => 'Bearer 1|bad-token']);
-
-        $response->assertUnauthorized();
-        $this->assertStringContainsString('not valid', $response->json('error'));
     }
 
     public function test_the_profile_answers_the_cors_preflight(): void

@@ -20,7 +20,6 @@ class AssetTest extends TestCase
     public function test_a_moderator_may_only_choose_between_the_two_real_kinds(): void
     {
         $this->assertSame(['editorial', 'safety'], $this->sorted(Asset::MODERATOR_REJECTION_KINDS));
-        $this->assertFalse(Asset::isModeratorRejectionKind('unrecorded'));
     }
 
     public function test_the_vocabulary_names_the_top_render(): void

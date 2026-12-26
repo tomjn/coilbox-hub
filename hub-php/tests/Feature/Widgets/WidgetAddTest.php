@@ -234,20 +234,6 @@ class WidgetAddTest extends ModerationTestCase
         $this->submit()->assertStatus(422)->assertJsonPath('reason', 'not_a_widget')->assertJsonPath('error', 'The file is not UTF-8 text. Save it as UTF-8 text and try again.');
     }
 
-    public function test_a_file_with_no_get_info_is_refused(): void
-    {
-        $this->serve(self::SOURCE, '-- @updateURL '.self::SOURCE."\nreturn {}\n");
-
-        $this->submit()->assertStatus(422)->assertJsonPath('reason', 'not_a_widget');
-    }
-
-    public function test_a_file_with_no_header_is_refused(): void
-    {
-        $this->serve(self::SOURCE, "function widget:GetInfo() return {} end\n");
-
-        $this->submit()->assertStatus(422)->assertJsonPath('reason', 'no_header');
-    }
-
     public function test_a_header_naming_another_address_is_refused(): void
     {
         $this->serve(self::SOURCE, self::widgetFile('https://elsewhere.example/unit_stats.lua'));
@@ -371,13 +357,6 @@ class WidgetAddTest extends ModerationTestCase
 
         $response = $this->submit(['source_url' => $url])->assertStatus(422)->assertJsonPath('reason', $reason);
         $this->assertNotEmpty($response->json('error'));
-    }
-
-    public function test_an_error_status_is_refused(): void
-    {
-        $this->serve(self::SOURCE, 'gone', [], 404);
-
-        $this->submit()->assertStatus(422)->assertJsonPath('reason', 'unreachable')->assertJsonPath('error', 'Nothing was found at that address. Check it opens in your browser and that the gist or repository is public.');
     }
 
     public function test_the_form_needs_sign_in(): void

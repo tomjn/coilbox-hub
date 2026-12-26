@@ -12,7 +12,6 @@ use stdClass;
  * full.
  *
  * The result is an array:
- *   name: string
  *   edits: overrides (unit => path => value), clones (id => clone), menus
  *          (unit => list of ops), textEdits (int), disabled (list of string)
  *   readOnlyLua: list of {title, lua, form: 'block'|'unrecognised'|null}
@@ -21,7 +20,7 @@ use stdClass;
  */
 final class Project
 {
-    /** @return array{name: string, edits: array, readOnlyLua: list<array>}|null */
+    /** @return array{edits: array, readOnlyLua: list<array>}|null */
     public static function read(mixed $payload): ?array
     {
         try {
@@ -29,9 +28,9 @@ final class Project
             // Read only to refuse what coilbox would refuse.
             self::optionalText(self::get($source, 'description'));
             self::field($source, 'gameName', fn ($v) => self::text($v), '');
+            self::field($source, 'name', fn ($v) => self::text($v), '');
 
             return [
-                'name' => self::field($source, 'name', fn ($v) => self::text($v), ''),
                 'edits' => self::has($source, 'edits') ? self::edits($source->edits) : self::edits(new stdClass),
                 'readOnlyLua' => self::field($source, 'readOnlyLua', fn ($v) => self::listOf($v, function ($block) {
                     $b = self::object($block);

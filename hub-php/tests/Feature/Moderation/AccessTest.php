@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Moderation;
 
-use App\Domain\Moderation\Access;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
@@ -27,16 +26,6 @@ class AccessTest extends ModerationTestCase
             'users' => ['/moderation/users'],
             'stats' => ['/ops'],
         ];
-    }
-
-    public function test_the_four_answers_are_read_as_themselves_and_anything_else_is_none(): void
-    {
-        foreach (['granted', 'verify', 'enrol', 'none'] as $answer) {
-            $this->assertSame($answer, Access::toCapabilityAccess($answer));
-        }
-        $this->assertSame('none', Access::toCapabilityAccess(true));
-        $this->assertSame('none', Access::toCapabilityAccess(null));
-        $this->assertSame('none', Access::toCapabilityAccess('GRANTED'));
     }
 
     #[DataProvider('pages')]

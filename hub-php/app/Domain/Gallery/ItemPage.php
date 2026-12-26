@@ -39,7 +39,6 @@ final class ItemPage
     public static function public(string $id): ?array
     {
         $view = HubCache::remember('item:'.$id, [HubCache::ITEMS, HubCache::item($id), HubCache::ASSETS, HubCache::MAPS], HubCache::HOURS, function () use ($id) {
-            $client = Caller::nobody();
             // A failed read throws, so it is not cached as "not found".
             $row = Items::first(Items::live()->where('item.id', $id)->select(self::columns()));
             if ($row === null) {
@@ -111,7 +110,7 @@ final class ItemPage
      * @param  array<string, mixed>  $item
      * @return array{map: array<string, mixed>|null, units: array<string, array<string, mixed>>, packMaps: array<string, array<string, mixed>>, catalog: array<string, array<string, mixed>>}
      */
-    public static function pictures(?Caller $admin, array $item): array
+    public static function pictures(Caller $admin, array $item): array
     {
         $mapIdentity = ($item['map_name'] ?? '') !== '' ? AssetResolver::map($item['map_name']) : null;
         $packNames = $item['kind'] === 'setup-pack' ? array_slice(Previews::setupPackMaps($item['container']), 0, ModProject::CHANGELOG_ROW_LIMIT) : [];
@@ -125,7 +124,7 @@ final class ItemPage
         $mapNames = array_values(array_unique(array_map(fn ($identity) => $identity['mapName'], $mapIdentities)));
 
         $held = AssetResolver::fetchHeldAssets([...$mapIdentities, ...$unitIdentities]);
-        $catalog = $admin !== null && $mapNames !== [] ? (Lookup::facts($admin, $mapNames) ?? []) : [];
+        $catalog = $mapNames !== [] ? (Lookup::facts($admin, $mapNames) ?? []) : [];
 
         $footprint = function (string $mapName) use ($catalog): ?array {
             $facts = $catalog[$mapName] ?? null;
