@@ -1,8 +1,5 @@
 @extends('layouts.app', ['title' => 'Games - Moderation'])
 @use('App\Support\Ui')
-@php
-    $small = 'text-sm uppercase tracking-wide text-neutral-400';
-@endphp
 
 @section('content')
 <main id="main-content" tabindex="-1" class="relative flex-1">
@@ -28,14 +25,14 @@
 
             <x-moderation.toggle-form action="/moderation/games/visibility" :fields="['hidden' => 'true']" label="Hide" form-class="flex flex-wrap items-end gap-2" :button-class="Ui::button('ghost', 'base')">
                 <div class="flex w-48 flex-col gap-1.5">
-                    <label for="hide-shortname" class="{{ $small }}">Hide a game</label>
+                    <label for="hide-shortname" class="{{ Ui::SECTION_LABEL }}">Hide a game</label>
                     <input id="hide-shortname" name="shortname" placeholder="Shortname, e.g. BA" required maxlength="64" class="{{ Ui::FIELD }}">
                 </div>
             </x-moderation.toggle-form>
 
             <x-moderation.toggle-form action="/moderation/games/version-visibility" :fields="['hidden' => 'true']" label="Hide" form-class="flex flex-wrap items-end gap-2" :button-class="Ui::button('ghost', 'base')">
                 <div class="flex flex-col gap-1.5">
-                    <label for="hide-version-game" class="{{ $small }}">Hide a release</label>
+                    <label for="hide-version-game" class="{{ Ui::SECTION_LABEL }}">Hide a release</label>
                     <div class="flex gap-2">
                         <div class="w-36"><input id="hide-version-game" name="shortname" placeholder="Shortname" required maxlength="64" class="{{ Ui::FIELD }}"></div>
                         <div class="w-44"><input name="version" placeholder="Release, e.g. 1.9.0" required maxlength="64" aria-label="Release to hide" class="{{ Ui::FIELD }}"></div>
@@ -47,7 +44,7 @@
                 <div class="flex flex-col gap-3 pt-2">
                     @if ($hiddenGames !== [])
                         <div class="flex flex-col gap-1.5">
-                            <p class="{{ $small }}">Hidden games</p>
+                            <p class="{{ Ui::SECTION_LABEL }}">Hidden games</p>
                             <ul class="flex flex-col gap-1.5">
                                 @foreach ($hiddenGames as $row)
                                     <li class="flex items-center justify-between gap-3 text-sm">
@@ -60,7 +57,7 @@
                     @endif
                     @if ($hiddenVersions !== [])
                         <div class="flex flex-col gap-1.5">
-                            <p class="{{ $small }}">Hidden releases</p>
+                            <p class="{{ Ui::SECTION_LABEL }}">Hidden releases</p>
                             <ul class="flex flex-col gap-1.5">
                                 @foreach ($hiddenVersions as $row)
                                     <li class="flex items-center justify-between gap-3 text-sm">
@@ -81,7 +78,7 @@
 
             <x-moderation.toggle-form action="/moderation/games/feature" :fields="['featured' => 'true']" label="Feature" form-class="flex flex-wrap items-end gap-2" :button-class="Ui::button('ghost', 'base')">
                 <div class="flex w-48 flex-col gap-1.5">
-                    <label for="feature-shortname" class="{{ $small }}">Feature a game</label>
+                    <label for="feature-shortname" class="{{ Ui::SECTION_LABEL }}">Feature a game</label>
                     <input id="feature-shortname" name="shortname" placeholder="Shortname, e.g. BA" required maxlength="64" class="{{ Ui::FIELD }}">
                 </div>
             </x-moderation.toggle-form>
