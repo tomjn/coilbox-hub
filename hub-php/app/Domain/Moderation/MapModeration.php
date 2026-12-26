@@ -14,8 +14,9 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The two things a person does to one map by hand (issue #193): read the disagreements clients reported about it, and put on
- * the tags no measurement produces.
+ * What a person does to one map by hand (issue #193): read the disagreements
+ * clients reported about it, clear its facts, put on the tags no measurement
+ * produces, and feature it.
  *
  * Only the hub's own code reads `map_source_conflict`, behind the moderation
  * routes. The catalog is public. A write to a map takes the visitor's session
@@ -84,8 +85,7 @@ final class MapModeration
     }
 
     /**
-     * Every map two clients disagreed about. Two reads rather than an embed,
-     * so a stale schema cache cannot turn the queue into an error.
+     * Every map two clients disagreed about.
      *
      * @return list<array<string, mixed>>
      */
@@ -272,7 +272,7 @@ final class MapModeration
         ];
     }
 
-    /** An `ilike` pattern matching the text anywhere, with `\`, `%` and `_` taken literally. */
+    /** A `like` pattern matching the text anywhere, with `\`, `%` and `_` taken literally. */
     public static function containsPattern(string $text): string
     {
         return '%'.preg_replace('/[\\\\%_]/', '\\\\$0', $text).'%';
