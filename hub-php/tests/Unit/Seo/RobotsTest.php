@@ -5,7 +5,6 @@ namespace Tests\Unit\Seo;
 use App\Domain\Seo\Robots;
 use PHPUnit\Framework\TestCase;
 
-/** Ported from `lib/robots.test.ts`, without the preview cases. */
 class RobotsTest extends TestCase
 {
     private const ORIGIN = 'https://hub.example';

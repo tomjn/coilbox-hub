@@ -9,10 +9,10 @@ use Tests\Concerns\SeedsGameUnitFacts;
 use Tests\TestCase;
 
 /**
- * Ported from `lib/games/tree.test.ts`: the grouping the build tree shows
- * (#228), which carries upstream's rules. The first root to reach a unit
- * claims it, a unit two builders make is listed by both, dangling edges are
- * dropped, and units no root reaches stay visible in an ungrouped block.
+ * The grouping the build tree shows (#228), which carries upstream's rules. The
+ * first root to reach a unit claims it, a unit two builders make is listed by
+ * both, dangling edges are dropped, and units no root reaches stay visible in an
+ * ungrouped block.
  */
 class TreeTest extends TestCase
 {

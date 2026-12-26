@@ -4,7 +4,6 @@ namespace Tests\Feature\Games;
 
 use App\Domain\Games\GameWrites;
 use Closure;
-use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -15,9 +14,8 @@ use Tests\Concerns\SeedsGameCatalogue;
 use Tests\TestCase;
 
 /**
- * Who may write to a game (#1001), path by path. These are the rules
- * Postgres's policies held: a stranger changes nothing, and the owner and a
- * moderator change what an owner may.
+ * Who may write to a game (#1001), path by path: a stranger changes nothing,
+ * and the owner and a moderator change what an owner may.
  */
 class GameWriteRulesTest extends TestCase
 {
@@ -31,7 +29,6 @@ class GameWriteRulesTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->withoutMiddleware(ValidateCsrfToken::class);
         Storage::fake('staged');
         $this->seedCatalogue();
         DB::table('game')->where('id', self::GAME)->update(['logo_path' => 'games/BA/logo.png', 'logo_hash' => 'h', 'logo_staged_tier' => 'bucket']);

@@ -6,7 +6,6 @@ use App\Domain\Assets\AssetResolver;
 use App\Domain\Assets\AssetWrites;
 use App\Domain\Assets\Upload;
 use App\Domain\Points\CommunityPoints;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\Concerns\StartsWithNoPoints;
@@ -15,7 +14,6 @@ use Tests\Feature\Moderation\ModerationTestCase;
 /** An approved picture earns 20 points, or 1 for a unit picture, and loses them when it stops being approved or changes hands. */
 class PicturePointsTest extends ModerationTestCase
 {
-    use RefreshDatabase;
     use StartsWithNoPoints;
 
     private const UPLOADER = '11111111-1111-1111-1111-111111111111';

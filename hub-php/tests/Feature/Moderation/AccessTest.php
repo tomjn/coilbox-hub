@@ -5,9 +5,8 @@ namespace Tests\Feature\Moderation;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
- * Who gets a moderation page, from `lib/access/secondFactor.test.ts` and the
- * stranger test in `lib/maps/moderation.test.ts`. The check is a line in each
- * route, so it is asserted against every one of them.
+ * Who gets a moderation page. The check is a line in each route, so it is
+ * asserted against every one of them.
  */
 class AccessTest extends ModerationTestCase
 {

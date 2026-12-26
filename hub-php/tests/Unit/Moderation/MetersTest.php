@@ -8,10 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Tests\Concerns\SeedsModerationRows;
 use Tests\Feature\Moderation\ModerationTestCase;
 
-/**
- * Ported from `lib/assets/meters.test.ts`. The claim worth testing is that a
- * meter nothing can measure has no figure, never a zero.
- */
+/** The claim worth testing is that a meter nothing can measure has no figure, never a zero. */
 class MetersTest extends ModerationTestCase
 {
     use SeedsModerationRows;

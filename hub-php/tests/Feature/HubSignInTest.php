@@ -10,7 +10,6 @@ use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Middleware;
 use GuzzleHttp\Psr7\Response;
 use Illuminate\Database\QueryException;
-use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
@@ -44,8 +43,6 @@ class HubSignInTest extends TestCase
             'services.twitch' => ['client_id' => 'twitch-id', 'client_secret' => 'twitch-secret'],
             'services.google' => ['client_id' => 'google-id', 'client_secret' => 'google-secret'],
         ]);
-        $this->withoutMiddleware(ValidateCsrfToken::class);
-        DB::table('auth_user')->delete();
     }
 
     /** @return array<string, array{string}> */

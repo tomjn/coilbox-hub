@@ -5,7 +5,6 @@ namespace Tests\Unit\Gallery;
 use App\Domain\Gallery\Previews;
 use PHPUnit\Framework\TestCase;
 
-/** Ported from the Next app's `lib/gallery/presetPreview.test.ts` and `setupPackPreview.test.ts`. */
 class PreviewsTest extends TestCase
 {
     public function test_colour_is_read_as_a_coilbox_rgb_tuple_not_an_rgb_object(): void

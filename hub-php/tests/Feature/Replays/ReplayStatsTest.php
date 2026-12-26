@@ -8,7 +8,6 @@ use App\Domain\Replays\ReplayModeration;
 use App\Domain\Replays\ReplayStats;
 use App\Domain\Replays\RunnerKeys;
 use App\Jobs\CheckReplayStats;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
@@ -25,7 +24,6 @@ use Tests\Feature\Moderation\ModerationTestCase;
 class ReplayStatsTest extends ModerationTestCase
 {
     use ChecksReplays;
-    use RefreshDatabase;
 
     private const BOB = '22222222-2222-2222-2222-222222222222';
 

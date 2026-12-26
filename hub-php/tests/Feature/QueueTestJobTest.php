@@ -47,7 +47,6 @@ class QueueTestJobTest extends TestCase
 
     public function test_the_job_records_that_it_ran(): void
     {
-        $this->travelTo(now()->startOfSecond());
         $job = new QueueTestJob(time() - 3);
         Log::shouldReceive('channel')->with('queue-test')->andReturnSelf();
         Log::shouldReceive('info')->once()->with('Queue test job ran.', Mockery::on(

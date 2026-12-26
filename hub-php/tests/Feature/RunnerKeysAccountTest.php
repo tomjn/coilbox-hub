@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Domain\Replays\RunnerKeys;
-use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -14,12 +13,6 @@ class RunnerKeysAccountTest extends TestCase
     use RefreshDatabase;
 
     private const OTHER = 'user-2';
-
-    protected function setUp(): void
-    {
-        parent::setUp();
-        $this->withoutMiddleware(ValidateCsrfToken::class);
-    }
 
     private function signedIn(): static
     {

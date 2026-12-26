@@ -9,7 +9,6 @@ use Illuminate\Support\Facades\DB;
 use Tests\Concerns\SeedsGameUnitFacts;
 use Tests\TestCase;
 
-/** Ported from `lib/games/changes.test.ts`. */
 class ChangesTest extends TestCase
 {
     use RefreshDatabase;

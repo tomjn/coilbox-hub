@@ -6,7 +6,6 @@ use App\Domain\Replays\HeatPicture;
 use App\Domain\Replays\OrderHeat;
 use App\Domain\Replays\ReplayPage;
 use App\Domain\Replays\Stream\Command;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -25,7 +24,6 @@ use Tests\Feature\Moderation\ModerationTestCase;
 class ReplayPageTest extends ModerationTestCase
 {
     use ChecksReplays;
-    use RefreshDatabase;
     use SeedsGameCatalogue;
 
     protected function setUp(): void

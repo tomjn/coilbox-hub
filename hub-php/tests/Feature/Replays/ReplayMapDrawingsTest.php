@@ -5,7 +5,6 @@ namespace Tests\Feature\Replays;
 use App\Domain\Replays\MapDrawings;
 use App\Domain\Replays\ReplayPageFacts;
 use App\Domain\Replays\ReplayReader;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Tests\Concerns\ChecksReplays;
@@ -19,7 +18,6 @@ use Tests\Feature\Moderation\ModerationTestCase;
 class ReplayMapDrawingsTest extends ModerationTestCase
 {
     use ChecksReplays;
-    use RefreshDatabase;
 
     private const VIEWER = 'aaaaaaaa-0000-4000-8000-00000000000a';
 
@@ -104,7 +102,7 @@ class ReplayMapDrawingsTest extends ModerationTestCase
         $this->get('/replays/'.self::BAR.'?tab=events&show=chat')->assertOk()->assertSee('ex0rc1st marked the map: Push here');
     }
 
-    /** The unit map's key replaced the paragraph beside the map (#952). Its drawing entry shows only for a replay with drawings. */
+    /** The unit map's key (#952). Its drawing entry shows only for a replay with drawings. */
     public function test_the_key_has_a_drawing_entry_only_for_a_replay_with_drawings(): void
     {
         $this->checked();
@@ -122,8 +120,8 @@ class ReplayMapDrawingsTest extends ModerationTestCase
 
         $this->moderator()->get($events)->assertOk()->assertSee('this label');
         // Somebody who is not a moderator sees no hide button and cannot hide.
-        $this->as(self::VIEWER)->get($events)->assertOk()->assertSee('Push here')->assertDontSee('this label');
-        $this->as(self::VIEWER)->post('/moderation/replays/label', ['game_id' => self::BAR, 'seq' => '0']);
+        $this->signedInAs(self::VIEWER)->get($events)->assertOk()->assertSee('Push here')->assertDontSee('this label');
+        $this->signedInAs(self::VIEWER)->post('/moderation/replays/label', ['game_id' => self::BAR, 'seq' => '0']);
         $this->assertSame(0, DB::table('replay_drawing')->whereNotNull('hidden_at')->count());
 
         $this->moderator()->post('/moderation/replays/label', ['game_id' => self::BAR, 'seq' => '0'])->assertRedirect($events);
@@ -162,15 +160,8 @@ class ReplayMapDrawingsTest extends ModerationTestCase
         $this->assertSame([0 => self::MODERATOR], DB::table('replay_drawing')->whereNotNull('hidden_at')->pluck('hidden_by', 'seq')->all());
     }
 
-    private function as(string $userId): static
-    {
-        $this->hubToken($userId);
-
-        return $this->withSession(['hub' => ['user_id' => $userId, 'aal' => 'aal1']]);
-    }
-
     private function moderator(): static
     {
-        return $this->as(self::MODERATOR);
+        return $this->signedInAs(self::MODERATOR);
     }
 }

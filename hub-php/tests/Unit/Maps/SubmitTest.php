@@ -9,7 +9,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
-/** Ported from `lib/maps/submit.test.ts`. */
 class SubmitTest extends TestCase
 {
     use RefreshDatabase;

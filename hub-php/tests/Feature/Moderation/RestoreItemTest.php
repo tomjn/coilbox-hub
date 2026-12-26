@@ -5,7 +5,6 @@ namespace Tests\Feature\Moderation;
 use App\Domain\Container\Container;
 use App\Domain\Points\CommunityPoints;
 use Illuminate\Database\QueryException;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Tests\Concerns\StartsWithNoPoints;
@@ -13,7 +12,6 @@ use Tests\Concerns\StartsWithNoPoints;
 /** A moderator puts back an item they withdrew from a report (#782). */
 class RestoreItemTest extends ModerationTestCase
 {
-    use RefreshDatabase;
     use StartsWithNoPoints;
 
     private const AUTHOR = 'aaaaaaaa-0000-4000-8000-00000000000a';

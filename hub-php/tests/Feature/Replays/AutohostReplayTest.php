@@ -6,7 +6,6 @@ use App\Domain\Replays\AutohostKeys;
 use App\Domain\Replays\FileSummary;
 use App\Domain\Replays\ReplayReader;
 use App\Domain\Replays\ReplaySeeders;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
@@ -17,7 +16,6 @@ use Tests\Feature\Moderation\ModerationTestCase;
 class AutohostReplayTest extends ModerationTestCase
 {
     use ChecksReplays;
-    use RefreshDatabase;
 
     private const GAME_ID = '9f2c4b1ad07e5386c1f4a92b6e8d0375';
 
@@ -36,8 +34,6 @@ class AutohostReplayTest extends ModerationTestCase
         ]);
         $this->replayMirror();
         Queue::fake();
-        // Some test files without RefreshDatabase leave this account in auth_user through bearer requests.
-        DB::table('auth_user')->where('id', self::USER)->delete();
         DB::table('auth_user')->insert([
             'id' => self::USER, 'email' => 'host@example.test', 'email_confirmed_at' => '2026-01-01 00:00:00.000000',
             'app_metadata' => '{}', 'user_metadata' => '{}', 'is_anonymous' => false,

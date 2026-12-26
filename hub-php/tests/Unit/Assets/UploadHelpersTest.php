@@ -8,11 +8,6 @@ use App\Domain\Assets\UploadIp;
 use Illuminate\Http\Request;
 use Tests\TestCase;
 
-/**
- * Ported from `lib/assets/uploadIp.test.ts`, `hash.test.ts`,
- * `sourceConflict.test.ts`, `vocabularyDigest.test.ts` and
- * `lib/maps/catalogDigest.test.ts`.
- */
 class UploadHelpersTest extends TestCase
 {
     private function request(array $headers): Request

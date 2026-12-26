@@ -10,7 +10,6 @@ use App\Domain\Games\ArtPathReserved;
 use App\Domain\Games\GameWrites;
 use App\Domain\Promotion\JobToken;
 use Carbon\CarbonImmutable;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -32,7 +31,6 @@ use Tests\Feature\Moderation\ModerationTestCase;
  */
 class PromotionApiTest extends ModerationTestCase
 {
-    use RefreshDatabase;
     use SeedsGameCatalogue;
 
     private const TOKEN = 'cbpj_test-token';
@@ -74,7 +72,7 @@ class PromotionApiTest extends ModerationTestCase
             'bytes_missing_at' => null, 'faction_key' => null, ...$over,
         ];
         DB::table('asset')->insert($row);
-        if ($stage && ! DB::table('staged_object')->where('path', $row['path'])->exists()) {
+        if ($stage) {
             StagedObjects::upload($row['path'], 'bytes', 'image/webp', false);
         }
 

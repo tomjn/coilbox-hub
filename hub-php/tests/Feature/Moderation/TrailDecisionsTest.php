@@ -6,14 +6,11 @@ use App\Domain\Account\Caller;
 use App\Domain\Moderation\Decisions;
 use App\Domain\Replays\LobbyServerOwnership;
 use App\Domain\Widgets\WidgetOwnership;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 
 /** Decisions on reports and ownership requests, on `/moderation/trail` and `/moderation/ownership` (#783). */
 class TrailDecisionsTest extends ModerationTestCase
 {
-    use RefreshDatabase;
-
     private const GAME = 'aaaaaaaa-1111-4000-8000-000000000001';
 
     private const MAP = 'aaaaaaaa-1111-4000-8000-000000000002';
@@ -31,8 +28,6 @@ class TrailDecisionsTest extends ModerationTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config([
-        ]);
         DB::table('game')->insert([
             'id' => self::GAME, 'shortname' => 'byar', 'display_name' => 'Beyond All Reason', 'links' => '[]', 'conquest_factions' => '[]',
             'created_at' => self::AT, 'updated_at' => self::AT,
@@ -85,14 +80,9 @@ class TrailDecisionsTest extends ModerationTestCase
         DB::table('report')->insert(['id' => '00000000-0000-4000-8000-000000000004', 'item_id' => self::ITEM, 'reason' => 'bad', 'created_at' => self::AT]);
     }
 
-    private function as(string $userId): static
-    {
-        return $this->signedInAs($userId);
-    }
-
     public function test_the_trail_lists_report_and_ownership_decisions_newest_first_with_who_and_a_link(): void
     {
-        $html = $this->as(self::MODERATOR)->get('/moderation/trail')->assertOk()
+        $html = $this->signedInAs(self::MODERATOR)->get('/moderation/trail')->assertOk()
             ->assertSeeInOrder(['Comet Catcher', 'Unit stats', 'Turtle preset', 'Game: byar'])
             ->assertSee('href="/map/comet-catcher"', false)
             ->assertSee('href="/widget/'.self::WIDGET.'"', false)
@@ -140,7 +130,7 @@ class TrailDecisionsTest extends ModerationTestCase
             'created_at' => '2026-11-01 10:00:00.000000', 'decided_by' => self::OTHER_MODERATOR, 'decided_at' => '2026-11-23 10:00:00.000000',
         ]);
 
-        $this->as(self::MODERATOR)->get('/moderation/trail')->assertOk()
+        $this->signedInAs(self::MODERATOR)->get('/moderation/trail')->assertOk()
             ->assertSeeInOrder(['Player page: account 4002 on Beyond All Reason', 'Lobby server: Beyond All Reason', 'Every map by beherith', 'Map: Comet Catcher'])
             ->assertSee('>Declined</span>. Ownership of player page.', false)
             ->assertSee('>Approved</span>. Ownership of lobby server.', false)
@@ -155,13 +145,13 @@ class TrailDecisionsTest extends ModerationTestCase
     {
         DB::table('widget')->where('id', self::WIDGET)->update(['state' => 'removed']);
 
-        $html = $this->as(self::MODERATOR)->get('/moderation/trail')->assertOk()
+        $html = $this->signedInAs(self::MODERATOR)->get('/moderation/trail')->assertOk()
             ->assertSee('Widget: Unit stats (no longer listed)')
             ->getContent();
 
         $this->assertStringNotContainsString('href="/widget/', $html);
         // The ownership queue still leaves out a widget that is not listed.
-        $this->as(self::MODERATOR)->get('/moderation/ownership?state=declined')->assertOk()->assertDontSee('Unit stats');
+        $this->signedInAs(self::MODERATOR)->get('/moderation/ownership?state=declined')->assertOk()->assertDontSee('Unit stats');
     }
 
     public function test_two_decisions_in_one_second_come_newest_first(): void
@@ -207,22 +197,22 @@ class TrailDecisionsTest extends ModerationTestCase
     {
         DB::table('profile')->where('user_id', self::OTHER_MODERATOR)->delete();
 
-        $this->as(self::MODERATOR)->get('/moderation/trail')->assertOk()->assertSee('by Unknown</a>', false);
+        $this->signedInAs(self::MODERATOR)->get('/moderation/trail')->assertOk()->assertSee('by Unknown</a>', false);
     }
 
     public function test_an_accounts_trail_stays_about_pictures(): void
     {
-        $this->as(self::MODERATOR)->get('/moderation/trail?account='.self::MODERATOR)->assertOk()
+        $this->signedInAs(self::MODERATOR)->get('/moderation/trail?account='.self::MODERATOR)->assertOk()
             ->assertDontSee('Report, ownership and skin decisions');
     }
 
     public function test_decided_ownership_requests_say_who_decided_them(): void
     {
-        $this->as(self::MODERATOR)->get('/moderation/ownership?state=approved')->assertOk()
+        $this->signedInAs(self::MODERATOR)->get('/moderation/ownership?state=approved')->assertOk()
             ->assertSee('Approved by Moddy,');
-        $this->as(self::MODERATOR)->get('/moderation/ownership?state=declined')->assertOk()
+        $this->signedInAs(self::MODERATOR)->get('/moderation/ownership?state=declined')->assertOk()
             ->assertSee('Declined by Other Mod,');
-        $this->as(self::MODERATOR)->get('/moderation/ownership')->assertOk()
+        $this->signedInAs(self::MODERATOR)->get('/moderation/ownership')->assertOk()
             ->assertDontSee('Approved by')->assertDontSee('Declined by');
     }
 }

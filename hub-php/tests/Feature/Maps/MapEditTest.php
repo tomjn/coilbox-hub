@@ -4,7 +4,6 @@ namespace Tests\Feature\Maps;
 
 use App\Domain\Maps\MapEdits;
 use App\Domain\Moderation\OwnershipRequests;
-use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -33,7 +32,6 @@ class MapEditTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->withoutMiddleware(ValidateCsrfToken::class);
 
         $this->seedMapLicence();
         $this->seedMap(self::MAP_ID, self::COMET, 'comet', [

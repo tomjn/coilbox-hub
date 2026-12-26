@@ -7,7 +7,6 @@ use App\Domain\Mirrors\B64;
 use App\Domain\Mirrors\Identity;
 use App\Domain\Mirrors\MirrorRequests;
 use App\Domain\Mirrors\Signing;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -16,8 +15,6 @@ use Tests\Feature\Moderation\ModerationTestCase;
 /** Requests to add a mirror, from asking to approval. */
 class MirrorRequestsTest extends ModerationTestCase
 {
-    use RefreshDatabase;
-
     public const USER = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 
     public const URL = 'https://mirror.example.org';

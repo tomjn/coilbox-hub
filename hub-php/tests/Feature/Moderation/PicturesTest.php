@@ -8,11 +8,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Tests\Concerns\SeedsModerationRows;
 
-/**
- * The contact sheet, its writes and the moderator picture route. Ported from
- * `app/moderation/assets/[id]/route.test.ts`, with the actions in
- * `app/moderation/assets/actions.ts` and `app/moderation/trail/actions.ts`.
- */
+/** The contact sheet, its writes and the moderator picture route. */
 class PicturesTest extends ModerationTestCase
 {
     use SeedsModerationRows;

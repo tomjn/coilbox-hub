@@ -6,7 +6,6 @@ use App\Domain\Container\Container;
 use App\Domain\Links\Network;
 use App\Domain\Links\Reply;
 use App\Domain\Widgets\WidgetAdd;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -16,8 +15,6 @@ use Tests\Feature\Moderation\ModerationTestCase;
 /** Adding a widget listing from its `@updateURL` address (#711), from the API and the web form. */
 class WidgetAddTest extends ModerationTestCase
 {
-    use RefreshDatabase;
-
     private const BAR = 'aaaaaaaa-1111-4000-8000-000000000001';
 
     private const ZK = 'aaaaaaaa-1111-4000-8000-000000000002';
@@ -57,7 +54,6 @@ class WidgetAddTest extends ModerationTestCase
         $this->app->instance(Network::class, $this->network);
     }
 
-    /** A signed in session for the moderator, the way HubSession stores one. */
     private static function widgetFile(string $header = self::SOURCE, string $extra = ''): string
     {
         return "-- @updateURL {$header}\nfunction widget:GetInfo()\n  return {\n    name = \"Unit stats\",\n    desc = \"Shows unit stats on hover\",\n    author = \"Someone\",\n    license = \"GPL-2.0-or-later\",\n  }\nend\n{$extra}";
@@ -315,7 +311,7 @@ class WidgetAddTest extends ModerationTestCase
         ];
     }
 
-    /** The wording changed in #777. The codes Coilbox acts on did not. */
+    /** Coilbox acts on these reason codes, so they must not change. */
     #[DataProvider('reasonCodes')]
     public function test_each_refusal_keeps_its_reason_code(string $reason, string $case): void
     {

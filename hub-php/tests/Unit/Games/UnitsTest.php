@@ -12,10 +12,8 @@ use Tests\Concerns\SeedsGameUnitFacts;
 use Tests\TestCase;
 
 /**
- * Ported from `lib/games/units.test.ts`. The TS tests used a hand written fake
- * client. These run the real reads against the units, revisions and pictures in
- * the database, so a filter, an embed or a page size that is wrong fails here as
- * it would on the hub.
+ * The real reads against the units, revisions and pictures in the database, so a
+ * filter, a join or a page size that is wrong fails here as it would on the hub.
  */
 class UnitsTest extends TestCase
 {

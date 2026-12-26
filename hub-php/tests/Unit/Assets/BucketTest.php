@@ -12,7 +12,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
-/** Ported from `lib/assets/bucket.test.ts`. */
 class BucketTest extends TestCase
 {
     use RefreshDatabase;

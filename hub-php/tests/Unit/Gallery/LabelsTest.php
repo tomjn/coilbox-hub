@@ -5,7 +5,6 @@ namespace Tests\Unit\Gallery;
 use App\Domain\Gallery\Labels;
 use PHPUnit\Framework\TestCase;
 
-/** Ported from the Next app's `lib/gallery/label.test.ts`. */
 class LabelsTest extends TestCase
 {
     public function test_the_kinds_read_as_a_sentence_in_the_plural(): void

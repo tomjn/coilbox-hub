@@ -11,7 +11,6 @@ use App\Domain\Replays\Players;
 use App\Domain\Replays\ReplayAnalyses;
 use App\Domain\Replays\ReplayListing;
 use App\Domain\Replays\ReplayModeration;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -31,7 +30,6 @@ use Tests\Feature\Moderation\ModerationTestCase;
 class MilestoneTimesTest extends ModerationTestCase
 {
     use ChecksReplays;
-    use RefreshDatabase;
 
     private const SECOND = 'ffffffffffffffffffffffffffffffff';
 
@@ -188,9 +186,8 @@ class MilestoneTimesTest extends ModerationTestCase
         $this->assertGreaterThanOrEqual(2, count($page['options']['area']));
 
         // The second match's area, which only it started in.
-        $areas = MilestoneTimes::page('Tumult', ['width_elmos' => 7168, 'height_elmos' => 7168], []);
         $empty = null;
-        foreach ($areas['options']['area'] as $area) {
+        foreach ($page['options']['area'] as $area) {
             $narrowed = MilestoneTimes::page('Tumult', ['width_elmos' => 7168, 'height_elmos' => 7168], ['area' => (string) $area]);
             if ($narrowed['listed'] > 0 && $narrowed['analysed'] === 0) {
                 $empty = $area;

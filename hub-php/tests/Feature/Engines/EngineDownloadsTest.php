@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Engines;
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Concerns\SeedsMapRows;
@@ -13,7 +12,6 @@ use Tests\Unit\Mirrors\MirrorFixtures;
 class EngineDownloadsTest extends ModerationTestCase
 {
     use MirrorFixtures;
-    use RefreshDatabase;
     use SeedsMapRows;
 
     private const PAGE = '/engines/2026.09.03/arm64-macos';
