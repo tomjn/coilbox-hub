@@ -28,20 +28,6 @@ export interface CardShapeParts {
   footprints: unknown;
 }
 
-/** The galaxy without the words on it, which is all a card ever draws. */
-function unnamed(galaxy: GalaxyShape): GalaxyShape {
-  return {
-    ...galaxy,
-    systems: galaxy.systems.map(({ x, y, faction, capital }) => ({
-      x,
-      y,
-      faction,
-      capital,
-    })),
-    factions: galaxy.factions.map(({ color }) => ({ color })),
-  };
-}
-
 export function cardShape(
   item: { kind: string; mode: string | null },
   parts: CardShapeParts,
@@ -51,7 +37,7 @@ export function cardShape(
     const payload = { mode: item.mode, settings: parts.settings };
     if (item.mode === "conquest") {
       const galaxy = conquestGalaxy(payload);
-      return galaxy ? { type: "galaxy", galaxy: unnamed(galaxy) } : null;
+      return galaxy ? { type: "galaxy", galaxy } : null;
     }
     if (item.mode === "warpath") {
       const run = warpathRun(payload);

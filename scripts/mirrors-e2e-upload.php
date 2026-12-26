@@ -4,7 +4,7 @@
 // for an upload slot, sends the file to the mirror in two chunks and waits for the hub
 // to list it.
 //
-// Usage: E2E_ACCESS_TOKEN=... php mirrors-e2e-upload.php HUB_URL WORK_DIR MAP_NAME
+// Usage: E2E_ACCESS_TOKEN=... php mirrors-e2e-upload.php HUB_URL MAP_NAME
 //
 // The hub must already hold a map called MAP_NAME, or it refuses the archive.
 //
@@ -55,20 +55,18 @@ function request(string $method, string $url, array $headers = [], mixed $body =
     $raw = curl_exec($ch);
     if ($raw === false) {
         $error = curl_error($ch);
-        curl_close($ch);
         fail("$method $url failed: $error");
     }
     $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-    curl_close($ch);
     $json = json_decode($raw, true);
 
     return ['status' => $status, 'json' => is_array($json) ? $json : null, 'raw' => $raw];
 }
 
-[, $hubUrl, $workDir, $internalName] = $argv + [null, null, null, null];
+[, $hubUrl, $internalName] = $argv + [null, null, null];
 $accessToken = getenv('E2E_ACCESS_TOKEN');
-if (! is_string($hubUrl) || ! is_string($workDir) || ! is_string($internalName) || ! is_string($accessToken) || $accessToken === '') {
-    fail('usage: E2E_ACCESS_TOKEN=... php mirrors-e2e-upload.php HUB_URL WORK_DIR MAP_NAME');
+if (! is_string($hubUrl) || ! is_string($internalName) || ! is_string($accessToken) || $accessToken === '') {
+    fail('usage: E2E_ACCESS_TOKEN=... php mirrors-e2e-upload.php HUB_URL MAP_NAME');
 }
 $hubUrl = rtrim($hubUrl, '/');
 
@@ -76,7 +74,6 @@ $hubUrl = rtrim($hubUrl, '/');
 $filename = 'E2E Map (v1.0) é.sd7';
 $bytes = random_bytes(FILE_BYTES);
 $sha256 = hash('sha256', $bytes);
-file_put_contents($workDir.'/'.$filename, $bytes);
 
 // 2. Ask the hub for a slot on a mirror.
 $facts = [

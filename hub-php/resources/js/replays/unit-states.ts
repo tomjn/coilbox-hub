@@ -14,8 +14,8 @@ import { UnitState, type UnitType } from "./track";
  */
 export const LEAST_REACH_FOR_BARS = 6;
 /** A bar's height, and its gap below the mark, in CSS pixels. Chosen by eye. */
-export const BAR_HEIGHT = 2;
-export const BAR_GAP = 2;
+const BAR_HEIGHT = 2;
+const BAR_GAP = 2;
 /** A bar is never shorter than this, in CSS pixels, so a small unit's bar can still be read. */
 export const LEAST_BAR_WIDTH = 12;
 
@@ -30,7 +30,7 @@ export function barOf(health: number | null, build: number): Bar | null {
 }
 
 /** Where a bar goes on the canvas: its left edge, top, full width and height, and the width filled. */
-export interface BarPlace {
+interface BarPlace {
   x: number;
   z: number;
   width: number;
