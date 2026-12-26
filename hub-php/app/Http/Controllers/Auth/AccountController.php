@@ -9,7 +9,6 @@ use App\Auth\HubSignIn;
 use App\Auth\QrCode;
 use App\Domain\Account\AccountRows;
 use App\Domain\Account\AccountRules;
-use App\Domain\Account\Caller;
 use App\Domain\Account\Capabilities;
 use App\Domain\Points\CommunityPoints;
 use App\Domain\Profile\Profiles;
@@ -58,7 +57,7 @@ class AccountController
             abort(500, 'Could not read how you sign in. Reload the page to try again.');
         }
         $authenticators = self::verifiedFactors($user);
-        $access = array_map(fn ($capability) => self::capabilityAccess($client, $capability), self::CAPABILITIES);
+        $access = array_map(fn ($capability) => Capabilities::access($client, $capability), self::CAPABILITIES);
         $verified = HubSession::aal() === 'aal2';
         $holdsCapability = array_filter($access, fn ($answer) => $answer !== 'none') !== [];
 
@@ -306,10 +305,5 @@ class AccountController
         }
 
         return $out;
-    }
-
-    private static function capabilityAccess(Caller $client, string $capability): string
-    {
-        return Capabilities::access($client, $capability);
     }
 }

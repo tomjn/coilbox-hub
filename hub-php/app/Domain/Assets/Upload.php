@@ -175,7 +175,7 @@ final class Upload
     public static function skipsQueue(Caller $user): bool
     {
         foreach (['can_publish_unreviewed', 'can_moderate'] as $capability) {
-            if (self::hasCapability($user, $capability)) {
+            if (Capabilities::granted($user, $capability)) {
                 return true;
             }
         }
@@ -206,7 +206,7 @@ final class Upload
     /** `can_replace_any_asset` alone. A moderator does not get it by being one. */
     public static function mayReplaceAnyAsset(Caller $user): bool
     {
-        return self::hasCapability($user, 'can_replace_any_asset');
+        return Capabilities::granted($user, 'can_replace_any_asset');
     }
 
     /**
@@ -322,10 +322,5 @@ final class Upload
         } catch (QueryException) {
             return null;
         }
-    }
-
-    private static function hasCapability(Caller $user, string $capability): bool
-    {
-        return Capabilities::granted($user, $capability);
     }
 }
