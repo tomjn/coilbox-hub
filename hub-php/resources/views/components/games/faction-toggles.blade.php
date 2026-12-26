@@ -2,9 +2,9 @@
      link, so the URL carries
      the choice and the back button walks back through sides. `options` is a
      list of ['key', 'label', 'href', 'active']. --}}
-@props(['options', 'label' => 'Faction'])
+@props(['options'])
 @use('App\Support\Ui')
-<div role="group" aria-label="{{ $label }}" class="flex flex-wrap items-center gap-1.5">
+<div role="group" aria-label="Faction" class="flex flex-wrap items-center gap-1.5">
     @foreach ($options as $option)
         @if ($option['active'])
             <span aria-current="true" class="rounded-md border border-neutral-600 bg-neutral-900 px-3 py-1.5 text-sm text-neutral-100">{{ $option['label'] }}</span>

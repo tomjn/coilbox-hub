@@ -55,7 +55,7 @@
                     @foreach ($maps as $index => $map)
                         @if (isset($pictures[$map['map_name']]))
                             {{-- The first twelve fill the first screen on most displays, so those load with the page. --}}
-                            <li><x-maps.card :map="$map" :picture="$pictures[$map['map_name']]" :eager="$index < 12" :heading-level="3" /></li>
+                            <li><x-maps.card :map="$map" :picture="$pictures[$map['map_name']]" :eager="$index < 12" /></li>
                         @endif
                     @endforeach
                 </ul>

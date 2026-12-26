@@ -19,7 +19,7 @@
             <ul class="grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(200px,calc(50%_-_8px)),1fr))]">
                 @foreach ($maps as $index => $map)
                     @if (isset($pictures[$map['map_name']]))
-                        <li><x-maps.card :map="$map" :picture="$pictures[$map['map_name']]" :eager="$index < 2" :heading-level="3" /></li>
+                        <li><x-maps.card :map="$map" :picture="$pictures[$map['map_name']]" :eager="$index < 2" /></li>
                     @endif
                 @endforeach
             </ul>

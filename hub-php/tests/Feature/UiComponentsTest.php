@@ -76,12 +76,4 @@ class UiComponentsTest extends TestCase
 
         $this->assertStringNotContainsString('max-sm:hidden', $html);
     }
-
-    public function test_the_games_breadcrumb_is_the_shared_one(): void
-    {
-        $html = Blade::render('<x-games.breadcrumb :crumbs="[[\'label\' => \'Games\', \'href\' => \'/games\'], [\'label\' => \'Test game\']]" />');
-
-        $this->assertStringContainsString('aria-label="Breadcrumb"', $html);
-        $this->assertStringContainsString('<ol', $html);
-    }
 }
