@@ -46,12 +46,9 @@ final class MapPage
     /** @return array<string, mixed>|null */
     public static function load(Caller $admin, string $slug): ?array
     {
-        try {
-            $found = DB::table('map')->where('slug', $slug)->first(['id', 'map_name', 'map_version', 'archive_filename', 'owner_user_id']);
-            $row = $found === null ? null : (array) $found;
-        } catch (QueryException) {
-            $row = null;
-        }
+        // This and the facts throw when they cannot be read, so a failure is never cached as not found.
+        $found = DB::table('map')->where('slug', $slug)->first(['id', 'map_name', 'map_version', 'archive_filename', 'owner_user_id']);
+        $row = $found === null ? null : (array) $found;
         if ($row === null) {
             return null;
         }
@@ -61,7 +58,7 @@ final class MapPage
         // Asked for in the same lookup as the minimap, so the common answer is one round trip.
         $overlay = AssetResolver::map($mapName, Asset::MAP_HEIGHT_OVERLAY_VARIANT);
 
-        $facts = Lookup::facts($admin, [$mapName])[$mapName] ?? null;
+        $facts = Lookup::factsOrFail($admin, [$mapName])[$mapName] ?? null;
         if ($facts === null) {
             return null;
         }
@@ -107,6 +104,8 @@ final class MapPage
             return Items::summaries(Items::live()->where('item.map_name', $mapName)
                 ->orderByDesc('item.created_at')->orderBy('item.id')->limit(GalleryQuery::PAGE_SIZE));
         } catch (QueryException) {
+            HubCache::doNotKeep();
+
             return [];
         }
     }
@@ -123,6 +122,8 @@ final class MapPage
             // A key of digits comes back from array_keys as an int.
             return array_map('strval', array_keys(MapOwnership::authorOwners($keys)));
         } catch (QueryException) {
+            HubCache::doNotKeep();
+
             return [];
         }
     }
@@ -134,6 +135,8 @@ final class MapPage
             return DB::table('map_mirror_host')->where('enabled', true)->orderBy('sort_order')->orderBy('id')->get(['name', 'url_template', 'enabled'])
                 ->map(fn (object $row) => ['name' => (string) $row->name, 'url_template' => (string) $row->url_template, 'enabled' => (bool) $row->enabled])->all();
         } catch (QueryException) {
+            HubCache::doNotKeep();
+
             return [];
         }
     }

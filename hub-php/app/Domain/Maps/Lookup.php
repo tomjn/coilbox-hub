@@ -4,6 +4,7 @@ namespace App\Domain\Maps;
 
 use App\Domain\Account\Caller;
 use App\Domain\Mirrors\Sources;
+use App\Support\HubCache;
 use App\Support\Values;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -27,17 +28,30 @@ final class Lookup
      */
     public static function facts(Caller $client, array $mapNames): ?array
     {
-        if (! $client->isServer()) {
+        try {
+            return self::factsOrFail($client, $mapNames);
+        } catch (QueryException) {
+            HubCache::doNotKeep();
+
             return null;
         }
-        try {
-            $held = self::held($mapNames);
-        } catch (QueryException) {
+    }
+
+    /**
+     * As {@see facts()}, but a failed read throws, for a page there is nothing
+     * of without them.
+     *
+     * @param  list<string>  $mapNames
+     * @return array<string, mixed>|null
+     */
+    public static function factsOrFail(Caller $client, array $mapNames): ?array
+    {
+        if (! $client->isServer()) {
             return null;
         }
 
         $facts = [];
-        foreach ($held as $row) {
+        foreach (self::held($mapNames) as $row) {
             if ($row['listed']) {
                 $facts[(string) $row['map_name']] = self::restoreObjects($row['facts']);
             }

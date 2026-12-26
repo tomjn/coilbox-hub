@@ -15,6 +15,11 @@ use Illuminate\Support\Facades\Cache;
  * The tags are `items`, `item:<id>`, `maps`, `map:<slug>`, `games`,
  * `unit:<shortname>/<unit>`, `assets`, `downloads` for game entries that carry
  * download lists, `widget:<id>` and `skin:<id>`.
+ *
+ * A failed read is never stored. A loader whose main read fails, without which
+ * there is no page, lets the exception through. A `catch` that hides a failed
+ * side read and shows the page without it calls {@see doNotKeep()}. A real
+ * "not found" is stored as any other answer.
  */
 final class HubCache
 {
@@ -46,6 +51,18 @@ final class HubCache
      * list no downloads, stay cached (#590).
      */
     public const DOWNLOADS = 'downloads';
+
+    /** How often {@see doNotKeep()} was called. It only goes up, so a queue worker's jobs cannot upset each other. */
+    private static int $unkept = 0;
+
+    /**
+     * Says that what is being loaded is missing something that could not be
+     * read. Every loader running now hands its answer on without storing it.
+     */
+    public static function doNotKeep(): void
+    {
+        self::$unkept++;
+    }
 
     public static function item(string $id): string
     {
@@ -81,13 +98,12 @@ final class HubCache
      */
     public static function remember(string $key, array $tags, int $seconds, Closure $load): mixed
     {
-        // Wrapped so a loader that legitimately returns null is cached too.
         $hit = true;
-        $entry = Cache::remember(self::versionedKey($key, $tags), $seconds, function () use ($load, &$hit) {
-            $hit = false;
-
-            return ['value' => $load()];
-        });
+        try {
+            $entry = Cache::remember(self::versionedKey($key, $tags), $seconds, self::entry($load, $hit));
+        } catch (Unkept $unkept) {
+            $entry = ['value' => $unkept->value];
+        }
         app(RequestTiming::class)->cache($hit);
 
         return $entry['value'];
@@ -109,14 +125,33 @@ final class HubCache
     {
         $hit = true;
         // The rebuild lock lasts the stale period. Memcached keeps a lock with no time on it forever, so a rebuild that died holding one would stop every later rebuild.
-        $entry = Cache::flexible(self::versionedKey($key, $tags), [$fresh, $fresh + $stale], function () use ($load, &$hit) {
-            $hit = false;
-
-            return ['value' => $load()];
-        }, ['seconds' => $stale]);
+        try {
+            $entry = Cache::flexible(self::versionedKey($key, $tags), [$fresh, $fresh + $stale], self::entry($load, $hit), ['seconds' => $stale]);
+        } catch (Unkept $unkept) {
+            $entry = ['value' => $unkept->value];
+        }
         app(RequestTiming::class)->cache($hit);
 
         return $entry['value'];
+    }
+
+    /**
+     * What the store is given to keep, wrapped so a loader that legitimately
+     * returns null is cached too. An answer not to keep is thrown past the
+     * store, which would keep anything returned to it.
+     */
+    private static function entry(Closure $load, bool &$hit): Closure
+    {
+        return function () use ($load, &$hit) {
+            $hit = false;
+            $before = self::$unkept;
+            $value = $load();
+            if (self::$unkept !== $before) {
+                throw new Unkept($value);
+            }
+
+            return ['value' => $value];
+        };
     }
 
     /** @param list<string> $tags */

@@ -4,6 +4,7 @@ namespace Tests\Feature\Maps;
 
 use App\Domain\Maps\Listing;
 use App\Support\HubCache;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Cache;
@@ -71,6 +72,56 @@ class MapPagesTest extends TestCase
 
         Cache::flush();
         $this->failQueriesOn('map');
+        $this->get('/map/comet')->assertServerError();
+    }
+
+    public function test_a_failed_map_read_is_an_error_and_is_not_cached(): void
+    {
+        $this->holdComet();
+        config(['app.debug' => false]);
+        $this->failQueriesOn('map');
+        $this->get('/map/comet')->assertServerError()->assertSee('Something went wrong')->assertSee('Try again');
+
+        $this->failQueriesOn(null);
+        $this->get('/map/comet')->assertOk();
+    }
+
+    public function test_a_failed_facts_read_is_an_error_and_is_not_cached(): void
+    {
+        $this->holdComet();
+        $this->failQueriesOn('map_point');
+        $this->get('/map/comet')->assertServerError();
+
+        $this->failQueriesOn(null);
+        $this->get('/map/comet')->assertOk();
+    }
+
+    public function test_a_page_without_its_mirror_links_is_not_cached(): void
+    {
+        $this->holdComet();
+        $this->failQueriesOn('map_mirror_host');
+        $this->get('/map/comet')->assertOk()->assertDontSee('Look for it on hakora');
+
+        $this->failQueriesOn(null);
+        $this->get('/map/comet')->assertOk()->assertSee('Look for it on hakora');
+    }
+
+    public function test_a_page_without_its_picture_is_not_cached(): void
+    {
+        $this->holdComet();
+        $this->seedMapPicture(self::COMET);
+        $this->failQueriesOn('asset');
+        $this->get('/map/comet')->assertOk()->assertDontSee('maps/comet.webp', false);
+
+        $this->failQueriesOn(null);
+        $this->get('/map/comet')->assertOk()->assertSee('maps/comet.webp', false);
+    }
+
+    public function test_an_unknown_slug_is_cached_as_not_found(): void
+    {
+        $this->get('/map/comet')->assertNotFound();
+
+        $this->holdComet();
         $this->get('/map/comet')->assertNotFound();
     }
 
@@ -581,6 +632,24 @@ class MapPagesTest extends TestCase
         $this->assertSame(5, substr_count($html, '<img'));
         $this->assertSame(3, substr_count($html, 'loading="lazy"'));
         $this->assertDoesNotMatchRegularExpression('#img\.test/[12]\.png"[^>]*loading="lazy"#', $html);
+    }
+
+    public function test_an_author_listing_with_an_unreadable_merge_is_not_cached(): void
+    {
+        $this->holdComet();
+        DB::table('author_alias')->insert(['from_key' => 'beh', 'to_key' => 'beherith', 'set_at' => '2026-10-01 10:00:00.000000']);
+        // Only the merge lookup fails, once. The listing's own read joins the same table and works.
+        $failed = false;
+        DB::beforeExecuting(function (string $sql, array $bindings, $connection) use (&$failed) {
+            if (! $failed && preg_match('/^select [`"]to_key[`"] from [`"]author_alias[`"]/', $sql) === 1) {
+                $failed = true;
+                throw new QueryException($connection->getName(), $sql, $bindings, new \Exception('The table is unreadable.'));
+            }
+        });
+        $this->get('/maps?author=beh')->assertOk()->assertDontSee('href="/map/comet"', false);
+        $this->assertTrue($failed);
+
+        $this->get('/maps?author=beh')->assertOk()->assertSee('href="/map/comet"', false);
     }
 
     public function test_a_failed_listing_read_is_not_cached(): void

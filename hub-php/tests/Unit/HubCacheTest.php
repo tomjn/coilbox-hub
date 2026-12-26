@@ -4,8 +4,11 @@ namespace Tests\Unit;
 
 use App\Support\HubCache;
 use App\Support\RequestTiming;
+use Closure;
 use Illuminate\Support\Defer\DeferredCallbackCollection;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Exceptions;
+use RuntimeException;
 use Tests\TestCase;
 
 class HubCacheTest extends TestCase
@@ -119,6 +122,77 @@ class HubCacheTest extends TestCase
         HubCache::flexible('k', ['maps'], 60, 60, fn () => null);
 
         $this->assertNull(HubCache::flexible('k', ['maps'], 60, 60, fn () => 'loaded again'));
+    }
+
+    public function test_an_answer_marked_not_to_keep_is_returned_and_loaded_again(): void
+    {
+        $this->assertSame('partial', HubCache::remember('k', ['maps'], 60, $this->partial('partial')));
+        $this->assertSame('whole', HubCache::remember('k', ['maps'], 60, fn () => 'whole'));
+    }
+
+    public function test_an_inner_answer_not_to_keep_keeps_no_outer_entry_either(): void
+    {
+        $outer = fn () => 'page with '.HubCache::remember('inner', ['maps'], 60, $this->partial('part of it'));
+
+        $this->assertSame('page with part of it', HubCache::remember('outer', ['maps'], 60, $outer));
+        $this->assertSame('loaded again', HubCache::remember('inner', ['maps'], 60, fn () => 'loaded again'));
+        $this->assertSame('rebuilt', HubCache::remember('outer', ['maps'], 60, fn () => 'rebuilt'));
+    }
+
+    public function test_a_clean_load_after_one_not_kept_is_stored(): void
+    {
+        HubCache::remember('k', ['maps'], 60, $this->partial('partial'));
+        HubCache::remember('k', ['maps'], 60, fn () => 'whole');
+
+        $this->assertSame('whole', HubCache::remember('k', ['maps'], 60, fn () => 'loaded again'));
+    }
+
+    public function test_an_answer_not_to_keep_counts_as_a_miss(): void
+    {
+        $timing = $this->timing();
+        HubCache::remember('k', ['maps'], 60, $this->partial('partial'));
+
+        $this->assertStringContainsString('cache;desc="0 hits, 1 miss"', $timing->header(0));
+    }
+
+    public function test_a_flexible_answer_not_to_keep_is_returned_and_loaded_again(): void
+    {
+        $this->assertSame('partial', HubCache::flexible('k', ['maps'], 60, 60, $this->partial('partial')));
+        $this->assertSame('whole', HubCache::flexible('k', ['maps'], 60, 60, fn () => 'whole'));
+    }
+
+    public function test_a_flexible_rebuild_not_to_keep_leaves_the_old_entry(): void
+    {
+        HubCache::flexible('k', ['maps'], 60, 60, fn () => 'first');
+        $this->travel(61)->seconds();
+        Exceptions::fake();
+
+        HubCache::flexible('k', ['maps'], 60, 60, $this->partial('partial'));
+        app(DeferredCallbackCollection::class)->invoke();
+
+        $this->assertSame('first', HubCache::flexible('k', ['maps'], 60, 60, fn () => 'third'));
+        Exceptions::assertReportedCount(0);
+    }
+
+    public function test_a_load_that_throws_stores_nothing(): void
+    {
+        try {
+            HubCache::remember('k', ['maps'], 60, fn () => throw new RuntimeException('failed'));
+            $this->fail('The failure did not reach the caller.');
+        } catch (RuntimeException) {
+        }
+
+        $this->assertSame('whole', HubCache::remember('k', ['maps'], 60, fn () => 'whole'));
+    }
+
+    /** A load that hid a failed read. */
+    private function partial(string $value): Closure
+    {
+        return function () use ($value) {
+            HubCache::doNotKeep();
+
+            return $value;
+        };
     }
 
     private function timing(): RequestTiming
