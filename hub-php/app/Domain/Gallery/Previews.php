@@ -22,17 +22,17 @@ final class Previews
     /** @param array<string, mixed> $p */
     public static function participantLabel(array $p): string
     {
-        if (($p['kind'] ?? null) === 'you') {
-            return self::truthy($p['name'] ?? null) ? $p['name'] : 'You';
-        }
+        $you = ($p['kind'] ?? null) === 'you';
         $ai = is_array($p['ai'] ?? null) ? $p['ai'] : [];
-        foreach ([$ai['name'] ?? null, $ai['shortName'] ?? null, $p['name'] ?? null] as $candidate) {
-            if (self::truthy($candidate)) {
-                return (string) $candidate;
+        $candidates = $you ? [$p['name'] ?? null] : [$ai['name'] ?? null, $ai['shortName'] ?? null, $p['name'] ?? null];
+        // A stored preset may hold anything here, so only text counts as a name.
+        foreach ($candidates as $candidate) {
+            if (is_string($candidate) && $candidate !== '') {
+                return $candidate;
             }
         }
 
-        return 'Open slot';
+        return $you ? 'You' : 'Open slot';
     }
 
     public static function participantSideLabel(mixed $side): ?string
@@ -60,6 +60,7 @@ final class Previews
         $byTeam = [];
         foreach ($playing as $p) {
             $key = $p['allyTeam'] ?? 0;
+            $key = is_int($key) || is_float($key) ? $key : 0;
             $byTeam[(string) $key]['allyTeam'] = $key;
             $byTeam[(string) $key]['members'][] = $p;
         }

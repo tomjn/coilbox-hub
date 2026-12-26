@@ -392,4 +392,27 @@ class LocalItemsTest extends ModerationTestCase
         AccountRows::forget(self::MODERATOR);
         $this->assertSame(0, DB::table('user_capability')->count());
     }
+
+    public function test_an_item_page_draws_the_good_participants_beside_bad_ones(): void
+    {
+        $bad = [];
+        foreach ([['x'], (object) ['a' => 'x'], [['x']]] as $value) {
+            $bad[] = ['kind' => 'you', 'name' => $value];
+            $bad[] = ['kind' => 'ai', 'name' => $value];
+            $bad[] = ['kind' => 'ai', 'ai' => ['name' => $value, 'shortName' => $value]];
+            $bad[] = ['kind' => 'ai', 'allyTeam' => $value, 'side' => $value, 'color' => $value, 'team' => $value, 'ai' => $value];
+            $bad[] = ['kind' => 'ai', 'spectator' => $value];
+        }
+        $container = self::container();
+        $container->payload->participants = [...$bad, ['kind' => 'ai', 'allyTeam' => 1, 'ai' => ['name' => 'Goodbot', 'shortName' => 'BARb']]];
+        $container->payload->startPosType = ['x'];
+        DB::table('item')->where('id', self::ITEM)->update(['container' => json_encode($container)]);
+
+        $this->get('/item/'.self::ITEM)->assertOk()->assertSee('Goodbot')->assertSee('playing across 2 teams');
+        $this->as(self::OWNER)->get('/item/'.self::ITEM)->assertOk()->assertSee('Goodbot');
+        $this->get('/item/'.self::ITEM.'/opengraph-image')->assertOk();
+        $this->get('/gallery')->assertOk()->assertSee('Lobster rush');
+        $this->get('/api/v1/items')->assertOk();
+        $this->get('/i/'.self::ITEM)->assertOk();
+    }
 }

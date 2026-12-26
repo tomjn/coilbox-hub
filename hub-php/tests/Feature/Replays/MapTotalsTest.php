@@ -462,4 +462,16 @@ class MapTotalsTest extends ModerationTestCase
             ['number' => 4, 'declared' => false, 'x' => 7000.0, 'z' => 7000.0, 'taken' => 1, 'known' => 1, 'won' => 1, 'replays' => 1],
         ], $areas);
     }
+
+    public function test_a_list_in_the_map_address_is_treated_as_missing(): void
+    {
+        $this->listed();
+        $this->analyse();
+
+        foreach (['heat', 'ms_area', 'ms_size', 'ms_faction', 'ms_for', 'ms_alone'] as $name) {
+            $this->get('/map/tumult?'.$name.'[]=a')->assertOk();
+            $this->get('/map/tumult?'.$name.'[0][]=a')->assertOk();
+        }
+        $this->get('/map/tumult/heat.png?layer[]=a')->assertOk()->assertHeader('Content-Type', 'image/png');
+    }
 }
