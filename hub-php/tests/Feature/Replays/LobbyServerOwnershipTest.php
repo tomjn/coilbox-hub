@@ -158,6 +158,19 @@ class LobbyServerOwnershipTest extends ModerationTestCase
         $this->assertNull($this->row()->owner_user_id);
     }
 
+    public function test_somebody_declined_can_ask_again_and_an_owner_cannot_ask(): void
+    {
+        $this->ask(self::RUNNER);
+        $this->decide(self::RUNNER, false);
+        $this->ask(self::RUNNER);
+        $this->assertSame(['declined', 'open'], DB::table('lobby_server_ownership_request')->orderBy('id')->pluck('state')->all());
+
+        $this->decide(self::RUNNER, true);
+        $this->assertSame(self::RUNNER, $this->row()->owner_user_id);
+        $this->signedInAs(self::RUNNER)->post(self::PAGE.'/ownership', ['note' => 'Again.'])->assertSessionHas('serverOwnership', 'owner');
+        $this->assertSame(2, DB::table('lobby_server_ownership_request')->count());
+    }
+
     public function test_only_a_moderator_can_decide(): void
     {
         $this->ask(self::RUNNER);

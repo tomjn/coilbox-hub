@@ -124,6 +124,33 @@ class SkinOwnershipTest extends ModerationTestCase
         $this->assertSame(self::AUTHOR, $this->row()->owner_user_id);
     }
 
+    public function test_a_removed_skin_and_a_skin_you_own_cannot_be_asked_for(): void
+    {
+        $ask = fn () => $this->signedInAs(self::AUTHOR)->post('/skin/'.self::SKIN.'/ownership', ['note' => 'I made it.']);
+        $this->ownedBy(self::AUTHOR);
+        $ask()->assertSessionHas('skinOwnership', 'owner');
+        DB::table('skin')->update(['state' => 'removed']);
+        $ask()->assertSessionHas('skinOwnership', 'notSent');
+
+        $this->assertSame(0, DB::table('skin_ownership_request')->count());
+    }
+
+    public function test_only_approving_marks_the_skin_updated_and_somebody_declined_can_ask_again(): void
+    {
+        $before = $this->row();
+        $this->ask(self::AUTHOR);
+        $this->decide(self::AUTHOR, false);
+        $this->assertEquals($before, $this->row());
+
+        $this->ask(self::AUTHOR);
+        $this->assertSame(['declined', 'open'], DB::table('skin_ownership_request')->orderBy('id')->pluck('state')->all());
+
+        DB::table('skin_ownership_request')->where('state', 'declined')->delete();
+        $this->decide(self::AUTHOR, true);
+        $this->assertSame(self::AUTHOR, $this->row()->owner_user_id);
+        $this->assertGreaterThan($before->updated_at, $this->row()->updated_at);
+    }
+
     public function test_the_owners_picture_shows_on_the_page_card_and_api(): void
     {
         $this->ownedBy(self::AUTHOR);

@@ -150,6 +150,30 @@ class WidgetOwnershipTest extends ModerationTestCase
         $this->assertSame(self::AUTHOR, $this->row()->owner_user_id);
     }
 
+    public function test_a_removed_widget_cannot_be_asked_for(): void
+    {
+        DB::table('widget')->where('id', self::WIDGET)->update(['state' => 'removed']);
+
+        $this->signedInAs(self::AUTHOR)->post('/widget/'.self::WIDGET.'/ownership', ['note' => 'I wrote it.'])->assertSessionHas('widgetOwnership', 'notSent');
+
+        $this->assertSame(0, DB::table('widget_ownership_request')->count());
+    }
+
+    public function test_only_approving_marks_the_widget_updated_and_somebody_declined_can_ask_again(): void
+    {
+        $before = $this->row();
+        $this->ask(self::AUTHOR);
+        $this->decide($this->requestId(self::AUTHOR), false);
+        $this->assertEquals($before, $this->row());
+
+        $this->ask(self::AUTHOR);
+        $this->assertSame(['declined', 'open'], DB::table('widget_ownership_request')->orderBy('id')->pluck('state')->all());
+
+        $this->decide((int) DB::table('widget_ownership_request')->max('id'), true);
+        $this->assertSame(self::AUTHOR, $this->row()->owner_user_id);
+        $this->assertGreaterThan($before->updated_at, $this->row()->updated_at);
+    }
+
     public function test_a_non_owner_is_refused_an_edit(): void
     {
         $this->ownedBy(self::AUTHOR);
