@@ -128,9 +128,9 @@
                 @foreach ($cards as $card)
                     <li>
                         @if (isset($card['widget']))
-                            <x-gallery.widget-card :widget="$card['widget']" :filters="$filters" />
+                            <x-gallery.listing-card :listing="$card['widget']" :kind="\App\Domain\Widgets\Widgets::KIND" :filters="$filters" />
                         @elseif (isset($card['skin']))
-                            <x-gallery.skin-card :skin="$card['skin']" :filters="$filters" />
+                            <x-gallery.listing-card :listing="$card['skin']" :kind="\App\Domain\Skins\Skins::KIND" :filters="$filters" />
                         @else
                             @php $item = $card['item']; @endphp
                             <x-gallery.item-card :item="$item" :filters="$filters" :origin="$origin"
