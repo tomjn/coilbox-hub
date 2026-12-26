@@ -172,6 +172,19 @@ class ReplayUnitStatsTest extends ModerationTestCase
         $this->assertSame(['tank', 'tower', 'scout', 'wall'], array_keys(self::rows($this->units('&team=9'))));
     }
 
+    public function test_a_team_the_page_does_not_know_is_numbered_from_1(): void
+    {
+        $file = self::statsFile();
+        foreach ($file['teamUnitTypes'] as $column => $values) {
+            $file['teamUnitTypes'][$column][] = $column === 'team' ? 7 : $values[0];
+        }
+        $this->keep($file);
+
+        $page = $this->units();
+        $this->assertStringContainsString('Team 8', $page);
+        $this->assertStringNotContainsString('Team 7', $page);
+    }
+
     public function test_the_figures_hide_with_the_result(): void
     {
         $this->keep(self::statsFile());

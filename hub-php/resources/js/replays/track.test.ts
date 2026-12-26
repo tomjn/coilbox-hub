@@ -555,3 +555,22 @@ test("ranges are asked for by header, and a server that ignores them is read onc
   const refused = httpFetcher("https://mirror.test/t.cbtrack", async () => answer(404, new ArrayBuffer(0)));
   await expect(refused(0, 95)).rejects.toThrow("The mirror answered 404 for the track.");
 });
+
+test("a whole file that fails to download is asked for again, and two reads at once share one download", async () => {
+  let calls = 0;
+  let broken = true;
+  const fetcher = httpFetcher("https://mirror.test/t.cbtrack", async () => {
+    calls++;
+    const body = broken ? new ReadableStream({ start: (c) => c.error(new Error("cut off")) }) : file;
+    return new Response(body, { status: 200 });
+  });
+  await expect(fetcher(0, 3)).rejects.toThrow("cut off");
+
+  broken = false;
+  const [a, b] = await Promise.all([fetcher(0, 3), fetcher(4, 7)]);
+  expect(new Uint8Array(a)).toEqual(new Uint8Array(file.slice(0, 4)));
+  expect(new Uint8Array(b)).toEqual(new Uint8Array(file.slice(4, 8)));
+  const before = calls;
+  await fetcher(8, 11);
+  expect(calls).toBe(before);
+});

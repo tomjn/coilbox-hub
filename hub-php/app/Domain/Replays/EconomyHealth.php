@@ -79,7 +79,7 @@ final class EconomyHealth
             $builderFrames = $economy['builderFrames'][$t];
             $groups[$side ?? -1][] = [
                 'team' => $team,
-                'name' => $known['name'] ?? 'Team '.$team,
+                'name' => $known['name'] ?? 'Team '.($team + 1),
                 'colour' => $known['colour'] ?? null,
                 'stall' => $stall === null ? null : array_map($seconds, $stall),
                 'excess' => $resource('excess'),

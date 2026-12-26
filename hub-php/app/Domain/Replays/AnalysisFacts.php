@@ -23,8 +23,15 @@ use Illuminate\Support\Facades\DB;
  */
 final class AnalysisFacts
 {
-    /** The shape stored. A page reading another treats the analysis as having none. */
-    public const VERSION = 1;
+    /** How the facts are worked out. `replays:analysis-facts` works out again any kept with another. */
+    public const VERSION = 2;
+
+    /**
+     * The versions with the shape the pages draw. A page reading another treats
+     * the analysis as having none. Version 1 differs only in that a team's
+     * finished units can be short, so it is shown until it is counted again.
+     */
+    public const READS = [1, self::VERSION];
 
     /** `GAME_SPEED` in the engine. */
     private const FRAMES_PER_SECOND = 30;
@@ -412,6 +419,10 @@ final class AnalysisFacts
         }
         $seen = [];
         foreach ($lines as $line) {
+            // Whoever it died on, its id is free for the next unit.
+            if ($line['kind'] === 'unit_destroyed') {
+                unset($seen[$line['unit'] ?? null]);
+            }
             $team = self::num($line['team'] ?? null);
             if ($team === null || ! isset($out[(int) $team])) {
                 continue;
@@ -422,7 +433,6 @@ final class AnalysisFacts
                 $mobile = $units[(int) ($line['def'] ?? -1)]['mobile'] ?? null;
                 $out[$team][$mobile === null ? 'unknown' : ($mobile ? 'units' : 'buildings')]++;
             } elseif ($line['kind'] === 'unit_destroyed') {
-                unset($seen[$line['unit'] ?? null]);
                 $out[$team]['losses']++;
                 $by = self::num($line['attackerTeam'] ?? null);
                 if ($by !== null && isset($out[(int) $by]) && $allies[(int) $by] !== $allies[$team]) {

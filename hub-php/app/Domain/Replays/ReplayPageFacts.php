@@ -96,6 +96,7 @@ final class ReplayPageFacts
             }
             MapTotals::refresh($gameId);
             GameTotals::refresh($gameId);
+            MilestoneTimes::refresh($gameId);
         });
     }
 

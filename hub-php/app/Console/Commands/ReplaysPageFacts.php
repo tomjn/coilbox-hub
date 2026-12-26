@@ -7,6 +7,7 @@ use App\Domain\Replays\ReplayException;
 use App\Domain\Replays\ReplayPageFacts;
 use App\Domain\Replays\ReplayReader;
 use Illuminate\Console\Command;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -70,7 +71,7 @@ class ReplaysPageFacts extends Command
                 ReplayPageFacts::write($row->game_id, $reader->readBytes($bytes), $mapSize);
                 $this->line("{$row->game_id}: written".($mapSize === null ? ', no heat without the map size' : ''));
                 $written++;
-            } catch (RuntimeException|ReplayException $e) {
+            } catch (RuntimeException|ReplayException|ConnectionException $e) {
                 $this->error("{$row->game_id}: {$e->getMessage()}");
                 $failed++;
             }

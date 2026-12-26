@@ -14,6 +14,7 @@ use App\Domain\Replays\ReplayModeration;
 use App\Domain\Replays\ReplayPage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Tests\Concerns\ChecksReplays;
 use Tests\Feature\Moderation\ModerationTestCase;
@@ -259,6 +260,19 @@ class MilestoneTimesTest extends ModerationTestCase
         $this->assertSame('40 | 40-40 | 1 of 1', $this->rows(['size' => '2 v 1'])['First factory']);
         $page = MilestoneTimes::page('Tumult', ['width_elmos' => 7168, 'height_elmos' => 7168], ['size' => '2 v 1']);
         $this->assertSame([1, 1], [$page['listed'], $page['analysed']]);
+    }
+
+    public function test_reading_the_file_again_works_out_the_times_again(): void
+    {
+        $this->listed();
+        $this->catalogue();
+        $this->analyse();
+        DB::table('replay_unit_first')->delete();
+        Http::fake(['https://mirror.test/replays/'.self::SF.'.sdfz' => Http::response(self::file('sf-tumult'))]);
+
+        $this->artisan('replays:page-facts', ['game_id' => self::SF])->assertSuccessful();
+
+        $this->assertGreaterThan(0, DB::table('replay_unit_first')->count());
     }
 
     /** A Legion faction for a catalogue game, which its start unit `legcom` begins. */

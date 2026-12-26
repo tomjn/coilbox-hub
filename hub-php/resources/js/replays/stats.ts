@@ -128,11 +128,15 @@ const MOST_SHADE = 0.35;
 export function formatTotal(value: number): string {
   const v = Math.round(value);
   if (Math.abs(v) < 10_000) return v.toLocaleString("en-GB");
-  for (const [size, suffix] of [[1e12, "T"], [1e9, "B"], [1e6, "M"], [1e3, "K"]] as const) {
-    if (Math.abs(v) < size) continue;
-    const short = Math.round((v / size) * 10) / 10;
-    if (Math.abs(short) >= 1000 && suffix !== "T") continue;
-    return `${String(short)}${suffix}`;
+  const suffixes = ["K", "M", "B", "T"];
+  let size = 1e3;
+  let at = 0;
+  let short = Math.round((v / size) * 10) / 10;
+  // 999,950 rounds to 1000K, so it moves up a unit.
+  while (Math.abs(short) >= 1000 && at < suffixes.length - 1) {
+    size *= 1000;
+    at++;
+    short = Math.round((v / size) * 10) / 10;
   }
-  return v.toLocaleString("en-GB");
+  return `${String(short)}${suffixes[at]}`;
 }
