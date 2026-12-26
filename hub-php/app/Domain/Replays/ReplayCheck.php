@@ -272,23 +272,12 @@ final class ReplayCheck
      */
     private static function catalogueUnits(string $gameType): ?array
     {
-        // The game type is the game's name, a space and the release, and either may hold spaces.
-        $splits = [];
-        for ($at = strpos($gameType, ' '); $at !== false; $at = strpos($gameType, ' ', $at + 1)) {
-            $splits[substr($gameType, 0, $at)] = substr($gameType, $at + 1);
-        }
-        if ($splits === []) {
-            return null;
-        }
-        $release = DB::table('game as g')->join('game_version as v', 'v.game_id', '=', 'g.id')
-            ->where('v.reported_in_full', true)->whereIn('g.display_name', array_keys($splits))->whereIn('v.version', array_values($splits))
-            ->get(['g.id', 'g.display_name', 'v.version'])
-            ->first(fn ($r) => ($splits[$r->display_name] ?? null) === $r->version);
-        if ($release === null) {
+        $release = FileSummary::release($gameType);
+        if ($release === null || ! $release['full']) {
             return null;
         }
 
-        return array_fill_keys(DB::table('game_unit')->where('game_id', $release->id)->pluck('unit_name')->all(), true);
+        return array_fill_keys(DB::table('game_unit')->where('game_id', $release['game_id'])->pluck('unit_name')->all(), true);
     }
 
     /**
