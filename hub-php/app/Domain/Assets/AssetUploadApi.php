@@ -71,25 +71,13 @@ final class AssetUploadApi
             return $bytes;
         }
 
-        $variant = $text['variant'];
-        $common = [
-            'sourceHash' => $text['source_hash'],
-            'encodeProfile' => $text['encode_profile'],
-            'origin' => $origin,
-            'mime' => $text['mime'],
-            'bytes' => $bytes['value'],
-            'sourceArchive' => $text['source_archive'],
-        ];
-        $noMap = ['mapWidth' => null, 'mapHeight' => null, 'worldHeightMin' => null, 'worldHeightMax' => null];
+        $identity = Fields::identity($value, $keyedOn, $text['variant']);
+        if (! $identity['ok']) {
+            return $identity;
+        }
 
+        $map = ['mapWidth' => null, 'mapHeight' => null, 'worldHeightMin' => null, 'worldHeightMax' => null];
         if ($keyedOn === 'map') {
-            $mapName = Fields::text($value, 'map_name');
-            if (! $mapName['ok']) {
-                return $mapName;
-            }
-            if (! Asset::isMapVariant($variant)) {
-                return ['ok' => false, 'error' => Fields::mapVariantError()];
-            }
             // Mandatory, because nothing downstream of extraction can recover the world size.
             $mapWidth = Fields::count($value, 'map_width');
             if (! $mapWidth['ok']) {
@@ -99,69 +87,22 @@ final class AssetUploadApi
             if (! $mapHeight['ok']) {
                 return $mapHeight;
             }
-            $range = self::heightRange($value, $variant);
+            $range = self::heightRange($value, $text['variant']);
             if (! $range['ok']) {
                 return $range;
             }
-
-            return ['ok' => true, 'declaration' => [
-                'identity' => AssetResolver::map($mapName['value'], $variant),
-                ...$common,
-                'mapWidth' => $mapWidth['value'],
-                'mapHeight' => $mapHeight['value'],
-                ...$range['value'],
-            ]];
-        }
-
-        $game = Fields::text($value, 'game');
-        if (! $game['ok']) {
-            return $game;
-        }
-
-        if ($keyedOn === 'faction') {
-            $factionKey = Fields::text($value, 'faction_key');
-            if (! $factionKey['ok']) {
-                return $factionKey;
-            }
-            if ($variant !== Asset::factionLogoVariant()) {
-                return ['ok' => false, 'error' => Fields::factionVariantError()];
-            }
-
-            return ['ok' => true, 'declaration' => [
-                'identity' => AssetResolver::faction($game['value'], $factionKey['value'], $variant),
-                ...$common,
-                ...$noMap,
-            ]];
-        }
-
-        if ($keyedOn === 'icon') {
-            $iconType = Fields::text($value, 'icon_type');
-            if (! $iconType['ok']) {
-                return $iconType;
-            }
-            if ($variant !== Asset::ICON_VARIANT) {
-                return ['ok' => false, 'error' => Fields::iconVariantError()];
-            }
-
-            return ['ok' => true, 'declaration' => [
-                'identity' => AssetResolver::icon($game['value'], $iconType['value']),
-                ...$common,
-                ...$noMap,
-            ]];
-        }
-
-        $unitName = Fields::text($value, 'unit_name');
-        if (! $unitName['ok']) {
-            return $unitName;
-        }
-        if (! Fields::isUnitVariant($variant)) {
-            return ['ok' => false, 'error' => Fields::unitVariantError()];
+            $map = ['mapWidth' => $mapWidth['value'], 'mapHeight' => $mapHeight['value'], ...$range['value']];
         }
 
         return ['ok' => true, 'declaration' => [
-            'identity' => AssetResolver::unit($game['value'], $unitName['value'], $variant),
-            ...$common,
-            ...$noMap,
+            'identity' => $identity['value'],
+            'sourceHash' => $text['source_hash'],
+            'encodeProfile' => $text['encode_profile'],
+            'origin' => $origin,
+            'mime' => $text['mime'],
+            'bytes' => $bytes['value'],
+            'sourceArchive' => $text['source_archive'],
+            ...$map,
         ]];
     }
 

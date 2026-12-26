@@ -64,28 +64,71 @@ final class Fields
         return ['ok' => true, 'value' => $value];
     }
 
+    /**
+     * Who or what a picture is of. The names are read first, then the variant is
+     * checked against what is allowed for `$keyedOn`.
+     *
+     * @param  'unit'|'map'|'faction'|'icon'  $keyedOn
+     * @return array{ok: true, value: array<string, string>}|array{ok: false, error: string}
+     */
+    public static function identity(stdClass $record, string $keyedOn, string $variant): array
+    {
+        $names = [];
+        $fields = match ($keyedOn) {
+            'unit' => ['game', 'unit_name'],
+            'map' => ['map_name'],
+            'faction' => ['game', 'faction_key'],
+            'icon' => ['game', 'icon_type'],
+        };
+        foreach ($fields as $field) {
+            $name = self::text($record, $field);
+            if (! $name['ok']) {
+                return $name;
+            }
+            $names[] = $name['value'];
+        }
+
+        // A refusal rather than `missing`, which would send the caller off to extract and encode a typo.
+        $error = match ($keyedOn) {
+            'unit' => self::isUnitVariant($variant) ? null : self::unitVariantError(),
+            'map' => Asset::isMapVariant($variant) ? null : self::mapVariantError(),
+            'faction' => $variant === Asset::factionLogoVariant() ? null : self::factionVariantError(),
+            'icon' => $variant === Asset::ICON_VARIANT ? null : self::iconVariantError(),
+        };
+        if ($error !== null) {
+            return ['ok' => false, 'error' => $error];
+        }
+
+        return ['ok' => true, 'value' => match ($keyedOn) {
+            'unit' => AssetResolver::unit($names[0], $names[1], $variant),
+            'map' => AssetResolver::map($names[0], $variant),
+            'faction' => AssetResolver::faction($names[0], $names[1], $variant),
+            'icon' => AssetResolver::icon($names[0], $names[1]),
+        }];
+    }
+
     /** The unit variant rule, and no stricter. */
     public static function isUnitVariant(string $variant): bool
     {
         return $variant === Asset::unitBuildpicVariant() || str_starts_with($variant, Asset::unitRenderVariantPrefix());
     }
 
-    public static function unitVariantError(): string
+    private static function unitVariantError(): string
     {
         return '`variant` on a unit must be "'.Asset::unitBuildpicVariant().'" or "'.Asset::unitRenderVariantPrefix().'<angle>".';
     }
 
-    public static function mapVariantError(): string
+    private static function mapVariantError(): string
     {
         return '`variant` on a map must be one of '.implode(', ', Asset::mapVariants()).'.';
     }
 
-    public static function factionVariantError(): string
+    private static function factionVariantError(): string
     {
         return '`variant` on a faction must be "'.Asset::factionLogoVariant().'".';
     }
 
-    public static function iconVariantError(): string
+    private static function iconVariantError(): string
     {
         return '`variant` on an icon must be "'.Asset::ICON_VARIANT.'".';
     }
