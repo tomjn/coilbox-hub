@@ -155,6 +155,23 @@ class EnginePagesTest extends ModerationTestCase
         $this->get('/engines/2026.09.03/beos')->assertNotFound();
     }
 
+    public function test_the_uploads_page_calls_an_engine_an_engine(): void
+    {
+        $this->engine();
+
+        $this->signedInAs(self::MODERATOR)->get('/account/uploads')->assertOk()
+            ->assertSee('Engine: recoil, version 2026.09.03.')
+            ->assertDontSee('Map: recoil');
+    }
+
+    public function test_the_refused_copy_message_does_not_call_a_checksum_a_command(): void
+    {
+        $this->engine();
+
+        $this->get('/engines/2026.09.03/amd64-linux')->assertOk()
+            ->assertSee('Click the text to select it, then copy it yourself.');
+    }
+
     public function test_a_note_with_html_and_line_breaks_shows_as_text(): void
     {
         $this->engine(note: "<b>x</b>\nsecond line");

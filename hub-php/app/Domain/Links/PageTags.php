@@ -70,11 +70,37 @@ final readonly class PageTags
             $charset = $match[1];
         }
 
-        if ($charset !== null && strcasecmp($charset, 'utf-8') !== 0 && in_array(strtolower($charset), array_map('strtolower', mb_list_encodings()), true)) {
-            return mb_convert_encoding($html, 'UTF-8', $charset);
+        $encoding = $charset === null ? null : self::encoding($charset);
+        if ($encoding !== null && $encoding !== 'UTF-8') {
+            $html = mb_convert_encoding($html, 'UTF-8', $encoding);
+        } else {
+            // A capped read can end partway through a character.
+            $html = mb_scrub($html, 'UTF-8');
         }
 
-        // A capped read can end partway through a character.
-        return mb_scrub($html, 'UTF-8');
+        // libxml reads the page's own declaration and decodes by it again.
+        return (string) preg_replace('/(<meta\b[^>]*?(?:\scharset\s*=\s*["\']?|text\/html\s*;\s*charset\s*=\s*))[\w.:-]+/i', '${1}utf-8', $html);
+    }
+
+    /**
+     * PHP's name for a character set, which a page may call by another name
+     * such as `gb2312` or `Big5`. Null when PHP cannot read it.
+     */
+    private static function encoding(string $charset): ?string
+    {
+        $wanted = strtolower($charset);
+        foreach (mb_list_encodings() as $name) {
+            // Ways of writing bytes, not character sets.
+            if (in_array($name, ['BASE64', 'UUENCODE', 'HTML-ENTITIES', 'Quoted-Printable'], true)) {
+                continue;
+            }
+            // UTF7-IMAP has no MIME name, and asking for it warns.
+            $mime = $name === 'UTF7-IMAP' ? '' : (string) mb_preferred_mime_name($name);
+            if (in_array($wanted, array_map('strtolower', [$name, $mime, ...mb_encoding_aliases($name)]), true)) {
+                return $name;
+            }
+        }
+
+        return null;
     }
 }

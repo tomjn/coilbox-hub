@@ -27,7 +27,7 @@
         ['label' => 'Games', 'href' => '/games'],
         ['label' => $gameName, 'href' => '/games/'.$shortname],
         ['label' => 'Units', 'href' => '/games/'.$shortname.'/units'],
-        ['label' => $unitLabel, 'href' => '/games/'.$shortname.'/units/'.$unit],
+        ['label' => $unitLabel, 'href' => '/games/'.$shortname.'/units/'.UnitRelease::unitSegment($unit)],
         ['label' => 'Compare'],
     ];
 @endphp

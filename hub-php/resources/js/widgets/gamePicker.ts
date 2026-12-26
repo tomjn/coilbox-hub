@@ -150,7 +150,7 @@ function setUp(root: HTMLElement): void {
   input.addEventListener("blur", close);
   input.addEventListener("keydown", (event) => {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      if (shown.length === 0) {
+      if (shown.length === 0 || input.getAttribute("aria-expanded") !== "true") {
         return;
       }
       event.preventDefault();

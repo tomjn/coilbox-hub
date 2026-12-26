@@ -11,7 +11,7 @@
         </div>
         <pre class="max-h-80 select-all overflow-auto p-3 text-sm leading-relaxed text-neutral-100" data-copy-text>{{ implode("\n", $lines) }}</pre>
     </div>
-    <p class="text-sm text-neutral-400" data-copy-refused hidden>Your browser refused the copy. Click the commands to select them, then copy them yourself.</p>
+    <p class="text-sm text-neutral-400" data-copy-refused hidden>Your browser refused the copy. Click the text to select it, then copy it yourself.</p>
 </div>
 @once
     @push('scripts')
