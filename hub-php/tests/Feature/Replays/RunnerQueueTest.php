@@ -442,7 +442,7 @@ class RunnerQueueTest extends TestCase
         $this->analysed($this->a, 9);
         $this->tracked($this->a, 5);
 
-        // Hub and runner on recorder 5: no newer track to be had, and the listed one lacks the unit type facts.
+        // The runner is on recorder 5, so it has no newer track to make, and the listed one lacks the unit type facts.
         $this->assertNull($this->next(['statsVersion' => 2]));
     }
 

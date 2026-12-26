@@ -4,7 +4,6 @@ namespace Tests\Feature\Usage;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -13,12 +12,6 @@ use Tests\TestCase;
 class UsageApiTest extends TestCase
 {
     use RefreshDatabase;
-
-    protected function setUp(): void
-    {
-        parent::setUp();
-        RateLimiter::clear('usage|127.0.0.1');
-    }
 
     public function test_a_report_returns_204_and_counts(): void
     {

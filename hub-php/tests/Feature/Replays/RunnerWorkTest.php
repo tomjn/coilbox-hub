@@ -6,9 +6,7 @@ use App\Domain\Replays\AutohostKeys;
 use App\Domain\Replays\ReplayModeration;
 use App\Domain\Replays\ReplaySeeders;
 use App\Domain\Replays\RunnerKeys;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Testing\TestResponse;
 use Tests\Concerns\SeedsRunnerReplays;
 use Tests\Feature\Moderation\ModerationTestCase;
@@ -16,21 +14,12 @@ use Tests\Feature\Moderation\ModerationTestCase;
 /** A runner claims a replay, keeps it with renew, and ends it with done or fail. */
 class RunnerWorkTest extends ModerationTestCase
 {
-    use RefreshDatabase, SeedsRunnerReplays;
+    use SeedsRunnerReplays;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->setUpRunnerReplays();
-        RateLimiter::clear('runner-claim|'.self::ALICE);
-        RateLimiter::clear('runner-claim|'.self::BOB);
-    }
-
-    protected function tearDown(): void
-    {
-        RateLimiter::clear('runner-claim|'.self::ALICE);
-        RateLimiter::clear('runner-claim|'.self::BOB);
-        parent::tearDown();
     }
 
     /** @param array<string, mixed> $body */

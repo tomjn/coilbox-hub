@@ -5,7 +5,6 @@ namespace Tests\Feature\Profile;
 use App\Domain\Account\Caller;
 use App\Domain\Account\NotAllowed;
 use App\Domain\Profile\Profiles;
-use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -22,7 +21,6 @@ class ProfilesTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->withoutMiddleware(ValidateCsrfToken::class);
         foreach ([self::OWNER => 'Owner', self::STRANGER => 'Stranger'] as $id => $name) {
             DB::table('profile')->insert(['user_id' => $id, 'display_name' => $name, 'created_at' => '2026-10-01 10:00:00.000000', 'updated_at' => '2026-10-01 10:00:00.000000']);
         }

@@ -7,7 +7,6 @@ use App\Domain\Replays\LobbyServers;
 use App\Domain\Replays\ReplayChecks;
 use App\Domain\Replays\ReplayReader;
 use App\Jobs\CheckReplay;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -26,7 +25,6 @@ use Tests\Feature\Moderation\ModerationTestCase;
 class ReplayCheckTest extends ModerationTestCase
 {
     use ChecksReplays;
-    use RefreshDatabase;
 
     private const OTHER_USER = '22222222-2222-2222-2222-222222222222';
 

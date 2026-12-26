@@ -5,7 +5,6 @@ namespace Tests\Feature\Replays;
 use App\Domain\Replays\LobbyServers;
 use App\Domain\Replays\ReplayList;
 use App\Domain\Replays\ReplayListing;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
@@ -21,7 +20,6 @@ use Tests\Feature\Moderation\ModerationTestCase;
 class PlayerSearchTest extends ModerationTestCase
 {
     use ChecksReplays;
-    use RefreshDatabase;
 
     private const BAR_HOST = 'server4.beyondallreason.info';
 

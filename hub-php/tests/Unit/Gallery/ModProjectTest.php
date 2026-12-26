@@ -6,7 +6,6 @@ use App\Domain\Container\Json;
 use App\Domain\Gallery\ModProject;
 use PHPUnit\Framework\TestCase;
 
-/** Ported from `lib/gallery/modProjectPreview.test.ts`. */
 class ModProjectTest extends TestCase
 {
     /** A payload as Coilbox writes one, as JSON text so both decode shapes can be tried. */

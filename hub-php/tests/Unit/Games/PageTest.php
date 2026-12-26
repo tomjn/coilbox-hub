@@ -11,11 +11,10 @@ use Tests\Concerns\SeedsGameUnitFacts;
 use Tests\TestCase;
 
 /**
- * Ported from `lib/games/page.test.ts`: what one game's page reads and
- * assembles (#226), from the game's rows in the database. Under test here is
- * the shape the page receives and the two decisions the module makes on its way
- * out: which release counts as current, and what a malformed links blob
- * contributes.
+ * What one game's page reads and assembles (#226), from the game's rows in the
+ * database. Under test here is the shape the page receives and the two decisions
+ * the module makes on its way out: which release counts as current, and what a
+ * malformed links blob contributes.
  */
 class PageTest extends TestCase
 {

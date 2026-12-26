@@ -3,7 +3,6 @@
 namespace Tests\Feature\Replays;
 
 use App\Domain\Replays\LobbyServers;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Tests\Feature\Moderation\ModerationTestCase;
@@ -11,8 +10,6 @@ use Tests\Feature\Moderation\ModerationTestCase;
 /** The moderators' "Add a server" form: a filled in port, an address name from the start and per-field errors (#833, #834). */
 class LobbyServerAddFormTest extends ModerationTestCase
 {
-    use RefreshDatabase;
-
     private const BAR = 'server4.beyondallreason.info';
 
     protected function setUp(): void

@@ -5,7 +5,6 @@ namespace Tests\Feature\Replays;
 use App\Domain\Replays\GameTotals;
 use App\Domain\Replays\ReplayAnalyses;
 use App\Domain\Replays\ReplayListing;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Tests\Concerns\ChecksReplays;
@@ -21,7 +20,6 @@ use Tests\Feature\Moderation\ModerationTestCase;
 class GameTotalsTest extends ModerationTestCase
 {
     use ChecksReplays;
-    use RefreshDatabase;
     use SeedsRecordedFactions;
 
     private const SECOND = 'ffffffffffffffffffffffffffffffff';

@@ -21,7 +21,6 @@ class UnitPageRequestsTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['cache.default' => 'array']);
         $this->insertGame('BA', ['display_name' => 'Balanced Annihilation']);
         $this->insertReleases('BA', [['version' => 'r1', 'last_seen_at' => '2026-01-01'], ['version' => 'r2', 'last_seen_at' => '2026-01-02']]);
         $this->insertFactions('BA', [['key' => 'arm', 'name' => 'ARM']]);

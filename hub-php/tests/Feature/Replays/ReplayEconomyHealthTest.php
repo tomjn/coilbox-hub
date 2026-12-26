@@ -3,7 +3,6 @@
 namespace Tests\Feature\Replays;
 
 use App\Domain\Replays\MatchStats;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Tests\Concerns\ChecksReplays;
@@ -20,7 +19,6 @@ use Tests\Feature\Moderation\ModerationTestCase;
 class ReplayEconomyHealthTest extends ModerationTestCase
 {
     use ChecksReplays;
-    use RefreshDatabase;
 
     /** Ten minutes at 30 frames a second. */
     private const LAST_FRAME = 18000;

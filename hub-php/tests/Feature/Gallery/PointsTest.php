@@ -3,7 +3,6 @@
 namespace Tests\Feature\Gallery;
 
 use App\Domain\Points\CommunityPoints;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\StartsWithNoPoints;
 use Tests\Feature\Moderation\ModerationTestCase;
@@ -11,7 +10,6 @@ use Tests\Feature\Moderation\ModerationTestCase;
 /** The caller's community points, served to Coilbox and shown on their own profile. */
 class PointsTest extends ModerationTestCase
 {
-    use RefreshDatabase;
     use StartsWithNoPoints;
 
     private const OWNER = 'aaaaaaaa-0000-4000-8000-00000000000a';
@@ -27,12 +25,6 @@ class PointsTest extends ModerationTestCase
         foreach ([self::OWNER => 'Owner', self::STRANGER => 'Stranger'] as $id => $name) {
             DB::table('profile')->insert(['user_id' => $id, 'display_name' => $name, 'created_at' => '2026-10-01 10:00:00.000000', 'updated_at' => '2026-10-01 10:00:00.000000']);
         }
-    }
-
-    /** A signed in session as somebody, the way HubSession stores one. */
-    private function as(string $userId): static
-    {
-        return $this->signedInAs($userId);
     }
 
     private function bearer(): array
@@ -69,14 +61,14 @@ class PointsTest extends ModerationTestCase
         CommunityPoints::award(self::OWNER, CommunityPoints::ITEM, 'item-1');
         CommunityPoints::award(self::OWNER, CommunityPoints::REPORT, 'report-1');
 
-        $this->as(self::OWNER)->get('/profile/Owner')->assertOk()->assertSee('25')->assertSee('community points')->assertSee('Change your name');
+        $this->signedInAs(self::OWNER)->get('/profile/Owner')->assertOk()->assertSee('25')->assertSee('community points')->assertSee('Change your name');
     }
 
     public function test_another_account_sees_the_points_but_not_the_rename_link(): void
     {
         CommunityPoints::award(self::OWNER, CommunityPoints::ITEM, 'item-1');
 
-        $this->as(self::STRANGER)->get('/profile/Owner')->assertOk()->assertSee('20')->assertSee('community points')->assertDontSee('Change your name');
+        $this->signedInAs(self::STRANGER)->get('/profile/Owner')->assertOk()->assertSee('20')->assertSee('community points')->assertDontSee('Change your name');
     }
 
     public function test_a_signed_out_visitor_sees_the_points(): void

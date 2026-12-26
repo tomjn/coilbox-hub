@@ -5,9 +5,6 @@ namespace Tests\Unit\Assets;
 use App\Domain\Assets\Asset;
 use Tests\TestCase;
 
-/**
- * Ported from `lib/assets/asset.test.ts`.
- */
 class AssetTest extends TestCase
 {
     private function sorted(array $list): array

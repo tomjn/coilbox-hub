@@ -5,7 +5,6 @@ namespace Tests\Unit\Games;
 use App\Domain\Games\Download;
 use Tests\TestCase;
 
-/** `lib/games/download.test.ts`. */
 class DownloadTest extends TestCase
 {
     public function test_an_empty_form_clears_the_download(): void

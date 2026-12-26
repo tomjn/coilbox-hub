@@ -3,7 +3,6 @@
 namespace Tests\Feature\Replays;
 
 use App\Domain\Replays\LobbyServers;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
@@ -17,7 +16,6 @@ use Tests\Feature\Moderation\ModerationTestCase;
 class ReplaysGuessLobbyServersTest extends ModerationTestCase
 {
     use ChecksReplays;
-    use RefreshDatabase;
 
     private const S4 = 'server4.beyondallreason.info';
 
@@ -57,7 +55,6 @@ class ReplaysGuessLobbyServersTest extends ModerationTestCase
     /** The uploader sends the replay again, naming a server. */
     private function sendAgain(string $host): TestResponse
     {
-        // After the check, because this fakes every other request as a failure.
         $bytes = self::file('bar-tangerine');
 
         return $this->call('POST', '/api/v1/replays/uploads', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$this->hubToken(self::USER), 'CONTENT_TYPE' => 'application/json'], json_encode([

@@ -21,7 +21,7 @@ class GameBrandingTest extends TestCase
 
     private const MODERATOR = 'cccccccc-cccc-cccc-cccc-cccccccccccc';
 
-    /** 2x2, 8 bit RGB, the same frozen encoder output the Next test uses. */
+    /** 2x2, 8 bit RGB, frozen encoder output. */
     private const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAEklEQVQImWMQqTghUnGCAUIBACJuBVHwJsa1AAAAAElFTkSuQmCC';
 
     private ?string $token = null;

@@ -37,11 +37,11 @@ class RecordedFactionsTest extends TestCase
         }
     }
 
-    private function bar(string $id = 'aaaaaaaa-0000-4000-8000-000000000001', string $shortname = 'BYAR', array $fields = []): void
+    private function bar(): void
     {
-        $this->game($id, $shortname, ['armcom', 'corcom', 'dummycom', 'legcom'],
+        $this->game('aaaaaaaa-0000-4000-8000-000000000001', 'BYAR', ['armcom', 'corcom', 'dummycom', 'legcom'],
             ['armada' => 'Armada', 'cortex' => 'Cortex', 'random' => 'Random', 'legion' => 'Legion'],
-            ['armcom' => 'armada', 'corcom' => 'cortex', 'dummycom' => null], $fields);
+            ['armcom' => 'armada', 'corcom' => 'cortex', 'dummycom' => null]);
     }
 
     /** @return array<string, ?string> the faction key each value is placed in */

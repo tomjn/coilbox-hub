@@ -14,7 +14,7 @@ use Tests\Concerns\SearchesCommittedRows;
 use Tests\Concerns\SeedsMapRows;
 use Tests\TestCase;
 
-/** `/maps` and `/map/{slug}` read from the database. Ports the page cases of `lib/maps/page.test.ts`. */
+/** `/maps` and `/map/{slug}` read from the database. */
 class MapPagesTest extends TestCase
 {
     use RefreshDatabase;

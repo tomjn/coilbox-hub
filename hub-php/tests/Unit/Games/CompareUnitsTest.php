@@ -7,7 +7,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\SeedsGameUnitFacts;
 use Tests\TestCase;
 
-/** Ported from `lib/games/compareUnits.test.ts`, plus the pair loader. */
 class CompareUnitsTest extends TestCase
 {
     use RefreshDatabase;

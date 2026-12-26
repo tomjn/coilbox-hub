@@ -12,7 +12,6 @@ use App\Domain\Mirrors\Sources;
 use App\Support\Values;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
@@ -28,7 +27,6 @@ use Tests\Unit\Mirrors\MirrorFixtures;
 class LocalMirrorsTest extends ModerationTestCase
 {
     use MirrorFixtures;
-    use RefreshDatabase;
 
     private const USER = '11111111-1111-1111-1111-111111111111';
 

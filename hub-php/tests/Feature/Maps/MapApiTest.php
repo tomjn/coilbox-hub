@@ -7,7 +7,6 @@ use Illuminate\Support\Facades\DB;
 use Tests\Concerns\SeedsMapRows;
 use Tests\TestCase;
 
-/** The route level cases from `lib/api/map*.test.ts`, plus the write path. */
 class MapApiTest extends TestCase
 {
     use RefreshDatabase;

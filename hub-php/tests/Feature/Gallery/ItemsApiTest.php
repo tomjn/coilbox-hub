@@ -10,10 +10,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Tests\Concerns\SeedsGalleryRows;
 use Tests\TestCase;
 
-/**
- * The desktop app's `/api/v1/items` and `/api/v1/profile`, plus `/i/{id}` and
- * `/export`. The profile cases are ported from `app/api/v1/profile/route.test.ts`.
- */
+/** The desktop app's `/api/v1/items` and `/api/v1/profile`, plus `/i/{id}` and `/export`. */
 class ItemsApiTest extends TestCase
 {
     use RefreshDatabase;

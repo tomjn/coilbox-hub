@@ -5,7 +5,6 @@ namespace Tests\Unit\Gallery;
 use App\Support\Dates;
 use PHPUnit\Framework\TestCase;
 
-/** Ported from `formatDate` in the Next app's `lib/text/dates.test.ts`. The relative form runs in the browser. */
 class DatesTest extends TestCase
 {
     public function test_format_writes_day_short_month_and_year_in_utc(): void

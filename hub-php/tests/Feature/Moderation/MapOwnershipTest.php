@@ -8,11 +8,7 @@ use App\Domain\Moderation\MapOwnership;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\SeedsMapRows;
 
-/**
- * Who may ask for, read and decide requests to own a map or an author, and
- * who may merge authors, now that the domain code holds the rules Postgres's
- * grants and row policies held (#1011).
- */
+/** Who may ask for, read and decide requests to own a map or an author, and who may merge authors (#1011). */
 class MapOwnershipTest extends ModerationTestCase
 {
     use SeedsMapRows;

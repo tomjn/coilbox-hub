@@ -7,10 +7,9 @@ use App\Domain\Maps\Js;
 use App\Domain\Maps\Slug;
 use PHPUnit\Framework\TestCase;
 
-/** Ported from `lib/maps/facts.test.ts` and `lib/maps/slug.test.ts`. */
 class FactsTest extends TestCase
 {
-    /** The fixture from `facts.test.ts`, with extra appearance keys that test number and key formatting. */
+    /** A fixture with extra appearance keys that test number and key formatting. */
     private static function entry(): array
     {
         Js::parse(<<<'JSON'

@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Replays;
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Tests\Concerns\ChecksReplays;
@@ -15,7 +14,6 @@ use Tests\Feature\Moderation\ModerationTestCase;
 class ReplayModerationTest extends ModerationTestCase
 {
     use ChecksReplays;
-    use RefreshDatabase;
 
     private const OWNER = 'aaaaaaaa-0000-4000-8000-00000000000a';
 
@@ -41,21 +39,14 @@ class ReplayModerationTest extends ModerationTestCase
         DB::table('user_capability')->insert(['user_id' => self::MODERATOR, 'capability' => 'can_moderate', 'granted_at' => '2026-10-01 10:00:00.000000']);
     }
 
-    private function as(string $userId): static
-    {
-        $this->hubToken($userId);
-
-        return $this->withSession(['hub' => ['user_id' => $userId, 'aal' => 'aal1']]);
-    }
-
     private function owner(): static
     {
-        return $this->as(self::OWNER);
+        return $this->signedInAs(self::OWNER);
     }
 
     private function moderator(): static
     {
-        return $this->as(self::MODERATOR);
+        return $this->signedInAs(self::MODERATOR);
     }
 
     /** A listed track and a kept analysis, as their checks leave them. */

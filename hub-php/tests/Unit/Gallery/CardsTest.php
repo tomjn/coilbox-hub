@@ -10,12 +10,6 @@ use Tests\Concerns\SeedsGalleryRows;
 use Tests\Concerns\SeedsGameUnitFacts;
 use Tests\TestCase;
 
-/**
- * Ported from the Next app's `cardTitles`, `itemCardArt`, `cardShapes`
- * (`itemHasCardShape` and the fetching cases), `cardCounts` and `cardPictures`
- * tests. The galaxy, run and layout generators run in the browser, so their
- * cases are not ported.
- */
 class CardsTest extends TestCase
 {
     use RefreshDatabase;
@@ -492,7 +486,7 @@ class CardsTest extends TestCase
         $this->assertSame([], $units);
     }
 
-    // projectCountLine (no Next test, covered here for the PHP helper)
+    // projectCountLine
 
     public function test_the_project_count_line_leaves_out_what_nothing_changed(): void
     {

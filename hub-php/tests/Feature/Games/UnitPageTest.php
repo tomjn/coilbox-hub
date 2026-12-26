@@ -25,12 +25,6 @@ class UnitPageTest extends TestCase
         'stats' => ['metalCost' => 2700, 'health' => 3700, 'weapons' => [['range' => 300, 'damage' => 75]]],
     ];
 
-    protected function setUp(): void
-    {
-        parent::setUp();
-        config(['cache.default' => 'array']);
-    }
-
     /** Balanced Annihilation with two releases, one side and no units. */
     private function addGame(): void
     {

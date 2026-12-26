@@ -7,7 +7,6 @@ use App\Domain\Replays\MapTotals;
 use App\Domain\Replays\MilestoneTimes;
 use App\Domain\Replays\ReplayAnalyses;
 use App\Domain\Replays\ReplayListing;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Tests\Concerns\ChecksReplays;
@@ -24,7 +23,6 @@ use Tests\Feature\Moderation\ModerationTestCase;
 class PlayerMilestonesTest extends ModerationTestCase
 {
     use ChecksReplays;
-    use RefreshDatabase;
 
     private const HOST = 'server4.beyondallreason.info';
 

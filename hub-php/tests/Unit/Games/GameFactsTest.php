@@ -7,8 +7,8 @@ use App\Domain\Games\GameFacts;
 use Tests\TestCase;
 
 /**
- * `lib/api/gameFacts.test.ts`. Bodies are built as PHP, then sent through
- * JSON so they arrive as the controller hands them over, objects as `stdClass`.
+ * Bodies are built as PHP, then sent through JSON so they arrive as the
+ * controller hands them over, objects as `stdClass`.
  */
 class GameFactsTest extends TestCase
 {

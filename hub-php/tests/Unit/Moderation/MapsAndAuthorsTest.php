@@ -10,10 +10,6 @@ use Illuminate\Support\Facades\DB;
 use Tests\Concerns\SeedsModerationRows;
 use Tests\Feature\Moderation\ModerationTestCase;
 
-/**
- * Ported from `lib/maps/moderation.test.ts`, `lib/maps/authorMerge.test.ts`
- * and the form rules in `lib/maps/packs.test.ts`.
- */
 class MapsAndAuthorsTest extends ModerationTestCase
 {
     use SeedsModerationRows;

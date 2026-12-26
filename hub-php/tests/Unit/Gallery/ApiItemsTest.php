@@ -7,7 +7,6 @@ use App\Domain\Gallery\GalleryQuery;
 use App\Domain\Gallery\SearchParams;
 use PHPUnit\Framework\TestCase;
 
-/** Ported from `lib/api/items.test.ts`. */
 class ApiItemsTest extends TestCase
 {
     private const ADA = '0f8fad5b-0449-4000-8000-0000000000aa';

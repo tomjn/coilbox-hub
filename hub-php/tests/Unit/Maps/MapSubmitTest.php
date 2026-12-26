@@ -6,7 +6,6 @@ use App\Domain\Maps\Js;
 use App\Domain\Maps\MapSubmit;
 use Tests\TestCase;
 
-/** Ported from `lib/api/mapSubmit.test.ts`. */
 class MapSubmitTest extends TestCase
 {
     private const MAP = [

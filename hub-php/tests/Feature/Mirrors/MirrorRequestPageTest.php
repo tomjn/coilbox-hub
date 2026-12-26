@@ -4,7 +4,6 @@ namespace Tests\Feature\Mirrors;
 
 use App\Domain\Mirrors\B64;
 use App\Domain\Mirrors\Identity;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Tests\Feature\Moderation\ModerationTestCase;
@@ -12,8 +11,6 @@ use Tests\Feature\Moderation\ModerationTestCase;
 /** `/mirrors/new`, the page a mirror's setup links to. */
 class MirrorRequestPageTest extends ModerationTestCase
 {
-    use RefreshDatabase;
-
     private string $secret;
 
     private string $key;

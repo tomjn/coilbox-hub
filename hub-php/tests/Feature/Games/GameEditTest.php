@@ -6,7 +6,6 @@ use App\Domain\Games\GameEdits;
 use App\Domain\Games\ImageUpload;
 use App\Domain\Moderation\GameDecisions;
 use Illuminate\Foundation\Http\Middleware\TrimStrings;
-use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -26,13 +25,12 @@ class GameEditTest extends TestCase
 
     private const MODERATOR = 'cccccccc-cccc-cccc-cccc-cccccccccccc';
 
-    /** 2x2, 8 bit RGB, the frozen PNG the Next tests use. */
+    /** 2x2, 8 bit RGB, a frozen PNG. */
     private const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAEklEQVQImWMQqTghUnGCAUIBACJuBVHwJsa1AAAAAElFTkSuQmCC';
 
     protected function setUp(): void
     {
         parent::setUp();
-        $this->withoutMiddleware(ValidateCsrfToken::class);
         Storage::fake('staged');
         DB::table('game')->insert($this->gameRow(self::GAME, 'BA', [
             'display_name' => 'Balanced Annihilation', 'conquest_factions' => '[{"name":"Arm"}]', 'owner_user_id' => self::OWNER,

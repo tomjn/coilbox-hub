@@ -19,10 +19,8 @@ use stdClass;
 use Tests\TestCase;
 
 /**
- * Ported from `lib/workshop/lobbyCommands.test.ts`, `presetCommands.test.ts` and
- * `barPack.test.ts`. The deep nesting case from lobbyCommands.test.ts has no
- * equivalent: `Json::decode()` refuses a payload nested past 512 levels, so one
- * never reaches these classes.
+ * There is no deep nesting case for the lobby commands: `Json::decode()`
+ * refuses a payload nested past 512 levels, so one never reaches these classes.
  */
 class WorkshopTest extends TestCase
 {
@@ -42,7 +40,7 @@ class WorkshopTest extends TestCase
         return (object) $values;
     }
 
-    // lobbyCommands.test.ts
+    // Lobby commands
 
     public function test_the_project_on_issue_418_packs_to_one_tweakdefs_line(): void
     {
@@ -194,7 +192,7 @@ class WorkshopTest extends TestCase
         $this->assertNull($this->lobby(['edits' => ['disabled' => 'corak']]));
     }
 
-    // presetCommands.test.ts
+    // Preset commands
 
     private function preset(array $over = []): array
     {
@@ -457,7 +455,7 @@ class WorkshopTest extends TestCase
         return PresetCommands::commands($this->payload($this->preset($over)));
     }
 
-    // barPack.test.ts
+    // BAR pack
 
     /** @return list<array> */
     private function golden(): array
@@ -876,7 +874,7 @@ class WorkshopTest extends TestCase
         $this->assertStringContainsString('Changes 2 fields on 1 unit.', $html);
     }
 
-    // lua.ts
+    // Lua literals
 
     public function test_lua_numbers_are_written_as_javascript_writes_them(): void
     {

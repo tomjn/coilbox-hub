@@ -5,7 +5,6 @@ namespace Tests\Feature\Gallery;
 use App\Domain\Container\Container;
 use App\Domain\Gallery\GalleryQuery;
 use App\Support\HubCache;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Tests\Concerns\SearchesCommittedRows;
@@ -14,7 +13,6 @@ use Tests\Feature\Moderation\ModerationTestCase;
 /** Widgets and items share one grid on `/gallery`, in one order, paged together (#727). */
 class MixedGalleryTest extends ModerationTestCase
 {
-    use RefreshDatabase;
     use SearchesCommittedRows;
 
     private const BAR = 'aaaaaaaa-1111-4000-8000-000000000001';
