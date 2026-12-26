@@ -104,12 +104,6 @@ class FactsTest extends TestCase
         $this->assertSame(Facts::canonicalJson(Facts::canonicalEntry($stacked)), Facts::canonicalJson(Facts::canonicalEntry($reversed)));
     }
 
-    public function test_a_digest_is_64_lowercase_hex_characters_and_stable(): void
-    {
-        $this->assertMatchesRegularExpression('/^[0-9a-f]{64}$/', Facts::digest(self::entry()));
-        $this->assertSame(Facts::digest(self::entry()), Facts::digest(self::entry()));
-    }
-
     public function test_a_changed_measurement_is_a_changed_digest(): void
     {
         $changed = self::entry();

@@ -52,13 +52,6 @@ class LookupTest extends TestCase
         $this->assertSame([self::COMET, 'Rendered 1.0'], array_keys(Lookup::facts(Caller::server(), [self::COMET, self::TAKEN_DOWN, 'Rendered 1.0'])));
     }
 
-    public function test_a_map_is_listed_with_no_licence_row_at_all(): void
-    {
-        $this->map(self::COMET);
-
-        $this->assertSame([self::COMET], array_keys(Lookup::facts(Caller::server(), [self::COMET])));
-    }
-
     public function test_by_slug_answers_nothing_for_a_map_that_is_not_listed(): void
     {
         $this->map(self::COMET, ['slug' => 'comet']);

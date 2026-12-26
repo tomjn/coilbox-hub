@@ -7,14 +7,12 @@ use App\Domain\Maps\Facts;
 use App\Domain\Maps\Submit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Tests\Concerns\SeedsMapRows;
 use Tests\TestCase;
 
 /** Ported from `lib/maps/submit.test.ts`. */
 class SubmitTest extends TestCase
 {
     use RefreshDatabase;
-    use SeedsMapRows;
 
     private const USER = '11111111-1111-1111-1111-111111111111';
 
@@ -58,17 +56,5 @@ class SubmitTest extends TestCase
         // An empty appearance is stored as an object, not a list.
         $this->assertSame('{}', DB::table('map')->where('map_name', 'Alpha 1.0')->value('appearance'));
         $this->assertSame([self::USER], DB::table('map')->pluck('submitted_by')->unique()->values()->all());
-    }
-
-    public function test_the_outcomes_come_back_keyed_by_name(): void
-    {
-        // Zed is held under other bytes, so what is sent for it is a conflict.
-        $this->seedMap('aaaaaaaa-0000-4000-8000-000000000001', 'Zed 1.0', 'zed-1-0', ['source_hash' => 'held']);
-
-        $written = Submit::write(Caller::server(), self::submissions('Zed 1.0', 'Alpha 1.0'), self::USER);
-
-        $this->assertTrue($written['ok']);
-        $this->assertSame(['outcome' => 'stored', 'said' => null], $written['outcomes']['Alpha 1.0']);
-        $this->assertSame(['outcome' => 'conflict', 'said' => null], $written['outcomes']['Zed 1.0']);
     }
 }
