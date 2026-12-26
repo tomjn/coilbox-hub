@@ -273,6 +273,30 @@ class HubSignInTest extends TestCase
         Exceptions::assertReported(QueryException::class);
     }
 
+    public function test_a_reported_database_fault_does_not_name_the_person(): void
+    {
+        Exceptions::fake();
+        $this->account(self::ALICE, 'alice@example.test', [['discord', '1']]);
+        // With the account gone, the database itself refuses the new identity.
+        DB::connection()->beforeExecuting(function (string $query) {
+            if (preg_match('/^insert into .auth_identity./', $query)) {
+                DB::table('auth_user')->delete();
+            }
+        });
+
+        $this->signInWith('github', ['email' => 'alice@example.test'])->assertRedirect('/?error=sign_in_failed&provider=github');
+
+        Exceptions::assertReportedCount(1);
+        Exceptions::assertReported(function (QueryException $e) {
+            $this->assertStringContainsString('auth_identity', $e->getMessage());
+            foreach (['alice@example.test', 'Pat Person', self::PROVIDER_ID, 'avatars.example.test'] as $personal) {
+                $this->assertStringNotContainsString($personal, $e->getMessage());
+            }
+
+            return true;
+        });
+    }
+
     public function test_a_banned_account_cannot_sign_in(): void
     {
         Exceptions::fake();
