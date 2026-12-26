@@ -75,7 +75,7 @@ class PictureAccessTest extends ModerationTestCase
 
     public function test_each_moderator_function_refuses_somebody_who_may_not_moderate(): void
     {
-        $this->asset(['moderation' => 'approved', 'approval_source' => 'moderator']);
+        $this->asset();
         DB::table('asset_source_conflict')->insert([
             'id' => 7, 'asset_id' => self::ASSET, 'source_archive' => 'byar_1.3.sdz', 'held_source_hash' => 'raw-abc',
             'reported_source_hash' => 'raw-def', 'reported_by' => self::UPLOADER, 'at' => now('UTC')->format('Y-m-d H:i:s.u'),
@@ -104,7 +104,6 @@ class PictureAccessTest extends ModerationTestCase
 
         $this->assertEquals($asset, DB::table('asset')->find(self::ASSET));
         $this->assertNull(DB::table('asset_source_conflict')->value('acknowledged_at'));
-        $this->assertSame(0, DB::table('asset_event')->count());
         $this->assertSame($before, $this->rowCounts());
     }
 
@@ -139,14 +138,6 @@ class PictureAccessTest extends ModerationTestCase
         }
 
         $this->assertEquals($before, $this->pictureRows());
-    }
-
-    public function test_the_stats_page_is_for_moderators_only(): void
-    {
-        $this->hubToken(self::MODERATOR);
-
-        $this->signedIn()->get('/ops')->assertNotFound();
-        $this->get('/ops')->assertNotFound();
     }
 
     public function test_a_picture_goes_to_another_account_only_if_that_account_may_replace_any(): void

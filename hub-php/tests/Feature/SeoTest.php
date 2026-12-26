@@ -72,7 +72,7 @@ class SeoTest extends TestCase
         foreach ($downloads as $path) {
             $this->assertTrue($this->disallowed($robots, $path), "robots.txt lets crawlers fetch {$path}");
         }
-        foreach (['/map/comet', '/games/BA', '/engines', '/replays/data', '/replays/abc'] as $page) {
+        foreach (['/map/comet', '/map/comet/opengraph-image', '/games/BA', '/games/BA/units', '/engines', '/replays/data', '/replays/abc'] as $page) {
             $this->assertFalse($this->disallowed($robots, $page), "robots.txt keeps crawlers off {$page}");
         }
     }

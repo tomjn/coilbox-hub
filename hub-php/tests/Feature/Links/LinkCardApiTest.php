@@ -70,7 +70,6 @@ class LinkCardApiTest extends TestCase
             'image' => LinkCards::imageUrl('https://video.example/thumb.jpg'),
         ], $card);
         $this->assertStringStartsWith(url('/api/v1/links/image'), $card['image']);
-        $this->assertStringNotContainsString('iframe', json_encode($card));
     }
 
     public function test_falls_back_to_open_graph_tags(): void

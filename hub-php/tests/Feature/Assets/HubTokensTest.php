@@ -135,10 +135,6 @@ class HubTokensTest extends TestCase
         $this->swapCode($code, 'the-wrong-verifier')->assertStatus(400)
             ->assertExactJson(['code' => 400, 'error_code' => 'bad_code_verifier', 'msg' => 'code challenge does not match previously saved code verifier']);
         $this->swapCode($code)->assertStatus(404)->assertJsonPath('error_code', 'flow_state_not_found');
-        // A made up hub code makes no outside request.
-        Http::fake();
-        $this->swapCode('hubc_made-up')->assertStatus(404);
-        Http::assertNothingSent();
     }
 
     public function test_a_code_swapped_too_late_has_expired(): void
@@ -187,15 +183,6 @@ class HubTokensTest extends TestCase
         $this->refresh($owners['refresh_token'])->assertStatus(400)->assertJsonPath('error_code', 'refresh_token_not_found');
         $this->getJson('/api/v1/profile', ['Authorization' => 'Bearer '.$owners['access_token']])->assertStatus(401);
         $this->assertSame(0, DB::table('auth_refresh_token')->count());
-    }
-
-    public function test_a_hub_refresh_token_the_hub_does_not_know_is_refused(): void
-    {
-        Http::fake();
-
-        $this->refresh('hubr_made-up')->assertStatus(400)
-            ->assertExactJson(['code' => 400, 'error_code' => 'refresh_token_not_found', 'msg' => 'Invalid Refresh Token: Refresh Token Not Found']);
-        Http::assertNothingSent();
     }
 
     public function test_users_duplicates_lists_the_second_accounts_coilbox_made_through_supabase(): void

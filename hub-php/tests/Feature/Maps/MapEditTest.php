@@ -86,6 +86,7 @@ class MapEditTest extends TestCase
     {
         $this->get('/map/comet')->assertOk()
             ->assertSeeInOrder(['Download', '/map/comet/download/0', 'Download comet.sd7', '/map/comet/download/1', 'Look for it on hakora'], false)
+            ->assertSee('href="/map/comet/download/1" rel="nofollow noreferrer"', false)
             ->assertDontSee('Edit this map')
             ->assertDontSee('Did you make this map?');
     }

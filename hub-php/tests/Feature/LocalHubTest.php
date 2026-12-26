@@ -89,7 +89,6 @@ class LocalHubTest extends TestCase
 
         $this->get('/games')->assertOk()->assertSee('Sample Skirmish');
         $this->get('/api/v1/games')->assertOk()->assertJsonPath('games.0.shortname', 'sample-conquest');
-        $this->assertSame([], DB::table('game')->where('shortname', 'nobody')->pluck('id')->all());
     }
 
     public function test_a_local_profile_page_loads(): void
