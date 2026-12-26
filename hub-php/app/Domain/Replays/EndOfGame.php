@@ -30,7 +30,6 @@ final readonly class EndOfGame
         public array $players,
         /** @var array<int, list<TeamSample>> by team number, oldest first */
         public array $teams,
-        public int $samplePeriod,
     ) {}
 
     /** The last sample of a team, which holds its final totals. */
@@ -85,8 +84,6 @@ final readonly class EndOfGame
         return new self(
             winningAllyTeams: $winners,
             players: array_sum($counts) > 0 ? $players : [],
-            teams: $teams,
-            samplePeriod: $h->teamStatPeriod,
-        );
+            teams: $teams,        );
     }
 }
