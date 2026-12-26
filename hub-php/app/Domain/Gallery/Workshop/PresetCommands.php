@@ -4,6 +4,7 @@ namespace App\Domain\Gallery\Workshop;
 
 use App\Domain\Container\Container;
 use App\Domain\Gallery\Art\Palette;
+use App\Domain\Maps\Js as MapsJs;
 use Collator;
 use stdClass;
 
@@ -69,7 +70,7 @@ final class PresetCommands
 
                     continue;
                 }
-                if (! Js::isInteger($ally) || $ally < 0 || $ally > self::MAX_ALLY) {
+                if (! MapsJs::isInteger($ally) || $ally < 0 || $ally > self::MAX_ALLY) {
                     $badBoxes++;
 
                     continue;
@@ -118,7 +119,7 @@ final class PresetCommands
             $addBot[] = "!addBot {$name} ".($side ?? '0')." {$shortName}";
             $allyTeam = self::get($bot, 'allyTeam');
             $ally = $allyTeam ?? 0;
-            if (Js::isInteger($ally) && $ally >= 0 && $ally <= self::MAX_ALLY) {
+            if (MapsJs::isInteger($ally) && $ally >= 0 && $ally <= self::MAX_ALLY) {
                 // A bot arrives on team 0 whatever it was added for, so every one is placed.
                 $force[] = "!force %{$name} team ".Palette::num($ally + 1);
             }
@@ -133,7 +134,7 @@ final class PresetCommands
         $shared = [];
         foreach ($preset['participants'] as $p) {
             $team = self::get($p, 'team');
-            if (Js::isNumber($team)) {
+            if (MapsJs::isNumber($team)) {
                 $key = Palette::num($team);
                 $shared[$key] = ($shared[$key] ?? 0) + 1;
             }
@@ -232,7 +233,7 @@ final class PresetCommands
         $r = self::record($value);
         $sides = [];
         foreach (['left', 'top', 'right', 'bottom'] as $side) {
-            if (! Js::isInteger($r[$side] ?? null)) {
+            if (! MapsJs::isInteger($r[$side] ?? null)) {
                 return null;
             }
             $sides[$side] = $r[$side];
@@ -292,14 +293,14 @@ final class PresetCommands
             'mapName' => $p['mapName'],
             // 0, 1 and 2 are every mode the engine defines. A newer coilbox's
             // mode says nothing rather than sending a number the host would reject.
-            'startPosType' => Js::isNumber($startPosType) && in_array($startPosType, [0, 1, 2], false) ? (int) $startPosType : null,
+            'startPosType' => MapsJs::isNumber($startPosType) && in_array($startPosType, [0, 1, 2], false) ? (int) $startPosType : null,
             'modOptions' => $modOptions,
             'badOptions' => $badOptions,
             'participants' => array_values($p['participants']),
             'startRects' => $startRects,
             'disabledUnits' => is_array($disabled) ? count($disabled) : 0,
-            'advantage' => Js::isNumber($advantage) && $advantage != 0,
-            'incomeMultiplier' => Js::isNumber($income) && $income != 1,
+            'advantage' => MapsJs::isNumber($advantage) && $advantage != 0,
+            'incomeMultiplier' => MapsJs::isNumber($income) && $income != 1,
         ];
     }
 
