@@ -14,7 +14,7 @@ use stdClass;
  */
 final class Values
 {
-    /** A stored value as PostgREST would answer with it. */
+    /** A stored value in the form Coilbox was built to read. */
     public static function read(string $type, mixed $value): mixed
     {
         if ($value === null) {
@@ -49,7 +49,7 @@ final class Values
     }
 
     /**
-     * A Postgres `real` as PostgREST writes it: rounded to single precision,
+     * A single precision number as the API writes it: rounded to single precision,
      * then the shortest decimal that rounds back to it, whole numbers without
      * a fraction. MariaDB keeps it as a double.
      */
