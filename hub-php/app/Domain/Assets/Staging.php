@@ -13,8 +13,6 @@ use App\Domain\Account\NotAllowed;
  */
 final class Staging
 {
-    public const BUCKET = 'staged-pictures';
-
     /**
      * Write one object, refusing to overwrite. Throws
      * {@see StagedAssetExistsException} when an object is already there, which
