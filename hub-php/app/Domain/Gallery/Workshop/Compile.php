@@ -397,18 +397,19 @@ final class Compile
             usort($numbered, fn ($a, $b) => $a[0] <=> $b[0]);
             $entries = array_map(fn ($pair) => $pair[1], $numbered);
         }
+        // The value keeps the name a string, because PHP turns a key of digits into an int.
         $out = [];
         foreach ($entries as $entry) {
             if (! is_string($entry)) {
                 continue;
             }
             $unit = mb_strtolower(Js::trim($entry), 'UTF-8');
-            if ($unit !== '' && ! in_array($unit, $out, true)) {
-                $out[] = $unit;
+            if ($unit !== '') {
+                $out[$unit] ??= $unit;
             }
         }
 
-        return $out;
+        return array_values($out);
     }
 
     /** Replay a menu's operations over a list. Used only for a copy the project owns. */
