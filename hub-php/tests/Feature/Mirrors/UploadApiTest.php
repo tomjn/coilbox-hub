@@ -31,18 +31,8 @@ class UploadApiTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config([
-            'hub.mirrors.secret_key' => self::fixtureKeys()['hub_secret_key'],
-            'hub.mirrors.next_secret_key' => '',
-            'hub.mirrors.token_window' => 300,
-            'hub.mirrors.reservation' => 86400,
-            'app.url' => 'https://hub.test',
-        ]);
-        DB::table('mirror')->insert([
-            'id' => 'jj-darkstars', 'name' => 'jj.darkstars.co.uk', 'base_url' => 'https://jj.test',
-            'public_key' => self::fixtureKeys()['mirror_public_key'], 'enabled' => true, 'healthy' => true,
-            'created_at' => '2026-11-17 12:00:00.000000',
-        ]);
+        $this->seedHubMirror(['base_url' => 'https://jj.test']);
+        config(['hub.mirrors.token_window' => 300]);
     }
 
     /** @return array<string, string> */

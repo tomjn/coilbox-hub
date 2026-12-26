@@ -20,17 +20,7 @@ class EngineUploadTest extends ModerationTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config([
-            'hub.mirrors.secret_key' => self::fixtureKeys()['hub_secret_key'],
-            'hub.mirrors.next_secret_key' => '',
-            'hub.mirrors.reservation' => 86400,
-            'app.url' => 'https://hub.test',
-        ]);
-        DB::table('mirror')->insert([
-            'id' => 'jj-darkstars', 'name' => 'jj.darkstars.co.uk', 'base_url' => 'https://mirror.test',
-            'public_key' => self::fixtureKeys()['mirror_public_key'], 'enabled' => true, 'healthy' => true,
-            'takes_engines' => true, 'created_at' => '2026-11-17 12:00:00.000000',
-        ]);
+        $this->seedHubMirror(['takes_engines' => true]);
         DB::table('map')->insert([
             'id' => 'aaaaaaaa-0000-4000-8000-000000000001', 'map_name' => 'Comet Catcher 1.8', 'slug' => 'comet-catcher',
             'width_elmos' => 6144, 'height_elmos' => 6144, 'world_height_min' => -10.0, 'world_height_max' => 300.0,

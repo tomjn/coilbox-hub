@@ -17,16 +17,7 @@ class EngineCatalogueTest extends ModerationTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config([
-            'hub.mirrors.secret_key' => self::fixtureKeys()['hub_secret_key'],
-            'hub.mirrors.next_secret_key' => '',
-            'app.url' => 'https://hub.test',
-        ]);
-        DB::table('mirror')->insert([
-            'id' => 'jj-darkstars', 'name' => 'jj.darkstars.co.uk', 'base_url' => 'https://mirror.test',
-            'public_key' => self::fixtureKeys()['mirror_public_key'], 'enabled' => true, 'healthy' => true,
-            'takes_engines' => true, 'created_at' => '2026-11-17 12:00:00.000000',
-        ]);
+        $this->seedHubMirror(['takes_engines' => true]);
     }
 
     /** @param array<string, mixed> $over */
