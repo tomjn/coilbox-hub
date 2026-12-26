@@ -6,7 +6,6 @@ use App\Domain\Replays\AutohostKeys;
 use App\Domain\Replays\ReplayModeration;
 use App\Domain\Replays\ReplaySeeders;
 use App\Domain\Replays\RunnerKeys;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Testing\TestResponse;
@@ -16,7 +15,7 @@ use Tests\Feature\Moderation\ModerationTestCase;
 /** A runner claims a replay, keeps it with renew, and ends it with done or fail. */
 class RunnerWorkTest extends ModerationTestCase
 {
-    use RefreshDatabase, SeedsRunnerReplays;
+    use SeedsRunnerReplays;
 
     protected function setUp(): void
     {

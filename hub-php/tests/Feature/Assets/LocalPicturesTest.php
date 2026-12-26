@@ -13,7 +13,6 @@ use App\Domain\Assets\StagedObjects;
 use App\Domain\Assets\StagedStorage;
 use App\Domain\Moderation\Trail;
 use Illuminate\Database\Query\Builder;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -26,8 +25,6 @@ use Tests\Unit\Assets\ImageAndCapsTest;
  */
 class LocalPicturesTest extends ModerationTestCase
 {
-    use RefreshDatabase;
-
     private const UPLOADER = '11111111-1111-1111-1111-111111111111';
 
     private const ASSET = 'aaaaaaaa-0000-4000-8000-000000000001';

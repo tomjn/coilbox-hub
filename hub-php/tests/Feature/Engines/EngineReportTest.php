@@ -5,7 +5,6 @@ namespace Tests\Feature\Engines;
 use App\Domain\Mirrors\B64;
 use App\Domain\Mirrors\Signing;
 use App\Domain\Points\CommunityPoints;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
@@ -16,7 +15,6 @@ use Tests\Unit\Mirrors\MirrorFixtures;
 class EngineReportTest extends ModerationTestCase
 {
     use MirrorFixtures;
-    use RefreshDatabase;
 
     private const USER = '11111111-1111-1111-1111-111111111111';
 

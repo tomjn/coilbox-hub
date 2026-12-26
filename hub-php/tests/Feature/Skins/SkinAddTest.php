@@ -5,7 +5,6 @@ namespace Tests\Feature\Skins;
 use App\Domain\Container\Container;
 use App\Domain\Links\Network;
 use App\Domain\Links\Reply;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -15,8 +14,6 @@ use Tests\Feature\Moderation\ModerationTestCase;
 /** Adding a skin listing from its GitHub repo, and reading it (#974). */
 class SkinAddTest extends ModerationTestCase
 {
-    use RefreshDatabase;
-
     private const REPO = 'Someone/Core-Prime';
 
     private const LATEST = 'https://github.com/Someone/Core-Prime/releases/latest/download/skin.json';

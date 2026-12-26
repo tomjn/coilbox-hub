@@ -6,7 +6,6 @@ use App\Domain\Replays\ReplayAnalyses;
 use App\Domain\Replays\TrackChecks;
 use Illuminate\Database\Connection;
 use Illuminate\Database\QueryException;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -24,7 +23,6 @@ use Tests\Feature\Moderation\ModerationTestCase;
 class ReplayListTest extends ModerationTestCase
 {
     use ChecksReplays;
-    use RefreshDatabase;
     use SeedsGameCatalogue;
 
     protected function setUp(): void

@@ -7,7 +7,6 @@ use App\Domain\Games\Cached;
 use App\Domain\Maps\MapEdits;
 use App\Domain\Moderation\OwnershipRequests;
 use App\Domain\Points\CommunityPoints;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Testing\TestResponse;
@@ -16,8 +15,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 /** `/moderation/ownership`, every kind of ownership request on one page (#732). */
 class OwnershipTest extends ModerationTestCase
 {
-    use RefreshDatabase;
-
     private const GAME = 'aaaaaaaa-1111-4000-8000-000000000001';
 
     private const MAP = 'aaaaaaaa-1111-4000-8000-000000000002';

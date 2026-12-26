@@ -3,7 +3,6 @@
 namespace Tests\Feature\Skins;
 
 use App\Support\HubCache;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -12,8 +11,6 @@ use Tests\Feature\Moderation\ModerationTestCase;
 /** Reporting a skin, and a moderator removing and restoring its listing (#978). */
 class SkinModerationTest extends ModerationTestCase
 {
-    use RefreshDatabase;
-
     private const SKIN = 'dddddddd-0000-4000-8000-000000000001';
 
     private const PAGE = '/skin/'.self::SKIN;

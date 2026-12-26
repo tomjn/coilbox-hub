@@ -3,7 +3,6 @@
 namespace Tests\Feature\Engines;
 
 use App\Domain\Engines\EngineUploaders;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Feature\Moderation\ModerationTestCase;
@@ -13,7 +12,6 @@ use Tests\Unit\Mirrors\MirrorFixtures;
 class EngineApiTest extends ModerationTestCase
 {
     use MirrorFixtures;
-    use RefreshDatabase;
 
     private const USER = '11111111-1111-1111-1111-111111111111';
 

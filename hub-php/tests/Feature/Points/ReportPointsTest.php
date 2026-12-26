@@ -4,7 +4,6 @@ namespace Tests\Feature\Points;
 
 use App\Domain\Container\Container;
 use App\Domain\Points\CommunityPoints;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\StartsWithNoPoints;
 use Tests\Feature\Moderation\ModerationTestCase;
@@ -12,7 +11,6 @@ use Tests\Feature\Moderation\ModerationTestCase;
 /** An upheld report earns its reporter 5 points. A dismissed one earns nothing. */
 class ReportPointsTest extends ModerationTestCase
 {
-    use RefreshDatabase;
     use StartsWithNoPoints;
 
     private const REPORTER = 'aaaaaaaa-0000-4000-8000-00000000000a';

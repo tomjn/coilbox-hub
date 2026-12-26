@@ -3,7 +3,6 @@
 namespace Tests\Feature\Replays;
 
 use App\Domain\Replays\LobbyServers;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
@@ -17,7 +16,6 @@ use Tests\Feature\Moderation\ModerationTestCase;
 class ReplaysGuessLobbyServersTest extends ModerationTestCase
 {
     use ChecksReplays;
-    use RefreshDatabase;
 
     private const S4 = 'server4.beyondallreason.info';
 

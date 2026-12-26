@@ -6,14 +6,11 @@ use App\Domain\Account\Caller;
 use App\Domain\Moderation\Decisions;
 use App\Domain\Replays\LobbyServerOwnership;
 use App\Domain\Widgets\WidgetOwnership;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 
 /** Decisions on reports and ownership requests, on `/moderation/trail` and `/moderation/ownership` (#783). */
 class TrailDecisionsTest extends ModerationTestCase
 {
-    use RefreshDatabase;
-
     private const GAME = 'aaaaaaaa-1111-4000-8000-000000000001';
 
     private const MAP = 'aaaaaaaa-1111-4000-8000-000000000002';

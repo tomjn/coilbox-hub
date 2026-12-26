@@ -4,7 +4,6 @@ namespace Tests\Feature\Replays;
 
 use App\Domain\Moderation\Orphans;
 use App\Domain\Replays\LobbyServers;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -13,8 +12,6 @@ use Tests\Feature\Moderation\ModerationTestCase;
 /** Claiming a lobby server's page, a moderator's answer, and what the owner may change (#809). */
 class LobbyServerOwnershipTest extends ModerationTestCase
 {
-    use RefreshDatabase;
-
     private const RUNNER = 'dddddddd-0000-4000-8000-00000000000a';
 
     private const STRANGER = 'dddddddd-0000-4000-8000-00000000000b';

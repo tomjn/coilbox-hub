@@ -3,7 +3,6 @@
 namespace Tests\Feature\Widgets;
 
 use App\Domain\Widgets\WidgetEdit;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -12,8 +11,6 @@ use Tests\Feature\Moderation\ModerationTestCase;
 /** A widget page's link preview card (#726). */
 class WidgetCardTest extends ModerationTestCase
 {
-    use RefreshDatabase;
-
     private const WIDGET = 'eeeeeeee-0000-4000-8000-000000000001';
 
     private const BACKGROUND = 0x0B0B0D;

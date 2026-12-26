@@ -5,7 +5,6 @@ namespace Tests\Feature\Replays;
 use App\Domain\Replays\MapDrawings;
 use App\Domain\Replays\ReplayPageFacts;
 use App\Domain\Replays\ReplayReader;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Tests\Concerns\ChecksReplays;
@@ -19,7 +18,6 @@ use Tests\Feature\Moderation\ModerationTestCase;
 class ReplayMapDrawingsTest extends ModerationTestCase
 {
     use ChecksReplays;
-    use RefreshDatabase;
 
     private const VIEWER = 'aaaaaaaa-0000-4000-8000-00000000000a';
 

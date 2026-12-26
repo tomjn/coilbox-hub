@@ -15,7 +15,6 @@ use App\Domain\Moderation\Reports;
 use App\Domain\Profile\Author;
 use App\Domain\Profile\Profiles;
 use App\Support\TextOrder;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Tests\Concerns\SearchesCommittedRows;
@@ -29,7 +28,6 @@ use Tests\Feature\Moderation\ModerationTestCase;
  */
 class LocalItemsTest extends ModerationTestCase
 {
-    use RefreshDatabase;
     use SearchesCommittedRows;
 
     private const OWNER = 'aaaaaaaa-0000-4000-8000-00000000000a';

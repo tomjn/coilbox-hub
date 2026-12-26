@@ -5,7 +5,6 @@ namespace Tests\Feature\Widgets;
 use App\Domain\Links\Network;
 use App\Domain\Links\Reply;
 use Illuminate\Console\Scheduling\Schedule;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -16,8 +15,6 @@ use Tests\Feature\Moderation\ModerationTestCase;
 /** Fetching a widget listing's address again, on a schedule and when its owner asks (#712). */
 class WidgetRefetchTest extends ModerationTestCase
 {
-    use RefreshDatabase;
-
     private const WIDGET = 'bbbbbbbb-2222-4000-8000-000000000001';
 
     private const OTHER = 'bbbbbbbb-2222-4000-8000-000000000002';

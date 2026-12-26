@@ -6,7 +6,6 @@ use App\Domain\Container\Container;
 use App\Domain\Links\Network;
 use App\Domain\Links\Reply;
 use App\Domain\Widgets\WidgetAdd;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -16,8 +15,6 @@ use Tests\Feature\Moderation\ModerationTestCase;
 /** Adding a widget listing from its `@updateURL` address (#711), from the API and the web form. */
 class WidgetAddTest extends ModerationTestCase
 {
-    use RefreshDatabase;
-
     private const BAR = 'aaaaaaaa-1111-4000-8000-000000000001';
 
     private const ZK = 'aaaaaaaa-1111-4000-8000-000000000002';

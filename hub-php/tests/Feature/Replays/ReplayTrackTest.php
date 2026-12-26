@@ -10,7 +10,6 @@ use App\Jobs\CheckReplay;
 use App\Jobs\CheckReplayAnalysis;
 use App\Jobs\CheckReplayTrack;
 use Carbon\CarbonImmutable;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -29,7 +28,6 @@ use Tests\Unit\Mirrors\MirrorFixtures;
 class ReplayTrackTest extends ModerationTestCase
 {
     use MirrorFixtures;
-    use RefreshDatabase;
 
     private const ALICE = '11111111-1111-1111-1111-111111111111';
 

@@ -3,15 +3,12 @@
 namespace Tests\Feature\Widgets;
 
 use App\Domain\Widgets\Widgets;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Feature\Moderation\ModerationTestCase;
 
 /** Widget listings (#710): the page, the gallery and `GET /api/v1/widgets/{id}`. */
 class WidgetListingTest extends ModerationTestCase
 {
-    use RefreshDatabase;
-
     private const WIDGET = 'cccccccc-0000-4000-8000-00000000000c';
 
     private const REMOVED = 'cccccccc-0000-4000-8000-00000000000d';

@@ -11,7 +11,6 @@ use App\Domain\Replays\Players;
 use App\Domain\Replays\ReplayAnalyses;
 use App\Domain\Replays\ReplayListing;
 use App\Domain\Replays\ReplayModeration;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -31,7 +30,6 @@ use Tests\Feature\Moderation\ModerationTestCase;
 class MilestoneTimesTest extends ModerationTestCase
 {
     use ChecksReplays;
-    use RefreshDatabase;
 
     private const SECOND = 'ffffffffffffffffffffffffffffffff';
 

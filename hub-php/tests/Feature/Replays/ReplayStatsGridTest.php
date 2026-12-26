@@ -4,7 +4,6 @@ namespace Tests\Feature\Replays;
 
 use App\Domain\Replays\MatchFigures;
 use App\Domain\Replays\MatchStats;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Tests\Concerns\ChecksReplays;
@@ -18,7 +17,6 @@ use Tests\Feature\Moderation\ModerationTestCase;
 class ReplayStatsGridTest extends ModerationTestCase
 {
     use ChecksReplays;
-    use RefreshDatabase;
 
     private const SHOWN = '[body:has(#replays-show-results:checked)_&]';
 

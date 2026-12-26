@@ -4,15 +4,12 @@ namespace Tests\Feature\Gallery;
 
 use App\Domain\Container\Container;
 use App\Domain\Gallery\GalleryQuery;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Feature\Moderation\ModerationTestCase;
 
 /** Widgets in the desktop app's `/api/v1/items`, only for a client that asks for them. */
 class ItemsApiWidgetsTest extends ModerationTestCase
 {
-    use RefreshDatabase;
-
     private const BAR = 'aaaaaaaa-1111-4000-8000-000000000001';
 
     private const ZK = 'aaaaaaaa-1111-4000-8000-000000000002';

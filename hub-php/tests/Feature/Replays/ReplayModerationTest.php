@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Replays;
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Tests\Concerns\ChecksReplays;
@@ -15,7 +14,6 @@ use Tests\Feature\Moderation\ModerationTestCase;
 class ReplayModerationTest extends ModerationTestCase
 {
     use ChecksReplays;
-    use RefreshDatabase;
 
     private const OWNER = 'aaaaaaaa-0000-4000-8000-00000000000a';
 

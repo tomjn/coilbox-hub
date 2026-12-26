@@ -4,7 +4,6 @@ namespace Tests\Feature\Engines;
 
 use App\Domain\Engines\Engines;
 use App\Http\Controllers\Moderation\ArchivesController;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Feature\Moderation\ModerationTestCase;
@@ -14,7 +13,6 @@ use Tests\Unit\Mirrors\MirrorFixtures;
 class EnginePagesTest extends ModerationTestCase
 {
     use MirrorFixtures;
-    use RefreshDatabase;
 
     private const STRANGER = '22222222-2222-2222-2222-222222222222';
 

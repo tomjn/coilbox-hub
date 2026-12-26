@@ -10,7 +10,6 @@ use App\Domain\Games\ArtPathReserved;
 use App\Domain\Games\GameWrites;
 use App\Domain\Promotion\JobToken;
 use Carbon\CarbonImmutable;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -32,7 +31,6 @@ use Tests\Feature\Moderation\ModerationTestCase;
  */
 class PromotionApiTest extends ModerationTestCase
 {
-    use RefreshDatabase;
     use SeedsGameCatalogue;
 
     private const TOKEN = 'cbpj_test-token';

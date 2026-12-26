@@ -7,7 +7,6 @@ use App\Domain\Replays\ReplayAnalyses;
 use App\Domain\Replays\RunnerKeys;
 use App\Jobs\CheckReplay;
 use App\Jobs\CheckReplayAnalysis;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -21,8 +20,6 @@ use Tests\Feature\Moderation\ModerationTestCase;
  */
 class ReplayAnalysisTest extends ModerationTestCase
 {
-    use RefreshDatabase;
-
     private const ALICE = '11111111-1111-1111-1111-111111111111';
 
     private const BOB = '22222222-2222-2222-2222-222222222222';

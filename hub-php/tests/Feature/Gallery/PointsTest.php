@@ -3,7 +3,6 @@
 namespace Tests\Feature\Gallery;
 
 use App\Domain\Points\CommunityPoints;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\StartsWithNoPoints;
 use Tests\Feature\Moderation\ModerationTestCase;
@@ -11,7 +10,6 @@ use Tests\Feature\Moderation\ModerationTestCase;
 /** The caller's community points, served to Coilbox and shown on their own profile. */
 class PointsTest extends ModerationTestCase
 {
-    use RefreshDatabase;
     use StartsWithNoPoints;
 
     private const OWNER = 'aaaaaaaa-0000-4000-8000-00000000000a';

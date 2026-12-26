@@ -6,7 +6,6 @@ use App\Domain\Replays\AutohostKeys;
 use App\Domain\Replays\FileSummary;
 use App\Domain\Replays\ReplayReader;
 use App\Domain\Replays\ReplaySeeders;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
@@ -17,7 +16,6 @@ use Tests\Feature\Moderation\ModerationTestCase;
 class AutohostReplayTest extends ModerationTestCase
 {
     use ChecksReplays;
-    use RefreshDatabase;
 
     private const GAME_ID = '9f2c4b1ad07e5386c1f4a92b6e8d0375';
 

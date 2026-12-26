@@ -5,7 +5,6 @@ namespace Tests\Feature\Replays;
 use App\Domain\Replays\ReplayCheck;
 use App\Domain\Replays\ReplayReader;
 use App\Jobs\CheckReplayAnalysis;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Tests\Concerns\ChecksReplays;
@@ -21,7 +20,6 @@ use Tests\Feature\Moderation\ModerationTestCase;
 class AutohostReplayAnalysisTest extends ModerationTestCase
 {
     use ChecksReplays;
-    use RefreshDatabase;
 
     private const FIRST_REPORT = 27912;
 

@@ -6,7 +6,6 @@ use App\Domain\Links\Network;
 use App\Domain\Links\Reply;
 use App\Support\HubCache;
 use Illuminate\Console\Scheduling\Schedule;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Mockery;
 use RuntimeException;
@@ -16,8 +15,6 @@ use Tests\Feature\Moderation\ModerationTestCase;
 /** Fetching a skin listing's `skin.json` again, on a schedule and from its page (#976). */
 class SkinRefetchTest extends ModerationTestCase
 {
-    use RefreshDatabase;
-
     private const SKIN = 'dddddddd-0000-4000-8000-000000000001';
 
     private const OTHER = 'dddddddd-0000-4000-8000-000000000002';

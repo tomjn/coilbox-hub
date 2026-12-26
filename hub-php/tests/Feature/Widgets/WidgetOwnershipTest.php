@@ -4,7 +4,6 @@ namespace Tests\Feature\Widgets;
 
 use App\Domain\Moderation\Orphans;
 use App\Domain\Widgets\WidgetEdit;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -14,8 +13,6 @@ use Tests\Unit\Assets\ImageAndCapsTest;
 /** Claiming a widget listing, a moderator's answer, and the owner's edits and image (#713). */
 class WidgetOwnershipTest extends ModerationTestCase
 {
-    use RefreshDatabase;
-
     private const WIDGET = 'bbbbbbbb-2222-4000-8000-000000000001';
 
     private const BAR = 'aaaaaaaa-1111-4000-8000-000000000001';
