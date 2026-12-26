@@ -533,7 +533,6 @@ function paint(ctx: CanvasRenderingContext2D, track: Track, w: TrackWindow, fram
   for (const [unit, u] of at) drawn.push({ unit, x: u.x, z: u.z, reach: u.reach });
   const chosen = at.get(selected);
   if (chosen) {
-    const reach = drawn.find((d) => d.unit === selected)!.reach;
     // Each ring over a dark one a little wider, so it shows on a light map too.
     const ring = (radiusX: number, radiusZ: number, colour: string, dash: readonly number[]) => {
       ctx.beginPath();
@@ -548,7 +547,7 @@ function paint(ctx: CanvasRenderingContext2D, track: Track, w: TrackWindow, fram
       ctx.stroke();
     };
     for (const r of rings) if (r.elmos > 0) ring(r.elmos * sx, r.elmos * sz, r.colour, r.dash);
-    const around = reach + SELECTED_GAP * pixelRatio;
+    const around = chosen.reach + SELECTED_GAP * pixelRatio;
     ring(around, around, SELECTED, []);
     ctx.setLineDash([]);
     ctx.lineCap = "butt";

@@ -338,7 +338,7 @@ function imageForm(form: HTMLFormElement): void {
     const data = new FormData(form);
     const original = data.get("image");
     const state = await sendGameImage(
-      (_previous, sent) => {
+      (sent) => {
         const image = sent.get("image");
         if (image instanceof File && image !== original) {
           const transfer = new DataTransfer();
@@ -350,7 +350,6 @@ function imageForm(form: HTMLFormElement): void {
         // The page is leaving, so there is no answer to wait for.
         return new Promise(() => {});
       },
-      null,
       data,
     );
 

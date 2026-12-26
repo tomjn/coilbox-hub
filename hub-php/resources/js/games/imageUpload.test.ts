@@ -41,26 +41,26 @@ function unusedConvert(): Promise<ConvertResult> {
 test("an empty file asks for a file without sending", async () => {
   const send = vi.fn(async () => ({ ok: true, message: "sent" }));
 
-  expect(await sendGameImage(send, null, form(bytes(0)), unusedConvert)).toEqual({ ok: false, message: UPLOAD_MESSAGES.noFile });
+  expect(await sendGameImage(send, form(bytes(0)), unusedConvert)).toEqual({ ok: false, message: UPLOAD_MESSAGES.noFile });
   expect(send).not.toHaveBeenCalled();
 });
 
 test("a converted picture's sentence also rides in the note field, for the server to show after the reload", async () => {
-  const send = vi.fn(async (_previous: unknown, _sentForm: FormData) => ({ ok: true, message: "Banner uploaded." }));
+  const send = vi.fn(async (_sentForm: FormData) => ({ ok: true, message: "Banner uploaded." }));
   const big = new File([PNG, new Uint8Array(GAME_BRANDING_MAX_BYTES)], "banner.png", { type: "image/png" });
   const convert = vi.fn(async (): Promise<ConvertResult> => ({ ok: true, file: pngFile(), message: "Shrunk from 513 KB to 1 KB." }));
 
-  await sendGameImage(send, null, form(big), convert);
+  await sendGameImage(send, form(big), convert);
 
-  expect(send.mock.calls[0]?.[1].get("note")).toBe("Shrunk from 513 KB to 1 KB.");
+  expect(send.mock.calls[0]?.[0].get("note")).toBe("Shrunk from 513 KB to 1 KB.");
 });
 
 test("a picture sent unchanged carries no note", async () => {
-  const send = vi.fn(async (_previous: unknown, _sentForm: FormData) => ({ ok: true, message: "Banner uploaded." }));
+  const send = vi.fn(async (_sentForm: FormData) => ({ ok: true, message: "Banner uploaded." }));
 
-  await sendGameImage(send, null, form(pngFile()), unusedConvert);
+  await sendGameImage(send, form(pngFile()), unusedConvert);
 
-  expect(send.mock.calls[0]?.[1].get("note")).toBeNull();
+  expect(send.mock.calls[0]?.[0].get("note")).toBeNull();
 });
 
 test("a card upload is not sent as a banner", async () => {
@@ -70,11 +70,10 @@ test("a card upload is not sent as a banner", async () => {
   data.set("image", new File([new Uint8Array(8)], "card.png", { type: "image/png" }));
 
   await sendGameImage(
-    async (_previous, sent) => {
+    async (sent) => {
       seen.push(String(sent.get("kind")));
       return { ok: true, message: "stored" };
     },
-    null,
     data,
     async (file) => ({ ok: true, file, message: "converted" }),
   );
@@ -85,7 +84,7 @@ test("a card upload is not sent as a banner", async () => {
 test("sendGameImage asks for a file without reading anything when none was chosen", async () => {
   const send = vi.fn(async () => ({ ok: true, message: "sent" }));
 
-  const state = await sendGameImage(send, null, form(), unusedConvert);
+  const state = await sendGameImage(send, form(), unusedConvert);
 
   expect(state).toEqual({ ok: false, message: UPLOAD_MESSAGES.noFile });
   expect(send).not.toHaveBeenCalled();
@@ -94,7 +93,7 @@ test("sendGameImage asks for a file without reading anything when none was chose
 test("a PNG already inside its box and under the byte limit is sent unchanged, without converting", async () => {
   const send = vi.fn(async () => ({ ok: true, message: "Banner uploaded." }));
 
-  const state = await sendGameImage(send, null, form(pngFile()), unusedConvert);
+  const state = await sendGameImage(send, form(pngFile()), unusedConvert);
 
   expect(state).toEqual({ ok: true, message: "Banner uploaded." });
   expect(send).toHaveBeenCalledTimes(1);
@@ -104,7 +103,7 @@ test("a WebP banner already inside its box and under the byte limit is sent unch
   const send = vi.fn(async () => ({ ok: true, message: "Banner uploaded." }));
   const webpFile = new File([WEBP], "banner.webp", { type: "image/webp" });
 
-  const state = await sendGameImage(send, null, form(webpFile), unusedConvert);
+  const state = await sendGameImage(send, form(webpFile), unusedConvert);
 
   expect(state).toEqual({ ok: true, message: "Banner uploaded." });
   expect(send).toHaveBeenCalledTimes(1);
@@ -123,7 +122,7 @@ test("a WebP logo is always handed to convert, even inside its box and under the
   );
   const webpFile = new File([WEBP], "logo.webp", { type: "image/webp" });
 
-  const state = await sendGameImage(send, null, form(webpFile, "logo"), convert);
+  const state = await sendGameImage(send, form(webpFile, "logo"), convert);
 
   expect(convert).toHaveBeenCalledTimes(1);
   expect(convert.mock.calls[0]?.[1]).toBe("logo");
@@ -143,7 +142,7 @@ test("bytes that are not a readable PNG or WebP header are handed to convert", a
     }),
   );
 
-  const state = await sendGameImage(send, null, form(new File([jpeg], "photo.jpg", { type: "image/jpeg" })), convert);
+  const state = await sendGameImage(send, form(new File([jpeg], "photo.jpg", { type: "image/jpeg" })), convert);
 
   expect(convert).toHaveBeenCalledTimes(1);
   expect(convert.mock.calls[0]?.[1]).toBe("banner");
@@ -151,8 +150,8 @@ test("bytes that are not a readable PNG or WebP header are handed to convert", a
 });
 
 test("a real PNG over the byte limit is handed to convert, and its file replaces the one sent", async () => {
-  // The unused parameters give `send.mock.calls` its type.
-  const send = vi.fn(async (_previous: unknown, _sentForm: FormData) => ({ ok: true, message: "Logo uploaded." }));
+  // The unused parameter gives `send.mock.calls` its type.
+  const send = vi.fn(async (_sentForm: FormData) => ({ ok: true, message: "Logo uploaded." }));
   const converted = pngFile("logo.webp");
   const convert = vi.fn(async (): Promise<ConvertResult> => ({ ok: true, file: converted, message: "Shrunk from 704 KB to 12 KB." }));
 
@@ -160,10 +159,10 @@ test("a real PNG over the byte limit is handed to convert, and its file replaces
   // header), padded well past `GAME_BRANDING_MAX_BYTES` - the header parser
   // only reads the first 26 bytes, so padding after it is harmless.
   const big = new File([PNG, new Uint8Array(720_583 - PNG.length)], "logo.png", { type: "image/png" });
-  const state = await sendGameImage(send, null, form(big, "logo"), convert);
+  const state = await sendGameImage(send, form(big, "logo"), convert);
 
   expect(state).toEqual({ ok: true, message: "Shrunk from 704 KB to 12 KB. Logo uploaded." });
-  const sentForm = send.mock.calls[0]?.[1];
+  const sentForm = send.mock.calls[0]?.[0];
   const sentFile = sentForm?.get("image");
   expect(sentFile).toBeInstanceOf(File);
   expect((sentFile as File).name).toBe("logo.webp");
@@ -181,7 +180,7 @@ test("convert giving up is shown as a refusal, and the server is never called", 
     }),
   );
 
-  const state = await sendGameImage(send, null, form(new File([jpeg], "photo.jpg", { type: "image/jpeg" })), convert);
+  const state = await sendGameImage(send, form(new File([jpeg], "photo.jpg", { type: "image/jpeg" })), convert);
 
   expect(state).toEqual({
     ok: false,
@@ -195,7 +194,7 @@ test("an upload that fails on the way to the server says so instead of throwing"
     throw new Error("Failed to fetch");
   });
 
-  expect(await sendGameImage(send, null, form(pngFile()), unusedConvert)).toEqual({
+  expect(await sendGameImage(send, form(pngFile()), unusedConvert)).toEqual({
     ok: false,
     message: UPLOAD_MESSAGES.notSent,
   });

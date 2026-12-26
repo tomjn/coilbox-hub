@@ -1,4 +1,4 @@
-@extends('layouts.app', ['ogType' => 'website'])
+@extends('layouts.app')
 
 @use('App\Domain\Games\UnitRelease')
 @use('App\Support\Ui')

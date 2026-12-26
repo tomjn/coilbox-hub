@@ -42,19 +42,15 @@ function refused(message: string): GameImageUploadState {
  * tests.
  */
 export async function sendGameImage(
-  send: (previous: GameImageUploadState | null, form: FormData) => Promise<GameImageUploadState>,
-  previous: GameImageUploadState | null,
+  send: (form: FormData) => Promise<GameImageUploadState>,
   form: FormData,
   convert: (file: File, kind: GameImageKind) => Promise<ConvertResult> = convertImageForUpload,
 ): Promise<GameImageUploadState> {
-  const entry = form.get("image");
-  if (!(entry instanceof File) || entry.size === 0) return refused(UPLOAD_MESSAGES.noFile);
-  const file = entry;
+  const file = form.get("image");
+  if (!(file instanceof File) || file.size === 0) return refused(UPLOAD_MESSAGES.noFile);
 
-  // A lookup rather than a ternary, so a card is never shrunk to the banner's box.
-  const named = String(form.get("kind") ?? "");
-  if (!isGameImageKind(named)) return refused(UPLOAD_MESSAGES.noKind);
-  const kind: GameImageKind = named;
+  const kind = String(form.get("kind") ?? "");
+  if (!isGameImageKind(kind)) return refused(UPLOAD_MESSAGES.noKind);
   const header = readImageHeader(new Uint8Array(await file.slice(0, IMAGE_HEADER_BYTES).arrayBuffer()));
   const plan =
     kind === "logo" && header?.mime === "image/webp"
@@ -71,7 +67,7 @@ export async function sendGameImage(
   }
 
   try {
-    const sent = await send(previous, form);
+    const sent = await send(form);
     return { ok: sent.ok, message: `${note}${sent.message}`.trim() };
   } catch {
     return refused(UPLOAD_MESSAGES.notSent);
