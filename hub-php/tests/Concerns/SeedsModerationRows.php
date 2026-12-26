@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\DB;
  */
 trait SeedsModerationRows
 {
+    use SeedsMapRows;
+
     /** @param array<string, mixed> $over */
     protected function moderationItem(string $id, array $over = []): void
     {
@@ -33,20 +35,6 @@ trait SeedsModerationRows
         DB::table('report')->insert($over + [
             'id' => $id, 'item_id' => null, 'reporter_id' => null, 'reason' => 'Spam',
             'created_at' => '2026-10-01 00:00:00.000000', 'handled_at' => null, 'handled_by' => null, 'map_id' => null, 'kind' => null,
-        ]);
-    }
-
-    /** @param array<string, mixed> $over */
-    protected function moderationMap(string $id, string $name, string $slug, array $over = []): void
-    {
-        DB::table('map')->insert($over + [
-            'id' => $id, 'map_name' => $name, 'slug' => $slug, 'display_name' => null, 'description' => null, 'map_version' => null,
-            'archive_filename' => null, 'width_elmos' => 6144, 'height_elmos' => 6144, 'world_height_min' => -10.0,
-            'world_height_max' => 300.0, 'min_wind' => null, 'max_wind' => null, 'tidal_strength' => null, 'void_water' => null,
-            'void_ground' => null, 'water_coverage' => null, 'appearance' => '{}', 'curated_tags' => '[]', 'source_hash' => 'h',
-            'source_archive' => $name, 'catalog_version' => 1, 'facts_digest' => 'd', 'submitted_by' => null,
-            'seen_at' => '2026-10-01 10:00:00.000000', 'created_at' => '2026-10-01 10:00:00.000000',
-            'updated_at' => '2026-10-01 10:00:00.000000', 'featured_at' => null, 'featured_by' => null, 'owner_user_id' => null,
         ]);
     }
 

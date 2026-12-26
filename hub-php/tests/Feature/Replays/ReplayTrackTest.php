@@ -43,18 +43,10 @@ class ReplayTrackTest extends ModerationTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config([
-            'hub.mirrors.secret_key' => self::fixtureKeys()['hub_secret_key'], 'hub.mirrors.next_secret_key' => '',
-            'hub.mirrors.reservation' => 86400, 'app.url' => 'https://hub.test',
-        ]);
+        $this->seedHubMirror(['takes_replays' => true, 'takes_tracks' => true]);
         Queue::fake();
         $replay = self::replayFile('sf-tumult.sdfz');
         $this->served = self::replayFile('sf-tumult.cbtrack');
-        DB::table('mirror')->insert([
-            'id' => 'jj-darkstars', 'name' => 'jj.darkstars.co.uk', 'base_url' => 'https://mirror.test',
-            'public_key' => self::fixtureKeys()['mirror_public_key'], 'enabled' => true, 'healthy' => true,
-            'takes_replays' => true, 'takes_tracks' => true, 'created_at' => '2026-11-17 12:00:00.000000',
-        ]);
         DB::table('replay')->insert([
             'game_id' => self::SF, 'state' => 'checking', 'uploader' => self::ALICE, 'sha256' => hash('sha256', $replay),
             'size' => strlen($replay), 'upload_mirror_id' => 'jj-darkstars', 'upload_id' => '33333333-3333-4333-8333-333333333333',

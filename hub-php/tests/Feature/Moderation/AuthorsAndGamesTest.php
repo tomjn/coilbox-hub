@@ -24,7 +24,7 @@ class AuthorsAndGamesTest extends ModerationTestCase
     /** One map credited to each raw name, so each name's key counts a map. */
     private function credit(string $id, string $raw, string $key): void
     {
-        $this->moderationMap($id, 'Map '.$id, 'map-'.$id);
+        $this->seedMap($id, 'Map '.$id, 'map-'.$id);
         DB::table('map_author')->insert(['map_id' => $id, 'credit_index' => 0, 'raw' => $raw, 'key' => $key]);
     }
 
