@@ -38,10 +38,6 @@ class MilestoneTimesTest extends ModerationTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config([
-            'app.url' => 'https://hub.test',
-            'hub.mirrors.secret_key' => self::fixtureKeys()['hub_secret_key'], 'hub.mirrors.next_secret_key' => '',
-        ]);
         $this->replayMirror();
         Queue::fake();
         $now = '2026-10-01 10:00:00.000000';

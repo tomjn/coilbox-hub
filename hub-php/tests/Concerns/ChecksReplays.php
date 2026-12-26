@@ -23,9 +23,16 @@ trait ChecksReplays
 
     private const SF = '9cf5d76a4468b019403831ac99faf0f7';
 
-    /** A mirror that takes replays, which a check fetches the file from. */
+    /**
+     * A mirror that takes replays, which a check fetches the file from, and the
+     * hub's address and keys that go with it.
+     */
     private function replayMirror(): void
     {
+        config([
+            'app.url' => 'https://hub.test',
+            'hub.mirrors.secret_key' => self::fixtureKeys()['hub_secret_key'], 'hub.mirrors.next_secret_key' => '',
+        ]);
         DB::table('mirror')->insert([
             'id' => 'jj-darkstars', 'name' => 'jj.darkstars.co.uk', 'base_url' => 'https://mirror.test',
             'public_key' => self::fixtureKeys()['mirror_public_key'], 'enabled' => true, 'healthy' => true,

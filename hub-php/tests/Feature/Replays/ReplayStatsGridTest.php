@@ -28,7 +28,6 @@ class ReplayStatsGridTest extends ModerationTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['app.url' => 'https://hub.test']);
         $this->replayMirror();
         Queue::fake();
         $this->uploaded(self::SF, 'sf-tumult', self::summary('sf-tumult'), 'Player');
