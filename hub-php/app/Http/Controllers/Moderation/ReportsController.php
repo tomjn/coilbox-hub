@@ -111,12 +111,6 @@ class ReportsController extends ModerationController
         try {
             // Open reports only, so a stale page cannot overwrite a decision already made.
             $handled = Reports::close(fn (Builder $report) => $report->whereIn('id', $ids), $userId, $outcome, $now);
-            foreach ($outcome === 'upheld' ? $handled : [] as $row) {
-                // A moderator does not earn points for upholding their own report.
-                if ($row['reporter_id'] !== $userId) {
-                    CommunityPoints::award($row['reporter_id'], CommunityPoints::REPORT, (string) $row['id']);
-                }
-            }
         } catch (QueryException $e) {
             report($e);
             $handled = null;

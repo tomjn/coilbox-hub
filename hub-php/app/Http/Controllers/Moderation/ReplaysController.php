@@ -7,7 +7,6 @@ use App\Domain\Moderation\Access;
 use App\Domain\Moderation\Meters;
 use App\Domain\Moderation\Reports;
 use App\Domain\Moderation\Waiting;
-use App\Domain\Points\CommunityPoints;
 use App\Domain\Replays\ReplayModeration;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
@@ -42,13 +41,7 @@ class ReplaysController extends ModerationController
         }
 
         try {
-            $handled = Reports::close(fn (Builder $report) => $report->where('replay_id', $gameId), $userId, 'upheld', Meters::iso(new \DateTimeImmutable));
-            foreach ($handled as $row) {
-                // A moderator does not earn points for upholding their own report.
-                if ($row['reporter_id'] !== $userId) {
-                    CommunityPoints::award($row['reporter_id'], CommunityPoints::REPORT, $row['id']);
-                }
-            }
+            Reports::close(fn (Builder $report) => $report->where('replay_id', $gameId), $userId, 'upheld', Meters::iso(new \DateTimeImmutable));
         } catch (QueryException $e) {
             report($e);
         }

@@ -45,15 +45,8 @@ final class SkinModeration
             if (! self::move($moderatorId, $skinId, 'listed', 'removed', 'removed', $at)) {
                 return null;
             }
-            $handled = Reports::close(fn (Builder $report) => $report->where('skin_id', $skinId), $moderatorId, 'upheld', Meters::iso($at));
-            foreach ($handled as $row) {
-                // A moderator does not earn points for upholding their own report.
-                if ($row['reporter_id'] !== $moderatorId) {
-                    CommunityPoints::award($row['reporter_id'], CommunityPoints::REPORT, (string) $row['id']);
-                }
-            }
 
-            return count($handled);
+            return count(Reports::close(fn (Builder $report) => $report->where('skin_id', $skinId), $moderatorId, 'upheld', Meters::iso($at)));
         });
         if ($closed !== null) {
             self::changed($skinId);
