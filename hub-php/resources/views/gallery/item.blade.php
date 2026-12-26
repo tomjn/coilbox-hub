@@ -18,7 +18,7 @@
     // A pack's preview can be one map picture, so this says how many maps it installs, counted as the preview counts them.
     // Blueprints are left out because only the browser knows which of them the preview can draw.
     if ($item['kind'] === 'setup-pack' && $packMaps !== []) {
-        $what .= ', with '.count($packMaps).' '.(count($packMaps) === 1 ? 'map' : 'maps');
+        $what .= ', with '.$packMapCount.' '.($packMapCount === 1 ? 'map' : 'maps');
     }
 @endphp
 
@@ -52,7 +52,7 @@
         </div>
 
         @if ($item['kind'] === 'setup-pack')
-            <x-gallery.setup-pack-contents :item="$item" :maps="$packMaps" :units="$pictures['units']" :roles="$roles" />
+            <x-gallery.setup-pack-contents :item="$item" :maps="$packMaps" :map-count="$packMapCount" :units="$pictures['units']" :roles="$roles" />
         @elseif ($minimap)
             {{-- Where and who side by side. empty:hidden because a kind can draw no preview. --}}
             <div class="flex flex-col gap-6 sm:flex-row sm:items-start">

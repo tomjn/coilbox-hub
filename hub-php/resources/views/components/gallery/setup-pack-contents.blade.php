@@ -1,4 +1,4 @@
-@props(['item', 'maps' => [], 'units' => [], 'roles' => []])
+@props(['item', 'maps' => [], 'mapCount' => 0, 'units' => [], 'roles' => []])
 {{-- What a pack installs, shown rather
      than listed (#176). The layouts it carries are drawn by
      resources/js/gallery, which knows which of them parse. --}}
@@ -41,6 +41,10 @@
                             <li class="flex"><x-gallery.map-minimap class="h-full w-full" :name="$map['name']" :picture="$map['picture']" :catalog="$map['catalog']" /></li>
                         @endforeach
                     </ul>
+                    @if ($mapCount > count($maps))
+                        @php $more = $mapCount - count($maps); @endphp
+                        <p class="text-sm text-neutral-400">and {{ $more }} more map{{ $more === 1 ? '' : 's' }}</p>
+                    @endif
                 </section>
             @endif
             @if ($hasBlueprints)

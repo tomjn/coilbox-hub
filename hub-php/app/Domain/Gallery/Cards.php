@@ -112,7 +112,8 @@ final class Cards
                 continue;
             }
             $names = $item['kind'] === 'module' ? self::moduleUnits($row['pieces'] ?? null) : self::projectUnits($row['edits'] ?? null);
-            foreach ($names as $name) {
+            // As many as the item page looks up.
+            foreach (array_slice($names, 0, ModProject::CHANGELOG_ROW_LIMIT) as $name) {
                 $identity = AssetResolver::unit($item['game_key'], $name, Asset::unitBuildpicVariant());
                 $wanted[$item['id']][] = $identity;
                 $identities[] = $identity;
