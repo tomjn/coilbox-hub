@@ -11,7 +11,6 @@
 --}}
 @props(['card', 'title', 'heat', 'base', 'heading' => null, 'tag' => 'h2', 'anchor' => '', 'href' => null])
 @use('App\Domain\Maps\Js')
-@use('App\Domain\Replays\HeatPicture')
 @php
     $map = $card['map'];
     $picture = $card['picture'];

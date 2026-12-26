@@ -7,7 +7,6 @@
 @use('App\Domain\Assets\Cdn')
 @use('App\Domain\Games\Download')
 @use('App\Domain\Games\Js')
-@use('App\Domain\Games\Labels')
 @use('App\Domain\Games\Page')
 @use('App\Domain\Games\RichText')
 @use('App\Support\Ui')

@@ -36,7 +36,7 @@
     <meta property="og:title" content="{{ $ogTitle ?? $fullTitle }}">
     <meta property="og:description" content="{{ $description }}">
     <meta property="og:type" content="{{ $ogType ?? 'website' }}">
-    @isset($ogImage)<meta property="og:image" content="{{ $ogImage }}"><meta name="twitter:card" content="summary_large_image">@endisset
+    <meta property="og:image" content="{{ $ogImage }}"><meta name="twitter:card" content="summary_large_image">
     @isset($robots)<meta name="robots" content="{{ $robots }}">@endisset
     @vite(['resources/css/app.css'])
     @stack('head')
