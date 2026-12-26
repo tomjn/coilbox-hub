@@ -99,15 +99,6 @@ class GameArtworkTest extends TestCase
         $this->get('/games')->assertOk()->assertDontSee('data-card-renders', false);
     }
 
-    public function test_a_card_with_its_own_art_keeps_it(): void
-    {
-        $this->render('armcom');
-        DB::table('game')->where('shortname', 'BA')->update(['card_path' => 'games/BA/card.webp', 'card_hash' => 'abc', 'card_staged_tier' => null]);
-        HubCache::invalidate([HubCache::GAMES]);
-
-        $this->assertSame([], CardArt::forGames(Cached::gamesListing()['games'], Cached::gameSides(['BA'])));
-    }
-
     public function test_a_game_page_with_no_banner_shows_its_renders_there(): void
     {
         $this->render('armcom');

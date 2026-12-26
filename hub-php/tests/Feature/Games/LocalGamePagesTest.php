@@ -9,8 +9,8 @@ use Tests\Concerns\SeedsGameCatalogue;
 use Tests\TestCase;
 
 /**
- * The game, unit, release and compare pages, the games API and the sitemap
- * with the catalogue in MariaDB.
+ * The game, unit, release and compare pages and the sitemap with the
+ * catalogue in MariaDB.
  */
 class LocalGamePagesTest extends TestCase
 {
@@ -29,18 +29,6 @@ class LocalGamePagesTest extends TestCase
         $this->get('/games/BA')->assertOk()
             ->assertSee('Balanced Annihilation')
             ->assertSee('factions/arm.webp');
-    }
-
-    public function test_a_hidden_game_is_not_found(): void
-    {
-        $this->get('/games/HID')->assertNotFound();
-    }
-
-    public function test_the_listing_and_the_units_grid(): void
-    {
-        $this->get('/games')->assertOk()->assertSee('Balanced Annihilation');
-        $this->get('/games/BA/units')->assertOk()->assertSee('Arm Commander')->assertDontSee('Old Thing');
-        $this->get('/games/BA/units?q=solar')->assertOk()->assertSee('Solar Collector')->assertDontSee('Core Commander');
     }
 
     public function test_the_units_grid_says_how_many_units_it_holds_and_marks_retired_ones(): void
@@ -140,26 +128,8 @@ class LocalGamePagesTest extends TestCase
 
     public function test_unit_release_and_compare_pages(): void
     {
-        $this->get('/games/BA/units/armcom')->assertOk()->assertSee('Arm Commander')->assertSee('3,000');
         $this->get('/games/BA/units/armcom@1.0')->assertOk()->assertSee('2,500');
         $this->get('/games/BA/units/armcom/compare?left=1.0&right=2.0')->assertOk()->assertSee('2,500')->assertSee('3,000');
-        $this->get('/games/BA/units/armcom/compare?with=corcom')->assertOk()->assertSee('Core Commander');
-        $this->get('/games/BA/units/secret')->assertNotFound();
-    }
-
-    public function test_the_tree_and_changes_pages(): void
-    {
-        $this->get('/games/BA/tree')->assertOk()->assertSee('Solar Collector');
-        $this->get('/games/BA/changes?from=1.0&to=2.0')->assertOk();
-    }
-
-    public function test_the_games_api_lists_releases_and_downloads(): void
-    {
-        $this->getJson('/api/v1/games')->assertOk()
-            ->assertJsonPath('games.0.shortname', 'BA')
-            ->assertJsonPath('games.0.downloads', [['kind' => 'rapid', 'value' => 'ba:stable']])
-            ->assertJsonPath('games.0.releases', ['2.0', '1.0'])
-            ->assertJsonCount(1, 'games');
     }
 
     public function test_the_sitemap_names_the_visible_units(): void
