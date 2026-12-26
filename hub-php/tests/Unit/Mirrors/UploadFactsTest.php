@@ -90,6 +90,7 @@ class UploadFactsTest extends TestCase
     {
         $this->assertIsString(UploadFacts::parse([...self::engine(), 'version' => '2026.09.02']));
         $this->assertIsString(UploadFacts::parse([...self::engine(), 'platform' => 'amd64-linux']));
+        $this->assertSame('platform must match the platform in the filename.', UploadFacts::parse([...self::engine(), 'platform' => '']));
         $this->assertIsString(UploadFacts::parse([...self::engine(), 'filename' => 'engine.7z']));
         $this->assertIsString(UploadFacts::parse([...self::engine(), 'filename' => 'recoil_2026.09.03_arm64-macos.sd7']));
     }
@@ -100,12 +101,6 @@ class UploadFactsTest extends TestCase
         $this->assertIsString(UploadFacts::parse([...self::engine(), 'note' => null]));
         $this->assertIsString(UploadFacts::parse([...self::engine(), 'note' => str_repeat('a', 1001)]));
         $this->assertIsArray(UploadFacts::parse([...self::engine(), 'note' => str_repeat('a', 1000)]));
-    }
-
-    public function test_an_engine_needs_a_known_platform(): void
-    {
-        $this->assertIsString(UploadFacts::parse([...self::engine(), 'platform' => 'riscv-linux']));
-        $this->assertIsString(UploadFacts::parse([...self::engine(), 'platform' => '']));
     }
 
     public function test_a_map_has_an_empty_platform(): void
