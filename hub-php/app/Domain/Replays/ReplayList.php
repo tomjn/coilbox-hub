@@ -7,6 +7,7 @@ use App\Domain\Gallery\GalleryQuery;
 use App\Domain\Games\Factions;
 use App\Domain\Maps\Labels;
 use App\Domain\Maps\Listing;
+use App\Support\Dates;
 use App\Support\HubCache;
 use DateTimeImmutable;
 use Illuminate\Database\Query\Builder;
@@ -218,7 +219,7 @@ final class ReplayList
                 'game' => $row->game,
                 'game_version' => $row->game_version,
                 'map' => $row->map,
-                'started_at' => str_replace(' ', 'T', substr((string) $row->started_at, 0, 19)).'Z',
+                'started_at' => Dates::stored($row->started_at),
                 'duration' => (int) $row->duration,
                 'player_count' => (int) $row->player_count,
                 'decided' => $winners !== [],

@@ -7,6 +7,7 @@ use App\Domain\Games\IconTypes;
 use App\Domain\Replays\Stream\ChatMessage;
 use App\Domain\Replays\Stream\Event;
 use App\Domain\Replays\Stream\Stream;
+use App\Support\Dates;
 use App\Support\HubCache;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -130,7 +131,7 @@ final class ReplayPage
             'map_title' => $map['title'] ?? $row->map,
             'map_slug' => $map['slug'] ?? null,
             'engine' => $row->engine,
-            'started_at' => str_replace(' ', 'T', substr((string) $row->started_at, 0, 19)).'Z',
+            'started_at' => Dates::stored($row->started_at),
             'duration' => (int) $row->duration,
             'size' => (int) $row->size,
             'result' => self::result($winners),

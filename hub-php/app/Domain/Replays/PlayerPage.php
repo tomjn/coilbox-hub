@@ -4,6 +4,7 @@ namespace App\Domain\Replays;
 
 use App\Domain\Games\Factions;
 use App\Domain\Maps\MapPage;
+use App\Support\Dates;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -62,8 +63,8 @@ final class PlayerPage
         return [
             'replays' => $matches->count(),
             'time' => (int) $matches->sum('duration'),
-            'first' => self::iso((string) $matches->min('played_at')),
-            'last' => self::iso((string) $matches->max('played_at')),
+            'first' => Dates::stored($matches->min('played_at')),
+            'last' => Dates::stored($matches->max('played_at')),
             'weeks' => self::weeks($matches),
             'names' => array_values(array_filter(Players::names((int) $player->id), fn (array $n) => $n['name'] !== $player->name)),
             'games' => self::ordered($games),
@@ -88,7 +89,7 @@ final class PlayerPage
             ->orderByDesc('played_at')->orderBy('game_id')->forPage($page, self::REPLAYS)->get()->pluck('played_at', 'game_id');
 
         return array_map(
-            fn (array $card) => ['started_at' => self::iso((string) $dates[$card['game_id']])] + $card,
+            fn (array $card) => ['started_at' => Dates::stored($dates[$card['game_id']])] + $card,
             ReplayList::cardsFor($dates->keys()->map(strval(...))->all()),
         );
     }
@@ -289,10 +290,5 @@ final class PlayerPage
         unset($start);
 
         return $starts;
-    }
-
-    private static function iso(string $time): string
-    {
-        return str_replace(' ', 'T', substr($time, 0, 19)).'Z';
     }
 }
