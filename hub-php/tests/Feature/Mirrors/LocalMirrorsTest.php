@@ -233,7 +233,7 @@ class LocalMirrorsTest extends ModerationTestCase
     public function test_a_moderator_adds_removes_and_switches_mirrors_back_on(): void
     {
         $this->grantCapability();
-        $key = self::fixtureKeys()['mirror_public_key'];
+        $key = self::fixtureKeys()['other_mirror_public_key'];
         $changes = fn () => (int) DB::table('catalogue_state')->value('changes');
 
         $this->signedIn()->post('/moderation/mirrors/add', ['id' => 'second', 'name' => 'Second', 'base_url' => 'https://second.test/', 'public_key' => $key]);
@@ -261,7 +261,7 @@ class LocalMirrorsTest extends ModerationTestCase
     public function test_a_stranger_changes_no_mirror(): void
     {
         $this->signedIn()->post('/moderation/mirrors/remove', ['mirror_id' => 'jj-darkstars']);
-        $this->signedIn()->post('/moderation/mirrors/add', ['id' => 'x', 'name' => 'X', 'base_url' => 'https://x.test', 'public_key' => self::fixtureKeys()['mirror_public_key']]);
+        $this->signedIn()->post('/moderation/mirrors/add', ['id' => 'x', 'name' => 'X', 'base_url' => 'https://x.test', 'public_key' => self::fixtureKeys()['other_mirror_public_key']]);
 
         $this->assertSame(1, DB::table('mirror')->count());
         $this->assertTrue((bool) DB::table('mirror')->value('enabled'));

@@ -30,6 +30,7 @@ final class Registry
         'bad_url' => 'The address must start with https:// and have no query string or # part.',
         'bad_key' => 'The public key must be the 43 character key the mirror\'s keygen printed.',
         'id_taken' => 'Another mirror already has that ID.',
+        'key_taken' => 'A mirror with that public key is already on the hub.',
     ];
 
     /** The page's data, or null when it could not be read or the visitor does not moderate. */
@@ -122,8 +123,14 @@ final class Registry
         }
 
         return DB::transaction(function () use ($id, $name, $url, $key) {
-            if (DB::table('mirror')->where('id', $id)->lockForUpdate()->exists()) {
+            // No unique index holds the key, so this locks every mirror. MariaDB
+            // rolls back one of two requests at once, and its retry sees the other's key.
+            $mirrors = DB::table('mirror')->lockForUpdate()->pluck('public_key', 'id');
+            if ($mirrors->has($id)) {
                 return 'id_taken';
+            }
+            if ($mirrors->containsStrict($key)) {
+                return 'key_taken';
             }
             DB::table('mirror')->insert([
                 'id' => $id, 'name' => $name, 'base_url' => $url, 'public_key' => $key,
@@ -132,7 +139,7 @@ final class Registry
             CatalogueChanges::bump();
 
             return 'added';
-        });
+        }, 3);
     }
 
     /**
