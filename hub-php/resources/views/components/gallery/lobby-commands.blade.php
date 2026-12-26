@@ -4,9 +4,15 @@
      lines each set one option, so their order is only for reading. A preset's
      rebuild a game setup step by step, and the map has to come first. --}}
 @php
+    use App\Domain\Gallery\ModProject;
+
+    // A project can have thousands of each, more than anybody can read.
+    $reasons = array_slice($commands['withheld'], 0, ModProject::CHANGELOG_ROW_LIMIT);
+    $moreReasons = count($commands['withheld']) - count($reasons);
     $lines = $commands['lines'];
     $preset = $commands['kind'] === 'preset';
-    $chunks = $commands['chunks'];
+    $chunks = array_slice($commands['chunks'], 0, ModProject::CHANGELOG_ROW_LIMIT);
+    $moreChunks = count($commands['chunks']) - count($chunks);
 @endphp
 <section id="lobby" class="flex min-w-0 flex-col gap-4 rounded-md border border-neutral-800 bg-card p-5">
     <div class="flex flex-col gap-1.5">
@@ -25,10 +31,13 @@
         <div class="flex flex-col gap-1.5 text-sm text-neutral-400">
             <p>This {{ $preset ? 'preset' : 'project' }} cannot be {{ $preset ? 'rebuilt in a lobby' : 'pasted into a lobby whole' }}, so no commands are offered.</p>
             <ul class="list-disc pl-5">
-                @foreach ($commands['withheld'] as $reason)
+                @foreach ($reasons as $reason)
                     <li>{{ $reason }}</li>
                 @endforeach
             </ul>
+            @if ($moreReasons > 0)
+                <p>and {{ $moreReasons }} more part{{ $moreReasons === 1 ? '' : 's' }}</p>
+            @endif
             <p>Import it into Coilbox to play {{ $preset ? 'it' : 'with it' }}.</p>
         </div>
     @endif
@@ -58,6 +67,9 @@
                         <pre class="max-h-96 overflow-auto rounded border border-neutral-800 bg-black p-3 text-sm text-neutral-300">{{ $chunk['lua'] }}</pre>
                     </figure>
                 @endforeach
+                @if ($moreChunks > 0)
+                    <p class="text-neutral-400">and {{ $moreChunks }} more part{{ $moreChunks === 1 ? '' : 's' }}</p>
+                @endif
             </div>
         </details>
     @endif
