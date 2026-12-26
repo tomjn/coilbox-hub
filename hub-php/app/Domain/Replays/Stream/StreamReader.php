@@ -262,7 +262,7 @@ final class StreamReader
      */
     private function lua(int $p, int $len): ?LuaMessage
     {
-        ['player' => $player, 'script' => $script, 'mode' => $mode] = unpack('Cplayer/vscript/Cmode', $this->b, $p + 3);
+        ['player' => $player, 'script' => $script] = unpack('Cplayer/vscript', $this->b, $p + 3);
         if ($script !== self::LUA_RULES) {
             return null;
         }
@@ -273,7 +273,7 @@ final class StreamReader
             }
             $value = $decoder->decode($data);
             if ($value !== null) {
-                return new LuaMessage($this->frame, $player, $script, $mode, $decoder->kind(), $value);
+                return new LuaMessage($this->frame, $player,$decoder->kind(), $value);
             }
         }
 

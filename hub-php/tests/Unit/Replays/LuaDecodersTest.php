@@ -64,7 +64,7 @@ class LuaDecodersTest extends TestCase
         $stream = (new ReplayReader)->readBytes($b)->stream;
         $picks = $stream->luaMessagesOf('faction_pick');
         $this->assertCount(1, $picks);
-        $this->assertSame([90, 0, 100, 'zaal'], [$picks[0]->frame, $picks[0]->player, $picks[0]->script, $picks[0]->value->faction]);
+        $this->assertSame([90, 0, 'zaal'], [$picks[0]->frame, $picks[0]->player,$picks[0]->value->faction]);
         $this->assertSame(95, $stream->luaMessageCount);
     }
 

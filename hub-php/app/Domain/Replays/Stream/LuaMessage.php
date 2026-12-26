@@ -11,8 +11,6 @@ final readonly class LuaMessage
     public function __construct(
         public int $frame,
         public int $player,
-        public int $script,
-        public int $mode,
         public string $kind,
         public object $value,
     ) {}
