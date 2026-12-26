@@ -6,17 +6,17 @@ use Closure;
 use stdClass;
 
 /**
- * The `{"keys": [...]}` envelope `/api/v1/assets/have` and
- * `/api/v1/assets/pictures` share: the same refusals, wording and limits.
+ * The `{"keys": [...]}` envelope `/api/v1/assets/have`, `/api/v1/assets/pictures`
+ * and `/api/v1/maps/have` share: the same refusals, wording and limits.
  */
 final class Batch
 {
     /**
      * @param  Closure(mixed): array  $parseKey  answers `['ok' => true, 'value' => key]` or `['ok' => false, 'error' => ...]`
-     * @param  Closure(mixed): array<string, string>  $identityOf
+     * @param  Closure(mixed): string  $keyOf  the text that must not repeat within a batch
      * @return array{ok: true, keys: list<mixed>}|array{ok: false, error: string, status: int}
      */
-    public static function parse(mixed $body, int $maxKeys, Closure $parseKey, Closure $identityOf): array
+    public static function parse(mixed $body, int $maxKeys, Closure $parseKey, Closure $keyOf): array
     {
         if (! $body instanceof stdClass) {
             return ['ok' => false, 'error' => 'The request body must be a JSON object.', 'status' => 400];
@@ -51,7 +51,7 @@ final class Batch
             }
 
             // A repeated key spends batch room, and for the have check has no single right answer.
-            $seenKey = Have::identityKey($identityOf($parsed['value']));
+            $seenKey = $keyOf($parsed['value']);
             if (isset($seen[$seenKey])) {
                 return ['ok' => false, 'error' => 'keys['.$index.'] repeats a key already in the batch.', 'status' => 400];
             }

@@ -32,7 +32,7 @@ final class AssetHaveApi
      */
     public static function parse(mixed $body): array
     {
-        return Batch::parse($body, self::MAX_KEYS, self::parseKey(...), fn (array $key) => $key['identity']);
+        return Batch::parse($body, self::MAX_KEYS, self::parseKey(...), fn (array $key) => Have::identityKey($key['identity']));
     }
 
     /**
