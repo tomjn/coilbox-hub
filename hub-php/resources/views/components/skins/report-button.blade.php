@@ -18,7 +18,7 @@
                 <div class="flex flex-col gap-1.5">
                     <label class="text-sm font-medium text-neutral-200" for="skin-report-reason">What is wrong with this skin?</label>
                     <p id="skin-report-hint" class="text-sm text-neutral-400">Say if it misleads or abuses players. Moderators read every report.</p>
-                    <textarea id="skin-report-reason" name="reason" rows="3" required maxlength="{{ App\Domain\Skins\SkinModeration::MAX_REASON }}" aria-describedby="skin-report-hint" class="{{ App\Support\Ui::FIELD }}">{{ old('reason') }}</textarea>
+                    <textarea id="skin-report-reason" name="reason" rows="3" required maxlength="{{ App\Domain\Moderation\Reports::MAX_REASON }}" aria-describedby="skin-report-hint" class="{{ App\Support\Ui::FIELD }}">{{ old('reason') }}</textarea>
                 </div>
                 @if ($refused)
                     <p role="alert" class="text-sm text-red-400">{{ $state['message'] }}</p>

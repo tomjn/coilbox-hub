@@ -28,9 +28,6 @@ final class SkinModeration
         'notSaved' => 'That could not be sent. Try again in a few minutes.',
     ];
 
-    /** The longest reason, the same as a gallery item report's. */
-    public const MAX_REASON = 1000;
-
     /**
      * Files a report on a listed skin. The caller has checked the listing. An
      * open report on it already holds it, and a second is dropped without an
@@ -48,7 +45,7 @@ final class SkinModeration
             Reports::file([
                 'skin_id' => $skinId,
                 'kind' => Skins::KIND,
-                'reason' => mb_substr($reason, 0, self::MAX_REASON),
+                'reason' => mb_substr($reason, 0, Reports::MAX_REASON),
                 'reporter_id' => $reporterId,
             ]);
         } catch (ReportRefused|QueryException $e) {
