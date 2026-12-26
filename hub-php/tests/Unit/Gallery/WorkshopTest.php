@@ -8,6 +8,7 @@ use App\Domain\Gallery\Workshop\Compile;
 use App\Domain\Gallery\Workshop\LobbyCommands;
 use App\Domain\Gallery\Workshop\Lua;
 use App\Domain\Gallery\Workshop\LuaSyntax;
+use App\Domain\Gallery\Workshop\PatchTree;
 use App\Domain\Gallery\Workshop\PresetCommands;
 use App\Domain\Gallery\Workshop\Project;
 use App\Domain\Gallery\Workshop\Room;
@@ -311,6 +312,28 @@ class WorkshopTest extends TestCase
         $lines = $this->presetFor(['participants' => [$this->ai(['id' => 'a', 'name' => 'Bot']), $this->ai(['id' => 'b', 'name' => 'Bot'])]])['lines'];
         $this->assertContains('!addBot Bot Armada BARb', $lines);
         $this->assertContains('!addBot Bot2 Armada BARb', $lines);
+    }
+
+    public function test_very_many_bots_of_one_name_are_numbered_in_order(): void
+    {
+        // Counting from 2 again for each bot would try over a billion names.
+        $bots = array_fill(0, 50_000, ['kind' => 'ai', 'name' => 'Bot', 'ai' => ['shortName' => 'BARb']]);
+        $lines = $this->startingWith($this->presetFor(['participants' => $bots])['lines'], '!addBot');
+        $this->assertSame(['!addBot Bot 0 BARb', '!addBot Bot2 0 BARb', '!addBot Bot3 0 BARb'], array_slice($lines, 0, 3));
+        $this->assertSame('!addBot Bot50000 0 BARb', $lines[49_999]);
+    }
+
+    public function test_long_names_cut_to_the_same_start_are_numbered_from_one_count(): void
+    {
+        // Eight names that share their first 19 letters, each used twice, so all of them count through "xxxxxxxxxxxxxxxxxxN".
+        $names = array_map(fn (string $last) => str_repeat('x', 19).$last, ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j']);
+        $bots = array_merge(...array_map(fn (string $name) => array_fill(0, 2, ['kind' => 'ai', 'name' => $name, 'ai' => ['shortName' => 'BARb']]), $names));
+        $added = array_map(fn (string $line) => explode(' ', $line)[1], $this->startingWith($this->presetFor(['participants' => $bots])['lines'], '!addBot'));
+
+        $cut = str_repeat('x', 19);
+        $this->assertSame([$cut.'a', $cut.'2', $cut.'b', $cut.'3', $cut.'c', $cut.'4'], array_slice($added, 0, 6));
+        // The one digit numbers run out, so the start is cut one shorter.
+        $this->assertSame([$cut.'h', $cut.'9', $cut.'i', str_repeat('x', 18).'10', $cut.'j', str_repeat('x', 18).'11'], array_slice($added, 14));
     }
 
     public function test_a_side_rolled_at_launch_is_asked_for_as_the_games_first_and_said_so(): void
@@ -752,6 +775,78 @@ class WorkshopTest extends TestCase
         $this->assertTooLarge(['edits' => ['clones' => $clones]]);
     }
 
+    /** @return array<string, int> Paths of 200 steps that share only the unit */
+    private function separateDeepPaths(int $count): array
+    {
+        $patch = [];
+        for ($i = 0; $i < $count; $i++) {
+            $patch["p{$i}".str_repeat('.a', 199)] = 1;
+        }
+
+        return $patch;
+    }
+
+    public function test_very_many_deep_paths_are_refused_while_they_are_built(): void
+    {
+        foreach ([true, false] as $copy) {
+            $project = $this->payload($this->changing($this->separateDeepPaths(1200), $copy));
+            $read = Project::read($project);
+            memory_reset_peak_usage();
+            $before = memory_get_usage();
+            try {
+                Compile::compile($read);
+                $this->fail('The project was compiled.');
+            } catch (TooLarge) {
+                // Every one of them takes over 100 MB on a copy, and more on a game's own unit.
+                $this->assertLessThan(100_000_000, memory_get_peak_usage() - $before);
+            }
+        }
+    }
+
+    public function test_tables_made_on_the_way_to_a_field_are_counted_at_no_more_than_they_pack_to(): void
+    {
+        $least = (new \ReflectionClassConstant(Room::class, 'LEAST_BRANCH'))->getValue();
+        $smallest = PHP_INT_MAX;
+        foreach (['', 'a', '0', '-', 'end', 'é'] as $key) {
+            foreach ([[], $this->obj(), ['b' => 1], [1]] as $table) {
+                $pack = fn (array $entries) => strlen(BarPack::minify(Lua::literal($this->payload((object) $entries), '')));
+                $smallest = min($smallest, $pack([$key => $table, 'z' => [[]]]) - $pack(['z' => [[]]]));
+            }
+        }
+        $this->assertSame($smallest, $least);
+    }
+
+    public function test_a_patch_is_never_charged_more_than_it_packs_to(): void
+    {
+        $left = new \ReflectionProperty(Room::class, 'left');
+        foreach ([['a.b.c' => 1], ['a' => 1], ['a.' => [], '.b' => null], $this->separateDeepPaths(20), ['a.b' => ['c' => [1]], 'a.d' => 'x', 'end.x y' => true]] as $patch) {
+            $room = new Room;
+            $tree = new PatchTree;
+            foreach ($patch as $path => $value) {
+                $tree->insert($path, $this->payload($value), $room);
+            }
+            $packed = strlen(BarPack::minify($tree->toLua('', $room)));
+            $this->assertLessThanOrEqual($packed, BarPack::LOBBY_BYTES - $left->getValue($room));
+        }
+    }
+
+    public function test_deep_indentation_does_not_take_memory_to_pack(): void
+    {
+        $lua = str_repeat(str_repeat(' ', 60)."abcdefgh = 1,\n", 60_000);
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        $packed = BarPack::minify($lua);
+        // An item for each character would be over 64 MB of the array alone.
+        $this->assertLessThan(40_000_000, memory_get_peak_usage() - $before);
+        $this->assertSame(rtrim(str_repeat('abcdefgh = 1, ', 60_000)), $packed);
+    }
+
+    public function test_runs_of_spaces_and_words_are_read_as_their_characters_would_be(): void
+    {
+        $this->assertSame('x = "a\\  b  " y = [[ c    d ]] z', BarPack::minify("x  =   \"a\\  b  \"\n    y = [[ c    d ]]  --  gone   end\n   z  "));
+        $this->assertSame("x = 'a\\nabc' y", BarPack::minify("  x = 'a\\nabc'  \u{A0}  y"));
+    }
+
     public function test_room_never_charges_more_than_the_packed_lua_takes(): void
     {
         $values = [
@@ -776,6 +871,15 @@ class WorkshopTest extends TestCase
         $this->assertStringContainsString('Autohost commands', $html);
         $this->assertStringContainsString(self::TOO_LARGE, $html);
         $this->assertStringNotContainsString('Read the Lua', $html);
+    }
+
+    public function test_the_change_list_notes_a_value_too_large_to_show(): void
+    {
+        $payload = $this->payload($this->changing(['deep' => $this->nested(300), 'fine' => $this->nested(2)], false));
+        $html = Blade::render('<x-gallery.project-changes :payload="$payload" />', ['payload' => $payload]);
+        $this->assertSame(1, substr_count($html, 'Too long or too deeply nested to show here.'));
+        $this->assertStringContainsString('a = { a = 1 }', $html);
+        $this->assertStringContainsString('Changes 2 fields on 1 unit.', $html);
     }
 
     // lua.ts

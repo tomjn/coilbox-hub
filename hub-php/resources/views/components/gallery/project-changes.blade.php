@@ -1,13 +1,14 @@
 @props(['payload', 'units' => [], 'names' => []])
 {{-- What a project does, unit by unit, capped at
-     the row limit with the remainder said as a count. $units maps a lower case
+     the row limit with the remainder said as a count. So is each list within
+     a unit, since one unit can hold tens of thousands of changes. $units maps a lower case
      unit name to a resolved picture, $names a lower case def to label and href. --}}
 @php
     use App\Domain\Gallery\ModProject;
 
     $changes = ModProject::changelog($payload);
-    $details = $changes === [] ? [] : ModProject::details($payload);
     $shown = array_slice($changes, 0, ModProject::CHANGELOG_ROW_LIMIT);
+    $details = $shown === [] ? [] : ModProject::details($payload, array_column($shown, 'unit'));
     $hidden = count($changes) - count($shown);
     $pictured = collect($shown)->contains(fn ($change) => isset($units[$change['unit']]));
     $name = fn (string $def) => $names[mb_strtolower($def)] ?? null;
@@ -34,6 +35,13 @@
       @php
         $detail = $details[$change['unit']] ?? null;
         $picture = $units[$change['unit']] ?? null;
+        $lists = [];
+        $more = [];
+        foreach (['fields', 'text', 'menu'] as $list) {
+            $all = $detail[$list] ?? [];
+            $lists[$list] = array_slice($all, 0, ModProject::CHANGELOG_ROW_LIMIT);
+            $more[$list] = count($all) - count($lists[$list]);
+        }
       @endphp
       <li class="flex gap-4 py-4">
         <div class="{{ $pictured ? 'size-12 shrink-0 overflow-hidden rounded border border-neutral-800 bg-black' : 'hidden' }}">
@@ -50,28 +58,38 @@
             <p class="text-sm text-neutral-400">{!! $change['source'] !== null ? 'A new unit, copied from '.$unitName($change['source']) : 'A new unit' !!}</p>
           @endif
 
-          @if ($detail && $detail['fields'] !== [])
+          @if ($lists['fields'] !== [])
             <dl class="grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-4 gap-y-1 font-mono text-sm">
-              @foreach ($detail['fields'] as [$path, $value])
+              @foreach ($lists['fields'] as [$path, $value])
                 <div class="contents">
                   <dt class="break-all text-neutral-400">{{ $path }}</dt>
-                  <dd class="whitespace-pre-wrap break-all text-neutral-100">{{ $value }}</dd>
+                  @if ($value === null)
+                    <dd class="text-neutral-400">Too long or too deeply nested to show here.</dd>
+                  @else
+                    <dd class="whitespace-pre-wrap break-all text-neutral-100">{{ $value }}</dd>
+                  @endif
                 </div>
               @endforeach
             </dl>
           @endif
+          @if ($more['fields'] > 0)
+            <p class="text-sm text-neutral-400">and {{ $more['fields'] }} more field{{ $more['fields'] === 1 ? '' : 's' }}</p>
+          @endif
 
-          @if ($detail && $detail['text'] !== [])
+          @if ($lists['text'] !== [])
             <ul class="flex flex-col gap-1 text-sm text-neutral-400">
-              @foreach ($detail['text'] as [$language, $field, $words])
+              @foreach ($lists['text'] as [$language, $field, $words])
                 <li>{{ $field === 'name' ? 'Renamed' : 'Described as' }} <q class="text-neutral-100">{{ $words }}</q> <span class="text-neutral-400">({{ $language }})</span></li>
               @endforeach
             </ul>
           @endif
+          @if ($more['text'] > 0)
+            <p class="text-sm text-neutral-400">and {{ $more['text'] }} more name{{ $more['text'] === 1 ? '' : 's' }} or description{{ $more['text'] === 1 ? '' : 's' }}</p>
+          @endif
 
-          @if ($detail && $detail['menu'] !== [])
+          @if ($lists['menu'] !== [])
             <ol class="flex flex-col gap-1 text-sm text-neutral-400">
-              @foreach ($detail['menu'] as $op)
+              @foreach ($lists['menu'] as $op)
                 <li>
                   @if ($op['op'] === 'add')
                     Adds {!! $unitName($op['unit']) !!} to its build menu
@@ -85,6 +103,9 @@
                 </li>
               @endforeach
             </ol>
+          @endif
+          @if ($more['menu'] > 0)
+            <p class="text-sm text-neutral-400">and {{ $more['menu'] }} more build menu edit{{ $more['menu'] === 1 ? '' : 's' }}</p>
           @endif
         </div>
       </li>

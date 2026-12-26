@@ -94,7 +94,7 @@ final class Compile
                     $positional[] = [$unit, $path, $value];
                 } else {
                     self::refuseTooDeep($path);
-                    $tree->insert($path, $value);
+                    $tree->insert($path, $value, $room);
                     $fields++;
                 }
             }
@@ -359,6 +359,7 @@ final class Compile
                     $at = new stdClass;
                 }
             } elseif (! $at instanceof stdClass) {
+                $room->branch();
                 $at = $index === null ? new stdClass : [];
             }
 

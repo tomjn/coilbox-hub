@@ -170,7 +170,8 @@ class ItemController extends Controller
         $roles = in_array($kind, ['blueprint', 'setup-pack'], true) && $game !== null ? GamesCached::unitRoles($game) : [];
 
         $packMaps = [];
-        foreach (Previews::setupPackMaps($item['container']) as $name) {
+        $mapNames = $kind === 'setup-pack' ? Previews::setupPackMaps($item['container']) : [];
+        foreach ($mapNames as $name) {
             if (isset($pictures['packMaps'][$name])) {
                 $packMaps[] = ['name' => $name, 'picture' => $pictures['packMaps'][$name], 'catalog' => $pictures['catalog'][$name] ?? null];
             }
@@ -188,6 +189,7 @@ class ItemController extends Controller
             'item' => $item,
             'pictures' => $pictures,
             'packMaps' => $packMaps,
+            'packMapCount' => count($mapNames),
             'names' => $names,
             'roles' => $roles,
             'commands' => $this->commands($item),

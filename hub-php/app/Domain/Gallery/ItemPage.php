@@ -114,7 +114,7 @@ final class ItemPage
     public static function pictures(?Caller $admin, array $item): array
     {
         $mapIdentity = ($item['map_name'] ?? '') !== '' ? AssetResolver::map($item['map_name']) : null;
-        $packNames = $item['kind'] === 'setup-pack' ? Previews::setupPackMaps($item['container']) : [];
+        $packNames = $item['kind'] === 'setup-pack' ? array_slice(Previews::setupPackMaps($item['container']), 0, ModProject::CHANGELOG_ROW_LIMIT) : [];
         $packIdentities = array_map(fn ($name) => AssetResolver::map($name), $packNames);
         $unitIdentities = [...self::blueprintUnitIdentities($item), ...self::projectUnitIdentities($item)];
         if ($mapIdentity === null && $packIdentities === [] && $unitIdentities === []) {
@@ -155,7 +155,9 @@ final class ItemPage
 
     /**
      * A top down picture per distinct building in a blueprint, or in a pack's
-     * layouts made for this game. A def with none draws as its footprint.
+     * layouts made for this game. A def with none draws as its footprint, and
+     * so does one past the limit. The limit takes layouts in order, and each
+     * layout's units as its list is drawn: most built first, then by name.
      *
      * @param  array<string, mixed>  $item
      * @return list<array<string, mixed>>
@@ -167,20 +169,38 @@ final class ItemPage
             return [];
         }
         $payload = $item['container']['payload'] ?? null;
-        $defs = [];
+        $layouts = [];
         if ($item['kind'] === 'blueprint') {
-            $defs = Previews::blueprintDefs($payload);
+            $layouts = [$payload];
         } elseif ($item['kind'] === 'setup-pack' && is_array($payload)) {
             foreach (is_array($payload['blueprints'] ?? null) ? $payload['blueprints'] : [] as $layout) {
                 $shortname = is_array($layout) && is_array($layout['game'] ?? null) ? ($layout['game']['shortname'] ?? null) : null;
                 if ($shortname === null || $shortname === $game) {
-                    array_push($defs, ...Previews::blueprintDefs($layout));
+                    $layouts[] = $layout;
                 }
             }
         }
-        $unique = array_values(array_unique(array_map(mb_strtolower(...), $defs)));
+        $unique = [];
+        foreach ($layouts as $layout) {
+            foreach (self::mostBuiltFirst(Previews::blueprintDefs($layout)) as $def) {
+                if (count($unique) === ModProject::CHANGELOG_ROW_LIMIT) {
+                    break 2;
+                }
+                $unique[$def] = true;
+            }
+        }
 
-        return array_map(fn ($def) => AssetResolver::unit($game, $def, Asset::unitTopRenderVariant()), $unique);
+        return array_map(fn ($def) => AssetResolver::unit($game, (string) $def, Asset::unitTopRenderVariant()), array_keys($unique));
+    }
+
+    /** @param list<string> $defs @return list<string> */
+    private static function mostBuiltFirst(array $defs): array
+    {
+        $counts = array_count_values(array_map(mb_strtolower(...), $defs));
+        $names = array_map(strval(...), array_keys($counts));
+        usort($names, fn (string $a, string $b) => $counts[$b] <=> $counts[$a] ?: strcmp($a, $b));
+
+        return $names;
     }
 
     /**

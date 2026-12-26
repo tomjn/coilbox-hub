@@ -171,6 +171,38 @@ class ModProjectTest extends TestCase
         $this->assertSame("{\n  x = { y = 1 },\n}", $fields['h']);
     }
 
+    public function test_details_leave_out_a_table_too_long_or_too_deep_and_keep_the_rest(): void
+    {
+        $deep = str_repeat('[', 300).'1'.str_repeat(']', 300);
+        $long = '['.implode(',', array_fill(0, 50_000, '1')).']';
+        $json = $this->json('{"overrides":{"armcom":{"a":'.$deep.',"b":'.$long.',"c":[1],"d":"'.str_repeat('x', 400_000).'","e":5}}}');
+        $fields = array_column(ModProject::details(Json::decode($json))['armcom']['fields'], 1, 0);
+
+        $this->assertNull($fields['a']);
+        $this->assertNull($fields['b']);
+        $this->assertSame('{ [1] = 1 }', $fields['c']);
+        $this->assertSame(400_002, strlen($fields['d']));
+        $this->assertSame('5', $fields['e']);
+    }
+
+    public function test_the_tables_of_one_list_share_their_room(): void
+    {
+        $long = '['.implode(',', array_fill(0, 15_000, '1')).']';
+        $json = $this->json('{"overrides":{"a":{"x":'.$long.',"y":'.$long.'},"b":{"x":'.$long.',"y":[2]}}}');
+        $details = ModProject::details(Json::decode($json));
+
+        $this->assertNotNull($details['a']['fields'][0][1]);
+        $this->assertNotNull($details['a']['fields'][1][1]);
+        $this->assertSame([['x', null], ['y', '{ [1] = 2 }']], $details['b']['fields']);
+    }
+
+    public function test_details_read_only_the_units_asked_for(): void
+    {
+        $json = $this->json('{"overrides":{" ArmCom ":{"a":1},"12":{"a":2},"corak":{"a":3}},"menus":{"armlab":[{"op":"add","unit":"armpw"}]}}');
+        $this->assertSame(['armcom', 12], array_keys(ModProject::details(Json::decode($json), ['armcom', '12'])));
+        $this->assertCount(4, ModProject::details(Json::decode($json)));
+    }
+
     public function test_the_row_limit_is_a_real_cap_the_changelog_itself_does_not_apply(): void
     {
         $this->assertGreaterThan(0, ModProject::CHANGELOG_ROW_LIMIT);
