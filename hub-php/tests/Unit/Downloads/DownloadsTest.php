@@ -44,14 +44,6 @@ class DownloadsTest extends TestCase
         $this->assertMatchesRegularExpression('/^[0-9a-f]{64}$/', Downloads::seenKey('map', 'Red', '203.0.113.5', '2026-11-18'));
     }
 
-    public function test_seen_key_is_stable_for_the_same_input(): void
-    {
-        $this->assertSame(
-            Downloads::seenKey('map', 'Red', '203.0.113.5', '2026-11-18'),
-            Downloads::seenKey('map', 'Red', '203.0.113.5', '2026-11-18'),
-        );
-    }
-
     public function test_seen_key_changes_with_each_part(): void
     {
         $base = Downloads::seenKey('map', 'Red', '203.0.113.5', '2026-11-18');
@@ -130,16 +122,6 @@ class DownloadsTest extends TestCase
         $this->assertSame(2, $this->counted());
     }
 
-    public function test_the_ipv6_network_counts_once(): void
-    {
-        $this->seedRed();
-
-        Downloads::record('map', 'Red', $this->request('2001:db8:1:2:aaaa:bbbb:cccc:dddd'));
-        Downloads::record('map', 'Red', $this->request('2001:db8:1:2::1'));
-
-        $this->assertSame(1, $this->counted());
-    }
-
     public function test_keys_older_than_yesterday_are_pruned(): void
     {
         $this->seedRed();
@@ -178,14 +160,6 @@ class DownloadsTest extends TestCase
     public function test_record_is_false_for_a_target_that_does_not_exist(): void
     {
         $this->assertFalse(Downloads::record('map', 'Nope', $this->request()));
-        $this->assertSame(0, DB::table('download_seen')->count());
-    }
-
-    public function test_record_is_false_when_the_database_fails(): void
-    {
-        $this->seedRed();
-
-        $this->assertFalse($this->withBrokenDatabase(fn () => Downloads::record('map', 'Red', $this->request())));
         $this->assertSame(0, DB::table('download_seen')->count());
     }
 

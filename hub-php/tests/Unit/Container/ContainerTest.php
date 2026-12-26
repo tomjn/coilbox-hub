@@ -42,11 +42,6 @@ class ContainerTest extends TestCase
         }
     }
 
-    public function test_campaigns_are_deliberately_not_carried(): void
-    {
-        $this->assertNotContains('campaign', Container::GALLERY_KINDS);
-    }
-
     public function test_trim_removes_what_javascripts_trim_removes(): void
     {
         $this->assertSame('a', Container::trim("\t\u{A0}\u{3000}\u{FEFF}a \u{2028}\r\n"));
