@@ -127,54 +127,10 @@ interface LabelSystem {
   y: number;
   radius: number;
   anchor: Anchor;
-  capital?: boolean;
-  name?: string;
+  name: string;
 }
 
-function placeLabels(systems: readonly LabelSystem[]): (LabelSide | null)[] {
-  const order = systems
-    .map((_, i) => i)
-    .filter((i) => systems[i].name)
-    .sort((a, b) => Number(systems[b].capital) - Number(systems[a].capital));
-
-  const placed: LabelBox[] = [];
-  const result: (LabelSide | null)[] = systems.map(() => null);
-
-  for (const i of order) {
-    const system = systems[i];
-    const width = system.name!.length * LABEL_CHAR_WIDTH;
-    const candidates: [LabelSide, LabelBox][] = [
-      [
-        "below",
-        labelBox(
-          system.x,
-          system.y + system.radius + LABEL_GAP_FROM_STAR,
-          system.anchor,
-          width,
-        ),
-      ],
-      [
-        "above",
-        labelBox(
-          system.x,
-          system.y - system.radius - LABEL_GAP_FROM_STAR,
-          system.anchor,
-          width,
-        ),
-      ],
-    ];
-    const fit = candidates.find(
-      ([, box]) => !placed.some((p) => boxesOverlap(p, box)),
-    );
-    if (fit) {
-      placed.push(fit[1]);
-      result[i] = fit[0];
-    }
-  }
-  return result;
-}
-
-function boxFor(system: LabelSystem & { name: string }, side: LabelSide): LabelBox {
+function boxFor(system: LabelSystem, side: LabelSide): LabelBox {
   const baselineY =
     system.y + (side === "below" ? 1 : -1) * (system.radius + LABEL_GAP_FROM_STAR);
   return labelBox(
@@ -186,7 +142,7 @@ function boxFor(system: LabelSystem & { name: string }, side: LabelSide): LabelB
 }
 
 function placeReveal(
-  system: LabelSystem & { name: string },
+  system: LabelSystem,
   taken: readonly LabelBox[],
 ): LabelSide | null {
   const below = boxFor(system, "below");
@@ -248,14 +204,16 @@ export function conquestGalaxyArtParts(
     y: at(system.y),
     radius: 2.1,
     anchor: labelAnchor(system.x),
-    capital: true,
     name: system.name!,
   }));
-  const capitalSides = labelled ? placeLabels(capitalGeometry) : [];
-  const capitalBoxes = capitalGeometry.flatMap((geometry, idx) => {
-    const side = capitalSides[idx];
-    return side ? [boxFor(geometry, side)] : [];
-  });
+  const capitalBoxes: LabelBox[] = [];
+  const capitalSides = labelled
+    ? capitalGeometry.map((geometry) => {
+        const side = placeReveal(geometry, capitalBoxes);
+        if (side) capitalBoxes.push(boxFor(geometry, side));
+        return side;
+      })
+    : [];
   const capitalSideByIndex = new Map<number, LabelSide>();
   capitals.forEach(({ i }, idx) => {
     const side = capitalSides[idx];
