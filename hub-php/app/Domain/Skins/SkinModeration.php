@@ -70,11 +70,11 @@ final class SkinModeration
                 return false;
             }
             if ($removedAt !== null) {
-                $ids = DB::table('report')->where('skin_id', $skinId)->where('outcome', 'upheld')
-                    ->where('handled_at', $removedAt)->pluck('id')->all();
-                DB::table('report')->whereIn('id', $ids)->update(['handled_at' => null, 'handled_by' => null, 'outcome' => null]);
+                // The time as it was read, because it has to match to the microsecond.
+                $ids = Reports::reopen(fn (Builder $report) => $report->where('skin_id', $skinId)
+                    ->where('outcome', 'upheld')->where('handled_at', $removedAt));
                 foreach ($ids as $id) {
-                    CommunityPoints::revoke(CommunityPoints::REPORT, (string) $id);
+                    CommunityPoints::revoke(CommunityPoints::REPORT, $id);
                 }
             }
 
