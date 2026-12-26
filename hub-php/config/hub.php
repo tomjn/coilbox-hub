@@ -2,8 +2,8 @@
 
 return [
     // Where promoted pictures are published (the coilbox-assets repository on
-    // GitHub Pages). Always ends in exactly one slash.
-    'asset_cdn_base' => rtrim((string) env('ASSET_CDN_BASE', 'https://tomjn.github.io/coilbox-assets/'), '/').'/',
+    // GitHub Pages). `Cdn::base()` holds the default and adds the last slash.
+    'asset_cdn_base' => env('ASSET_CDN_BASE'),
 
     // Hub mirrors. The secret key signs upload tokens and the catalogue. It
     // comes from bin/keygen.php in the mirror repository and is never committed.
