@@ -1075,7 +1075,15 @@ export function httpFetcher(url: string, fetchImpl: (url: string, init: RequestI
     const response = await fetchImpl(url, { headers: { Range: `bytes=${start}-${end}` } });
     if (response.status === 206) return response.arrayBuffer();
     if (response.status === 200) {
-      whole = response.arrayBuffer();
+      // Reads already on their way share the first copy.
+      if (!whole) {
+        const download = response.arrayBuffer();
+        whole = download;
+        // A download that fails is forgotten, so the next read asks again.
+        download.catch(() => {
+          if (whole === download) whole = null;
+        });
+      }
       return (await whole).slice(start, end + 1);
     }
     throw new TrackError(`The mirror answered ${response.status} for the track.`);
