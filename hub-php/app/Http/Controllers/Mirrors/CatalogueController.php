@@ -52,9 +52,4 @@ class CatalogueController extends Controller
             ? Api::error('The catalogue is not available yet.', 503)
             : $this->bytes($stored['sig'], 'text/plain; charset=utf-8');
     }
-
-    public function preflight(): Response
-    {
-        return Api::preflight();
-    }
 }

@@ -8,7 +8,6 @@ use App\Http\Controllers\Controller;
 use App\Support\Api;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
 
 /** `POST /api/v1/archives/mismatch`, an anonymous report from Coilbox. */
 class MismatchController extends Controller
@@ -24,10 +23,5 @@ class MismatchController extends Controller
         $result = Mismatch::handle($raw, UploadIp::clientIp($request));
 
         return Api::json($result['body'], $result['status'], 'no-store');
-    }
-
-    public function preflight(): Response
-    {
-        return Api::preflight();
     }
 }

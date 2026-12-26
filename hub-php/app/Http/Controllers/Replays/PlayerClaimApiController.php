@@ -11,7 +11,6 @@ use App\Support\Bearer;
 use App\Support\Site;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
 
 /** `POST /api/v1/players/claims`: Coilbox claims a player page for the signed in hub user (#797). See `docs/player-claims.md`. */
 class PlayerClaimApiController extends Controller
@@ -39,11 +38,6 @@ class PlayerClaimApiController extends Controller
             'state' => $state,
             'page' => $server->slug === null ? null : Site::absolute(Players::href((string) $server->slug, $account)),
         ], 200, 'no-store');
-    }
-
-    public function preflight(): Response
-    {
-        return Api::preflight();
     }
 
     /** A whole number of zero or more, sent as a number or as digits. */

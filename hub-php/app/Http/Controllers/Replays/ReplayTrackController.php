@@ -9,7 +9,6 @@ use App\Support\Api;
 use App\Support\Bearer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 
 /** A replay's tracks: anyone can list them, and signed-in Coilbox users can send one. */
@@ -34,10 +33,5 @@ class ReplayTrackController extends Controller
         $result = TrackUploads::start($auth, $gameId, $request->getContent());
 
         return Api::json($result['body'], $result['status'], 'no-store');
-    }
-
-    public function preflight(): Response
-    {
-        return Api::preflight();
     }
 }

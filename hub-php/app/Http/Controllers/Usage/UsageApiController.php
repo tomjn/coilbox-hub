@@ -12,11 +12,6 @@ use Symfony\Component\HttpFoundation\Response;
 /** `POST /api/v1/usage`, the app's daily anonymous usage report. */
 class UsageApiController extends Controller
 {
-    public function preflight(): Response
-    {
-        return Api::preflight();
-    }
-
     public function store(Request $request): Response
     {
         $validator = Validator::make($request->all(), [

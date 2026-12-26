@@ -248,11 +248,6 @@ class MapApiController extends Controller
         return Api::json(MapPackList::body($result['packs']));
     }
 
-    public function preflight()
-    {
-        return Api::preflight();
-    }
-
     /**
      * One result per map in request order. A map the function answered nothing
      * for is a hub bug, so the request fails rather than inventing an outcome.

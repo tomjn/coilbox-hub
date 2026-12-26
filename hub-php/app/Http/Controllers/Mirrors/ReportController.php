@@ -7,7 +7,6 @@ use App\Http\Controllers\Controller;
 use App\Support\Api;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
 
 /** `POST /api/v1/mirrors/report`, a mirror telling the hub what it holds. */
 class ReportController extends Controller
@@ -17,10 +16,5 @@ class ReportController extends Controller
         $result = Reports::handle($request->getContent());
 
         return Api::json($result['body'], $result['status'], 'no-store');
-    }
-
-    public function preflight(): Response
-    {
-        return Api::preflight();
     }
 }

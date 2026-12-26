@@ -75,9 +75,4 @@ class SkinApiController extends Controller
 
         return Api::json($body, $refusal['status'], 'no-store');
     }
-
-    public function preflight(): Response
-    {
-        return Api::preflight();
-    }
 }

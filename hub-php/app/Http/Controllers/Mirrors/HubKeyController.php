@@ -7,7 +7,6 @@ use App\Domain\Mirrors\HubKeys;
 use App\Http\Controllers\Controller;
 use App\Support\Api;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Response;
 
 /**
  * `GET /api/v1/mirrors/hub-key`, the key mirrors check the catalogue and
@@ -30,10 +29,5 @@ class HubKeyController extends Controller
 
         // No caching, so a rotation shows at once.
         return Api::json($body, 200, 'no-store');
-    }
-
-    public function preflight(): Response
-    {
-        return Api::preflight();
     }
 }

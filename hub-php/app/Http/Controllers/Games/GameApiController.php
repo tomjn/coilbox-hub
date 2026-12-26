@@ -36,11 +36,6 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class GameApiController extends Controller
 {
-    public function preflight(): Response
-    {
-        return Api::preflight();
-    }
-
     /**
      * Every game the hub holds, through the same read the listing page makes,
      * so the two cannot disagree. A failed read is a 503, not an empty list:
