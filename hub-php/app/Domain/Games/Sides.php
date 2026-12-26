@@ -161,22 +161,22 @@ final class Sides
     }
 
     /**
-     * A few live units of each named game the viewer may see, at random, in
-     * one query whatever the number of games. `SAMPLE_SIZE` at most for each game.
-     * Empty when nothing is asked for or the read fails: a sample is what
-     * stands in for missing facts, so failing to get one leaves the card as
-     * it was rather than the page.
+     * A few live units of each named game somebody signed out may see, at
+     * random, in one query whatever the number of games. `SAMPLE_SIZE` at most
+     * for each game. Empty when nothing is asked for or the read fails: a
+     * sample is what stands in for missing facts, so failing to get one leaves
+     * the card as it was rather than the page.
      *
      * @param  list<string>  $shortnames
      * @return array<string, list<array{unit_name: string, full_name: string|null}>>
      */
-    public static function sampleUnits(array $shortnames, ?Viewer $viewer = null): array
+    public static function sampleUnits(array $shortnames): array
     {
         $sampled = [];
         if ($shortnames === []) {
             return $sampled;
         }
-        $ranked = ($viewer ?? Viewer::anyone())->games(DB::table('game_unit as u')->join('game as g', 'g.id', '=', 'u.game_id'))
+        $ranked = Viewer::anyone()->games(DB::table('game_unit as u')->join('game as g', 'g.id', '=', 'u.game_id'))
             ->whereIn('g.shortname', array_map('strval', $shortnames))
             ->whereNull('u.removed_at')
             ->select('g.shortname', 'u.unit_name', 'u.full_name')
@@ -196,10 +196,10 @@ final class Sides
     }
 
     /**
-     * The sides of every named game the viewer may see, keyed by shortname. A
-     * game that failed to read is absent from the answer, and a page draws its
-     * card or header without sides rather than failing, because the sides
-     * dress the page and are not what it is for.
+     * The sides of every named game somebody signed out may see, keyed by
+     * shortname. A game that failed to read is absent from the answer, and a
+     * page draws its card or header without sides rather than failing, because
+     * the sides dress the page and are not what it is for.
      *
      * Five reads, whatever the number of games, in order, because each one
      * needs the last: the games and their sides, the units their start lists
@@ -209,12 +209,12 @@ final class Sides
      * @param  list<string>  $shortnames
      * @return array<string, array<string, mixed>>
      */
-    public static function loadGameSides(array $shortnames, ?Viewer $viewer = null): array
+    public static function loadGameSides(array $shortnames): array
     {
         if ($shortnames === []) {
             return [];
         }
-        $viewer ??= Viewer::anyone();
+        $viewer = Viewer::anyone();
 
         try {
             $games = $viewer->games(DB::table('game as g'))->whereIn('g.shortname', $shortnames)
@@ -258,7 +258,7 @@ final class Sides
             }
         }
 
-        $sampled = self::sampleUnits(self::gamesNeedingSample($games, $units), viewer: $viewer);
+        $sampled = self::sampleUnits(self::gamesNeedingSample($games, $units));
 
         $identities = array_map(fn (array $unit) => AssetResolver::unit($unit['game']['shortname'], $unit['unit_name']), $units);
         foreach ($sampled as $shortname => $sample) {
