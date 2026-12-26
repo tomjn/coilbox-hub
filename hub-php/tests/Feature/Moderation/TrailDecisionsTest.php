@@ -7,10 +7,13 @@ use App\Domain\Moderation\Decisions;
 use App\Domain\Replays\LobbyServerOwnership;
 use App\Domain\Widgets\WidgetOwnership;
 use Illuminate\Support\Facades\DB;
+use Tests\Concerns\SeedsMapRows;
 
 /** Decisions on reports and ownership requests, on `/moderation/trail` and `/moderation/ownership` (#783). */
 class TrailDecisionsTest extends ModerationTestCase
 {
+    use SeedsMapRows;
+
     private const GAME = 'aaaaaaaa-1111-4000-8000-000000000001';
 
     private const MAP = 'aaaaaaaa-1111-4000-8000-000000000002';
@@ -32,11 +35,7 @@ class TrailDecisionsTest extends ModerationTestCase
             'id' => self::GAME, 'shortname' => 'byar', 'display_name' => 'Beyond All Reason', 'links' => '[]', 'conquest_factions' => '[]',
             'created_at' => self::AT, 'updated_at' => self::AT,
         ]);
-        DB::table('map')->insert([
-            'id' => self::MAP, 'map_name' => 'Comet Catcher', 'slug' => 'comet-catcher', 'width_elmos' => 6144, 'height_elmos' => 6144, 'world_height_min' => -10.0,
-            'world_height_max' => 300.0, 'appearance' => '{}', 'curated_tags' => '[]', 'source_hash' => 'h', 'source_archive' => 'Comet Catcher',
-            'catalog_version' => 1, 'facts_digest' => 'd', 'seen_at' => self::AT, 'created_at' => self::AT, 'updated_at' => self::AT,
-        ]);
+        $this->seedMap(self::MAP, 'Comet Catcher', 'comet-catcher');
         $source = 'https://gist.githubusercontent.com/someone/abc/raw/unit_stats.lua';
         DB::table('widget')->insert([
             'id' => self::WIDGET, 'source_url' => $source, 'source_key' => hash('sha256', $source),

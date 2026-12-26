@@ -3,17 +3,14 @@ import { GAME_BRANDING_MAX_BYTES, type GameImageKind } from "./branding";
 import type { ConvertResult } from "./imageResize";
 import { sendGameImage, UPLOAD_MESSAGES } from "./imageUpload";
 
-/** 2x2, 8 bit RGB - the same frozen encoder output `lib/assets/imageHeader.test.ts`
- *  and `app/games/editing.test.ts` use, so a real PNG header is on hand without
- *  a browser to make one. */
+/** 2x2, 8 bit RGB from a real encoder, so there is a real PNG header without a browser. */
 const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAEklEQVQImWMQqTghUnGCAUIBACJuBVHwJsa1AAAAAElFTkSuQmCC",
   "base64",
 );
 
-/** 3x2, lossy WebP - the same frozen libwebp output `lib/assets/imageHeader.test.ts`
- *  uses as `lossyWebp`. Small enough to pass every other check `planImageUpload`
- *  makes, so it isolates the #366 rule that a logo converts regardless. */
+/** 3x2, lossy WebP from real libwebp. Small enough to pass every other check
+ *  `planImageUpload` makes, so it isolates the #366 rule that a logo converts. */
 const WEBP = Buffer.from("UklGRjoAAABXRUJQVlA4IC4AAAAQAgCdASoDAAIAAUAmJaACdLoB+AH4AAPIAP7udn/+oLQ18vxov/U4MHPn4/wA", "base64");
 
 function form(file?: File, kind: GameImageKind = "banner"): FormData {
@@ -39,8 +36,7 @@ function unusedConvert(): Promise<ConvertResult> {
   throw new Error("convert should not have been called");
 }
 
-// The Next file's `refuseImageFile` cases are server checks here, in
-// tests/Unit/Games/ImageUploadTest.php.
+// File refusals are server checks, tested in tests/Unit/Games/ImageUploadTest.php.
 
 test("an empty file asks for a file without sending", async () => {
   const send = vi.fn(async () => ({ ok: true, message: "sent" }));
@@ -117,9 +113,7 @@ test("a WebP banner already inside its box and under the byte limit is sent unch
 test("a WebP logo is always handed to convert, even inside its box and under the byte limit (#366)", async () => {
   const send = vi.fn(async () => ({ ok: true, message: "Logo uploaded." }));
   const converted = pngFile("logo.png");
-  // Both parameters are unused in the body: they are here so bun records
-  // `convert`'s call arguments with the real two-argument shape, which the
-  // assertion on `convert.mock.calls[0]` below reads.
+  // The unused parameters give `convert.mock.calls` its type.
   const convert = vi.fn(
     async (_file: File, _kind: GameImageKind): Promise<ConvertResult> => ({
       ok: true,
@@ -140,9 +134,7 @@ test("bytes that are not a readable PNG or WebP header are handed to convert", a
   const send = vi.fn(async () => ({ ok: true, message: "Banner uploaded." }));
   const jpeg = new Uint8Array(64);
   jpeg.set([0xff, 0xd8, 0xff, 0xe0]);
-  // Both parameters are unused in the body: they are here so bun records
-  // `convert`'s call arguments with the real two-argument shape, which the
-  // assertion on `convert.mock.calls[0]` below reads.
+  // The unused parameters give `convert.mock.calls` its type.
   const convert = vi.fn(
     async (_file: File, _kind: GameImageKind): Promise<ConvertResult> => ({
       ok: true,
@@ -159,9 +151,7 @@ test("bytes that are not a readable PNG or WebP header are handed to convert", a
 });
 
 test("a real PNG over the byte limit is handed to convert, and its file replaces the one sent", async () => {
-  // Both parameters are unused in the body: they are here so bun records
-  // `send`'s call arguments with the real two-argument shape, which the
-  // assertion on `send.mock.calls[0]` below reads to find the sent FormData.
+  // The unused parameters give `send.mock.calls` its type.
   const send = vi.fn(async (_previous: unknown, _sentForm: FormData) => ({ ok: true, message: "Logo uploaded." }));
   const converted = pngFile("logo.webp");
   const convert = vi.fn(async (): Promise<ConvertResult> => ({ ok: true, file: converted, message: "Shrunk from 704 KB to 12 KB." }));

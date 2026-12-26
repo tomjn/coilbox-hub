@@ -86,21 +86,21 @@ trait SeedsMapRows
         ]);
     }
 
-    /** An approved minimap for a map. @param array<string, mixed> $over */
-    protected function seedMapPicture(string $mapName, array $over = []): void
+    /** An approved minimap for a map. */
+    protected function seedMapPicture(string $mapName): void
     {
         $now = '2026-10-01 10:00:00.000000';
-        DB::table('asset')->insert(array_merge([
+        DB::table('asset')->insert([
             'id' => (string) Str::uuid(), 'game' => null, 'unit_name' => null, 'map_name' => $mapName, 'variant' => 'minimap',
             'source_hash' => 'raw', 'hash' => str_repeat('9', 64), 'encode_profile' => 'webp', 'path' => 'maps/comet.webp',
             'origin' => 'extracted', 'tier' => 'static', 'mime' => 'image/webp', 'bytes' => 40, 'width' => 256, 'height' => 256,
             'source_archive' => $mapName, 'seen_at' => $now, 'moderation' => 'approved', 'created_at' => $now, 'updated_at' => $now,
-        ], $over));
+        ]);
     }
 
-    protected function seedMapMirrorHost(string $name = 'hakora', string $template = 'http://hakora.xyz/{filename}', int $sort = 0): void
+    protected function seedMapMirrorHost(): void
     {
-        DB::table('map_mirror_host')->insert(['name' => $name, 'url_template' => $template, 'enabled' => true, 'sort_order' => $sort]);
+        DB::table('map_mirror_host')->insert(['name' => 'hakora', 'url_template' => 'http://hakora.xyz/{filename}', 'enabled' => true, 'sort_order' => 0]);
     }
 
     /**

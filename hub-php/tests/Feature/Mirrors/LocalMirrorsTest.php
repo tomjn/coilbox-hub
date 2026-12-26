@@ -15,6 +15,7 @@ use DateTimeInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
+use Tests\Concerns\SeedsMapRows;
 use Tests\Feature\Moderation\ModerationTestCase;
 use Tests\Unit\Mirrors\MirrorFixtures;
 
@@ -27,6 +28,7 @@ use Tests\Unit\Mirrors\MirrorFixtures;
 class LocalMirrorsTest extends ModerationTestCase
 {
     use MirrorFixtures;
+    use SeedsMapRows;
 
     private const USER = '11111111-1111-1111-1111-111111111111';
 
@@ -42,27 +44,12 @@ class LocalMirrorsTest extends ModerationTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config([
-            'hub.mirrors.secret_key' => self::fixtureKeys()['hub_secret_key'],
-            'hub.mirrors.next_secret_key' => '',
-            'hub.mirrors.reservation' => 86400,
-            'app.url' => 'https://hub.test',
-        ]);
-        DB::table('mirror')->insert([
-            'id' => 'jj-darkstars', 'name' => 'jj.darkstars.co.uk', 'base_url' => 'https://mirror.test',
-            'public_key' => self::fixtureKeys()['mirror_public_key'], 'enabled' => true, 'healthy' => true,
-            'created_at' => '2026-11-17 12:00:00.000000',
-        ]);
+        $this->seedHubMirror();
         DB::table('game')->insert([
             'id' => self::GAME, 'shortname' => 'bar', 'display_name' => 'Beyond All Reason', 'links' => '[]', 'conquest_factions' => '[]',
             'owner_user_id' => self::USER, 'created_at' => '2026-10-01 10:00:00.000000', 'updated_at' => '2026-10-01 10:00:00.000000',
         ]);
-        DB::table('map')->insert([
-            'id' => self::MAP, 'map_name' => 'Comet Catcher 1.8', 'slug' => 'comet-catcher', 'width_elmos' => 6144, 'height_elmos' => 6144,
-            'world_height_min' => -10.0, 'world_height_max' => 300.0, 'appearance' => '{}', 'curated_tags' => '[]', 'source_hash' => 'h',
-            'source_archive' => 'Comet Catcher 1.8', 'catalog_version' => 1, 'facts_digest' => 'd', 'owner_user_id' => self::USER,
-            'seen_at' => '2026-10-01 10:00:00.000000', 'created_at' => '2026-10-01 10:00:00.000000', 'updated_at' => '2026-10-01 10:00:00.000000',
-        ]);
+        $this->seedMap(self::MAP, 'Comet Catcher 1.8', 'comet-catcher', ['owner_user_id' => self::USER]);
     }
 
     /** @param array<string, mixed> $over */

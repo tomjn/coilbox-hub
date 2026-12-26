@@ -2,14 +2,16 @@
 
 namespace Tests\Feature\Gallery;
 
-use App\Domain\Container\Container;
 use App\Domain\Gallery\GalleryQuery;
 use Illuminate\Support\Facades\DB;
+use Tests\Concerns\SeedsGalleryRows;
 use Tests\Feature\Moderation\ModerationTestCase;
 
 /** Widgets in the desktop app's `/api/v1/items`, only for a client that asks for them. */
 class ItemsApiWidgetsTest extends ModerationTestCase
 {
+    use SeedsGalleryRows;
+
     private const BAR = 'aaaaaaaa-1111-4000-8000-000000000001';
 
     private const ZK = 'aaaaaaaa-1111-4000-8000-000000000002';
@@ -36,13 +38,9 @@ class ItemsApiWidgetsTest extends ModerationTestCase
     private function item(string $title, string $createdAt): void
     {
         $this->made++;
-        DB::table('item')->insert([
-            'id' => sprintf('11111111-1111-4111-8111-%012d', $this->made), 'kind' => 'preset',
-            'kind_version' => Container::SUPPORTED_KIND_VERSIONS['preset'], 'title' => $title, 'description' => '',
-            'game_name' => 'Beyond All Reason', 'game_key' => 'byar', 'map_name' => null, 'tags' => '[]',
-            'container' => json_encode(['format' => 'coilbox', 'container' => 1, 'kind' => 'preset', 'kindVersion' => Container::SUPPORTED_KIND_VERSIONS['preset'], 'payload' => (object) []]),
-            'author_id' => self::AUTHOR, 'author_name' => 'Owner',
-            'created_at' => $createdAt, 'updated_at' => $createdAt, 'import_count' => 0,
+        $this->galleryItem([
+            'id' => sprintf('11111111-1111-4111-8111-%012d', $this->made), 'title' => $title, 'game_key' => 'byar',
+            'created_at' => $createdAt, 'updated_at' => $createdAt,
         ]);
     }
 

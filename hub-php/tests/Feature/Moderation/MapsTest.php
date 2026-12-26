@@ -33,7 +33,7 @@ class MapsTest extends ModerationTestCase
 
     public function test_a_moderator_featuring_a_map_is_told_so_and_the_write_records_who(): void
     {
-        $this->moderationMap(self::MAP_ID, 'Comet Catcher 1.8', 'comet');
+        $this->seedMap(self::MAP_ID, 'Comet Catcher 1.8', 'comet');
 
         $this->feature(['id' => self::MAP_ID, 'slug' => 'comet', 'featured' => 'true'])
             ->assertRedirect('/moderation/maps/comet')
@@ -46,7 +46,7 @@ class MapsTest extends ModerationTestCase
 
     public function test_unfeaturing_clears_both_columns_and_says_the_other_thing(): void
     {
-        $this->moderationMap(self::MAP_ID, 'Comet Catcher 1.8', 'comet', ['featured_at' => '2026-10-01 00:00:00.000000', 'featured_by' => self::MODERATOR]);
+        $this->seedMap(self::MAP_ID, 'Comet Catcher 1.8', 'comet', ['featured_at' => '2026-10-01 00:00:00.000000', 'featured_by' => self::MODERATOR]);
 
         $this->feature(['id' => self::MAP_ID, 'slug' => 'comet', 'featured' => 'false'])
             ->assertSessionHas('toggle.message', MapModeration::FEATURED_MESSAGES['unfeatured']);
@@ -58,7 +58,7 @@ class MapsTest extends ModerationTestCase
     public function test_a_session_without_can_moderate_is_refused_before_any_write(): void
     {
         DB::table('user_capability')->delete();
-        $this->moderationMap(self::MAP_ID, 'Comet Catcher 1.8', 'comet');
+        $this->seedMap(self::MAP_ID, 'Comet Catcher 1.8', 'comet');
 
         $this->feature(['id' => self::MAP_ID, 'featured' => 'true'])
             ->assertSessionHas('toggle.message', MapModeration::FEATURED_MESSAGES['notAllowed']);
@@ -73,7 +73,7 @@ class MapsTest extends ModerationTestCase
 
     public function test_an_id_that_is_not_a_uuid_changes_nothing(): void
     {
-        $this->moderationMap(self::MAP_ID, 'Comet Catcher 1.8', 'comet');
+        $this->seedMap(self::MAP_ID, 'Comet Catcher 1.8', 'comet');
 
         $this->feature(['id' => 'not-a-uuid', 'featured' => 'true'])
             ->assertSessionHas('toggle.message', MapModeration::FEATURED_MESSAGES['notSent']);
@@ -88,7 +88,7 @@ class MapsTest extends ModerationTestCase
 
     public function test_clearing_a_map_forgets_it_and_its_reports(): void
     {
-        $this->moderationMap(self::MAP_ID, 'Comet Catcher', 'comet');
+        $this->seedMap(self::MAP_ID, 'Comet Catcher', 'comet');
         $this->conflict(self::MAP_ID, str_repeat('b', 64), null, '2026-08-19 12:00:00.000000');
 
         $this->signedIn()->post('/moderation/maps/clear', ['map' => self::MAP_ID, 'name' => 'Comet Catcher'])->assertRedirect('/moderation/maps')
@@ -99,7 +99,7 @@ class MapsTest extends ModerationTestCase
 
     public function test_a_clear_the_database_refused_says_the_facts_are_still_held(): void
     {
-        $this->moderationMap(self::MAP_ID, 'Comet Catcher', 'comet');
+        $this->seedMap(self::MAP_ID, 'Comet Catcher', 'comet');
 
         $this->signedIn()->post('/moderation/maps/clear', ['map' => self::MAP_ID, 'name' => 'Comet Catcher'])
             ->assertSessionHas('mapsState', fn (array $state) => $state['ok'] === false && str_contains($state['message'], 'still holds'));
@@ -114,7 +114,7 @@ class MapsTest extends ModerationTestCase
 
     public function test_a_forget_or_tags_form_that_could_not_be_sent_says_so(): void
     {
-        $this->moderationMap(self::MAP_ID, 'Comet Catcher', 'comet');
+        $this->seedMap(self::MAP_ID, 'Comet Catcher', 'comet');
         $this->conflict(self::MAP_ID, str_repeat('b', 64), null, '2026-08-19 12:00:00.000000');
 
         $this->signedIn()->post('/moderation/maps/clear', ['map' => 'not-a-uuid'])
@@ -126,7 +126,7 @@ class MapsTest extends ModerationTestCase
 
     public function test_saving_tags_writes_the_parsed_field(): void
     {
-        $this->moderationMap(self::MAP_ID, 'Comet Catcher', 'comet');
+        $this->seedMap(self::MAP_ID, 'Comet Catcher', 'comet');
 
         $this->signedIn()->post('/moderation/maps/tags', ['map' => self::MAP_ID, 'slug' => 'comet', 'tags' => 'Asymmetric, 1v1 , 1v1'])
             ->assertRedirect('/moderation/maps/comet')
@@ -137,9 +137,9 @@ class MapsTest extends ModerationTestCase
 
     public function test_the_conflict_queue_lists_the_most_reported_map_first_and_finds_by_name(): void
     {
-        $this->moderationMap('one', 'Comet Catcher 1.8', 'comet');
-        $this->moderationMap('two', 'Tangerine 1.1', 'tangerine');
-        $this->moderationMap(self::MAP_ID, 'Isis 1.3', 'isis', ['display_name' => 'Isis', 'featured_at' => '2026-10-01 00:00:00.000000']);
+        $this->seedMap('one', 'Comet Catcher 1.8', 'comet');
+        $this->seedMap('two', 'Tangerine 1.1', 'tangerine');
+        $this->seedMap(self::MAP_ID, 'Isis 1.3', 'isis', ['display_name' => 'Isis', 'featured_at' => '2026-10-01 00:00:00.000000']);
         $this->conflict('two', str_repeat('b', 64), null, '2026-08-19 12:00:00.000000');
         $this->conflict('one', str_repeat('b', 64), self::MODERATOR, '2026-08-19 11:00:00.000000');
         $this->conflict('one', str_repeat('c', 64), self::MODERATOR, '2026-08-19 10:00:00.000000');
@@ -156,14 +156,14 @@ class MapsTest extends ModerationTestCase
 
     public function test_a_search_finds_maps_by_part_of_their_name(): void
     {
-        $this->moderationMap('four', 'Cometary 3', 'cometary');
+        $this->seedMap('four', 'Cometary 3', 'cometary');
 
         $this->signedIn()->get('/moderation/maps?q=comet')->assertOk()->assertSee('Cometary 3');
     }
 
     public function test_one_map_shows_its_curated_tags_for_editing_and_its_derived_tags_read_only(): void
     {
-        $this->moderationMap(self::MAP_ID, 'Comet Catcher 1.8', 'comet', [
+        $this->seedMap(self::MAP_ID, 'Comet Catcher 1.8', 'comet', [
             'curated_tags' => '["1v1"]', 'featured_at' => '2026-10-01 00:00:00.000000', 'width_elmos' => 12000, 'water_coverage' => 0.5,
         ]);
 

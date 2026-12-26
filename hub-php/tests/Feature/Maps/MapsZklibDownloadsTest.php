@@ -8,12 +8,14 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Tests\Concerns\SeedsMapRows;
 use Tests\TestCase;
 
 /** `maps:zklib-downloads`: the ZK Library's copy of each map becomes its first download source. */
 class MapsZklibDownloadsTest extends TestCase
 {
     use RefreshDatabase;
+    use SeedsMapRows;
 
     private const COMET = 'aaaaaaaa-0000-4000-8000-000000000001';
 
@@ -39,13 +41,7 @@ class MapsZklibDownloadsTest extends TestCase
 
     private function map(string $id, string $name, string $filename, string $hash): void
     {
-        DB::table('map')->insert([
-            'id' => $id, 'map_name' => $name, 'slug' => strtolower($name), 'archive_filename' => $filename, 'width_elmos' => 6144,
-            'height_elmos' => 6144, 'world_height_min' => -10.0, 'world_height_max' => 300.0, 'appearance' => '{}', 'curated_tags' => '[]',
-            'source_hash' => $hash, 'source_archive' => $name, 'catalog_version' => 1, 'facts_digest' => 'd',
-            'seen_at' => '2026-10-01 10:00:00.000000', 'created_at' => '2026-10-01 10:00:00.000000',
-            'updated_at' => '2026-10-01 10:00:00.000000',
-        ]);
+        $this->seedMap($id, $name, strtolower($name), ['archive_filename' => $filename, 'source_hash' => $hash]);
     }
 
     /**

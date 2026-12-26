@@ -36,9 +36,9 @@ trait SeedsGalleryRows
     }
 
     /** Adds an approved picture of a map, the way the picture ladder reads it. */
-    protected function galleryMapPicture(string $mapName, string $variant = 'minimap', string $tier = 'static'): void
+    protected function galleryMapPicture(string $mapName): void
     {
-        $this->galleryAsset(['map_name' => $mapName, 'variant' => $variant, 'tier' => $tier, 'path' => 'maps/'.Str::slug($mapName).'.webp', 'width' => 512, 'height' => 512]);
+        $this->galleryAsset(['map_name' => $mapName, 'variant' => 'minimap', 'path' => 'maps/'.Str::slug($mapName).'.webp', 'width' => 512, 'height' => 512]);
     }
 
     /**

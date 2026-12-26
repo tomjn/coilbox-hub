@@ -61,8 +61,8 @@ class MapsAndAuthorsTest extends ModerationTestCase
 
     public function test_a_wildcard_in_a_map_name_is_searched_for_rather_than_obeyed(): void
     {
-        $this->moderationMap('one', 'Comet_Catcher 100%', 'comet-catcher');
-        $this->moderationMap('two', 'CometXCatcher 1000', 'cometx-catcher');
+        $this->seedMap('one', 'Comet_Catcher 100%', 'comet-catcher');
+        $this->seedMap('two', 'CometXCatcher 1000', 'cometx-catcher');
 
         $found = MapModeration::search('comet_catcher 100%');
 
@@ -71,7 +71,7 @@ class MapsAndAuthorsTest extends ModerationTestCase
 
     public function test_an_empty_search_finds_nothing_rather_than_every_map(): void
     {
-        $this->moderationMap('one', 'Comet Catcher', 'comet-catcher');
+        $this->seedMap('one', 'Comet Catcher', 'comet-catcher');
 
         $this->assertSame([], MapModeration::search('   '));
     }

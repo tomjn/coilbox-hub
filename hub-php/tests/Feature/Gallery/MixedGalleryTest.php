@@ -2,18 +2,19 @@
 
 namespace Tests\Feature\Gallery;
 
-use App\Domain\Container\Container;
 use App\Domain\Gallery\GalleryQuery;
 use App\Support\HubCache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Tests\Concerns\SearchesCommittedRows;
+use Tests\Concerns\SeedsGalleryRows;
 use Tests\Feature\Moderation\ModerationTestCase;
 
 /** Widgets and items share one grid on `/gallery`, in one order, paged together (#727). */
 class MixedGalleryTest extends ModerationTestCase
 {
     use SearchesCommittedRows;
+    use SeedsGalleryRows;
 
     private const BAR = 'aaaaaaaa-1111-4000-8000-000000000001';
 
@@ -42,13 +43,9 @@ class MixedGalleryTest extends ModerationTestCase
     private function item(string $title, string $createdAt, array $over = []): void
     {
         $this->made++;
-        DB::table('item')->insert($over + [
-            'id' => sprintf('11111111-1111-4111-8111-%012d', $this->made), 'kind' => 'preset',
-            'kind_version' => Container::SUPPORTED_KIND_VERSIONS['preset'], 'title' => $title, 'description' => '',
-            'game_name' => 'Beyond All Reason', 'game_key' => 'byar', 'map_name' => null, 'tags' => '[]',
-            'container' => json_encode(['format' => 'coilbox', 'container' => 1, 'kind' => 'preset', 'kindVersion' => Container::SUPPORTED_KIND_VERSIONS['preset'], 'payload' => (object) []]),
-            'author_id' => self::AUTHOR, 'author_name' => 'Owner',
-            'created_at' => $createdAt, 'updated_at' => $createdAt, 'import_count' => 0,
+        $this->galleryItem($over + [
+            'id' => sprintf('11111111-1111-4111-8111-%012d', $this->made), 'title' => $title, 'game_key' => 'byar',
+            'created_at' => $createdAt, 'updated_at' => $createdAt,
         ]);
     }
 
