@@ -13,7 +13,6 @@ use Illuminate\Support\Facades\DB;
 use Tests\Concerns\SeedsGalleryRows;
 use Tests\TestCase;
 
-/** Ported from `lib/gallery/query.test.ts`. */
 class GalleryQueryTest extends TestCase
 {
     private const ADA = '11111111-1111-1111-1111-111111111111';

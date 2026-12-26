@@ -8,7 +8,6 @@ use App\Domain\Maps\MapLookup;
 use App\Domain\Maps\MapPackList;
 use Tests\TestCase;
 
-/** Ported from `lib/api/mapHave.test.ts`, `lib/api/mapLookup.test.ts` and `lib/api/mapPackList.test.ts`. */
 class MapHaveLookupTest extends TestCase
 {
     private const KEY = ['map_name' => 'Comet Catcher Remake 1.8', 'source_hash' => 'src-a', 'catalog_version' => 3];

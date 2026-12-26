@@ -10,10 +10,6 @@ use App\Domain\Assets\Cdn;
 use App\Domain\Assets\Have;
 use Tests\TestCase;
 
-/**
- * Ported from `lib/api/assetUpload.test.ts`, `lib/api/assetHave.test.ts` and
- * `lib/api/assetPictures.test.ts`.
- */
 class AssetApisTest extends TestCase
 {
     private const UNIT = [

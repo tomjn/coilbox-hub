@@ -5,7 +5,6 @@ namespace Tests\Unit\Games;
 use App\Domain\Games\UnitRelease;
 use Tests\TestCase;
 
-/** Ported from `lib/games/unitRelease.test.ts`. */
 class UnitReleaseTest extends TestCase
 {
     public function test_a_units_latest_facts_are_its_name_alone(): void

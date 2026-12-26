@@ -9,7 +9,6 @@ use App\Domain\Games\Labels;
 use App\Domain\Games\Query;
 use Tests\TestCase;
 
-/** `lib/games/labels.test.ts`, `lib/games/query.test.ts` and `lib/api/gameList.test.ts`. */
 class ListingTest extends TestCase
 {
     private function game(array $fields): array

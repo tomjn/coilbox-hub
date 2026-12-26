@@ -13,7 +13,6 @@ use stdClass;
 use Tests\Concerns\SeedsGalleryRows;
 use Tests\TestCase;
 
-/** Ported from `lib/gallery/publish.test.ts`. */
 class PublisherTest extends TestCase
 {
     use RefreshDatabase;

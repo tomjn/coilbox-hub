@@ -5,7 +5,6 @@ namespace Tests\Unit;
 use App\Domain\Account\AccountRules;
 use PHPUnit\Framework\TestCase;
 
-/** Cases from lib/account/*.test.ts. */
 class AccountRulesTest extends TestCase
 {
     public function test_a_display_name_is_trimmed_and_its_spaces_collapsed(): void

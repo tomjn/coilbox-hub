@@ -10,12 +10,6 @@ use Tests\Concerns\SeedsGalleryRows;
 use Tests\Concerns\SeedsGameUnitFacts;
 use Tests\TestCase;
 
-/**
- * Ported from the Next app's `cardTitles`, `itemCardArt`, `cardShapes`
- * (`itemHasCardShape` and the fetching cases), `cardCounts` and `cardPictures`
- * tests. The galaxy, run and layout generators run in the browser, so their
- * cases are not ported.
- */
 class CardsTest extends TestCase
 {
     use RefreshDatabase;

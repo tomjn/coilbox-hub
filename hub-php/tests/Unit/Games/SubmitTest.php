@@ -10,7 +10,6 @@ use Illuminate\Support\Facades\DB;
 use stdClass;
 use Tests\TestCase;
 
-/** `lib/games/submit.test.ts`, plus digests pinned to what the Next app computes. */
 class SubmitTest extends TestCase
 {
     use RefreshDatabase;

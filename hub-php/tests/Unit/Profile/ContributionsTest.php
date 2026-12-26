@@ -12,7 +12,6 @@ use Tests\Concerns\SeedsGameUnitFacts;
 use Tests\Concerns\SeedsMapRows;
 use Tests\TestCase;
 
-/** Ported from the Next app's `lib/profile/contributions.test.ts`. */
 class ContributionsTest extends TestCase
 {
     use RefreshDatabase;

@@ -11,10 +11,6 @@ use Illuminate\Support\Facades\DB;
 use Tests\Concerns\SeedsModerationRows;
 use Tests\Feature\Moderation\ModerationTestCase;
 
-/**
- * Ported from `lib/assets/queue.test.ts`, `lib/assets/trail.test.ts` and
- * `lib/assets/approvedConflicts.test.ts`.
- */
 class QueueAndTrailTest extends ModerationTestCase
 {
     use SeedsModerationRows;

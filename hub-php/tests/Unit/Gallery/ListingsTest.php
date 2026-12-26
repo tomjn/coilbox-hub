@@ -5,7 +5,6 @@ namespace Tests\Unit\Gallery;
 use App\Domain\Gallery\Listings;
 use PHPUnit\Framework\TestCase;
 
-/** Ported from the Next app's `lib/gallery/cached.test.ts`. */
 class ListingsTest extends TestCase
 {
     public function test_a_facet_offers_each_value_once_sorted(): void

@@ -7,7 +7,6 @@ use App\Domain\Assets\Caps;
 use App\Domain\Assets\ImageHeader;
 use Tests\TestCase;
 
-/** Ported from `lib/assets/imageHeader.test.ts` and `lib/assets/caps.test.ts`. */
 class ImageAndCapsTest extends TestCase
 {
     /** Real encoder output from the Next tests, frozen. */

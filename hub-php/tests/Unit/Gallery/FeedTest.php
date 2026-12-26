@@ -6,7 +6,6 @@ use App\Domain\Gallery\Feed;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 
-/** Ported from the Next app's `lib/feed/atom.test.ts` and `lib/feed/gallery.test.ts`. */
 class FeedTest extends TestCase
 {
     private const ORIGIN = 'https://hub.example';
