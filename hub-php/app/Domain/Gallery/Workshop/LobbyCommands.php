@@ -37,20 +37,23 @@ final class LobbyCommands
             return null;
         }
 
+        // Before compiling, because every copy of a name gets all the changes made to that name.
+        $contested = self::contestedNames($project['edits']['clones']);
+        if ($contested !== []) {
+            return self::withoutLua(array_map(fn ($key) => "More than one copy in this project is named {$key}.", $contested));
+        }
+
         try {
             $compiled = Compile::compile($project);
         } catch (TooLarge) {
-            return null;
+            return self::withoutLua(['Its Lua is too long or too deeply nested for a lobby.']);
         }
         if ($compiled['chunks'] === []) {
             return null;
         }
 
         $pack = BarPack::pack($compiled['chunks']);
-        $withheld = [
-            ...array_map(fn ($key) => "More than one copy in this project is named {$key}.", self::contestedNames($project['edits']['clones'])),
-            ...self::missing($pack),
-        ];
+        $withheld = self::missing($pack);
 
         $textEdits = $project['edits']['textEdits'];
         $leftOut = count($compiled['leftOut']);
@@ -73,6 +76,16 @@ final class LobbyCommands
             'chunks' => $compiled['chunks'],
             'typedValuesNote' => $withheld === [] && self::hasTypedFieldChanges($project) ? self::TYPED_VALUES_NOTE : null,
         ];
+    }
+
+    /**
+     * The answer for a project whose Lua is not worth writing out.
+     *
+     * @param  non-empty-list<string>  $reasons
+     */
+    private static function withoutLua(array $reasons): array
+    {
+        return ['kind' => 'project', 'lines' => [], 'withheld' => $reasons, 'notCarried' => [], 'chunks' => [], 'typedValuesNote' => null];
     }
 
     /**
