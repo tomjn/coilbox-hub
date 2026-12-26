@@ -122,7 +122,7 @@ final class Browse
                 ? $query->joinSub($played, 'p', 'p.map', '=', 'm.map_name')
                 : $query->leftJoinSub($played, 'p', 'p.map', '=', 'm.map_name');
         }
-        if ($filters['q']) {
+        if ($filters['q'] !== null) {
             self::search($query, $filters['q']);
         }
 

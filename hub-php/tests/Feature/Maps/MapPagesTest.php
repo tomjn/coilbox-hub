@@ -701,4 +701,19 @@ class MapPagesTest extends TestCase
         $report = DB::table('report')->first();
         $this->assertSame([self::COMET_ID, 'other', 'It crashes', null], [$report->map_id, $report->kind, $report->reason, $report->reporter_id]);
     }
+
+    public function test_a_search_for_zero_is_a_search(): void
+    {
+        $this->seedRow('alpha', 'Alpha Map');
+        $this->seedRow('bravo', 'Bravo 0');
+
+        $this->assertSame(['bravo'], $this->listed('/maps?q=0'));
+    }
+
+    public function test_an_author_named_zero_hides_the_sections(): void
+    {
+        $this->holdSections(true);
+
+        $this->get('/maps?author=0')->assertOk()->assertDontSee('View all featured')->assertSee('No map matches that.');
+    }
 }
