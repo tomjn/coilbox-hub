@@ -142,6 +142,25 @@ class ReplayDataTest extends TestCase
         }
     }
 
+    public function test_a_replay_removed_while_the_set_is_written_moves_no_other_match(): void
+    {
+        $ids = array_map(fn (int $i) => sprintf('%032d', $i), range(1, 201));
+        foreach ($ids as $id) {
+            $this->replay($id, 'listed');
+        }
+        $removed = false;
+        DB::listen(function ($query) use (&$removed, $ids) {
+            if (! $removed && str_contains($query->sql, 'replay_player')) {
+                $removed = true;
+                DB::table('replay')->where('game_id', $ids[0])->update(['state' => 'removed']);
+            }
+        });
+
+        ReplayData::write('2026-11-23');
+
+        $this->assertSame($ids, array_column($this->rows('2026-11-23', 'matches'), 'game_id'));
+    }
+
     public function test_an_analysis_in_another_shape_leaves_the_analysis_columns_empty(): void
     {
         $this->replay(self::LISTED, 'listed');

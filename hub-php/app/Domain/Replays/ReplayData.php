@@ -161,9 +161,10 @@ final class ReplayData
         }
         $rows = array_fill_keys(array_keys(self::FILES), 0);
 
-        DB::table('replay')->where('state', 'listed')->orderBy('game_id')
+        // Paged by id, so a replay listed or removed meanwhile moves no other one between pages.
+        DB::table('replay')->where('state', 'listed')
             ->select(['game_id', 'game', 'game_version', 'map', 'engine', 'started_at', 'duration', 'winners', 'summary'])
-            ->chunk(self::CHUNK, function ($replays) use ($out, $columns, &$rows) {
+            ->chunkById(self::CHUNK, function ($replays) use ($out, $columns, &$rows) {
                 foreach (self::chunkRows($replays) as $file => $list) {
                     foreach ($list as $row) {
                         if (array_keys($row) !== array_keys($columns[$file])) {
@@ -173,7 +174,7 @@ final class ReplayData
                         $rows[$file]++;
                     }
                 }
-            });
+            }, 'game_id');
 
         $files = [];
         foreach ($out as $file => $handle) {
