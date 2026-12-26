@@ -43,7 +43,7 @@
     @endif
     <div class="relative z-10 flex flex-col gap-8 py-12 {{ Ui::PAGE_READING }}">
         <div class="flex flex-col gap-3">
-            <x-games.breadcrumb :crumbs="[['label' => 'Games', 'href' => '/games'], ['label' => $title]]" />
+            <x-ui.breadcrumb :crumbs="[['label' => 'Games', 'href' => '/games'], ['label' => $title]]" />
             <div class="grid gap-6 {{ $panel ? 'lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start' : '' }}">
                 <div class="flex min-w-0 flex-col gap-3">
                     <div class="flex items-center gap-4">

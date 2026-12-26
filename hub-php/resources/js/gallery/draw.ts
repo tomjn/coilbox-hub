@@ -359,15 +359,6 @@ export function conquestGalaxyArtParts(
   return { html, systems };
 }
 
-export function conquestGalaxyArt(
-  shape: GalaxyShape,
-  className: string,
-  decorative = false,
-  labelled = false,
-): string {
-  return conquestGalaxyArtParts(shape, className, decorative, labelled).html;
-}
-
 /** The item page's galaxy: the art, then the factions that have names. */
 export function conquestGalaxy(shape: GalaxyShape): {
   html: string;

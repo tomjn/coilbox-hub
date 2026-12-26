@@ -19,7 +19,7 @@ import {
   blueprintLayout,
   blueprintLayoutArt,
   conquestGalaxy,
-  conquestGalaxyArt,
+  conquestGalaxyArtParts,
   packBlueprints,
   type Names,
   type Picture,
@@ -65,7 +65,7 @@ function mountCard(element: HTMLElement): void {
 
   const art =
     shape.type === "galaxy"
-      ? conquestGalaxyArt(shape.galaxy, "size-full", true)
+      ? conquestGalaxyArtParts(shape.galaxy, "size-full", true).html
       : shape.type === "run"
         ? warpathRunArt(shape.run, "size-full", true)
         : blueprintLayoutArt(
@@ -87,13 +87,6 @@ function wireReveal(root: Element, systems: SystemDraw[]): void {
   const stars = svg.querySelectorAll("g[filter] > circle");
   let shown: SVGTextElement | null = null;
 
-  const clear = (current: SVGTextElement | null) => {
-    if (current && current === shown) {
-      current.remove();
-      shown = null;
-    }
-  };
-
   stars.forEach((star, i) => {
     const system = systems[i];
     if (!system?.name || system.capital || system.textY === null) return;
@@ -113,7 +106,10 @@ function wireReveal(root: Element, systems: SystemDraw[]): void {
       svg.appendChild(text);
       shown = text;
     };
-    const hide = () => clear(shown);
+    const hide = () => {
+      shown?.remove();
+      shown = null;
+    };
     star.addEventListener("mouseenter", show);
     star.addEventListener("mouseleave", hide);
     star.addEventListener("focus", show);

@@ -4,12 +4,6 @@
 @php
     $card = Ui::CARD.' flex flex-col gap-3';
     $state = session('archivesState');
-    $facts = fn (array $a) => [
-        'kind' => $a['kind'],
-        'shortname' => $a['shortname'],
-        'internal_name' => $a['internal_name'],
-        'version' => $a['version'],
-    ];
 @endphp
 
 @section('content')
@@ -46,7 +40,7 @@
                                             @foreach ($report['found'] as $field => $value)
                                                 <tr class="border-t border-neutral-900">
                                                     <td class="py-1 text-neutral-400">{{ Removal::fieldLabel($field) }}</td>
-                                                    <td class="py-1 break-all">{{ $facts($a)[$field] ?? 'none' }}</td>
+                                                    <td class="py-1 break-all">{{ $a[$field] ?? 'none' }}</td>
                                                     <td class="py-1 break-all">{{ $value ?? 'none' }}</td>
                                                     <td class="py-1 text-neutral-400"><x-ui.date-time :value="$report['created_at']" /></td>
                                                 </tr>

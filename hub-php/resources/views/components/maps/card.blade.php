@@ -5,13 +5,12 @@
     proportions and never squashed. A map with nothing stored gets the
     placeholder drawing in the same frame.
 --}}
-@props(['map', 'picture', 'eager' => false, 'headingLevel' => 2])
+@props(['map', 'picture', 'eager' => false])
 @use('App\Domain\Maps\Js')
 @use('App\Domain\Maps\Labels')
 @php
     $title = Labels::title($map['display_name'], $map['map_name'], $map['map_version'] ?? null);
     $players = Labels::players((int) $map['start_positions']);
-    $heading = 'h'.$headingLevel;
     // Archive names join words with underscores, which a browser will not break at, so a long one splits mid word.
     $breakable = str_replace('_', '_<wbr>', e($title));
 @endphp
@@ -30,9 +29,9 @@
     </a>
 
     {{-- Two lines are always kept for the title, so every card in a row is the same height. A longer title ends in an ellipsis and is in full in the tooltip. --}}
-    <{{ $heading }} class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="{{ $title }}">
+    <h3 class="line-clamp-2 min-h-[2lh] min-w-0 break-words text-base font-medium leading-snug" title="{{ $title }}">
         <a class="hover:underline active:underline" href="/map/{{ $map['slug'] }}">{!! $breakable !!}</a>
-    </{{ $heading }}>
+    </h3>
 
     {{-- Size and starts. Names, authors and tags are on the map page. The download button's negative margin keeps this row the same height on every card. It wraps on a narrow card rather than cutting off the player count. --}}
     <div class="mt-auto flex items-center gap-2">

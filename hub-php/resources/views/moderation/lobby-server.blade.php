@@ -27,9 +27,7 @@
             <p class="text-sm"><a href="/servers/{{ $server->slug }}" class="{{ Ui::LINK }} inline-block py-1">View the public page</a></p>
         @endif
 
-        @if ($state)
-            <x-moderation.notice :state="$state" />
-        @endif
+        <x-moderation.notice :state="$state" />
 
         <section class="{{ $section }}" aria-labelledby="server-details">
             <h2 id="server-details" class="{{ Ui::SECTION_LABEL }}">Details</h2>

@@ -12,11 +12,9 @@
     <div class="relative z-10 {{ Ui::PAGE_READING }} flex flex-col gap-6 py-12">
         <x-ui.page-header title="Replay seeders">People with this grant can send replays from Coilbox of matches they did not play or watch, such as public matches for common maps. Every other check on the replay still applies. Moderators can send them without it.</x-ui.page-header>
 
-        @if ($state)
-            <x-moderation.notice :state="$state" />
-            @if (isset($state['key']))
-                <p class="break-all rounded-md border border-neutral-800 bg-black p-3 font-mono text-sm text-neutral-100">{{ $state['key'] }}</p>
-            @endif
+        <x-moderation.notice :state="$state" />
+        @if (isset($state['key']))
+            <p class="break-all rounded-md border border-neutral-800 bg-black p-3 font-mono text-sm text-neutral-100">{{ $state['key'] }}</p>
         @endif
 
         <section class="flex flex-col gap-4" aria-labelledby="seeders-grants">
