@@ -70,7 +70,10 @@ final class WidgetEdit
                 'author' => $details['values']['author'],
                 'updated_at' => self::now(),
             ]);
-            DB::table('widget_game')->where('widget_id', $id)->delete();
+            // The form offers no hidden game, so their links stay as they are.
+            DB::table('widget_game')->where('widget_id', $id)
+                ->whereNotIn('game_id', DB::table('game')->whereNotNull('hidden_at')->select('id'))
+                ->delete();
             DB::table('widget_game')->insert(array_map(fn (string $game) => ['widget_id' => $id, 'game_id' => $game], $picked['ids']));
         });
         HubCache::invalidate([HubCache::widget($id)]);
