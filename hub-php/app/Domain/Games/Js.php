@@ -2,12 +2,16 @@
 
 namespace App\Domain\Games;
 
+use App\Domain\Maps\Facts;
+use App\Domain\Maps\Js as MapsJs;
 use Collator;
 
 /**
- * The few JavaScript string and number rules the games code was defined
+ * The few JavaScript string rules the games code was defined
  * against. PHP's own `trim`, `strlen` and `sort`
  * differ from JavaScript's in ways a digest or a length check notices.
+ * {@see MapsJs} has the number rule and
+ * {@see Facts::canonicalJson()} the canonical JSON.
  */
 final class Js
 {
@@ -99,87 +103,9 @@ final class Js
     public static function stringify(mixed $value): string
     {
         if (is_int($value) || is_float($value)) {
-            return self::number($value);
+            return MapsJs::number($value);
         }
 
         return json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_LINE_TERMINATORS | JSON_THROW_ON_ERROR);
-    }
-
-    /**
-     * Canonical JSON: keys sorted by code unit at every level, numbers as
-     * JavaScript writes them, null never absent. The unit facts digest is a
-     * hash of this string, so it has to match the stored digests byte for byte
-     * or every unit reads as changed.
-     *
-     * Objects arrive as `stdClass` (from `json_decode` without the assoc flag)
-     * or as associative arrays. A list array is a JSON array.
-     */
-    public static function canonicalJson(mixed $value): string
-    {
-        if ($value === null) {
-            return 'null';
-        }
-        if (is_bool($value)) {
-            return $value ? 'true' : 'false';
-        }
-        if (is_int($value) || is_float($value) || is_string($value)) {
-            return self::stringify($value);
-        }
-        if (is_array($value) && array_is_list($value)) {
-            return '['.implode(',', array_map(self::canonicalJson(...), $value)).']';
-        }
-        $record = (array) $value;
-        $keys = self::sortCodeUnits(array_map('strval', array_keys($record)));
-        $fields = [];
-        foreach ($keys as $key) {
-            $fields[] = self::stringify($key).':'.self::canonicalJson($record[$key]);
-        }
-
-        return '{'.implode(',', $fields).'}';
-    }
-
-    /** `String(n)` for a double, ECMAScript's Number::toString. */
-    public static function number(int|float $value): string
-    {
-        $float = (float) $value;
-        if (is_nan($float) || is_infinite($float)) {
-            return 'null';
-        }
-        if ($float == 0.0) {
-            return '0';
-        }
-        if (is_int($value) && abs($value) < 2 ** 53) {
-            return (string) $value;
-        }
-
-        // The shortest digits that read back as the same double, then laid out
-        // by JavaScript's rules rather than PHP's.
-        $repr = sprintf('%.17e', $float);
-        foreach (range(1, 17) as $precision) {
-            $candidate = sprintf('%.'.($precision - 1).'e', $float);
-            if ((float) $candidate === $float) {
-                $repr = $candidate;
-                break;
-            }
-        }
-        $negative = $float < 0;
-        [$mantissa, $exponent] = explode('e', ltrim($repr, '-'));
-        $digits = rtrim(str_replace('.', '', $mantissa), '0');
-        $k = strlen($digits);
-        $n = (int) $exponent + 1;
-
-        if ($k <= $n && $n <= 21) {
-            $out = $digits.str_repeat('0', $n - $k);
-        } elseif (0 < $n && $n <= 21) {
-            $out = substr($digits, 0, $n).'.'.substr($digits, $n);
-        } elseif (-6 < $n && $n <= 0) {
-            $out = '0.'.str_repeat('0', -$n).$digits;
-        } else {
-            $e = $n - 1;
-            $sign = $e < 0 ? '-' : '+';
-            $out = ($k === 1 ? $digits : $digits[0].'.'.substr($digits, 1)).'e'.$sign.abs($e);
-        }
-
-        return ($negative ? '-' : '').$out;
     }
 }

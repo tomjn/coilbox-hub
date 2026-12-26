@@ -4,6 +4,7 @@ namespace Tests\Unit\Games;
 
 use App\Domain\Games\Download;
 use App\Domain\Games\GameFacts;
+use App\Domain\Games\Submit;
 use Tests\TestCase;
 
 /**
@@ -63,6 +64,19 @@ class GameFactsTest extends TestCase
         $this->assertStringContainsString('full_name', $this->refusal(['units' => [['name' => 'armcom', 'full_name' => 'Commander']]]));
         $this->assertStringContainsString('logo', $this->refusal(['factions' => [['key' => 'armada', 'name' => 'Armada', 'logo' => 'x']]]));
         $this->assertStringContainsString('facts_digest', $this->refusal(['units' => [['name' => 'armcom', 'facts_digest' => 'd']]]));
+    }
+
+    public function test_a_stat_too_big_to_hold_counts_as_null(): void
+    {
+        $parse = fn (string $stats) => GameFacts::parse(json_decode('{"format":"coilbox-hub-games","version":1,"shortname":"BA","release":"1","units":[{"name":"armcom","stats":'.$stats.'}]}'));
+
+        $parsed = $parse('{"x":1e400}');
+        $this->assertTrue($parsed['ok']);
+        $this->assertSame(Submit::unitDigest($parse('{"x":null}')['submission']['units'][0]), Submit::unitDigest($parsed['submission']['units'][0]));
+
+        // Counted as the four characters of null, which leaves 8,177 for the text.
+        $this->assertTrue($parse('{"x":[1e400,"'.str_repeat('a', 8_177).'"]}')['ok']);
+        $this->assertStringContainsString('8192 bytes', $parse('{"x":[1e400,"'.str_repeat('a', 8_178).'"]}')['error']);
     }
 
     public function test_absent_things_stay_absent(): void

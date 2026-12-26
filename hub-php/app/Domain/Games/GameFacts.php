@@ -2,6 +2,7 @@
 
 namespace App\Domain\Games;
 
+use App\Domain\Maps\Facts;
 use stdClass;
 
 /**
@@ -304,7 +305,7 @@ final class GameFacts
         if (! $value instanceof stdClass) {
             return ['ok' => false, 'error' => '`stats` must be a JSON object.'];
         }
-        if (Js::length(Js::canonicalJson($value)) > self::MAX_STATS_JSON) {
+        if (Js::length(Facts::canonicalJson($value)) > self::MAX_STATS_JSON) {
             return ['ok' => false, 'error' => '`stats` holds more than '.self::MAX_STATS_JSON.' bytes of JSON.'];
         }
 
@@ -347,7 +348,7 @@ final class GameFacts
             $target->into = $trimmed;
             $targets[] = $target;
         }
-        if (Js::length(Js::canonicalJson($targets)) > self::MAX_MORPH_JSON) {
+        if (Js::length(Facts::canonicalJson($targets)) > self::MAX_MORPH_JSON) {
             return ['ok' => false, 'error' => '`morphTargets` holds more than '.self::MAX_MORPH_JSON.' bytes of JSON.'];
         }
 

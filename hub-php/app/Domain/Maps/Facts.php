@@ -15,7 +15,9 @@ use stdClass;
  * so an omitted field and an explicit null reach one digest.
  *
  * The digest must equal the one already stored for the same facts, so
- * {@see canonicalJson()} writes strings and numbers exactly as `JSON.stringify` does.
+ * {@see canonicalJson()} writes strings and numbers exactly as `JSON.stringify`
+ * does. The units' digests use it too, so a change to it would make every map
+ * and every unit read as changed.
  */
 final class Facts
 {

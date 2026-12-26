@@ -117,6 +117,12 @@ class FactsTest extends TestCase
         $this->assertSame(Facts::canonicalJson(['height' => 0]), Facts::canonicalJson(['height' => -0.0]));
     }
 
+    public function test_a_number_too_big_to_hold_is_written_as_null(): void
+    {
+        $this->assertSame('null', Js::number(INF));
+        $this->assertSame('{"x":null}', Facts::canonicalJson(json_decode('{"x":1e400}')));
+    }
+
     public function test_null_keys_and_arrays(): void
     {
         $this->assertSame('{"min_wind":null}', Facts::canonicalJson(['min_wind' => null]));

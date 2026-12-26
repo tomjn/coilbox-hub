@@ -2,6 +2,8 @@
 
 namespace App\Domain\Games;
 
+use App\Domain\Maps\Js as MapsJs;
+
 /**
  * What a unit's stats say, in the words a page prints (#227).
  *
@@ -128,7 +130,7 @@ final class Stats
             }
         }
 
-        return ($delta > 0 ? '+' : '-').self::grouped(Js::number(abs($delta)));
+        return ($delta > 0 ? '+' : '-').self::grouped(MapsJs::number(abs($delta)));
     }
 
     /**
@@ -243,7 +245,7 @@ final class Stats
      */
     private static function places(int|float|string $value): ?int
     {
-        $written = is_string($value) ? trim($value) : Js::number($value);
+        $written = is_string($value) ? trim($value) : MapsJs::number($value);
         if (str_contains(strtolower($written), 'e')) {
             return null;
         }
@@ -258,7 +260,7 @@ final class Stats
         return match (true) {
             $value === null => '-',
             is_string($value) => $value,
-            is_int($value), is_float($value) => Js::number($value),
+            is_int($value), is_float($value) => MapsJs::number($value),
             is_bool($value) => $value ? 'true' : 'false',
             default => self::json($value),
         };
