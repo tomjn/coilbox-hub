@@ -152,12 +152,6 @@ final class CoilboxSignIn
         return $back(['code' => $code]);
     }
 
-    /** Whether a code is one the hub gave, rather than Supabase. */
-    public static function ownsCode(string $code): bool
-    {
-        return str_starts_with($code, self::CODE_PREFIX);
-    }
-
     /**
      * Swaps a code and its verifier for tokens. A code works once, wrong
      * verifier or not.
