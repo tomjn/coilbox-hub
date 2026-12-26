@@ -415,27 +415,65 @@ final class Compile
     /** Replay a menu's operations over a list. Used only for a copy the project owns. */
     private static function applyBuildMenu(array $inherited, array $ops): array
     {
-        $list = $inherited;
-        foreach ($ops as $op) {
-            if ($op['op'] === 'add') {
-                if (! in_array($op['unit'], $list, true)) {
-                    $list[] = $op['unit'];
-                }
-            } elseif ($op['op'] === 'remove') {
-                $list = array_values(array_filter($list, fn ($entry) => $entry !== $op['unit']));
+        // No name is in the list twice, so it is held as a chain keyed by
+        // name, and each operation costs the same however long the list is.
+        $names = [];
+        $prev = [];
+        $next = [];
+        $first = $last = null;
+
+        $insert = function (string $unit, ?string $before) use (&$names, &$prev, &$next, &$first, &$last): void {
+            $after = $before === null ? $last : $prev[$before];
+            $names[$unit] = $unit;
+            $prev[$unit] = $after;
+            $next[$unit] = $before;
+            if ($after === null) {
+                $first = $unit;
             } else {
-                $at = array_search($op['unit'], $list, true);
-                if ($at === false) {
-                    continue;
+                $next[$after] = $unit;
+            }
+            if ($before === null) {
+                $last = $unit;
+            } else {
+                $prev[$before] = $unit;
+            }
+        };
+        $remove = function (string $unit) use (&$names, &$prev, &$next, &$first, &$last): void {
+            if ($prev[$unit] === null) {
+                $first = $next[$unit];
+            } else {
+                $next[$prev[$unit]] = $next[$unit];
+            }
+            if ($next[$unit] === null) {
+                $last = $prev[$unit];
+            } else {
+                $prev[$next[$unit]] = $prev[$unit];
+            }
+            unset($names[$unit], $prev[$unit], $next[$unit]);
+        };
+
+        foreach ($inherited as $unit) {
+            $insert($unit, null);
+        }
+        foreach ($ops as $op) {
+            $unit = $op['unit'];
+            $held = isset($names[$unit]);
+            if ($op['op'] === 'add') {
+                if (! $held) {
+                    $insert($unit, null);
                 }
-                array_splice($list, $at, 1);
-                $before = $op['before'] === null ? false : array_search($op['before'], $list, true);
-                if ($before === false) {
-                    $list[] = $op['unit'];
-                } else {
-                    array_splice($list, $before, 0, [$op['unit']]);
+            } elseif ($held) {
+                $remove($unit);
+                if ($op['op'] === 'move') {
+                    $before = $op['before'];
+                    $insert($unit, $before !== null && isset($names[$before]) ? $before : null);
                 }
             }
+        }
+
+        $list = [];
+        for ($unit = $first; $unit !== null; $unit = $next[$unit]) {
+            $list[] = $unit;
         }
 
         return $list;
