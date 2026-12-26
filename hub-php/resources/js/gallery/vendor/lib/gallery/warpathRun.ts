@@ -3,7 +3,7 @@
  *
  * The same approach as `conquestGalaxy`, over a different generator: the
  * payload carries the recipe, so the hub runs the generator the app runs. It is
- * vendored in `lib/runlite` and drift checked.
+ * copied into `lib/runlite`, and nothing compares the copy with Coilbox.
  *
  * A run is a forward-only graph of columns. Column 0 is the start, the last is
  * the boss, and the columns between hold two to four nodes each. The shape of
