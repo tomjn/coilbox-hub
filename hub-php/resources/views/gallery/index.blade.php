@@ -102,6 +102,12 @@
 
         @if ($page['error'] !== null)
             <p class="text-sm text-red-400">The gallery could not be read just now. Try again in a moment.</p>
+        @elseif ($cards === [] && $page['count'] > 0)
+            <div class="rounded-md border border-neutral-800 bg-card p-8 text-center">
+                <x-ui.unit-art :game="$filters->game" class="mx-auto mb-4 w-32" />
+                <p class="text-sm text-neutral-400">That page is past the last item.</p>
+                <a class="mt-3 inline-block text-sm {{ Ui::LINK }}" href="{{ GalleryQuery::filterHref($filters, ['page' => 1]) }}">Back to the first page</a>
+            </div>
         @elseif ($cards === [])
             @php $filtered = ! $filters->isUnfiltered(); @endphp
             <div class="flex flex-col items-center gap-4 rounded-md border border-neutral-800 bg-card p-8 text-center">

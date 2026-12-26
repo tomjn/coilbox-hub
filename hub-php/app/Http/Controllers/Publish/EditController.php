@@ -7,6 +7,7 @@ use App\Domain\Gallery\ItemPage;
 use App\Domain\Gallery\ItemRefused;
 use App\Domain\Gallery\Items;
 use App\Domain\Gallery\ItemWrites;
+use App\Domain\Gallery\Publisher;
 use App\Domain\Moderation\Access;
 use App\Domain\Points\CommunityPoints;
 use App\Http\Controllers\Controller;
@@ -84,7 +85,7 @@ class EditController extends Controller
             $saved = ItemWrites::update($id, $userId, Access::isModerator($client), [
                 'title' => $title,
                 'description' => trim((string) $request->input('description', '')),
-                'tags' => self::tags((string) $request->input('tags', '')),
+                'tags' => Publisher::tags(explode(',', (string) $request->input('tags', ''))),
             ]);
         } catch (ItemRefused|QueryException $e) {
             report($e);
@@ -156,13 +157,5 @@ class EditController extends Controller
             return;
         }
         CommunityPoints::award(DB::table('item')->where('id', $id)->value('author_id'), CommunityPoints::ITEM, $id);
-    }
-
-    /** @return list<string> Lower case, trimmed, no blanks, at most eight. */
-    public static function tags(string $typed): array
-    {
-        $tags = array_values(array_filter(array_map(fn ($tag) => mb_strtolower(trim($tag)), explode(',', $typed)), fn ($tag) => $tag !== ''));
-
-        return array_slice($tags, 0, 8);
     }
 }

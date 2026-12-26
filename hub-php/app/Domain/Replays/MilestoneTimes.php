@@ -93,7 +93,7 @@ final class MilestoneTimes
         }
         $replays = DB::table('replay as r')->join('replay_analysis as a', 'a.game_id', '=', 'r.game_id')
             ->whereIn('r.game_id', $gameIds)->where('r.state', 'listed')
-            ->where('a.facts->v', AnalysisFacts::VERSION)->whereNotNull('a.facts->firsts')
+            ->whereIn('a.facts->v', AnalysisFacts::READS)->whereNotNull('a.facts->firsts')
             ->get(['r.game_id', 'r.game', 'r.game_version']);
         $out = [];
         $known = [];

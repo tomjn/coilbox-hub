@@ -209,4 +209,12 @@ class MapIndexApiTest extends TestCase
         $this->postJson('/api/v1/maps', [])->assertStatus(401);
         $this->call('OPTIONS', '/api/v1/maps')->assertStatus(204);
     }
+
+    public function test_a_search_for_zero_is_a_search(): void
+    {
+        $this->seedMap(self::COMET, 'Comet', 'comet');
+        $this->seedMap(self::DUNE, 'Dune 0', 'dune');
+
+        $this->assertSame(['Dune 0'], $this->names('?q=0'));
+    }
 }

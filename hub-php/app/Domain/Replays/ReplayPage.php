@@ -244,19 +244,15 @@ final class ReplayPage
         if (abs($v) < 10_000) {
             return number_format($v);
         }
-        foreach ([1e12 => 'T', 1e9 => 'B', 1e6 => 'M', 1e3 => 'K'] as $size => $suffix) {
-            if (abs($v) >= $size) {
-                $short = round($v / $size, 1);
-                // 999,950 rounds to 1000K, which Intl writes as 1M.
-                if (abs($short) >= 1000 && $suffix !== 'T') {
-                    continue;
-                }
-
-                return rtrim(rtrim(number_format($short, 1, '.', ''), '0'), '.').$suffix;
+        foreach ([1e3 => 'K', 1e6 => 'M', 1e9 => 'B', 1e12 => 'T'] as $size => $suffix) {
+            $short = round($v / $size, 1);
+            // 999,950 rounds to 1000K, which Intl writes as 1M, so it moves up a unit.
+            if (abs($short) < 1000) {
+                break;
             }
         }
 
-        return number_format($v);
+        return rtrim(rtrim(number_format($short, 1, '.', ''), '0'), '.').$suffix;
     }
 
     /**
@@ -812,7 +808,7 @@ final class ReplayPage
     {
         $facts = json_decode((string) DB::table('replay_analysis')->where('game_id', $gameId)->value('facts'), true);
 
-        return is_array($facts) && ($facts['v'] ?? null) === AnalysisFacts::VERSION ? $facts : null;
+        return is_array($facts) && in_array($facts['v'] ?? null, AnalysisFacts::READS, true) ? $facts : null;
     }
 
     /**

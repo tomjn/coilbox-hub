@@ -106,7 +106,7 @@ class ReplayBattlesTest extends ModerationTestCase
         $this->assertStringStartsWith('Battle 2 at 4:00 Lasted 0:20', $cards[1]);
         // Side, units lost, value lost, units there.
         $this->assertMatchesRegularExpression('#Team 1 \S.*? 2 200 5 Team 2 \S.*? 4 500 6 Lost less: Team 1 #', $cards[0]);
-        $this->assertMatchesRegularExpression('#Team 1 \S.*? 6 600 6 Team 2 \S.*? 1 100 3 Unassigned Team 7 1 0 1 #', $cards[1]);
+        $this->assertMatchesRegularExpression('#Team 1 \S.*? 6 600 6 Team 2 \S.*? 1 100 3 Unassigned Team 8 1 0 1 #', $cards[1]);
         // Neither file battle has wreck metal, so neither says what the wrecks were worth.
         $this->assertStringNotContainsString('Wrecks left', $page);
     }

@@ -143,15 +143,6 @@ final class Publisher
             return ['ok' => false, 'reason' => 'Give it a title so people know what it is.', 'status' => 'invalid', 'field' => 'title'];
         }
 
-        $tags = [];
-        foreach ($fields['tags'] as $tag) {
-            $tag = mb_strtolower(Container::trim($tag));
-            if ($tag !== '') {
-                $tags[] = $tag;
-            }
-        }
-        $tags = array_slice($tags, 0, 8);
-
         $accepted = $result['accepted'];
         try {
             $item = ItemWrites::publish($authorId, [
@@ -162,7 +153,7 @@ final class Publisher
                 'game_name' => $accepted['gameName'],
                 'game_key' => $accepted['gameKey'],
                 'map_name' => $accepted['mapName'],
-                'tags' => $tags,
+                'tags' => self::tags($fields['tags']),
                 'container' => $accepted['container'],
             ]);
         } catch (TooManyPublished $e) {
@@ -174,6 +165,19 @@ final class Publisher
         }
 
         return ['ok' => true, 'item' => $item];
+    }
+
+    /**
+     * The tags an item is stored with, however they arrived.
+     *
+     * @param  array<string>  $typed
+     * @return list<string> Lower case, trimmed, no blanks, at most eight.
+     */
+    public static function tags(array $typed): array
+    {
+        $tags = array_map(fn (string $tag) => mb_strtolower(Container::trim($tag)), $typed);
+
+        return array_slice(array_values(array_filter($tags, fn (string $tag) => $tag !== '')), 0, 8);
     }
 
     private static function str(mixed $value): ?string

@@ -66,7 +66,7 @@ final class Battles
             $sideOf[$i][$team] = $side;
             $entry = &$out[$i]['sides'][$side];
             $entry ??= ['teams' => [], 'lost' => 0, 'lostMetal' => 0, 'present' => 0, 'presentMetal' => 0, 'types' => []];
-            $entry['teams'][] = ['team' => $team, 'name' => $known['name'] ?? 'Team '.$team, 'colour' => $known['colour'] ?? null];
+            $entry['teams'][] = ['team' => $team, 'name' => $known['name'] ?? 'Team '.($team + 1), 'colour' => $known['colour'] ?? null];
             foreach (['lost', 'lostMetal', 'present', 'presentMetal'] as $column) {
                 $entry[$column] += $battles['teams'][$column][$r];
             }

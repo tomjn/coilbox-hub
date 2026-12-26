@@ -163,6 +163,9 @@ class ReplayEconomyHealthTest extends ModerationTestCase
 
         $page = $this->page();
         $this->assertMatchesRegularExpression('#<h3[^>]*>Team 1</h3>.*data-economy-team="0".*<h3[^>]*>Team 2</h3>.*data-economy-team="1".*data-economy-team="7"#s', $page);
+        // Team 7 is on no side of the page, and is numbered from 1 like the rest.
+        $this->assertStringContainsString('Team 8', $page);
+        $this->assertStringNotContainsString('Team 7', $page);
         $this->assertMatchesRegularExpression('#<section data-economy-health class="flex flex-col gap-3"#', $page);
     }
 

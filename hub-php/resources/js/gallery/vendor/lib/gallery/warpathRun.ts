@@ -77,6 +77,8 @@ function readKnobs(payload: Record<string, unknown>): RunKnobs | null {
   ) {
     return null;
   }
+  // A run across a land map follows the map's locations, not columns.
+  if (s.skin === "territories" || s.skin === "cities") return null;
   return {
     seed: num(s.seed, 0),
     length:

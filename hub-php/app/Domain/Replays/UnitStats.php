@@ -83,7 +83,7 @@ final class UnitStats
         $rest = array_keys($have);
         sort($rest);
         foreach ($rest as $team) {
-            $out[] = ['team' => $team, 'name' => 'Team '.$team, 'colour' => null];
+            $out[] = ['team' => $team, 'name' => 'Team '.($team + 1), 'colour' => null];
         }
 
         return $out;
