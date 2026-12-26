@@ -225,6 +225,23 @@ class LobbyServerOwnershipTest extends ModerationTestCase
         $this->assertSame(['Beyond All Reason', null], [$this->row()->label, $this->row()->discord]);
     }
 
+    public function test_a_refused_owner_form_keeps_the_listed_box_unticked(): void
+    {
+        DB::table('lobby_server')->where('id', $this->id)->update(['owner_user_id' => self::RUNNER]);
+
+        // An empty name arrives as null, which must still count as a refused form.
+        foreach (['', 'Beyond All Reason'] as $label) {
+            $this->signedInAs(self::RUNNER)->post(self::PAGE.'/edit', ['label' => $label, 'website' => 'example.com', 'listed' => null] + self::BRANDING)
+                ->assertSessionHas('lobbyServersState.ok', false);
+
+            $html = new \DOMDocument;
+            @$html->loadHTML($this->signedInAs(self::RUNNER)->get(self::PAGE.'/edit')->assertOk()->getContent());
+            $box = (new \DOMXPath($html))->query('//input[@name="listed"]');
+            $this->assertSame(1, $box->length);
+            $this->assertFalse($box->item(0)->hasAttribute('checked'));
+        }
+    }
+
     public function test_an_owner_uploads_and_removes_an_icon_under_the_picture_rules(): void
     {
         DB::table('lobby_server')->where('id', $this->id)->update(['owner_user_id' => self::RUNNER]);
