@@ -193,31 +193,32 @@ final class MilestoneTimes
         }
         $seats = DB::table('replay_player')->whereIn('game_id', $ids)->where('kind', 'player')->whereNotNull('team')
             ->orderBy('game_id')->orderBy('number')->get(['game_id', 'team', 'faction']);
-        $factions = [];
+        $recorded = [];
         foreach ($seats as $seat) {
             $faction = $seat->faction !== null && ! Factions::isRandomFaction(['key' => $seat->faction, 'name' => $seat->faction]) ? (string) $seat->faction : null;
             $key = $seat->game_id.'|'.$seat->team;
-            if (! array_key_exists($key, $factions) || $factions[$key] === null) {
-                $factions[$key] = $faction;
-            }
+            $recorded[$key] ??= ['game' => (string) $replays[$seat->game_id]?->game, 'faction' => $faction];
+            $recorded[$key]['faction'] ??= $faction;
         }
+        $known = RecordedFactions::of(array_column($recorded, 'game'));
+        $factions = self::factions($recorded, $known);
 
         $teams = [];
         foreach (DB::table('replay_team')->whereIn('game_id', $ids)->orderBy('game_id')->orderBy('team')->get(['game_id', 'team', 'start_x', 'start_z']) as $row) {
             $key = $row->game_id.'|'.$row->team;
-            if (! array_key_exists($key, $factions)) {
+            if (! array_key_exists($key, $recorded)) {
                 continue;
             }
             $teams[] = [
                 'game_id' => (string) $row->game_id, 'team' => (int) $row->team,
                 'area' => $row->start_x === null || $row->start_z === null ? null : ($areaOf[self::startKey($row->game_id, (float) $row->start_x, (float) $row->start_z)] ?? null),
                 'size' => $sizes[$row->game_id] ?? null,
-                'faction' => $factions[$key],
+                'faction' => $factions['seats'][$key],
             ];
         }
 
-        $options = self::options($teams, $areaOf, $replays->all());
-        $chosen = self::chosen($filters, $options);
+        $options = self::options($teams, $areaOf, $factions['names']);
+        $chosen = self::chosen(['faction' => self::offered($filters['faction'] ?? null, $options['faction'], $factions['placed'], $known)] + $filters, $options);
         $picked = array_values(array_filter($teams, fn ($t) => ($chosen['area'] === null || $t['area'] === $chosen['area'])
             && ($chosen['size'] === null || $t['size'] === $chosen['size'])
             && ($chosen['faction'] === null || ($t['faction'] ?? self::UNKNOWN) === $chosen['faction'])));
@@ -509,16 +510,92 @@ final class MilestoneTimes
     }
 
     /**
+     * Each team's faction as the filter knows it, by the catalogue faction its
+     * recorded value stands for (#786), so Legion and `legcom` are one. A value
+     * the hub cannot place stays as recorded. A faction's choice is its key,
+     * with its game after it where two games on the map share the key.
+     *
+     * @param  array<string, array{game: string, faction: ?string}>  $recorded  by team
+     * @param  array<string, array<string, array{key: string, name: string, game: string}>>  $known  from {@see RecordedFactions::of()}
+     * @return array{seats: array<string, ?string>, names: array<string, string>, placed: array<string, array{game: string, key: string}>}
+     */
+    private static function factions(array $recorded, array $known): array
+    {
+        $found = [];
+        $teams = [];
+        foreach ($recorded as $team => ['game' => $game, 'faction' => $faction]) {
+            if ($faction === null) {
+                continue;
+            }
+            $placed = RecordedFactions::place($known, $game, $faction);
+            $identity = $placed === null ? "\0".$faction : $game."\0".$placed['key'];
+            $found[$identity] ??= ['game' => $placed === null ? null : $game, 'value' => $placed['key'] ?? $faction, 'name' => $placed['name'] ?? null];
+            $teams[$team] = $identity;
+        }
+
+        $unplaced = array_column(array_filter($found, fn ($f) => $f['game'] === null), 'value');
+        $units = [];
+        foreach (ReplayList::unitNames(array_map(fn ($game) => (object) ['game' => $game], array_values(array_unique(array_column($recorded, 'game')))), $unplaced) as $byGame) {
+            $units += $byGame;
+        }
+        $found = array_map(fn ($f) => ['name' => $f['name'] ?? $units[$f['value']] ?? $f['value']] + $f, $found);
+
+        $values = array_count_values(array_column($found, 'value'));
+        $labels = array_count_values(array_column($found, 'name'));
+        $ids = [];
+        $names = [];
+        $placed = [];
+        foreach ($found as $identity => ['game' => $game, 'value' => $value, 'name' => $name]) {
+            $id = $game !== null && $values[$value] > 1 ? $value.'@'.$game : $value;
+            $ids[$identity] = $id;
+            $names[$id] = $game !== null && $labels[$name] > 1 ? $name.' ('.$game.')' : $name;
+            if ($game !== null) {
+                $placed[$id] = ['game' => $game, 'key' => $value];
+            }
+        }
+
+        $seats = array_fill_keys(array_keys($recorded), null);
+        foreach ($teams as $team => $identity) {
+            $seats[$team] = $ids[$identity];
+        }
+
+        return [
+            'seats' => $seats,
+            'names' => $names,
+            'placed' => $placed,
+        ];
+    }
+
+    /**
+     * The faction choice the address means. A link made before factions were
+     * merged carries a recorded spelling such as `legcom`, which chooses its
+     * faction unless more than one game on the map could mean it.
+     *
+     * @param  array<string, string>  $offered
+     * @param  array<string, array{game: string, key: string}>  $placed
+     * @param  array<string, array<string, array{key: string, name: string, game: string}>>  $known
+     */
+    private static function offered(mixed $value, array $offered, array $placed, array $known): mixed
+    {
+        if (! is_string($value) || isset($offered[$value])) {
+            return $value;
+        }
+        $meant = array_keys(array_filter($placed, fn (array $f) => (RecordedFactions::place($known, $f['game'], $value)['key'] ?? null) === $f['key']));
+
+        return count($meant) === 1 ? (string) $meant[0] : $value;
+    }
+
+    /**
      * What the narrowing form offers: every start area of the map page, the
      * team sizes most played first, and the factions by name with unknown
      * last.
      *
      * @param  list<array{game_id: string, area: ?int, size: ?string, faction: ?string}>  $teams
      * @param  array<string, int>  $areaOf
-     * @param  array<string, object>  $replays
+     * @param  array<string, string>  $factions  choice => name
      * @return array{area: list<int>, size: list<string>, faction: array<string, string>}
      */
-    private static function options(array $teams, array $areaOf, array $replays): array
+    private static function options(array $teams, array $areaOf, array $factions): array
     {
         $areas = array_values(array_unique($areaOf));
         sort($areas);
@@ -532,16 +609,6 @@ final class MilestoneTimes
         $sizes = array_map('count', $sizes);
         uksort($sizes, fn ($a, $b) => [$sizes[$b], (string) $a] <=> [$sizes[$a], (string) $b]);
 
-        $known = array_values(array_unique(array_filter(array_column($teams, 'faction'), fn ($f) => $f !== null)));
-        $games = array_map(fn ($r) => ['game' => $r->game], array_values($replays));
-        $names = [];
-        foreach (ReplayList::unitNames($games, $known) as $byGame) {
-            $names += $byGame;
-        }
-        $factions = [];
-        foreach ($known as $faction) {
-            $factions[$faction] = $names[$faction] ?? $faction;
-        }
         uasort($factions, fn ($a, $b) => strcasecmp($a, $b));
         if (in_array(null, array_column($teams, 'faction'), true)) {
             $factions[self::UNKNOWN] = 'Unknown faction';

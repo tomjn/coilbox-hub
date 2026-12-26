@@ -2,6 +2,7 @@
 
 namespace App\Domain\Gallery\Workshop;
 
+use App\Support\HubCache;
 use stdClass;
 
 /**
@@ -14,9 +15,12 @@ use stdClass;
  */
 final class Compile
 {
+    /** Raise this when {@see LuaSyntax} changes what it accepts, so kept answers are not used. */
+    private const SYNTAX_RULES = 1;
+
     /**
      * @param  array  $project  The result of {@see Project::read()}
-     * @return array{chunks: list<array>, leftOut: list<string>}
+     * @return array{chunks: list<array>, leftOut: list<string>, unparsed: list<string>} `unparsed` has the titles of the imports left out
      *
      * @throws TooLarge for the one input that would cost more to compile than any slot could carry
      */
@@ -31,15 +35,19 @@ final class Compile
 
         // Lua the project carries but cannot edit goes first, so everything the
         // author did in coilbox lands on top of the baseline they started from.
+        // Only Lua that is whole by itself. Any other would break its whole slot.
+        $unparsed = [];
         foreach ($project['readOnlyLua'] as $block) {
-            if ($block['form'] !== 'block') {
+            if (! self::isWholeLua($block)) {
+                $unparsed[] = $block['title'];
+
                 continue;
             }
             $chunks[] = [
                 'form' => 'block',
                 'title' => $block['title'],
                 'reason' => 'Carried from a decoded import as it stands. Coilbox never runs it, and cannot edit it either, so it is written out the way it arrived.',
-                'lua' => $block['lua'],
+                'lua' => self::carriedBlock($block['lua']),
                 'unit' => null,
             ];
         }
@@ -136,7 +144,7 @@ final class Compile
             ];
         }
 
-        return ['chunks' => $chunks, 'leftOut' => $leftOut];
+        return ['chunks' => $chunks, 'leftOut' => $leftOut, 'unparsed' => $unparsed];
     }
 
     /** A table-form chunk as a `do ... end` block, for the numbered tweak slots (issue #3126). */
@@ -168,6 +176,38 @@ final class Compile
             'end',
             'end',
         ]);
+    }
+
+    /** A shared project says for itself that an import is a program, so the Lua is checked too. */
+    private static function isWholeLua(array $block): bool
+    {
+        // Coilbox cannot check Lua whose title has a zero byte, so it leaves that out.
+        if ($block['form'] !== 'block' || str_contains($block['title'], "\0")) {
+            return false;
+        }
+        $lua = $block['lua'];
+        if (strlen($lua) <= BarPack::PAYLOAD_CAP) {
+            return LuaSyntax::isWhole($lua);
+        }
+
+        // Lua too long for a slot needs an answer too: the project is withheld
+        // if it is whole, and goes without it if not. Long Lua takes a while to
+        // read, so the item page keeps the answer.
+        $key = 'lua-whole:'.self::SYNTAX_RULES.':'.hash('sha256', $lua);
+
+        return HubCache::remember($key, [], HubCache::WEEKS, fn () => LuaSyntax::isWhole($lua));
+    }
+
+    /**
+     * Imported Lua as one block of its own. The function is there for a
+     * `return` in the import, which would otherwise end the whole slot and
+     * leave out every change after it. It takes `...` because the import was a
+     * chunk, where `...` is allowed. The last line of the import may be a
+     * comment, so `end` starts a new one.
+     */
+    private static function carriedBlock(string $lua): string
+    {
+        return "do\n(function(...)\n{$lua}\nend)()\nend";
     }
 
     private static function plural(int $n): string

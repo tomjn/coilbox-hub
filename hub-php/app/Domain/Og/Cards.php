@@ -16,6 +16,7 @@ use App\Domain\Skins\Skins;
 use App\Domain\Widgets\Widgets;
 use App\Support\HubCache;
 use App\Support\Site;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Throwable;
 
@@ -89,6 +90,17 @@ final class Cards
         });
     }
 
+    /** A server error may pass, so a card drawn without that picture is not kept. */
+    private static function fetch(string $url): Response
+    {
+        $response = Http::timeout(10)->get($url);
+        if ($response->serverError()) {
+            HubCache::doNotKeep();
+        }
+
+        return $response;
+    }
+
     /**
      * The map page's minimap bytes, or null to draw the card without one. The
      * drawn placeholder is not a picture of the map, so it is left off. A
@@ -114,7 +126,7 @@ final class Cards
                 }
                 $url = $art['promoted'];
             }
-            $response = Http::timeout(10)->get($url);
+            $response = self::fetch($url);
 
             return $response->ok() ? $response->body() : null;
         } catch (Throwable) {
@@ -209,7 +221,7 @@ final class Cards
             if ($url === null) {
                 return null;
             }
-            $response = Http::timeout(10)->get($url);
+            $response = self::fetch($url);
             if (! $response->ok()) {
                 return null;
             }
