@@ -6,7 +6,6 @@ use App\Domain\Assets\AssetWrites;
 use App\Domain\Assets\PicturePathReserved;
 use App\Domain\Assets\StagedObjects;
 use App\Domain\Assets\StagedStorage;
-use App\Domain\Games\ArtPathReserved;
 use App\Domain\Games\GameWrites;
 use App\Domain\Promotion\JobToken;
 use Carbon\CarbonImmutable;
@@ -345,7 +344,7 @@ class PromotionApiTest extends ModerationTestCase
         try {
             GameWrites::setArt((string) DB::table('game')->where('shortname', 'BYAR')->value('id'), 'card', 'games/BYAR/card.webp', 'c');
             $this->fail('the game claimed a reserved path');
-        } catch (ArtPathReserved $e) {
+        } catch (PicturePathReserved $e) {
             $this->assertSame('games/BYAR/card.webp', $e->path);
         }
         try {

@@ -2,6 +2,7 @@
 
 namespace App\Domain\Games;
 
+use App\Domain\Assets\PicturePathReserved;
 use App\Support\Values;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -112,7 +113,7 @@ final class GameWrites
      * `StagedStorage::reserveDeletions` takes, so the picture is not deleted under
      * the row that names it.
      *
-     * @throws ArtPathReserved when the promotion job has the path reserved
+     * @throws PicturePathReserved when the promotion job has the path reserved
      * @throws RuntimeException when the write fails
      */
     public static function setArt(string $gameId, string $kind, ?string $path, ?string $hash = null): void
@@ -122,7 +123,7 @@ final class GameWrites
         }
         DB::transaction(function () use ($gameId, $kind, $path, $hash) {
             if ($path !== null && DB::table('staged_object_deletion')->where('path', $path)->lockForUpdate()->exists()) {
-                throw new ArtPathReserved($path);
+                throw new PicturePathReserved($path);
             }
             DB::table('game')->where('id', $gameId)->update([
                 $kind.'_path' => $path,
