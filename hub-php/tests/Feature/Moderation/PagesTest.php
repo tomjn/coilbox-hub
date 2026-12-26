@@ -38,7 +38,7 @@ class PagesTest extends ModerationTestCase
         $this->moderationItem(self::ITEM, ['title' => 'Turtle preset']);
         $this->moderationItem(self::ACCOUNT, ['title' => 'Gone preset', 'deleted_at' => '2026-10-04 00:00:00.000000']);
         $this->moderationItem(self::FEATURED, ['title' => 'Featured preset', 'featured_at' => '2026-10-01 00:00:00.000000']);
-        $this->moderationMap('aaaaaaaa-0000-4000-8000-0000000000a1', 'Comet Catcher 1.8', 'comet');
+        $this->seedMap('aaaaaaaa-0000-4000-8000-0000000000a1', 'Comet Catcher 1.8', 'comet');
         $this->moderationReport('1', ['item_id' => self::ITEM, 'reason' => "Spam\nand more", 'created_at' => '2026-10-01 00:00:00.000000']);
         $this->moderationReport('2', ['map_id' => 'aaaaaaaa-0000-4000-8000-0000000000a1', 'kind' => 'crashes_engine', 'reason' => 'Closes on load', 'created_at' => '2026-10-02 00:00:00.000000']);
         $this->moderationReport('3', ['item_id' => self::ACCOUNT, 'reason' => 'Old', 'created_at' => '2026-10-03 00:00:00.000000']);
@@ -479,8 +479,8 @@ class PagesTest extends ModerationTestCase
     {
         $this->seedCatalogue();
         $map = 'aaaaaaaa-0000-4000-8000-0000000000a1';
-        $this->moderationMap($map, 'Comet', 'comet');
-        $this->moderationMap('aaaaaaaa-0000-4000-8000-0000000000a2', 'Kolmogorov', 'kolmogorov');
+        $this->seedMap($map, 'Comet', 'comet');
+        $this->seedMap('aaaaaaaa-0000-4000-8000-0000000000a2', 'Kolmogorov', 'kolmogorov');
         foreach (['1', '2', '3'] as $id) {
             $this->moderationReport($id);
         }

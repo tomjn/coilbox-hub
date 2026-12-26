@@ -65,7 +65,7 @@ class MapPacksTest extends ModerationTestCase
         DB::table('user_capability')->delete();
         $this->pack();
         DB::table('map_pack_map')->insert(['pack_id' => self::PACK_ID, 'map_name' => 'Isis 1.3', 'position' => 0]);
-        $this->moderationMap('aaaaaaaa-0000-4000-8000-0000000000a1', 'Nowhere 9', 'nowhere');
+        $this->seedMap('aaaaaaaa-0000-4000-8000-0000000000a1', 'Nowhere 9', 'nowhere');
 
         $this->packPost('/feature', ['id' => self::PACK_ID, 'featured' => 'true'])->assertSessionHas('toggle.message', MapPacks::MESSAGES['notAllowed']);
         $this->packPost('/add', ['id' => self::PACK_ID, 'names' => 'Nowhere 9'])->assertSessionHas('toggle.message', MapPacks::MESSAGES['notAllowed']);
@@ -114,7 +114,7 @@ class MapPacksTest extends ModerationTestCase
     public function test_a_pasted_list_is_added_as_trimmed_lines_and_misses_are_named(): void
     {
         $this->pack();
-        $this->moderationMap('aaaaaaaa-0000-4000-8000-0000000000a1', 'Isis 1.3', 'isis', ['archive_filename' => 'isis_1.3.sd7']);
+        $this->seedMap('aaaaaaaa-0000-4000-8000-0000000000a1', 'Isis 1.3', 'isis', ['archive_filename' => 'isis_1.3.sd7']);
 
         $this->packPost('/add', ['id' => self::PACK_ID, 'names' => " isis_1.3.sd7 \n\nNowhere 9\n"])
             ->assertSessionHas('toggle', ['form' => '', 'ok' => true, 'message' => '1 line matched a map. No map is called: Nowhere 9.']);
@@ -216,7 +216,7 @@ class MapPacksTest extends ModerationTestCase
     private function packs(): void
     {
         $this->pack();
-        $this->moderationMap('aaaaaaaa-0000-4000-8000-0000000000a1', 'Isis 1.3', 'isis', ['archive_filename' => 'isis.sd7']);
+        $this->seedMap('aaaaaaaa-0000-4000-8000-0000000000a1', 'Isis 1.3', 'isis', ['archive_filename' => 'isis.sd7']);
         DB::table('map_pack_map')->insert([
             ['pack_id' => self::PACK_ID, 'map_name' => 'Isis 1.3', 'position' => 0],
             ['pack_id' => self::PACK_ID, 'map_name' => 'Gone 2', 'position' => 1],
