@@ -346,32 +346,6 @@ class GameTotalsTest extends ModerationTestCase
         $this->assertNull(GameTotals::page($replay->game));
     }
 
-    public function test_the_command_counts_replays_listed_before_the_totals_and_drops_removed_ones(): void
-    {
-        $this->listed();
-        $this->analyse();
-        $counted = $this->snapshot();
-
-        // Facts kept before they held units, and no totals yet.
-        $facts = json_decode(DB::table('replay_analysis')->value('facts'), true);
-        unset($facts['by_unit']);
-        DB::table('replay_analysis')->update(['facts' => json_encode($facts)]);
-        DB::table('replay_game_share')->delete();
-        DB::table('replay_game_total')->delete();
-
-        $this->artisan('replays:game-totals --dry-run')->expectsOutput(self::SF)->expectsOutput('Would count 1 replay.')->assertOk();
-        $this->assertSame([], $this->snapshot());
-
-        $this->artisan('replays:game-totals')->expectsOutput('Counted 1 replay.')->assertOk();
-        $this->assertSame($counted, $this->snapshot());
-        $this->artisan('replays:game-totals')->expectsOutput('Counted 0 replays.')->assertOk();
-
-        // A replay that stopped being listed without being taken out.
-        DB::table('replay')->update(['state' => 'removed']);
-        $this->artisan('replays:game-totals')->expectsOutput('Counted 1 replay.')->assertOk();
-        $this->assertSame([], $this->snapshot());
-    }
-
     private function game(string $name): void
     {
         $now = '2026-10-01 10:00:00.000000';

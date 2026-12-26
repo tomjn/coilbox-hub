@@ -76,7 +76,7 @@ final class AnalysisFacts
             'living' => self::living($lines, $units, self::period($teams), (int) $endFrame),
             'teams' => self::perTeam($lines, $units, $allies),
             'awards' => self::awards($lines, $units, $allies),
-            // Added within version 1, so facts kept earlier lack it. `replays:game-totals` fills it in.
+            // Added within version 1, so facts kept earlier lack it.
             'by_unit' => self::byUnit($lines, $units, $allies),
             // Added within version 1 too. `replays:milestone-times` fills it in.
             'firsts' => self::firsts($lines, $units, $allies),
