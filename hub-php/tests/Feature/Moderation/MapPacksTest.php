@@ -161,6 +161,27 @@ class MapPacksTest extends ModerationTestCase
         $this->assertSame(['New title', null], [$row->title, $row->blurb]);
     }
 
+    public function test_a_line_break_in_a_blurb_counts_once(): void
+    {
+        $this->pack();
+        $blurb = str_repeat('a', MapPacks::BLURB_MAX - 2)."\r\nb";
+
+        $this->packPost('/save', ['id' => self::PACK_ID, 'title' => 'BAR maps', 'blurb' => $blurb])->assertSessionHas('toggle.message', MapPacks::MESSAGES['saved']);
+
+        $this->assertSame(str_replace("\r\n", "\n", $blurb), DB::table('map_pack')->find(self::PACK_ID)->blurb);
+    }
+
+    public function test_a_blurb_one_over_the_limit_is_refused_and_stays_in_the_box(): void
+    {
+        $this->pack();
+        $blurb = str_repeat('a', MapPacks::BLURB_MAX - 1)."\r\nb";
+
+        $this->packPost('/save', ['id' => self::PACK_ID, 'title' => 'BAR maps', 'blurb' => $blurb])->assertSessionHas('toggle.message', MapPacks::MESSAGES['badText']);
+
+        $this->assertSame('Every map', DB::table('map_pack')->find(self::PACK_ID)->blurb);
+        $this->get('/moderation/map-packs/'.self::PACK_ID)->assertSee($blurb.'</textarea>', false);
+    }
+
     public function test_a_blank_title_is_refused_and_keeps_what_was_typed(): void
     {
         $this->signedIn()->from('/moderation/map-packs')->post('/moderation/map-packs', ['title' => '   ', 'blurb' => 'kept'])
