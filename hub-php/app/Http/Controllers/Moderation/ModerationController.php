@@ -7,8 +7,8 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 /**
- * What the moderation controllers share: answering a form post. The answer
- * is flashed under `toggle` with the key of
+ * What the moderation controllers share: reading a text field and answering a
+ * form post. The answer is flashed under `toggle` with the key of
  * the form that sent it, so `<x-moderation.toggle-form>` shows it under that
  * form and no other. A refusal keeps what was typed.
  */
@@ -51,5 +51,13 @@ abstract class ModerationController extends Controller
     protected function back(string $fallback): RedirectResponse
     {
         return redirect()->back(fallback: $fallback);
+    }
+
+    /** A posted text field, or '' when it is missing or not text. */
+    protected static function text(Request $request, string $key): string
+    {
+        $value = $request->input($key);
+
+        return is_string($value) ? $value : '';
     }
 }
