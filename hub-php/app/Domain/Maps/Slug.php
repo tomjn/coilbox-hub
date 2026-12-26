@@ -6,7 +6,7 @@ use Normalizer;
 
 /**
  * The name a map has in a URL. Computed by the hub from the
- * canonical map name and never sent by a client, because `public.map.slug` is
+ * canonical map name and never sent by a client, because `map.slug` is
  * unique and a declared slug could take another map's URL.
  */
 final class Slug

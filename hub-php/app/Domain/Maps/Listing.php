@@ -33,7 +33,7 @@ final class Listing
 
     public const SORTS = ['name', 'size', 'players', 'added', 'uploaded', 'popular-month', 'popular-6-months', 'played-month', 'played-6-months'];
 
-    /** The play types a map can be marked with, the values of `play_types` on the view. */
+    /** The play types a map can be marked with. */
     public const PLAY_TYPES = ['1v1', 'team'];
 
     /** The query keys that make a listing filtered. */
@@ -279,8 +279,7 @@ final class Listing
      * One of the rows shown above the first page, `featured` or `uploaded`,
      * of the maps that are listed, as in the grid. A failed read leaves the row
      * empty and is not cached, so the page still renders everything else and the
-     * row comes back once the read works. That matters while the `uploaded_at`
-     * column is not yet in production.
+     * row comes back once the read works.
      *
      * @return array{maps: list<array<string, mixed>>, pictures: array<string, array<string, mixed>>}
      */

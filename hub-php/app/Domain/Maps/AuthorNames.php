@@ -7,9 +7,8 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The people maps credit, by their key after any merge, as the old
- * `author_spelling`, `author_display_name` and `author_map_count` views gave
- * them. Each read takes only the keys or maps it is asked about.
+ * The people maps credit, by their key after any merge. Each read takes only
+ * the keys or maps it is asked about.
  *
  * An alias resolves once and stops ({@see Authors::resolve}), so a credit's
  * key is `coalesce(author_alias.to_key, map_author.key)`.

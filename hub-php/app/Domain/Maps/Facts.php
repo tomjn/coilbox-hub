@@ -8,7 +8,7 @@ use stdClass;
  * One map's facts as the hub holds them, and the digest that says two
  * submissions are the same facts.
  *
- * An entry is an array with the keys of `public.map` a client can measure, in
+ * An entry is an array with the keys of `map` a client can measure, in
  * the wire's snake case. `appearance` and each point's `meta` are `stdClass`,
  * because they pass through as the archive declared them and an empty one is
  * still an object. Every optional field is present and null rather than absent,

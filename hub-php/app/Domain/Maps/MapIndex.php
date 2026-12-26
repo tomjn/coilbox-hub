@@ -146,7 +146,7 @@ final class MapIndex
      * @param  list<object>  $rows
      * @return list<array<string, mixed>>
      *
-     * @throws DataException
+     * @throws QueryException
      */
     private static function rows(array $rows): array
     {
