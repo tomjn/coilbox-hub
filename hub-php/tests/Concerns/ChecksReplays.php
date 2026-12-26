@@ -2,6 +2,7 @@
 
 namespace Tests\Concerns;
 
+use App\Domain\Replays\ReplayAnalyses;
 use App\Jobs\CheckReplay;
 use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Support\Facades\DB;
@@ -119,5 +120,17 @@ trait ChecksReplays
     private function check(string $gameId): void
     {
         (new CheckReplay($gameId))->handle();
+    }
+
+    /** Sends the SplinterFaction fixture's log for `$gameId` and runs the real check on it. */
+    private function checkAnalysis(string $gameId = self::SF, string $user = self::USER): string
+    {
+        $events = file_get_contents(base_path('tests/Fixtures/replays/sf-tumult.events.jsonl'));
+        $id = DB::table('replay_analysis_submission')->insertGetId([
+            'game_id' => $gameId, 'user_id' => $user, 'logger_version' => 6, 'sha256' => hash('sha256', $events),
+            'size' => strlen($events), 'events' => $events, 'state' => 'checking', 'sent_at' => '2026-11-26 10:00:00.000000',
+        ]);
+
+        return ReplayAnalyses::check($id);
     }
 }

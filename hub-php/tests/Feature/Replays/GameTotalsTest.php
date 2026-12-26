@@ -72,17 +72,6 @@ class GameTotalsTest extends ModerationTestCase
         $this->assertTrue(ReplayListing::publish($gameId));
     }
 
-    private function analyse(): string
-    {
-        $events = file_get_contents(base_path('tests/Fixtures/replays/sf-tumult.events.jsonl'));
-        $id = DB::table('replay_analysis_submission')->insertGetId([
-            'game_id' => self::SF, 'user_id' => self::USER, 'logger_version' => 6, 'sha256' => hash('sha256', $events),
-            'size' => strlen($events), 'events' => $events, 'state' => 'checking', 'sent_at' => '2026-11-26 10:00:00.000000',
-        ]);
-
-        return ReplayAnalyses::check($id);
-    }
-
     private function snapshot(): array
     {
         return DB::table('replay_game_total')->orderBy('game')->orderBy('game_version')->get()->map(function ($row) {
@@ -277,7 +266,7 @@ class GameTotalsTest extends ModerationTestCase
     {
         $this->listed();
         $this->another(self::SECOND, [['Fed', 0, true], ['Loz', 1, false]]);
-        $this->assertSame('kept', $this->analyse());
+        $this->assertSame('kept', $this->checkAnalysis());
 
         $page = $this->page();
         $this->assertSame(1, $page['analysed']);
@@ -289,7 +278,7 @@ class GameTotalsTest extends ModerationTestCase
 
         // A run from a newer logger replaces the kept one, with the same match's figures.
         DB::table('replay_analysis')->update(['logger_version' => 5]);
-        $this->assertSame('kept', $this->analyse());
+        $this->assertSame('kept', $this->checkAnalysis());
         ReplayAnalyses::writeFacts(self::SF);
         $this->assertSame($kept, $this->snapshot());
 
@@ -301,7 +290,7 @@ class GameTotalsTest extends ModerationTestCase
     public function test_a_units_kills_are_the_value_of_the_enemy_units_it_destroyed(): void
     {
         $this->listed();
-        $this->analyse();
+        $this->checkAnalysis();
         // One finished enemy unit, def 20 on team 1, destroyed by a unit of def 59 on the player's team.
         $this->assertSame([['name' => 'Unit number 59', 'key' => 'unit59', 'amount' => 1000, 'replays' => 1]], $this->page()['killers']);
 
@@ -351,7 +340,7 @@ class GameTotalsTest extends ModerationTestCase
     {
         $this->listed();
         $this->another(self::SECOND, [['Fed', 0, true], ['Loz', 1, false]], ['game_version' => '9.9']);
-        $this->analyse();
+        $this->checkAnalysis();
         $this->game(DB::table('replay')->where('game_id', self::SF)->value('game'));
 
         $this->get('/games/sf')->assertOk()

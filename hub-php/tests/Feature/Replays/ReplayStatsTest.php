@@ -3,7 +3,6 @@
 namespace Tests\Feature\Replays;
 
 use App\Domain\Replays\MatchStats;
-use App\Domain\Replays\ReplayAnalyses;
 use App\Domain\Replays\ReplayModeration;
 use App\Domain\Replays\ReplayStats;
 use App\Domain\Replays\RunnerKeys;
@@ -40,12 +39,7 @@ class ReplayStatsTest extends ModerationTestCase
     /** Keeps the real analysis through the real check. */
     private function analysed(): void
     {
-        $events = file_get_contents(base_path('tests/Fixtures/replays/sf-tumult.events.jsonl'));
-        $id = DB::table('replay_analysis_submission')->insertGetId([
-            'game_id' => self::SF, 'user_id' => self::USER, 'logger_version' => 6, 'sha256' => hash('sha256', $events),
-            'size' => strlen($events), 'events' => $events, 'state' => 'checking', 'sent_at' => '2026-11-26 10:00:00.000000',
-        ]);
-        $this->assertSame('kept', ReplayAnalyses::check($id));
+        $this->assertSame('kept', $this->checkAnalysis());
     }
 
     private function tracked(): void

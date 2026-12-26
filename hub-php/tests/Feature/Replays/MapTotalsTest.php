@@ -89,17 +89,6 @@ class MapTotalsTest extends ModerationTestCase
         return MapTotals::page('tumult', 'Tumult', ['width_elmos' => 7168, 'height_elmos' => 7168], []);
     }
 
-    private function analyse(): string
-    {
-        $events = file_get_contents(base_path('tests/Fixtures/replays/sf-tumult.events.jsonl'));
-        $id = DB::table('replay_analysis_submission')->insertGetId([
-            'game_id' => self::SF, 'user_id' => self::USER, 'logger_version' => 6, 'sha256' => hash('sha256', $events),
-            'size' => strlen($events), 'events' => $events, 'state' => 'checking', 'sent_at' => '2026-11-26 10:00:00.000000',
-        ]);
-
-        return ReplayAnalyses::check($id);
-    }
-
     /** @return array<string, array{replays: int, sum: int}> */
     private function totals(): array
     {
@@ -167,7 +156,7 @@ class MapTotalsTest extends ModerationTestCase
     {
         $this->listed();
         $this->second();
-        $this->assertSame('kept', $this->analyse());
+        $this->assertSame('kept', $this->checkAnalysis());
 
         $expected = [
             'damage' => ['replays' => 1, 'sum' => 9038 + 158 + 158],
@@ -178,7 +167,7 @@ class MapTotalsTest extends ModerationTestCase
 
         // A run from a newer logger replaces the kept one, with the same match's figures.
         DB::table('replay_analysis')->update(['logger_version' => 5]);
-        $this->assertSame('kept', $this->analyse());
+        $this->assertSame('kept', $this->checkAnalysis());
         $this->assertSame($expected, $this->totals());
 
         // Working the facts out again counts them once too.
@@ -206,7 +195,7 @@ class MapTotalsTest extends ModerationTestCase
     {
         $this->listed();
         $this->second();
-        $this->analyse();
+        $this->checkAnalysis();
         // The fixture's player made no faction pick.
         DB::table('replay_player')->where('game_id', self::SF)->where('kind', 'player')->update(['faction' => 'Fed']);
         MapTotals::refresh(self::SF);
@@ -426,7 +415,7 @@ class MapTotalsTest extends ModerationTestCase
     public function test_a_list_in_the_map_address_is_treated_as_missing(): void
     {
         $this->listed();
-        $this->analyse();
+        $this->checkAnalysis();
 
         foreach (['heat', 'ms_area', 'ms_size', 'ms_faction', 'ms_for', 'ms_alone'] as $name) {
             $this->get('/map/tumult?'.$name.'[]=a')->assertOk();

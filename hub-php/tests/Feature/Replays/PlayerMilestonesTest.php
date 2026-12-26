@@ -5,7 +5,6 @@ namespace Tests\Feature\Replays;
 use App\Domain\Replays\LobbyServers;
 use App\Domain\Replays\MapTotals;
 use App\Domain\Replays\MilestoneTimes;
-use App\Domain\Replays\ReplayAnalyses;
 use App\Domain\Replays\ReplayListing;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
@@ -44,11 +43,7 @@ class PlayerMilestonesTest extends ModerationTestCase
         $this->milestones();
         $this->assertSame([], LobbyServers::add(['label' => 'Beyond All Reason', 'host' => self::HOST, 'port' => 8200], self::MODERATOR)['errors']);
         $this->assertNull(LobbyServers::setSlug((int) DB::table('lobby_server')->value('id'), 'bar'));
-        $analysis = DB::table('replay_analysis_submission')->insertGetId([
-            'game_id' => self::SF, 'user_id' => self::USER, 'logger_version' => 6, 'sha256' => hash('sha256', $events = file_get_contents(base_path('tests/Fixtures/replays/sf-tumult.events.jsonl'))),
-            'size' => strlen($events), 'events' => $events, 'state' => 'checking', 'sent_at' => '2026-11-26 10:00:00.000000',
-        ]);
-        $this->assertSame('kept', ReplayAnalyses::check($analysis));
+        $this->assertSame('kept', $this->checkAnalysis());
     }
 
     private function catalogue(): void

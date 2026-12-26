@@ -5,7 +5,6 @@ namespace Tests\Feature\Replays;
 use App\Domain\Replays\AnalysisFacts;
 use App\Domain\Replays\AnalysisLog;
 use App\Domain\Replays\OrderHeat;
-use App\Domain\Replays\ReplayAnalyses;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Tests\Concerns\ChecksReplays;
@@ -30,23 +29,6 @@ class ReplayAnalysisPageTest extends ModerationTestCase
         $this->uploaded(self::SF, 'sf-tumult', self::summary('sf-tumult'), 'Player');
         $this->check(self::SF);
         $this->assertSame('listed', DB::table('replay')->where('game_id', self::SF)->value('state'));
-    }
-
-    private static function events(): string
-    {
-        return file_get_contents(base_path('tests/Fixtures/replays/sf-tumult.events.jsonl'));
-    }
-
-    /** Sends the real log as `$user` and runs the real check on it. */
-    private function analysed(string $user = self::USER): string
-    {
-        $events = self::events();
-        $id = DB::table('replay_analysis_submission')->insertGetId([
-            'game_id' => self::SF, 'user_id' => $user, 'logger_version' => 6, 'sha256' => hash('sha256', $events),
-            'size' => strlen($events), 'events' => $events, 'state' => 'checking', 'sent_at' => '2026-11-26 10:00:00.000000',
-        ]);
-
-        return ReplayAnalyses::check($id);
     }
 
     public function test_a_replay_with_no_analysis_shows_none_of_its_parts(): void
@@ -189,7 +171,7 @@ class ReplayAnalysisPageTest extends ModerationTestCase
 
     public function test_a_replay_with_an_analysis_and_a_track_has_both(): void
     {
-        $this->analysed();
+        $this->checkAnalysis();
         $this->tracked();
 
         $this->get('/replays/'.self::SF)->assertOk()
@@ -200,7 +182,7 @@ class ReplayAnalysisPageTest extends ModerationTestCase
 
     public function test_the_kept_analysis_has_its_facts_worked_out_from_the_real_log(): void
     {
-        $this->assertSame('kept', $this->analysed());
+        $this->assertSame('kept', $this->checkAnalysis());
 
         $facts = json_decode(DB::table('replay_analysis')->where('game_id', self::SF)->value('facts'), true);
         $this->assertSame(AnalysisFacts::VERSION, $facts['v']);
@@ -231,8 +213,8 @@ class ReplayAnalysisPageTest extends ModerationTestCase
 
     public function test_a_replay_with_an_analysis_shows_its_parts(): void
     {
-        $this->analysed();
-        $this->analysed('33333333-3333-4333-8333-333333333333');
+        $this->checkAnalysis();
+        $this->checkAnalysis(user: '33333333-3333-4333-8333-333333333333');
 
         $page = $this->get('/replays/'.self::SF)->assertOk()
             ->assertSeeInOrder(['Awards', 'Most metal produced', 'Player', '9,364 metal', 'Most damage taken', 'Enemy (AI)', '8,850 damage', 'Longest time without a kill', '8:16'])
@@ -268,7 +250,7 @@ class ReplayAnalysisPageTest extends ModerationTestCase
 
     public function test_analyses_kept_before_their_facts_get_them_from_the_backfill(): void
     {
-        $this->analysed();
+        $this->checkAnalysis();
         $facts = DB::table('replay_analysis')->value('facts');
         DB::table('replay_analysis')->update(['facts' => null]);
         $this->get('/replays/'.self::SF)->assertOk()->assertDontSee('Value of living units');
@@ -284,7 +266,7 @@ class ReplayAnalysisPageTest extends ModerationTestCase
     /** Version 1 has the same shape, with a team's finished units one short at most. */
     public function test_facts_from_the_version_before_are_shown_until_they_are_counted_again(): void
     {
-        $this->analysed();
+        $this->checkAnalysis();
         $facts = json_decode(DB::table('replay_analysis')->value('facts'), true);
         DB::table('replay_analysis')->update(['facts' => json_encode(['v' => 1] + $facts, JSON_PRESERVE_ZERO_FRACTION)]);
 
@@ -313,7 +295,7 @@ class ReplayAnalysisPageTest extends ModerationTestCase
     public function test_recorded_awards_win_over_ones_worked_out(): void
     {
         DB::table('replay')->where('game_id', self::SF)->update(['extra' => json_encode(['bar.awards' => [['name' => 'sleep', 'team' => 1, 'value' => 30]]])]);
-        $this->analysed();
+        $this->checkAnalysis();
 
         $this->get('/replays/'.self::SF)->assertOk()
             ->assertSee('Longest time without a kill')
