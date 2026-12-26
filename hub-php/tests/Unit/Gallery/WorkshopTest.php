@@ -7,6 +7,7 @@ use App\Domain\Gallery\Workshop\BarPack;
 use App\Domain\Gallery\Workshop\Compile;
 use App\Domain\Gallery\Workshop\LobbyCommands;
 use App\Domain\Gallery\Workshop\Lua;
+use App\Domain\Gallery\Workshop\LuaSyntax;
 use App\Domain\Gallery\Workshop\PresetCommands;
 use App\Domain\Gallery\Workshop\Project;
 use App\Domain\Gallery\Workshop\TooLarge;
@@ -138,8 +139,47 @@ class WorkshopTest extends TestCase
             'edits' => ['disabled' => ['corak']],
             'readOnlyLua' => [['title' => 't', 'lua' => 'not lua {{{', 'note' => 'n', 'form' => 'unrecognised']],
         ]);
-        $this->assertSame(['1 block of imported Lua that never parsed, so it is not in these lines.'], $commands['notCarried']);
+        $this->assertSame(['1 block of decoded Lua is left out of the output, because it never parsed as Lua and writing it into a file would break the file. It is still carried on the project to read: t.'], $commands['notCarried']);
         $this->assertStringNotContainsString('not lua', implode("\n", array_column($commands['chunks'], 'lua')));
+    }
+
+    /** @param list<string> $imports */
+    private function importing(array $imports): array
+    {
+        return $this->lobby([
+            'edits' => ['disabled' => ['armflash']],
+            'readOnlyLua' => array_map(fn ($lua, $n) => ['title' => "import{$n}", 'lua' => $lua, 'note' => 'n', 'form' => 'block'], $imports, array_keys($imports)),
+        ]);
+    }
+
+    public function test_an_import_that_is_not_whole_by_itself_is_left_out_and_named(): void
+    {
+        $broken = [
+            'local x =', 'for _ in pairs({}) do', 'x = [[',
+            'end)() end', 'end)() x = 1; (function()',
+            'x = '.str_repeat('(', 300).'1'.str_repeat(')', 300),
+        ];
+        foreach ($broken as $lua) {
+            $commands = $this->importing([$lua, 'local whole = 1']);
+            $this->assertSame(['import1', '1 unit switched off'], array_column($commands['chunks'], 'title'), $lua);
+            $this->assertCount(1, $commands['lines']);
+            $this->assertCount(1, $commands['notCarried']);
+            $this->assertStringContainsString('left out of the output', $commands['notCarried'][0]);
+            $this->assertStringEndsWith(': import0.', $commands['notCarried'][0]);
+        }
+        $note = $this->importing(['(', ')'])['notCarried'][0];
+        $this->assertStringStartsWith('2 blocks of decoded Lua are left out', $note);
+        $this->assertStringEndsWith(': import0, import1.', $note);
+    }
+
+    public function test_an_import_is_wrapped_so_a_return_or_a_last_comment_ends_only_itself(): void
+    {
+        foreach (['local x = 1 -- the end', 'if x then return end return ...'] as $lua) {
+            $commands = $this->importing([$lua]);
+            $this->assertSame([], $commands['notCarried']);
+            $this->assertSame("do\n(function(...)\n{$lua}\nend)()\nend", $commands['chunks'][0]['lua']);
+            $this->assertTrue(LuaSyntax::isWhole(BarPack::minify($commands['chunks'][0]['lua']).' x = 1'));
+        }
     }
 
     public function test_nothing_is_offered_for_a_payload_that_is_not_a_project_or_holds_no_edit(): void

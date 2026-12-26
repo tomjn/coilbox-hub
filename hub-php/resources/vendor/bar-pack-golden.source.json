@@ -3,9 +3,9 @@
   "ref": "main",
   "dir": "crates/tauri-plugin-coilbox-workshop/tests/fixtures",
   "files": {
-    "bar-pack-golden.json": "cf22f34bb50ad32ea2f2af14180a376f5e0c89c6"
+    "bar-pack-golden.json": "972a0f338f0867598f9f97d9d288d577967c7118"
   },
   "sha256": {
-    "bar-pack-golden.json": "e9039798a6da764ff84a21a3f67639910cc30a03289c4a006564ef24b07e2ad5"
+    "bar-pack-golden.json": "94fcb7b64d8c6fb13e2ad50e8e36071c071f6fdfa5c2c33f28eaec6b7e2b093b"
   }
 }
