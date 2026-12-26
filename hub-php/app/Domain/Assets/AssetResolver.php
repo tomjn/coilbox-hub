@@ -147,6 +147,8 @@ final class AssetResolver
                 return $urls;
             });
         } catch (QueryException) {
+            HubCache::doNotKeep();
+
             return [];
         }
     }
@@ -260,6 +262,8 @@ final class AssetResolver
                 $rows = AssetRows::whereIdentities(DB::table('asset')->where('moderation', 'approved'), $chunk)
                     ->get(AssetRows::columns(self::SERVE_COLUMNS))->map(AssetRows::read(...))->all();
             } catch (QueryException) {
+                HubCache::doNotKeep();
+
                 continue;
             }
 
@@ -271,6 +275,8 @@ final class AssetResolver
                 $pending = AssetRows::whereIdentities(DB::table('asset')->where('moderation', 'pending')->whereNull('bytes_missing_at'), $chunk)
                     ->get(AssetRows::columns(self::PENDING_COLUMNS))->map(AssetRows::read(...))->all();
             } catch (QueryException) {
+                HubCache::doNotKeep();
+
                 continue;
             }
             $held = self::withPending($held, $pending);
@@ -316,6 +322,7 @@ final class AssetResolver
             ])->all();
             $held = self::heldRows($keep($rows));
         } catch (QueryException) {
+            HubCache::doNotKeep();
             // Placeholders, as a failed chunk draws.
         }
         try {
@@ -323,6 +330,7 @@ final class AssetResolver
                 ->get(array_map('trim', explode(',', self::PENDING_COLUMNS)))->map(fn ($row) => (array) $row)->all();
             $held = self::withPending($held, $keep($pending));
         } catch (QueryException) {
+            HubCache::doNotKeep();
             // As above.
         }
 
@@ -353,6 +361,8 @@ final class AssetResolver
         try {
             $rows = $pictures('approved')->get(AssetRows::columns(self::SERVE_COLUMNS))->map(AssetRows::read(...))->all();
         } catch (QueryException) {
+            HubCache::doNotKeep();
+
             return null;
         }
         $held = self::heldRows($rows);
@@ -360,6 +370,8 @@ final class AssetResolver
         try {
             $pending = $pictures('pending')->get(AssetRows::columns(self::PENDING_COLUMNS))->map(AssetRows::read(...))->all();
         } catch (QueryException) {
+            HubCache::doNotKeep();
+
             return $held;
         }
 

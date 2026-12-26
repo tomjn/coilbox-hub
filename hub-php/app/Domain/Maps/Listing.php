@@ -115,6 +115,7 @@ final class Listing
         try {
             $toKey = DB::table('author_alias')->where('from_key', $key)->value('to_key');
         } catch (QueryException) {
+            HubCache::doNotKeep();
             $toKey = null;
         }
 
