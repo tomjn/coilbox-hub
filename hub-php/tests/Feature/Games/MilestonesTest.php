@@ -25,7 +25,6 @@ class MilestonesTest extends TestCase
         parent::setUp();
         $this->seedCatalogue();
 
-        $at = '2026-08-21 10:00:00.000000';
         $units = [
             ['armlab', 'Bot Lab', '["armck","armpw"]', '{"health":2900,"builder":true}'],
             ['armck', 'Construction Bot', '["armsolar","armllt"]', '{"maxVelocity":36,"builder":true}'],
@@ -38,11 +37,7 @@ class MilestonesTest extends TestCase
             ['armrad', 'Radar Tower', '[]', '{"radarDistance":2100}'],
         ];
         foreach ($units as $i => [$name, $full, $options, $stats]) {
-            DB::table('game_unit')->insert([
-                'id' => 10 + $i, 'game_id' => self::GAME, 'unit_name' => $name, 'full_name' => $full, 'faction_key' => 'arm',
-                'build_options' => $options, 'stats' => $stats, 'facts_digest' => 'd'.$i, 'source_version' => '2.0',
-                'removed_at' => null, 'last_seen_at' => $at, 'created_at' => $at, 'updated_at' => $at, 'snippet' => null, 'morph_targets' => '[]',
-            ]);
+            DB::table('game_unit')->insert($this->unitRow(10 + $i, self::GAME, $name, ['full_name' => $full, 'faction_key' => 'arm', 'build_options' => $options, 'stats' => $stats]));
         }
         // Solar Collector earns energy, at every release.
         DB::table('game_unit')->where('unit_name', 'armsolar')->update(['stats' => '{"energyMake":20}']);

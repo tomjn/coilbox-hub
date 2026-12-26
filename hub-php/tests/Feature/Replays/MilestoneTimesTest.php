@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Tests\Concerns\ChecksReplays;
+use Tests\Concerns\SeedsGameCatalogue;
 use Tests\Feature\Moderation\ModerationTestCase;
 
 /**
@@ -30,6 +31,7 @@ use Tests\Feature\Moderation\ModerationTestCase;
 class MilestoneTimesTest extends ModerationTestCase
 {
     use ChecksReplays;
+    use SeedsGameCatalogue;
 
     private const SECOND = 'ffffffffffffffffffffffffffffffff';
 
@@ -48,14 +50,7 @@ class MilestoneTimesTest extends ModerationTestCase
     {
         $game = (string) DB::table('replay')->where('game_id', self::SF)->value('game');
         $now = '2026-10-01 10:00:00.000000';
-        DB::table('game')->insert([
-            'id' => self::CATALOGUE_GAME, 'shortname' => 'SF', 'display_name' => $game, 'description' => null, 'links' => '[]',
-            'start_units' => null, 'submitted_by' => null, 'created_at' => $now, 'updated_at' => $now, 'owner_user_id' => null,
-            'logo_path' => null, 'logo_hash' => null, 'banner_path' => null, 'banner_hash' => null, 'hidden_at' => null,
-            'hidden_by' => null, 'logo_staged_tier' => null, 'banner_staged_tier' => null, 'featured_at' => null,
-            'featured_by' => null, 'card_path' => null, 'card_hash' => null, 'card_staged_tier' => null,
-            'conquest_factions' => '[]', 'base_game' => null,
-        ]);
+        DB::table('game')->insert($this->gameRow(self::CATALOGUE_GAME, 'SF', ['display_name' => $game]));
         $units = [
             'unit48' => ['["unit60"]', '{}'],
             'unit60' => ['["unit48"]', '{"maxVelocity":40}'],
@@ -67,11 +62,7 @@ class MilestoneTimesTest extends ModerationTestCase
         ];
         $i = 0;
         foreach ($units as $name => [$options, $stats]) {
-            DB::table('game_unit')->insert([
-                'id' => 100 + $i++, 'game_id' => self::CATALOGUE_GAME, 'unit_name' => $name, 'full_name' => null, 'faction_key' => null,
-                'build_options' => $options, 'stats' => $stats, 'facts_digest' => 'd'.$name, 'source_version' => '1',
-                'removed_at' => null, 'last_seen_at' => $now, 'created_at' => $now, 'updated_at' => $now, 'snippet' => null, 'morph_targets' => '[]',
-            ]);
+            DB::table('game_unit')->insert($this->unitRow(100 + $i++, self::CATALOGUE_GAME, $name, ['build_options' => $options, 'stats' => $stats]));
         }
         DB::table('game_milestone_unit')->insert(['game_id' => self::CATALOGUE_GAME, 'unit_name' => 'unit9', 'label' => 'Radar', 'created_at' => $now, 'updated_at' => $now]);
     }
