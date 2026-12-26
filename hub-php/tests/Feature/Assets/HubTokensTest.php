@@ -22,8 +22,6 @@ class HubTokensTest extends TestCase
 
     private const ALICE = 'aaaaaaaa-0000-4000-8000-00000000000a';
 
-    private const DUPLICATE = 'dddddddd-0000-4000-8000-00000000000d';
-
     private const PROVIDER_ID = '4242';
 
     private const LOOPBACK = 'http://127.0.0.1:41234/oauth2callback?state=coilbox-state';
@@ -182,15 +180,6 @@ class HubTokensTest extends TestCase
         $this->refresh($owners['refresh_token'])->assertStatus(400)->assertJsonPath('error_code', 'refresh_token_not_found');
         $this->getJson('/api/v1/profile', ['Authorization' => 'Bearer '.$owners['access_token']])->assertStatus(401);
         $this->assertSame(0, DB::table('auth_refresh_token')->count());
-    }
-
-    public function test_users_duplicates_lists_the_second_accounts_coilbox_made_through_supabase(): void
-    {
-        // The second account the hub added when Coilbox signed in through Supabase, before #636.
-        $this->account(self::DUPLICATE, 'alice@example.test', [], ['copy_hash' => '']);
-
-        $this->artisan('users:duplicates')->expectsOutputToContain('added from Coilbox after the browser sign in moved: 1.')
-            ->expectsOutputToContain(self::DUPLICATE)->assertExitCode(0);
     }
 
     public function test_bearer_takes_a_hub_token_and_refuses_a_supabase_one(): void
@@ -365,9 +354,9 @@ class HubTokensTest extends TestCase
     }
 
     /** @param list<array{string, string}> $identities */
-    private function account(string $id, string $email, array $identities, array $extra = []): void
+    private function account(string $id, string $email, array $identities): void
     {
-        DB::table('auth_user')->insert($extra + [
+        DB::table('auth_user')->insert([
             'id' => $id, 'email' => $email, 'email_confirmed_at' => '2026-01-01 00:00:00.000000',
             'app_metadata' => '{}', 'user_metadata' => '{}', 'is_anonymous' => false,
             'created_at' => '2026-01-01 00:00:00.000000', 'copied_at' => '2026-11-19 00:00:00.000000', 'copy_hash' => str_repeat('0', 40),

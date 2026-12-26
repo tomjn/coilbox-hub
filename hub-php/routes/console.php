@@ -130,23 +130,6 @@ Artisan::command('users:ban {user : The account id, or its email} {--until= : Wh
     return 0;
 })->purpose('Ban an account from signing in, or lift a ban');
 
-Artisan::command('users:duplicates', function () {
-    // Made when somebody signed in to Coilbox through Supabase after the
-    // browser sign in moved, with a provider a hub account already held. The
-    // hub added the Supabase account without the provider.
-    $rows = DB::table('auth_user')->where('copy_hash', '')
-        ->whereNotExists(fn ($query) => $query->select(DB::raw(1))->from('auth_identity')->whereColumn('auth_identity.user_id', 'auth_user.id'))
-        ->orderBy('created_at')->get(['id', 'email', 'created_at']);
-    $this->line(sprintf('Accounts with no provider, added from Coilbox after the browser sign in moved: %d.', $rows->count()));
-    foreach ($rows as $row) {
-        $same = $row->email === null ? [] : DB::table('auth_user')->where('id', '!=', $row->id)
-            ->whereRaw('lower(email) = ?', [mb_strtolower((string) $row->email)])->pluck('id')->all();
-        $this->line(sprintf('%s  %s  made %s  same email: %s', $row->id, $row->email ?? 'no email', $row->created_at, $same === [] ? 'none' : implode(', ', $same)));
-    }
-
-    return 0;
-})->purpose('List the second accounts made by signing in to Coilbox through Supabase after the browser sign in moved. Writes nothing');
-
 Artisan::command('promotion:token', function () {
     $made = JobToken::make();
     $this->line('Token, for the PROMOTION_TOKEN secret in tomjn/coilbox-assets. It is not stored anywhere else:');
