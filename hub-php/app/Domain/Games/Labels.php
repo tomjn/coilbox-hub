@@ -63,7 +63,7 @@ final class Labels
             return null;
         }
 
-        return 'Play as '.Js::listFormat($factionNames, 'disjunction').'.';
+        return 'Play as '.Js::listFormat($factionNames).'.';
     }
 
     /** "0 community items" under a link reads as a dead end, so nothing held says so. */

@@ -146,7 +146,7 @@ final class Query
             );
         }
         foreach (Sources::games($ids) as $id => $copies) {
-            $out[$id] = [...$out[$id], ...(is_array($copies) ? $copies : [])];
+            $out[$id] = [...$out[$id], ...$copies];
         }
 
         return $out;

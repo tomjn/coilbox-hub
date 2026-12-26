@@ -96,10 +96,9 @@ final class Js
         return mb_check_encoding($decoded, 'UTF-8') ? $decoded : null;
     }
 
-    /** `new Intl.ListFormat("en", { type })`: "a", "a or b", "a, b, or c". */
-    public static function listFormat(array $items, string $type = 'conjunction'): string
+    /** `new Intl.ListFormat("en", { type: "disjunction" })`: "a", "a or b", "a, b, or c". */
+    public static function listFormat(array $items): string
     {
-        $word = $type === 'disjunction' ? 'or' : 'and';
         $count = count($items);
         if ($count === 0) {
             return '';
@@ -108,10 +107,10 @@ final class Js
             return (string) $items[0];
         }
         if ($count === 2) {
-            return $items[0].' '.$word.' '.$items[1];
+            return $items[0].' or '.$items[1];
         }
 
-        return implode(', ', array_slice($items, 0, -1)).', '.$word.' '.$items[$count - 1];
+        return implode(', ', array_slice($items, 0, -1)).', or '.$items[$count - 1];
     }
 
     /**
@@ -187,7 +186,6 @@ final class Js
         $negative = $float < 0;
         [$mantissa, $exponent] = explode('e', ltrim($repr, '-'));
         $digits = rtrim(str_replace('.', '', $mantissa), '0');
-        $digits = $digits === '' ? '0' : $digits;
         $k = strlen($digits);
         $n = (int) $exponent + 1;
 

@@ -74,7 +74,7 @@ final class Cached
             return [
                 'units' => array_map(fn (array $unit) => [
                     'unit' => $unit,
-                    'picture' => $pictures[$unit['unit_name']] ?? ['from' => 'placeholder', 'keyedOn' => 'unit', 'name' => $unit['unit_name'], 'footprint' => null],
+                    'picture' => $pictures[$unit['unit_name']],
                 ], $grid['units']),
                 'count' => $grid['count'],
                 'error' => $grid['error'],
