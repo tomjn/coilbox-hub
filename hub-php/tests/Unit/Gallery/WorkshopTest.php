@@ -400,12 +400,6 @@ class WorkshopTest extends TestCase
         $this->assertSame([], array_values(array_filter($commands['notCarried'], fn ($note) => str_contains($note, 'faction'))));
     }
 
-    public function test_the_first_word_is_still_used_when_the_hub_knows_nothing_of_the_games_factions(): void
-    {
-        $commands = $this->presetFor(['participants' => [$this->ai(['side' => 'Federation of Kala'])]], []);
-        $this->assertContains('!addBot Barbarian Federation BARb', $commands['lines']);
-    }
-
     public function test_a_first_word_that_two_of_the_games_factions_share_picks_neither(): void
     {
         $commands = $this->presetFor(

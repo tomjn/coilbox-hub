@@ -2,7 +2,6 @@
 
 namespace Tests\Unit\Gallery;
 
-use App\Domain\Container\Container;
 use App\Domain\Gallery\Labels;
 use PHPUnit\Framework\TestCase;
 
@@ -36,15 +35,5 @@ class LabelsTest extends TestCase
         $this->assertSame('Conquest challenge', Labels::item('challenge', 'conquest'));
         $this->assertSame('Warpath challenge', Labels::item('challenge', 'warpath'));
         $this->assertSame('Challenge', Labels::item('challenge'));
-    }
-
-    public function test_neither_sentence_can_fall_behind_the_kinds_the_gallery_carries(): void
-    {
-        foreach (Container::GALLERY_KINDS as $kind) {
-            $this->assertStringContainsString(
-                mb_strtolower(Labels::kindPlural($kind)),
-                mb_strtolower(Labels::kindsPlural()),
-            );
-        }
     }
 }

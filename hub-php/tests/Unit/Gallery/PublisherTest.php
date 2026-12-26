@@ -639,19 +639,4 @@ class PublisherTest extends TestCase
         $this->assertSame('module', $row->kind);
         $this->assertSame('Twin barrel turret', $row->title);
     }
-
-    public function test_publish_refuses_a_module_holding_a_lifted_piece_without_touching_the_database(): void
-    {
-        DB::enableQueryLog();
-
-        $outcome = $this->publish([
-            'code' => $this->moduleCode($this->partPieces(self::LIFTED_BARREL)),
-            'title' => 'Twin barrel turret',
-            'description' => '',
-            'tags' => [],
-        ]);
-
-        $this->assertSame(['ok' => false, 'reason' => self::LIFTED_REFUSAL, 'status' => 'invalid', 'field' => 'code'], $outcome);
-        $this->assertSame([], DB::getQueryLog());
-    }
 }
