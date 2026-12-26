@@ -676,6 +676,21 @@ function buildOrder(runs: BuildingRun[], units: Units, names: Names): string {
   );
 }
 
+/** "3 buildings, 1 terrain step, in build order". */
+function countCaption(shape: BlueprintShape): string {
+  const buildings = shape.squares.length;
+  const steps = shape.terrain.length;
+  return (
+    [
+      ...(buildings > 0
+        ? [`${buildings} ${buildings === 1 ? "building" : "buildings"}`]
+        : []),
+      ...(steps > 0 ? [`${steps} terrain ${steps === 1 ? "step" : "steps"}`] : []),
+    ].join(", ") +
+    (shape.ordered && buildings > 0 ? ", in build order" : "")
+  );
+}
+
 /** The item page's plan with its count line, designed for note and lists. */
 export function blueprintLayout(
   shape: BlueprintShape,
@@ -686,15 +701,6 @@ export function blueprintLayout(
   names: Names,
   roles: BuildingRoles,
 ): string {
-  const buildings = shape.squares.length;
-  const steps = shape.terrain.length;
-  const counts = [
-    ...(buildings > 0
-      ? [`${buildings} ${buildings === 1 ? "building" : "buildings"}`]
-      : []),
-    ...(steps > 0 ? [`${steps} terrain ${steps === 1 ? "step" : "steps"}`] : []),
-  ].join(", ");
-
   return (
     `<div class="flex flex-col gap-3">` +
     blueprintLayoutArt(
@@ -704,9 +710,7 @@ export function blueprintLayout(
       units,
       roles,
     ) +
-    `<p class="text-sm text-neutral-400">${esc(counts)}${
-      shape.ordered && buildings > 0 ? ", in build order" : ""
-    }</p>` +
+    `<p class="text-sm text-neutral-400">${esc(countCaption(shape))}</p>` +
     (designedFor
       ? `<p class="text-sm text-neutral-400">Designed for ${esc(designedFor)}</p>`
       : "") +
@@ -731,19 +735,7 @@ export function packBlueprints(
 ): string {
   const items = blueprints
     .map((layout) => {
-      const buildings = layout.shape.squares.length;
-      const steps = layout.shape.terrain.length;
       const ours = layout.game === null || layout.game === gameKey;
-      const caption =
-        [
-          ...(buildings > 0
-            ? [`${buildings} ${buildings === 1 ? "building" : "buildings"}`]
-            : []),
-          ...(steps > 0
-            ? [`${steps} terrain ${steps === 1 ? "step" : "steps"}`]
-            : []),
-        ].join(", ") +
-        (layout.shape.ordered && buildings > 0 ? ", in build order" : "");
       return (
         `<li class="flex flex-col gap-2">` +
         blueprintLayoutArt(
@@ -754,7 +746,7 @@ export function packBlueprints(
           ours ? roles : NO_ROLES,
         ) +
         `<p class="break-words text-sm text-neutral-100">${esc(layout.name.trim() || "Untitled layout")}</p>` +
-        `<p class="text-sm text-neutral-400">${esc(caption)}</p></li>`
+        `<p class="text-sm text-neutral-400">${esc(countCaption(layout.shape))}</p></li>`
       );
     })
     .join("");
