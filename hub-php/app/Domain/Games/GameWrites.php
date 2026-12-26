@@ -36,9 +36,6 @@ final class GameWrites
     /** Columns stored as JSON. */
     private const JSON = ['links', 'conquest_factions'];
 
-    /** The art kinds and the columns each writes. */
-    private const ART = ['logo', 'banner', 'card'];
-
     /**
      * Changes the rows of `$table` that belong to the editor's game and match
      * `$where`. Answers how many rows that was. None means the row is gone or
@@ -118,7 +115,7 @@ final class GameWrites
      */
     public static function setArt(string $gameId, string $kind, ?string $path, ?string $hash = null): void
     {
-        if (! in_array($kind, self::ART, true)) {
+        if (! in_array($kind, GameArt::KINDS, true)) {
             throw new InvalidArgumentException('No game art kind '.$kind.'.');
         }
         DB::transaction(function () use ($gameId, $kind, $path, $hash) {
