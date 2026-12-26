@@ -61,7 +61,7 @@ final class AnalysisLog
      */
     public function unitCounts(): array
     {
-        $over = $this->first('game_over');
+        $over = self::first($this->lines, 'game_over');
         $counts = [];
         foreach (is_array($over['teams'] ?? null) ? $over['teams'] : [] as $team) {
             if (is_array($team) && is_int($team['team'] ?? null)) {
@@ -93,7 +93,7 @@ final class AnalysisLog
      */
     public function difference(object $replay, array $teams): ?array
     {
-        $header = $this->first('header');
+        $header = self::first($this->lines, 'header');
         if ($header === null) {
             return ['no_header', 'The log has no header line, so the logger never started.'];
         }
@@ -103,7 +103,7 @@ final class AnalysisLog
         if (($header['map'] ?? null) !== $replay->map) {
             return ['wrong_map', 'The run was on '.json_encode($header['map'] ?? null).', and the replay on "'.$replay->map.'".'];
         }
-        $over = $this->first('game_over');
+        $over = self::first($this->lines, 'game_over');
         if ($over === null) {
             return ['no_game_over', 'The log has no game over line, so the run did not finish.'];
         }
@@ -198,10 +198,15 @@ final class AnalysisLog
             && array_filter($teams, fn (object $team) => (int) $team->samples > 0) === [];
     }
 
-    /** @return array<string, mixed>|null */
-    private function first(string $kind): ?array
+    /**
+     * The first line of a kind, in the order given.
+     *
+     * @param  list<array<string, mixed>>  $lines
+     * @return array<string, mixed>|null
+     */
+    public static function first(array $lines, string $kind): ?array
     {
-        foreach ($this->lines as $line) {
+        foreach ($lines as $line) {
             if ($line['kind'] === $kind) {
                 return $line;
             }

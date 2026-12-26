@@ -53,8 +53,8 @@ final class AnalysisFacts
     public static function of(AnalysisLog $log, object $replay, array $teams): array
     {
         $lines = $log->lines;
-        $header = self::first($lines, 'header') ?? [];
-        $over = self::first($lines, 'game_over') ?? [];
+        $header = AnalysisLog::first($lines, 'header') ?? [];
+        $over = AnalysisLog::first($lines, 'game_over') ?? [];
         $endFrame = self::num($over['frame'] ?? null) ?? 0;
         $units = self::units($replay);
         $allies = [];
@@ -103,7 +103,7 @@ final class AnalysisFacts
      */
     private static function firstHelp(array $lines, array $allies, string $kind, callable $counts): array
     {
-        $start = self::num(self::first($lines, 'game_start')['frame'] ?? null) ?? 0;
+        $start = self::num(AnalysisLog::first($lines, 'game_start')['frame'] ?? null) ?? 0;
         $out = [];
         foreach ($lines as $line) {
             $frame = self::num($line['frame'] ?? null);
@@ -133,7 +133,7 @@ final class AnalysisFacts
      */
     private static function firsts(array $lines, array $units, array $allies): array
     {
-        $start = self::num(self::first($lines, 'game_start')['frame'] ?? null) ?? 0;
+        $start = self::num(AnalysisLog::first($lines, 'game_start')['frame'] ?? null) ?? 0;
         $out = [];
         foreach (array_keys($allies) as $team) {
             $out[$team] = [];
@@ -508,12 +508,12 @@ final class AnalysisFacts
      */
     private static function awards(array $lines, array $ordered, array $units, array $allies): array
     {
-        $over = self::first($lines, 'game_over');
+        $over = AnalysisLog::first($lines, 'game_over');
         $endFrame = self::num($over['frame'] ?? null);
         if ($over === null || $endFrame === null) {
             return ['awards' => [], 'unpriced' => 0];
         }
-        $startFrame = self::num(self::first($lines, 'game_start')['frame'] ?? null) ?? 0;
+        $startFrame = self::num(AnalysisLog::first($lines, 'game_start')['frame'] ?? null) ?? 0;
 
         $economy = $fighting = $killed = [];
         $watches = [];
@@ -659,18 +659,6 @@ final class AnalysisFacts
         }
 
         return $out;
-    }
-
-    /** @param list<array<string, mixed>> $lines @return array<string, mixed>|null */
-    private static function first(array $lines, string $kind): ?array
-    {
-        foreach ($lines as $line) {
-            if ($line['kind'] === $kind) {
-                return $line;
-            }
-        }
-
-        return null;
     }
 
     private static function num(mixed $value): int|float|null
