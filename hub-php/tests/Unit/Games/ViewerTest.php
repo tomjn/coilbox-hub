@@ -13,9 +13,10 @@ use Tests\Concerns\SeedsGameUnitFacts;
 use Tests\TestCase;
 
 /**
- * Who sees a hidden game or release on the games listing, the releases list,
- * a game's page and its sides (#990). Somebody signed out and a signed in
- * stranger see neither. An owner sees their own. A moderator sees them all.
+ * Who sees a hidden game or release (#990). The games listing, the releases
+ * list and the sides leave them out for everybody. On a game's page somebody
+ * signed out and a signed in stranger see neither, an owner sees their own and
+ * a moderator sees them all.
  */
 class ViewerTest extends TestCase
 {
@@ -57,29 +58,19 @@ class ViewerTest extends TestCase
             ->update(['hidden_at' => Carbon::parse($at)->utc()->format('Y-m-d H:i:s.u')]);
     }
 
-    /** @return list<string> */
-    private static function listed(Viewer $viewer): array
-    {
-        $names = array_column(Query::fetchGames($viewer)['games'], 'shortname');
-        sort($names);
-
-        return $names;
-    }
-
     public function test_somebody_signed_out_sees_no_hidden_game_or_release(): void
     {
         $viewer = Viewer::anyone();
 
-        $this->assertSame(['MUT', 'OTHER', 'SEEN'], self::listed($viewer));
-        $this->assertSame(['seen' => ['1.0'], 'other' => ['8.0']], Query::fetchReleases($viewer));
+        $this->assertSame(['seen' => ['1.0'], 'other' => ['8.0']], Query::fetchReleases());
         $this->assertNull(Page::loadGamePage('HID', $viewer));
         $this->assertNull(Page::loadGamePage('HIDMUT', $viewer));
         $this->assertSame('1.0', Page::loadGamePage('SEEN', $viewer)['release']);
         $this->assertSame('8.0', Page::loadGamePage('OTHER', $viewer)['release']);
         $this->assertSame([], Page::loadGamePage('SEEN', $viewer)['mutators']);
         $this->assertNull(Page::loadGamePage('MUT', $viewer)['base']);
-        $this->assertSame([], Sides::loadGameSides(['HID'], $viewer));
-        $this->assertSame([], Sides::sampleUnits(['HID'], viewer: $viewer));
+        $this->assertSame([], Sides::loadGameSides(['HID']));
+        $this->assertSame([], Sides::sampleUnits(['HID']));
     }
 
     public function test_the_default_viewer_is_somebody_signed_out(): void
@@ -92,38 +83,29 @@ class ViewerTest extends TestCase
     {
         $viewer = new Viewer(self::STRANGER);
 
-        $this->assertSame(['MUT', 'OTHER', 'SEEN'], self::listed($viewer));
-        $this->assertSame(['seen' => ['1.0'], 'other' => ['8.0']], Query::fetchReleases($viewer));
         $this->assertNull(Page::loadGamePage('HID', $viewer));
         $this->assertSame('1.0', Page::loadGamePage('SEEN', $viewer)['release']);
         $this->assertNull(Page::loadGamePage('MUT', $viewer)['base']);
-        $this->assertSame([], Sides::sampleUnits(['HID'], viewer: $viewer));
     }
 
     public function test_an_owner_sees_their_own_hidden_games_and_releases_and_nobody_elses(): void
     {
         $viewer = new Viewer(self::OWNER);
 
-        $this->assertSame(['HID', 'HIDMUT', 'MUT', 'OTHER', 'SEEN'], self::listed($viewer));
-        $this->assertSame(['seen' => ['2.0', '1.0'], 'hid' => ['0.1'], 'other' => ['8.0']], Query::fetchReleases($viewer));
         $this->assertSame('0.1', Page::loadGamePage('HID', $viewer)['release']);
         $this->assertSame('2.0', Page::loadGamePage('SEEN', $viewer)['release']);
         $this->assertSame('8.0', Page::loadGamePage('OTHER', $viewer)['release']);
         $this->assertSame([['shortname' => 'HIDMUT', 'title' => 'HIDMUT']], Page::loadGamePage('SEEN', $viewer)['mutators']);
         $this->assertSame(['shortname' => 'HID', 'title' => 'HID'], Page::loadGamePage('MUT', $viewer)['base']);
-        $this->assertSame(['HID'], array_keys(Sides::sampleUnits(['HID'], viewer: $viewer)));
     }
 
     public function test_a_moderator_sees_every_hidden_game_and_release(): void
     {
         $viewer = new Viewer(self::MODERATOR, moderator: true);
 
-        $this->assertSame(['HID', 'HIDMUT', 'MUT', 'OTHER', 'SEEN'], self::listed($viewer));
-        $this->assertSame(['seen' => ['2.0', '1.0'], 'other' => ['9.0', '8.0'], 'hid' => ['0.1']], Query::fetchReleases($viewer));
         $this->assertSame('0.1', Page::loadGamePage('HID', $viewer)['release']);
         $this->assertSame('9.0', Page::loadGamePage('OTHER', $viewer)['release']);
         $this->assertSame([['shortname' => 'HIDMUT', 'title' => 'HIDMUT']], Page::loadGamePage('SEEN', $viewer)['mutators']);
         $this->assertSame(['shortname' => 'HID', 'title' => 'HID'], Page::loadGamePage('MUT', $viewer)['base']);
-        $this->assertSame(['HID'], array_keys(Sides::sampleUnits(['HID'], viewer: $viewer)));
     }
 }

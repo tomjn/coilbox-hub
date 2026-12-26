@@ -54,15 +54,15 @@ final class Query
     }
 
     /**
-     * Every game the viewer may see, keyed as {@see GAME_SUMMARY_COLUMNS}, in
-     * the listing's order.
+     * Every game somebody signed out may see, keyed as
+     * {@see GAME_SUMMARY_COLUMNS}, in the listing's order.
      *
      * @return array{games: list<array>, error: string|null}
      */
-    public static function fetchGames(?Viewer $viewer = null): array
+    public static function fetchGames(): array
     {
         try {
-            $games = ($viewer ?? Viewer::anyone())->games(DB::table('game as g'))
+            $games = Viewer::anyone()->games(DB::table('game as g'))
                 ->get(['g.id', 'g.links', ...array_map(fn (string $column) => 'g.'.$column, self::STORED)])
                 ->map(fn ($row) => (array) $row)->all();
             $counts = self::counts($games);
@@ -160,10 +160,10 @@ final class Query
      *
      * @return array<string, list<string>>|null
      */
-    public static function fetchReleases(?Viewer $viewer = null): ?array
+    public static function fetchReleases(): ?array
     {
         try {
-            $query = ($viewer ?? Viewer::anyone())->versions(DB::table('game_version as v')->join('game as g', 'g.id', '=', 'v.game_id'))
+            $query = Viewer::anyone()->versions(DB::table('game_version as v')->join('game as g', 'g.id', '=', 'v.game_id'))
                 ->orderByRaw('v.last_seen_at is null desc')->orderByDesc('v.last_seen_at');
             $rows = TextOrder::orderBy($query, 'v.version')->get(['v.version', 'g.shortname']);
         } catch (QueryException) {
