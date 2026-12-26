@@ -12,7 +12,8 @@ use Illuminate\View\View;
 
 /**
  * `/moderation/archives`, maps and games uploaded to hub mirrors: the ones
- * players reported as not matching their facts, then the newest uploads.
+ * players reported as not matching their facts, then the newest uploads and
+ * the newest removals.
  */
 class ArchivesController extends ModerationController
 {
@@ -36,6 +37,7 @@ class ArchivesController extends ModerationController
             'error' => ! is_array($data),
             'reported' => is_array($data['reported'] ?? null) ? $data['reported'] : [],
             'recent' => is_array($data['recent'] ?? null) ? $data['recent'] : [],
+            'removed' => is_array($data['removed'] ?? null) ? $data['removed'] : [],
         ]);
     }
 

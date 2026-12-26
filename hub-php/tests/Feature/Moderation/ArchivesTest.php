@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Moderation;
 
+use App\Domain\Mirrors\B64;
 use App\Domain\Mirrors\Removal;
 use App\Support\HubCache;
 use Illuminate\Support\Facades\DB;
@@ -162,6 +163,42 @@ class ArchivesTest extends ModerationTestCase
 
         $archive = DB::table('archive')->find(self::ARCHIVE);
         $this->assertSame(['removed', 'other', 'Asked by the author', self::MODERATOR], [$archive->state, $archive->removal_reason, $archive->removal_note, $archive->removed_by]);
+    }
+
+    public function test_the_moderation_page_lists_removals_newest_first_with_the_note_and_who_removed_each(): void
+    {
+        $this->grantCapability();
+        DB::table('profile')->insert(['user_id' => self::MODERATOR, 'display_name' => 'Mod One', 'created_at' => '2026-10-01 00:00:00.000000', 'updated_at' => '2026-10-01 00:00:00.000000']);
+        $this->moderationMirror('jj-darkstars');
+        $this->comet(self::UPLOADER, ['state' => 'removed', 'removed_at' => '2026-11-19 12:00:00.000000', 'removal_reason' => 'rights', 'removal_note' => 'Asked by the author', 'removed_by' => self::MODERATOR]);
+        $this->moderationCopy(self::ARCHIVE, 'jj-darkstars');
+        $this->moderationArchive('22222222-0000-4000-8000-000000000009', [
+            'filename' => 'Older.sd7', 'filename_lower' => 'older.sd7',
+            'state' => 'removed', 'removed_at' => '2026-11-18 12:00:00.000000', 'removal_reason' => 'withdrawn', 'removed_by' => self::UPLOADER,
+        ]);
+
+        $this->signedIn()->get('/moderation/archives')
+            ->assertOk()
+            ->assertSeeInOrder([
+                'Nothing has been uploaded yet.', 'id="archives-removed"',
+                'Comet Catcher.sd7', Removal::LABELS['rights'], 'Asked by the author', '<a href="/profile/'.self::MODERATOR.'"', 'Mod One', '<time',
+                'Older.sd7', 'Withdrawn by its uploader', 'None', 'An account with no profile name', self::UPLOADER, '<time',
+            ], false)
+            ->assertDontSee('Download from')
+            ->assertDontSee('No healthy mirror holds a copy right now.')
+            ->assertDontSee('Remove it for good');
+    }
+
+    public function test_only_moderators_see_a_removal_note(): void
+    {
+        $this->seedCatalogue();
+        DB::table('game')->where('id', self::GAME)->update(['owner_user_id' => self::MODERATOR]);
+        $this->comet(self::MODERATOR, ['game_id' => self::GAME, 'state' => 'removed', 'removed_at' => '2026-11-19 12:00:00.000000', 'removal_reason' => 'rights', 'removal_note' => 'Secret note', 'removed_by' => self::UPLOADER]);
+        $keys = sodium_crypto_sign_keypair();
+        config(['hub.mirrors.secret_key' => B64::encode(sodium_crypto_sign_secretkey($keys))]);
+
+        $this->signedIn()->get('/account/uploads')->assertOk()->assertSee('Comet Catcher.sd7')->assertDontSee('Secret note')->assertDontSee(self::UPLOADER);
+        $this->get('/api/v1/catalogue')->assertOk()->assertSee('Comet Catcher.sd7')->assertDontSee('Secret note')->assertDontSee(self::UPLOADER);
     }
 
     public function test_other_without_a_note_is_answered_with_the_database_message(): void
