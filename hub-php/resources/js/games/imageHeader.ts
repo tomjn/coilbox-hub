@@ -1,25 +1,15 @@
-// Copied from the Next app's `lib/assets/imageHeader.ts`. The server
-// side is `App\Domain\Assets\ImageHeader`.
+// The server side is `App\Domain\Assets\ImageHeader`.
 
 /**
  * What the bytes of an upload actually are, read out of the first few kilobytes
  * (issue #105).
  *
- * Format only. Nothing here knows what a buildpic is or how big one may be:
- * `./caps` holds the policy and this holds the parsing, so a rule can change
- * without anyone touching a byte offset.
+ * Format only. The rules on how big a picture may be are the caller's, so one
+ * can change without anyone touching a byte offset.
  *
- * ## Why a header parser and not an image library
- *
- * `sharp` is present in `node_modules`, but as an optional native dependency of
- * `next` rather than a dependency of this project. Using it in a route would
- * make a request path depend on another package's install tree, and declaring
- * it properly pulls a native module and a platform binary per architecture into
- * the function bundle for three facts.
- *
- * Those three facts are all in the first header of both formats: PNG puts them
- * in IHDR at a fixed offset, and WebP puts them in the first RIFF chunk. Neither
- * needs a decoder, which also means untrusted bytes never reach one.
+ * It parses headers and uses no image library: the facts are all near the start
+ * of a PNG (IHDR) or a WebP (RIFF chunks), and untrusted bytes never reach a
+ * decoder.
  *
  * The parse is deliberately shallow. It reads what the file says about itself
  * and does not verify that the rest of the file agrees, because the alternative
@@ -36,16 +26,10 @@
  * chunks came first, and it bounds the scan: a file whose image chunk is past
  * this is unreadable rather than worth streaming more of.
  *
- * 4096 was enough while every WebP here came from `sharp` or `libwebp`
- * (`imageHeader.test.ts`'s frozen samples). A browser's own encoder is
- * different: Chrome's `canvas.toBlob("image/webp")` puts an `ALPH` chunk
- * (the alpha plane, compressed but real image data, not metadata) before the
- * `VP8 ` chunk this scan is looking for. Measured against Chromium while
- * building #359: a 1024x1024 transparent PNG, resized to fit a 2048x448
- * banner box (448x448 for that source), put its `VP8 ` chunk at byte 4128 -
- * past the old 4096 bound, so the upload was refused as unreadable. 65536
- * leaves over an order of magnitude of headroom above that measurement, and
- * is still small next to the 512 KiB a picture may weigh in total.
+ * 4096 was too little: Chrome's `canvas.toBlob("image/webp")` puts an `ALPH`
+ * chunk before the `VP8 ` one, and a 448x448 transparent PNG converted while
+ * building #359 put it at byte 4128. 65536 leaves over ten times that room and
+ * is small next to the 512 KiB a picture may weigh.
  */
 export const IMAGE_HEADER_BYTES = 65536;
 
@@ -165,10 +149,7 @@ function readWebp(bytes: Uint8Array): ImageHeader | null {
  * What the bytes say they are, or null when they are not a PNG or a WebP the
  * hub can measure.
  *
- * Null rather than a throw, and null rather than a guess. The caller turns it
- * into a refusal, which is the honest answer for bytes whose dimensions cannot
- * be established: every cap in `./caps` is a statement about pixels, and none of
- * them can be applied to a file nobody can measure.
+ * Null rather than a throw or a guess. The caller turns it into a refusal.
  */
 export function readImageHeader(bytes: Uint8Array): ImageHeader | null {
   const header = readPng(bytes) ?? readWebp(bytes);

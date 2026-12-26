@@ -1,4 +1,4 @@
-<!-- The coilbox mark as the browser tab icon, matching components/CoilLogo.tsx.
+<!-- The coilbox mark as the browser tab icon, matching components/coil-logo.blade.php.
      The dark plate is here because the mark is a thin outline: on a light tab
      strip a bare light stroke would vanish. -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">

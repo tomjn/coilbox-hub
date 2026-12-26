@@ -135,7 +135,6 @@
             // Asks the hub what it makes of the code, so a wrong paste shows
             // before Publish. A failed check says nothing and Publish still decides.
             const check = async () => {
-                // A reply for an older box is dropped, whatever order they arrive in.
                 const value = code.value.trim();
                 if (value === checked) return;
                 checked = value;

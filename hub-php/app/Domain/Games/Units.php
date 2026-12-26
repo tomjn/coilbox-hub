@@ -4,6 +4,7 @@ namespace App\Domain\Games;
 
 use App\Domain\Assets\Asset;
 use App\Domain\Assets\AssetResolver;
+use App\Domain\Gallery\GalleryQuery;
 use App\Support\HubCache;
 use App\Support\TextOrder;
 use Closure;
@@ -28,9 +29,6 @@ final class Units
 {
     public const UNIT_PAGE_SIZE = 48;
 
-    /** `Number.MAX_SAFE_INTEGER`. */
-    private const MAX_SAFE_INTEGER = 9007199254740991;
-
     /**
      * The grid's own shape of the query string, parsed and bounded. Values may
      * be strings or lists of them, as a query string arrives.
@@ -54,8 +52,7 @@ final class Units
         $faction = $faction === null ? '' : Js::trim($faction);
 
         $page = self::jsNumber($first($params['page'] ?? null));
-        $valid = is_finite($page) && floor($page) === $page && abs($page) <= self::MAX_SAFE_INTEGER
-            && $page > 1 && $page <= self::maxPage(self::UNIT_PAGE_SIZE);
+        $valid = floor($page) === $page && $page > 1 && $page <= GalleryQuery::maxPage(self::UNIT_PAGE_SIZE);
 
         return [
             'q' => $q === '' ? null : $q,
@@ -893,14 +890,6 @@ final class Units
 
             return null;
         }
-    }
-
-    /**
-     * The highest page whose first row number is still a safe integer.
-     */
-    private static function maxPage(int $pageSize): int
-    {
-        return intdiv(self::MAX_SAFE_INTEGER, $pageSize);
     }
 
     /** JavaScript's `Number(string)`, which is NaN for anything it cannot read. */

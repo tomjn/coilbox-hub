@@ -35,6 +35,16 @@ final class Api
         return new JsonResponse(['error' => $message], $status, self::CORS_HEADERS + ['Cache-Control' => 'no-store'], self::JSON_FLAGS);
     }
 
+    /**
+     * A refusal a domain class hands its controller, with a reason code beside the words.
+     *
+     * @return array{status: int, body: array{error: string, reason: string}}
+     */
+    public static function refusal(int $status, string $message, string $reason): array
+    {
+        return ['status' => $status, 'body' => ['error' => $message, 'reason' => $reason]];
+    }
+
     public static function preflight(): Response
     {
         return new Response('', 204, self::CORS_HEADERS);

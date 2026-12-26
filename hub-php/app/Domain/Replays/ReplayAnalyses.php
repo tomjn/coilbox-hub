@@ -3,6 +3,7 @@
 namespace App\Domain\Replays;
 
 use App\Jobs\CheckReplayAnalysis;
+use App\Support\Api;
 use App\Support\Bearer;
 use Illuminate\Support\Facades\DB;
 
@@ -21,22 +22,22 @@ final class ReplayAnalyses
     public static function submit(Bearer $auth, string $gameId, string $raw): array
     {
         if (preg_match(self::GAME_ID, $gameId) !== 1) {
-            return self::fail(400, 'The game id must be 32 lower case hex characters.', 'bad_request');
+            return Api::refusal(400, 'The game id must be 32 lower case hex characters.', 'bad_request');
         }
         $json = json_decode($raw, true);
         if (! is_array($json) || ($json !== [] && array_is_list($json))) {
-            return self::fail(400, 'Send the analysis as a JSON object.', 'bad_request');
+            return Api::refusal(400, 'Send the analysis as a JSON object.', 'bad_request');
         }
         $version = $json['logger_version'] ?? null;
         if (! is_int($version) || $version < 1) {
-            return self::fail(400, 'logger_version must be the whole number Coilbox stamps on the run, at least 1.', 'bad_request');
+            return Api::refusal(400, 'logger_version must be the whole number Coilbox stamps on the run, at least 1.', 'bad_request');
         }
         $events = $json['events'] ?? null;
         if (! is_string($events) || trim($events) === '') {
-            return self::fail(400, 'events must be the run\'s events.jsonl, as text.', 'bad_request');
+            return Api::refusal(400, 'events must be the run\'s events.jsonl, as text.', 'bad_request');
         }
         if (DB::table('replay')->where('game_id', $gameId)->where('state', 'listed')->doesntExist()) {
-            return self::fail(404, 'The hub has no listed replay with this game id.', 'not_listed');
+            return Api::refusal(404, 'The hub has no listed replay with this game id.', 'not_listed');
         }
 
         $sha256 = hash('sha256', $events);
@@ -179,11 +180,5 @@ final class ReplayAnalyses
     {
         return ['id' => (int) $row->id, 'game_id' => $row->game_id, 'logger_version' => (int) $row->logger_version,
             'state' => $row->state, 'reason' => $row->reason];
-    }
-
-    /** @return array{status: int, body: array<string, mixed>} */
-    private static function fail(int $status, string $message, string $reason): array
-    {
-        return ['status' => $status, 'body' => ['error' => $message, 'reason' => $reason]];
     }
 }

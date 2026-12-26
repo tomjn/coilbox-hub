@@ -64,27 +64,6 @@ final class Js
         return strtr(rawurlencode($value), ['%21' => '!', '%27' => "'", '%28' => '(', '%29' => ')', '%2A' => '*']);
     }
 
-    /**
-     * `new URLSearchParams(pairs).toString()`: form encoding, with `*-._`
-     * left alone and a space written as `+`.
-     *
-     * @param  array<string, string>  $pairs
-     */
-    public static function searchParams(array $pairs): string
-    {
-        $parts = [];
-        foreach ($pairs as $key => $value) {
-            $parts[] = self::formEncode((string) $key).'='.self::formEncode((string) $value);
-        }
-
-        return implode('&', $parts);
-    }
-
-    private static function formEncode(string $value): string
-    {
-        return strtr(rawurlencode($value), ['%20' => '+', '%2A' => '*', '~' => '%7E']);
-    }
-
     /** `decodeURIComponent`, or null where JavaScript would throw. */
     public static function decodeURIComponent(string $value): ?string
     {

@@ -1,7 +1,7 @@
 // The map listing's small enhancements. The listing works without them.
 
-// "/" focuses the search box, as components/SearchShortcut.tsx did, unless
-// the reader is typing somewhere or holding a modifier.
+// "/" focuses the search box, unless the reader is typing somewhere or
+// holding a modifier.
 const TEXT_FIELDS = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
 
 export function shouldFocusSearch(event) {
@@ -28,9 +28,8 @@ for (const field of document.querySelectorAll('[data-submit-on-change]')) {
     field.addEventListener('change', () => field.form?.requestSubmit());
 }
 
-// A submitted form dims its button until the next page arrives, as
-// components/BusyForm.tsx did. Restored when the page comes back from the
-// back and forward cache.
+// A submitted form dims its button until the next page arrives. Restored when
+// the page comes back from the back and forward cache.
 for (const form of document.querySelectorAll('form[data-busy-form]')) {
     form.addEventListener('submit', () => form.setAttribute('aria-busy', 'true'));
 }

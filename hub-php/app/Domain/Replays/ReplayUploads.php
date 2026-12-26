@@ -7,6 +7,7 @@ use App\Domain\Mirrors\Uploads;
 use App\Domain\Mirrors\UploadToken;
 use App\Domain\Moderation\Access;
 use App\Jobs\CheckReplay;
+use App\Support\Api;
 use App\Support\Bearer;
 use App\Support\Site;
 use Carbon\CarbonImmutable;
@@ -29,22 +30,22 @@ final class ReplayUploads
     {
         $json = json_decode($raw, true);
         if (json_last_error() !== JSON_ERROR_NONE) {
-            return self::fail(400, 'The request body must be JSON.', 'bad_request');
+            return Api::refusal(400, 'The request body must be JSON.', 'bad_request');
         }
         $request = self::parse($json, $auth->autohost?->label);
         if (is_string($request)) {
-            return self::fail(400, $request, 'bad_request');
+            return Api::refusal(400, $request, 'bad_request');
         }
         // Only the summary can be checked now. #663 checks the name against the file, unless the sender seeded it.
         // An autohost that sends no summary seeds the match, and the check builds the summary from the file (#751).
         $seeded = $request['summary'] === null || ! ReplaySummary::names($request['summary'], $request['name']);
         if ($seeded && ! ReplaySeeders::has($auth->userId) && ! Access::isModerator($auth->caller)) {
-            return self::fail(422, 'Nobody called "'.$request['name'].'" played or watched this match.', 'not_in_replay');
+            return Api::refusal(422, 'Nobody called "'.$request['name'].'" played or watched this match.', 'not_in_replay');
         }
 
         $keys = HubKeys::fromConfig();
         if ($keys === null) {
-            return self::fail(503, 'Uploads are not set up on this hub yet.', 'not_configured');
+            return Api::refusal(503, 'Uploads are not set up on this hub yet.', 'not_configured');
         }
 
         // Two senders racing for a new match can deadlock on MariaDB, or the loser's insert can hit the
@@ -54,7 +55,7 @@ final class ReplayUploads
                 return DB::transaction(fn () => self::begin($auth->userId, $auth->autohost !== null, $request, $seeded, $keys), 3);
             } catch (UniqueConstraintViolationException) {
                 if ($try === 2) {
-                    return self::fail(409, 'Someone else is sending this match just now. Try again later.', 'uploading');
+                    return Api::refusal(409, 'Someone else is sending this match just now. Try again later.', 'uploading');
                 }
             }
         }
@@ -76,7 +77,7 @@ final class ReplayUploads
         }
 
         return DB::transaction(function () use ($mirrorId, $held) {
-            $now = self::now();
+            $now = now('UTC')->format('Y-m-d H:i:s.u');
             $gameIds = DB::table('replay')->where('state', 'uploading')->where('upload_mirror_id', $mirrorId)
                 ->whereIn('sha256', $held)->lockForUpdate()->pluck('game_id')->all();
             if ($gameIds === []) {
@@ -105,7 +106,7 @@ final class ReplayUploads
      */
     private static function begin(string $user, bool $autohost, array $request, bool $seeded, HubKeys $keys): array
     {
-        $now = self::now();
+        $now = now('UTC')->format('Y-m-d H:i:s.u');
         $gameId = $request['game_id'];
         $sender = ['game_id' => $gameId, 'user_id' => $user, 'name' => $request['name'], 'sent_at' => $now, 'seeded' => $seeded,
             'lobby_host' => $request['lobby']['host'] ?? null, 'lobby_port' => $request['lobby']['port'] ?? null, 'autohost' => $autohost];
@@ -113,7 +114,7 @@ final class ReplayUploads
 
         // A moderator took this match, or this file under another game id, down (#671).
         if ($row?->state === 'removed' || DB::table('replay')->where('sha256', $request['sha256'])->where('state', 'removed')->exists()) {
-            return self::fail(410, 'A moderator took this match down from the hub, so it cannot be sent again.', 'removed');
+            return Api::refusal(410, 'A moderator took this match down from the hub, so it cannot be sent again.', 'removed');
         }
 
         if ($row !== null && $row->state !== 'uploading') {
@@ -147,7 +148,7 @@ final class ReplayUploads
 
         $mirror = self::mirror($live ? $row->upload_mirror_id : null);
         if ($mirror === null) {
-            return self::fail(503, 'No mirror takes replays yet.', 'no_replay_mirror');
+            return Api::refusal(503, 'No mirror takes replays yet.', 'no_replay_mirror');
         }
 
         $until = CarbonImmutable::now('UTC')->addSeconds((int) config('hub.mirrors.reservation'));
@@ -251,19 +252,8 @@ final class ReplayUploads
         return ['game_id' => $gameId, 'sha256' => $sha256, 'size' => $size, 'name' => $name, 'summary' => $summary, 'lobby' => $lobby];
     }
 
-    private static function now(): string
-    {
-        return CarbonImmutable::now('UTC')->format('Y-m-d H:i:s.u');
-    }
-
     private static function epoch(string $stored): int
     {
         return CarbonImmutable::parse($stored, 'UTC')->getTimestamp();
-    }
-
-    /** @return array{status: int, body: array<string, mixed>} */
-    private static function fail(int $status, string $message, string $reason): array
-    {
-        return ['status' => $status, 'body' => ['error' => $message, 'reason' => $reason]];
     }
 }

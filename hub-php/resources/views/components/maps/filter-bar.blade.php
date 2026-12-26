@@ -31,7 +31,6 @@
         <a href="{{ $chip['href'] }}" @if ($chip['active']) aria-current="true" @endif class="inline-flex min-h-9 items-center rounded-md border bg-card px-3 text-sm font-medium transition-colors {{ $chip['active'] ? $chipOn : $chipOff }}">{{ $chip['label'] }}</a>
     @endforeach
 
-    {{-- A GET to this same route, so it works with scripting off. --}}
     <form class="group flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:min-w-auto sm:flex-auto" action="/maps" data-busy-form>
         @foreach ($filters['play'] as $type)
             <input type="hidden" name="play" value="{{ $type }}">

@@ -41,11 +41,10 @@ final class FactsWriter
             $isNew = $game === null;
             if ($game === null) {
                 // The first report of a shortname creates the game.
-                $startUnits = is_array($submission->start_units ?? null) ? self::texts($submission->start_units) : null;
                 $id = (string) Str::uuid();
                 DB::table('game')->insert(FactRows::stored('game', [
                     'id' => $id, 'shortname' => $shortname, 'display_name' => null, 'description' => null, 'links' => [],
-                    'start_units' => $startUnits, 'submitted_by' => $submittedBy, 'conquest_factions' => [],
+                    'start_units' => null, 'submitted_by' => $submittedBy, 'conquest_factions' => [],
                     'created_at' => $now, 'updated_at' => $now,
                 ]));
                 $game = DB::table('game')->where('id', $id)->lockForUpdate()->first();
@@ -311,7 +310,6 @@ final class FactsWriter
                         DB::table('game_unit_revision')->insert([...FactRows::stored('game_unit_revision', $revision), 'recorded_at' => $now]);
                     }
                 } elseif (! $exists) {
-                    self::check('game_unit_revision', $revision);
                     DB::table('game_unit_revision')->insert([...FactRows::stored('game_unit_revision', $revision), 'recorded_at' => $now]);
                     $outcome = 'recorded';
                 } else {
