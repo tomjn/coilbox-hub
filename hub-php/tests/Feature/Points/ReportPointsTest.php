@@ -5,12 +5,14 @@ namespace Tests\Feature\Points;
 use App\Domain\Container\Container;
 use App\Domain\Points\CommunityPoints;
 use Illuminate\Support\Facades\DB;
+use Tests\Concerns\SeedsMapRows;
 use Tests\Concerns\StartsWithNoPoints;
 use Tests\Feature\Moderation\ModerationTestCase;
 
 /** An upheld report earns its reporter 5 points. A dismissed one earns nothing. */
 class ReportPointsTest extends ModerationTestCase
 {
+    use SeedsMapRows;
     use StartsWithNoPoints;
 
     private const REPORTER = 'aaaaaaaa-0000-4000-8000-00000000000a';
@@ -30,12 +32,7 @@ class ReportPointsTest extends ModerationTestCase
             DB::table('profile')->insert(['user_id' => $id, 'display_name' => $name, 'created_at' => '2026-10-01 10:00:00.000000', 'updated_at' => '2026-10-01 10:00:00.000000']);
         }
         DB::table('user_capability')->insert(['user_id' => self::MODERATOR, 'capability' => 'can_moderate', 'granted_at' => '2026-10-01 10:00:00.000000']);
-        DB::table('map')->insert([
-            'id' => self::MAP, 'map_name' => 'Comet Catcher Remake', 'slug' => 'comet-catcher-remake', 'width_elmos' => 6144, 'height_elmos' => 6144,
-            'world_height_min' => -10.0, 'world_height_max' => 300.0, 'appearance' => '{}', 'curated_tags' => '[]', 'source_hash' => 'h',
-            'source_archive' => 'Comet Catcher Remake', 'catalog_version' => 1, 'facts_digest' => 'd',
-            'seen_at' => '2026-10-01 10:00:00.000000', 'created_at' => '2026-10-01 10:00:00.000000', 'updated_at' => '2026-10-01 10:00:00.000000',
-        ]);
+        $this->seedMap(self::MAP, 'Comet Catcher Remake', 'comet-catcher-remake');
         DB::table('item')->insert([
             'id' => self::ITEM, 'kind' => 'preset', 'kind_version' => Container::SUPPORTED_KIND_VERSIONS['preset'], 'title' => 'An item',
             'description' => '', 'tags' => '[]', 'container' => json_encode((object) ['format' => 'coilbox']), 'author_id' => self::REPORTER,

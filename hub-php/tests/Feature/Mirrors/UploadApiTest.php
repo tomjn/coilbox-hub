@@ -9,6 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
+use Tests\Concerns\SeedsMapRows;
 use Tests\TestCase;
 use Tests\Unit\Mirrors\MirrorFixtures;
 
@@ -17,6 +18,7 @@ class UploadApiTest extends TestCase
 {
     use MirrorFixtures;
     use RefreshDatabase;
+    use SeedsMapRows;
 
     private const USER = '11111111-1111-1111-1111-111111111111';
 
@@ -62,12 +64,7 @@ class UploadApiTest extends TestCase
     /** The hub has the facts of the map the default upload is for. */
     private function map(string $name = 'New Map 1.0', string $slug = 'new-map-1-0'): void
     {
-        DB::table('map')->insert([
-            'id' => 'aaaaaaaa-0000-4000-8000-000000000001', 'map_name' => $name, 'slug' => $slug, 'width_elmos' => 6144, 'height_elmos' => 6144,
-            'world_height_min' => -10.0, 'world_height_max' => 300.0, 'appearance' => '{}', 'curated_tags' => '[]', 'source_hash' => 'h',
-            'source_archive' => $name, 'catalog_version' => 1, 'facts_digest' => 'd',
-            'seen_at' => '2026-10-01 10:00:00.000000', 'created_at' => '2026-10-01 10:00:00.000000', 'updated_at' => '2026-10-01 10:00:00.000000',
-        ]);
+        $this->seedMap('aaaaaaaa-0000-4000-8000-000000000001', $name, $slug);
     }
 
     private function game(?string $owner = self::USER): void

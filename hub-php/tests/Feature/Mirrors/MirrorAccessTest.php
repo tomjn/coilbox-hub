@@ -8,6 +8,7 @@ use App\Domain\Mirrors\Registry;
 use App\Domain\Mirrors\Removal;
 use App\Domain\Mirrors\Uploads;
 use Illuminate\Support\Facades\DB;
+use Tests\Concerns\SeedsMapRows;
 use Tests\Feature\Moderation\ModerationTestCase;
 use Tests\Unit\Mirrors\MirrorFixtures;
 
@@ -20,6 +21,7 @@ use Tests\Unit\Mirrors\MirrorFixtures;
 class MirrorAccessTest extends ModerationTestCase
 {
     use MirrorFixtures;
+    use SeedsMapRows;
 
     private const UPLOADER = '11111111-1111-1111-1111-111111111111';
 
@@ -38,12 +40,7 @@ class MirrorAccessTest extends ModerationTestCase
             'public_key' => self::fixtureKeys()['mirror_public_key'], 'enabled' => true, 'healthy' => true,
             'created_at' => '2026-11-17 12:00:00.000000',
         ]);
-        DB::table('map')->insert([
-            'id' => self::MAP, 'map_name' => 'Comet Catcher 1.8', 'slug' => 'comet-catcher', 'width_elmos' => 6144, 'height_elmos' => 6144,
-            'world_height_min' => -10.0, 'world_height_max' => 300.0, 'appearance' => '{}', 'curated_tags' => '[]', 'source_hash' => 'h',
-            'source_archive' => 'Comet Catcher 1.8', 'catalog_version' => 1, 'facts_digest' => 'd', 'owner_user_id' => self::UPLOADER,
-            'seen_at' => '2026-10-01 10:00:00.000000', 'created_at' => '2026-10-01 10:00:00.000000', 'updated_at' => '2026-10-01 10:00:00.000000',
-        ]);
+        $this->seedMap(self::MAP, 'Comet Catcher 1.8', 'comet-catcher', ['owner_user_id' => self::UPLOADER]);
         DB::table('archive')->insert([
             'id' => self::ARCHIVE, 'sha256' => str_repeat('a', 64), 'filename' => 'Comet Catcher 1.8.sd7', 'filename_lower' => 'comet catcher 1.8.sd7',
             'kind' => 'map', 'internal_name' => 'Comet Catcher 1.8', 'version' => '', 'shortname' => null, 'author' => 'Beherith',
