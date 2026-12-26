@@ -812,7 +812,7 @@ final class ReplayPage
     {
         $facts = json_decode((string) DB::table('replay_analysis')->where('game_id', $gameId)->value('facts'), true);
 
-        return is_array($facts) && ($facts['v'] ?? null) === AnalysisFacts::VERSION ? $facts : null;
+        return is_array($facts) && in_array($facts['v'] ?? null, AnalysisFacts::READS, true) ? $facts : null;
     }
 
     /**

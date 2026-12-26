@@ -286,6 +286,35 @@ class ReplayAnalysisPageTest extends ModerationTestCase
         $this->get('/replays/'.self::SF)->assertOk()->assertSee('Value of living units');
     }
 
+    /** Version 1 has the same shape, with a team's finished units one short at most. */
+    public function test_facts_from_the_version_before_are_shown_until_they_are_counted_again(): void
+    {
+        $this->analysed();
+        $facts = json_decode(DB::table('replay_analysis')->value('facts'), true);
+        DB::table('replay_analysis')->update(['facts' => json_encode(['v' => 1] + $facts, JSON_PRESERVE_ZERO_FRACTION)]);
+
+        $this->get('/replays/'.self::SF)->assertOk()->assertSee('Value of living units');
+        $this->artisan('replays:analysis-facts')->expectsOutputToContain('Wrote 1 analysis.')->assertSuccessful();
+        $this->assertSame(2, json_decode(DB::table('replay_analysis')->value('facts'), true)['v']);
+    }
+
+    public function test_a_reused_unit_id_is_counted_after_its_first_unit_died_on_a_team_with_no_player(): void
+    {
+        $teams = [(object) ['team' => 0, 'ally_team' => 0, 'history' => null]];
+        $lines = [
+            ['kind' => 'header', 'format' => 1],
+            ['kind' => 'unit_finished', 'frame' => 30, 'unit' => 5, 'def' => 1, 'team' => 0],
+            ['kind' => 'unit_given', 'frame' => 60, 'unit' => 5, 'def' => 1, 'team' => 2, 'from' => 0],
+            ['kind' => 'unit_destroyed', 'frame' => 90, 'unit' => 5, 'def' => 1, 'team' => 2],
+            ['kind' => 'unit_finished', 'frame' => 120, 'unit' => 5, 'def' => 1, 'team' => 0],
+        ];
+        $log = AnalysisLog::parse(implode("\n", array_map('json_encode', $lines)));
+
+        $facts = AnalysisFacts::of($log, (object) ['game' => null, 'summary' => null], $teams);
+
+        $this->assertSame([['team' => 0, 'buildings' => 0, 'units' => 0, 'unknown' => 2, 'kills' => 0, 'losses' => 0]], $facts['teams']);
+    }
+
     public function test_recorded_awards_win_over_ones_worked_out(): void
     {
         DB::table('replay')->where('game_id', self::SF)->update(['extra' => json_encode(['bar.awards' => [['name' => 'sleep', 'team' => 1, 'value' => 30]]])]);

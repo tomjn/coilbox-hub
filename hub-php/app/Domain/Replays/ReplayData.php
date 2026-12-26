@@ -263,7 +263,7 @@ final class ReplayData
             $analysis = $analyses->get($id);
             $facts = $analysis === null ? null : json_decode((string) $analysis->facts, true);
             // Facts in another shape are read as none, as the replay page reads them.
-            $facts = is_array($facts) && ($facts['v'] ?? null) === AnalysisFacts::VERSION ? $facts : null;
+            $facts = is_array($facts) && in_array($facts['v'] ?? null, AnalysisFacts::READS, true) ? $facts : null;
             $counted = [];
             foreach ($facts['teams'] ?? [] as $t) {
                 $counted[(int) $t['team']] = $t;

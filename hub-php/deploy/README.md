@@ -281,6 +281,13 @@ Since #964 the hub checks analyses of Beyond All Reason replays an autohost reco
 
 These replays have no kept analysis, so runners are offered them again. A runner that already reported a failure on one is not offered it again until its logger or recorder version changes.
 
+## Counting finished units again
+
+A team's finished unit count could be one short (#1056). Kept analyses still show, but keep the old count until they are worked out again. Once the release with the fix is live, run these in `/srv/www/hub.coilbox.org/current`:
+
+1. `sudo -u www-data php artisan replays:analysis-facts --dry-run` lists every analysis kept in the old version and writes nothing.
+2. `sudo -u www-data php artisan replays:analysis-facts` works each one out again from its kept log. It can be run again.
+
 ## Map figures from replays
 
 Each map page's team sizes and faction win rates come from `replay_map_share`. Replays counted before the release that added them (#800) hold neither, so the page says "No data" for both until they are counted again. After that release, run these once in `/srv/www/hub.coilbox.org/current`:

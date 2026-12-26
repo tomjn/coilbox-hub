@@ -91,7 +91,7 @@ final class MapTotals
         $areas = StartAreas::of($starts, $facts['points']['start'] ?? [], $width, $height);
 
         $analysed = DB::table('replay_map_share as s')->join('replay_analysis as a', 'a.game_id', '=', 's.game_id')
-            ->where('s.map', $mapName)->where('a.facts->v', AnalysisFacts::VERSION)->count();
+            ->where('s.map', $mapName)->whereIn('a.facts->v', AnalysisFacts::READS)->count();
 
         $layers = [];
         foreach (self::grids($mapName, $facts) as $key => $grid) {
