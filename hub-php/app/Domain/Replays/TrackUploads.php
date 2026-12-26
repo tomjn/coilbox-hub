@@ -21,12 +21,10 @@ use Illuminate\Support\Str;
  */
 final class TrackUploads
 {
-    private const GAME_ID = '/\A[0-9a-f]{32}\z/';
-
     /** @return array{status: int, body: array<string, mixed>} */
     public static function start(Bearer $auth, string $gameId, string $raw): array
     {
-        if (preg_match(self::GAME_ID, $gameId) !== 1) {
+        if (! ReplayPage::isGameId($gameId)) {
             return Api::refusal(400, 'The game id must be 32 lower case hex characters.', 'bad_request');
         }
         $json = json_decode($raw, true);

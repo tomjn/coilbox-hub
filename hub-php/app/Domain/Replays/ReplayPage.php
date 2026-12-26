@@ -79,7 +79,7 @@ final class ReplayPage
     /** A game id as the hub keeps it. */
     public static function isGameId(string $value): bool
     {
-        return preg_match('/^[0-9a-f]{32}$/', $value) === 1;
+        return preg_match('/\A[0-9a-f]{32}\z/', $value) === 1;
     }
 
     /**
