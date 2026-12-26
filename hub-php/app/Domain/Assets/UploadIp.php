@@ -25,17 +25,7 @@ final class UploadIp
         // only one they cannot choose.
         $ip = (string) $request->server('REMOTE_ADDR', '');
 
-        return $ip !== '' && self::isIpAddress($ip) ? $ip : null;
-    }
-
-    /** Loose on purpose. It keeps junk out of the column. */
-    public static function isIpAddress(string $value): bool
-    {
-        if (preg_match('/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/D', $value, $m)) {
-            return (int) $m[1] <= 255 && (int) $m[2] <= 255 && (int) $m[3] <= 255 && (int) $m[4] <= 255;
-        }
-
-        return preg_match('/^[0-9a-f]{0,4}(:[0-9a-f]{0,4}){2,7}$/Di', $value) === 1;
+        return filter_var($ip, FILTER_VALIDATE_IP) !== false ? $ip : null;
     }
 
     /** Best effort. The row and the object are already written by the time this runs. */

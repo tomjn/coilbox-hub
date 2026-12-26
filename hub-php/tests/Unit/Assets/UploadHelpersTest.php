@@ -30,18 +30,15 @@ class UploadHelpersTest extends TestCase
         $unknown = $this->request(['x-real-ip' => '203.0.113.7']);
         $unknown->server->set('REMOTE_ADDR', '');
         $this->assertNull(UploadIp::clientIp($unknown));
-    }
 
-    public function test_what_counts_as_an_address(): void
-    {
-        $this->assertTrue(UploadIp::isIpAddress('203.0.113.7'));
-        $this->assertTrue(UploadIp::isIpAddress('2001:db8::1'));
-        $this->assertTrue(UploadIp::isIpAddress('::1'));
-        $this->assertFalse(UploadIp::isIpAddress('203.0.113.999'));
-        $this->assertFalse(UploadIp::isIpAddress('203.0.113'));
-        $this->assertFalse(UploadIp::isIpAddress(''));
-        $this->assertFalse(UploadIp::isIpAddress("'; delete from asset_upload_ip"));
-        $this->assertFalse(UploadIp::isIpAddress("203.0.113.7\n"));
+        foreach (['2001:db8::1', '::1'] as $address) {
+            $unknown->server->set('REMOTE_ADDR', $address);
+            $this->assertSame($address, UploadIp::clientIp($unknown));
+        }
+        foreach (['203.0.113.999', '203.0.113', "'; delete from asset_upload_ip", "203.0.113.7\n"] as $junk) {
+            $unknown->server->set('REMOTE_ADDR', $junk);
+            $this->assertNull(UploadIp::clientIp($unknown), var_export($junk, true));
+        }
     }
 
     private function held(array $over = []): array
