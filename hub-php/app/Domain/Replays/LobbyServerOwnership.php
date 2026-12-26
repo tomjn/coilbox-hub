@@ -3,9 +3,8 @@
 namespace App\Domain\Replays;
 
 use App\Domain\Games\Stored;
-use App\Support\Text;
+use App\Domain\Moderation\ListingOwnership;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -27,44 +26,18 @@ final class LobbyServerOwnership
         'notSent' => 'The form did not reach the hub. Reload the page and try again.',
     ];
 
-    /** The longest note, the same as a widget request's. */
-    public const MAX_NOTE = 2000;
+    public const MAX_NOTE = ListingOwnership::MAX_NOTE;
 
     /** Answers which of {@see MESSAGES} to show. */
     public static function request(string $userId, int $serverId, string $note): string
     {
-        $note = mb_substr(trim(Text::unixLines($note)), 0, self::MAX_NOTE);
-        $name = DB::table('profile')->where('user_id', $userId)->value('display_name');
-
-        return DB::transaction(function () use ($userId, $serverId, $note, $name) {
-            // Locked, so two requests sent at once cannot both pass the open check.
-            $server = DB::table('lobby_server')->where('id', $serverId)->lockForUpdate()->first(['owner_user_id']);
-            if ($server === null) {
-                return 'notSent';
-            }
-            if ($server->owner_user_id === $userId) {
-                return 'owner';
-            }
-            if (self::asked($userId, $serverId)) {
-                return 'already';
-            }
-            DB::table('lobby_server_ownership_request')->insert([
-                'lobby_server_id' => $serverId,
-                'requested_by' => $userId,
-                'requested_by_name' => is_string($name) && $name !== '' ? $name : 'Unknown',
-                'note' => $note !== '' ? $note : null,
-                'state' => 'open',
-                'created_at' => self::now(),
-            ]);
-
-            return 'sent';
-        });
+        return self::shared()->request($userId, $serverId, $note);
     }
 
     /** Whether this person has an open request for the server. */
     public static function asked(string $userId, int $serverId): bool
     {
-        return self::open()->where('lobby_server_id', $serverId)->where('requested_by', $userId)->exists();
+        return self::shared()->asked($userId, $serverId);
     }
 
     /** Whether this person owns the server. Moderators are checked by the caller. */
@@ -92,38 +65,16 @@ final class LobbyServerOwnership
     }
 
     /**
-     * A moderator's answer. The caller has checked they are one. Approving
-     * moves ownership in the same transaction as the state, so a request never
-     * leaves the queue approved without its owner set. Declining changes
-     * nothing but the request. False when there was no open request with that id.
+     * A moderator's answer. The caller has checked they are one. False when
+     * there was no open request with that id.
      */
     public static function decide(string $moderatorId, int $id, bool $approve): bool
     {
-        return DB::transaction(function () use ($moderatorId, $id, $approve) {
-            $request = self::open()->where('id', $id)->lockForUpdate()->first(['lobby_server_id', 'requested_by']);
-            if ($request === null) {
-                return false;
-            }
-            DB::table('lobby_server_ownership_request')->where('id', $id)->update([
-                'state' => $approve ? 'approved' : 'declined',
-                'decided_by' => $moderatorId,
-                'decided_at' => self::now(),
-            ]);
-            if ($approve) {
-                DB::table('lobby_server')->where('id', $request->lobby_server_id)->update(['owner_user_id' => $request->requested_by]);
-            }
-
-            return true;
-        });
+        return self::shared()->decide($moderatorId, $id, $approve) !== null;
     }
 
-    private static function open(): Builder
+    private static function shared(): ListingOwnership
     {
-        return DB::table('lobby_server_ownership_request')->where('state', 'open');
-    }
-
-    private static function now(): string
-    {
-        return CarbonImmutable::now('UTC')->format('Y-m-d H:i:s.u');
+        return new ListingOwnership('lobby_server', listing: false);
     }
 }
