@@ -105,6 +105,42 @@ class ItemPageLimitTest extends TestCase
         $this->assertNotContains('u0201', $bound);
     }
 
+    public function test_one_units_changes_past_the_limit_are_counted(): void
+    {
+        $html = $this->changes(self::LIMIT + 1);
+
+        foreach (['field', 'words', 'menu'] as $list) {
+            $this->assertStringContainsString("{$list}0200", $html);
+            $this->assertStringNotContainsString("{$list}0201", $html);
+        }
+        $this->assertStringContainsString('and 1 more field</p>', $html);
+        $this->assertStringContainsString('and 1 more name or description</p>', $html);
+        $this->assertStringContainsString('and 1 more build menu edit</p>', $html);
+        $this->assertStringContainsString('Changes 402 fields on 1 unit', $html);
+    }
+
+    public function test_one_units_changes_at_the_limit_are_all_shown(): void
+    {
+        $html = $this->changes(self::LIMIT);
+
+        $this->assertStringContainsString('field0200', $html);
+        $this->assertStringNotContainsString('and 1 more', $html);
+        $this->assertDoesNotMatchRegularExpression('/and \d+ more/', $html);
+    }
+
+    /** One unit with this many field changes, text edits and build menu edits. */
+    private function changes(int $count): string
+    {
+        $numbers = array_map(fn (int $i) => sprintf('%04d', $i), range(1, $count));
+        $payload = json_decode(json_encode(['edits' => [
+            'overrides' => ['armcom' => array_combine(array_map(fn ($n) => "field{$n}", $numbers), $numbers)],
+            'text' => ['armcom' => array_combine(array_map(fn ($n) => "l{$n}", $numbers), array_map(fn ($n) => ['name' => "words{$n}"], $numbers))],
+            'menus' => ['armcom' => array_map(fn ($n) => ['op' => 'add', 'unit' => "menu{$n}"], $numbers)],
+        ]]));
+
+        return Blade::render('<x-gallery.project-changes :payload="$payload" />', ['payload' => $payload]);
+    }
+
     public function test_reasons_and_lua_past_the_limit_are_counted(): void
     {
         $html = $this->lobby(self::LIMIT + 1);
