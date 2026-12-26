@@ -239,6 +239,48 @@ class PromotionApiTest extends ModerationTestCase
             ->assertExactJson(['paths' => []]);
     }
 
+    public function test_every_kind_of_staged_game_art_is_read_and_kept_and_everything_else_is_swept(): void
+    {
+        $kinds = ['logo', 'banner', 'card'];
+        $art = function (string $game, ?string $tier) use ($kinds): array {
+            $columns = [];
+            foreach ($kinds as $kind) {
+                $columns += [$kind.'_path' => "games/{$game}/{$kind}.webp", $kind.'_hash' => $kind, $kind.'_staged_tier' => $tier];
+            }
+
+            return $columns;
+        };
+        $this->game($art('BYAR', 'bucket'));
+        // A promoted game names the same paths, with no staged copy it still needs.
+        DB::table('game')->insert($this->gameRow('99999999-0000-4000-8000-000000000001', 'SF', $art('SF', null)));
+        // A staged tier with no path names nothing.
+        DB::table('game')->insert($this->gameRow('99999999-0000-4000-8000-000000000002', 'ZK', ['logo_staged_tier' => 'bucket']));
+        $staged = array_map(fn (string $kind) => "games/BYAR/{$kind}.webp", $kinds);
+        $promoted = array_map(fn (string $kind) => "games/SF/{$kind}.webp", $kinds);
+        foreach ([...$staged, ...$promoted] as $path) {
+            StagedObjects::upload($path, $path, 'image/webp', false);
+        }
+
+        foreach ($staged as $path) {
+            $this->assertSame($path, $this->job()->get('/api/v1/promotion/staged?path='.urlencode($path))->assertOk()->getContent());
+        }
+        foreach ([...$promoted, 'games/BYAR/LOGO.webp'] as $path) {
+            $this->job()->get('/api/v1/promotion/staged?path='.urlencode($path))->assertNotFound();
+        }
+        $this->assertEqualsCanonicalizing($promoted, array_column($this->job()->getJson('/api/v1/promotion/staged/unclaimed')->json(), 'path'));
+        $reserve = fn (array $paths) => $this->job()->postJson('/api/v1/promotion/staged/reserve', ['paths' => $paths, 'queued_is_claimed' => true])->assertOk()->json('paths');
+        $this->assertSame([], $reserve([]));
+        $this->assertSame(0, DB::table('staged_object_deletion')->count());
+        $this->assertEqualsCanonicalizing($promoted, $reserve([...$staged, ...$promoted]));
+        $this->assertEqualsCanonicalizing($promoted, DB::table('staged_object_deletion')->pluck('path')->all());
+
+        foreach ($kinds as $kind) {
+            $this->job()->postJson('/api/v1/promotion/games/clear-staged', ['shortname' => 'BYAR', 'kind' => $kind, 'path' => "games/BYAR/{$kind}.webp", 'hash' => $kind])
+                ->assertExactJson(['cleared' => true]);
+        }
+        $this->assertEqualsCanonicalizing([...$staged, ...$promoted], array_column($this->job()->getJson('/api/v1/promotion/staged/unclaimed')->json(), 'path'));
+    }
+
     /** @return array<string, array{string, string, array<string, mixed>}> */
     public static function listingPictures(): array
     {
