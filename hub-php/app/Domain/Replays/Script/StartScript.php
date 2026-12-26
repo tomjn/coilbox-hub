@@ -8,13 +8,11 @@ namespace App\Domain\Replays\Script;
 final readonly class StartScript
 {
     public function __construct(
-        public string $text,
         /** The `[game]` section, for keys this class does not name. */
         public Section $game,
         public string $map,
         /** The game's name and version, such as `Beyond All Reason test-32071-e1cbffe`. */
         public string $gameType,
-        public ?int $startPosType,
         /** @var array<int, Player> by player number */
         public array $players,
         /** @var array<int, Ai> by AI number */
@@ -25,8 +23,6 @@ final readonly class StartScript
         public array $allyTeams,
         /** @var array<string, string> */
         public array $modOptions,
-        /** @var array<string, string> */
-        public array $mapOptions,
     ) {}
 
     public static function parse(string $text): self
@@ -85,17 +81,14 @@ final readonly class StartScript
         }
 
         return new self(
-            text: $text,
             game: $game,
             map: $game->get('mapname') ?? '',
             gameType: $game->get('gametype') ?? '',
-            startPosType: $game->int('startpostype'),
             players: $players,
             ais: $ais,
             teams: $teams,
             allyTeams: $allyTeams,
             modOptions: ($game->children['modoptions'] ?? new Section)->keys,
-            mapOptions: ($game->children['mapoptions'] ?? new Section)->keys,
         );
     }
 

@@ -34,7 +34,7 @@ final class BuildOrders
      */
     public static function of(Replay $replay): array
     {
-        $names = $teams = [];
+        $teams = [];
         foreach ($replay->script->players as $player) {
             if (! $player->spectator && $player->team !== null) {
                 $teams[$player->id] = $player->team;

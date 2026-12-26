@@ -409,20 +409,6 @@ final class MatchStats
     }
 
     /**
-     * The rules economy was worked out with, such as `builderStep`, the
-     * frames between two samples of `idleBuilders`. Null when the file has no
-     * economy.
-     *
-     * @return array<string, int|float>|null
-     */
-    public function economyRules(): ?array
-    {
-        $rules = $this->file['economyRules'] ?? null;
-
-        return is_array($rules) && $this->economy() !== null ? array_filter($rules, fn ($v) => is_int($v) || is_float($v)) : null;
-    }
-
-    /**
      * The value part, or null when the file has none.
      *
      * @return array{step: int, classes: list<string>, teams: list<int>, alive: array{metal: list<list<list<int>>>, energy: list<list<list<int>>>}, production: array{metal: list<list<int>>, energy: list<list<int>>}}|null

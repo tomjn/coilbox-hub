@@ -39,12 +39,6 @@ final class Advantage
         return $this->stats->advantage() !== null;
     }
 
-    /** Whether the file has the shares for a choice. Income shares are absent when the track had no team numbers. */
-    public function has(string $choice): bool
-    {
-        return isset(($this->stats->advantage() ?? [])[self::CHOICES[$choice][0]]);
-    }
-
     /**
      * Each side, bottom of the chart first: its ally team, its name as the
      * Battles tab names it, its first team's colour, and its teams' names and

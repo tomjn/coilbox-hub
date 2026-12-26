@@ -152,9 +152,9 @@ final class ReplayPage
             'map_card' => self::mapCard($row, $map, $teams, $teamName, $facts) + ['track' => $tracks === [] ? null : [
                 'url' => $tracks[0]['url'],
                 // The page's team colours, so a unit is the colour its team is everywhere else on the page.
-                'colours' => $teams->mapWithKeys(fn ($t) => [(int) $t->team => $t->colour])->filter()->all(),
+                'colours' => $teams->mapWithKeys(fn ($t) => [(int) $t->team => $t->colour])->all(),
                 // What players drew on the map, which the units mode draws from its frame (#899).
-                'drawings' => MapDrawings::forMap($gameId, $teams->mapWithKeys(fn ($t) => [(int) $t->team => $t->colour])->filter()->all()),
+                'drawings' => MapDrawings::forMap($gameId, $teams->mapWithKeys(fn ($t) => [(int) $t->team => $t->colour])->all()),
                 // The game's unit icons, which the units mode draws each unit as (#904).
                 'icons' => $shortname === null ? null : self::icons($shortname),
                 // Who held each team, for the selected unit's card (#913).
@@ -729,7 +729,7 @@ final class ReplayPage
                 if ($team->start_x !== null && $team->start_z !== null) {
                     $starts[] = [
                         'left' => (float) $team->start_x / $map['width'] * 100, 'top' => (float) $team->start_z / $map['height'] * 100,
-                        'colour' => $team->colour ?? '#94a3b8', 'name' => $teamName((int) $team->team),
+                        'colour' => $team->colour, 'name' => $teamName((int) $team->team),
                     ];
                 }
             }

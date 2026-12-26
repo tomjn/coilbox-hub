@@ -78,7 +78,7 @@ final class Section
             }
             if ($c === '[') {
                 $i++;
-                $name = strtolower(trim(self::until($s, $i, $n, ']')));
+                $name = strtolower(trim(self::until($s, $i, ']')));
                 if ($i < $n) {
                     $i++;
                 }
@@ -90,10 +90,10 @@ final class Section
 
                 continue;
             }
-            $key = strtolower(trim(self::until($s, $i, $n, "=;\n{}")));
+            $key = strtolower(trim(self::until($s, $i, "=;\n{}")));
             if ($i < $n && $s[$i] === '=') {
                 $i++;
-                $value = trim(self::until($s, $i, $n, ";\n"));
+                $value = trim(self::until($s, $i, ";\n"));
                 if ($i < $n && $s[$i] === ';') {
                     $i++;
                 }
@@ -121,7 +121,7 @@ final class Section
         }
     }
 
-    private static function until(string $s, int &$i, int $n, string $stops): string
+    private static function until(string $s, int &$i, string $stops): string
     {
         $len = strcspn($s, $stops, $i);
         $out = substr($s, $i, $len);
