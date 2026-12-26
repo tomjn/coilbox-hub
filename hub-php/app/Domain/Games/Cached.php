@@ -146,7 +146,7 @@ final class Cached
      */
     public static function unitCatalog(string $shortname): ?array
     {
-        return self::rememberRead('games:catalog:'.$shortname, [HubCache::GAMES], function () use ($shortname) {
+        return self::remember('games:catalog:'.$shortname, [HubCache::GAMES], function () use ($shortname) {
             return Units::unitCatalog($shortname);
         });
     }
@@ -154,7 +154,7 @@ final class Cached
     /** One release's revisions, as {@see Units::releaseCatalog()}. Null when the read fails. */
     public static function releaseCatalog(string $shortname, string $version): ?array
     {
-        return self::rememberRead('games:release-catalog:'.json_encode([$shortname, $version]), [HubCache::GAMES], function () use ($shortname, $version) {
+        return self::remember('games:release-catalog:'.json_encode([$shortname, $version]), [HubCache::GAMES], function () use ($shortname, $version) {
             return Units::releaseCatalog($shortname, $version);
         });
     }
@@ -162,7 +162,7 @@ final class Cached
     /** Every approved buildpic and render of a game's units. Null when the read fails. */
     public static function unitPictures(string $shortname): ?array
     {
-        return self::rememberRead('games:unit-pictures:'.$shortname, [HubCache::GAMES, HubCache::ASSETS], function () use ($shortname) {
+        return self::remember('games:unit-pictures:'.$shortname, [HubCache::GAMES, HubCache::ASSETS], function () use ($shortname) {
             return AssetResolver::fetchGameUnitPictures($shortname);
         });
     }
@@ -226,7 +226,7 @@ final class Cached
     public static function unitNameLabelsRead(string $shortname): ?array
     {
         // v2: a failed read is no longer kept. The new key drops an empty list kept before that fix.
-        return self::rememberRead('games:labels:v2:'.$shortname, [HubCache::GAMES], function () use ($shortname) {
+        return self::remember('games:labels:v2:'.$shortname, [HubCache::GAMES], function () use ($shortname) {
             return Units::unitNameLabels($shortname);
         });
     }
@@ -235,7 +235,7 @@ final class Cached
     public static function unitRoles(string $shortname): array
     {
         // v2: a failed read is no longer kept. The new key drops an empty list kept before that fix.
-        return self::rememberRead('games:roles:v2:'.$shortname, [HubCache::GAMES], function () use ($shortname) {
+        return self::remember('games:roles:v2:'.$shortname, [HubCache::GAMES], function () use ($shortname) {
             return Units::unitRoles($shortname);
         }) ?? [];
     }
@@ -267,7 +267,7 @@ final class Cached
             return [];
         }
 
-        return self::rememberRead('games:renders:v2:'.sha1(json_encode($unitsByGame)), [HubCache::GAMES, HubCache::ASSETS], function () use ($unitsByGame) {
+        return self::remember('games:renders:v2:'.sha1(json_encode($unitsByGame)), [HubCache::GAMES, HubCache::ASSETS], function () use ($unitsByGame) {
             $names = [];
             foreach ($unitsByGame as $game => $units) {
                 foreach ($units as $name) {
@@ -284,6 +284,8 @@ final class Cached
                     ->whereIn('unit_name', array_values(array_unique($names)))
                     ->get(['game', 'unit_name', 'tier', 'path', 'width', 'height']);
             } catch (QueryException) {
+                HubCache::doNotKeep();
+
                 return null;
             }
 
@@ -309,15 +311,5 @@ final class Cached
     private static function remember(string $key, array $tags, \Closure $load): mixed
     {
         return HubCache::remember($key, $tags, self::LIFE, $load);
-    }
-
-    /** As {@see remember()}, except that a load answering null is returned and not kept. */
-    private static function rememberRead(string $key, array $tags, \Closure $load): ?array
-    {
-        try {
-            return self::remember($key, $tags, fn () => $load() ?? throw new NotKept);
-        } catch (NotKept) {
-            return null;
-        }
     }
 }

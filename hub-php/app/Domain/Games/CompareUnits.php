@@ -2,6 +2,7 @@
 
 namespace App\Domain\Games;
 
+use App\Support\HubCache;
 use Illuminate\Database\QueryException;
 
 /**
@@ -135,6 +136,8 @@ final class CompareUnits
                 ->orderBy('r.id')
                 ->get(['r.unit_id', 'r.version', 'r.full_name', 'r.faction_key', 'r.stats']);
         } catch (QueryException) {
+            HubCache::doNotKeep();
+
             return null;
         }
 

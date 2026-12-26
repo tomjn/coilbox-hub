@@ -3,6 +3,7 @@
 namespace App\Domain\Games;
 
 use App\Domain\Assets\AssetResolver;
+use App\Support\HubCache;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
@@ -184,6 +185,8 @@ final class Sides
         try {
             $rows = DB::query()->fromSub($ranked, 's')->where('s.pick', '<=', $count)->get();
         } catch (QueryException) {
+            HubCache::doNotKeep();
+
             return $sampled;
         }
         foreach ($rows as $row) {
@@ -222,6 +225,8 @@ final class Sides
             $factions = $games === [] ? [] : DB::table('game_faction')->whereIn('game_id', array_map('strval', array_keys($games)))
                 ->orderBy('id')->get(['game_id', 'key', 'name']);
         } catch (QueryException) {
+            HubCache::doNotKeep();
+
             return [];
         }
         foreach ($factions as $faction) {
@@ -248,6 +253,8 @@ final class Sides
                     ->map(fn ($row) => ['unit_name' => $row->unit_name, 'full_name' => $row->full_name, 'faction_key' => $row->faction_key, 'game' => ['shortname' => $row->shortname]])
                     ->all();
             } catch (QueryException) {
+                HubCache::doNotKeep();
+
                 $units = [];
             }
         }

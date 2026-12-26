@@ -2,6 +2,7 @@
 
 namespace App\Domain\Games;
 
+use App\Support\HubCache;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
@@ -38,6 +39,8 @@ final class Mutators
             $row = ($viewer ?? Viewer::anyone())->games(DB::table('game as g'))
                 ->where('g.shortname', $baseGame)->first(['g.shortname', 'g.display_name']);
         } catch (QueryException) {
+            HubCache::doNotKeep();
+
             return null;
         }
 
@@ -57,6 +60,8 @@ final class Mutators
             $rows = ($viewer ?? Viewer::anyone())->games(DB::table('game as g'))
                 ->where('g.base_game', $shortname)->get(['g.shortname', 'g.display_name']);
         } catch (QueryException) {
+            HubCache::doNotKeep();
+
             return [];
         }
         $games = $rows->map(fn ($row) => self::related((array) $row))->all();
