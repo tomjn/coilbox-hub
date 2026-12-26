@@ -74,7 +74,7 @@ final class CoilboxSignIn
     }
 
     /** Sends the browser to the provider. Call {@see refuse()} first. */
-    public static function start(string $provider, string $redirectTo, string $challenge, string $method): RedirectResponse
+    public static function start(string $provider, string $redirectTo, string $challenge): RedirectResponse
     {
         $state = self::STATE_PREFIX.Str::random(40);
         $now = now('UTC')->format('Y-m-d H:i:s.u');
@@ -150,12 +150,6 @@ final class CoilboxSignIn
         }
 
         return $back(['code' => $code]);
-    }
-
-    /** Whether a code is one the hub gave, rather than Supabase. */
-    public static function ownsCode(string $code): bool
-    {
-        return str_starts_with($code, self::CODE_PREFIX);
     }
 
     /**

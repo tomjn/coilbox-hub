@@ -61,7 +61,6 @@ final class Values
                 break;
             }
         }
-        $short ??= $single;
 
         return $short === floor($short) && abs($short) < 1e15 ? (int) $short : $short;
     }
@@ -140,13 +139,10 @@ final class Values
     {
         if ($value instanceof stdClass) {
             $value = get_object_vars($value);
-            $object = true;
-        } elseif (is_array($value) && ! array_is_list($value)) {
-            $object = true;
-        } elseif (is_array($value)) {
-            return array_map(self::sortKeys(...), $value);
-        } else {
+        } elseif (! is_array($value)) {
             return $value;
+        } elseif (array_is_list($value)) {
+            return array_map(self::sortKeys(...), $value);
         }
         $value = self::jsonbKeys($value);
         $sorted = new stdClass;
@@ -154,6 +150,6 @@ final class Values
             $sorted->{$key} = self::sortKeys($item);
         }
 
-        return $object ? $sorted : $value;
+        return $sorted;
     }
 }

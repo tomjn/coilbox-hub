@@ -31,17 +31,12 @@ final class HubSession
         self::refreshNav();
     }
 
-    /** Whether this browser is signed in. */
-    public static function onHub(): bool
-    {
-        return self::hub() !== null;
-    }
-
     public static function userId(): ?string
     {
         return self::hub()['user_id'] ?? null;
     }
 
+    /** Whether this browser is signed in. */
     public static function signedIn(): bool
     {
         return self::hub() !== null;

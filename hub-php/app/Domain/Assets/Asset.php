@@ -11,16 +11,7 @@ namespace App\Domain\Assets;
  */
 final class Asset
 {
-    /** `bucket` is the private staging bucket, `static` the durable tier on GitHub Pages. */
-    public const TIERS = ['bucket', 'static'];
-
-    public const MODERATION_STATES = ['pending', 'approved', 'rejected'];
-
-    public const APPROVAL_SOURCES = ['seed', 'bypass', 'moderator'];
-
-    public const REJECTION_KINDS = ['safety', 'editorial', 'unrecorded'];
-
-    /** The two a moderator may choose, in the order the grid offers them. */
+    /** The two kinds of rejection a moderator may choose, in the order the grid offers them. */
     public const MODERATOR_REJECTION_KINDS = ['editorial', 'safety'];
 
     public const EVENT_ACTIONS = [
