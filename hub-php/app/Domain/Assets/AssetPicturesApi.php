@@ -105,30 +105,6 @@ final class AssetPicturesApi
             return $variant;
         }
 
-        if ($keyedOn === 'map') {
-            $mapName = Fields::text($value, 'map_name');
-            if (! $mapName['ok']) {
-                return $mapName;
-            }
-            if (! Asset::isMapVariant($variant['value'])) {
-                return ['ok' => false, 'error' => Fields::mapVariantError()];
-            }
-
-            return ['ok' => true, 'value' => AssetResolver::map($mapName['value'], $variant['value'])];
-        }
-
-        $game = Fields::text($value, 'game');
-        if (! $game['ok']) {
-            return $game;
-        }
-        $unitName = Fields::text($value, 'unit_name');
-        if (! $unitName['ok']) {
-            return $unitName;
-        }
-        if (! Fields::isUnitVariant($variant['value'])) {
-            return ['ok' => false, 'error' => Fields::unitVariantError()];
-        }
-
-        return ['ok' => true, 'value' => AssetResolver::unit($game['value'], $unitName['value'], $variant['value'])];
+        return Fields::identity($value, $keyedOn, $variant['value']);
     }
 }
