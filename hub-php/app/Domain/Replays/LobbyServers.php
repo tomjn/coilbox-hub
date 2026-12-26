@@ -257,9 +257,9 @@ final class LobbyServers
      *
      * @return list<array{game_id: string, state: string, senders: list<array{name: string, host: string, port: int, autohost: bool}>}>
      */
-    public static function conflicts(int $limit = self::CONFLICTS_SHOWN): array
+    public static function conflicts(): array
     {
-        $replays = DB::table('replay')->where('lobby_conflict', true)->orderByDesc('created_at')->limit($limit)->get(['game_id', 'state']);
+        $replays = DB::table('replay')->where('lobby_conflict', true)->orderByDesc('created_at')->limit(self::CONFLICTS_SHOWN)->get(['game_id', 'state']);
         $senders = DB::table('replay_sender')->whereIn('game_id', $replays->pluck('game_id'))->whereNotNull('lobby_host')
             ->orderBy('sent_at')->get()->groupBy('game_id');
 
