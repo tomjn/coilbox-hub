@@ -221,6 +221,26 @@ class WidgetOwnershipTest extends ModerationTestCase
         $this->as(self::AUTHOR)->get('/widget/'.self::WIDGET)->assertDontSee('Made for');
     }
 
+    public function test_an_edit_keeps_the_link_to_a_hidden_game(): void
+    {
+        $this->ownedBy(self::AUTHOR);
+        DB::table('game')->where('id', self::BAR)->update(['hidden_at' => '2026-11-21 10:00:00.000000']);
+        foreach ([self::AUTHOR, self::MODERATOR] as $editor) {
+            // The form does not offer a hidden game, so it posts none.
+            $this->as($editor)->get('/widget/'.self::WIDGET.'/edit')->assertDontSee('value="byar"', false);
+            $this->as($editor)->post('/widget/'.self::WIDGET.'/edit', ['title' => 'T', 'author' => 'X'])
+                ->assertRedirect('/widget/'.self::WIDGET.'/edit');
+
+            $this->assertSame([self::BAR], DB::table('widget_game')->where('widget_id', self::WIDGET)->pluck('game_id')->all());
+        }
+
+        // A game the form does offer is still added and removed beside it.
+        $this->as(self::AUTHOR)->post('/widget/'.self::WIDGET.'/edit', ['title' => 'T', 'author' => 'X', 'games' => ['zk']]);
+        $this->assertEqualsCanonicalizing([self::BAR, self::ZK], DB::table('widget_game')->where('widget_id', self::WIDGET)->pluck('game_id')->all());
+        $this->as(self::AUTHOR)->post('/widget/'.self::WIDGET.'/edit', ['title' => 'T', 'author' => 'X']);
+        $this->assertSame([self::BAR], DB::table('widget_game')->where('widget_id', self::WIDGET)->pluck('game_id')->all());
+    }
+
     public function test_a_moderator_can_edit_any_listing(): void
     {
         $this->as(self::MODERATOR)->get('/widget/'.self::WIDGET)->assertSee('Edit listing');
