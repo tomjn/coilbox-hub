@@ -221,7 +221,7 @@ final class Submit
         $after = array_merge($held, $changes);
         $after['appearance'] = json_decode(json_encode($after['appearance']), true);
         $after['curated_tags'] = json_decode((string) $held['curated_tags'], true);
-        self::check('map', $after);
+        MapTables::check('map', $after);
         $stored = [];
         foreach ($changes as $column => $value) {
             $stored[$column] = Values::write(MapTables::COLUMNS['map'][$column], $value);
@@ -245,7 +245,7 @@ final class Submit
                     'map_id' => $id, 'kind' => (string) $kind, 'ordinal' => $ordinal,
                     'x' => $point['x'] ?? null, 'z' => $point['z'] ?? null, 'y' => $point['y'] ?? null, 'meta' => $point['meta'] ?? null,
                 ];
-                self::check('map_point', $row);
+                MapTables::check('map_point', $row);
                 $points[] = self::stored('map_point', $row);
             }
         }
@@ -266,7 +266,7 @@ final class Submit
                 continue;
             }
             $row = ['map_id' => $id, 'credit_index' => count($authors), 'raw' => $raw, 'key' => $key];
-            self::check('map_author', $row);
+            MapTables::check('map_author', $row);
             $authors[] = self::stored('map_author', $row);
         }
         if ($authors !== []) {
@@ -283,7 +283,7 @@ final class Submit
      */
     private static function insertRow(string $table, array $row): int|string
     {
-        self::check($table, json_decode(json_encode($row), true));
+        MapTables::check($table, json_decode(json_encode($row), true));
         foreach (MapTables::UNIQUE[$table] ?? [] as $index => $columns) {
             $query = DB::table($table);
             foreach ($columns as $column) {
@@ -316,18 +316,5 @@ final class Submit
         }
 
         return $stored;
-    }
-
-    /**
-     * A row the map tables would refuse, refused with the words Postgres used,
-     * which the client is sent.
-     *
-     * @param  array<string, mixed>  $row
-     */
-    private static function check(string $table, array $row): void
-    {
-        if (($violation = MapTables::violation($table, $row)) !== null) {
-            throw new Refused($violation);
-        }
     }
 }

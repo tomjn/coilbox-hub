@@ -8,7 +8,8 @@ use App\Support\Values;
  * The map tables' columns and checks, for the code
  * that writes them with the query builder (#1010). MariaDB holds none of
  * these checks, so every insert and update of these tables asks
- * {@see violation()} first. `author_owner` does not.
+ * {@see violation()} first, or {@see check()} to have a broken one thrown.
+ * `author_owner` does not.
  *
  * Types are those of {@see Values}.
  */
@@ -106,6 +107,18 @@ final class MapTables
         $name = self::checkBroken($table, $row);
 
         return $name === null ? null : 'new row for relation "'.$table.'" violates check constraint "'.$name.'"';
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     *
+     * @throws Refused with the words violation() gives
+     */
+    public static function check(string $table, array $row): void
+    {
+        if (($violation = self::violation($table, $row)) !== null) {
+            throw new Refused($violation);
+        }
     }
 
     /** @param  array<string, mixed>  $row */

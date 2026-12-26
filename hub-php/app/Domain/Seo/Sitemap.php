@@ -4,6 +4,7 @@ namespace App\Domain\Seo;
 
 use App\Domain\Gallery\Feed;
 use App\Domain\Gallery\Items;
+use App\Domain\Games\Js;
 use App\Domain\Games\Viewer;
 use App\Domain\Replays\LobbyServerPages;
 use App\Support\HubCache;
@@ -44,13 +45,13 @@ final class Sitemap
             ['url' => $origin.'/add'],
         ];
         foreach ($source['items'] as $item) {
-            $entries[] = ['url' => $origin.'/item/'.self::part($item['id']), 'lastModified' => Feed::rfc3339($item['updated_at'])];
+            $entries[] = ['url' => $origin.'/item/'.Js::encodeURIComponent($item['id']), 'lastModified' => Feed::rfc3339($item['updated_at'])];
         }
         foreach ($source['maps'] as $map) {
-            $entries[] = ['url' => $origin.'/map/'.self::part($map['slug'])];
+            $entries[] = ['url' => $origin.'/map/'.Js::encodeURIComponent($map['slug'])];
         }
         foreach ($source['games'] as $game) {
-            $base = $origin.'/games/'.self::part($game['shortname']);
+            $base = $origin.'/games/'.Js::encodeURIComponent($game['shortname']);
             $entries[] = ['url' => $base];
             $entries[] = ['url' => $base.'/units'];
             // The page compares two releases, so a game with one has nothing on it.
@@ -58,12 +59,12 @@ final class Sitemap
                 $entries[] = ['url' => $base.'/changes'];
             }
             foreach ($game['units'] as $unit) {
-                $entries[] = ['url' => $base.'/units/'.self::part($unit)];
+                $entries[] = ['url' => $base.'/units/'.Js::encodeURIComponent($unit)];
             }
         }
 
         foreach ($source['servers'] as $slug) {
-            $entries[] = ['url' => $origin.'/servers/'.self::part($slug)];
+            $entries[] = ['url' => $origin.'/servers/'.Js::encodeURIComponent($slug)];
         }
 
         if (count($entries) > self::LIMIT) {
@@ -179,11 +180,5 @@ final class Sitemap
 
             return $out;
         });
-    }
-
-    /** `encodeURIComponent`, which leaves `!'()*` alone where `rawurlencode` does not. */
-    private static function part(string $value): string
-    {
-        return strtr(rawurlencode($value), ['%21' => '!', '%27' => "'", '%28' => '(', '%29' => ')', '%2A' => '*']);
     }
 }

@@ -9,13 +9,10 @@ namespace App\Domain\Maps;
  */
 final class Labels
 {
-    /** The engine's map square, in elmos. Every size a player says is a count of these. */
-    private const ELMOS_PER_SQUARE = 512;
-
     /** Squares to one decimal place. Real maps are whole squares. */
     public static function squares(int|float $elmos): float
     {
-        return floor(($elmos / self::ELMOS_PER_SQUARE) * 10 + 0.5) / 10;
+        return floor(($elmos / MapTags::ELMOS_PER_SQUARE) * 10 + 0.5) / 10;
     }
 
     /** The size as `12 x 20`, with no unit, the way players say it. */

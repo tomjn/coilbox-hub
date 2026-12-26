@@ -14,8 +14,8 @@ use Illuminate\View\View;
 /**
  * A map's edit page and the posts behind it, and the map page's ownership ask.
  *
- * Extends the moderation base only for `answer()`, which flashes each form's
- * result back under its own key, as the game edit page does.
+ * Extends the moderation base only for `text()` and `answer()`, which flashes
+ * each form's result back under its own key, as the game edit page does.
  */
 class MapEditController extends ModerationController
 {
@@ -59,12 +59,5 @@ class MapEditController extends ModerationController
         $answer = MapEdits::requestOwnership($session, $userId, $slug, self::text($request, 'target'), self::text($request, 'note'));
 
         return redirect('/map/'.$slug)->with('mapOwnership', $answer);
-    }
-
-    private static function text(Request $request, string $key): string
-    {
-        $value = $request->input($key);
-
-        return is_string($value) ? $value : '';
     }
 }

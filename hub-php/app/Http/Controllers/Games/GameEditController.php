@@ -27,8 +27,8 @@ use Illuminate\View\View;
  * A game's edit page for its owner or a moderator, and the form posts behind it, the game page's owner controls and a unit's
  * snippet form.
  *
- * Extends the moderation base only for `answer()`, which flashes each form's
- * result back under its own key.
+ * Extends the moderation base only for `text()` and `answer()`, which flashes
+ * each form's result back under its own key.
  */
 class GameEditController extends ModerationController
 {
@@ -264,13 +264,6 @@ class GameEditController extends ModerationController
     private static function page(string $shortname): string
     {
         return '/games/'.$shortname.'/edit';
-    }
-
-    private static function text(Request $request, string $key): string
-    {
-        $value = $request->input($key);
-
-        return is_string($value) ? $value : '';
     }
 
     /** @return list<mixed> */

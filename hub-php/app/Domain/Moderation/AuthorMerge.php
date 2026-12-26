@@ -210,9 +210,7 @@ final class AuthorMerge
                 }
                 foreach ($from as $key) {
                     $row = ['from_key' => $key, 'to_key' => $into, 'note' => $note, 'set_at' => $now];
-                    if (($violation = MapTables::violation('author_alias', $row)) !== null) {
-                        throw new Refused($violation);
-                    }
+                    MapTables::check('author_alias', $row);
                     if (DB::table('author_alias')->where('from_key', $key)->exists()) {
                         DB::table('author_alias')->where('from_key', $key)->update(['to_key' => $into, 'note' => $note, 'set_at' => $now]);
                     } else {
@@ -221,9 +219,7 @@ final class AuthorMerge
                 }
                 if ($name !== null) {
                     $row = ['key' => $into, 'name' => $name, 'set_at' => $now];
-                    if (($violation = MapTables::violation('author_name', $row)) !== null) {
-                        throw new Refused($violation);
-                    }
+                    MapTables::check('author_name', $row);
                     DB::table('author_name')->updateOrInsert(['key' => $into], ['name' => $name, 'set_at' => $now]);
                 }
                 AuthorNames::storeCrediting([$into, ...$from]);
