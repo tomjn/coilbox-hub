@@ -129,7 +129,6 @@ class ChangesPageTest extends TestCase
     {
         $html = $this->get('/games/tg/changes?from=v1&to=v2')->getContent();
 
-        $this->assertStringContainsString('100 to 150', $html);
         $this->assertMatchesRegularExpression('#100 to 150<span[^>]*>\+50</span>#', $html);
     }
 

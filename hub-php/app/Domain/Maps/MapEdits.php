@@ -46,7 +46,7 @@ final class MapEdits
      * also covers an unknown slug and a failed read, so a stranger cannot
      * tell a map they may not edit from one that does not exist.
      *
-     * @return array{id: string, map_name: string}|null
+     * @return array{id: string}|null
      */
     public static function editableMap(?Caller $session, string $slug): ?array
     {
@@ -54,12 +54,12 @@ final class MapEdits
             return null;
         }
         try {
-            $map = DB::table('map')->where('slug', $slug)->first(['id', 'map_name']);
+            $map = DB::table('map')->where('slug', $slug)->first(['id']);
             if ($map === null) {
                 return null;
             }
 
-            return self::canEdit($session, (string) $map->id) ? ['id' => (string) $map->id, 'map_name' => (string) $map->map_name] : null;
+            return self::canEdit($session, (string) $map->id) ? ['id' => (string) $map->id] : null;
         } catch (QueryException) {
             return null;
         }

@@ -3,28 +3,15 @@
 namespace App\Domain\Games;
 
 /**
- * The two small things every reader of the game catalog tables needs (#223):
- * what counts as a usable link, and what counts as retired. The column list is
- * held by the `20260821100000_game_catalog.sql` migration, so rows are plain
- * arrays with the column names as keys.
+ * What every reader of the game catalog tables needs to agree on, such as what
+ * counts as a usable link (#223). The column list is held by the
+ * `20260821100000_game_catalog.sql` migration, so rows are plain arrays with
+ * the column names as keys.
  */
 final class Catalog
 {
     /** `#rrggbb`, case insensitive, matching the pattern the edit form's colour input enforces. `\z`, not `$`, which would let a trailing newline through. */
     private const HEX_COLOR = '/^#[0-9a-f]{6}\z/i';
-
-    /**
-     * A unit a complete submission stopped listing.
-     *
-     * Retired rather than deleted, because an old replay still names it, which
-     * is why this is a question with an answer instead of an absent row.
-     *
-     * @param  array<string, mixed>  $unit
-     */
-    public static function gameUnitIsRetired(array $unit): bool
-    {
-        return ($unit['removed_at'] ?? null) !== null;
-    }
 
     /**
      * The labelled links a game row carries, as `['label', 'url']` pairs.

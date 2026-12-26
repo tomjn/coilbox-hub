@@ -26,7 +26,7 @@ final class Submit
     {
         $buildOptions = Js::sortCodeUnits(array_values(array_unique($unit['build_options'])));
         $morphTargets = $unit['morph_targets'];
-        usort($morphTargets, fn ($a, $b) => self::compareInto((string) self::into($a), (string) self::into($b)));
+        usort($morphTargets, fn (object $a, object $b) => Js::compareCodeUnits($a->into, $b->into));
 
         $facts = [
             'name' => $unit['name'],
@@ -136,15 +136,5 @@ final class Submit
     private static function asObject(mixed $value): object
     {
         return is_object($value) ? $value : (object) $value;
-    }
-
-    private static function into(mixed $target): mixed
-    {
-        return is_object($target) ? ($target->into ?? null) : ($target['into'] ?? null);
-    }
-
-    private static function compareInto(string $into, string $other): int
-    {
-        return Js::compareCodeUnits($into, $other);
     }
 }

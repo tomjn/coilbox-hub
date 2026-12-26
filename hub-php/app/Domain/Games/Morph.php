@@ -129,8 +129,7 @@ final class Morph
         $seen = [];
         $edges = [];
         foreach ($targets as $entry) {
-            // An empty array is an empty object here, which names no unit.
-            if (! is_array($entry) || (array_is_list($entry) && $entry !== []) || ! is_string($entry['into'] ?? null)) {
+            if (! is_array($entry) || ! is_string($entry['into'] ?? null)) {
                 continue;
             }
             $into = Js::lower(Js::trim($entry['into']));

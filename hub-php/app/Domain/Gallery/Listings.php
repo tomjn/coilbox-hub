@@ -19,8 +19,6 @@ use Illuminate\Database\QueryException;
  */
 final class Listings
 {
-    private const NO_CARDS = ['pictures' => [], 'shapes' => [], 'counts' => [], 'titles' => []];
-
     /** How many cards the landing page's Newest row holds: full rows at every grid width. */
     private const NEWEST = 6;
 

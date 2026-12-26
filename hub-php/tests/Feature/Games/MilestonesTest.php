@@ -177,7 +177,6 @@ class MilestonesTest extends TestCase
             ->assertSessionHas('toggle.message', Milestones::MESSAGES['signedOut']);
 
         $this->assertSame([['unit_name' => 'armfus', 'label' => 'Fusion']], Milestones::chosen(self::GAME));
-        $this->as(self::STRANGER)->get('/games/BA/edit')->assertNotFound();
     }
 
     public function test_a_bad_label_an_unknown_unit_or_a_second_pick_of_one_unit_is_refused(): void

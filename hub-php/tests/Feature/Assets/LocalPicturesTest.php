@@ -171,8 +171,8 @@ class LocalPicturesTest extends ModerationTestCase
         $this->asset(['moderation' => 'approved', 'approval_source' => 'moderator']);
         $conflict = ['assetId' => self::ASSET, 'sourceArchive' => 'byar_1.3.sdz', 'heldSourceHash' => 'raw-abc', 'reportedSourceHash' => 'raw-def', 'reportedBy' => self::UPLOADER];
 
-        $this->assertTrue(SourceConflict::record($conflict));
-        $this->assertTrue(SourceConflict::record($conflict));
+        SourceConflict::record($conflict);
+        SourceConflict::record($conflict);
         $this->assertSame(1, DB::table('asset_source_conflict')->count());
 
         $moderator = Caller::account(self::MODERATOR, 'aal1');

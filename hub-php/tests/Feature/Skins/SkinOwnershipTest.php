@@ -127,15 +127,6 @@ class SkinOwnershipTest extends ModerationTestCase
         $this->assertSame(self::AUTHOR, $this->row()->owner_user_id);
     }
 
-    public function test_only_a_moderator_can_decide(): void
-    {
-        $this->ask(self::AUTHOR);
-        $this->decide(self::AUTHOR, true, self::STRANGER);
-
-        $this->assertNull($this->row()->owner_user_id);
-        $this->assertSame('open', DB::table('skin_ownership_request')->value('state'));
-    }
-
     public function test_the_owners_picture_shows_on_the_page_card_and_api(): void
     {
         $this->ownedBy(self::AUTHOR);

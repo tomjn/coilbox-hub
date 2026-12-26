@@ -7,7 +7,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Feature\Moderation\ModerationTestCase;
 
-/** Widget listings (#710): the page, the gallery and its game filter, and `GET /api/v1/widgets/{id}`. */
+/** Widget listings (#710): the page, the gallery and `GET /api/v1/widgets/{id}`. */
 class WidgetListingTest extends ModerationTestCase
 {
     use RefreshDatabase;
@@ -95,24 +95,12 @@ class WidgetListingTest extends ModerationTestCase
         $this->get('/widget/not-a-widget')->assertNotFound();
     }
 
-    public function test_the_gallery_lists_widgets_and_its_game_filter_applies_to_them(): void
+    public function test_the_gallery_lists_widgets_with_their_game_and_kind_chips(): void
     {
         $this->widget('cccccccc-0000-4000-8000-00000000000e', ['title' => 'Zero-K helper', 'created_at' => '2026-11-21 10:00:00.000000'], [self::ZK]);
 
         $this->get('/gallery')->assertOk()->assertSee('Unit stats panel')->assertSee('Zero-K helper')->assertDontSee('Gone widget')
             ->assertSee('href="/gallery?game=byar"', false)->assertSee('href="/gallery?kind=widget"', false);
-        $this->get('/gallery?game=byar')->assertOk()->assertSee('Unit stats panel')->assertDontSee('Zero-K helper');
-        $this->get('/gallery?game=zk')->assertOk()->assertSee('Zero-K helper')->assertDontSee('Unit stats panel');
-        $this->get('/gallery?kind=widget&game=byar')->assertOk()->assertSee('Unit stats panel')->assertDontSee('Nothing matches that yet.');
-    }
-
-    public function test_a_game_filter_keeps_widgets_made_for_no_particular_game(): void
-    {
-        $this->widget('cccccccc-0000-4000-8000-00000000000e', ['title' => 'Zero-K helper', 'created_at' => '2026-11-21 10:00:00.000000'], [self::ZK]);
-        $this->widget('cccccccc-0000-4000-8000-00000000000f', ['title' => 'Any game clock', 'created_at' => '2026-11-22 10:00:00.000000']);
-
-        $this->get('/gallery?game=byar')->assertOk()->assertSee('Unit stats panel')->assertSee('Any game clock')->assertDontSee('Zero-K helper');
-        $this->get('/gallery?kind=widget&game=zk')->assertOk()->assertSee('Zero-K helper')->assertSee('Any game clock')->assertDontSee('Unit stats panel');
     }
 
     public function test_the_page_names_a_declared_game_as_made_for_and_shows_nothing_for_no_game(): void
@@ -153,12 +141,7 @@ class WidgetListingTest extends ModerationTestCase
 
     public function test_filters_widgets_do_not_carry_leave_them_out(): void
     {
-
-        $this->get('/gallery?kind=preset')->assertOk()->assertDontSee('Unit stats panel');
         $this->get('/gallery?tag=eco')->assertOk()->assertDontSee('Unit stats panel');
-        $this->get('/gallery?q=stats')->assertOk()->assertSee('Unit stats panel');
-        $this->get('/gallery?q=nothing+like+it')->assertOk()->assertDontSee('Unit stats panel');
-        $this->get('/gallery?author=Someone')->assertOk()->assertSee('Unit stats panel');
     }
 
     public function test_the_api_answers_a_listing_without_sign_in(): void

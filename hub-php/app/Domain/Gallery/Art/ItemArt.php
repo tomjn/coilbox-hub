@@ -37,6 +37,6 @@ class ItemArt
             ?? self::KIND_DRAWING[$kind]
             ?? 'downloads';
 
-        return ['drawing' => $drawing, 'strength' => self::STRENGTH[$drawing] ?? self::STRENGTH['downloads']];
+        return ['drawing' => $drawing, 'strength' => self::STRENGTH[$drawing]];
     }
 }

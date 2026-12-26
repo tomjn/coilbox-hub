@@ -37,7 +37,6 @@ class StagingTest extends TestCase
             'put' => fn (Caller $c) => Staging::put($c, 'units/bar/buildpic/other.webp', 'bytes', 'image/webp'),
             'putGameImage' => fn (Caller $c) => Staging::putGameImage($c, 'games/bar/logo.webp', 'bytes', 'image/webp'),
             'download' => fn (Caller $c) => Staging::download($c, self::PATH),
-            'remove' => fn (Caller $c) => Staging::remove($c, [self::PATH]),
             'promotion' => fn (Caller $c) => new PromotionJob($c),
         ];
         $callers = [

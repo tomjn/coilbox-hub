@@ -33,10 +33,10 @@ final class Mutators
      *
      * @return array{shortname: string, title: string}|null
      */
-    public static function loadBaseGame(string $baseGame, ?Viewer $viewer = null): ?array
+    public static function loadBaseGame(string $baseGame, Viewer $viewer): ?array
     {
         try {
-            $row = ($viewer ?? Viewer::anyone())->games(DB::table('game as g'))
+            $row = $viewer->games(DB::table('game as g'))
                 ->where('g.shortname', $baseGame)->first(['g.shortname', 'g.display_name']);
         } catch (QueryException) {
             HubCache::doNotKeep();
@@ -54,10 +54,10 @@ final class Mutators
      *
      * @return list<array{shortname: string, title: string}>
      */
-    public static function loadMutators(string $shortname, ?Viewer $viewer = null): array
+    public static function loadMutators(string $shortname, Viewer $viewer): array
     {
         try {
-            $rows = ($viewer ?? Viewer::anyone())->games(DB::table('game as g'))
+            $rows = $viewer->games(DB::table('game as g'))
                 ->where('g.base_game', $shortname)->get(['g.shortname', 'g.display_name']);
         } catch (QueryException) {
             HubCache::doNotKeep();

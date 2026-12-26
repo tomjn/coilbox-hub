@@ -10,8 +10,6 @@ class Palette
 {
     public const WIDTH = 320;
 
-    public const HEIGHT = 200;
-
     private const ACHROMATIC_SATURATION = 8;
 
     /** @var array{h: float, s: float, l: float} hsl(0 0% 98.04%), the hub's `--foreground`. */

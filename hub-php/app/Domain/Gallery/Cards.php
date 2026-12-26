@@ -309,10 +309,7 @@ final class Cards
             return 'units';
         }
 
-        // Only a challenge draws a galaxy or run, and only a blueprint draws a layout.
-        $drawn = $shape !== null && in_array($item['kind'], ['challenge', 'blueprint'], true) && ($shape['kind'] ?? null) === $item['kind'];
-
-        return $drawn ? 'art' : 'plate';
+        return $shape !== null ? 'art' : 'plate';
     }
 
     /** "1 unit · 3 fields", leaving out what nothing changed. @param array<string, int> $counts */

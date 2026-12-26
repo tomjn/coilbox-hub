@@ -135,12 +135,11 @@ final class ArchivePages
         $held = [];
         $copies = DB::table('archive_mirror as am')->join('mirror as m', 'm.id', '=', 'am.mirror_id')
             ->whereIn('am.archive_id', $archives->pluck('id')->all())->orderBy('m.id')
-            ->get(['am.archive_id', 'am.last_seen_at', 'm.name', 'm.enabled', 'm.healthy']);
+            ->get(['am.archive_id', 'm.name', 'm.enabled', 'm.healthy']);
         foreach ($copies as $copy) {
             $held[$copy->archive_id][] = [
                 'name' => $copy->name,
                 'linked' => (bool) $copy->enabled && (bool) $copy->healthy,
-                'last_seen_at' => Dates::stored($copy->last_seen_at),
             ];
         }
         $ts = fn ($value) => Dates::stored($value);

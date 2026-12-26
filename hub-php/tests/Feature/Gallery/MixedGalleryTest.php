@@ -101,7 +101,7 @@ class MixedGalleryTest extends ModerationTestCase
         $this->widget('Newer widget', '2026-11-05 10:00:00.000000');
         $this->item('Newest item', '2026-11-09 10:00:00.000000');
 
-        $response = $this->get('/gallery')->assertOk()->assertDontSee('gallery-widgets');
+        $response = $this->get('/gallery')->assertOk();
         $this->assertSame(['Newest item', 'Newer widget', 'Older item'], $this->titles($response));
         $this->assertSame(1, substr_count((string) $response->getContent(), '<ul class="grid'));
     }

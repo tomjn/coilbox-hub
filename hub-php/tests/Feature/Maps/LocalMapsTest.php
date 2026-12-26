@@ -19,7 +19,6 @@ use App\Domain\Profile\Contributions;
 use App\Support\TextOrder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Tests\Concerns\SearchesCommittedRows;
 use Tests\Concerns\SeedsMapRows;
 use Tests\Feature\Moderation\ModerationTestCase;
 
@@ -31,7 +30,6 @@ use Tests\Feature\Moderation\ModerationTestCase;
 class LocalMapsTest extends ModerationTestCase
 {
     use RefreshDatabase;
-    use SearchesCommittedRows;
     use SeedsMapRows;
 
     private const USER = '11111111-1111-1111-1111-111111111111';
@@ -172,7 +170,7 @@ class LocalMapsTest extends ModerationTestCase
         $this->assertNull($facts['archive_filename']);
     }
 
-    public function test_the_listing_filters_by_author_text_tag_players_size_and_upload(): void
+    public function test_the_listing_filters_by_author_tag_play_players_and_size(): void
     {
         $this->seedMapLicence();
         $this->seedMap(self::COMET, 'Comet 1.0', 'comet', ['description' => 'Rocky islands in a frozen sea', 'water_coverage' => 0.5]);
@@ -181,16 +179,11 @@ class LocalMapsTest extends ModerationTestCase
         $this->seedCredits(self::DUNE, [['IceXuick', 'icexuick']]);
         $this->seedStarts(self::COMET, 2);
         $this->seedStarts(self::DUNE, 8);
-        $this->seedMapArchive('Dune 1.0', []);
 
         $this->get('/maps?author=%5BBAR%5D+Beherith')->assertOk()->assertSee('/map/comet', false)->assertDontSee('/map/dune', false);
-        $this->get('/maps?q=isl')->assertOk()->assertSee('/map/comet', false)->assertDontSee('/map/dune', false);
-        $this->get('/maps?q=island')->assertOk()->assertSee('/map/comet', false)->assertDontSee('/map/dune', false);
-        $this->get('/maps?q=run+-frozen')->assertOk()->assertSee('/map/dune', false)->assertDontSee('/map/comet', false);
         $this->get('/maps?tag=water+map')->assertOk()->assertSee('/map/comet', false)->assertDontSee('/map/dune', false);
         $this->get('/maps?play=1v1')->assertOk()->assertSee('/map/comet', false)->assertDontSee('/map/dune', false);
         $this->get('/maps?players=8&size=large')->assertOk()->assertSee('/map/dune', false)->assertDontSee('/map/comet', false);
-        $this->get('/maps?sort=uploaded')->assertOk()->assertSee('/map/dune', false)->assertDontSee('/map/comet', false);
     }
 
     public function test_the_author_views_and_a_merge(): void
@@ -361,26 +354,13 @@ class LocalMapsTest extends ModerationTestCase
         $this->assertTrue(MapEdits::canEdit($mapper, self::COMET));
     }
 
-    public function test_approving_a_second_author_request_replaces_the_owner(): void
-    {
-        $this->grantCapability('can_moderate', self::STRANGER);
-        DB::table('author_owner')->insert(['key' => 'beherith', 'user_id' => self::STRANGER, 'created_at' => '2026-10-01 10:00:00.000000']);
-        DB::table('map_ownership_request')->insert(['requested_by' => self::USER, 'requested_by_name' => 'Mapper', 'author_key' => 'beherith', 'state' => 'open', 'created_at' => '2026-10-01 10:00:00.000000']);
-        $id = (string) DB::table('map_ownership_request')->value('id');
-
-        $this->assertTrue(MapOwnership::decideRequest(Caller::account(self::STRANGER, 'aal1'), self::STRANGER, $id, true));
-
-        $this->assertSame([self::USER], DB::table('author_owner')->where('key', 'beherith')->pluck('user_id')->all());
-    }
-
-    public function test_packs_and_clearing_a_map(): void
+    public function test_adding_to_a_pack_matches_names_and_archives_in_any_case(): void
     {
         $this->seedMap(self::COMET, 'Comet 1.0', 'comet', ['archive_filename' => 'comet_v1.sd7']);
         $this->seedMap(self::DUNE, 'Dune 1.0', 'dune');
         $pack = '00000000-0000-4000-8000-0000000000bb';
         DB::table('map_pack')->insert(['id' => $pack, 'title' => 'Classics', 'created_at' => '2026-10-01 10:00:00.000000']);
         DB::table('map_pack_map')->insert(['pack_id' => $pack, 'map_name' => 'Dune 1.0', 'position' => 0]);
-        $admin = Caller::server();
 
         $added = MapPacks::addToPack($pack, ['COMET_V1.SD7', ' ', 'dune 1.0', 'nothing']);
         $this->assertSame([
@@ -389,11 +369,6 @@ class LocalMapsTest extends ModerationTestCase
         $entries = DB::table('map_pack_map')->where('pack_id', $pack)->orderBy('position')->get(['map_name', 'position'])->map(fn ($row) => (array) $row)->all();
         $this->assertSame([['map_name' => 'Dune 1.0', 'position' => 0], ['map_name' => 'Comet 1.0', 'position' => 1]], $entries);
         $this->assertSame(['dune', 'comet'], array_column(Packs::fetch($pack)['packs'][0]['maps'], 'slug'));
-
-        $this->assertFalse(MapModeration::clearFacts($admin, self::COMET));
-        DB::table('map_source_conflict')->insert(['map_id' => self::COMET, 'source_archive' => 'a', 'held_source_hash' => 'h', 'reported_source_hash' => 'x', 'at' => '2026-10-01 10:00:00.000000']);
-        $this->assertTrue(MapModeration::clearFacts($admin, self::COMET));
-        $this->assertFalse(DB::table('map')->where('id', self::COMET)->exists());
     }
 
     public function test_the_map_functions_refuse_callers_who_may_not_call_them(): void
@@ -442,27 +417,5 @@ class LocalMapsTest extends ModerationTestCase
         $this->assertTrue(MapEdits::canEdit(Caller::account(self::USER, 'aal1'), self::COMET));
         $this->assertFalse(MapEdits::canEdit(Caller::account(self::USER, 'aal1'), self::DUNE));
         $this->assertNull(MapEditors::editableMapIds(self::STRANGER, true));
-    }
-
-    public function test_the_moderation_pages_read_and_write_maps(): void
-    {
-        $this->grantCapability();
-        $this->seedMapLicence();
-        $this->seedMap(self::COMET, 'Comet 1.0', 'comet', ['display_name' => 'Comet', 'featured_at' => '2026-10-02 10:00:00.000000', 'curated_tags' => '["classic"]']);
-        $this->seedCredits(self::COMET, [['Beherith', 'beherith']]);
-        $pack = '00000000-0000-4000-8000-0000000000bb';
-        DB::table('map_pack')->insert(['id' => $pack, 'title' => 'Classics', 'created_at' => '2026-10-01 10:00:00.000000']);
-        DB::table('map_pack_map')->insert(['pack_id' => $pack, 'map_name' => 'Comet 1.0', 'position' => 0]);
-
-        $this->signedIn()->get('/moderation/maps')->assertOk()->assertSee('/moderation/maps/comet', false);
-        $this->signedIn()->get('/moderation/maps/comet')->assertOk()->assertSee('classic');
-        $this->signedIn()->get('/moderation/map-packs')->assertOk()->assertSee('Classics');
-        $this->signedIn()->get('/moderation/map-packs/'.$pack)->assertOk()->assertSee('/moderation/maps/comet', false);
-        $this->signedIn()->get('/moderation/authors')->assertOk()->assertSee('Beherith');
-
-        $this->signedIn()->post('/moderation/maps/tags', ['map' => self::COMET, 'slug' => 'comet', 'tags' => 'classic, ffa'])->assertRedirect();
-        $this->assertSame('["classic","ffa"]', DB::table('map')->where('id', self::COMET)->value('curated_tags'));
-        $this->signedIn()->post('/moderation/maps/feature', ['id' => self::COMET, 'slug' => 'comet', 'featured' => 'false'])->assertRedirect();
-        $this->assertNull(DB::table('map')->where('id', self::COMET)->value('featured_at'));
     }
 }

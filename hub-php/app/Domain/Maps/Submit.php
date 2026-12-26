@@ -7,7 +7,6 @@ use App\Domain\Firehose\Firehose;
 use App\Domain\Points\CommunityPoints;
 use App\Support\Values;
 use Illuminate\Database\QueryException;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -147,7 +146,7 @@ final class Submit
         $held = self::heldMap($name);
         $outcome = null;
         if ($held === null) {
-            self::refuseTooMany($submittedBy, $now);
+            self::refuseTooMany($submittedBy);
             $slug = (string) ($submission['slug'] ?? '');
             if (DB::table('map')->where('slug', $slug)->exists()) {
                 $slug = (string) ($submission['slug_alternative'] ?? '');
@@ -202,7 +201,7 @@ final class Submit
     }
 
     /** Refuses an account that added too many maps in the last hour. Thrown out of the batch, so the whole request is refused. */
-    private static function refuseTooMany(?string $submittedBy, string $now): void
+    private static function refuseTooMany(?string $submittedBy): void
     {
         if ($submittedBy === null) {
             return;

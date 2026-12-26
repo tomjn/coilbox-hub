@@ -87,19 +87,7 @@ final class SafeFetch
 
     /**
      * The URL rebuilt from its checked parts, its host, port and the address
-     * to connect to. Null when any part is refused.
-     *
-     * @return array{url: string, host: string, port: int, ip: string}|null
-     */
-    public function target(string $url, bool $httpsOnly = false): ?array
-    {
-        $checked = $this->check($url, $httpsOnly);
-
-        return is_array($checked) ? $checked : null;
-    }
-
-    /**
-     * {@see target()}, or the {@see Fetched} failure that refused it.
+     * to connect to, or the {@see Fetched} failure that refused it.
      *
      * @return array{url: string, host: string, port: int, ip: string}|string
      */

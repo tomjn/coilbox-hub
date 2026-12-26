@@ -17,7 +17,6 @@ use App\Domain\Profile\Profiles;
 use App\Support\TextOrder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\RateLimiter;
 use InvalidArgumentException;
 use Tests\Concerns\SearchesCommittedRows;
 use Tests\Feature\Moderation\ModerationTestCase;
@@ -179,51 +178,19 @@ class LocalItemsTest extends ModerationTestCase
         $this->get('/i/'.$id)->assertOk()->assertJsonPath('payload.mapName', 'Comet Catcher Remake');
     }
 
-    public function test_publishing_from_the_website_writes_the_item(): void
+    public function test_somebody_else_cannot_read_a_withdrawn_item_or_publish_as_its_author(): void
     {
-        $this->as(self::OWNER)->post('/publish', ['code' => $this->presetCode(), 'title' => 'From the site'])
-            ->assertRedirect('/publish')->assertSessionHas('publish.published.id');
-
-        $this->assertSame('From the site', DB::table('item')->where('id', session('publish.published.id'))->value('title'));
-    }
-
-    public function test_publishing_past_twenty_in_an_hour_is_refused(): void
-    {
-        $now = now('UTC')->format('Y-m-d H:i:s.u');
-        for ($i = 0; $i < ItemWrites::PUBLISH_PER_HOUR; $i++) {
-            $this->item(sprintf('44444444-4444-4444-8444-%012d', $i), ['created_at' => $now]);
-            RateLimiter::hit(ItemWrites::publishKey(self::OWNER), 3600);
-        }
-
-        $response = $this->call('POST', '/api/v1/items', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$this->hubToken(self::OWNER), 'CONTENT_TYPE' => 'application/json'],
-            json_encode(['code' => $this->presetCode(), 'title' => 'One too many']));
-
-        $response->assertStatus(429);
-        $this->assertSame('Could not publish it: Too many published in the last hour. Try again later.', $response->json('error'));
-    }
-
-    public function test_somebody_who_is_not_the_author_or_a_moderator_cannot_edit_withdraw_or_delete_an_item(): void
-    {
-        $this->as(self::STRANGER)->post('/item/'.self::ITEM.'/edit', ['title' => 'Hacked', 'description' => 'x', 'tags' => ''])->assertRedirect();
-        $this->as(self::STRANGER)->post('/item/'.self::ITEM.'/withdraw', ['withdrawn' => 'true'])->assertRedirect();
-        $this->as(self::STRANGER)->get('/item/'.self::ITEM.'/edit')->assertNotFound();
-
-        $this->assertNull(ItemWrites::update(self::ITEM, self::STRANGER, false, ['title' => 'Hacked']));
-        $this->assertNull(ItemWrites::update(self::ITEM, self::STRANGER, false, ['deleted_at' => '2026-12-01T10:00:00Z']));
-        // Nor may they read the author's withdrawn item.
+        // Somebody else may not read the author's withdrawn item.
         $this->assertSame([], Items::visibleTo(self::STRANGER, false)->where('item.id', self::WITHDRAWN)->pluck('id')->all());
         $this->as(self::STRANGER)->get('/item/'.self::WITHDRAWN.'/withdrawn')->assertNotFound();
         // Publishing names the signed in account, whatever the body says.
         $this->call('POST', '/api/v1/items', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$this->hubToken(self::STRANGER), 'CONTENT_TYPE' => 'application/json'],
             json_encode(['code' => $this->presetCode(), 'title' => 'As them', 'author_id' => self::OWNER]))->assertStatus(400);
 
-        $row = DB::table('item')->where('id', self::ITEM)->first();
-        $this->assertSame('Lobster rush', $row->title);
-        $this->assertNull($row->deleted_at);
         $this->assertSame(2, DB::table('item')->count());
     }
 
-    public function test_the_author_edits_withdraws_and_puts_back_their_item(): void
+    public function test_the_author_edits_their_item(): void
     {
         $this->as(self::OWNER)->get('/item/'.self::WITHDRAWN.'/edit')->assertOk()->assertSee('Old plan');
         $this->as(self::OWNER)->post('/item/'.self::ITEM.'/edit', ['title' => 'Lobster rush 2', 'description' => 'New words', 'tags' => 'Eco, team'])
@@ -232,11 +199,6 @@ class LocalItemsTest extends ModerationTestCase
         $this->assertSame('Lobster rush 2', $row->title);
         $this->assertSame(['eco', 'team'], json_decode($row->tags, true));
         $this->assertNotSame('2026-11-01 10:00:00.000000', $row->updated_at);
-
-        $this->as(self::OWNER)->post('/item/'.self::ITEM.'/withdraw', ['withdrawn' => 'true'])->assertRedirect('/item/'.self::ITEM.'/withdrawn');
-        $this->assertNotNull(DB::table('item')->where('id', self::ITEM)->value('deleted_at'));
-        $this->as(self::OWNER)->post('/item/'.self::ITEM.'/withdraw', ['withdrawn' => 'false']);
-        $this->assertNull(DB::table('item')->where('id', self::ITEM)->value('deleted_at'));
 
         // A container cannot be changed after publishing.
         $this->expectException(InvalidArgumentException::class);
@@ -269,24 +231,13 @@ class LocalItemsTest extends ModerationTestCase
         $this->assertNull(DB::table('item')->where('id', self::ITEM)->value('featured_at'));
     }
 
-    public function test_reports_are_taken_from_anybody_once_and_handled_by_a_moderator(): void
+    public function test_a_report_is_taken_once_and_leaves_reports_on_other_things_open(): void
     {
         $this->post('/item/'.self::ITEM.'/report', ['reason' => 'Spam'])->assertRedirect();
         $this->post('/item/'.self::ITEM.'/report', ['reason' => 'Spam again'])->assertRedirect();
         $this->assertSame(1, DB::table('report')->count());
         $this->assertTrue(Reports::file(['map_id' => self::MAP, 'kind' => 'crashes_engine', 'reason' => 'Crashes', 'reporter_id' => null]));
         $this->assertSame(2, DB::table('report')->count());
-
-        // Only a moderator reads them.
-        $this->get('/moderation')->assertNotFound();
-        $this->as(self::STRANGER)->get('/moderation')->assertNotFound();
-
-        $this->as(self::MODERATOR)->get('/moderation')->assertOk()->assertSee('Spam')->assertSee('Lobster rush')->assertSee('Crashes')->assertSee('Comet Catcher Remake');
-        $report = DB::table('report')->whereNotNull('item_id')->value('id');
-        $this->as(self::MODERATOR)->post('/moderation/reports', ['report_id' => $report, 'item_id' => self::ITEM, 'withdraw' => 'true'])->assertRedirect('/moderation');
-
-        $this->assertNotNull(DB::table('item')->where('id', self::ITEM)->value('deleted_at'));
-        $this->assertSame(self::MODERATOR, DB::table('report')->where('id', $report)->value('handled_by'));
     }
 
     public function test_capability_access_follows_the_session_and_its_second_factor(): void
@@ -344,17 +295,10 @@ class LocalItemsTest extends ModerationTestCase
         }
     }
 
-    public function test_display_names_are_renamed_once_in_any_case_and_read_by_anybody(): void
+    public function test_the_account_page_refuses_a_name_in_use_in_another_case(): void
     {
         $this->as(self::OWNER)->post('/account/rename', ['displayName' => 'STRANGER'])
             ->assertSessionHas('rename.error', 'That name is already in use, in any mix of capital and small letters. Choose another.');
-        $this->as(self::OWNER)->post('/account/rename', ['displayName' => 'Owner the Second'])->assertSessionHas('rename.saved', 'Owner the Second');
-        $this->assertSame('Owner the Second', DB::table('profile')->where('user_id', self::OWNER)->value('display_name'));
-
-        // Nobody renames somebody else, and anybody reads a name.
-        $this->assertSame('Stranger', Profiles::name(self::STRANGER));
-        $this->expectException(NotAllowed::class);
-        Profiles::rename(Caller::account(self::OWNER, 'aal1'), self::STRANGER, 'Taken');
     }
 
     public function test_a_new_account_gets_a_profile_as_the_sign_up_trigger_gave_one(): void

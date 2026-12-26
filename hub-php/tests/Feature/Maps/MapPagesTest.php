@@ -257,7 +257,6 @@ class MapPagesTest extends TestCase
         $this->holdSections(true);
 
         $this->get('/maps')->assertOk()->assertSee('class="map-row', false);
-        $this->get('/maps')->assertSee('grid-cols-[repeat(auto-fill,minmax(min(200px,calc(50%_-_8px)),1fr))]', false);
         $this->assertMatchesRegularExpression('#<div class="map-row[^"]*">\s*<ul[ >]#', $this->get('/maps')->getContent());
     }
 

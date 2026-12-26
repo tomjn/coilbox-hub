@@ -6,9 +6,8 @@ use App\Domain\Games\Catalog;
 use Tests\TestCase;
 
 /**
- * Ported from `lib/games/catalog.test.ts`: the two decisions the catalog makes
- * on every reader's behalf, what counts as a usable link and what counts as
- * retired (#223).
+ * Ported from `lib/games/catalog.test.ts`: the decisions the catalog makes on
+ * every reader's behalf, such as what counts as a usable link (#223).
  */
 class CatalogTest extends TestCase
 {
@@ -36,12 +35,6 @@ class CatalogTest extends TestCase
             [['label' => 'Forum', 'url' => 'https://example.test']],
             Catalog::parseGameLinks([['label' => 'Forum', 'url' => 'https://example.test'], ['label' => 'Wiki']]),
         );
-    }
-
-    public function test_retirement_is_the_presence_of_a_stamp_not_a_flag(): void
-    {
-        $this->assertFalse(Catalog::gameUnitIsRetired(['removed_at' => null]));
-        $this->assertTrue(Catalog::gameUnitIsRetired(['removed_at' => '2026-08-21T00:00:00Z']));
     }
 
     public function test_conquest_factions_that_are_not_an_array_of_named_entries_contribute_nothing(): void

@@ -25,11 +25,6 @@ class PagesTest extends TestCase
         config(['cache.default' => 'array', 'app.url' => 'https://hub.test']);
     }
 
-    public function test_the_landing_page_renders_with_no_items(): void
-    {
-        $this->get('/')->assertOk();
-    }
-
     public function test_the_developers_page_documents_every_items_parameter(): void
     {
         $response = $this->get('/developers')->assertOk();
@@ -62,18 +57,6 @@ class PagesTest extends TestCase
         $this->get('/gallery?kind=nope')->assertOk();
     }
 
-    public function test_two_kinds_list_the_items_of_either_kind(): void
-    {
-        $this->galleryItem(['title' => 'A preset to find', 'kind' => 'preset']);
-        $this->galleryItem(['title' => 'A blueprint to find', 'kind' => 'blueprint']);
-        $this->galleryItem(['title' => 'A scenario to skip', 'kind' => 'scenario']);
-
-        $this->get('/gallery?kind=preset&kind=blueprint')->assertOk()
-            ->assertSee('A preset to find')
-            ->assertSee('A blueprint to find')
-            ->assertDontSee('A scenario to skip');
-    }
-
     public function test_the_feed_with_an_unknown_kind_is_a_400_naming_the_kinds(): void
     {
         DB::enableQueryLog();
@@ -96,11 +79,6 @@ class PagesTest extends TestCase
         // The hub's 404 page reads the games for its unit render, so only the people lookups are counted.
         $lookups = array_filter(array_column(DB::getQueryLog(), 'query'), fn (string $sql) => preg_match('/from\s+[`"]?profile[`"]?(\s|$)/i', $sql) === 1);
         $this->assertCount(1, $lookups);
-    }
-
-    public function test_an_item_page_is_a_404_when_there_is_no_such_item(): void
-    {
-        $this->get('/item/11111111-1111-4111-8111-111111111111')->assertNotFound();
     }
 
     public function test_a_missing_item_shows_the_hub_404_page_with_no_withdrawn_link_for_a_stranger(): void

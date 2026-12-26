@@ -119,7 +119,7 @@ final class FactsWriter
             if ($isNew || $reported !== []) {
                 $points = CommunityPoints::award($submittedBy, CommunityPoints::GAME_FACTS, $gameId.':'.$release);
                 // Points are given once per account and release, so a post marks facts that are new to the hub.
-                if ($points > 0 || ($isNew && $submittedBy === null)) {
+                if ($points > 0) {
                     Firehose::gameFacts($submittedBy, (string) $shortname, $values['display_name'] ?? (string) $shortname, $release, $points);
                 }
             }
