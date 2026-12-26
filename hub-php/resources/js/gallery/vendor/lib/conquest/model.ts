@@ -13,7 +13,6 @@
  * describe what `generateGalaxy` writes.
  */
 
-import type { PlanetId } from "./planets";
 import type { StartPosition } from "./startPosition";
 import type { LandLayout } from "./terrainGen";
 
@@ -117,8 +116,5 @@ export interface GalaxyDoc {
     /** Where the player starts. Absent is the western edge. */
     startPosition?: StartPosition;
     radiusLy?: number;
-    /** Land styles only: the planet the player chose, or `random` to pick one
-     * from the seed. Absent builds the Temperate map. */
-    planet?: PlanetId | "random";
   };
 }
