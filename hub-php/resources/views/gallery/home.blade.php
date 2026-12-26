@@ -61,19 +61,7 @@
                 <ul class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     @foreach ($row['list']['cards'] as $card)
                         <li>
-                            @if (isset($card['widget']))
-                                <x-gallery.listing-card :listing="$card['widget']" :kind="\App\Domain\Widgets\Widgets::KIND" :filters="$filters" />
-                            @elseif (isset($card['skin']))
-                                <x-gallery.listing-card :listing="$card['skin']" :kind="\App\Domain\Skins\Skins::KIND" :filters="$filters" />
-                            @else
-                                @php $item = $card['item']; @endphp
-                                <x-gallery.item-card :item="$item" :filters="$filters" :origin="$origin"
-                                    :picture="$item['map_name'] ? ($row['list']['pictures'][$item['map_name']] ?? null) : null"
-                                    :shape="$row['list']['shapes'][$item['id']] ?? null"
-                                    :counts="$row['list']['counts'][$item['id']] ?? null"
-                                    :units="$row['list']['units'][$item['id']] ?? null"
-                                    :title="$row['list']['titles'][$item['id']] ?? null" />
-                            @endif
+                            <x-gallery.card :card="$card" :list="$row['list']" :filters="$filters" :origin="$origin" />
                         </li>
                     @endforeach
                 </ul>

@@ -18,7 +18,7 @@ class CardGridTest extends TestCase
         foreach ($files as $file) {
             $source = (string) file_get_contents($views.$file.'.blade.php');
             // The grid that opens last before the first card.
-            $before = preg_split('/<x-gallery\.(?:item|listing)-card/', $source)[0];
+            $before = preg_split('/<x-gallery\.(?:item-)?card /', $source)[0];
             preg_match_all('/<ul class="(grid [^"]*)"/', $before, $grids);
 
             $this->assertNotEmpty($grids[1], $file);
