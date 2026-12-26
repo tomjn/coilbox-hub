@@ -16,9 +16,6 @@ use Illuminate\Support\Facades\DB;
  */
 final class Capabilities
 {
-    /** Every answer {@see access()} gives. */
-    public const ANSWERS = ['granted', 'verify', 'enrol', 'none'];
-
     /**
      * `none` without the capability, `granted` in a session that entered a
      * second factor or for an account with none, otherwise `verify`. `enrol`
