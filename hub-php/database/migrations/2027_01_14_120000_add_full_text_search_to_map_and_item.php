@@ -13,8 +13,7 @@ use Illuminate\Support\Facades\Schema;
  * Underscores become spaces, because the index keeps `Comet_Catcher` as one word.
  *
  * `map.author_names` holds the names of the people a map credits, written by
- * `AuthorNames::store`. `php artisan maps:author-names` fills it for maps
- * stored before.
+ * `AuthorNames::store`.
  *
  * SQLite, which the tests run on locally, has no full text index. It gets the
  * columns and searches them with `like`.
