@@ -7,6 +7,7 @@ use App\Domain\Account\NotAllowed;
 use App\Domain\Assets\AssetRows;
 use App\Domain\Assets\StagedObjects;
 use App\Domain\Assets\StagedStorage;
+use App\Domain\Games\GameArt;
 use App\Domain\Moderation\Promotion;
 use App\Support\TextOrder;
 use App\Support\Values;
@@ -29,8 +30,6 @@ final class PromotionJob
 {
     /** What the job reads off a row it promotes. */
     private const PROMOTABLE_COLUMNS = 'id,game,unit_name,map_name,faction_key,variant,hash,mime,tier,path,bytes,updated_at';
-
-    public const GAME_IMAGE_KINDS = ['logo', 'banner', 'card'];
 
     /** The most rows one request asks for. The job asks for 200. */
     public const MAX_LIMIT = 1000;
@@ -122,7 +121,7 @@ final class PromotionJob
     public function readStaged(string $path): ?string
     {
         $approved = DB::table('asset')->where('path', $path)->where('moderation', 'approved')->where('tier', '<>', 'static')->exists();
-        if (! $approved && ! in_array($path, $this->stagedGameArtPaths(), true)) {
+        if (! $approved && ! in_array($path, StagedStorage::gameArtPaths(), true)) {
             return null;
         }
 
@@ -135,10 +134,6 @@ final class PromotionJob
      */
     public function reserve(array $paths, bool $queuedIsClaimed): array
     {
-        if ($paths === []) {
-            return [];
-        }
-
         return StagedStorage::reserveDeletions($paths, $queuedIsClaimed);
     }
 
@@ -174,7 +169,7 @@ final class PromotionJob
     public function games(): array
     {
         $columns = ['shortname'];
-        foreach (self::GAME_IMAGE_KINDS as $kind) {
+        foreach (GameArt::KINDS as $kind) {
             array_push($columns, $kind.'_path', $kind.'_hash', $kind.'_staged_tier');
         }
 
@@ -191,20 +186,5 @@ final class PromotionJob
         return DB::table('game')
             ->where('shortname', $shortname)->where($kind.'_path', $path)->where($kind.'_hash', $hash)->where($kind.'_staged_tier', 'bucket')
             ->update([$kind.'_staged_tier' => null, 'updated_at' => now('UTC')->format('Y-m-d H:i:s.u')]) > 0;
-    }
-
-    /** @return list<string> */
-    private function stagedGameArtPaths(): array
-    {
-        $paths = [];
-        foreach ($this->games() as $game) {
-            foreach (self::GAME_IMAGE_KINDS as $kind) {
-                if (($game[$kind.'_staged_tier'] ?? null) === 'bucket' && ($game[$kind.'_path'] ?? null) !== null) {
-                    $paths[] = $game[$kind.'_path'];
-                }
-            }
-        }
-
-        return $paths;
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Domain\Assets;
 
+use App\Domain\Games\GameArt;
 use App\Http\Middleware\PromotionJobToken;
 use App\Support\Values;
 use Illuminate\Database\Query\Builder;
@@ -224,7 +225,7 @@ final class StagedStorage
     private static function lockNamed(array $paths): array
     {
         $named = [];
-        foreach (['logo', 'banner', 'card'] as $kind) {
+        foreach (GameArt::KINDS as $kind) {
             array_push($named, ...DB::table('game')->where($kind.'_staged_tier', 'bucket')->whereIn($kind.'_path', $paths)
                 ->lockForUpdate()->pluck($kind.'_path')->all());
         }
@@ -243,10 +244,10 @@ final class StagedStorage
      *
      * @return list<string>
      */
-    private static function gameArtPaths(): array
+    public static function gameArtPaths(): array
     {
         $paths = [];
-        foreach (['logo', 'banner', 'card'] as $kind) {
+        foreach (GameArt::KINDS as $kind) {
             array_push($paths, ...DB::table('game')->where($kind.'_staged_tier', 'bucket')->whereNotNull($kind.'_path')
                 ->pluck($kind.'_path')->all());
         }

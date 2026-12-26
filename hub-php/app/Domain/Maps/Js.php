@@ -71,7 +71,7 @@ final class Js
         $names = [];
         foreach (array_keys(get_object_vars($record)) as $key) {
             $key = (string) $key;
-            if (preg_match('/^(0|[1-9]\d*)$/', $key) && (float) $key < 4294967295) {
+            if (preg_match('/^(0|[1-9]\d*)$/D', $key) && (float) $key < 4294967295) {
                 $indexes[] = $key;
             } else {
                 $names[] = $key;

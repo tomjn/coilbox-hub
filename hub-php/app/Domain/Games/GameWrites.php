@@ -2,6 +2,7 @@
 
 namespace App\Domain\Games;
 
+use App\Domain\Assets\PicturePathReserved;
 use App\Support\Values;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -34,9 +35,6 @@ final class GameWrites
 
     /** Columns stored as JSON. */
     private const JSON = ['links', 'conquest_factions'];
-
-    /** The art kinds and the columns each writes. */
-    private const ART = ['logo', 'banner', 'card'];
 
     /**
      * Changes the rows of `$table` that belong to the editor's game and match
@@ -112,17 +110,17 @@ final class GameWrites
      * `StagedStorage::reserveDeletions` takes, so the picture is not deleted under
      * the row that names it.
      *
-     * @throws ArtPathReserved when the promotion job has the path reserved
+     * @throws PicturePathReserved when the promotion job has the path reserved
      * @throws RuntimeException when the write fails
      */
     public static function setArt(string $gameId, string $kind, ?string $path, ?string $hash = null): void
     {
-        if (! in_array($kind, self::ART, true)) {
+        if (! in_array($kind, GameArt::KINDS, true)) {
             throw new InvalidArgumentException('No game art kind '.$kind.'.');
         }
         DB::transaction(function () use ($gameId, $kind, $path, $hash) {
             if ($path !== null && DB::table('staged_object_deletion')->where('path', $path)->lockForUpdate()->exists()) {
-                throw new ArtPathReserved($path);
+                throw new PicturePathReserved($path);
             }
             DB::table('game')->where('id', $gameId)->update([
                 $kind.'_path' => $path,

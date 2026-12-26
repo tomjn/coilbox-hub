@@ -16,7 +16,6 @@ final class Cdn
     /** The base with exactly one trailing slash. Blank or whitespace counts as unset. */
     public static function base(): string
     {
-        // `config/hub.php` has already added a slash, so a blank variable arrives as "/".
         $configured = trim(rtrim(trim((string) config('hub.asset_cdn_base', '')), '/'));
 
         return rtrim($configured === '' ? self::DEFAULT_BASE : $configured, '/').'/';

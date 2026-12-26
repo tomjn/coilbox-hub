@@ -2,6 +2,7 @@
 
 namespace App\Domain\Assets;
 
+use App\Domain\Maps\Js as MapsJs;
 use stdClass;
 
 /**
@@ -33,7 +34,7 @@ final class Fields
     {
         $value = Js::get($record, $field);
         $max = self::MAX_LENGTHS[$field];
-        $length = is_string($value) ? Js::trimmedLength($value) : 0;
+        $length = is_string($value) ? MapsJs::length(MapsJs::trim($value)) : 0;
         if (! is_string($value) || $length < 1 || $length > $max) {
             return ['ok' => false, 'error' => '`'.$field.'` is required and must be a string of 1 to '.$max.' characters.'];
         }
@@ -45,7 +46,7 @@ final class Fields
     public static function count(stdClass $record, string $field): array
     {
         $value = Js::get($record, $field);
-        if (! Js::isSafeInteger($value) || $value < 1) {
+        if (! MapsJs::isSafeInteger($value) || $value < 1) {
             return ['ok' => false, 'error' => '`'.$field.'` is required and must be a positive integer.'];
         }
 
@@ -56,7 +57,7 @@ final class Fields
     public static function measure(stdClass $record, string $field): array
     {
         $value = Js::get($record, $field);
-        if (! Js::isNumber($value) || ! is_finite((float) $value)) {
+        if (! MapsJs::isNumber($value) || ! is_finite((float) $value)) {
             return ['ok' => false, 'error' => '`'.$field.'` is required and must be a number.'];
         }
 
