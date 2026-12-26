@@ -3,6 +3,7 @@
 namespace Tests\Unit\Maps;
 
 use App\Domain\Account\Caller;
+use App\Domain\Maps\Facts;
 use App\Domain\Maps\Submit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -39,16 +40,8 @@ class SubmitTest extends TestCase
 
         $this->assertSame('comet-catcher-remake-1-8', $submission['slug']);
         $this->assertMatchesRegularExpression('/^comet-catcher-remake-1-8-[0-9a-f]{8}$/', $submission['slug_alternative']);
-        $this->assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $submission['facts_digest']);
+        $this->assertSame(Facts::digest(self::entry('Comet Catcher Remake 1.8')), $submission['facts_digest']);
         $this->assertSame('Comet Catcher Remake 1.8', $submission['entry']['map_name']);
-    }
-
-    public function test_neither_slug_is_part_of_what_the_digest_covers(): void
-    {
-        $submission = Submit::build(self::entry('Comet Catcher Remake 1.8'));
-
-        $this->assertStringNotContainsString($submission['slug'], json_encode($submission['entry']));
-        $this->assertStringNotContainsString($submission['facts_digest'], json_encode($submission['entry']));
     }
 
     public function test_a_batch_is_written_in_a_settled_order(): void
