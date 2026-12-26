@@ -19,7 +19,7 @@ use RuntimeException;
 final class LuaSyntax
 {
     /** Lua's LUAI_MAXCCALLS, the most blocks and expressions inside each other. */
-    private const MAX_LEVELS = 200;
+    public const MAX_LEVELS = 200;
 
     /** Lua's LUAI_MAXVARS, the most locals one function has at a time. */
     private const MAX_LOCALS = 200;

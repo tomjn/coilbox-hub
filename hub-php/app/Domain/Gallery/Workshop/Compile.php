@@ -22,11 +22,12 @@ final class Compile
      * @param  array  $project  The result of {@see Project::read()}
      * @return array{chunks: list<array>, leftOut: list<string>, unparsed: list<string>} `unparsed` has the titles of the imports left out
      *
-     * @throws TooLarge for the one input that would cost more to compile than any slot could carry
+     * @throws TooLarge when the project's own edits hold more Lua than a lobby can carry, or nest deeper than Lua reads
      */
     public static function compile(array $project): array
     {
         $edits = $project['edits'];
+        $room = new Room;
         $chunks = [];
         $clones = array_map(fn ($pair) => $pair[1], Js::sorted($edits['clones']));
 
@@ -60,7 +61,7 @@ final class Compile
                 'form' => 'block',
                 'title' => count($added).' unit'.self::plural(count($added)).' added',
                 'reason' => 'A copy owns its whole definition, and the game has no unit of that name to merge onto, so it has to be assigned rather than merged.',
-                'lua' => self::addedBlock(array_map(fn ($c) => [$c['key'], Lua::literal(self::resolvedCloneDef($c, $edits), '    ')], $added)),
+                'lua' => self::addedBlock(array_map(fn ($c) => [$c['key'], Lua::literal(self::resolvedCloneDef($c, $edits, $room), '    ')], $added)),
                 'unit' => self::singletonUnit(array_map(fn ($c) => $c['key'], $added)),
             ];
         }
@@ -72,7 +73,7 @@ final class Compile
                 'form' => 'block',
                 'title' => $clone['key'].' replaced',
                 'reason' => "The game defines {$clone['key']} too, so this has to be written after its definitions have loaded, and it replaces rather than merges.",
-                'lua' => self::replaceBlock($clone, self::resolvedCloneDef($clone, $edits)),
+                'lua' => self::replaceBlock($clone, self::resolvedCloneDef($clone, $edits, $room)),
                 'unit' => $clone['key'],
             ];
         }
@@ -92,12 +93,13 @@ final class Compile
                 if (self::throughAPosition($path)) {
                     $positional[] = [$unit, $path, $value];
                 } else {
+                    self::refuseTooDeep($path);
                     $tree->insert($path, $value);
                     $fields++;
                 }
             }
             if (! $tree->isEmpty()) {
-                $patches[] = [$unit, $tree->toLua('  ')];
+                $patches[] = [$unit, $tree->toLua('  ', $room)];
             }
         }
         if ($patches !== []) {
@@ -114,7 +116,7 @@ final class Compile
                 'form' => 'block',
                 'title' => count($positional).' field change'.self::plural(count($positional)).' through a list',
                 'reason' => 'A list with a gap in it, such as weapons 1 and 3 and no 2, keeps its own numbers, so which entry each change is for has to be read off the game\'s own list.',
-                'lua' => self::positionalBlock($positional),
+                'lua' => self::positionalBlock($positional, $room),
                 'unit' => self::singletonUnit(array_map(fn ($p) => $p[0], $positional)),
             ];
         }
@@ -246,6 +248,18 @@ final class Compile
         return false;
     }
 
+    /**
+     * Refuse a path that would be written as tables nested deeper than Lua
+     * reads. It runs before anything is built, because each level holds a copy
+     * of all the text inside it.
+     */
+    private static function refuseTooDeep(string $path): void
+    {
+        if (substr_count($path, '.') >= LuaSyntax::MAX_LEVELS) {
+            throw new TooLarge;
+        }
+    }
+
     /** A digit step as the Lua number it is written as, or a string when it is too large for a u64. */
     private static function stepLiteral(string $step): string
     {
@@ -260,10 +274,11 @@ final class Compile
         return Lua::string($step);
     }
 
-    private static function positionalBlock(array $changes): string
+    private static function positionalBlock(array $changes, Room $room): string
     {
-        $entries = array_map(function ($change) {
+        $entries = array_map(function ($change) use ($room) {
             [$unit, $path, $value] = $change;
+            $room->value($value);
             $steps = array_map(fn ($s) => self::stepLiteral($s), explode('.', $path));
 
             return '    { '.Lua::string($unit).', { '.implode(', ', $steps).' }, '.Lua::literal($value, '    ').' },';
@@ -333,7 +348,7 @@ final class Compile
      *
      * @param  list<string>  $steps
      */
-    private static function writePath(mixed &$target, array $steps, mixed $value): void
+    private static function writePath(mixed &$target, array $steps, mixed $value, Room $room): void
     {
         $at = &$target;
         foreach ($steps as $step) {
@@ -348,6 +363,7 @@ final class Compile
             }
 
             if (is_array($at)) {
+                $room->fill($index + 1 - count($at));
                 while (count($at) <= $index) {
                     $at[] = null;
                 }
@@ -483,20 +499,23 @@ final class Compile
     }
 
     /** A copy's definition as it will be read: its own definition, the project's later edits written in, and its build list resolved. */
-    private static function resolvedCloneDef(array $clone, array $edits): mixed
+    private static function resolvedCloneDef(array $clone, array $edits, Room $room): mixed
     {
         $def = Js::copy($clone['def']);
         $patch = $edits['overrides'][$clone['key']] ?? null;
         if ($patch !== null) {
             foreach (Js::sorted($patch) as [$path, $value]) {
-                self::writePath($def, explode('.', $path), Js::copy($value));
+                self::refuseTooDeep($path);
+                self::writePath($def, explode('.', $path), Js::copy($value), $room);
             }
         }
         $ops = $edits['menus'][$clone['key']] ?? null;
         if ($ops !== null) {
             $key = self::buildOptionsEntry($def)[0] ?? 'buildoptions';
-            self::writePath($def, [$key], self::applyBuildMenu(self::buildOptionsOf($def), $ops));
+            self::writePath($def, [$key], self::applyBuildMenu(self::buildOptionsOf($def), $ops), $room);
         }
+        // The finished definition, because a later change can replace an earlier one.
+        $room->value($def);
 
         return $def;
     }

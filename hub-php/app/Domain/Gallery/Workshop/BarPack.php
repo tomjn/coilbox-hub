@@ -23,6 +23,9 @@ final class BarPack
     /** The most slots any checked game declares: the bare option plus numbered 1 to 29. */
     private const MAX_SLOTS = 30;
 
+    /** The most packed Lua every slot together can hold. Base64 turns 3 bytes into 4 characters. */
+    public const LOBBY_BYTES = self::MAX_SLOTS * self::PAYLOAD_CAP * 3 / 4;
+
     /**
      * @param  list<array>  $chunks
      * @return array{tweakdefs: list<string>, oversized: list<string>, unplaced: list<string>}

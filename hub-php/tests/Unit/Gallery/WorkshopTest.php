@@ -10,8 +10,10 @@ use App\Domain\Gallery\Workshop\Lua;
 use App\Domain\Gallery\Workshop\LuaSyntax;
 use App\Domain\Gallery\Workshop\PresetCommands;
 use App\Domain\Gallery\Workshop\Project;
+use App\Domain\Gallery\Workshop\Room;
 use App\Domain\Gallery\Workshop\TooLarge;
 use App\Support\RequestTiming;
+use Illuminate\Support\Facades\Blade;
 use stdClass;
 use Tests\TestCase;
 
@@ -567,8 +569,9 @@ class WorkshopTest extends TestCase
         $this->assertStringContainsString('__proto__ = { polluted = 1 }', $chunks[0]['lua']);
     }
 
-    // The sizes below are ones that do not finish when the time grows with the
-    // square of the size, so no test has to measure the time.
+    // The sizes below are ones that take far too long when the time grows with
+    // the square of the size, so no test has to measure the time. What is left
+    // at the end is small, because a project over a lobby's room is refused.
 
     /** A copy of one unit with this build list, and these edits to it. */
     private function copyOfOne(array $def, array $edits = []): string
@@ -597,9 +600,12 @@ class WorkshopTest extends TestCase
         $names = $this->unitNames('u', 200_000);
         $lua = $this->copyOfOne(
             ['buildoptions' => ['123', ' U1 ', '0123', ...$names, '123']],
-            ['menus' => ['a' => [['op' => 'add', 'unit' => '123']]]],
+            ['menus' => ['a' => [
+                ['op' => 'add', 'unit' => '123'],
+                ...array_map(fn ($unit) => ['op' => 'remove', 'unit' => $unit], array_slice($names, 1000)),
+            ]]],
         );
-        $this->assertSame(['123', 'u1', '0123', ...array_slice($names, 1)], $this->buildList($lua));
+        $this->assertSame(['123', 'u1', '0123', ...array_slice($names, 1, 999)], $this->buildList($lua));
     }
 
     public function test_very_many_menu_changes_to_a_very_long_list_are_replayed(): void
@@ -615,9 +621,10 @@ class WorkshopTest extends TestCase
             ['op' => 'move', 'unit' => 'u4', 'before' => 'u4'],
             ['op' => 'move', 'unit' => 'u5', 'before' => 'gone'],
             ['op' => 'add', 'unit' => 'u2'],
+            ...array_map(fn ($unit) => ['op' => 'remove', 'unit' => $unit], array_slice($names, 1000)),
         ];
         $lua = $this->copyOfOne(['buildoptions' => $names], ['menus' => ['a' => $ops]]);
-        $this->assertSame([...array_slice($names, 5), 'u1', 'u3', 'u4', 'u5', 'u2'], $this->buildList($lua));
+        $this->assertSame([...array_slice($names, 5, 995), 'u1', 'u3', 'u4', 'u5', 'u2'], $this->buildList($lua));
     }
 
     public function test_very_many_field_changes_to_a_very_long_list_on_a_copy_are_written(): void
@@ -630,9 +637,145 @@ class WorkshopTest extends TestCase
                 $patch['w.'.str_repeat('0', $zeros).$i] = 2;
             }
         }
-        $lua = $this->copyOfOne(['w' => array_fill(0, 200_000, 1)], ['overrides' => ['a' => $patch]]);
+        $lua = $this->copyOfOne(['w' => array_fill(0, 30_000, 1)], ['overrides' => ['a' => $patch]]);
         $this->assertSame(BarPack::PAYLOAD_CAP, substr_count($lua, '] = 2,'));
-        $this->assertSame(200_000 - BarPack::PAYLOAD_CAP, substr_count($lua, '] = 1,'));
+        $this->assertSame(30_000 - BarPack::PAYLOAD_CAP, substr_count($lua, '] = 1,'));
+    }
+
+    // A project that would grow far past its own size.
+
+    private const TOO_LARGE = 'Its Lua is too long or too deeply nested for a lobby.';
+
+    /** These field changes to a copy, or to one of the game's own units. */
+    private function changing(array $patch, bool $copy): array
+    {
+        return ['edits' => ['overrides' => ['a' => $patch]] + ($copy ? ['clones' => ['a' => ['key' => 'a', 'def' => $this->obj()]]] : [])];
+    }
+
+    private function assertTooLarge(array $project): void
+    {
+        $read = Project::read($this->payload($project));
+        $this->assertNotNull($read);
+        try {
+            Compile::compile($read);
+            $this->fail('The project was compiled.');
+        } catch (TooLarge) {
+            $this->assertSame([self::TOO_LARGE], LobbyCommands::commands($this->payload($project))['withheld']);
+        }
+    }
+
+    private function nested(int $levels): mixed
+    {
+        $value = 1;
+        for ($i = 0; $i < $levels; $i++) {
+            $value = ['a' => $value];
+        }
+
+        return $value;
+    }
+
+    public function test_a_field_path_deeper_than_lua_reads_is_refused_before_it_is_built(): void
+    {
+        foreach ([true, false] as $copy) {
+            $this->assertTooLarge($this->changing([implode('.', array_fill(0, 16_000, 'a')) => 1], $copy));
+            $this->assertTooLarge($this->changing([implode('.', array_fill(0, 201, 'a')) => 1], $copy));
+            $this->assertTooLarge($this->changing([implode('.', array_fill(0, 200, 'a')) => ['b' => 1]], $copy));
+            $commands = $this->lobby($this->changing([implode('.', array_fill(0, 200, 'a')) => 1], $copy));
+            $this->assertSame(200, substr_count($commands['chunks'][0]['lua'], 'a = '));
+            $this->assertCount(1, $commands['lines']);
+        }
+    }
+
+    public function test_a_long_path_through_a_list_position_is_still_offered(): void
+    {
+        $commands = $this->lobby($this->changing(['w.1.'.implode('.', array_fill(0, 298, 'a')) => 1], false));
+        $this->assertCount(1, $commands['lines']);
+    }
+
+    public function test_a_value_nested_deeper_than_lua_reads_is_refused(): void
+    {
+        $this->assertTooLarge(['edits' => ['clones' => ['a' => ['key' => 'a', 'def' => $this->nested(400)]]]]);
+        $this->assertTooLarge($this->changing(['b' => $this->nested(400)], false));
+        $this->assertTooLarge($this->changing(['w.1' => $this->nested(400)], false));
+    }
+
+    public function test_indentation_stops_growing_and_the_packed_lua_is_the_same(): void
+    {
+        $lua = Lua::literal($this->payload($this->nested(40)), '');
+        $this->assertStringContainsString("\n".str_repeat(' ', 60).'a', $lua);
+        $this->assertDoesNotMatchRegularExpression('/^ {61}/m', $lua);
+        // The innermost table has one entry on a line of its own too, so each closes after a comma.
+        $this->assertSame(str_repeat('{ a = ', 40).'1'.str_repeat(', }', 40), BarPack::minify($lua));
+    }
+
+    public function test_far_list_positions_are_refused_once_no_lobby_could_hold_them(): void
+    {
+        $patch = [];
+        for ($i = 0; $i < 40; $i++) {
+            $patch["w{$i}.16000"] = 1;
+        }
+        $this->assertTooLarge($this->changing($patch, true));
+
+        $one = $this->lobby($this->changing(['w.16000' => 1], true));
+        $this->assertSame(['"1 unit added" is too long for one autohost command.'], $one['withheld']);
+        $this->assertCount(1, $one['chunks']);
+    }
+
+    public function test_very_many_copies_of_one_name_are_withheld_without_compiling_them(): void
+    {
+        $clones = $patch = [];
+        for ($i = 0; $i < 5000; $i++) {
+            $clones["c{$i}"] = ['key' => 'armdup', 'def' => $this->obj()];
+            $patch["f{$i}"] = 1;
+        }
+        $commands = $this->lobby(['edits' => ['clones' => $clones, 'overrides' => ['armdup' => $patch]]]);
+        $this->assertSame(['More than one copy in this project is named armdup.'], $commands['withheld']);
+        $this->assertSame([], $commands['lines']);
+        $this->assertSame([], $commands['chunks']);
+    }
+
+    public function test_a_project_that_fills_every_slot_exactly_still_gets_its_lines(): void
+    {
+        $clones = [];
+        for ($i = 10; $i < 40; $i++) {
+            $clone = fn (int $pad) => ['key' => "arm{$i}", 'replacesGameUnit' => true, 'def' => ['list' => array_fill(0, 900, 1), 'pad' => str_repeat('x', $pad)]];
+            $read = Project::read($this->payload(['edits' => ['clones' => ['a' => $clone(0)]]]));
+            $used = strlen(BarPack::minify(Compile::compile($read)['chunks'][0]['lua']));
+            $clones["c{$i}"] = $clone(intdiv(BarPack::LOBBY_BYTES, 30) - $used);
+        }
+        $commands = $this->lobby(['edits' => ['clones' => $clones]]);
+        $this->assertSame([], $commands['withheld']);
+        $this->assertCount(30, $commands['lines']);
+        $this->assertSame(BarPack::PAYLOAD_CAP, strlen(explode(' ', $commands['lines'][29])[2]));
+
+        $clones['more'] = ['key' => 'armmore', 'replacesGameUnit' => true, 'def' => ['pad' => str_repeat('x', 100_000)]];
+        $this->assertTooLarge(['edits' => ['clones' => $clones]]);
+    }
+
+    public function test_room_never_charges_more_than_the_packed_lua_takes(): void
+    {
+        $values = [
+            null, true, false, 0, 7, -1.5, 1e21, '', 'x', "a\n\"b\\\0", 'Танк', [], $this->obj(), [[]], [1], [null, true, 'a', [1, 2]],
+            array_fill(0, 30, 1), $this->obj(['a' => 1]), $this->obj(['1' => 1, 'end' => 2, 'a b' => 3, '-4' => 4, '' => 5]), $this->nested(150),
+            ['weapons' => [['name' => 'x', 'on' => false], ['name' => 'y', 'damage' => ['default' => 1]]], 'long' => str_repeat('y', 80)],
+        ];
+        $left = new \ReflectionProperty(Room::class, 'left');
+        foreach ([...$values, $values] as $value) {
+            $value = $this->payload($value);
+            $room = new Room;
+            $room->value($value);
+            $packed = strlen(BarPack::minify(Lua::literal($value, '')));
+            $this->assertLessThanOrEqual($packed, BarPack::LOBBY_BYTES - $left->getValue($room), json_encode($value));
+        }
+    }
+
+    public function test_the_page_says_why_a_project_too_large_for_a_lobby_has_no_commands(): void
+    {
+        $commands = $this->lobby($this->changing(['w.16001' => 1], true));
+        $html = Blade::render('<x-gallery.lobby-commands :commands="$commands" />', ['commands' => $commands]);
+        $this->assertStringContainsString('Autohost commands', $html);
+        $this->assertStringContainsString(self::TOO_LARGE, $html);
+        $this->assertStringNotContainsString('Read the Lua', $html);
     }
 
     // lua.ts

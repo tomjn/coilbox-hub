@@ -10,16 +10,18 @@ use stdClass;
  * Writing Lua source out of decoded JSON values, following coilbox's `lua.rs`: bare keys where Lua
  * allows one, double quoted strings, a trailing comma on every entry, a
  * sequence written with its indices, and a table of nothing but scalars kept
- * on one line up to sixty columns.
+ * on one line up to sixty columns. The indentation stops growing at sixty
+ * columns too, where `lua.rs` goes on, so deeply nested tables stay small.
+ * `BarPack::minify()` drops indentation, so the commands are the same.
  *
  * Values are what `Json::decode()` gives: `stdClass` for an object and a list
  * for an array.
  */
 final class Lua
 {
-    public const INDENT = '  ';
+    private const INDENT = '  ';
 
-    /** Width at which a table of nothing but scalars stays on one line. */
+    /** Width at which a table of nothing but scalars stays on one line, and the most indentation a line gets. */
     private const INLINE_WIDTH = 60;
 
     private const KEYWORDS = [
@@ -93,6 +95,12 @@ final class Lua
         return Container::isObject($value);
     }
 
+    /** The indentation one level further in. */
+    public static function deeper(string $indent): string
+    {
+        return strlen($indent) >= self::INLINE_WIDTH ? $indent : $indent.self::INDENT;
+    }
+
     /** The shared table body, so an array, an object and a patch are laid out the same. @param list<string> $parts */
     public static function renderTable(array $parts, bool $allScalars, string $indent): string
     {
@@ -103,7 +111,7 @@ final class Lua
         if ($allScalars && mb_strlen($inline, 'UTF-8') + mb_strlen($indent, 'UTF-8') <= self::INLINE_WIDTH) {
             return $inline;
         }
-        $inner = $indent.self::INDENT;
+        $inner = self::deeper($indent);
 
         return "{\n".implode("\n", array_map(fn ($part) => $inner.$part.',', $parts))."\n".$indent.'}';
     }
@@ -124,7 +132,7 @@ final class Lua
             return self::string($value);
         }
 
-        $inner = $indent.self::INDENT;
+        $inner = self::deeper($indent);
         $entries = [];
         if (is_array($value)) {
             foreach (array_values($value) as $i => $item) {
