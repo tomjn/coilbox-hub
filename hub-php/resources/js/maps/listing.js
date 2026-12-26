@@ -1,4 +1,5 @@
-// The map listing's small enhancements. The listing works without them.
+// Small enhancements for the map listing, and for the gallery, replay and player
+// pages. They all work without them.
 
 // "/" focuses the search box, unless the reader is typing somewhere or
 // holding a modifier.
