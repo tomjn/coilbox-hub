@@ -186,13 +186,16 @@ class UploadApiTest extends TestCase
         $this->map();
         $this->archive(['sha256' => str_repeat('a', 64)]);
 
-        $this->send($this->facts())->assertStatus(409)
+        $url = $this->send($this->facts())->assertStatus(409)
             ->assertJsonPath('reason', 'duplicate')
             ->assertJsonPath('duplicate.check', 'sha256')
             ->assertJsonPath('duplicate.filename', 'a.sd7')
             ->assertJsonPath('duplicate.kind', 'map')
             ->assertJsonPath('duplicate.state', 'listed')
-            ->assertJsonPath('duplicate.url', 'https://hub.test/maps/new-map-1-0');
+            ->assertJsonPath('duplicate.url', 'https://hub.test/map/new-map-1-0')
+            ->json('duplicate.url');
+
+        $this->get($url)->assertOk();
     }
 
     public function test_an_archive_that_is_not_listed_has_no_url(): void

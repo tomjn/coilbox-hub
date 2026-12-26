@@ -214,7 +214,7 @@ final class Uploads
         }
         $slug = DB::table('map')->where('map_name', $name)->value('slug');
 
-        return is_string($slug) && $slug !== '' ? Site::absolute('/maps/'.rawurlencode($slug)) : null;
+        return is_string($slug) && $slug !== '' ? Site::absolute('/map/'.rawurlencode($slug)) : null;
     }
 
     /**
