@@ -292,18 +292,7 @@ class ReplayArmiesTest extends ModerationTestCase
     {
         $this->keep(self::statsFile());
         $game = DB::table('replay')->where('game_id', self::SF)->value('game');
-        DB::table('game')->insert($this->gameRow('dddddddd-0000-4000-8000-000000000002', 'SF', ['display_name' => $game]));
-        $now = '2026-10-01 10:00:00.000000';
-        DB::table('game_unit')->insert([
-            'game_id' => 'dddddddd-0000-4000-8000-000000000002', 'unit_name' => 'tank', 'full_name' => 'Heavy Tank', 'build_options' => '[]', 'stats' => '{}',
-            'facts_digest' => 'd', 'morph_targets' => '[]', 'last_seen_at' => $now, 'created_at' => $now, 'updated_at' => $now,
-        ]);
-        DB::table('asset')->insert([
-            'id' => 'cccccccc-0000-4000-8000-000000000098', 'game' => 'SF', 'unit_name' => 'tank', 'variant' => 'buildpic',
-            'source_hash' => 'raw', 'hash' => str_repeat('8', 64), 'encode_profile' => 'webp', 'path' => 'units/tank.webp',
-            'origin' => 'extracted', 'tier' => 'static', 'mime' => 'image/webp', 'bytes' => 40, 'width' => 64, 'height' => 64,
-            'source_archive' => 'sf', 'seen_at' => $now, 'moderation' => 'approved', 'created_at' => $now, 'updated_at' => $now,
-        ]);
+        $this->seedHeavyTank($game);
 
         $page = $this->get('/replays/'.self::SF.'?tab=armies&minutes=0.5')->assertOk()->getContent();
         $this->assertMatchesRegularExpression('#<li data-type="1" +title="Heavy Tank".*?<img src="[^"]*units/tank\.webp"#s', $page);
