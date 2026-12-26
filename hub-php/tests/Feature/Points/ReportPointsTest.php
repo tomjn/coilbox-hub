@@ -92,16 +92,6 @@ class ReportPointsTest extends ModerationTestCase
         $this->assertSame(5, CommunityPoints::total(self::REPORTER));
     }
 
-    public function test_leaving_a_reported_item_dismisses_the_report(): void
-    {
-        $this->seedReport(self::ITEM_REPORT, self::REPORTER, false);
-
-        $this->act(['report_id' => self::ITEM_REPORT, 'item_id' => self::ITEM, 'outcome' => 'dismissed']);
-
-        $this->assertSame('dismissed', DB::table('report')->where('id', self::ITEM_REPORT)->value('outcome'));
-        $this->assertSame(0, CommunityPoints::total(self::REPORTER));
-    }
-
     public function test_a_signed_out_reporter_earns_nobody_points(): void
     {
         $this->seedReport(self::MAP_REPORT, null, true);

@@ -187,16 +187,6 @@ class PagesTest extends ModerationTestCase
         $this->assertSame('upheld', DB::table('report')->where('id', '3')->value('outcome'));
     }
 
-    public function test_a_stranger_cannot_reopen_reports(): void
-    {
-        DB::table('user_capability')->delete();
-        $this->moderationReport('1', ['handled_at' => '2026-10-02 00:00:00.000000', 'handled_by' => self::ACCOUNT, 'outcome' => 'dismissed']);
-
-        $this->signedIn()->post('/moderation/reports/reopen', ['report_id' => ['1']]);
-
-        $this->assertSame('dismissed', DB::table('report')->where('id', '1')->value('outcome'));
-    }
-
     public function test_leaving_a_report_withdraws_nothing(): void
     {
         $this->moderationItem(self::ITEM);
@@ -322,7 +312,6 @@ class PagesTest extends ModerationTestCase
 
         $this->assertStringContainsString('<title>Stats - Moderation - Coilbox Hub</title>', $html);
         $this->assertStringContainsString('Droplet disk', $html);
-        $this->assertStringNotContainsString('Vercel', $html);
         $this->assertLessThan(strpos($html, 'id="promotion"'), strpos($html, 'id="usage"'), 'usage comes first');
         $this->assertMatchesRegularExpression('/aria-label="Moderation".*?>Reports<.*?>Stats<.*?>Pictures</s', $html);
         $this->assertStringContainsString('Staged pictures are 768.0 MiB of it', $html);

@@ -139,6 +139,7 @@ class UploadApiTest extends TestCase
         $row = DB::table('archive')->where('id', $id)->first();
         $this->assertSame('uploading', $row->state);
         $this->assertSame(self::USER, $row->uploader);
+        $this->assertSame('new map (v1.0) é.sd7', $row->filename_lower);
 
         Carbon::setTestNow();
     }

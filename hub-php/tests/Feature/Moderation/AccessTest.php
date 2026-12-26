@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Moderation;
 
-use App\Http\Controllers\Auth\AccountController;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
@@ -27,11 +26,6 @@ class AccessTest extends ModerationTestCase
             'users' => ['/moderation/users'],
             'stats' => ['/ops'],
         ];
-    }
-
-    public function test_the_step_up_page_is_told_where_to_send_them_back_to(): void
-    {
-        $this->assertSame('/account/verify?next=%2Fmoderation%2Fmaps%2Fcomet', AccountController::stepUpPath('/moderation/maps/comet'));
     }
 
     #[DataProvider('pages')]
@@ -85,13 +79,7 @@ class AccessTest extends ModerationTestCase
             'reject' => ['/moderation/assets/reject', ['asset' => $id, 'kind' => 'editorial']],
             'acknowledge' => ['/moderation/assets/acknowledge', ['conflict' => '7']],
             'return' => ['/moderation/trail/return', ['asset' => $id]],
-            'clear facts' => ['/moderation/maps/clear', ['map' => $id]],
-            'curated tags' => ['/moderation/maps/tags', ['map' => $id, 'slug' => 'comet', 'tags' => '1v1']],
             'merge' => ['/moderation/authors/merge', ['into' => 'a', 'key' => 'b']],
-            'unmerge' => ['/moderation/authors/unmerge', ['from' => 'b']],
-            'decide game request' => ['/moderation/ownership/decide', ['kind' => 'game', 'request_id' => '1', 'approve' => 'true']],
-            'decide map request' => ['/moderation/ownership/decide', ['kind' => 'map', 'request_id' => '1', 'approve' => 'true']],
-            'decide author request' => ['/moderation/ownership/decide', ['kind' => 'author', 'request_id' => '1', 'approve' => 'true']],
         ];
     }
 

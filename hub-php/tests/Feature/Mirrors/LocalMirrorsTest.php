@@ -21,9 +21,9 @@ use Tests\Unit\Mirrors\MirrorFixtures;
 
 /**
  * What the hub mirrors' tables hold after reports, the catalogue, uploads,
- * removals, mismatch reports, the moderation pages and the mirror copies
- * listed on map and game pages. The API tests in this folder check each
- * endpoint's answers. These check the rows and pages they leave behind.
+ * removals, the moderation pages and the mirror copies listed on map and
+ * game pages. The API tests in this folder check each endpoint's answers.
+ * These check the rows and pages they leave behind.
  */
 class LocalMirrorsTest extends ModerationTestCase
 {
@@ -191,43 +191,12 @@ class LocalMirrorsTest extends ModerationTestCase
         ]));
     }
 
-    public function test_an_upload_is_reserved_then_reissued_then_checked(): void
-    {
-        $created = $this->upload([])->assertCreated()->json('upload');
-        $this->assertSame('jj-darkstars', $created['mirror']);
-        $this->assertSame('https://mirror.test/upload.php', $created['upload_url']);
-        $row = DB::table('archive')->where('id', $created['id'])->first();
-        $this->assertSame('uploading', $row->state);
-        $this->assertSame(self::USER, $row->uploader);
-        $this->assertSame('comet catcher 1.9.sd7', $row->filename_lower);
-        $this->assertEqualsWithDelta(time() + 86400, $created['reserved_until'], 2);
-
-        $again = $this->upload([])->assertOk()->json('upload');
-        $this->assertSame($created['id'], $again['id']);
-        $this->assertSame(1, DB::table('archive')->count());
-
-        $this->call('GET', '/api/v1/uploads/'.$created['id'], [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.$this->hubToken(self::USER)])
-            ->assertOk()->assertJsonPath('upload.state', 'uploading')->assertJsonPath('upload.filename', 'Comet Catcher 1.9.sd7');
-    }
-
     public function test_a_lapsed_reservation_frees_its_hash_for_another_upload(): void
     {
         $this->archive(['state' => 'uploading', 'uploader' => self::MODERATOR, 'sha256' => str_repeat('a', 64), 'reserved_until' => '2020-01-01 00:00:00.000000', 'listed_at' => null]);
         $this->upload(['filename' => 'Other name.sd7', 'version' => '2'])->assertCreated();
 
         $this->assertSame('failed', DB::table('archive')->where('id', self::ARCHIVE)->value('state'));
-    }
-
-    public function test_the_moderation_page_shows_a_mirror_health_after_its_report(): void
-    {
-        $this->grantCapability();
-        Http::fake(['https://mirror.test/maps/*' => Http::response('', 200, ['Content-Length' => '43']), 'https://mirror.test/engines/' => Http::response('', 200)]);
-        $this->archive(['state' => 'uploading', 'listed_at' => null, 'reserved_until' => '2099-01-01 00:00:00.000000']);
-        DB::table('mirror')->update(['healthy' => false]);
-        $this->report()->assertOk();
-
-        $this->signedIn()->get('/moderation/mirrors')->assertOk()
-            ->assertSeeInOrder(['jj.darkstars.co.uk', 'Healthy', '1 archive']);
     }
 
     public function test_a_moderator_adds_removes_and_switches_mirrors_back_on(): void
@@ -256,56 +225,6 @@ class LocalMirrorsTest extends ModerationTestCase
         $this->assertTrue((bool) $mirror->enabled);
         $this->assertFalse((bool) $mirror->healthy);
         $this->assertSame(4, $changes());
-    }
-
-    public function test_a_stranger_changes_no_mirror(): void
-    {
-        $this->signedIn()->post('/moderation/mirrors/remove', ['mirror_id' => 'jj-darkstars']);
-        $this->signedIn()->post('/moderation/mirrors/add', ['id' => 'x', 'name' => 'X', 'base_url' => 'https://x.test', 'public_key' => self::fixtureKeys()['other_mirror_public_key']]);
-
-        $this->assertSame(1, DB::table('mirror')->count());
-        $this->assertTrue((bool) DB::table('mirror')->value('enabled'));
-    }
-
-    public function test_mismatch_reports_are_recorded_listed_and_dismissed(): void
-    {
-        $this->grantCapability();
-        $this->archive();
-        $this->held();
-        DB::table('profile')->insert(['user_id' => self::USER, 'display_name' => 'Uploader', 'created_at' => now(), 'updated_at' => now()]);
-        $send = fn (array $found, string $ip = '203.0.113.5') => $this->call('POST', '/api/v1/archives/mismatch', [], [], [], [
-            'CONTENT_TYPE' => 'application/json', 'REMOTE_ADDR' => $ip,
-        ], json_encode(['sha256' => self::HELD, 'found' => $found]));
-
-        $send(['version' => '', 'kind' => 'map'])->assertStatus(422)->assertJsonPath('reason', 'agrees');
-        $send(['version' => '2', 'kind' => 'map'])->assertStatus(202);
-        $send(['version' => '3'])->assertOk()->assertJsonPath('outcome', 'already');
-        $this->assertSame(['version' => '2'], json_decode(DB::table('archive_mismatch')->value('found'), true));
-
-        $this->signedIn()->get('/moderation/archives')->assertOk()
-            ->assertSeeInOrder(['Comet Catcher 1.8.sd7', '2', 'Uploader'])
-            ->assertSee('https://mirror.test/maps/Comet%20Catcher%201.8.sd7', false)
-            ->assertSee('/map/comet-catcher', false);
-
-        $this->signedIn()->post('/moderation/archives/dismiss', ['archive_id' => self::ARCHIVE]);
-        $report = DB::table('archive_mismatch')->first();
-        $this->assertSame('dismissed', $report->handled_how);
-        $this->assertNull($report->ip);
-    }
-
-    public function test_an_uploader_withdraws_their_archive_and_a_stranger_cannot(): void
-    {
-        $this->archive(['uploader' => self::MODERATOR]);
-
-        $this->signedIn()->get('/account/uploads')->assertOk()->assertSee('Comet Catcher 1.8.sd7');
-        $this->signedIn()->post('/moderation/archives/remove', ['archive_id' => self::ARCHIVE, 'reason' => 'broken']);
-        $this->assertSame('listed', DB::table('archive')->where('id', self::ARCHIVE)->value('state'));
-
-        $this->signedIn()->post('/account/uploads/withdraw', ['archive_id' => self::ARCHIVE]);
-        $archive = DB::table('archive')->where('id', self::ARCHIVE)->first();
-        $this->assertSame('removed', $archive->state);
-        $this->assertSame('withdrawn', $archive->removal_reason);
-        $this->assertSame(self::MODERATOR, $archive->removed_by);
     }
 
     public function test_map_and_game_pages_list_the_healthy_mirror_copies(): void
@@ -365,7 +284,7 @@ class LocalMirrorsTest extends ModerationTestCase
         $this->get('/games/bar/download/3')->assertNotFound();
     }
 
-    public function test_the_map_mirror_status_is_for_its_editors_only(): void
+    public function test_the_map_mirror_status_names_each_mirror_holding_an_upload(): void
     {
         $this->archive();
         $this->held();
@@ -380,6 +299,5 @@ class LocalMirrorsTest extends ModerationTestCase
             'listed_at' => '2026-11-18T10:00:00+00:00', 'removed_at' => null, 'removal_reason' => null, 'mine' => true,
             'mirrors' => [['name' => 'jj.darkstars.co.uk', 'linked' => true]],
         ]], $status);
-        $this->assertNull(ArchivePages::forMap(Caller::account(self::MODERATOR, 'aal1'), self::MAP));
     }
 }

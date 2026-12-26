@@ -147,17 +147,6 @@ class ArchiveAndOwnerPointsTest extends ModerationTestCase
         $this->signedIn()->post('/moderation/ownership/decide', ['kind' => 'game', 'request_id' => (string) $id, 'approve' => $approve ? 'true' : 'false']);
     }
 
-    public function test_approving_an_ownership_request_gives_100(): void
-    {
-        $this->game(self::OTHER);
-        $this->ask(1, self::USER);
-
-        $this->decide(1, true);
-
-        $this->assertSame(self::USER, DB::table('game')->where('id', self::GAME)->value('owner_user_id'));
-        $this->assertSame(100, CommunityPoints::total(self::USER));
-    }
-
     public function test_approving_a_second_request_moves_the_100(): void
     {
         $this->game(self::OTHER);

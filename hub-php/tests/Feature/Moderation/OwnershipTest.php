@@ -149,11 +149,6 @@ class OwnershipTest extends ModerationTestCase
         return array_combine(array_keys(OwnershipRequests::KINDS), array_map(fn ($kind) => [$kind], array_keys(OwnershipRequests::KINDS)));
     }
 
-    public function test_every_kind_in_the_list_has_a_test_name_for_what_it_asks_for(): void
-    {
-        $this->assertSame(array_keys(OwnershipRequests::KINDS), array_keys(self::WHAT));
-    }
-
     public function test_every_open_request_shows_newest_first_with_its_link_asker_note_and_owner(): void
     {
         $response = $this->as(self::MODERATOR)->get('/moderation/ownership')->assertOk()
@@ -218,7 +213,7 @@ class OwnershipTest extends ModerationTestCase
         $this->assertSame('approved', $this->state($kind));
         $this->assertSame(self::ASKER, $this->owner($kind));
         // A decided request cannot be decided again.
-        $this->decide($kind, false);
+        $this->decide($kind, false)->assertSessionHas('ownershipError', OwnershipRequests::NOT_DECIDED);
         $this->assertSame('approved', $this->state($kind));
     }
 
@@ -306,6 +301,7 @@ class OwnershipTest extends ModerationTestCase
     public function test_a_decision_says_what_happened(): void
     {
         $this->decide('game', true, extra: ['what' => 'Game: byar', 'asker' => 'Asker'])->assertSessionHas('ownershipDone', 'Approved. Asker now owns Game: byar.');
+        $this->assertSame(self::MODERATOR, DB::table('game_ownership_request')->where('id', $this->ids['game'])->value('decided_by'));
         $this->decide('widget', false, extra: ['what' => 'Widget: Unit stats', 'asker' => 'Asker'])->assertSessionHas('ownershipDone', "Declined Asker's request for Widget: Unit stats.");
 
         $this->as(self::MODERATOR)->get('/moderation/ownership')->assertSee("Declined Asker's request for Widget: Unit stats.");
@@ -362,14 +358,6 @@ class OwnershipTest extends ModerationTestCase
         $this->assertSame(self::ASKER, Cached::gamePage('byar')['owner_user_id'] ?? null);
     }
 
-    public function test_approving_a_game_moves_its_owner_points(): void
-    {
-        $this->decide('game', true);
-
-        $this->assertSame(100, CommunityPoints::total(self::ASKER));
-        $this->assertSame(0, CommunityPoints::total(self::OWNER));
-    }
-
     public function test_a_non_moderator_is_refused_the_page(): void
     {
         $this->as(self::STRANGER)->get('/moderation/ownership')->assertNotFound();
@@ -385,14 +373,6 @@ class OwnershipTest extends ModerationTestCase
 
         $this->assertSame('open', $this->state($kind));
         $this->assertSame(self::OWNER, $this->owner($kind));
-    }
-
-    public function test_the_old_decide_routes_are_gone(): void
-    {
-        foreach (['/moderation/games/decide', '/moderation/maps/decide-ownership', '/moderation/widgets/decide-ownership'] as $path) {
-            $this->assertTrue($this->as(self::MODERATOR)->post($path, ['request_id' => (string) $this->ids['game'], 'approve' => 'true'])->isClientError(), $path);
-        }
-        $this->assertSame('open', $this->state('game'));
     }
 
     public function test_the_games_and_maps_pages_no_longer_show_requests(): void

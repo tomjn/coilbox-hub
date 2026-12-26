@@ -139,19 +139,6 @@ class AuthorsAndGamesTest extends ModerationTestCase
         $this->signedIn()->get('/moderation/games?visibility=You+have+been+hacked')->assertOk()->assertDontSee('You have been hacked');
     }
 
-    public function test_approving_a_request_moves_ownership_in_the_same_breath(): void
-    {
-        $this->seedCatalogue();
-        DB::table('game_ownership_request')->insert(['id' => 3, 'game_id' => self::GAME, 'requested_by' => self::STRANGER, 'requested_by_name' => 'Stranger',
-            'state' => 'open', 'created_at' => '2026-10-01 00:00:00.000000']);
-
-        $this->signedIn()->post('/moderation/ownership/decide', ['kind' => 'game', 'request_id' => '3', 'approve' => 'true'])->assertRedirect('/moderation/ownership');
-
-        $request = DB::table('game_ownership_request')->find(3);
-        $this->assertSame(['approved', self::MODERATOR], [$request->state, $request->decided_by]);
-        $this->assertSame(self::STRANGER, DB::table('game')->where('id', self::GAME)->value('owner_user_id'));
-    }
-
     public function test_unhiding_from_the_queue_redirects_with_the_key_of_the_confirmation(): void
     {
         $this->gamesWorld();
