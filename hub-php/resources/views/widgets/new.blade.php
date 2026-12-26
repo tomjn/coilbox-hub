@@ -63,18 +63,7 @@
 
                 <form method="post" action="/widgets" class="flex flex-col gap-4">
                     @csrf
-                    <label class="flex flex-col gap-1.5 text-sm">
-                        <span class="text-neutral-400">Title</span>
-                        <input name="title" required maxlength="{{ $max['title'] }}" value="{{ $values['title'] }}" autocomplete="off" class="{{ Ui::FIELD }}">
-                    </label>
-                    <label class="flex flex-col gap-1.5 text-sm">
-                        <span class="text-neutral-400">Description, optional</span>
-                        <textarea name="description" rows="4" maxlength="{{ $max['description'] }}" class="{{ Ui::FIELD }}">{{ $values['description'] }}</textarea>
-                    </label>
-                    <label class="flex flex-col gap-1.5 text-sm">
-                        <span class="text-neutral-400">Author</span>
-                        <input name="author" required maxlength="{{ $max['author'] }}" value="{{ $values['author'] }}" autocomplete="off" class="{{ Ui::FIELD }}">
-                    </label>
+                    <x-widgets.detail-fields :values="$values" :max="$max" />
                     <label class="flex flex-col gap-1.5 text-sm">
                         <span class="text-neutral-400">Licence, optional</span>
                         <input name="licence" maxlength="{{ $max['licence'] }}" value="{{ $values['licence'] }}" autocomplete="off" placeholder="GPL-2.0-or-later" class="{{ Ui::FIELD }}">

@@ -85,7 +85,7 @@
 
         @if ($canAsk)
             <div class="border-t border-neutral-900 pt-6">
-                <x-servers.ownership-ask :path="'/servers/'.rawurlencode($server['slug'])" :asked="$asked" />
+                <x-ui.ownership-ask kind="server" :path="'/servers/'.rawurlencode($server['slug'])" :asked="$asked" summary="Request ownership of this server" label="Say who you are and how you run the server, optional">The owner can change the name, description, links, icon and banner, and whether the server is listed.</x-ui.ownership-ask>
             </div>
         @endif
     </div>

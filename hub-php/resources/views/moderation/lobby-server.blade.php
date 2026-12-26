@@ -77,7 +77,7 @@
             </form>
         </section>
 
-        <x-servers.picture-forms :server="$server" :path="$path" :max-image-kb="$maxImageKb" :section="$section" />
+        <x-servers.picture-forms :server="$server" :path="$path" :max-image-kb="$maxImageKb" />
     </div>
 </main>
 @vite('resources/js/games/edit.ts')
