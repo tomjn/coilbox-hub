@@ -4,6 +4,7 @@
  * frame. The rules are `App\Domain\Replays\MatchFigures`', so the grid the
  * server draws and the one the clock redraws agree.
  */
+import { onClock } from "./clock";
 
 export type MatchStatsFile = {
   statsVersion: number;
@@ -51,6 +52,25 @@ export function loadStats(url: string): Promise<MatchStatsFile> {
     files.set(url, file);
   }
   return file;
+}
+
+/**
+ * Calls `draw` once for each new second of match time the map's clock shows.
+ * When the file cannot be read it never calls, so the server's figures stay.
+ */
+export function onStatsSecond(url: string, draw: (stats: MatchStatsFile, frame: number, second: number) => void): void {
+  let second = -1;
+  onClock((frame) => {
+    void loadStats(url).then((stats) => {
+      const at = Math.floor((frame - stats.firstFrame) / stats.framesPerSecond);
+      // Once for each second of match time, however often the map draws.
+      if (at === second) return;
+      second = at;
+      draw(stats, frame, at);
+    }, () => {
+      // The panel keeps the server's minute.
+    });
+  });
 }
 
 /** `MatchFigures::at`: each team's figures at `frame`. */
