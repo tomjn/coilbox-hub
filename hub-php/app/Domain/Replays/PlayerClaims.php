@@ -2,6 +2,7 @@
 
 namespace App\Domain\Replays;
 
+use App\Domain\Profile\Author;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -38,7 +39,7 @@ final class PlayerClaims
      */
     public static function claim(string $userId, int $serverId, int $accountId): string
     {
-        $name = DB::table('profile')->where('user_id', $userId)->value('display_name');
+        $name = Author::currentName($userId);
 
         return DB::transaction(function () use ($userId, $serverId, $accountId, $name) {
             // Every write to a server's claims locks its row first, so two
@@ -59,7 +60,7 @@ final class PlayerClaims
                 'lobby_server_id' => $serverId,
                 'account_id' => $accountId,
                 'user_id' => $userId,
-                'requested_by_name' => is_string($name) && $name !== '' ? $name : 'Unknown',
+                'requested_by_name' => $name,
                 'state' => $contested ? 'open' : 'approved',
                 'created_at' => now('UTC')->format('Y-m-d H:i:s.u'),
             ]);
