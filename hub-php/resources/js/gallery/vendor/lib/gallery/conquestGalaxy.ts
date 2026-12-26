@@ -27,9 +27,18 @@
  */
 
 import { type NodeMaps, parseNodeMaps } from "@/lib/challenge/nodeMaps";
-import { generateGalaxy } from "@/lib/conquest/generate";
+import {
+  GALAXY_LAYOUTS,
+  type GalaxyLayout,
+  generateGalaxy,
+} from "@/lib/conquest/generate";
 import type { GalaxyDoc, NodePos } from "@/lib/conquest/model";
 import { NEUTRAL } from "@/lib/conquest/model";
+import { MAX_NODE_COUNT } from "@/lib/conquest/size";
+import {
+  readStartPosition,
+  type StartPosition,
+} from "@/lib/conquest/startPosition";
 
 /** One system, positioned in a unit square with the aspect ratio kept. */
 export interface GalaxySystem {
@@ -76,16 +85,14 @@ interface ChallengeKnobs {
   seed: number;
   nodeCount: number;
   factionCount: number;
-  layout: "scatter" | "spiral" | "clusters" | "ring" | "random" | "realstars";
+  layout: GalaxyLayout | "random" | "realstars";
   radiusLy?: number;
   startingSystems?: number;
+  startPosition?: StartPosition;
 }
 
 const LAYOUTS: readonly ChallengeKnobs["layout"][] = [
-  "scatter",
-  "spiral",
-  "clusters",
-  "ring",
+  ...GALAXY_LAYOUTS,
   "random",
   "realstars",
 ];
@@ -106,17 +113,22 @@ function readKnobs(payload: Record<string, unknown>): ChallengeKnobs | null {
   if (!finite(s.seed) || !finite(s.nodeCount) || !finite(s.factionCount)) {
     return null;
   }
+  // Land maps and layouts this copy of the generator does not have would come
+  // out as some other map, so nothing is drawn for them. A challenge that names
+  // no layout is a scatter, as coilbox reads it.
+  const layout = (s.layout ?? "scatter") as ChallengeKnobs["layout"];
+  if (s.skin === "territories" || s.skin === "cities") return null;
+  if (!LAYOUTS.includes(layout)) return null;
   return {
     seed: s.seed,
-    nodeCount: clamp(Math.round(s.nodeCount), 5, 80),
+    nodeCount: clamp(Math.round(s.nodeCount), 5, MAX_NODE_COUNT),
     factionCount: clamp(Math.round(s.factionCount), 1, 3),
-    layout: LAYOUTS.includes(s.layout as ChallengeKnobs["layout"])
-      ? (s.layout as ChallengeKnobs["layout"])
-      : "scatter",
+    layout,
     radiusLy: finite(s.radiusLy) ? clamp(s.radiusLy, 1, 25) : undefined,
     startingSystems: finite(s.startingSystems)
       ? clamp(Math.round(s.startingSystems), 1, 4)
       : undefined,
+    startPosition: readStartPosition(s.startPosition),
   };
 }
 
@@ -270,6 +282,7 @@ export function conquestGalaxy(
       layout: knobs.layout,
       radiusLy: knobs.radiusLy,
       startingSystems: knobs.startingSystems,
+      startPosition: knobs.startPosition,
     });
     if (galaxy.nodes.length === 0) return null;
     const named = Object.keys(content.names).length;
