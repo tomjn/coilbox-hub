@@ -10,7 +10,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Socialite\Two\InvalidStateException;
-use RuntimeException;
+use Throwable;
 
 /**
  * Coilbox's sign in once the hub runs it (#602, part 3c), the steps Supabase
@@ -112,7 +112,12 @@ final class CoilboxSignIn
         }
         $back = fn (array $params) => redirect()->away(self::withQuery((string) $row->redirect_to, $params), 302);
         $fail = function (string $error, string $description, ?string $code = null) use ($row, $back) {
-            DB::table('auth_sign_in')->where('id', $row->id)->delete();
+            try {
+                DB::table('auth_sign_in')->where('id', $row->id)->delete();
+            } catch (Throwable $e) {
+                // Coilbox is waiting for an answer. The row expires, and start() clears it later.
+                report($e);
+            }
 
             return $back(array_filter(['error' => $error, 'error_code' => $code, 'error_description' => $description]));
         };
@@ -134,12 +139,15 @@ final class CoilboxSignIn
         }
         try {
             $userId = HubAccounts::signIn($profile);
-        } catch (RuntimeException) {
+            $code = self::CODE_PREFIX.Str::random(40);
+            DB::table('auth_sign_in')->where('id', $row->id)->update(['code_hash' => hash('sha256', $code), 'user_id' => $userId]);
+        } catch (AccountBanned) {
             return $fail('access_denied', 'User is banned', 'user_banned');
-        }
+        } catch (Throwable $e) {
+            report($e);
 
-        $code = self::CODE_PREFIX.Str::random(40);
-        DB::table('auth_sign_in')->where('id', $row->id)->update(['code_hash' => hash('sha256', $code), 'user_id' => $userId]);
+            return $fail('server_error', 'Could not sign you in just now. Try again.');
+        }
 
         return $back(['code' => $code]);
     }

@@ -9,7 +9,6 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Socialite\Contracts\User as ProviderUser;
-use RuntimeException;
 
 /**
  * Accounts once sign in runs on the hub (#602, part 3b). A provider account
@@ -101,7 +100,7 @@ final class HubAccounts
      *
      * @param  array{provider: string, id: string, email: ?string, verified: bool, data: array<string, mixed>}  $profile
      *
-     * @throws RuntimeException when the account is banned
+     * @throws AccountBanned
      */
     public static function signIn(array $profile): string
     {
@@ -249,7 +248,7 @@ final class HubAccounts
             $created = true;
         }
         if (! $created && ! self::active($userId)) {
-            throw new RuntimeException('That account cannot sign in.');
+            throw new AccountBanned('That account cannot sign in.');
         }
         self::keepIdentity($userId, $held, $profile, $now);
         self::touch($userId, $profile, $now, true);
