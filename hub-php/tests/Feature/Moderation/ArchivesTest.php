@@ -120,7 +120,7 @@ class ArchivesTest extends ModerationTestCase
         $this->comet(self::UPLOADER);
         $this->moderationCopy(self::ARCHIVE, 'jj-darkstars');
         DB::table('archive_mismatch')->insert(['archive_id' => self::ARCHIVE, 'found' => '{"internal_name":"Not Comet"}', 'created_at' => '2026-11-17 13:00:00.000000']);
-        $this->moderationMap('aaaaaaaa-0000-4000-8000-0000000000a1', 'Newer', 'newer');
+        $this->seedMap('aaaaaaaa-0000-4000-8000-0000000000a1', 'Newer', 'newer');
         $this->moderationArchive('22222222-0000-4000-8000-000000000009', [
             'filename' => 'Newer.sd7', 'filename_lower' => 'newer.sd7', 'internal_name' => 'Newer', 'version' => '1.0', 'listed_at' => '2026-11-18 12:00:00.000000',
         ]);

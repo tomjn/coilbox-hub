@@ -18,6 +18,7 @@ use App\Support\TextOrder;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Tests\Concerns\SearchesCommittedRows;
+use Tests\Concerns\SeedsMapRows;
 use Tests\Feature\Moderation\ModerationTestCase;
 
 /**
@@ -29,6 +30,7 @@ use Tests\Feature\Moderation\ModerationTestCase;
 class LocalItemsTest extends ModerationTestCase
 {
     use SearchesCommittedRows;
+    use SeedsMapRows;
 
     private const OWNER = 'aaaaaaaa-0000-4000-8000-00000000000a';
 
@@ -44,12 +46,7 @@ class LocalItemsTest extends ModerationTestCase
     {
         parent::setUp();
         config(['app.url' => 'https://hub.test']);
-        DB::table('map')->insert([
-            'id' => self::MAP, 'map_name' => 'Comet Catcher Remake', 'slug' => 'comet-catcher-remake', 'width_elmos' => 6144, 'height_elmos' => 6144,
-            'world_height_min' => -10.0, 'world_height_max' => 300.0, 'appearance' => '{}', 'curated_tags' => '[]', 'source_hash' => 'h',
-            'source_archive' => 'Comet Catcher Remake', 'catalog_version' => 1, 'facts_digest' => 'd',
-            'seen_at' => '2026-10-01 10:00:00.000000', 'created_at' => '2026-10-01 10:00:00.000000', 'updated_at' => '2026-10-01 10:00:00.000000',
-        ]);
+        $this->seedMap(self::MAP, 'Comet Catcher Remake', 'comet-catcher-remake');
         foreach ([self::OWNER => 'Owner', self::STRANGER => 'Stranger', self::MODERATOR => 'Moddy'] as $id => $name) {
             DB::table('profile')->insert(['user_id' => $id, 'display_name' => $name, 'created_at' => '2026-10-01 10:00:00.000000', 'updated_at' => '2026-10-01 10:00:00.000000']);
         }

@@ -11,10 +11,13 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\SeedsMapRows;
 
 /** `/moderation/ownership`, every kind of ownership request on one page (#732). */
 class OwnershipTest extends ModerationTestCase
 {
+    use SeedsMapRows;
+
     private const GAME = 'aaaaaaaa-1111-4000-8000-000000000001';
 
     private const MAP = 'aaaaaaaa-1111-4000-8000-000000000002';
@@ -58,12 +61,7 @@ class OwnershipTest extends ModerationTestCase
             'owner_user_id' => self::OWNER, 'created_at' => self::AT, 'updated_at' => self::AT,
         ]);
         foreach ([self::MAP => ['Comet Catcher', 'comet-catcher'], self::OTHER_MAP => ['Tabula', 'tabula']] as $id => [$name, $slug]) {
-            DB::table('map')->insert([
-                'id' => $id, 'map_name' => $name, 'slug' => $slug, 'width_elmos' => 6144, 'height_elmos' => 6144, 'world_height_min' => -10.0,
-                'world_height_max' => 300.0, 'appearance' => '{}', 'curated_tags' => '[]', 'source_hash' => 'h', 'source_archive' => $name,
-                'catalog_version' => 1, 'facts_digest' => 'd', 'seen_at' => self::AT, 'created_at' => self::AT, 'updated_at' => self::AT,
-                'owner_user_id' => $id === self::MAP ? self::OWNER : null,
-            ]);
+            $this->seedMap($id, $name, $slug, ['owner_user_id' => $id === self::MAP ? self::OWNER : null]);
         }
         DB::table('map_author')->insert(['map_id' => self::OTHER_MAP, 'credit_index' => 0, 'raw' => 'Beherith', 'key' => 'beherith']);
         DB::table('author_owner')->insert(['key' => 'beherith', 'user_id' => self::OWNER, 'created_at' => self::AT]);

@@ -20,14 +20,7 @@ class EngineApiTest extends ModerationTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config([
-            'app.url' => 'https://hub.test',
-        ]);
-        DB::table('mirror')->insert([
-            'id' => 'jj-darkstars', 'name' => 'jj.darkstars.co.uk', 'base_url' => 'https://mirror.test',
-            'public_key' => self::fixtureKeys()['mirror_public_key'], 'enabled' => true, 'healthy' => true,
-            'takes_engines' => true, 'created_at' => '2026-11-17 12:00:00.000000',
-        ]);
+        $this->seedHubMirror(['takes_engines' => true]);
     }
 
     private function engine(string $version, string $platform, string $listedAt, string $state = 'listed', string $kind = 'engine', ?string $mirror = 'jj-darkstars'): string

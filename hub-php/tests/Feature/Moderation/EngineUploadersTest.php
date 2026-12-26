@@ -4,10 +4,13 @@ namespace Tests\Feature\Moderation;
 
 use App\Domain\Engines\EngineUploaders;
 use Illuminate\Support\Facades\DB;
+use Tests\Concerns\SeedsModerationRows;
 
 /** `/moderation/engines`, who may upload engine builds. */
 class EngineUploadersTest extends ModerationTestCase
 {
+    use SeedsModerationRows;
+
     private const USER = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 
     private const OTHER = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
@@ -111,7 +114,7 @@ class EngineUploadersTest extends ModerationTestCase
     public function test_revoking_removes_the_row_and_keeps_their_engines(): void
     {
         EngineUploaders::grant(self::USER, self::MODERATOR);
-        DB::table('archive')->insert($this->engineArchive());
+        $this->moderationArchive('aaaaaaaa-0000-4000-8000-0000000000e1', ['uploader' => self::USER, 'kind' => 'engine']);
 
         $this->signedIn()->post('/moderation/engines/revoke', ['user_id' => self::USER])
             ->assertSessionHas('engineUploadersState.ok', true);
@@ -133,25 +136,5 @@ class EngineUploadersTest extends ModerationTestCase
         $this->signedIn()->get('/moderation/engines')
             ->assertSee('href="/moderation/engines"', false)
             ->assertSeeText('Engines');
-    }
-
-    /** @return array<string, mixed> */
-    private function engineArchive(): array
-    {
-        $columns = DB::getSchemaBuilder()->getColumns('archive');
-        $row = [];
-        foreach ($columns as $c) {
-            if ($c['nullable'] || $c['auto_increment'] || $c['default'] !== null) {
-                continue;
-            }
-            $row[$c['name']] = match (true) {
-                str_contains($c['type_name'], 'int') => 1,
-                str_contains($c['type_name'], 'time') || str_contains($c['type_name'], 'date') => now(),
-                default => 'x',
-            };
-        }
-        $row['uploader'] = self::USER;
-
-        return $row;
     }
 }

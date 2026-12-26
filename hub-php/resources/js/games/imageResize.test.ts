@@ -1,12 +1,8 @@
 import { expect, test } from "vitest";
 import { describeConversion, fitWithinBox, IMAGE_TARGETS, planImageUpload, QUALITY_STEPS, targetFormat } from "./imageResize";
 
-// Copied from the Next app's `lib/games/imageResize.test.ts`, with the kind checks
-// from `lib/games/imageKinds.test.ts` at the end.
-
 // The pure maths and messages behind #356 and #359. `convertImageForUpload`
-// itself needs a real canvas and decoder, so it is exercised by hand in a
-// browser, not here - see the PR for that record.
+// needs a real canvas and decoder, so it is exercised by hand in a browser.
 
 test("a picture already inside its box is left at its own size", () => {
   expect(fitWithinBox(64, 64, 128, 128)).toEqual({ width: 64, height: 64 });
@@ -26,13 +22,10 @@ test("a banner wider than its box but already short enough fits by width", () =>
 });
 
 test("logo and banner boxes are doubled for a 2x screen from the CSS sizes on the pages that draw them", () => {
-  // Logo: 64px (`h-16 w-16`, app/games/[shortname]/page.tsx) doubled is 128,
-  // matching the 128px the link preview draws flat
-  // (app/games/[shortname]/opengraph-image.tsx).
+  // Logo: drawn 64px tall (`h-16`) on a game's page, doubled is 128.
   expect(IMAGE_TARGETS.logo).toEqual({ maxWidth: 128, maxHeight: 128 });
-  // Banner: sm:h-56 (224px, app/games/[shortname]/page.tsx) doubled is 448.
-  // Width has no CSS cap, so it is 2x the page's own max-w-5xl (1024px)
-  // content column.
+  // Banner: `sm:h-56` (224px) doubled is 448. Width has no CSS cap, so it is 2x
+  // the page's `max-w-5xl` (1024px) content column.
   expect(IMAGE_TARGETS.banner).toEqual({ maxWidth: 2048, maxHeight: 448 });
 });
 
