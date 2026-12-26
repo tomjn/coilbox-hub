@@ -2,6 +2,7 @@
 
 namespace App\Domain\Gallery\Workshop;
 
+use App\Support\HubCache;
 use stdClass;
 
 /**
@@ -14,6 +15,9 @@ use stdClass;
  */
 final class Compile
 {
+    /** Raise this when {@see LuaSyntax} changes what it accepts, so kept answers are not used. */
+    private const SYNTAX_RULES = 1;
+
     /**
      * @param  array  $project  The result of {@see Project::read()}
      * @return array{chunks: list<array>, leftOut: list<string>, unparsed: list<string>} `unparsed` has the titles of the imports left out
@@ -178,7 +182,20 @@ final class Compile
     private static function isWholeLua(array $block): bool
     {
         // Coilbox cannot check Lua whose title has a zero byte, so it leaves that out.
-        return $block['form'] === 'block' && ! str_contains($block['title'], "\0") && LuaSyntax::isWhole($block['lua']);
+        if ($block['form'] !== 'block' || str_contains($block['title'], "\0")) {
+            return false;
+        }
+        $lua = $block['lua'];
+        if (strlen($lua) <= BarPack::PAYLOAD_CAP) {
+            return LuaSyntax::isWhole($lua);
+        }
+
+        // Lua too long for a slot needs an answer too: the project is withheld
+        // if it is whole, and goes without it if not. Long Lua takes a while to
+        // read, so the item page keeps the answer.
+        $key = 'lua-whole:'.self::SYNTAX_RULES.':'.hash('sha256', $lua);
+
+        return HubCache::remember($key, [], HubCache::WEEKS, fn () => LuaSyntax::isWhole($lua));
     }
 
     /**

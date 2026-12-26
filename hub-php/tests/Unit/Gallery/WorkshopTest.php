@@ -11,6 +11,7 @@ use App\Domain\Gallery\Workshop\LuaSyntax;
 use App\Domain\Gallery\Workshop\PresetCommands;
 use App\Domain\Gallery\Workshop\Project;
 use App\Domain\Gallery\Workshop\TooLarge;
+use App\Support\RequestTiming;
 use stdClass;
 use Tests\TestCase;
 
@@ -471,6 +472,51 @@ class WorkshopTest extends TestCase
     public function test_a_comment_marker_inside_a_string_is_not_a_comment(): void
     {
         $this->assertSame('x = "a -- b" y = 1', BarPack::minify("x = \"a -- b\"  -- gone\ny = 1"));
+    }
+
+    public function test_a_comment_ends_at_a_line_break_of_either_kind(): void
+    {
+        $this->assertSame('if a then end', BarPack::minify("if a then -- c\rend"));
+        $this->assertSame('x = 1 y = 2', BarPack::minify("x = 1 -- c\ry = 2"));
+        $this->assertSame('x = 1 y = 2', BarPack::minify("x = 1 -- c\r\ny = 2"));
+        $lua = $this->importing(["if a then -- c\rend"])['lines'][0];
+        $packed = base64_decode(strtr(explode(' ', $lua)[2], '-_', '+/'));
+        $this->assertStringStartsWith('do (function(...) if a then end end)() end ', $packed);
+        $this->assertTrue(LuaSyntax::isWhole($packed));
+    }
+
+    /**
+     * At this size the old search took time in proportion to the square of the
+     * length, which is far past any test timeout. Nothing here is timed.
+     */
+    public function test_long_strings_and_comments_are_read_once(): void
+    {
+        $n = 100_000;
+        $equals = str_repeat('=', $n);
+        $nearCloses = str_repeat(']', 3 * $n);
+        $this->assertSame("x=[{$equals}[{$nearCloses}]{$equals}]", BarPack::minify("x=[{$equals}[{$nearCloses}]{$equals}]"));
+        $this->assertSame('y', BarPack::minify("--[{$equals}[{$nearCloses}]{$equals}]y"));
+        foreach (['x=[=['.$nearCloses, str_repeat('[=[a', $n), str_repeat('[=', $n)] as $open) {
+            $this->assertSame($open, BarPack::minify($open));
+        }
+    }
+
+    public function test_an_import_too_long_for_a_slot_is_still_checked_and_only_once(): void
+    {
+        $whole = str_repeat("x = 1\n", 5000);
+        foreach ([$whole => true, $whole.'x =' => false] as $lua => $parses) {
+            $first = $this->importing([$lua]);
+            $this->assertSame($first, $this->importing([$lua]));
+            // Whole, so it is missing from the lines and they are withheld. Broken, so the rest is offered without it.
+            $this->assertSame($parses ? ['"import0" is too long for one autohost command.'] : [], $first['withheld']);
+            $this->assertCount($parses ? 0 : 1, $first['lines']);
+            $this->assertCount($parses ? 0 : 1, $first['notCarried']);
+        }
+
+        $timing = app(RequestTiming::class);
+        $timing->begin();
+        $this->importing([$whole]);
+        $this->assertStringContainsString('1 hit, 0 misses', $timing->header(0));
     }
 
     public function test_every_lua_string_form_survives_minifying(): void
