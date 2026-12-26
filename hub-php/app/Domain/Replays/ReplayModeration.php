@@ -106,7 +106,7 @@ final class ReplayModeration
      * What the report queue shows of each reported replay, by game id.
      *
      * @param  list<string>  $gameIds
-     * @return array<string, array{state: string, map: ?string, game: ?string, started_at: ?string}>
+     * @return array<string, array{state: string, map: ?string, game: ?string}>
      */
     public static function reported(array $gameIds): array
     {
@@ -114,10 +114,9 @@ final class ReplayModeration
             return [];
         }
 
-        return DB::table('replay')->whereIn('game_id', $gameIds)->get(['game_id', 'state', 'map', 'game', 'started_at'])
+        return DB::table('replay')->whereIn('game_id', $gameIds)->get(['game_id', 'state', 'map', 'game'])
             ->mapWithKeys(fn ($r) => [$r->game_id => [
                 'state' => $r->state, 'map' => $r->map, 'game' => $r->game,
-                'started_at' => $r->started_at === null ? null : str_replace(' ', 'T', substr((string) $r->started_at, 0, 19)).'Z',
             ]])->all();
     }
 

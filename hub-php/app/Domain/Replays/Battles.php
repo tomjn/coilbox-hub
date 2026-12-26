@@ -48,7 +48,7 @@ final class Battles
         foreach ($battles['start'] as $i => $start) {
             $end = $battles['end'][$i];
             $out[$i] = [
-                'start' => $start, 'end' => $end,
+                'start' => $start,
                 'time' => intdiv(max(0, $start - $first), $perSecond),
                 'length' => intdiv(max(0, $end - $start), $perSecond),
                 'box' => [$battles['minX'][$i], $battles['minZ'][$i], $battles['maxX'][$i], $battles['maxZ'][$i]],

@@ -210,7 +210,7 @@ final class LobbyServers
      * Every server with its addresses, how many replays each address holds,
      * and how many of those have it as a guess from their game.
      *
-     * @return list<array{id: int, label: string, slug: ?string, listed: bool, created_at: string, addresses: list<array{id: int, host: string, port: int, protocol: ?string, tls: ?string, self_signed: bool, replays: int, guessed: int}>}>
+     * @return list<array{id: int, label: string, slug: ?string, listed: bool, addresses: list<array{id: int, host: string, port: int, protocol: ?string, tls: ?string, self_signed: bool, replays: int, guessed: int}>}>
      */
     public static function all(): array
     {
@@ -223,7 +223,6 @@ final class LobbyServers
             'label' => (string) $s->label,
             'slug' => $s->slug === null ? null : (string) $s->slug,
             'listed' => (bool) $s->listed,
-            'created_at' => (string) $s->created_at,
             'addresses' => ($addresses[$s->id] ?? collect())->map(fn ($a) => [
                 'id' => (int) $a->id, 'host' => (string) $a->host, 'port' => (int) $a->port,
                 'protocol' => $a->protocol, 'tls' => $a->tls, 'self_signed' => (bool) $a->self_signed,
