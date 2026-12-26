@@ -230,7 +230,7 @@ final class AnalysisFacts
             }
         }
 
-        return self::cells($counts);
+        return OrderHeat::cells($counts);
     }
 
     /**
@@ -259,19 +259,7 @@ final class AnalysisFacts
             }
         }
 
-        return self::cells($sums);
-    }
-
-    /** @param array<int, int|float> $counts @return list<array{0: int, 1: int|float}> */
-    private static function cells(array $counts): array
-    {
-        ksort($counts);
-        $out = [];
-        foreach ($counts as $cell => $count) {
-            $out[] = [$cell, is_float($count) ? round($count, 2) : $count];
-        }
-
-        return $out;
+        return OrderHeat::cells($sums);
     }
 
     /** The statistics history's sample period in seconds, as Coilbox's chart uses the trailer's. @param list<object> $teams */

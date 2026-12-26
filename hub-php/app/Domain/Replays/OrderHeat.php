@@ -80,13 +80,25 @@ final class OrderHeat
                 }
             }
         }
+
+        return $grid + ['cells' => self::cells($counts)];
+    }
+
+    /**
+     * Counts by cell as `[[cell, count], ...]` in cell order.
+     *
+     * @param  array<int, int|float>  $counts
+     * @return list<array{0: int, 1: int|float}>
+     */
+    public static function cells(array $counts): array
+    {
         ksort($counts);
-        $cells = [];
+        $out = [];
         foreach ($counts as $cell => $count) {
-            $cells[] = [$cell, $count];
+            $out[] = [$cell, is_float($count) ? round($count, 2) : $count];
         }
 
-        return $grid + ['cells' => $cells];
+        return $out;
     }
 
     /**
