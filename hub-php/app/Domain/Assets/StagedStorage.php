@@ -244,7 +244,7 @@ final class StagedStorage
      *
      * @return list<string>
      */
-    private static function gameArtPaths(): array
+    public static function gameArtPaths(): array
     {
         $paths = [];
         foreach (GameArt::KINDS as $kind) {

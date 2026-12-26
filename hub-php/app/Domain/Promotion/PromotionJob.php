@@ -121,7 +121,7 @@ final class PromotionJob
     public function readStaged(string $path): ?string
     {
         $approved = DB::table('asset')->where('path', $path)->where('moderation', 'approved')->where('tier', '<>', 'static')->exists();
-        if (! $approved && ! in_array($path, $this->stagedGameArtPaths(), true)) {
+        if (! $approved && ! in_array($path, StagedStorage::gameArtPaths(), true)) {
             return null;
         }
 
@@ -190,20 +190,5 @@ final class PromotionJob
         return DB::table('game')
             ->where('shortname', $shortname)->where($kind.'_path', $path)->where($kind.'_hash', $hash)->where($kind.'_staged_tier', 'bucket')
             ->update([$kind.'_staged_tier' => null, 'updated_at' => now('UTC')->format('Y-m-d H:i:s.u')]) > 0;
-    }
-
-    /** @return list<string> */
-    private function stagedGameArtPaths(): array
-    {
-        $paths = [];
-        foreach ($this->games() as $game) {
-            foreach (GameArt::KINDS as $kind) {
-                if (($game[$kind.'_staged_tier'] ?? null) === 'bucket' && ($game[$kind.'_path'] ?? null) !== null) {
-                    $paths[] = $game[$kind.'_path'];
-                }
-            }
-        }
-
-        return $paths;
     }
 }
