@@ -23,6 +23,9 @@ const REF = "main";
 /** Where the PHP hub reads its vendored files. */
 const VENDOR = "hub-php/resources/vendor";
 
+/** How often a file is asked for. The waits between tries are 2, 4, 8 and 16 seconds. */
+const TRIES = 5;
+
 interface VendorGroup {
   /** Directory in coilbox the file comes from. */
   dir: string;
@@ -90,22 +93,35 @@ async function sha256(content: string): Promise<string> {
 }
 
 async function fetchUpstream(dir: string, file: string): Promise<string> {
-  const url = `https://raw.githubusercontent.com/${REPO}/${REF}/${dir}/${file}`;
-  // GitHub sometimes cannot serve a file for a moment, so a 5xx or a failed
-  // connection is tried again. Any other status, such as a 404, is not.
+  const url = `https://api.github.com/repos/${REPO}/contents/${dir}/${file}?ref=${REF}`;
+  const headers: Record<string, string> = {
+    accept: "application/vnd.github.raw+json",
+  };
+  // CI passes its job token, which has a higher rate limit than no token.
+  const token = process.env.GITHUB_TOKEN;
+  if (token) headers.authorization = `Bearer ${token}`;
+  // GitHub sometimes cannot serve a file for a while, so a 5xx or a failed
+  // connection is tried again, waiting longer each time. Any other status,
+  // such as a 404, is not.
   for (let attempt = 1; ; attempt++) {
     let status: number | undefined;
     try {
-      const response = await fetch(url);
+      const response = await fetch(url, { headers });
       if (response.ok) return await response.text();
       status = response.status;
     } catch (error) {
-      if (attempt === 3) throw error;
+      if (attempt === TRIES) throw error;
     }
-    if (status !== undefined && (status < 500 || attempt === 3)) {
+    if (status === 403 || status === 429) {
+      throw new Error(
+        `Could not read ${url}: ${status}. GitHub refused the request, most likely because of its rate limit. ` +
+          `Retrying now will not help. Wait for the limit to reset, or set GITHUB_TOKEN for a higher one.`,
+      );
+    }
+    if (status !== undefined && (status < 500 || attempt === TRIES)) {
       throw new Error(`Could not read ${url}: ${status}`);
     }
-    await Bun.sleep(2000);
+    await Bun.sleep(1000 * 2 ** attempt);
   }
 }
 
