@@ -6,10 +6,9 @@ use App\Domain\Gallery\Items;
 use Illuminate\Support\Facades\DB;
 
 /**
- * What Postgres's foreign keys to `auth.users` did when an account was
- * deleted, for the tables they cannot reach in MariaDB: its items, reports
- * on them, its profile and capabilities go, and it is taken off the rows it
- * only touched.
+ * Deletes an account's items, reports on them, its profile and capabilities,
+ * and takes its id off the rows it only touched. These tables have no foreign
+ * key to `auth_user`, so nothing else does it.
  */
 final class AccountRows
 {
