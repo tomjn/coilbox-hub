@@ -92,14 +92,6 @@ final class GalleryQuery
         return $steps;
     }
 
-    /** @return array{column: string, ascending: bool} */
-    public static function orderBy(string $sort): array
-    {
-        return $sort === 'title'
-            ? ['column' => 'title', 'ascending' => true]
-            : ['column' => 'created_at', 'ascending' => false];
-    }
-
     /**
      * Featured first, then the reader's order, then the id so paging never
      * shows one item twice. Featured items go first because a descending
