@@ -1,4 +1,4 @@
-{{-- The page links under a list of replay cards or players. `href` gives a page number's address, and `noun` names what `count` counts. --}}
+{{-- The page links under a list of replay cards, players or maps. `href` gives a page number's address, and `noun` names what `count` counts. --}}
 @props(['page', 'last', 'count', 'href', 'noun' => 'replay'])
 @use('App\Domain\Gallery\GalleryQuery')
 @php

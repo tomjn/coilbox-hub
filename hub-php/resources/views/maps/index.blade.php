@@ -2,11 +2,9 @@
     'title' => 'Maps',
     'description' => 'Browse the maps the hub holds facts about, by size, tag, author or name.',
 ])
-@use('App\Domain\Gallery\GalleryQuery')
 @use('App\Domain\Maps\Listing')
 @use('App\Support\Ui')
 @php
-    $step = 'flex min-h-9 min-w-9 items-center justify-center rounded-md border border-neutral-800 px-2 transition-colors hover:border-neutral-600 active:border-neutral-500 hover:text-neutral-200 active:text-neutral-200';
     $filtered = Listing::isFiltered($filters);
     $empty = 'mt-3 inline-block text-sm '.Ui::LINK;
 @endphp
@@ -61,27 +59,7 @@
                 </ul>
             </section>
 
-            <nav aria-label="Pages" class="flex flex-col items-center gap-3 text-sm text-neutral-400">
-                <ul class="flex flex-wrap items-center justify-center gap-1.5">
-                    @if ($filters['page'] > 1)
-                        <li><a class="{{ $step }}" href="{{ Listing::filterHref($filters, ['page' => $filters['page'] - 1]) }}"><span class="transition-opacity">Previous</span></a></li>
-                    @endif
-                    @foreach (GalleryQuery::pageNumbers($filters['page'], $lastPage) as $number)
-                        @if ($number === GalleryQuery::PAGE_GAP)
-                            {{-- Not a control, so not in the tab order and not read out. --}}
-                            <li aria-hidden="true" class="px-1">&hellip;</li>
-                        @elseif ($number === $filters['page'])
-                            <li><span aria-current="page" class="{{ $step }} border-neutral-600 bg-neutral-900 text-neutral-100">{{ $number }}</span></li>
-                        @else
-                            <li><a class="{{ $step }}" href="{{ Listing::filterHref($filters, ['page' => $number]) }}"><span class="transition-opacity">{{ $number }}</span></a></li>
-                        @endif
-                    @endforeach
-                    @if ($filters['page'] < $lastPage)
-                        <li><a class="{{ $step }}" href="{{ Listing::filterHref($filters, ['page' => $filters['page'] + 1]) }}"><span class="transition-opacity">Next</span></a></li>
-                    @endif
-                </ul>
-                <p>Page {{ $filters['page'] }} of {{ $lastPage }}, {{ $count === 1 ? '1 map' : $count.' maps' }}</p>
-            </nav>
+            <x-replays.pages :page="$filters['page']" :last="$lastPage" :count="$count" noun="map" :href="fn (int $page) => Listing::filterHref($filters, ['page' => $page])" />
         @endif
     </div>
 </main>
