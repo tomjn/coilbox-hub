@@ -396,4 +396,19 @@ class MixedGalleryTest extends ModerationTestCase
             array_map(html_entity_decode(...), $this->titles($this->get('/gallery?sort=title')->assertOk())),
         );
     }
+
+    public function test_a_page_past_the_last_says_so(): void
+    {
+        $this->item('Only item', '2026-11-01 10:00:00.000000');
+
+        $this->get('/gallery?page=999')->assertOk()
+            ->assertSee('That page is past the last item.')
+            ->assertSee('Back to the first page')
+            ->assertDontSee('Nothing has been published yet.');
+    }
+
+    public function test_an_empty_gallery_says_nothing_is_published(): void
+    {
+        $this->get('/gallery?page=999')->assertOk()->assertSee('Nothing has been published yet.')->assertDontSee('past the last');
+    }
 }
