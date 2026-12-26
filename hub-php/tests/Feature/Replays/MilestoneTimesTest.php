@@ -275,6 +275,73 @@ class MilestoneTimesTest extends ModerationTestCase
         $this->assertGreaterThan(0, DB::table('replay_unit_first')->count());
     }
 
+    /** A Legion faction for a catalogue game, which its start unit `legcom` begins. */
+    private function legion(string $gameId): void
+    {
+        $now = '2026-10-01 10:00:00.000000';
+        DB::table('game_faction')->insert(['game_id' => $gameId, 'key' => 'legion', 'name' => 'Legion']);
+        DB::table('game')->where('id', $gameId)->update(['start_units' => '["legcom"]']);
+        DB::table('game_unit')->insert([
+            'game_id' => $gameId, 'unit_name' => 'legcom', 'faction_key' => 'legion', 'build_options' => '[]', 'stats' => '{}',
+            'facts_digest' => 'legcom', 'morph_targets' => '[]', 'last_seen_at' => $now, 'created_at' => $now, 'updated_at' => $now,
+        ]);
+    }
+
+    private function recorded(string $gameId, string $faction): void
+    {
+        DB::table('replay_player')->where('game_id', $gameId)->where('kind', 'player')->update(['faction' => $faction]);
+    }
+
+    public function test_a_faction_recorded_two_ways_is_one_choice(): void
+    {
+        $this->listed();
+        $this->catalogue();
+        $this->legion(self::CATALOGUE_GAME);
+        $this->analyse();
+        $this->secondAnalysed();
+        $this->recorded(self::SF, 'Legion');
+        $this->recorded(self::SECOND, 'legcom');
+
+        $page = MilestoneTimes::page('Tumult', ['width_elmos' => 7168, 'height_elmos' => 7168], []);
+        $this->assertSame(['legion' => 'Legion'], $page['options']['faction']);
+        // The key, and each recorded spelling an older link may carry.
+        foreach (['legion', 'Legion', 'legcom'] as $value) {
+            $page = MilestoneTimes::page('Tumult', ['width_elmos' => 7168, 'height_elmos' => 7168], ['faction' => $value]);
+            $this->assertSame('legion', $page['chosen']['faction'], $value);
+            $this->assertSame([2, 2], [$page['listed'], $page['analysed']]);
+            $this->assertCount(2, $page['records']['rows']);
+            $this->assertSame('32 | 28-36 | 2 of 2', $this->rows(['faction' => $value])['First factory']);
+        }
+    }
+
+    public function test_two_games_with_one_faction_key_stay_apart(): void
+    {
+        $this->listed();
+        $this->catalogue();
+        $this->legion(self::CATALOGUE_GAME);
+        $this->analyse();
+        $this->secondAnalysed();
+        $game = (string) DB::table('replay')->where('game_id', self::SF)->value('game');
+        $other = 'cccccccc-0000-4000-8000-000000000002';
+        DB::table('game')->insert(['id' => $other, 'shortname' => 'OT', 'display_name' => 'Other'] + (array) DB::table('game')->where('id', self::CATALOGUE_GAME)->first());
+        $this->legion($other);
+        DB::table('replay')->where('game_id', self::SECOND)->update(['game' => 'Other']);
+        $this->recorded(self::SF, 'legcom');
+        $this->recorded(self::SECOND, 'Legion');
+
+        $page = MilestoneTimes::page('Tumult', ['width_elmos' => 7168, 'height_elmos' => 7168], []);
+        $this->assertEqualsCanonicalizing(
+            ['legion@'.$game => 'Legion ('.$game.')', 'legion@Other' => 'Legion (Other)'],
+            $page['options']['faction'],
+        );
+        $page = MilestoneTimes::page('Tumult', ['width_elmos' => 7168, 'height_elmos' => 7168], ['faction' => 'legion@Other']);
+        $this->assertSame(1, $page['listed']);
+        // A spelling only one of the games can mean still chooses it, and one both can mean chooses neither.
+        $page = MilestoneTimes::page('Tumult', ['width_elmos' => 7168, 'height_elmos' => 7168], ['faction' => 'Legion']);
+        $this->assertNull($page['chosen']['faction']);
+        $this->assertSame(2, $page['listed']);
+    }
+
     public function test_an_analysed_team_that_finished_nothing_named_still_counts(): void
     {
         $this->listed();

@@ -53,16 +53,13 @@ final class LobbyCommands
         ];
 
         $textEdits = $project['edits']['textEdits'];
-        $leftBehind = count(array_filter($project['readOnlyLua'], fn ($block) => $block['form'] !== 'block'));
         $leftOut = count($compiled['leftOut']);
         $notCarried = array_values(array_filter([
             $textEdits > 0
                 ? "{$textEdits} name or description edit".self::plural($textEdits).". An autohost command cannot change a unit's words."
                 : null,
             // Only the ones left out. A carried block that parsed is in the lines above.
-            $leftBehind > 0
-                ? "{$leftBehind} block".self::plural($leftBehind).' of imported Lua that never parsed, so it is not in these lines.'
-                : null,
+            $compiled['unparsed'] !== [] ? self::unparsedNote($compiled['unparsed']) : null,
             $leftOut > 0
                 ? "{$leftOut} cop".($leftOut === 1 ? 'y' : 'ies').' with a name a unit cannot have.'
                 : null,
@@ -98,6 +95,21 @@ final class LobbyCommands
         }
 
         return false;
+    }
+
+    /**
+     * The note coilbox shows for the same imports, word for word.
+     *
+     * @param  non-empty-list<string>  $titles
+     */
+    private static function unparsedNote(array $titles): string
+    {
+        $n = count($titles);
+        $list = implode(', ', $titles);
+
+        return $n === 1
+            ? "1 block of decoded Lua is left out of the output, because it never parsed as Lua and writing it into a file would break the file. It is still carried on the project to read: {$list}."
+            : "{$n} blocks of decoded Lua are left out of the output, because they never parsed as Lua and writing them into a file would break the file. They are still carried on the project to read: {$list}.";
     }
 
     private static function plural(int $n): string
