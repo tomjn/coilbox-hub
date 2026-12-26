@@ -33,7 +33,7 @@ final class Submit
             'fullName' => $unit['full_name'],
             'factionKey' => $unit['faction_key'],
             'buildOptions' => $buildOptions,
-            'stats' => self::asObject($unit['stats']),
+            'stats' => (object) $unit['stats'],
             'morphTargets' => $morphTargets,
         ];
         if (($unit['icon_type'] ?? null) !== null) {
@@ -128,13 +128,8 @@ final class Submit
     /** Stats always travel as a JSON object, even an empty one. */
     private static function wireUnit(array $unit): array
     {
-        $unit['stats'] = self::asObject($unit['stats']);
+        $unit['stats'] = (object) $unit['stats'];
 
         return $unit;
-    }
-
-    private static function asObject(mixed $value): object
-    {
-        return is_object($value) ? $value : (object) $value;
     }
 }

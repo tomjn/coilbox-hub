@@ -214,7 +214,7 @@ class ItemController extends Controller
         if ($item['kind'] === 'preset') {
             // A host matches a faction by its first word, and only the
             // game's full list says whether that reaches one faction or two.
-            $factions = $item['game_key'] !== null ? PresetCommands::factionsFor($item['game_key']) : [];
+            $factions = $item['game_key'] !== null ? GamesCached::gameFactions($item['game_key']) : [];
 
             return PresetCommands::commands($item['payload'], $factions);
         }

@@ -10,22 +10,15 @@ class Palette
 {
     public const WIDTH = 320;
 
-    private const ACHROMATIC_SATURATION = 8;
-
-    /** @var array{h: float, s: float, l: float} hsl(0 0% 98.04%), the hub's `--foreground`. */
-    public const THEME = ['h' => 0.0, 's' => 0.0, 'l' => 98.04];
-
-    private static ?array $palette = null;
-
     /** @return array{glow: string, faint: string, line: string, spark: string} */
     public static function get(): array
     {
-        return self::$palette ??= self::paletteFor(self::THEME);
-    }
-
-    public static function clamp(float|int $n, float|int $min, float|int $max): float|int
-    {
-        return min($max, max($min, $n));
+        return [
+            'glow' => 'hsl(0 14% 58%)',
+            'faint' => 'hsl(0 6% 54%)',
+            'line' => 'hsl(0 18% 70%)',
+            'spark' => 'hsl(0 0% 80%)',
+        ];
     }
 
     /** JavaScript's `Math.round(n * 100) / 100`. Math.round rounds halves up. */
@@ -89,14 +82,6 @@ class Palette
         return rtrim(str_replace('.', '', $mantissa), '0') ?: '0';
     }
 
-    public static function hsl(float|int $h, float|int $s, float|int $l): string
-    {
-        $hue = self::round(fmod(fmod($h, 360) + 360, 360));
-
-        return 'hsl('.self::num($hue).' '.self::num(self::round(self::clamp($s, 0, 100))).'% '
-            .self::num(self::round(self::clamp($l, 0, 100))).'%)';
-    }
-
     /** A diamond as a polygon, matching Coilbox's `diamond`. */
     public static function diamond(float|int $x, float|int $y, float|int $r): string
     {
@@ -104,20 +89,5 @@ class Palette
 
         return '<polygon points="'.$n($x).','.$n($y - $r).' '.$n($x + $r).','.$n($y).' '
             .$n($x).','.$n($y + $r).' '.$n($x - $r).','.$n($y).'"/>';
-    }
-
-    /** @return array{glow: string, faint: string, line: string, spark: string} */
-    public static function paletteFor(array $theme): array
-    {
-        $neutral = $theme['s'] < self::ACHROMATIC_SATURATION;
-        $sat = $neutral ? self::clamp($theme['s'], 0, 6) : self::clamp($theme['s'], 24, 58);
-        $hue = fn ($offset) => $neutral ? $theme['h'] : $theme['h'] + $offset;
-
-        return [
-            'glow' => self::hsl($hue(22), min($sat + 14, 70), 58),
-            'faint' => self::hsl($hue(0), min($sat + 6, 62), 54),
-            'line' => self::hsl($hue(6), min($sat + 18, 72), 70),
-            'spark' => self::hsl($hue(-16), $neutral ? $sat : min($sat + 30, 82), 80),
-        ];
     }
 }

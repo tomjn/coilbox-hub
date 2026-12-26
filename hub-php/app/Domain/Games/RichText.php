@@ -75,12 +75,12 @@ final class RichText
     }
 
     /** Escaped HTML for the paragraphs, one `<p>` each with lines split by `<br>`. */
-    public static function paragraphsHtml(string $raw, string $class = ''): string
+    public static function paragraphsHtml(string $raw, string $class): string
     {
         $out = '';
         foreach (self::parse($raw) as $paragraph) {
             $lines = array_map(self::html(...), $paragraph);
-            $out .= '<p'.($class !== '' ? ' class="'.e($class).'"' : '').'>'.implode('<br/>', $lines).'</p>';
+            $out .= '<p class="'.e($class).'">'.implode('<br/>', $lines).'</p>';
         }
 
         return $out;

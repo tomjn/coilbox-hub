@@ -4,7 +4,6 @@ namespace App\Domain\Gallery\Workshop;
 
 use App\Domain\Container\Container;
 use App\Domain\Gallery\Art\Palette;
-use App\Domain\Games\Cached;
 use Collator;
 use stdClass;
 
@@ -33,12 +32,6 @@ final class PresetCommands
 
     /** Any line break. One inside a value would end its command and start another. */
     private const LINE_BREAK = '/\R/u';
-
-    /** A game's factions as the hub holds them, for the collision check in {@see self::botSide()}. Empty when the hub has no catalog for the game. @return list<array{key: string, name: string}> */
-    public static function factionsFor(string $gameKey): array
-    {
-        return Cached::gameFactions($gameKey);
-    }
 
     /**
      * @param  mixed  $payload  The container payload from `Json::decode()`

@@ -794,16 +794,8 @@ final class Units
      */
     private static function morphRows(string $shortname): ?array
     {
-        $rows = self::rows(fn () => self::byName(self::query($shortname)->whereNull('u.removed_at'))
+        return self::rows(fn () => self::byName(self::query($shortname)->whereNull('u.removed_at'))
             ->get(['u.unit_name', 'u.morph_targets']), ['morph_targets']);
-        if ($rows === null) {
-            return null;
-        }
-
-        return array_map(fn (array $row) => [
-            'unit_name' => $row['unit_name'],
-            'morph_targets' => $row['morph_targets'] ?? null,
-        ], $rows);
     }
 
     /**
