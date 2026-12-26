@@ -1,8 +1,8 @@
 @extends('layouts.app')
 @use('App\Domain\Games\Download')
+@use('App\Domain\Games\Js', 'GamesJs')
 @use('App\Domain\Maps\Js')
 @use('App\Domain\Maps\Labels')
-@use('App\Domain\Maps\MapPage')
 @use('App\Support\Ui')
 @php
     // The column the words are set in. Applied per block, because the terrain spans the window.
@@ -72,7 +72,7 @@
                     <div class="flex flex-col gap-1"><dt class="{{ $term }}">Made by</dt><dd class="{{ $value }}">
                         <ul class="flex flex-col gap-0.5">
                             @foreach ($facts['authors'] as $author)
-                                <li><a class="{{ Ui::LINK }}" href="/maps?author={{ MapPage::encodeURIComponent($author['key']) }}">{{ $author['name'] }}</a></li>
+                                <li><a class="{{ Ui::LINK }}" href="/maps?author={{ GamesJs::encodeURIComponent($author['key']) }}">{{ $author['name'] }}</a></li>
                             @endforeach
                         </ul>
                     </dd></div>
@@ -82,7 +82,7 @@
             @if (($facts['tags'] ?? []) !== [])
                 <ul class="flex flex-wrap gap-1.5">
                     @foreach ($facts['tags'] as $tag)
-                        <li><a class="inline-block rounded bg-neutral-900 px-2 py-1 text-sm text-neutral-400 transition-colors hover:text-neutral-200 active:text-neutral-200" href="/maps?tag={{ MapPage::encodeURIComponent($tag) }}">{{ $tag }}</a></li>
+                        <li><a class="inline-block rounded bg-neutral-900 px-2 py-1 text-sm text-neutral-400 transition-colors hover:text-neutral-200 active:text-neutral-200" href="/maps?tag={{ GamesJs::encodeURIComponent($tag) }}">{{ $tag }}</a></li>
                     @endforeach
                 </ul>
             @endif
