@@ -209,9 +209,9 @@ final class Card
         imagettftext($image, self::points($px), 0, (int) round($x), (int) round($baseline), self::colour($image, $hex), self::font(), self::collapse($text));
     }
 
-    private static function colour(GdImage $image, string $hex, int $alpha = 0): int
+    private static function colour(GdImage $image, string $hex): int
     {
-        return imagecolorallocatealpha($image, hexdec(substr($hex, 1, 2)), hexdec(substr($hex, 3, 2)), hexdec(substr($hex, 5, 2)), $alpha);
+        return imagecolorallocatealpha($image, hexdec(substr($hex, 1, 2)), hexdec(substr($hex, 3, 2)), hexdec(substr($hex, 5, 2)), 0);
     }
 
     /**
