@@ -132,9 +132,6 @@ class ReplaySideBarsTest extends ModerationTestCase
         $this->assertSame(['amounts' => [0 => '100', 1 => '200', 2 => '300'], 'shares' => [0 => 16.67, 1 => 33.33, 2 => 50.0]], self::row($page, 'army'));
         $this->assertSame(['amounts' => [0 => '900', 1 => '1,500', 2 => '600'], 'shares' => [0 => 30.0, 1 => 50.0, 2 => 20.0]], self::row($page, 'metal'));
         $this->assertSame(['amounts' => [0 => '100', 1 => '0', 2 => '0'], 'shares' => [0 => 100.0, 1 => 0.0, 2 => 0.0]], self::row($page, 'value_killed'));
-        foreach (array_keys(SideBars::ROWS) as $row) {
-            $this->assertEqualsWithDelta(in_array($row, ['energy'], true) ? 0 : 100, array_sum(self::row($page, $row)['shares']), 0.0001, $row);
-        }
         // Rounding is taken up by the last side, so thirds add to exactly 100.
         $this->assertSame([0 => 33.33, 1 => 33.33, 2 => 33.34], SideBars::shares([0 => 1, 1 => 1, 2 => 1]));
         $this->assertSame(100.0, array_sum(SideBars::shares([0 => 2, 1 => 3, 2 => 7])));

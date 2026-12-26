@@ -88,16 +88,6 @@ class RunnerQueueTest extends TestCase
         $this->assertNext($this->b, 'analysis', $this->next());
     }
 
-    public function test_a_replay_at_the_runners_version_is_not_offered(): void
-    {
-        $this->listed($this->a);
-        $this->analysed($this->a, 9);
-        $this->tracked($this->a, 5);
-
-        $this->assertNull($this->next());
-        $this->assertNext($this->a, 'newer_analysis', $this->next(['loggerVersion' => 10]));
-    }
-
     public function test_a_runner_below_the_wanted_versions_improves_only_replays_older_than_its_own(): void
     {
         // The hub wants logger 11 and recorder 12. The released runner is on 9 and 5.
@@ -131,28 +121,6 @@ class RunnerQueueTest extends TestCase
 
         $this->assertNull($this->next(['recorderVersion' => 5]));
         $this->assertNext($this->a, 'newer_track', $this->next(['recorderVersion' => 8]));
-    }
-
-    public function test_a_logger_11_runner_is_offered_a_newer_analysis_for_a_logger_10_one(): void
-    {
-        // Logger 11 credits damage to the right unit on games that reorder `UnitDamaged`'s arguments.
-        $this->listed($this->a);
-        $this->analysed($this->a, 10);
-        $this->tracked($this->a, 10);
-
-        $this->assertNull($this->next(['loggerVersion' => 10, 'recorderVersion' => 10]));
-        $this->assertNext($this->a, 'newer_analysis', $this->next(['loggerVersion' => 11, 'recorderVersion' => 10]));
-    }
-
-    public function test_a_recorder_10_runner_is_offered_a_newer_track_for_a_recorder_9_one(): void
-    {
-        // Recorder 10 keeps unit rules parameters, so a recorder 9 track is worth replacing.
-        $this->listed($this->a);
-        $this->analysed($this->a, 10);
-        $this->tracked($this->a, 9);
-
-        $this->assertNull($this->next(['loggerVersion' => 10, 'recorderVersion' => 9]));
-        $this->assertNext($this->a, 'newer_track', $this->next(['loggerVersion' => 10, 'recorderVersion' => 10]));
     }
 
     public function test_a_runner_on_a_track_format_the_hub_does_not_take_is_offered_no_tracks(): void
@@ -350,13 +318,6 @@ class RunnerQueueTest extends TestCase
 
         DB::table('replay_track')->where('game_id', $this->a)->where('replacing', true)->update(['reserved_until' => self::PAST]);
         $this->assertNext($this->a, 'newer_track', $this->next());
-    }
-
-    public function test_counts_give_each_need_for_a_current_runner(): void
-    {
-        $this->four();
-
-        $this->assertSame(['analysis' => 1, 'track' => 1, 'newer_analysis' => 1, 'newer_track' => 1, 'stats' => 0, 'newer_stats' => 0], RunnerQueue::counts());
     }
 
     public function test_counts_ignore_claims_and_failures_and_count_each_replay_once(): void

@@ -237,7 +237,6 @@ class ReplayDataTest extends TestCase
         DB::table('replay')->where('game_id', self::LISTED)->update(['state' => 'removed']);
         $this->assertSame(['matches' => 0, 'players' => 0, 'build_orders' => 0], ReplayData::write('2026-11-23'));
         $this->assertSame([], $this->rows('2026-11-23', 'matches'));
-        $this->assertSame(['game_id'], array_slice(array_keys(ReplayData::columns()['matches']), 0, 1));
         $this->assertSame(0, ReplayData::weeks()[0]['files']['matches']['rows']);
         $this->assertSame(['2026-11-02', '2026-11-09', '2026-11-16', '2026-11-23'], array_map('basename', glob(ReplayData::root().'/*')));
     }

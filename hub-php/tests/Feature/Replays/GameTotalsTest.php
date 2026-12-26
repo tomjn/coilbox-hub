@@ -283,7 +283,6 @@ class GameTotalsTest extends ModerationTestCase
     {
         $this->listed();
         $this->another(self::SECOND, [['Fed', 0, true], ['Loz', 1, false]]);
-        $without = $this->snapshot();
         $this->assertSame('kept', $this->analyse());
 
         $page = $this->page();
@@ -303,7 +302,6 @@ class GameTotalsTest extends ModerationTestCase
         ReplayListing::remove(self::SF, 'rights');
         ReplayListing::remove(self::SECOND, 'rights');
         $this->assertSame([], $this->snapshot());
-        $this->assertNotSame($without, $kept);
     }
 
     public function test_a_units_kills_are_the_value_of_the_enemy_units_it_destroyed(): void

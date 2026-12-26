@@ -282,23 +282,6 @@ class RunnerWorkTest extends ModerationTestCase
         $this->act('renew', 'nope')->assertStatus(404)->assertJsonPath('reason', 'lapsed');
     }
 
-    public function test_a_replay_taken_between_the_query_and_the_insert_goes_to_the_next(): void
-    {
-        $this->listed($this->a, ['started_at' => '2026-11-26 09:00:00']);
-        $this->listed($this->b, ['started_at' => '2026-11-01 09:00:00']);
-        DB::table('replay_work_claim')->insert([
-            'game_id' => $this->a, 'id' => '55555555-5555-4555-8555-555555555555', 'user_id' => self::BOB, 'runner' => 'attic-2',
-            'platform' => 'amd64-linux', 'logger_version' => 9, 'recorder_version' => 5, 'need' => 'analysis',
-            'claimed_at' => self::PAST, 'expires_at' => self::FUTURE,
-        ]);
-
-        $this->claim()->assertStatus(201)->assertJsonPath('claim.replay.game_id', $this->b);
-
-        DB::table('replay')->where('game_id', $this->b)->update(['state' => 'removed']);
-        DB::table('replay_work_claim')->where('user_id', self::ALICE)->delete();
-        $this->claim()->assertStatus(204);
-    }
-
     public function test_a_replay_taken_after_the_query_but_before_the_insert_goes_to_the_next(): void
     {
         $this->listed($this->a, ['started_at' => '2026-11-26 09:00:00']);

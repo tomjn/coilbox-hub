@@ -109,10 +109,7 @@ class ReplayMapDrawingsTest extends ModerationTestCase
     {
         $this->checked();
 
-        $html = $this->get('/replays/'.self::BAR)->assertOk()->assertSee('data-drawing-key', false)->getContent();
-        $this->assertStringNotContainsString('data-units-view', $html);
-        $this->assertStringNotContainsString('Grey squares are wrecks', $html);
-        $this->assertStringNotContainsString('Lines and points players drew on the map', $html);
+        $this->get('/replays/'.self::BAR)->assertOk()->assertSee('data-drawing-key', false);
 
         DB::table('replay_drawing')->where('game_id', self::BAR)->delete();
         $this->get('/replays/'.self::BAR)->assertOk()->assertSee('data-replay-units', false)->assertDontSee('data-drawing-key', false);

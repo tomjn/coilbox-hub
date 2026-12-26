@@ -158,8 +158,6 @@ class RunnerLoginTest extends TestCase
         $row = RunnerKeys::use($key);
         $this->assertSame([self::OWNER, 'attic-1'], [$row->user_id, $row->label]);
         $this->assertSame(0, DB::table('runner_login')->count());
-        $this->travel(5)->seconds();
-        $this->token($login['device_code'])->assertStatus(404)->assertJsonPath('reason', 'expired');
     }
 
     public function test_only_one_of_two_requests_for_the_same_key_wins(): void

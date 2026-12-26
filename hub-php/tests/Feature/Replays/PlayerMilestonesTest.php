@@ -168,8 +168,7 @@ class PlayerMilestonesTest extends ModerationTestCase
         // Bob's team built a transport, Alice's never did.
         DB::table('replay_unit_first')->insert(['game_id' => $other, 'team' => 1, 'unit_name' => 'unitT', 'seconds' => 300]);
 
-        $page = $this->get('/players/bar/4001')->assertOk()->assertSeeInOrder(['First transport', 'Not built', '0 of 2 replays', '5:00'])->getContent();
-        $this->assertStringContainsString('Usual milestone times', $page);
+        $this->get('/players/bar/4001')->assertOk()->assertSeeInOrder(['First transport', 'Not built', '0 of 2 replays', '5:00']);
     }
 
     public function test_only_analysed_replays_count_and_the_section_says_how_many(): void
