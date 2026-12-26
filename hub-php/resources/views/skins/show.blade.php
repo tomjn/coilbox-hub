@@ -80,7 +80,7 @@
 
                 @if ($canAsk)
                     <div class="border-t border-neutral-900 pt-6">
-                        <x-skins.ownership-ask :path="Skins::pagePath($skin['id'])" :asked="$asked" :open="$added" />
+                        <x-ui.ownership-ask kind="skin" :path="Skins::pagePath($skin['id'])" :asked="$asked" :open="$added" summary="Ask to own this skin">The owner can add a picture and have the listing fetched again.</x-ui.ownership-ask>
                     </div>
                 @endif
 

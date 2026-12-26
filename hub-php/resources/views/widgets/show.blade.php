@@ -88,7 +88,7 @@
 
                 @if ($canAsk)
                     <div class="border-t border-neutral-900 pt-6">
-                        <x-widgets.ownership-ask :path="$widgetPath" :asked="$asked" :open="$added" />
+                        <x-ui.ownership-ask kind="widget" :path="$widgetPath" :asked="$asked" :open="$added" summary="Ask to own this widget">The owner can change the title, description, author credit and games, and add an image.</x-ui.ownership-ask>
                     </div>
                 @endif
             </div>
