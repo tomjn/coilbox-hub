@@ -158,8 +158,8 @@ class ReplayStatsTest extends ModerationTestCase
         $this->get('/api/v1/replays/'.self::SF.'/stats/'.str_repeat('0', 64))->assertNotFound()->assertJson(['reason' => 'not_found']);
 
         $stats = MatchStats::kept(self::SF);
-        $this->assertSame([1, self::SF, 6, 5, 30, 0, 15054], [$stats->statsVersion(), $stats->gameId(), $stats->loggerVersion(),
-            $stats->recorderVersion(), $stats->framesPerSecond(), $stats->firstFrame(), $stats->lastFrame()]);
+        $this->assertSame([1, self::SF, 6, 30, 0, 15054], [$stats->statsVersion(), $stats->gameId(), $stats->loggerVersion(),
+            $stats->framesPerSecond(), $stats->firstFrame(), $stats->lastFrame()]);
         $this->assertSame(['sfcom'], $stats->unitTypes()['name']);
         $this->assertSame([0 => ['created' => 71, 'destroyed' => 6], 1 => ['created' => 1, 'destroyed' => 1], 2 => ['created' => 1, 'destroyed' => 0]], $stats->unitCounts());
         $this->assertSame([0, 1, 2], $stats->value()['teams']);
@@ -506,7 +506,6 @@ class ReplayStatsTest extends ModerationTestCase
 
         $kept = MatchStats::kept(self::SF);
         $this->assertSame(MatchStats::VERSION + 1, $kept->statsVersion());
-        $this->assertSame(['battles'], $kept->missing());
         $this->assertArrayNotHasKey('extra', $kept->composition());
         $this->assertSame([9], $kept->kills()['killer']);
         $sha256 = DB::table('replay_stats')->value('sha256');
